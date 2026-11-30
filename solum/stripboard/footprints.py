@@ -343,8 +343,8 @@ def look(part: BoardPart, circuit_part: Part | None) -> dict[str, object]:
 def drawing_data(parts: dict[str, BoardPart], circuit: Circuit) -> dict[str, dict[str, object]]:
     """What the Board view draws each board part from (D-368), as plain JSON: its shape,
     legs in order, the spacings allowed, the body in mm, `refs` the circuit parts on it
-    (a chip's units), so selecting it lights them on the schematic, and `look`, its markings
-    (D-378)."""
+    (a chip's units), so selecting it lights them on the schematic, `look`, its markings
+    (D-378), and a capacitor's kind (`capacitor`: film, ceramic, electrolytic...)."""
     kinds = {p.ref: p for p in circuit.parts}
     out: dict[str, dict[str, object]] = {}
     for ref, part in sorted(parts.items()):
@@ -357,6 +357,9 @@ def drawing_data(parts: dict[str, BoardPart], circuit: Circuit) -> dict[str, dic
             "refs": sorted({pin[0] for pin in part.pins.values()} or {ref}),
             "look": look(part, kinds.get(ref)),
         }  # fmt: skip
+        cap = kinds.get(ref)
+        if isinstance(cap, Capacitor) and cap.kind:  # a film cap's short legs, said (D-420)
+            out[ref]["capacitor"] = cap.kind
     return out
 
 

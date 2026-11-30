@@ -1304,7 +1304,7 @@ def test_two_legged_parts_by_two_clicks_a_leg_dragged_and_stretched(js: Page) ->
         const flat = [['1', [2, 2]], ['2', [6, 2]]];
         return {
           first: [b.firstLeg(r), b.firstLeg(d), b.firstLeg(c)],
-          words: [b.placingWords(r, 'R3', true), b.placingWords(d, 'D1', true), b.placingWords(c, 'C4', true), b.placingWords(c, 'C4', false)],
+          words: [b.placingWords(r, 'R3', true), b.placingWords(d, 'D1', true), b.placingWords(c, 'C4', true), b.placingWords(c, 'C4', false), b.placingWords({ ...c, look: {}, capacitor: 'film' }, 'C1', true), b.placingWords({ ...c, look: {}, capacitor: 'film' }, 'C1', false)],
           square: [b.squareTo([2, 2], [6, 3]), b.squareTo([2, 2], [3, 7]), b.squareTo([2, 2], [4, 4])],
           flat: b.legsBetween(r, 'R3', '1', [2, 2], [6, 3], null),
           stood: b.legsBetween(r, 'R3', '1', [2, 2], [4, 2], null),
@@ -1337,6 +1337,11 @@ def test_two_legged_parts_by_two_clicks_a_leg_dragged_and_stretched(js: Page) ->
         "Click the hole for D1's band. Esc cancels.",
         "Click the hole for C4's + leg. Esc cancels.",
         "Click the hole for its other leg. Esc cancels.",
+        # a film cap (D-420): allowed longer, but its short legs said, at its least spacing
+        "Click the hole for C1's first leg. Film caps' legs are usually short: best 2 holes"
+        " apart. Esc cancels.",
+        "Click the hole for its other leg. Film caps' legs are usually short: best 2 holes"
+        " apart. Esc cancels.",
     ]
     # the nearer of the row and the column; a tie keeps the row
     assert got["square"] == [[6, 2], [2, 7], [4, 2]]

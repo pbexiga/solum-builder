@@ -2,7 +2,7 @@
  * Help menu pages (DOM, D-095): Documentation (the user guide's pages in a large window,
  * D-290), Choosing capacitors (from the capacitor guide the server
  * serves, the same text as the inspector's hints), Resistor colour code (the chart, from
- * the server's colour table), Hot keys and About. Also the resistor drawing the Tools calculator uses.
+ * the server's colour table), LED resistors (D-421), Hot keys and About. Also the resistor drawing the Tools calculator uses.
  */
 
 import { getJson } from "./api.js";
@@ -176,6 +176,52 @@ export async function resistorGuideSheet() {
       h("div", { class: "band-examples" }, examples.map((/** @type {any} */ e) => exampleResistor(e, byName))),
       colourChart(colours),
       ...writingValues(),
+    ],
+  });
+}
+
+/**
+ * Help → LED resistors (D-421): the chart first (the current each resistor gives each LED
+ * colour on 9 V, from the server's LED models), then suggestions, how the resistor changes
+ * the LED, and the sum.
+ */
+export async function ledResistorSheet() {
+  const chart = await getJson("api/guides/led-resistors");
+  const red = chart.leds[0];
+  const cell = (/** @type {string} */ text) => h("td", { class: "values" }, [text]);
+  sheet({
+    title: "LED resistors",
+    id: "led-resistors",
+    wide: true,
+    body: [
+      h("p", {}, ["An LED always needs a resistor in series. The resistor sets the current, and the current sets how bright the LED is. Without one, the LED takes all the current the supply can give and burns out."]),
+      h("h3", {}, [`The current each resistor gives, on ${chart.supply}`]),
+      h("table", { id: "led-chart" }, [
+        h("thead", {}, [
+          h("tr", {}, [h("th", {}, ["Resistor"]), ...chart.leds.map((/** @type {any} */ l) => h("th", {}, [l.name]))]),
+          h("tr", { class: "hint-text" }, [h("th", {}, ["LED drops"]), ...chart.leds.map((/** @type {any} */ l) => cell(l.volts))]),
+        ]),
+        h("tbody", {}, chart.rows.map((/** @type {any} */ row) => h("tr", {}, [h("th", {}, [row.resistor]), ...row.amps.map(cell)]))),
+      ]),
+      h("p", { class: "hint-text" }, ["Worked out from Solum Builder's models of Kingbright's 5 mm LEDs, each fitted to its datasheet. mA is milliamps, thousandths of an amp."]),
+      h("h3", {}, ["Suggestions"]),
+      h("ul", {}, [
+        h("li", {}, ["Start with 4k7, about 1.5 mA: a modern LED is clearly lit at that."]),
+        h("li", {}, ["Too bright, which blue and white often are in a dim room: go up, to 10k or 22k."]),
+        h("li", {}, ["Hard to see in daylight: go down, to 2k2."]),
+        h("li", {}, ["On 18 V there's about twice the voltage across the resistor: use about twice the value for the same current."]),
+      ]),
+      h("h3", {}, ["How the resistor changes the LED"]),
+      h("ul", {}, [
+        h("li", {}, ["A bigger resistor lets less current through, so the LED is dimmer. LED datasheets show the brightness rising in step with the current: half the current, about half as bright."]),
+        h("li", {}, ["Less current also means a longer battery life."]),
+        h("li", {}, ["The 20 mA on LED datasheets is the current they're tested at, not what a status light needs: makers sell low-current LEDs for status lights that are specified at 2 mA (Kingbright's WP7113LGD, for one)."]),
+        h("li", {}, [`Every current in the chart is far under each LED's maximum (${[...new Set(chart.leds.map((/** @type {any} */ l) => l.max))].join(" or ")}).`]),
+      ]),
+      h("h3", {}, ["The sum"]),
+      h("p", {}, ["An LED keeps about the same voltage across it whatever the current (its forward voltage, the chart's LED drops row). The resistor takes the rest of the supply, so:"]),
+      h("p", { class: "values" }, ["I = (Vsupply − Vled) / R    and    R = (Vsupply − Vled) / I"]),
+      h("p", {}, [`A red LED on ${chart.supply} with a 4k7: (9 − ${red.volts.replace(" V", "")}) / 4700 = ${chart.rows.find((/** @type {any} */ row) => row.resistor === "4k7").amps[0]}. For 2 mA: (9 − ${red.volts.replace(" V", "")}) / 0.002 = 3.6 kΩ, so a 3k3 or a 3k9. Tools → Calculators → Ohm's law works sums like these.`]),
     ],
   });
 }

@@ -8,8 +8,7 @@ from typing import get_args
 import pytest
 
 from solum.circuit.schema import Capacitor, Inductor
-from solum.guides import GuideError, capacitor_guide, inductor_guide, led_guide, pickup_guide
-from solum.models import load_models
+from solum.guides import GuideError, capacitor_guide, inductor_guide, pickup_guide
 from solum.rules.checks import cap_advice
 from solum.units import parse_value
 
@@ -78,23 +77,3 @@ def test_a_bad_guide_says_so(tmp_path: Path) -> None:
 )
 def test_cap_advice_by_value(farads: float, advice: str) -> None:
     assert cap_advice(farads) == advice
-
-
-def test_every_shipped_led_has_its_brightness_once() -> None:
-    """leds.yaml (D-421) names each LED in library/models/led once, and nothing else; each
-    figure cites its sheet."""
-    guide = led_guide(REPO / "library")
-    models = load_models([REPO / "library" / "models"])
-    listed = [led.model for led in guide.leds]
-    assert sorted(listed) == sorted(models.ids("led"))
-    assert len(set(listed)) == len(listed)
-    assert all("data sheet" in led.source for led in (guide.reference, *guide.leds))
-    assert "\n" not in guide.leds[0].source
-
-
-def test_brightness_scales_with_current() -> None:
-    """Every sheet draws intensity as a straight line through zero: the red 5 mm's 750 mcd
-    at 20 mA is 75 mcd at 2 mA."""
-    red = led_guide(REPO / "library").leds[0]
-    assert red.model == "WP7113SURDK"
-    assert red.mcd_at(0.002) == pytest.approx(75.0)

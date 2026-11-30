@@ -14,7 +14,7 @@ import { ORIGIN_TAGS, SHOWS, checksText, excludedText, originText, partGroups } 
 import { debounce, latestOnly } from "./state.js";
 import { remember, remembered } from "./storage.js";
 
-/** @returns {Promise<{colours: any[], quantities: Array<{unit: string, name: string, example: string}>, filters: Record<string, string>, series: Record<string, string>, leds: Record<string, string>}>} */
+/** @returns {Promise<{colours: any[], quantities: Array<{unit: string, name: string, example: string}>, filters: Record<string, string>, series: Record<string, string>}>} */
 const tables = () => getJson("api/tools");
 
 /**
@@ -258,82 +258,44 @@ function dbCalculator() {
   });
 }
 
-/** Standard values either side of a resistor found: its value, current and what else the server gives. @param {any} standard @param {string} id */
-function standardTable(standard, id) {
-  return h("table", { id }, [
-    h("tbody", {}, standard.options.map((/** @type {any} */ o) => h("tr", o.limit ? { class: "warning" } : {}, [
-      h("th", {}, [o.value]),
-      h("td", { class: "values" }, [o.amps]),
-      h("td", { class: "values" }, [o.mcd ?? o.power]),
-      ...(o.off ? [h("td", { class: "values" }, [o.off])] : []),
-    ]))),
-  ]);
-}
-
 /**
- * Ohm's law (D-421): two of V, I and R, the third found, with the power and the ¼ W check;
- * or an LED's resistor from the supply, the LED (its voltage from its fitted card, or typed)
- * and the current or the resistor, with how bright it is against a status-light LED.
- * @param {Record<string, string>} series @param {Record<string, string>} leds model id → name
+ * Ohm's law (D-421): two of V, I and R, the third found, with the power, the ¼ W check and,
+ * for a resistance found, the standard values either side.
+ * @param {Record<string, string>} series
  */
-function ohmsCalculator(series, leds) {
-  const mode = selectRow("ohms-mode", "Work out", { ohms: "Voltage, current or resistance", led: "An LED's resistor" });
+function ohmsCalculator(series) {
   const v = inputRow("ohms-v", "Voltage", "e.g. 9");
   const i = inputRow("ohms-i", "Current", "e.g. 2m");
   const r = inputRow("ohms-r", "Resistance", "e.g. 4k7");
-  const supply = inputRow("led-supply", "Supply (V)", "e.g. 9");
-  supply.input.value = "9";
-  const led = selectRow("led-led", "LED", { ...leds, typed: "Another: type its voltage" });
-  const vf = inputRow("led-vf", "LED's voltage", "e.g. 2, 3.2");
-  const li = inputRow("led-i", "Current", "e.g. 2m");
-  const lr = inputRow("led-r", "Resistor", "or this, e.g. 4k7");
   const values = selectRow("ohms-series", "Standard values", series);
-  const ledHint = h("p", { class: "hint-text", id: "led-hint" }, ["The resistor takes what the LED doesn't: the supply less the LED's own voltage. Current is in milliamps (mA), thousandths of an amp: 2m is 2 mA. More current, a brighter LED and a shorter battery life; a status LED needs only a few mA (datasheets test at 20 mA)."]);
-  const isLed = () => mode.select.value === "led";
-  const show = () => {
-    for (const row of [v, i, r]) row.row.hidden = isLed();
-    for (const row of [supply, led, li, lr]) row.row.hidden = !isLed();
-    ledHint.hidden = !isLed();
-    vf.row.hidden = !isLed() || led.select.value !== "typed";
-    values.row.hidden = isLed() ? Boolean(lr.input.value.trim()) : Boolean(r.input.value.trim());
-  };
-  for (const el of [mode.select, led.select]) el.addEventListener("change", show);
-  for (const el of [r.input, lr.input]) el.addEventListener("input", show);
-  show();
-  const filled = (/** @type {Array<{input: HTMLInputElement}>} */ rows) => rows.filter((row) => row.input.value.trim()).length;
-  const ledId = () => (led.select.value === "typed" ? "" : led.select.value);
+  const showSeries = () => (values.row.hidden = Boolean(r.input.value.trim()));
+  r.input.addEventListener("input", showSeries);
+  showSeries();
   return calculator({
     key: "ohms",
-    intro: "Fill in two of the voltage, the current and the resistance, the way they're written on a schematic (9, 2m, 4k7), and leave the third blank to find it, with the power the resistor turns into heat.",
-    rows: [mode.row, v.row, i.row, r.row, supply.row, led.row, vf.row, li.row, lr.row, values.row, ledHint],
-    fields: [mode.select, v.input, i.input, r.input, supply.input, led.select, vf.input, li.input, lr.input, values.select],
-    ready: () => (isLed() ? Boolean(supply.input.value.trim()) && filled([li, lr]) >= 1 : filled([v, i, r]) >= 2),
-    url: () => isLed()
-      ? `api/tools/led?supply=${typed(supply)}&led=${ledId()}&vf=${ledId() ? "" : typed(vf)}&i=${typed(li)}&r=${typed(lr)}&series=${values.select.value}`
-      : `api/tools/ohms?v=${typed(v)}&i=${typed(i)}&r=${typed(r)}&series=${values.select.value}`,
-    show: (body) => isLed()
-      ? [
-          h("h3", { id: "led-answer" }, [body.found === "ohms" ? `The resistor: ${body.answer}` : `The current: ${body.answer}`]),
-          h("p", { class: "values" }, [body.working]),
-          h("p", {}, [`The LED drops ${body.vf}, ${body.vf_from}.`]),
-          ...(body.standard ? [h("p", {}, [`Nearest ${body.standard.series} values, the current each passes and how bright it is:`]), standardTable(body.standard, "led-standard")] : []),
-          ...(body.limit ? [h("p", { class: "warning", id: "led-limit" }, [body.limit])] : []),
-          ...(body.brightness.length ? [h("div", { id: "led-brightness" }, body.brightness.map((/** @type {string} */ line) => h("p", {}, [line])))] : []),
-          h("p", { id: "led-quarter" }, [body.quarter]),
-        ]
-      : [
-          h("h3", { id: "ohms-answer" }, [body.answer]),
-          h("p", { class: "values" }, [body.working]),
-          h("p", { class: "values" }, [body.power]),
-          ...(body.standard ? [h("p", {}, [`Nearest ${body.standard.series} values, the current each passes, its power and how far the current is from the one asked for:`]), standardTable(body.standard, "ohms-standard")] : []),
-          h("p", { id: "ohms-quarter" }, [body.quarter]),
-        ],
+    intro: "Fill in two of the voltage, the current and the resistance, the way they're written on a schematic (9, 2m, 4k7), and leave the third blank to find it, with the power the resistor turns into heat. For an LED's resistor, Help → LED resistors has a chart.",
+    rows: [v.row, i.row, r.row, values.row],
+    fields: [v.input, i.input, r.input, values.select],
+    ready: () => [v, i, r].filter((row) => row.input.value.trim()).length >= 2,
+    url: () => `api/tools/ohms?v=${typed(v)}&i=${typed(i)}&r=${typed(r)}&series=${values.select.value}`,
+    show: (body) => [
+      h("h3", { id: "ohms-answer" }, [body.answer]),
+      h("p", { class: "values" }, [body.working]),
+      h("p", { class: "values" }, [body.power]),
+      ...(body.standard
+        ? [
+            h("p", {}, [`Nearest ${body.standard.series} values, the current each passes, its power and how far the current is from the one asked for:`]),
+            h("table", { id: "ohms-standard" }, [h("tbody", {}, body.standard.options.map((/** @type {any} */ o) => h("tr", {}, [h("th", {}, [o.value]), h("td", { class: "values" }, [o.amps]), h("td", { class: "values" }, [o.power]), h("td", { class: "values" }, [o.off])])))]),
+          ]
+        : []),
+      h("p", { id: "ohms-quarter" }, [body.quarter]),
+    ],
   });
 }
 
 const CALCULATORS = {
   filter: "Filter (high-pass or low-pass)",
-  ohms: "Ohm's law and LED resistor",
+  ohms: "Ohm's law",
   divider: "Voltage divider",
   combine: "Parallel and series",
   db: "Decibels",
@@ -344,9 +306,9 @@ const CALCULATORS = {
  * opens again. The server works every sum out (`solum/calculators.py`).
  */
 export async function calculatorsSheet() {
-  const { filters, series, leds } = await tables();
+  const { filters, series } = await tables();
   const pick = selectRow("calc-pick", "Calculator", CALCULATORS);
-  const sections = [filterCalculator(filters, series), ohmsCalculator(series, leds), dividerCalculator(), combineCalculator(series), dbCalculator()];
+  const sections = [filterCalculator(filters, series), ohmsCalculator(series), dividerCalculator(), combineCalculator(series), dbCalculator()];
   const showPicked = () => {
     for (const s of sections) s.hidden = s.id !== `calc-${pick.select.value}`;
     remember("solum.calculator", pick.select.value);

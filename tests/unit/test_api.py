@@ -748,19 +748,14 @@ def test_resistor_colour_code(monkeypatch: pytest.MonkeyPatch) -> None:
     assert bad.status_code == 422 and "can't be a digit band" in bad.json()["message"]
 
 
-def test_the_led_resistor_calculator(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Calculators → Ohm's law, LED resistor (D-421): the shipped LEDs listed, one picked
-    by id, an unknown one refused in words."""
+def test_ohms_law_and_the_led_chart(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Calculators → Ohm's law and Help → LED resistors (D-421)."""
     c = client(monkeypatch, lambda _s: FakeEngine())
-    leds = c.get("/api/tools").json()["leds"]
-    assert leds["WP7113SURDK"] == "Red 5 mm (WP7113SURDK)" and len(leds) == 6
-    body = c.get("/api/tools/led", params={"supply": "9", "led": "WP7113SURDK", "i": "2m"})
-    assert body.json()["answer"] == "3.61 kΩ"
-    assert body.json()["brightness"][0].startswith("About 75 mcd")
-    bad = c.get("/api/tools/led", params={"supply": "9", "led": "LED99", "i": "2m"})
-    assert bad.status_code == 422 and "no LED called 'LED99'" in bad.json()["message"]
-    ohms = c.get("/api/tools/ohms", params={"v": "9", "i": "2m"}).json()
-    assert ohms["answer"] == "4.5 kΩ"
+    assert c.get("/api/tools/ohms", params={"v": "9", "i": "2m"}).json()["answer"] == "4.5 kΩ"
+    bad = c.get("/api/tools/ohms", params={"v": "9"})
+    assert bad.status_code == 422 and "leave the third blank" in bad.json()["message"]
+    chart = c.get("/api/guides/led-resistors").json()
+    assert chart["leds"][0]["name"] == "Red" and chart["rows"][4]["resistor"] == "4k7"
 
 
 def test_curve_features_for_a_live_curve(monkeypatch: pytest.MonkeyPatch) -> None:

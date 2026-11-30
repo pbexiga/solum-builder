@@ -7,20 +7,18 @@ import pytest
 
 from solum.calculators import (
     FilterError,
-    brightness_words,
-    calculator_leds,
     combine_view,
     corner_hz,
     db_view,
     divider_view,
     effect,
     filter_view,
-    led_view,
+    led_chart,
+    led_from,
     level_db,
     ohms_view,
     quarter_watt,
 )
-from solum.guides import led_guide
 from solum.models import load_models
 
 
@@ -243,9 +241,6 @@ def test_decibels_refuse_what_they_cant_use(args: dict[str, str], says: str) -> 
 
 LIBRARY = Path(__file__).parents[2] / "library"
 MODELS = load_models([LIBRARY / "models"])
-GUIDE = led_guide(LIBRARY)
-LEDS = calculator_leds(MODELS, GUIDE)
-RED, GREEN = LEDS["WP7113SURDK"], LEDS["WP7113GD"]
 
 
 def test_ohms_law_any_two_of_three() -> None:
@@ -296,113 +291,41 @@ def test_ohms_law_refuses_what_it_cant_use(args: tuple[str, str, str], says: str
         ohms_view(*args)
 
 
-def test_an_led_with_its_voltage_typed() -> None:
-    # PHASES.md's example: 9 V, a red LED at 1.8 V, 2 mA: (9 − 1.8) / 0.002 = 3k6, so 3k3
-    # ((9 − 1.8) / 3300 = 2.18 mA) or 3k9 (1.85 mA)
-    view = led_view("9", vf="1.8", i="2m")
-    assert view["answer"] == "3.6 kΩ" and view["vf_from"] == "as typed"
-    assert [(o["value"], o["amps"]) for o in view["standard"]["options"]] == [
-        ("3k3", "2.18 mA"),
-        ("3k9", "1.85 mA"),
-    ]
-    assert view["brightness"] == []  # no sheet to say how bright
-    assert led_view("9", vf="1.8", r="3k6")["answer"] == "2 mA"
-
-
 def test_an_leds_voltage_is_its_fitted_cards() -> None:
     """V = n·Vt·ln(I/IS + 1) + RS·I is the SPICE diode's forward curve: it gives what
     ngspice gave for every LED's validation record: the reds and green to 0.1 mV; the
     3 V blue and white to 2.5 mV, as `model_checks.diode_vf`'s three resizings of its
     resistor land a little off the current asked for at a 3.5 V drop."""
-    for led_id, led in LEDS.items():
-        for check in MODELS.get(led_id).info.validation:
+    for led_id in MODELS.ids("led"):
+        model = MODELS.get(led_id)
+        led = led_from(model, led_id)
+        assert led is not None
+        for check in model.info.validation:
             if check.quantity == "vf" and check.simulated is not None:
                 assert led.volts(check.conditions["if"]) == pytest.approx(
                     check.simulated, abs=2.5e-3
                 ), led_id
 
 
-def test_a_red_leds_resistor_and_brightness() -> None:
-    # the red 5 mm drops 1.77 V at 2 mA: (9 − 1.77) / 2 mA = 3.61 kΩ; 750 mcd at 20 mA
-    # is 75 mcd at 2 mA, 25 times the status LED's 3 mcd
-    view = led_view("9", RED, i="2m", reference=GUIDE.reference)
-    assert view["vf"] == "1.77 V"
-    assert view["answer"] == "3.61 kΩ"
-    assert view["brightness"][:2] == [
-        "About 75 mcd (millicandela: how bright an LED looks from the front).",
-        "An LED made for status lights gives about 3 mcd: this is 25 times brighter than it needs.",
-    ]
-    # a bigger resistor, no lower than 1 mA (no sheet shows less): (9 − 1.71) / 1 mA = 7k29,
-    # so 6k8 (E12, at or under), 1.07 mA, 40 mcd
-    assert view["brightness"][2] == (
-        "With a 6k8 it would take 1.07 mA and give about 40 mcd: still easy to see (1 mA is "
-        "as low as the LED's datasheet goes), and the battery lasts longer."
-    )
-    assert [o["mcd"] for o in view["standard"]["options"]] == ["82 mcd", "70 mcd"]
-    assert view["limit"] is None
+def test_the_current_meets_the_leds_curve() -> None:
+    # the red 5 mm on 9 V through 4k7: 1.54 mA, where (9 − V(I)) / 4700 = I
+    red = led_from(MODELS.get("WP7113SURDK"), "Red")
+    assert red is not None and red.max_amps == pytest.approx(0.03)
+    amps = red.amps(9.0, 4700.0)
+    assert amps == pytest.approx(1.54e-3, rel=0.005)
+    assert (9.0 - red.volts(amps)) / 4700.0 == pytest.approx(amps, rel=1e-6)
 
 
-def test_the_current_through_a_resistor_meets_the_leds_curve() -> None:
-    view = led_view("9", RED, r="4k7", reference=GUIDE.reference)
-    assert view["answer"] == "1.54 mA"
-    amps = 1.54e-3
-    assert (9 - RED.volts(amps)) / 4700 == pytest.approx(amps, rel=0.01)
-
-
-def test_brightness_in_words() -> None:
-    # the green 5 mm: 30 mcd at 10 mA, so 0.6 mcd at 0.2 mA (under the status LED's 1.2 mcd
-    # at the least) and 3 mcd at 1 mA (the status LED's typical)
-    assert GREEN.brightness is not None
-    dim = brightness_words(GREEN.brightness, 0.0002, GUIDE.reference)
-    assert dim[1] == "Dim: an LED made for status lights gives about 3 mcd."
-    same = brightness_words(GREEN.brightness, 0.001, GUIDE.reference)
-    assert same[0].startswith("About 3 mcd (millicandela")
-    assert same[1] == (
-        "An LED made for status lights gives about 3 mcd: this is about as bright, enough to "
-        "see it's on."
-    )
-
-
-def test_a_bigger_resistor_for_a_status_lights_brightness() -> None:
-    """The green 5 mm gives 30 mcd at 10 mA, so 3 mcd (a status light's) at 1 mA: at 5 mA
-    the suggestion aims at 1 mA for that brightness, not the floor; at 1 mA already, none."""
-    green = led_view("9", GREEN, i="5m", reference=GUIDE.reference)["brightness"]
-    assert green[2].startswith("With a 6k8 it would take")
-    assert "as bright as a status light needs" in green[2]
-    assert len(led_view("9", GREEN, i="1m", reference=GUIDE.reference)["brightness"]) == 2
-
-
-def test_over_an_leds_maximum_is_said() -> None:
-    # 9 V through 100 Ω into the red: about 70 mA, over its 30 mA
-    view = led_view("9", RED, r="100", reference=GUIDE.reference)
-    assert view["limit"] == (
-        "Over the LED's maximum of 30 mA (its sheet): it will fail. Use a bigger resistor."
-    )
-    assert len(view["brightness"]) == 2  # no second suggestion of a bigger resistor
-    options = led_view("9", RED, i="40m", reference=GUIDE.reference)["standard"]["options"]
-    assert all(o["limit"] for o in options)
-
-
-@pytest.mark.parametrize(
-    ("kwargs", "says"),
-    [
-        ({"vf": "1.8"}, "current or the resistor"),
-        ({"vf": "1.8", "i": "2m", "r": "4k7"}, "current or the resistor"),
-        ({"i": "2m"}, "Pick an LED, or type its voltage"),
-        ({"vf": "12", "i": "2m"}, "supply must be above the LED's voltage"),
-        ({"vf": "12", "r": "1k"}, "supply must be above the LED's voltage"),
-    ],
-)
-def test_an_led_refuses_what_it_cant_use(kwargs: dict[str, str], says: str) -> None:
-    with pytest.raises(FilterError, match=says):
-        led_view("9", **kwargs)
-
-
-def test_leds_listed_from_the_library() -> None:
-    """The shipped LEDs in leds.yaml's order, named with their sheet's brightness; without
-    the guide, by id and without."""
-    assert list(LEDS)[:2] == ["WP7113SURDK", "WP710A10SURDK"]
-    assert all(led.brightness for led in LEDS.values())
-    assert RED.max_amps == pytest.approx(0.03)
-    bare = calculator_leds(MODELS, None)
-    assert bare["WP7113GD"].name == "WP7113GD" and bare["WP7113GD"].brightness is None
+def test_the_led_resistor_chart() -> None:
+    """Help → LED resistors: one LED of each colour, E6 from 1k to 22k on 9 V, every
+    current in mA. A red drops 1.77 V at 2 mA, so 1k passes (9 − 1.8) / 1000 ≈ 7.1 mA and
+    22k 0.33 mA."""
+    chart = led_chart(MODELS)
+    assert [led["name"] for led in chart["leds"]] == ["Red", "Green", "Blue", "White"]
+    assert chart["leds"][0] == {"name": "Red", "volts": "1.77 V", "max": "30 mA"}
+    assert [row["resistor"] for row in chart["rows"]] == [
+        "1k", "1k5", "2k2", "3k3", "4k7", "6k8", "10k", "15k", "22k",
+    ]  # fmt: skip
+    assert chart["rows"][0]["amps"][0] == "7.1 mA"
+    assert chart["rows"][4]["amps"] == ["1.5 mA", "1.5 mA", "1.4 mA", "1.4 mA"]
+    assert chart["rows"][-1]["amps"][0] == "0.33 mA"

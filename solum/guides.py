@@ -139,41 +139,6 @@ def battery_guide(library_dir: Path) -> BatteryGuide:
     return _load(library_dir, "batteries", BatteryGuide)
 
 
-class LedBrightness(BaseModel):
-    """An LED's typical luminous intensity at its sheet's test current (D-421)."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    model: str = ""  # its card in library/models/led; the reference has none
-    name: str
-    mcd: float = Field(gt=0)
-    mcd_min: float | None = None
-    at: float = Field(gt=0)  # amps
-    angle: float = Field(gt=0)  # degrees, the sheet's 2θ½
-    source: str
-
-    def mcd_at(self, amps: float) -> float:
-        """Its intensity at `amps`: the sheet's figure scaled by current (every sheet in
-        leds.yaml draws intensity as a straight line through zero)."""
-        return self.mcd * amps / self.at
-
-
-class LedGuide(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    title: str
-    reference: LedBrightness  # an LED made to be a status light
-    leds: list[LedBrightness] = Field(min_length=1)
-
-
-def led_guide(library_dir: Path) -> LedGuide:
-    """`library/guides/leds.yaml`, checked (D-421)."""
-    guide = _load(library_dir, "leds", LedGuide)
-    for led in (guide.reference, *guide.leds):
-        led.source = " ".join(led.source.split())
-    return guide
-
-
 class AxialSize(BaseModel):
     """A two-leg part lying flat (legs at least `flat` holes apart) or standing (`stand`
     holes apart): a resistor by rating, a diode by package (D-367), an axial electrolytic by

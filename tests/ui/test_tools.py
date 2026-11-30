@@ -71,6 +71,21 @@ def test_resistor_colour_code(page: Page, base_url: str) -> None:
     expect(page.locator("#resistor-code")).to_have_count(0)
 
 
+def test_led_resistor_chart(page: Page, base_url: str, browser_errors: list[str]) -> None:
+    """Help → LED resistors (D-421): the chart of currents on 9 V by LED colour, with the
+    suggestions and the sum worked from the same numbers."""
+    open_circuit(page, base_url)
+    menu(page, "help-menu", "menu-led-resistors")
+    sheet = page.locator("#led-resistors")
+    expect(sheet.locator("#led-chart thead tr").first).to_have_text("ResistorRedGreenBlueWhite")
+    expect(sheet.locator("#led-chart tbody tr")).to_have_count(9)
+    expect(sheet.locator("#led-chart tbody tr").nth(4)).to_have_text("4k71.5 mA1.5 mA1.4 mA1.4 mA")
+    expect(sheet).to_contain_text("Start with 4k7")
+    expect(sheet).to_contain_text("(9 − 1.77) / 4700 = 1.5 mA")
+    expect(sheet).to_contain_text("far under each LED's maximum (30 mA or 25 mA)")
+    assert browser_errors == []
+
+
 def test_resistor_colour_chart(page: Page, base_url: str) -> None:
     """Help → Resistor colour code (D-095): the chart like the paper card, every colour
     painted, every multiplier, the tolerance letters, and two labelled examples."""
@@ -590,27 +605,6 @@ def test_calculators(page: Page, base_url: str, browser_errors: list[str]) -> No
     expect(page.locator("#calc-ohms .error")).to_contain_text("leave the third blank")
     expect(page.locator("#ohms-series")).to_be_hidden()
 
-    # its LED mode: a red 5 mm status LED at 2 mA from 9 V
-    page.locator("#ohms-mode").select_option("led")
-    expect(page.locator("#ohms-v")).to_be_hidden()
-    expect(page.locator("#led-hint")).to_contain_text("milliamps (mA)")
-    expect(page.locator("#led-vf")).to_be_hidden()
-    page.locator("#led-led").select_option("WP7113SURDK")
-    page.locator("#led-i").fill("2m")
-    expect(page.locator("#led-answer")).to_have_text("The resistor: 3.61 kΩ")
-    expect(page.locator("#led-standard tr").nth(0)).to_contain_text("3k3")
-    expect(page.locator("#led-brightness")).to_contain_text("25 times brighter than it needs")
-    expect(page.locator("#led-brightness")).to_contain_text("With a 6k8 it would take 1.07 mA")
-    page.locator("#led-i").fill("")
-    page.locator("#led-r").fill("100")
-    expect(page.locator("#led-limit")).to_contain_text("Over the LED's maximum of 30 mA")
-    # another LED, its voltage typed
-    page.locator("#led-led").select_option("typed")
-    page.locator("#led-vf").fill("1.8")
-    page.locator("#led-r").fill("3k6")
-    expect(page.locator("#led-answer")).to_have_text("The current: 2 mA")
-    expect(page.locator("#led-brightness")).to_have_count(0)
-
     # Voltage divider: 9 V, 10k and 10k, then a 100k load
     pick.select_option("divider")
     expect(page.locator("#div-supply")).to_have_value("9")
@@ -670,19 +664,12 @@ def test_the_calculators_window_grows_downwards(page: Page, base_url: str) -> No
         page.locator(field).fill(value)
     expect(page.locator("#filter-change")).to_be_visible()
     seen = {}
-    for name in ("filter", "divider", "combine", "db"):
+    for name in ("filter", "ohms", "divider", "combine", "db"):
         page.locator("#calc-pick").select_option(name)
         seen[name] = page.evaluate(MEASURE_CALCULATORS)
         assert (seen[name]["wider"], seen[name]["taller"]) == (0, 0), name
     assert len({round(m["top"]) for m in seen.values()}) == 1  # anchored at the top
     assert seen["db"]["height"] < seen["divider"]["height"] < seen["filter"]["height"]
-    # an LED's resistor at its longest (over the LED's maximum, D-421) fits too
-    page.locator("#calc-pick").select_option("ohms")
-    page.locator("#ohms-mode").select_option("led")
-    page.locator("#led-i").fill("40m")
-    expect(page.locator("#led-limit")).to_be_visible()
-    m = page.evaluate(MEASURE_CALCULATORS)
-    assert (m["wider"], m["taller"]) == (0, 0) and m["height"] < seen["filter"]["height"]
 
 
 def test_the_calculators_window_scrolls_only_on_a_short_screen(page: Page, base_url: str) -> None:

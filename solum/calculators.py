@@ -6,16 +6,15 @@ the numbers shown. Pure; values parsed and written by `units`.
 - Resistors or capacitors in series and in parallel, and the standard pair that makes a
   value (`combine_view`).
 - Decibels and voltage ratios (`db_view`).
-- Ohm's law, the power and a ¼ W resistor (`ohms_view`); an LED's resistor and how bright
-  it is (`led_view`, D-421).
+- Ohm's law, the power and a ¼ W resistor (`ohms_view`, D-421).
+- The LED resistor chart Help shows (`led_chart`, D-421).
 """
 
 import math
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from solum.guides import LedBrightness, LedGuide
-from solum.models import ModelLibrary
+from solum.models import Model, ModelLibrary
 from solum.units import (
     format_quantity,
     format_value,
@@ -473,210 +472,85 @@ def ohms_view(v: str = "", i: str = "", r: str = "", series: str = "E12") -> dic
     return view
 
 
-# ---- an LED's resistor -----------------------------------------------------------------
+# ---- the LED resistor chart (Help → LED resistors) --------------------------------------
 
 THERMAL_VOLTS = 1.380649e-23 * 300.15 / 1.602176634e-19  # kT/q at ngspice's 27 °C
+CHART_LEDS = (  # one 5 mm LED of each colour (library/models/led)
+    ("WP7113SURDK", "Red"),
+    ("WP7113GD", "Green"),
+    ("WP7113QBC-D", "Blue"),
+    ("WP7113QWC-D", "White"),
+)
+CHART_SUPPLY = 9.0
+CHART_AT = 0.002  # the current each LED's voltage is given at
 
 
 @dataclass(frozen=True)
 class Led:
-    """An LED for the calculator: its fitted diode card (`is_`, `n`, `rs`: V = n·Vt·ln(I/IS
-    + 1) + RS·I, the SPICE diode's forward curve), its maximum DC current and its sheet's
-    brightness, when known."""
+    """An LED's fitted diode card (`is_`, `n`, `rs`: V = n·Vt·ln(I/IS + 1) + RS·I, the SPICE
+    diode's forward curve) and its maximum DC current, when its record gives one."""
 
     name: str
     is_: float
     n: float
     rs: float
     max_amps: float | None = None
-    brightness: LedBrightness | None = None
 
     def volts(self, amps: float) -> float:
         """Its forward voltage at `amps`."""
         return self.n * THERMAL_VOLTS * math.log1p(amps / self.is_) + self.rs * amps
 
-
-def calculator_leds(models: ModelLibrary, guide: LedGuide | None) -> dict[str, Led]:
-    """Every LED model as the calculator's LED, by id: those in leds.yaml first, in its
-    order, named and with their sheet's brightness; any other (one you added) by its id,
-    without."""
-    listed = {b.model: b for b in guide.leds} if guide else {}
-    ids = [m for m in listed if m in models] + [m for m in models.ids("led") if m not in listed]
-    out = {}
-    for model_id in ids:
-        model = models.get(model_id)
-        is_, n, rs = (model.param(k) for k in ("is", "n", "rs"))
-        if is_ is None:
-            continue  # not a diode card the curve can be read from
-        shine = listed.get(model_id)
-        out[model_id] = Led(
-            name=f"{shine.name} ({model_id})" if shine else model_id,
-            is_=is_,
-            n=n or 1.0,  # SPICE's defaults
-            rs=rs or 0.0,
-            max_amps=model.info.ratings.get("if_avg"),
-            brightness=shine,
-        )
-    return out
+    def amps(self, supply: float, ohms: float) -> float:
+        """The current through `ohms` and this LED from `supply`: where the resistor's line
+        meets the LED's curve, by bisection (log-spaced)."""
+        low, high = 1e-12, supply / ohms
+        for _ in range(200):
+            mid = math.sqrt(low * high)
+            low, high = (mid, high) if supply - ohms * mid - self.volts(mid) > 0 else (low, mid)
+        return math.sqrt(low * high)
 
 
-def _led_amps(supply: float, ohms: float, led: Led | None, vf: float) -> float:
-    """The current through `ohms` and the LED from `supply`: the LED's curve met by
-    bisection (log-spaced), or (supply − vf) / R for a typed voltage."""
-    if led is None:
-        return (supply - vf) / ohms
-    low, high = 1e-12, supply / ohms
-    for _ in range(200):
-        mid = math.sqrt(low * high)
-        low, high = (mid, high) if supply - ohms * mid - led.volts(mid) > 0 else (low, mid)
-    return math.sqrt(low * high)
-
-
-def _mcd(mcd: float) -> str:
-    """An intensity to two figures: "450 mcd", "4.6 mcd"."""
-    return f"{float(f'{mcd:.2g}'):g} mcd"
-
-
-LOWEST_SHOWN = 0.001  # amps: the LED sheets' curves can't be read below about 1 mA (D-421)
-
-
-def brightness_words(led: LedBrightness, amps: float, reference: LedBrightness) -> list[str]:
-    """How bright an LED is at `amps`, in short plain lines for someone learning: what it
-    gives, then against an LED made for status lights (`reference`, leds.yaml) (D-421)."""
-    mcd = led.mcd_at(amps)
-    lines = [f"About {_mcd(mcd)} (millicandela: how bright an LED looks from the front)."]
-    needs = f"An LED made for status lights gives about {_mcd(reference.mcd)}"
-    if mcd < (reference.mcd_min or reference.mcd):
-        lines.append(f"Dim: {needs[0].lower()}{needs[1:]}.")
-    elif mcd < 2.0 * reference.mcd:
-        lines.append(f"{needs}: this is about as bright, enough to see it's on.")
-    else:
-        lines.append(f"{needs}: this is {mcd / reference.mcd:.0f} times brighter than it needs.")
-    return lines
-
-
-def _dimmer(
-    supply: float, led: Led, amps: float, series: str, reference: LedBrightness
-) -> str | None:
-    """A bigger standard resistor that still lights the LED well: one for the status-light
-    brightness, but never below `LOWEST_SHOWN` (no sheet shows less); None when the current
-    is already about that low."""
-    if led.brightness is None:
+def led_from(model: Model, name: str) -> Led | None:
+    """An LED model as an `Led`, or None when its card isn't a diode the curve can be read
+    from."""
+    is_, n, rs = (model.param(k) for k in ("is", "n", "rs"))
+    if is_ is None:
         return None
-    enough = reference.mcd / led.brightness.mcd * led.brightness.at  # a status light's
-    target = max(enough, LOWEST_SHOWN)
-    if target >= 0.9 * amps or supply <= led.volts(target):
-        return None
-    exact = (supply - led.volts(target)) / target
-    ohms = max(series_values(exact / 2.0, exact, series))  # at or under: at least `target`
-    at = _led_amps(supply, ohms, led, 0.0)
-    why = (
-        "as bright as a status light needs"
-        if enough >= LOWEST_SHOWN * (1 - 1e-9)
-        else "still easy to see (1 mA is as low as the LED's datasheet goes)"
-    )
-    return (
-        f"With a {format_value(ohms, 4)} it would take {format_quantity(at, 'A')} and give "
-        f"about {_mcd(led.brightness.mcd_at(at))}: {why}, and the battery lasts longer."
-    )
+    max_amps = model.info.ratings.get("if_avg")
+    return Led(name=name, is_=is_, n=n or 1.0, rs=rs or 0.0, max_amps=max_amps)  # SPICE defaults
 
 
-def _limit(led: Led | None, amps: float) -> str | None:
-    if led is None or led.max_amps is None or amps <= led.max_amps:
-        return None
-    return (
-        f"Over the LED's maximum of {format_quantity(led.max_amps, 'A')} (its sheet): it "
-        "will fail. Use a bigger resistor."
-    )
+def _milliamps(amps: float) -> str:
+    """A current in mA to two figures, whatever its size, so a chart reads in one unit:
+    "7.0 mA", "0.73 mA"."""
+    ma = amps * 1000
+    return f"{ma:.1f} mA" if ma >= 1 else f"{ma:.2f} mA"
 
 
-def led_view(
-    supply: str,
-    led: Led | None = None,
-    vf: str = "",
-    i: str = "",
-    r: str = "",
-    series: str = "E12",
-    reference: LedBrightness | None = None,
-) -> dict[str, Any]:
-    """An LED's resistor from `supply`: the LED's voltage from its card (`led`) or as typed
-    (`vf`), and the current (`i`) or the resistor (`r`), the other found with the sum written
-    out. A resistor found comes with the standard values either side in `series` and the
-    current each passes. The power in the resistor and the ¼ W check; how bright the LED is
-    against `reference` when its sheet's brightness is known; a current over its maximum
-    said."""
-    volts = _read(supply, "V", "supply")
-    if bool(i.strip()) == bool(r.strip()):
-        raise FilterError("Fill in the current or the resistor, and leave the other blank.")
-    typed = 0.0
-    if led is None:
-        if not vf.strip():
-            raise FilterError("Pick an LED, or type its voltage.")
-        typed = _read(vf, "V", "LED's voltage")
-    series = _series(series)
-
-    def drop(amps: float) -> float:
-        return led.volts(amps) if led else typed
-
-    if i.strip():
-        amps = _read(i, "A", "current")
-        if volts <= drop(amps):
-            raise FilterError(
-                f"The supply must be above the LED's voltage ({format_quantity(drop(amps), 'V')} "
-                f"at {format_quantity(amps, 'A')})."
-            )
-        ohms = (volts - drop(amps)) / amps
-        found = "ohms"
-        working = (
-            f"R = (Vsupply − Vled) / I: ({format_quantity(volts, 'V')} − "
-            f"{format_quantity(drop(amps), 'V')}) / {format_quantity(amps, 'A')} = "
-            f"{format_quantity(ohms, OHM)}"
-        )
-    else:
-        ohms = _read(r, OHM, "resistor")
-        if led is None and volts <= typed:
-            raise FilterError(
-                f"The supply must be above the LED's voltage ({format_quantity(typed, 'V')})."
-            )
-        amps = _led_amps(volts, ohms, led, typed)
-        found = "amps"
-        working = (
-            f"I = (Vsupply − Vled) / R: ({format_quantity(volts, 'V')} − "
-            f"{format_quantity(drop(amps), 'V')}) / {format_quantity(ohms, OHM)} = "
-            f"{format_quantity(amps, 'A')}"
-        )
-    shine = led.brightness if led else None
-
-    bright: list[str] = []
-    if led and shine and reference:
-        bright = brightness_words(shine, amps, reference)
-        over = _limit(led, amps)  # it already says to use a bigger resistor
-        dimmer = None if over else _dimmer(volts, led, amps, series, reference)
-        bright += [dimmer] if dimmer else []
-
-    view: dict[str, Any] = {
-        "found": found,
-        "answer": format_quantity(
-            ohms if found == "ohms" else amps, OHM if found == "ohms" else "A"
-        ),
-        "vf": format_quantity(drop(amps), "V"),
-        "vf_from": "from its fitted curve" if led else "as typed",
-        "working": working,
-        "quarter": quarter_watt((volts - drop(amps)) * amps),
-        "brightness": bright,
-        "limit": _limit(led, amps),
+def led_chart(models: ModelLibrary) -> dict[str, Any]:
+    """Help → LED resistors (D-421): for one LED of each colour (`CHART_LEDS`), its voltage
+    at 2 mA, its maximum current, and the current each E6 resistor from 1k to 22k passes
+    from 9 V, every figure from the LED's fitted card."""
+    leds = [
+        led for model_id, name in CHART_LEDS if model_id in models
+        if (led := led_from(models.get(model_id), name)) is not None
+    ]  # fmt: skip
+    resistors = series_values(1e3, 22e3, "E6")
+    return {
+        "supply": format_quantity(CHART_SUPPLY, "V"),
+        "leds": [
+            {
+                "name": led.name,
+                "volts": format_quantity(led.volts(CHART_AT), "V"),
+                "max": format_quantity(led.max_amps, "A") if led.max_amps else "",
+            }
+            for led in leds
+        ],
+        "rows": [
+            {
+                "resistor": format_value(r, 4),
+                "amps": [_milliamps(led.amps(CHART_SUPPLY, r)) for led in leds],
+            }
+            for r in resistors
+        ],
     }
-    if found == "ohms":
-        options = []
-        for s in _either_side(ohms, series):
-            at = _led_amps(volts, s, led, typed)
-            options.append(
-                {
-                    "value": format_value(s, 4),
-                    "amps": format_quantity(at, "A"),
-                    "mcd": _mcd(shine.mcd_at(at)) if shine else "",
-                    "limit": bool(_limit(led, at)),
-                }
-            )
-        view["standard"] = {"series": series, "options": options}
-    return view

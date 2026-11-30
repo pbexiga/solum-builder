@@ -81,7 +81,7 @@ The resistor sets the LED's current:
 
 A red LED drops about 2 V. On 9 V, for 2 mA: (9 − 2) / 0.002 = 3.5 kΩ; use a `3k3` or `3k9`. The common `4k7` gives (9 − 2) / 4700 = 1.5 mA, plenty for a modern LED. Blue and white LEDs drop about 3 V.
 
-Tools → **Calculators…** → *Ohm's law and LED resistor* works it out from the LED's own curve, with the standard values either side and how bright each makes it.
+Help → **LED resistors…** has a chart of the current each common resistor gives each LED colour on 9 V, with suggestions.
 
 ## Gain from two resistors
 
@@ -140,4 +140,4 @@ Any three of the five give the other two, except L, C and the peak, which leave 
 - A pedal drawing 20 mA from 9 V uses 9 × 0.02 = 0.18 W.
 - A `100` Ω resistor in the supply line with 20 mA through it drops 0.02 × 100 = 2 V and turns 0.02 × 0.02 × 100 = 0.04 W into heat, well inside a ¼ W resistor.
 
-Tools → **Calculators…** → *Ohm's law and LED resistor* finds any one of V, I and R from the other two, with the power and whether a ¼ W resistor copes.
+Tools → **Calculators…** → *Ohm's law* finds any one of V, I and R from the other two, with the power and whether a ¼ W resistor copes.

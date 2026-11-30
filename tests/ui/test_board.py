@@ -255,7 +255,7 @@ def test_show_values_is_a_setting_remembered(page: Page, base_url: str) -> None:
     body = page.locator("#board-settings-body")
     expect(body.locator(".board-settings-head")).to_have_text(["Show", "While editing"])
     expect(body.locator("button[data-setting]")).to_have_text(
-        ["Values", "Rails", "Ratsnest", "See-through", "Auto-grow", "Allow shorts"]
+        ["Values", "Rails", "Ratsnest", "See-through", "Off-board", "Auto-grow", "Allow shorts"]
     )
     expect(page.locator("#board-tools button")).to_have_text(["Hide parts", "Flip"])
     box.click()
@@ -346,7 +346,7 @@ def test_the_board_size_changes_by_hand(
     # auto-grow off: the margin greyed
     page.locator("#board-settings > summary").click()
     page.locator("#board-settings-body button[data-setting='grow']").click()
-    expect(page.locator("#board g.board")).to_have_class("board board-fixed")
+    expect(page.locator("#board g.board")).to_have_class(re.compile(r"\bboard-fixed\b"))
     page.locator("#board-settings-body button[data-setting='grow']").click()
     page.wait_for_function("!document.documentElement.hasAttribute('data-saving')")
 
@@ -462,20 +462,30 @@ def test_parts_are_placed_turned_moved_cut_and_linked_by_hand(
     drag_to(page, hole_point(page, 11, 1), hole_point(page, 11, 7))  # L2 to L8, both GND
     expect(page.locator("#board .board-link")).to_have_count(3)
     expect_matches(page)
-    # from its end, a tap (one solder dot for both, D-410); a click without moving lifts it
-    drag_to(page, hole_point(page, 11, 7), hole_point(page, 11, 8))  # L8 to L9
-    expect(page.locator("#board .board-link")).to_have_count(4)
-    expect(page.locator("#board .link-tap[data-hole='L8']")).to_have_count(1)
-    page.mouse.click(*hole_point(page, 11, 8))
+    laid = page.locator("#board .board-link[data-a='11,1']")
+    # its end dragged moves that end: L8 to L9 and back, one link still, no tap (D-416)
+    drag_to(page, hole_point(page, 11, 7), hole_point(page, 11, 8))
     expect(page.locator("#board .board-link")).to_have_count(3)
+    expect(laid).to_have_attribute("data-b", "11,8")
     expect(page.locator("#board .link-tap")).to_have_count(0)
+    drag_to(page, hole_point(page, 11, 8), hole_point(page, 11, 7))
+    expect(laid).to_have_attribute("data-b", "11,7")
     expect_matches(page)
     # a right-click on a link: Tap here splits it where it was clicked (L5, on the
-    # collector's strip: a short, so undone)
+    # collector's strip: a short), and Lift the tap on the tap joins it again (D-416)
     page.mouse.click(*hole_point(page, 11, 4), button="right")
     page.get_by_text("Tap here (L5)").click()
     expect(page.locator("#board .board-link")).to_have_count(4)
     expect(page.locator("#board .link-tap[data-hole='L5']")).to_have_count(1)
+    page.mouse.click(*hole_point(page, 11, 4), button="right")
+    page.get_by_text("Lift the tap (L5)").click()
+    expect(page.locator("#board .board-link")).to_have_count(3)
+    expect(page.locator("#board .link-tap")).to_have_count(0)
+    expect(laid).to_have_attribute("data-b", "11,7")
+    expect_matches(page)
+    # a click on its end without moving lifts it
+    page.mouse.click(*hole_point(page, 11, 7))
+    expect(page.locator("#board .board-link")).to_have_count(2)
     page.keyboard.press("Control+z")
     expect(page.locator("#board .board-link")).to_have_count(3)
     page.keyboard.press("Escape")  # Links off: moving parts again (no Parts button, D-406)
@@ -804,6 +814,47 @@ def test_flip_shows_the_back_and_hide_parts_the_front_s_copper(page: Page, base_
     expect(board).not_to_have_attribute("transform", re.compile("scale"))
     hide.click()
     expect(page.locator("#board g.board.copper")).to_have_count(0)
+
+
+def test_hide_parts_keeps_the_off_board_parts_and_the_setting_hides_them(
+    page: Page, base_url: str
+) -> None:
+    """D-416: Hide parts hides only the parts on the board: VR1 and its wires stay drawn,
+    landing on their holes, as on the back. *Off-board* off in Settings hides them in every
+    view, and stays off after a reload."""
+    open_with_board(page, base_url, load_yaml(REPO / "tests/fixtures/stripboard/rangemaster.yaml"))
+    show_board(page)
+    vr1 = page.locator("#board .off-items .off-item[data-item='VR1']")
+    wire = page.locator("#board .off-wire .wire").first
+    r1 = page.locator("#board .board-part[data-ref='R1'] .body").first
+    hide, flip = page.locator("#board-hide"), page.locator("#board-flip")
+    hide.click()
+    expect(page.locator("#board g.board.copper")).to_have_count(1)
+    expect(r1).to_be_hidden()
+    expect(vr1).to_be_visible()
+    expect(wire).to_be_visible()
+    hide.click()
+    flip.click()  # the back: the jacks' and pots' wires are soldered there too
+    expect(vr1).to_be_visible()
+    flip.click()
+    page.locator("#board-settings > summary").click()
+    toggle = page.locator("#board-settings-body button[data-setting='offBoard']")
+    expect(toggle).to_have_attribute("aria-pressed", "true")
+    toggle.click()
+    expect(toggle).to_have_attribute("aria-pressed", "false")
+    expect(vr1).to_have_count(0)
+    expect(page.locator("#board .off-wire")).to_have_count(0)
+    expect(r1).to_be_visible()
+    page.reload()
+    show_board(page)
+    expect(vr1).to_have_count(0)
+    hide.click()
+    expect(vr1).to_have_count(0)
+    hide.click()
+    if not toggle.is_visible():  # the pane's fold may be remembered
+        page.locator("#board-settings > summary").click()
+    toggle.click()
+    expect(vr1).to_be_visible()
 
 
 def test_a_join_no_link_can_make_is_explained_in_warnings(page: Page, base_url: str) -> None:

@@ -194,6 +194,41 @@ def test_a_link_is_tapped_at_a_hole_it_passes_over() -> None:
         edit(GOOD, holes_edit("tap", "L1", "L3", "L2"))
 
 
+def test_a_tap_is_lifted_back_into_one_link() -> None:
+    """D-416: Lift the tap joins the two links ending in a hole, one above it and one below,
+    into one, in the first one's place: the reverse of `tap`. No tap there, or a hole where
+    the links don't run on either side of it, refused by name."""
+    tapped = edit(GOOD, holes_edit("tap", "B8", "B1", "B4"))
+    lifted = edit(tapped, holes_edit("untap", "B4"))
+    assert layout_data(lifted)["links"] == [["B1", "B8"], ["K2", "K8"]]
+    with pytest.raises(EditError, match="There's no tap at B5"):
+        edit(tapped, holes_edit("untap", "B5"))
+    with pytest.raises(EditError, match="There's no tap at B8"):
+        edit(GOOD, holes_edit("untap", "B8"))
+    same_side = edit(GOOD, holes_edit("link", "B8", "B4"))  # both below B8's other ends: not a line
+    with pytest.raises(EditError, match="one link above B8 and one below it"):
+        edit(same_side, holes_edit("untap", "B8"))
+
+
+def test_a_links_end_moves_along_its_column() -> None:
+    """D-416: `relink` moves one end (holes: that end, the other end, where it goes), the
+    link shorter or longer in its place in the list; onto its other end's strip, off its
+    column, a duplicate or no such link, refused by name."""
+    longer = edit(GOOD, holes_edit("relink", "B8", "B1", "B10"))
+    assert layout_data(longer)["links"] == [["B1", "B10"], ["K2", "K8"]]
+    shorter = edit(GOOD, holes_edit("relink", "B1", "B8", "B3"))
+    assert layout_data(shorter)["links"] == [["B3", "B8"], ["K2", "K8"]]
+    with pytest.raises(EditError, match="A link runs down a column, from one strip to another"):
+        edit(GOOD, holes_edit("relink", "B8", "B1", "B1"))
+    with pytest.raises(EditError, match="A link runs down a column"):
+        edit(GOOD, holes_edit("relink", "B8", "B1", "C9"))
+    both = edit(GOOD, holes_edit("link", "B1", "B5"))
+    with pytest.raises(EditError, match="There's a link from B1 to B5 already"):
+        edit(both, holes_edit("relink", "B8", "B1", "B5"))
+    with pytest.raises(EditError, match="no link from L1 to L3"):
+        edit(GOOD, holes_edit("relink", "L1", "L3", "L5"))
+
+
 def test_shorts_are_the_pairs_of_nets_the_board_joins() -> None:
     assert shorts(GOOD, RANGEMASTER, MODELS, TABLE) == {}
     mended = edit(GOOD, holes_edit("uncut", "G8"))

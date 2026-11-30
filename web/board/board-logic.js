@@ -945,6 +945,7 @@ export const BOARD_SETTINGS = /** @type {const} */ ([
   { key: "shorts", label: "Allow shorts", group: "edit", on: true, acts: true, title: "A move that makes a short is allowed, the short shown red. Off: it's refused" },
   { key: "next", label: "Suggest next", group: "tray", on: true, acts: true, title: "Suggest the part to place next, at the top of the tray" },
   { key: "seeThrough", label: "See-through", group: "show", on: false, acts: true, title: "The parts faint, so the copper and the cuts under them show (T)" },
+  { key: "offBoard", label: "Off-board", group: "show", on: true, acts: true, title: "The off-board parts (jacks, pots, the footswitch, Power) and their wires, on either side of the board. Off: hidden in every view (D-416)" },
   { key: "mirror", label: "Flip", group: "bar", on: false, acts: true, title: "The back of the board: the copper side, turned over as you hold it to solder. Off: the front, the parts side" },
 ]);
 
@@ -1324,6 +1325,37 @@ export function linkFrom(from, to) {
 export function linkTap(link, hole) {
   const [top, bottom] = [...link].sort((p, q) => p[1] - q[1]);
   return hole[0] === top[0] && top[1] < hole[1] && hole[1] < bottom[1] ? [link[0], link[1], hole] : null;
+}
+
+/**
+ * Whether *Lift the tap* is offered at `hole` (D-416): exactly two links end there, one
+ * above it and one below, in a line (as `edit.py`'s `untap` takes it).
+ * @param {Array<[Hole, Hole]>} links @param {Hole} hole @returns {boolean}
+ */
+export function liftsTap(links, hole) {
+  const same = (/** @type {Hole} */ p) => p[0] === hole[0] && p[1] === hole[1];
+  const far = links.filter(([a, b]) => same(a) || same(b)).map(([a, b]) => (same(a) ? b : a));
+  return far.length === 2 && far.filter((p) => p[1] < hole[1]).length === 1 && far.filter((p) => p[1] > hole[1]).length === 1;
+}
+
+/**
+ * A link's end pressed (D-416): `[that end, the other end]`, or null when `hole` isn't one
+ * of its ends (a press along it).
+ * @param {[Hole, Hole]} link @param {Hole} hole @returns {[Hole, Hole] | null}
+ */
+export function linkEnd(link, hole) {
+  const i = link.findIndex((p) => p[0] === hole[0] && p[1] === hole[1]);
+  return i < 0 ? null : [link[i], link[1 - i]];
+}
+
+/**
+ * The link's end `end` dragged to the strip of `to` (D-416): the edit's holes `[end, other,
+ * where it goes]` (its column kept), or null when it hasn't moved strip. Onto its other
+ * end's strip it's sent, and the server refuses it in words.
+ * @param {[Hole, Hole]} ends `linkEnd`'s @param {Hole} to @returns {[Hole, Hole, Hole] | null}
+ */
+export function relinkTo([end, other], to) {
+  return to[1] === end[1] ? null : [end, other, [end[0], to[1]]];
 }
 
 /**

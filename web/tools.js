@@ -8,7 +8,7 @@
 
 import { getJson, postJson } from "./api.js";
 import { sheet } from "./editor/form.js";
-import { resistorDrawing, resistorGuideSheet } from "./help.js";
+import { ohmsLawSheet, resistorDrawing, resistorGuideSheet } from "./help.js";
 import { h, infoPopup } from "./panels.js";
 import { ORIGIN_TAGS, SHOWS, checksText, excludedText, originText, partGroups } from "./parts.js";
 import { debounce, latestOnly } from "./state.js";
@@ -268,13 +268,15 @@ function ohmsCalculator(series) {
   const i = inputRow("ohms-i", "Current", "e.g. 2m");
   const r = inputRow("ohms-r", "Resistance", "e.g. 4k7");
   const values = selectRow("ohms-series", "Standard values", series);
+  const explain = h("button", { type: "button", id: "open-ohms-law", class: "explain" }, ["What is Ohm's law?…"]);
+  explain.addEventListener("click", ohmsLawSheet);
   const showSeries = () => (values.row.hidden = Boolean(r.input.value.trim()));
   r.input.addEventListener("input", showSeries);
   showSeries();
   return calculator({
     key: "ohms",
     intro: "Fill in two of the voltage, the current and the resistance, the way they're written on a schematic (9, 2m, 4k7), and leave the third blank to find it, with the power the resistor turns into heat. For an LED's resistor, Help → LED resistors has a chart.",
-    rows: [v.row, i.row, r.row, values.row],
+    rows: [explain, v.row, i.row, r.row, values.row],
     fields: [v.input, i.input, r.input, values.select],
     ready: () => [v, i, r].filter((row) => row.input.value.trim()).length >= 2,
     url: () => `api/tools/ohms?v=${typed(v)}&i=${typed(i)}&r=${typed(r)}&series=${values.select.value}`,

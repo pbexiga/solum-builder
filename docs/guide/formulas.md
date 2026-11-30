@@ -140,4 +140,4 @@ Any three of the five give the other two, except L, C and the peak, which leave 
 - A pedal drawing 20 mA from 9 V uses 9 × 0.02 = 0.18 W.
 - A `100` Ω resistor in the supply line with 20 mA through it drops 0.02 × 100 = 2 V and turns 0.02 × 0.02 × 100 = 0.04 W into heat, well inside a ¼ W resistor.
 
-Tools → **Calculators…** → *Ohm's law* finds any one of V, I and R from the other two, with the power and whether a ¼ W resistor copes.
+Help → **Ohm's law…** explains it simply. Tools → **Calculators…** → *Ohm's law* finds any one of V, I and R from the other two, with the power and whether a ¼ W resistor copes.

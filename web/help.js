@@ -2,7 +2,7 @@
  * Help menu pages (DOM, D-095): Documentation (the user guide's pages in a large window,
  * D-290), Choosing capacitors (from the capacitor guide the server
  * serves, the same text as the inspector's hints), Resistor colour code (the chart, from
- * the server's colour table), LED resistors (D-421), Hot keys and About. Also the resistor drawing the Tools calculator uses.
+ * the server's colour table), Ohm's law and LED resistors (D-421), Hot keys and About. Also the resistor drawing the Tools calculator uses.
  */
 
 import { getJson } from "./api.js";
@@ -176,6 +176,50 @@ export async function resistorGuideSheet() {
       h("div", { class: "band-examples" }, examples.map((/** @type {any} */ e) => exampleResistor(e, byName))),
       colourChart(colours),
       ...writingValues(),
+    ],
+  });
+}
+
+/**
+ * Help → Ohm's law (D-421): what voltage, current and resistance are, V = I × R and its
+ * two other ways round, power, and where it shows up in a pedal; simple, for learning.
+ */
+export function ohmsLawSheet() {
+  const sum = (/** @type {string} */ text) => h("p", { class: "values" }, [text]);
+  sheet({
+    title: "Ohm's law",
+    id: "ohms-law",
+    wide: true,
+    body: [
+      h("p", {}, ["Ohm's law links the three things in any circuit:"]),
+      h("ul", {}, [
+        h("li", {}, [h("strong", {}, ["Voltage"]), " (V, in volts): the push. A 9 V battery pushes harder than a 1.5 V one."]),
+        h("li", {}, [h("strong", {}, ["Current"]), " (I, in amps): how much electricity flows. In a pedal it's small, so it's counted in milliamps (mA), thousandths of an amp: 2m is 2 mA."]),
+        h("li", {}, [h("strong", {}, ["Resistance"]), " (R, in ohms, Ω): how much a part holds the flow back. That's what a resistor does. 4k7 is 4,700 Ω."]),
+      ]),
+      h("h3", {}, ["The law"]),
+      sum("V = I × R"),
+      h("p", {}, ["The same sum, turned round to find whichever one you're missing:"]),
+      sum("I = V / R    and    R = V / I"),
+      h("p", {}, ["More push gives more current; more resistance gives less."]),
+      h("h3", {}, ["An example"]),
+      h("p", {}, ["A 4k7 resistor across a 9 V battery:"]),
+      sum("I = 9 V / 4700 Ω = 0.0019 A = 1.9 mA"),
+      h("p", {}, ["Double the resistor to 9k4 and the current halves, to about 0.95 mA. Double the battery to 18 V and the current doubles, to 3.8 mA."]),
+      h("h3", {}, ["Power: the heat"]),
+      h("p", {}, ["The current through a resistor turns into heat. How much, in watts:"]),
+      sum("P = V × I"),
+      h("p", {}, ["The 4k7 on 9 V: 9 × 0.0019 = 0.017 W (17 mW). An ordinary resistor is rated ¼ W (0.25 W), so that's nothing. It matters only when the resistance is small: 100 Ω across 9 V passes 90 mA and makes 0.81 W, enough to burn a ¼ W resistor."]),
+      h("h3", {}, ["Only the voltage across the resistor counts"]),
+      h("p", {}, ["Use the voltage across the resistor itself, not the whole supply. An LED keeps about 1.8 V (red) to 2.7 V (blue) across itself, so with one in series a 4k7 on 9 V gets only 9 − 1.8 = 7.2 V: 7.2 / 4700 = 1.5 mA. Help → LED resistors has a chart."]),
+      h("h3", {}, ["Where it shows up in a pedal"]),
+      h("ul", {}, [
+        h("li", {}, ["Picking an LED's resistor, as above."]),
+        h("li", {}, ["A voltage divider: two resistors from 9 V to ground share the current, so each takes part of the voltage: the 4.5 V bias many pedals use (Tools → Calculators → Voltage divider)."]),
+        h("li", {}, ["A resistor in the power line drops I × R: 100 Ω with 20 mA through it drops 2 V, so the circuit gets 7 V."]),
+        h("li", {}, ["How much a pedal draws from its battery: its current, in mA."]),
+      ]),
+      h("p", {}, ["Tools → Calculators → Ohm's law works these sums for you, with the power and the nearest standard resistor values."]),
     ],
   });
 }

@@ -71,6 +71,22 @@ def test_resistor_colour_code(page: Page, base_url: str) -> None:
     expect(page.locator("#resistor-code")).to_have_count(0)
 
 
+def test_ohms_law_explained(page: Page, base_url: str) -> None:
+    """Help → Ohm's law (D-421): the simple explanation, opened from the Help menu and from
+    the calculator's link."""
+    open_circuit(page, base_url)
+    menu(page, "help-menu", "menu-ohms-law")
+    sheet = page.locator("#ohms-law")
+    expect(sheet).to_contain_text("I = 9 V / 4700 Ω = 0.0019 A = 1.9 mA")
+    expect(sheet.locator("h3").first).to_have_text("The law")
+    page.keyboard.press("Escape")
+    menu(page, "tools-menu", "menu-calculators")
+    page.locator("#calc-pick").select_option("ohms")
+    page.locator("#open-ohms-law").click()
+    expect(page.locator("#ohms-law")).to_be_visible()
+    expect(page.locator("#calculators")).to_have_count(0)
+
+
 def test_led_resistor_chart(page: Page, base_url: str, browser_errors: list[str]) -> None:
     """Help → LED resistors (D-421): the chart of currents on 9 V by LED colour, with the
     suggestions and the sum worked from the same numbers."""

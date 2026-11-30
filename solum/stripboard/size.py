@@ -31,7 +31,7 @@ def used_holes(layout: Layout, board: Mapping[str, BoardPart]) -> dict[Hole, str
     for placed in layout.parts:
         legs = placed.holes
         part = board.get(placed.ref)
-        for hole in (body_holes(part, legs, placed.standing) if part else set()) | set(
+        for hole in (body_holes(part, legs, placed.standing, placed.body) if part else set()) | set(
             legs.values()
         ):
             used[hole] = placed.ref
@@ -56,7 +56,7 @@ def used_box(layout: Layout, board: Mapping[str, BoardPart]) -> Box | None:
         part = board.get(placed.ref)
         holes += legs.values()
         if part:
-            holes += body_holes(part, legs, placed.standing)
+            holes += body_holes(part, legs, placed.standing, placed.body)
     return box(holes)
 
 

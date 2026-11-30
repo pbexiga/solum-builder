@@ -45,7 +45,7 @@ import { compactRun } from "./compact-run.js";
 import { boardNotes } from "./board-notes.js";
 import { needsCard } from "./needs.js";
 import { openForm } from "../editor/form.js";
-import { BOARD_SETTINGS, EDGE, overlapKey, overlapMarks, overlapParts, boardRefOf, choiceMark, chosenMarks, drawnBoard, firstLeg, firstPose, holeName, isOut, itemRefs, legGrabbed, legLabel, legNeeds, legsAt, legsBetween, legsData, lineChanges, liftsTap, linkEnd, linkFrom, linkTap, lugPlaces, lugWords as lugWordsOf, offBoardDrawing, markedHoles, runAt, middleOf, moveWords, netWords, netsLine, netsOf, offBoardRows, partsOnNet, placedRows, placingWords, posed, poseOf, readBoard, readSettings, relinkTo, shownHoles, sizeLine, spotFor, staleLine, standUpOf, stretched, suggestionsLine, trayGroups, trayRows, twoLegged, whereMove, wireLine, wireObstacles, wireRoutes } from "./board-logic.js";
+import { BOARD_SETTINGS, EDGE, bodyAt, bodyKept, bodyNudged, bodyOffset, bodyRoom, overlapKey, overlapMarks, overlapParts, boardRefOf, choiceMark, chosenMarks, drawnBoard, firstLeg, firstPose, holeName, isOut, itemRefs, legGrabbed, legLabel, legNeeds, legsAt, legsBetween, legsData, lineChanges, liftsTap, linkEnd, linkFrom, linkTap, lugPlaces, lugWords as lugWordsOf, offBoardDrawing, markedHoles, runAt, middleOf, moveWords, netWords, netsLine, netsOf, offBoardRows, partsOnNet, placedRows, placingWords, posed, poseOf, readBoard, readSettings, relinkTo, shownHoles, sizeLine, spotFor, staleLine, standUpOf, stretched, suggestionsLine, trayGroups, trayRows, twoLegged, whereMove, wireLine, wireObstacles, wireRoutes } from "./board-logic.js";
 
 /**
  * @typedef {import("../schematic/render.js").Selection} Selection
@@ -93,6 +93,8 @@ const PLACED_KEY = "solum.boardPlaced"; // the tray shows the placed parts (kept
 const HINT = "Drag a part from the tray onto the board, or click a resistor, diode or capacitor and click the holes for its legs: Space turns it, F flips it, S stands it up. C makes cuts, K lays links. Drag from a pot's or jack's lug to a hole to wire it, a wire's middle to move it; right-click for more.";
 const POSE_MOVES = /** @type {PoseMove[]} */ (["turn", "flip", "stand", "longer", "shorter"]);
 const MOVE_KEYS = { turn: "Space", flip: "F", stand: "S", longer: "+", shorter: "−" };
+const SLIDE_HINT = "Move the pointer along the legs to slide the body, or use the arrow keys: a click or Enter keeps it, Esc puts it back.";
+const ARROWS = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }; // *Slide the body*'s keys (D-419)
 
 /**
  * @param {HTMLElement} host the canvas's body @param {BoardApp} app
@@ -162,6 +164,8 @@ export function boardView(host, app) {
   let placing = null;
   /** @type {{ref: string, leg: string, standing: boolean} | null} a placed part's leg pressed: a drag moves that leg alone, a click selects (D-417) */
   let legDrag = null;
+  /** @type {{ref: string, body: number} | null} *Slide the body*: the part, and where its body is now, in holes from its legs' middle (D-419) */
+  let sliding = null;
 
   const canvas = boardCanvas(svg, {
     onClick: (spot) => {
@@ -176,6 +180,7 @@ export function boardView(host, app) {
     onLine: (axis, line, x, y) => void (locked || openMenu(x, y, lineChanges(axis, line).map((c) => ({ label: c.label, run: () => void resize(c.change, c.label, c.axis, c.at) })))),
     onPress: (spot) => {
       if (locked) return false; // pans
+      if (sliding) return true; // a drag slides the body, letting go keeps it (D-419)
       if (carry || carryItem) return true; // picked up from the tray: this press puts it down
       if (placing) return false; // a click is a leg's hole (onClick), a drag pans
       if (spot.suggest) return false; // a click makes it
@@ -205,6 +210,7 @@ export function boardView(host, app) {
     },
     onDrag: (hole, point) => {
       aim = hole;
+      if (sliding) return showSliding(point);
       if (bending) return showBending(point);
       if (legDrag) return showLegDrag(hole);
       if (wiring) return showWiring(point);
@@ -220,6 +226,7 @@ export function boardView(host, app) {
       pressedPart = null;
       const item = pressedItem;
       pressedItem = null;
+      if (sliding) return void endSliding();
       if (bending) return void endBending(moved);
       if (legDrag) return void endLegDrag(hole, moved);
       if (wiring) return void endWiring(hole, moved, spot);
@@ -246,9 +253,10 @@ export function boardView(host, app) {
       if (carry) return void putDown(hole);
       if (pressed && !moved) selectPart(pressed.ref);
     },
-    onHover: (hole) => {
+    onHover: (hole, point) => {
       if (locked) return;
       aim = hole;
+      if (sliding) return point && showSliding(point);
       if (placing) return showPlacing();
       if (carry) return showCarried();
       if (carryItem) return showCarriedItem();
@@ -456,7 +464,8 @@ export function boardView(host, app) {
     const legs = carriedLegs(c, hole);
     const was = placedLegs(c.ref);
     if (was && was.standing === c.pose.standing && legs.every(([leg, h]) => was.legs.some(([l, w]) => l === leg && w[0] === h[0] && w[1] === h[1]))) return;
-    await boardEdit({ kind: "place", ref: c.ref, legs: legsData(legs), standing: c.pose.standing }, `${c.from === "tray" ? "Place" : "Move"} ${c.ref}`);
+    const body = c.from === "board" ? was?.body ?? null : null; // moved, turned or flipped: its body goes with it (D-419)
+    await boardEdit({ kind: "place", ref: c.ref, legs: legsData(legs), standing: c.pose.standing, body }, `${c.from === "tray" ? "Place" : "Move"} ${c.ref}`);
   }
 
   /** Start placing a two-legged part by two clicks (D-417): its tray row lit, the bar saying which leg first. @param {string} ref */
@@ -515,7 +524,7 @@ export function boardView(host, app) {
   function grabbedLeg(ref, point) {
     const fp = progress?.footprints[ref];
     const placed = placedLegs(ref);
-    const leg = fp && placed ? legGrabbed(fp, placed.legs, placed.standing, point, selectedPlaced() === ref) : null;
+    const leg = fp && placed ? legGrabbed(fp, placed.legs, placed.standing, point, selectedPlaced() === ref, placed.body) : null;
     return leg && placed ? { ref, leg, standing: placed.standing } : null;
   }
 
@@ -550,7 +559,61 @@ export function boardView(host, app) {
     if (!now || !was) return;
     if (now.legs.every(([leg, h]) => was.legs.some(([l, w]) => l === leg && w[0] === h[0] && w[1] === h[1]))) return;
     if (now.problem) return app.refuse(now.problem);
-    await boardEdit({ kind: "place", ref: grabbed.ref, legs: legsData(now.legs), standing: now.standing }, `Move ${grabbed.ref}'s ${legLabel(now.fp, grabbed.leg)}`);
+    const body = bodyKept(now.fp, was.legs, now.legs, now.standing, was.body); // a slid body stays put (D-419)
+    await boardEdit({ kind: "place", ref: grabbed.ref, legs: legsData(now.legs), standing: now.standing, body }, `Move ${grabbed.ref}'s ${legLabel(now.fp, grabbed.leg)}`);
+  }
+
+  /**
+   * A placed part's body items (D-419): *Slide the body* for a part lying flat or a radial
+   * (greyed at its least span: no room), and back to the default once it's slid.
+   * @param {string} ref @param {import("./board-logic.js").Footprint} fp @param {NonNullable<ReturnType<typeof placedLegs>>} placed
+   */
+  function bodyItems(ref, fp, placed) {
+    if (!twoLegged(fp) || placed.standing) return [];
+    const slide = { label: "Slide the body", disabled: !bodyRoom(fp, placed.legs, false), run: () => startSliding(ref) };
+    if (placed.body === null) return [slide];
+    const label = fp.shape === "axial" ? "Centre the body" : fp.look?.minus ? "Body over the + leg" : "Body over the first leg";
+    return [slide, { label, run: () => void boardEdit({ kind: "place", ref, legs: legsData(placed.legs), standing: false, body: null }, `${label} (${ref})`) }];
+  }
+
+  /** *Slide the body* (D-419): the body follows the pointer along the legs, or the arrow keys; a click or Enter keeps it, Esc puts it back. @param {string} ref */
+  function startSliding(ref) {
+    const fp = progress?.footprints[ref];
+    const placed = placedLegs(ref);
+    if (!fp || !placed) return;
+    setTool("parts"); // drops what was carried
+    sliding = { ref, body: bodyOffset(fp, placed.legs, false, placed.body) };
+    svg.classList.add("sliding");
+    showSliding();
+  }
+
+  /** The slid body, faint, with the pointer at `point` (board units; none: where it is). @param {[number, number]} [point] */
+  function showSliding(point) {
+    const fp = sliding && progress?.footprints[sliding.ref];
+    const placed = sliding && placedLegs(sliding.ref);
+    if (!sliding || !fp || !placed) return;
+    if (point) sliding = { ...sliding, body: bodyAt(fp, placed.legs, point) };
+    canvas.ghost({ part: { fp, legs: placed.legs, standing: false, body: sliding.body } });
+    app.hint?.(SLIDE_HINT);
+  }
+
+  /** An arrow key while sliding: the body a hole along its legs that way. @param {number} dx @param {number} dy */
+  function nudgeBody(dx, dy) {
+    const fp = sliding && progress?.footprints[sliding.ref];
+    const placed = sliding && placedLegs(sliding.ref);
+    if (!sliding || !fp || !placed) return;
+    sliding = { ...sliding, body: bodyNudged(fp, placed.legs, sliding.body, dx, dy) };
+    showSliding();
+  }
+
+  /** The slid body kept where it is (one undo step), unless it hasn't moved. */
+  async function endSliding() {
+    const s = sliding;
+    drop();
+    const fp = s && progress?.footprints[s.ref];
+    const placed = s && placedLegs(s.ref);
+    if (!s || !fp || !placed || Math.abs(s.body - bodyOffset(fp, placed.legs, false, placed.body)) < 1e-6) return;
+    await boardEdit({ kind: "place", ref: s.ref, legs: legsData(placed.legs), standing: false, body: s.body }, `Slide ${s.ref}'s body`);
   }
 
   /** The board as the open circuit holds it. */
@@ -755,12 +818,16 @@ export function boardView(host, app) {
     bending = null;
     linkStart = pressedLink = movingEnd = null;
     legDrag = null;
+    if (sliding) {
+      sliding = null;
+      app.hint?.(HINT);
+    }
     if (placing) {
       placing = null;
       lightPlacing();
       app.hint?.(HINT);
     }
-    svg.classList.remove("carrying", "placing");
+    svg.classList.remove("carrying", "placing", "sliding");
     canvas.ghost(null);
     focus();
   }
@@ -826,14 +893,15 @@ export function boardView(host, app) {
     if (!ref || !fp || !placed) return false;
     if ((move === "longer" || move === "shorter") && twoLegged(fp)) { // from the other leg, the first kept (D-417)
       const legs = stretched(fp, placed.legs, placed.standing, move);
-      if (legs) void boardEdit({ kind: "place", ref, legs: legsData(legs), standing: placed.standing }, `${moveWords(move, firstPose(fp))} ${ref}`);
+      const body = legs && bodyKept(fp, placed.legs, legs, placed.standing, placed.body); // a slid body stays put (D-419)
+      if (legs) void boardEdit({ kind: "place", ref, legs: legsData(legs), standing: placed.standing, body }, `${moveWords(move, firstPose(fp))} ${ref}`);
       return true;
     }
     const pose = poseOf(fp, placed.legs, placed.standing) ?? firstPose(fp);
     const next = posed(fp, pose, move);
     if (!next) return true;
     const legs = legsAt(fp, next, middleOf(placed.legs));
-    void boardEdit({ kind: "place", ref, legs: legsData(legs), standing: next.standing }, `${moveWords(move, pose)} ${ref}`);
+    void boardEdit({ kind: "place", ref, legs: legsData(legs), standing: next.standing, body: placed.body }, `${moveWords(move, pose)} ${ref}`); // turned or flipped, the body with it; stood, none (D-419)
     return true;
   }
 
@@ -863,7 +931,7 @@ export function boardView(host, app) {
     const part = app.circuit()?.parts.find((/** @type {any} */ p) => p.ref === ref);
     const style = part?.type === "trimmer" ? (part.style === "inline" ? "triangle" : "inline") : null;
     const restyle = style ? [{ label: style === "inline" ? "Make it an in-line trimmer" : "Make it a triangle trimmer", run: () => void restyleTrimmer(ref, style) }] : [];
-    openMenu(x, y, [...items, ...restyle, { label: "Back to the tray  (Del)", run: () => void boardEdit({ kind: "remove", ref }, `${ref} back to the tray`) }]);
+    openMenu(x, y, [...items, ...bodyItems(ref, fp, placed), ...restyle, { label: "Back to the tray  (Del)", run: () => void boardEdit({ kind: "remove", ref }, `${ref} back to the tray`) }]);
   }
 
   /**
@@ -1391,10 +1459,15 @@ export function boardView(host, app) {
      * @param {string} action
      */
     key(action) {
+      if (action in ARROWS || action === "keep") { // only while a body slides (D-419): else the page's
+        if (!sliding || locked) return false;
+        if (action === "keep") return void endSliding(), true;
+        return nudgeBody(...ARROWS[/** @type {keyof typeof ARROWS} */ (action)]), true;
+      }
       if (locked && action === "seeThrough") return setSetting("seeThrough", !settings.seeThrough), true; // T still looks under the parts in a review (D-406)
       if (locked) return true; // the board isn't editable while a full layout runs or is reviewed
       if (action === "cancel") {
-        if (carry || carryItem || wiring || linkStart || movingEnd || placing || legDrag) drop();
+        if (carry || carryItem || wiring || linkStart || movingEnd || placing || legDrag || sliding) drop(); // a slide put back (D-419)
         else if (tool !== "parts") setTool("parts");
         else return false;
         return true;
@@ -1413,6 +1486,7 @@ export function boardView(host, app) {
     /** The line under the canvas in the Board view: two-click placement's words while placing (D-417). */
     get hint() {
       const fp = placing && progress?.footprints[placing.ref];
+      if (sliding) return SLIDE_HINT;
       return placing && fp ? placingWords(fp, placing.ref, !placing.first) : HINT;
     },
     show,

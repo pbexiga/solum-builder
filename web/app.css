@@ -511,6 +511,7 @@ body[data-show="board"] .palette, body[data-show="board"] #schematic, body[data-
 #board[data-tool="cuts"], #board[data-tool="links"] { cursor: crosshair; }
 #board.carrying { cursor: grabbing; }
 #board.placing { cursor: crosshair; } /* two-click placement (D-417) */
+#board.sliding { cursor: ew-resize; } /* Slide the body (D-419) */
 .board-drawing .strip.shorted { fill: var(--error); opacity: 0.45; }
 .board-drawing .strip.rail-supply { fill: var(--board-rail-supply); }
 .board-drawing .strip.rail-ground { fill: var(--board-rail-ground); }

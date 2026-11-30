@@ -129,3 +129,6 @@ wires:
   - {from: VR2.1, hole: U14}
   - {from: VR3.3, hole: U15}
   - {from: VR2.2, hole: U16}
+# The drawing's capacitors with their legs bent out sit centred between them, as drawn
+# (D-419: left out, a radial's body would sit over its first leg).
+bodies: {C2: 0, C4: 0, C5: 0, C8: 0, C13: 0, C15: 0, C16: 0, C18: 0, C19: 0, C20: 0, C21: 0}

@@ -239,6 +239,7 @@ class BoardEditRequest(BaseModel):
     ref: str = ""
     legs: dict[str, tuple[int, int]] = {}
     standing: bool = False
+    body: float | None = None  # `place`: where its body is slid to (D-419)
     holes: list[tuple[int, int]] = []
     to: str | None = None  # a wire's other lug (D-375); `where`: board or off-board (D-385)
     index: int = -1  # the wire `unwire`, `rewire` and `route` act on
@@ -1237,7 +1238,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             note = note_from_data(req.note) if req.note is not None else None
         except BoardError as err:
             raise HTTPException(422, str(err)) from None
-        edit = BoardEdit(req.kind, req.ref, tuple(req.legs.items()), req.standing,
+        edit = BoardEdit(req.kind, req.ref, tuple(req.legs.items()), req.standing, req.body,
                          tuple(req.holes), req.to, req.index, tuple(req.runs), note,
                          req.reason)  # fmt: skip
         if req.kind == "where" and req.ref in {p.ref for p in circuit.parts}:

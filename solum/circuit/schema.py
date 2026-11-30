@@ -41,7 +41,7 @@ from solum.circuit.switches import (
 from solum.stripboard.board import Layout, layout_from_data
 from solum.units import format_quantity, format_value, parse_value
 
-SCHEMA_VERSION: Final = 42
+SCHEMA_VERSION: Final = 43
 
 Point = tuple[int, int]
 Rotation = Literal[0, 90, 180, 270]
@@ -754,11 +754,14 @@ class Stripboard(_Model):
     (D-385): `where`, the builder's choice of a part on the board or off it, by ref, only
     where it differs from the parts list's (`export.chosen_where`). v40 (D-398): `notes`, the
     builder's own, and `dismissed`, the overlap warnings they dismissed. v41 (D-403):
-    `stand_up`, the layout help's choice for standing resistors and diodes that made it."""
+    `stand_up`, the layout help's choice for standing resistors and diodes that made it.
+    v43 (D-419): `bodies`, where a part's body is slid along its legs, in holes from their
+    middle towards its last leg, by ref (left out: the default)."""
 
     size: tuple[int, int]  # columns, strips
     parts: dict[str, dict[str, str]] = Field(default_factory=dict)  # ref → leg → hole
     standing: list[str] = Field(default_factory=list)
+    bodies: dict[str, float] = Field(default_factory=dict)  # ref → holes from the middle
     cuts: list[str] = Field(default_factory=list)
     links: list[tuple[str, str]] = Field(default_factory=list)
     wires: list[BoardWire] = Field(default_factory=list)
@@ -781,7 +784,7 @@ class Stripboard(_Model):
 
 
 class Circuit(_Model):
-    schema_: Literal[42] = Field(alias="schema")
+    schema_: Literal[43] = Field(alias="schema")
     id: str = Field(pattern=ID_PATTERN)
     name: str
     description: str = ""

@@ -198,7 +198,7 @@ def outline_overlaps(layout: Layout, board: Mapping[str, BoardPart]) -> list[Ove
         part = board.get(p.ref)
         if part is None:
             continue
-        outline = body_outline(part, p.holes, p.standing)
+        outline = body_outline(part, p.holes, p.standing, p.body)
         if outline is not None:
             found.append((p.ref, outline))
     overlaps = []
@@ -312,7 +312,7 @@ def _placement(layout: Layout, board: Mapping[str, BoardPart]) -> tuple[list[str
             continue
         if part.footprint.shape == "dip":
             chips.add(p.ref)
-        for hole in body_holes(part, p.holes, p.standing):
+        for hole in body_holes(part, p.holes, p.standing, p.body):
             bodies[hole].append(p.ref)
     under: list[tuple[str, str]] = []
     for hole, owners in sorted(bodies.items(), key=lambda kv: (kv[0][1], kv[0][0])):
@@ -538,7 +538,8 @@ def _oriented(layout: Layout, board: dict[str, BoardPart], circuit: Circuit, net
                 nets.net_of(*pin_a), pin_b, pin_a, seen
             )
             if swapped > now:
-                parts[ref] = Placed(ref, ((leg_b, hole_a), (leg_a, hole_b)), placed.standing)
+                body = None if placed.body is None else -placed.body  # where it was (D-419)
+                parts[ref] = Placed(ref, ((leg_b, hole_a), (leg_a, hole_b)), placed.standing, body)
                 turned = True
         if not turned:
             return layout

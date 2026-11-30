@@ -66,16 +66,19 @@ export const holeXY = (hole) => [hole[0] * STEP, hole[1] * STEP];
 /**
  * The board read from its plain form: each placed part's legs in holes, the cuts, links,
  * off-board wires (`hole` null: to another lug, `to`, or loose) and the spots off-board
- * parts were put at (D-375). Names that aren't holes are left out (the server's check
+ * parts were put at (D-375), and each part's body slid along its legs (D-419). Names that aren't holes are left out (the server's check
  * names them).
  * @param {BoardData | null | undefined} data
  */
 export function readBoard(data) {
   const [columns, strips] = data?.size ?? [0, 0];
   const standing = new Set(data?.standing ?? []);
+  const bodies = data?.bodies ?? {};
   const parts = Object.entries(data?.parts ?? {}).map(([ref, legs]) => ({
     ref,
     standing: standing.has(ref),
+    /** @type {number | null} where its body is slid to along its legs (null: the default, D-419) */
+    body: typeof bodies[ref] === "number" ? bodies[ref] : null,
     legs: /** @type {Array<[string, Hole]>} */ (Object.entries(legs).flatMap(([leg, name]) => {
       const hole = parseHole(name);
       return hole ? [[leg, hole]] : [];
@@ -163,10 +166,12 @@ const round3 = (/** @type {number} */ n) => Math.round(n * 1000) / 1000;
  * stripe, a TO-92's D-shaped body (the flat face on the right of its legs' line, from the
  * first leg: the package's pins 1 2 3 read from the face), a chip's notch and pin-1 dot. A
  * standing axial part's body is a circle over its first leg, a lead down to the other.
+ * A two-legged part's body sits where `bodyOffset` puts it along its legs (D-419).
  * @param {Footprint} fp @param {Array<[string, Hole]>} legs in the footprint's order
- * @param {boolean} standing @returns {Shape[]}
+ * @param {boolean} standing @param {number | null} [slid] where its body is slid to (null: the default)
+ * @returns {Shape[]}
  */
-export function partShapes(fp, legs, standing) {
+export function partShapes(fp, legs, standing, slid = null) {
   if (!legs.length) return [];
   const points = legs.map(([, hole]) => holeXY(hole));
   const leadsTo = (/** @type {[number, number]} */ to) => points.map(([x, y]) => /** @type {Shape} */ ({ kind: "lead", x1: x, y1: y, x2: to[0], y2: to[1] }));
@@ -182,8 +187,10 @@ export function partShapes(fp, legs, standing) {
   const atEnd = (leg) => legs.findIndex(([name]) => name === leg) === legs.length - 1;
   const box = (/** @type {number} */ k) => (Math.min(...points.map((p) => p[k])) + Math.max(...points.map((p) => p[k]))) / 2;
   // a triangle trimmer's body sits over its legs' box (D-393), the rest over their mean
-  const cx = fp.shape === "triangle" ? box(0) : points.reduce((s, p) => s + p[0], 0) / points.length;
-  const cy = fp.shape === "triangle" ? box(1) : points.reduce((s, p) => s + p[1], 0) / points.length;
+  const offset = twoLegged(fp) ? bodyOffset(fp, legs, standing, slid) * STEP : 0; // slid along its legs (D-419)
+  const reach = Math.hypot(last[0] - points[0][0], last[1] - points[0][1]) || 1;
+  const cx = (fp.shape === "triangle" ? box(0) : points.reduce((s, p) => s + p[0], 0) / points.length) + (offset * (last[0] - points[0][0])) / reach;
+  const cy = (fp.shape === "triangle" ? box(1) : points.reduce((s, p) => s + p[1], 0) / points.length) + (offset * (last[1] - points[0][1])) / reach;
   if (fp.diameter) {
     const r = (fp.diameter * MM) / 2;
     /** @type {Shape[]} */
@@ -559,9 +566,7 @@ export function wireObstacles(board, footprints, items) {
   for (const placed of board.parts) {
     const fp = footprints[placed.ref];
     if (!fp) continue;
-    const order = new Map(fp.legs.map((leg, i) => [leg, i]));
-    const legs = [...placed.legs].sort((a, b) => (order.get(a[0]) ?? 0) - (order.get(b[0]) ?? 0));
-    for (const s of partShapes(fp, legs, placed.standing)) {
+    for (const s of partShapes(fp, inOrder(fp, placed.legs), placed.standing, placed.body)) {
       if (s.kind === "lead") found.lines.push([s.x1, s.y1, s.x2, s.y2]);
       else if (s.kind === "circle") found.boxes.push({ x: s.cx - s.r, y: s.cy - s.r, w: 2 * s.r, h: 2 * s.r });
       else if (s.kind === "rect") found.boxes.push(turnedBox(s.cx, s.cy, s.w, s.h, s.angle));
@@ -1378,13 +1383,12 @@ export function legsBetween(fp, ref, leg, at, to, standing) {
  * there moves the part, unless the part is `selected`. Null: none.
  * @param {Footprint} fp @param {Pattern} legs @param {boolean} standing @param {[number, number]} point
  * @param {boolean} [selected] the part selected: a leg under its body drags too
+ * @param {number | null} [body] where its body is slid to (D-419)
  * @returns {string | null}
  */
-export function legGrabbed(fp, legs, standing, point, selected = false) {
+export function legGrabbed(fp, legs, standing, point, selected = false, body = null) {
   if (!twoLegged(fp)) return null;
-  const order = new Map(fp.legs.map((leg, i) => [leg, i]));
-  const sorted = [...legs].sort((a, b) => (order.get(a[0]) ?? 0) - (order.get(b[0]) ?? 0));
-  const bodies = partShapes(fp, sorted, standing).filter((s) => s.kind === "rect" || s.kind === "circle");
+  const bodies = partShapes(fp, inOrder(fp, legs), standing, body).filter((s) => s.kind === "rect" || s.kind === "circle");
   for (const [leg, hole] of legs) {
     const [x, y] = holeXY(hole);
     if (Math.hypot(point[0] - x, point[1] - y) <= STEP / 3 && (selected || !bodies.some((s) => inShape(s, x, y)))) return leg;
@@ -1426,6 +1430,91 @@ export function stretched(fp, legs, standing, move) {
   /** @type {Hole} */
   const to = alongX ? [a[0] + Math.sign(dx) * next.span, b[1]] : [b[0], a[1] + Math.sign(dy) * next.span];
   return fp.legs.map((leg) => [leg, leg === keep ? a : to]);
+}
+
+/**
+ * How far a body may slide each way from the middle of its legs, in holes (D-419,
+ * footprints.`body_room`): an axial part lying flat or a radial part, the legs' distance
+ * less its least span (an axial's flat span, a radial's pitch), halved; 0 for any other
+ * part, a standing one, or legs at their least span.
+ * @param {Footprint} fp @param {Pattern} legs @param {boolean} standing
+ */
+export function bodyRoom(fp, legs, standing) {
+  if (standing || !twoLegged(fp) || legs.length !== 2) return 0;
+  const [[, a], [, b]] = legs;
+  const least = fp.shape === "axial" ? fp.flat : fp.steps[0];
+  return Math.max(0, (Math.hypot(b[0] - a[0], b[1] - a[1]) - least) / 2);
+}
+
+/**
+ * Where the body sits (D-419, footprints.`body_offset`): its middle's distance from the
+ * middle of its legs towards its last leg, in holes. `body` is the builder's, kept within
+ * `bodyRoom`; null: the default, centred, but a radial whose legs are stretched past its
+ * pitch over its first leg (an electrolytic's +).
+ * @param {Footprint} fp @param {Pattern} legs @param {boolean} standing
+ * @param {number | null} [body]
+ */
+export function bodyOffset(fp, legs, standing, body = null) {
+  const room = bodyRoom(fp, legs, standing);
+  if (body === null) return fp.shape === "radial" ? -room : 0;
+  return Math.min(Math.max(body, -room), room);
+}
+
+/** The unit step from a two-legged part's first leg to its last (the footprint's), and their middle, in holes. @param {Footprint} fp @param {Pattern} legs */
+function legLine(fp, legs) {
+  const ordered = inOrder(fp, legs);
+  const [[, a], [, b]] = [ordered[0], ordered[ordered.length - 1]];
+  const n = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+  return { ux: (b[0] - a[0]) / n, uy: (b[1] - a[1]) / n, mx: (a[0] + b[0]) / 2, my: (a[1] + b[1]) / 2 };
+}
+
+/**
+ * The body slid to the pointer at `point` (board units), for *Slide the body* (D-419):
+ * the point taken along the legs' line from their middle, to the nearest half hole, kept
+ * within its room.
+ * @param {Footprint} fp @param {Pattern} legs @param {[number, number]} point
+ */
+export function bodyAt(fp, legs, point) {
+  const { ux, uy, mx, my } = legLine(fp, legs);
+  const along = (point[0] / STEP - mx) * ux + (point[1] / STEP - my) * uy;
+  return round3(bodyOffset(fp, legs, false, Math.round(along * 2) / 2));
+}
+
+/**
+ * The body a hole further along its legs for an arrow key (D-419): the way the arrow
+ * (`dx`, `dy`: −1, 0 or 1) points along them, kept within its room; unchanged for an
+ * arrow across them.
+ * @param {Footprint} fp @param {Pattern} legs @param {number} body @param {number} dx @param {number} dy
+ */
+export function bodyNudged(fp, legs, body, dx, dy) {
+  const { ux, uy } = legLine(fp, legs);
+  const way = Math.sign(round3(dx * ux + dy * uy));
+  return way ? round3(bodyOffset(fp, legs, false, body + way)) : body;
+}
+
+/**
+ * A slid body after a part's legs moved (a leg dragged, + or −, D-419): where it was on
+ * the board, taken along the new legs' line and kept within its room; null (the default)
+ * stays null, and so does standing.
+ * @param {Footprint} fp @param {Pattern} was @param {Pattern} legs
+ * @param {boolean} standing @param {number | null} body
+ * @returns {number | null}
+ */
+export function bodyKept(fp, was, legs, standing, body) {
+  if (body === null || standing || !twoLegged(fp)) return null;
+  const old = legLine(fp, was);
+  const now = legLine(fp, legs);
+  const [x, y] = [old.mx + body * old.ux, old.my + body * old.uy];
+  return round3(bodyOffset(fp, legs, false, (x - now.mx) * now.ux + (y - now.my) * now.uy));
+}
+
+/**
+ * A placed part's legs in its footprint's order (the board's file keeps them as placed).
+ * @param {Footprint} fp @param {Pattern} legs @returns {Pattern}
+ */
+export function inOrder(fp, legs) {
+  const order = new Map(fp.legs.map((leg, i) => [leg, i]));
+  return [...legs].sort((a, b) => (order.get(a[0]) ?? 0) - (order.get(b[0]) ?? 0));
 }
 
 /**

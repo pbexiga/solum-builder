@@ -75,7 +75,7 @@ def _blocked(r: Reading) -> tuple[set[Hole], set[Hole]]:
     for p in r.layout.parts:
         part = r.board.get(p.ref)
         if part is not None:
-            bodies |= body_holes(part, p.holes, p.standing)
+            bodies |= body_holes(part, p.holes, p.standing, p.body)
     return used, bodies
 
 
@@ -264,7 +264,7 @@ def _in_the_way(r: Reading, k: _Linking, hole: Hole) -> tuple[str, str | None]:
         return f"the cut at {name}", None
     for p in r.layout.parts:
         part = r.board.get(p.ref)
-        if part and hole in body_holes(part, p.holes, p.standing):
+        if part and hole in body_holes(part, p.holes, p.standing, p.body):
             return f"{p.ref}'s body at {name}", p.ref
     if hole in k.taken or hole in k.crossed:
         return f"a suggested link at {name}", None

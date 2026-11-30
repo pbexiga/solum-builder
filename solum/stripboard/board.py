@@ -58,11 +58,13 @@ def parse_hole(name: str) -> Hole:
 class Placed:
     """A part on the board: `ref` is a part's (R1, Q1) or a chip's (IC1, all its units);
     `legs` its leg names (the part's pins; a chip's pin numbers, "1" to "8") in holes;
-    `standing` for a two-leg axial part stood up."""
+    `standing` for a two-leg axial part stood up; `body` where its body is slid to along
+    its legs, in holes from their middle towards its last leg (none: the default, D-419)."""
 
     ref: str
     legs: tuple[tuple[str, Hole], ...]
     standing: bool = False
+    body: float | None = None
 
     @property
     def holes(self) -> dict[str, Hole]:
@@ -209,21 +211,23 @@ def _holes(data: Iterable[str]) -> list[Hole]:
 
 def layout_from_data(data: Mapping[str, Any]) -> Layout:
     """A layout from its plain form: `{size: [columns, strips], parts: {R1: {1: B2, 2:
-    B6}, ...}, standing: [R2], cuts: [F7], links: [[A1, A4]], wires: [{from: VR1.1, hole:
-    A1}, {from: VR1.3, lug: IN.S}, {from: V+}], off: {VR1: [2, -6]}, where: {R5:
-    off-board}, notes: [{parts: [C2], text: Socket it.}], dismissed: [{parts: [C2, R1]}],
-    stand_up: never}`,
+    B6}, ...}, standing: [R2], bodies: {C3: -0.5}, cuts: [F7], links: [[A1, A4]], wires:
+    [{from: VR1.1, hole: A1}, {from: VR1.3, lug: IN.S}, {from: V+}], off: {VR1: [2, -6]},
+    where: {R5: off-board}, notes: [{parts: [C2], text: Socket it.}], dismissed: [{parts:
+    [C2, R1]}], stand_up: never}`,
     holes by name but
     an off-board part's spot (it may be off the board) as [column, strip] (the form a
     test or the circuit file writes)."""
     try:
         columns, strips = (int(n) for n in data["size"])
         standing = set(data.get("standing", ()))
+        bodies = {str(ref): float(at) for ref, at in (data.get("bodies") or {}).items()}
         parts = tuple(
             Placed(
                 str(ref),
                 tuple((str(leg), parse_hole(h)) for leg, h in legs.items()),
                 str(ref) in standing,
+                bodies.get(str(ref)),
             )
             for ref, legs in data.get("parts", {}).items()
         )
@@ -273,6 +277,7 @@ def layout_data(layout: Layout) -> dict[str, Any]:
         "size": [layout.columns, layout.strips],
         "parts": {p.ref: {leg: hole_name(h) for leg, h in p.legs} for p in layout.parts},
         "standing": [p.ref for p in layout.parts if p.standing],
+        "bodies": {p.ref: p.body for p in layout.parts if p.body is not None},
         "cuts": [hole_name(h) for h in sorted(layout.cuts, key=lambda h: (h[1], h[0]))],
         "links": [[hole_name(link.a), hole_name(link.b)] for link in layout.links],
         "wires": [wire_data(w) for w in layout.wires],

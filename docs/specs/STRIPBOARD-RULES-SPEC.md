@@ -150,3 +150,5 @@ The TS808, Rat, Bluesbreaker and Klon drawings entered by hand as fixtures (`tes
 - **The guide**: `docs/guide/stripboard.md` (*What the board checks*, *Letting the app lay it out*), `drawing.md` (a capacitor's Leads), `first-pedal.md` (peeks).
 
 The earlier specs this changes carry a note saying so: `QUIET-LINKS-SPEC.md`, `OUTPUT-AWAY-SPEC.md`, `COMPACT-SPEC.md`, `STANDING-SPEC.md`, `STRIPBOARD-SPEC.md`.
+
+**Changed since** (`BOARD-EDITING-SPEC.md`): a tap is no longer laid by dragging from a link's end, which now moves that end (D-416): it's made with *Tap here* and undone with *Lift the tap*. The least span is measured as a distance, for parts placed across the grid (D-418).

@@ -25,8 +25,10 @@ from solum.circuit.draw import Drawing
 from solum.circuit.io import circuit_to_dict
 from solum.config import load_settings
 from solum.settings_file import SETTINGS_FILE
+from solum.yamlio import load_yaml
 from tests.ui.conftest import click_part, open_circuit, part_pos, updates, wait_for_update
 from tests.ui.test_audio import plucks, render_and_wait, upload
+from tests.ui.test_board import hole_point
 from tests.ui.test_editor import click_at, delete_part, menu, save_as, views, wait_for_view
 
 REPO = Path(__file__).resolve().parents[1]
@@ -551,13 +553,34 @@ def board(page: Page, base: str) -> None:
 
 
 def board_carrying(page: Page, base: str) -> None:
-    """The TS808's empty board, C1 picked up from the tray and held over the board."""
+    """The TS808's empty board, C1 dragged from the tray and held over the board (a click
+    on a two-legged part's row starts two-click placement instead, D-417)."""
     board_shown(page, base)
-    page.locator('#board-tray-body .board-list li[data-ref="C1"]').click()
+    row = page.locator('#board-tray-body .board-list li[data-ref="C1"]').bounding_box()
     box = page.locator("#board").bounding_box()
-    assert box
-    page.mouse.move(box["x"] + box["width"] * 0.3, box["y"] + box["height"] * 0.4)
+    assert row and box
+    page.mouse.move(row["x"] + row["width"] / 2, row["y"] + row["height"] / 2)
+    page.mouse.down()
+    page.mouse.move(box["x"] + box["width"] * 0.3, box["y"] + box["height"] * 0.4, steps=8)
     shoot(page, "board-carrying")
+    page.mouse.up()
+
+
+def board_two_clicks(page: Page, base: str) -> None:
+    """The Rangemaster's board with R2 back in the tray: its row clicked, its first leg
+    clicked in I4, the second aimed across the grid at J8 (D-417, D-418)."""
+    board = load_yaml(REPO / "tests/fixtures/stripboard/rangemaster.yaml")
+    del board["parts"]["R2"]
+    circuit = page.request.get(f"{base}api/starters/dallas-rangemaster").json()["circuit"]
+    circuit["stripboard"] = board
+    opened_drawn(page, base, circuit, "Rangemaster board")
+    page.wait_for_selector("#board-button")
+    page.locator("#board-button").click()
+    page.locator("#board-tray-body li[data-ref='R2']").click()
+    page.mouse.click(*hole_point(page, 8, 3))  # I4
+    page.mouse.move(*hole_point(page, 9, 7), steps=4)  # J8
+    page.locator("#board .ghost .leg").nth(1).wait_for()
+    shoot(page, "board-two-clicks")
 
 
 def board_layout(page: Page, base: str) -> None:
@@ -605,6 +628,7 @@ SHOTS: dict[str, Callable[[Page, str], None]] = {
     "import-dialog": import_dialog,
     "board": board,
     "board-carrying": board_carrying,
+    "board-two-clicks": board_two_clicks,
     "board-layout": board_layout,
     "board-review": board_review,
     "export": export,

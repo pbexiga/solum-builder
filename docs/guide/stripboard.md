@@ -34,20 +34,56 @@ The footswitch and status LED come from the schematic: add the **True bypass** b
 
 ## Placing parts by hand
 
-Drag a part from the tray onto the board, or click it and then click where it goes. While a part is carried:
+Drag a part from the tray onto the board: it lands at its least span, centred where you let go. A chip, a transistor or a trimmer can also be clicked in the tray and then put down with a click on the board; a part with two legs is placed by two clicks instead (below). While a part is carried:
 
-- the holes where its legs would join their nets are marked;
+- the holes where its legs would join their nets are marked: the free holes on copper that already carries a leg's net, and only that net, so a leg put there is joined at once. A net that isn't on the board yet has none, so the first parts on an empty board show no marks. They're a hint, not a rule: a part can go in any hole;
 - a card at the top right lists its legs, each leg's net and the pins it must reach;
 - **Space** turns it, **F** flips it end for end, **S** stands it up (a resistor or diode) or lays it flat, **+** and **−** make its legs longer or shorter;
 - **Esc** drops it back in the tray.
 
-![C1 picked up from the tray: the holes it can go in are marked, and its legs' card shows what each must reach](img/board-carrying.png)
+![C1 dragged from the tray: the holes it can go in are marked, and its legs' card shows what each must reach](img/board-carrying.png)
 
 Drag a placed part to move it; **Del** sends it back to the tray. Right-click a part for the same moves, **Back to the tray**, and for a trimmer its other shape (below). Hovering a part names its legs.
 
-Grab a part or a wire and drag it to move it. **Ctrl+F** (Edit → **Find part…**) works here as on the schematic: it brings the part into view and rings it on the board, or flashes its row if it's still in the tray, then selects it on both drawings. Two buttons at the top of the tray change what a click does until you turn them off: **Cuts** (C) cuts the strip at a hole or mends a cut, and **Links** (K) lays a wire link down a column, or lifts one. Click the button again, or press Esc, to go back to moving parts.
+**Ctrl+F** (Edit → **Find part…**) works here as on the schematic: it brings the part into view and rings it on the board, or flashes its row if it's still in the tray, then selects it on both drawings. Two buttons at the top of the tray change what a click does until you turn them off: **Cuts** (C) cuts the strip at a hole or mends a cut, and **Links** (K) lays a wire link down a column, or lifts one. Click the button again, or press Esc, to go back to moving parts.
 
-With **Links** on, **drag from the end of a link** to another strip to lay a **tap**: a second link starting in the same hole, so one strip is joined to two others down one column (published boards do this to join three strips with two links). The shared hole is drawn with a dot. A click on a link lifts it. Right-click a link where it passes over a hole and choose **Tap here** to split it in two there, both ending in that hole: a bare link soldered to a strip it crosses.
+### Placing by two clicks
+
+A resistor, diode or capacitor (any part with two legs) is placed as you'd fit it: **click its row in the tray** (don't drag), then click the hole for each leg. The row stays lit and the line under the board says which leg comes first: *Click the hole for D1's band*, *Click the hole for C4's + leg*, or *R3's first leg* for a part with no marked end. Then *Click the hole for its other leg*, with the part drawn faintly from the first hole to the pointer. The holes where each leg would join its net are marked as when carrying a part (above), but either click can go in any hole. **Esc**, or a click on the row again, stops. **Next**, at the top of the tray, places its part the same way.
+
+The span you click decides how the part sits. A resistor or diode two holes apart in a row or column stands up, its body over the first leg; far enough apart, it lies flat. **S** swaps it after. A capacitor's legs can't be closer than its own lead spacing. They may go further apart, the leads bent out; a box film capacitor's legs are usually short, so the bar reminds you while you place one (*Film caps' legs are usually short: best 2 holes apart.*). Too close is said on the bar as you aim, in the words the check uses, and the click is refused, the first leg kept for another try.
+
+**Across the grid.** A part lying flat can go to any hole, not only along a row or column: a resistor from A3 to D5, to dodge a taken hole as builders do. Its body is drawn turned to its legs. Its least span is then a straight-line distance: a resistor that needs its legs 3 apart can go from A1 to D2 (3.2 holes) but not to C3 (2.8), and that's refused (*R3 lying flat needs its legs at least 3 holes apart.*), not stood up. A standing part stays square to the grid.
+
+![R2 placed by two clicks: its first leg in I4, the second aimed across the grid](img/board-two-clicks.png)
+
+### Dragging a leg
+
+Press on a placed part's leg and drag: that leg moves alone and the other stays put, so a resistor stretches, shortens, or swings round to a new angle. A resistor or diode dragged to two holes from its other leg in a row or column stands up. Onto the other leg, or closer than the part can be, is said while you drag and refused when you let go. A standing part's leg stays in its row or column.
+
+Where a leg is under the part's own body (a small capacitor at its least spacing, the first leg of a standing resistor), a press there moves the whole part. Click the part first to select it: then either leg's dot drags, and the body away from the dots still moves it.
+
+**+** and **−** make a placed part's legs longer or shorter from its second leg: the first (a diode's band, an electrolytic's +) stays where it is. On a part across the grid they add or take a hole along its longer way.
+
+### Sliding the body
+
+A body sits in the middle of its legs, but a real part's body can sit anywhere along its leads. Right-click a part lying flat (a resistor, diode or axial electrolytic), or a capacitor with its legs stretched past its own lead spacing, and choose **Slide the body**: the body follows the pointer along its legs in half holes, as far as its leads can bend. Click, or press **Enter**, to keep it; **Esc** puts it back. The arrow keys move it a hole at a time along the legs. Slide a body clear of a neighbour and their *bodies touch* warning goes.
+
+There's only room to slide when the legs are further apart than the part's least span: a ¼ W resistor in 4 holes has half a hole each way, and at its least span **Slide the body** is greyed. A standing part has none. Once it's slid, the menu has **Centre the body** (a part lying flat), **Body over the + leg** (an electrolytic) or **Body over the first leg** (a film or ceramic capacitor) to put it back.
+
+A capacitor that stands on the board (an electrolytic, a box film or a ceramic) sits over its first leg (an electrolytic's +) once its legs are stretched apart, as a real one does with its other lead bent out. At its own lead spacing it sits over both. Boards saved before this keep their capacitors where they were.
+
+Dragging a leg leaves a slid body where you put it on the board, as far as the new legs allow; a body you haven't slid stays in its usual place.
+
+### Links
+
+With **Links** on (K), drag down a column from one strip to another to lay a link. A click on a link lifts it.
+
+- **Drag a link's end** along its column to make the link longer or shorter. It's still one link. Dropped on the strip its other end is on, it's refused: a link runs from one strip to another.
+- **Tap here**, on a link's right-click menu where it passes over a hole, splits it in two there, both ending in that hole: a **tap**, a bare link soldered to a strip it crosses, so one strip is joined to two others down one column (published boards do this to join three strips with two links). The shared hole is drawn with a dot.
+- **Lift the tap**, on the right-click menu of a tap's dot, joins the two links back into one, end to end.
+
+A press on a link's end grabs that end, so to lay a new link from a hole where a link already ends, start from the other hole and draw it towards that one.
 
 ### Guidance as you go
 
@@ -65,7 +101,7 @@ The board tells **faults** from **warnings**. A fault means the board can't be b
 **Faults:**
 
 - a short between two nets, a net left in pieces, a part the wrong way round, a leg on the wrong strip, a wire's end with no hole, a part missing from the board or one that isn't in the circuit;
-- **legs too close**: each part has a least span from its real size, and no most, since long leads are yours to choose. A ¼ W resistor lies flat from 4 holes (legs 3 apart) or stands from 2; a small diode (DO-35, DO-34, DO-41) lies flat from 3 holes; a film capacitor from 3 holes, a ceramic from 2. The message says what to do: *R3's legs must be at least 4 holes apart.* A standing part's legs stretch the same way;
+- **legs too close**: each part has a least span from its real size, and no most, since long leads are yours to choose. A ¼ W resistor lies flat from 4 holes (legs 3 apart) or stands from 2; a small diode (DO-35, DO-34, DO-41) lies flat from 3 holes; a film capacitor from 3 holes, a ceramic from 2. Across the grid the span is measured in a straight line. The message says what to do: *R3 lying flat needs its legs at least 3 holes apart.* A standing part's legs stretch the same way;
 - two legs of one part in the same hole, a leg or link end in a cut, a body over another part's leg, two bodies on one hole, a part off the board, a link not running down a column.
 
 **Warnings:**
@@ -87,7 +123,7 @@ When you pick up a part, the holes where its legs would join their nets are mark
 
 ### Bodies that touch
 
-Parts are drawn at their real size, so two bodies that touch between holes (usually larger capacitors), or one hanging off the board's edge, is a warning: *C2 and R5's bodies touch: move one a hole further away if you can.* It isn't a fault, and the board still passes. Often it's fine on the real board: a capacitor stood a little higher, or bent aside. Each such warning has:
+Parts are drawn at their real size, so two bodies that touch between holes (usually larger capacitors), or one hanging off the board's edge, is a warning: *C2 and R5's bodies touch: move one a hole further away if you can.* It isn't a fault, and the board still passes. Often it's fine on the real board: a capacitor stood a little higher, or bent aside. Sliding one of the bodies along its legs may clear it (*Sliding the body*, above). Each such warning has:
 
 - **Note…** writes a note about those parts, kept with the board (see *Board notes* below).
 - **Dismiss…** hides it, with a reason if you like. It's listed under **Dismissed** with **Bring back**. A dismissal lapses when the parts no longer touch.
@@ -109,16 +145,16 @@ The board is whatever is on it: the box around every leg, body, link and wire pa
 ## Seeing the copper
 
 - **Flip** shows the back of the board: the copper side, turned over as you hold it to solder, with the strips, the holes used, the cuts and the links. Click it again for the front.
-- **Hide parts** shows the copper seen through from the front, lined up with the parts side, so you can match a strip to a part. It's greyed while the board is flipped.
+- **Hide parts** shows the copper seen through from the front, lined up with the parts side, so you can match a strip to a part. It's greyed while the board is flipped. It hides only the parts on the board: the jacks, pots, footswitch and Power stay, with their wires landing on their holes, since those are soldered on the copper side.
 - **See-through** (T), in Settings, fades the parts so the holes and cuts under them show.
 
-Links are drawn in lavender on both sides. **Rails**, in Settings, tints the supply's copper and ground's.
+Links are drawn in lavender on both sides, and the off-board parts and their wires on both. **Rails**, in Settings, tints the supply's copper and ground's; **Off-board** hides the off-board parts and their wires.
 
-![The copper side, parts hidden: strips, cuts and links](img/board-copper.png)
+![The copper side, flipped: strips, cuts and links, and the wires to the pots and jacks](img/board-copper.png)
 
 ## Letting the app lay it out
 
-**Lay it out for me…**, at the top of the board's Settings pane, has the app lay the whole board out: the parts placed, the cuts and links made, the off-board wires run, and the board checked against the circuit. It replaces what's on the board, so it first says what it will replace (*This replaces everything on the board: 34 parts, 14 cuts and 15 links. One step to undo.*) and that you can stop it early. Click **Lay it out** to go on, or **Cancel**. Your board notes, your dismissals and the parts you moved off the board are kept.
+**Lay it out for me…**, at the top of the board's Settings pane, has the app lay the whole board out: the parts placed, the cuts and links made, the off-board wires run, and the board checked against the circuit. It replaces what's on the board, so it first says what it will replace (*This replaces everything on the board: 34 parts, 14 cuts and 15 links. One step to undo.*) and that you can stop it early. Click **Lay it out** to go on, or **Cancel**. Your board notes, your dismissals and the parts you moved off the board are kept. It lays every part square to the grid with its body in its usual place, so a part you'd put across the grid or slid comes back square and unslid.
 
 **The layout is a draft.** Look it over before you build it. A board laid out by hand is usually smaller, and the bigger the circuit, the more so: past 25 board parts the running window says *This circuit has 42 parts: a layout made for you will likely be larger than one laid out by hand. Use it as a draft and look it over.* A small circuit (14 board parts or fewer) can come out smaller than the published board.
 
@@ -161,6 +197,7 @@ Under **Show**:
 - **Rails**: tint the supply's and ground's copper.
 - **Ratsnest**: the dashed lines joining the pieces of each net on the board that aren't joined yet. Off, only the lines of the part selected or carried.
 - **See-through** (T): the parts faint, so the holes and cuts under them show.
+- **Off-board**: the off-board parts (jacks, pots, the footswitch, Power) and their wires. Off, they're hidden in every view: the parts side, Hide parts, Flip and the layout's review.
 
 Under **While editing**:
 - **Auto-grow**: the board grows to take in what's placed past its edge.

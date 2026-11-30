@@ -29,7 +29,8 @@ Laying out the whole board automatically was tried first. Small circuits laid ou
 - **Removing a board**: *Remove board* at the bottom of the board's Settings pane, one undo step.
 - **The board canvas**, 2D, at real proportions, parts side by default.
 - **The panes** (D-371): the result panes' column holds the board's own panes instead, through the same pane code under its own key: **Warnings**, **Schematic** (smaller, selection lit on both), **Nets** (each net *done*, *in pieces* or *shorted*; "18 of 24 nets done"), **Settings**; the **Tray** (the parts not yet placed, on-board and off-board; *Show placed (n)* lists those placed) takes the palette's place on the left. Back in the Schematic view the result panes return as they were.
-- **Editor settings** (each remembered per viewer): *show values* (on), *what to place next* (on), *allow shorts while editing, shown red* (on; off refuses a move that makes a short), *auto-grow* (on), *see-through* (off), *mirror the copper side* (off, D-390), *ratsnest lines: all* (on), *highlight rails* (off).
+- **Editor settings** (each remembered per viewer): *show values* (on), *what to place next* (on), *allow shorts while editing, shown red* (on; off refuses a move that makes a short), *auto-grow* (on), *see-through* (off), *mirror the copper side* (off, D-390), *ratsnest lines: all* (on), *highlight rails* (off), *off-board* (on, D-416).
+- **Editing by hand** has since changed (`BOARD-EDITING-SPEC.md`, D-416 to D-419): a two-legged part is placed by two clicks, its marked end first, and its legs dragged one at a time; one lying flat may go across the grid; a body may be slid along its legs (schema v43); a link's end drags along its column, and a tap is made with *Tap here* and lifted with *Lift the tap*.
 
 ### Board size (D-372, D-373)
 - **The board is what's on it**: the box around every leg, body, link end and pad. Around it the canvas shows a **margin of free holes** (3 each side) to place into; placing in the margin grows the board, and taking things off shrinks it back (only by the edge lines that edit emptied). The header line gives size in holes and mm, cuts and links ("22 × 14 holes (56 × 36 mm), 18 cuts, 9 links").
@@ -46,7 +47,7 @@ Laying out the whole board automatically was tried first. Small circuits laid ou
 
 ### Drawing (D-378, D-390)
 - Parts drawn as they look: resistor colour bands, an electrolytic's top with its − stripe, a diode's band, a TO-92's flat face, a chip's notch; each labelled by ref (and value while *show values* is on). Hovering a part names its legs.
-- **Hide parts**: the copper side as seen from the parts side, not mirrored: strips, the holes used, cuts (the copper scraped away, D-395) and links. **Mirror** (beside See-through, off by default) turns it over as you hold the board to solder, with a short animation. Links are lavender on both sides.
+- **Hide parts**: the copper side as seen from the parts side, not mirrored: strips, the holes used, cuts (the copper scraped away, D-395) and links. **Mirror** (beside See-through, off by default) turns it over as you hold the board to solder, with a short animation. Links are lavender on both sides. Since D-416 Hide parts and the back keep the off-board parts and their wires drawn (they're soldered on the copper side), and the *Off-board* setting hides them everywhere.
 
 ### Guidance as you edit (D-377)
 - **A part's needs, leg by leg**: each leg's net and the pins it must reach, joined or not.

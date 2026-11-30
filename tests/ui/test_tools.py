@@ -597,7 +597,10 @@ def test_calculators(page: Page, base_url: str, browser_errors: list[str]) -> No
     page.locator("#ohms-v").fill("9")
     page.locator("#ohms-i").fill("2m")
     expect(page.locator("#ohms-answer")).to_have_text("4.5 kΩ")
-    expect(page.locator("#ohms-standard tr").nth(0)).to_contain_text("3k9")
+    expect(page.locator("#ohms-standard tbody tr").nth(0)).to_contain_text("3k9")
+    expect(page.locator("#ohms-standard thead")).to_have_text(
+        "ResistorCurrentPowerCurrent vs asked"
+    )
     expect(page.locator("#ohms-quarter")).to_have_text(
         "18 mW in the resistor: fine for a ¼ W resistor."
     )

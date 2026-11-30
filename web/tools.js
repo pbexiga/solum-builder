@@ -284,8 +284,8 @@ function ohmsCalculator(series) {
       h("p", { class: "values" }, [body.power]),
       ...(body.standard
         ? [
-            h("p", {}, [`Nearest ${body.standard.series} values, the current each passes, its power and how far the current is from the one asked for:`]),
-            h("table", { id: "ohms-standard" }, [h("tbody", {}, body.standard.options.map((/** @type {any} */ o) => h("tr", {}, [h("th", {}, [o.value]), h("td", { class: "values" }, [o.amps]), h("td", { class: "values" }, [o.power]), h("td", { class: "values" }, [o.off])])))]),
+            h("p", {}, [`The nearest ${body.standard.series} values:`]),
+            h("table", { id: "ohms-standard" }, [h("thead", {}, [h("tr", {}, ["Resistor", "Current", "Power", "Current vs asked"].map((t) => h("th", {}, [t])))]), h("tbody", {}, body.standard.options.map((/** @type {any} */ o) => h("tr", {}, [h("th", {}, [o.value]), h("td", { class: "values" }, [o.amps]), h("td", { class: "values" }, [o.power]), h("td", { class: "values" }, [o.off])])))]),
           ]
         : []),
       h("p", { id: "ohms-quarter" }, [body.quarter]),

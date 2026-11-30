@@ -43,7 +43,7 @@ import { compactRun } from "./compact-run.js";
 import { boardNotes } from "./board-notes.js";
 import { needsCard } from "./needs.js";
 import { openForm } from "../editor/form.js";
-import { BOARD_SETTINGS, EDGE, overlapKey, overlapMarks, overlapParts, boardRefOf, choiceMark, chosenMarks, drawnBoard, firstPose, holeName, isOut, itemRefs, legNeeds, legsAt, legsData, lineChanges, linkFrom, linkTap, lugPlaces, lugWords as lugWordsOf, offBoardDrawing, markedHoles, runAt, middleOf, moveWords, netWords, netsLine, netsOf, offBoardRows, partsOnNet, placedRows, posed, poseOf, readBoard, readSettings, shownHoles, sizeLine, spotFor, staleLine, standUpOf, suggestionsLine, trayGroups, trayRows, whereMove, wireLine, wireObstacles, wireRoutes } from "./board-logic.js";
+import { BOARD_SETTINGS, EDGE, overlapKey, overlapMarks, overlapParts, boardRefOf, choiceMark, chosenMarks, drawnBoard, firstPose, holeName, isOut, itemRefs, legNeeds, legsAt, legsData, lineChanges, liftsTap, linkEnd, linkFrom, linkTap, lugPlaces, lugWords as lugWordsOf, offBoardDrawing, markedHoles, runAt, middleOf, moveWords, netWords, netsLine, netsOf, offBoardRows, partsOnNet, placedRows, posed, poseOf, readBoard, readSettings, relinkTo, shownHoles, sizeLine, spotFor, staleLine, standUpOf, suggestionsLine, trayGroups, trayRows, whereMove, wireLine, wireObstacles, wireRoutes } from "./board-logic.js";
 
 /**
  * @typedef {import("../schematic/render.js").Selection} Selection
@@ -140,8 +140,10 @@ export function boardView(host, app) {
   let pressedPart = null;
   /** @type {Hole | null} where a link being laid starts */
   let linkStart = null;
-  /** @type {[Hole, Hole] | null} a link pressed: a click lifts it, a drag lays a new one from the hole (a tap at its end, D-410) */
+  /** @type {[Hole, Hole] | null} a link pressed along it: a click lifts it, a drag lays a new one from the hole */
   let pressedLink = null;
+  /** @type {[Hole, Hole] | null} a link pressed at an end, `[that end, the other]`: a drag moves that end, a click lifts it (D-416) */
+  let movingEnd = null;
   /** @type {{x: number, y: number} | null} a press on a tray row */
   let trayPress = null;
   /** @type {CarriedItem | null} */
@@ -179,6 +181,8 @@ export function boardView(host, app) {
       if (tool === "parts" && spot.lug) return (wiring = { lug: spot.lug, index: -1, end: "new" }), true;
       if (tool === "parts" && spot.item) return (pressedItem = { ref: spot.item, hole: spot.hole }), true;
       if (tool === "links") {
+        movingEnd = spot.link && linkEnd(spot.link, spot.hole);
+        if (movingEnd) return true;
         linkStart = spot.hole;
         pressedLink = spot.link;
         return true;
@@ -193,6 +197,7 @@ export function boardView(host, app) {
       if (wiring) return showWiring(point);
       if (pressedItem && !carryItem) pickItem(pressedItem.ref, pressedItem.hole);
       if (carryItem) return showCarriedItem();
+      if (movingEnd) return canvas.ghost({ link: [movingEnd[1], [movingEnd[0][0], hole[1]]], moving: movingEnd });
       if (linkStart) return canvas.ghost({ link: linkFrom(linkStart, hole) ?? [linkStart, linkStart] });
       if (pressedPart && !carry) pickUp(pressedPart.ref, pressedPart.hole);
       showCarried();
@@ -206,6 +211,16 @@ export function boardView(host, app) {
       if (wiring) return void endWiring(hole, moved, spot);
       if (carryItem) return void putItem(hole);
       if (item && !moved) return selectItem(item.ref);
+      if (movingEnd) {
+        const ends = movingEnd;
+        movingEnd = null;
+        canvas.ghost(null);
+        const link = /** @type {[Hole, Hole]} */ ([ends[0], ends[1]]);
+        const to = moved ? relinkTo(ends, hole) : null;
+        if (to) void boardEdit({ kind: "relink", holes: to }, `Move the link's end ${holeName(ends[0])} to ${holeName(to[2])}`);
+        else if (!moved) void boardEdit({ kind: "unlink", holes: link }, `Lift the link ${link.map(holeName).join("–")}`);
+        return;
+      }
       if (linkStart) {
         const [link, lifted] = [moved ? linkFrom(linkStart, hole) : null, pressedLink];
         linkStart = pressedLink = null;
@@ -624,7 +639,7 @@ export function boardView(host, app) {
     pressedItem = null;
     wiring = null;
     bending = null;
-    linkStart = pressedLink = null;
+    linkStart = pressedLink = movingEnd = null;
     svg.classList.remove("carrying");
     canvas.ghost(null);
     focus();
@@ -695,12 +710,17 @@ export function boardView(host, app) {
     return true;
   }
 
-  /** A link's menu: a tap where it was right-clicked, if between its ends (D-410), and lift it. */
+  /**
+   * A link's menu: a tap where it was right-clicked, if between its ends (D-410), or the tap
+   * lifted where it was right-clicked on one (D-416); and lift it.
+   */
   function linkMenu(/** @type {[Hole, Hole]} */ link, /** @type {Hole} */ hole, /** @type {number} */ x, /** @type {number} */ y) {
     const name = link.map(holeName).join("–");
     const tap = linkTap(link, hole);
+    const untap = liftsTap(boardNow().links, hole);
     openMenu(x, y, [
       ...(tap ? [{ label: `Tap here (${holeName(hole)})`, run: () => void boardEdit({ kind: "tap", holes: tap }, `Tap the link ${name} at ${holeName(hole)}`) }] : []),
+      ...(untap ? [{ label: `Lift the tap (${holeName(hole)})`, run: () => void boardEdit({ kind: "untap", holes: [hole] }, `Lift the tap at ${holeName(hole)}`) }] : []),
       { label: "Lift the link", run: () => void boardEdit({ kind: "unlink", holes: link }, `Lift the link ${name}`) },
     ]);
   }
@@ -872,7 +892,7 @@ export function boardView(host, app) {
     host.classList.toggle("split", both);
     beforeSvg.toggleAttribute("hidden", !both);
     svg.classList.toggle("dimmed", shown.dim);
-    const opts = (/** @type {import("./board-logic.js").Board} */ b) => ({ fit, values: settings.values, rulers: true, off: offBoardDrawing(progress, b), seeThrough: settings.seeThrough });
+    const opts = (/** @type {import("./board-logic.js").Board} */ b) => ({ fit, values: settings.values, rulers: true, off: offShown(b), keepOff: true, seeThrough: settings.seeThrough });
     if (both) beforeCanvas.draw(boards[0], progress?.footprints ?? {}, circuit, opts(boards[0]));
     const main = boards[boards.length - 1];
     canvas.draw(main, progress?.footprints ?? {}, circuit, opts(main));
@@ -882,6 +902,15 @@ export function boardView(host, app) {
     topTitle.hidden = bottomTitle.hidden = !both;
     sizeText.textContent = sizeLine(main);
     trimButton.hidden = wireButton.hidden = acceptButton.hidden = true;
+  }
+
+  /**
+   * The off-board parts and their wires as drawn: none with *Off-board* off in Settings, in
+   * every view and the review (D-416).
+   * @param {import("./board-logic.js").Board} board
+   */
+  function offShown(board) {
+    return settings.offBoard ? offBoardDrawing(progress, board) : undefined;
   }
 
   function draw() {
@@ -898,7 +927,7 @@ export function boardView(host, app) {
     const guide = guidanceNow();
     svg.dataset.rats = settings.rats ? "all" : "focus";
     canvas.draw(drawn, progress?.footprints ?? {}, circuit, {
-      fit: !fitted, values: settings.values, rulers: started, fixed: !settings.grow, shorted: checked === circuit ? progress?.shorted ?? [] : [], rails: settings.rails && checked === circuit ? progress?.rails ?? {} : {}, off: offBoardDrawing(progress, board), seeThrough: settings.seeThrough, chosen: chosenMarks(progress),
+      fit: !fitted, values: settings.values, rulers: started, fixed: !settings.grow, shorted: checked === circuit ? progress?.shorted ?? [] : [], rails: settings.rails && checked === circuit ? progress?.rails ?? {} : {}, off: offShown(board), keepOff: true, seeThrough: settings.seeThrough, chosen: chosenMarks(progress),
       guide: guide ? { rats: guide.ratsnest, cuts: guide.cuts, links: guide.links } : undefined,
       marks: app.marks() && checked === circuit ? overlapMarks(progress, board) : [],
     });
@@ -1233,7 +1262,7 @@ export function boardView(host, app) {
       if (locked && action === "seeThrough") return setSetting("seeThrough", !settings.seeThrough), true; // T still looks under the parts in a review (D-406)
       if (locked) return true; // the board isn't editable while a full layout runs or is reviewed
       if (action === "cancel") {
-        if (carry || carryItem || wiring || linkStart) drop();
+        if (carry || carryItem || wiring || linkStart || movingEnd) drop();
         else if (tool !== "parts") setTool("parts");
         else return false;
         return true;

@@ -29,9 +29,9 @@ from solum.stripboard.check import kept_dismissals, outline_overlaps, placement_
 from solum.stripboard.footprints import BoardPart, leg_problem
 from solum.stripboard.size import crop, fit_box, used_holes
 
-EditKind = Literal["place", "remove", "cut", "uncut", "link", "unlink", "tap", "spot", "unspot",
-                   "wire", "unwire", "rewire", "route", "clear", "where", "note-add",
-                   "note-set", "note-delete", "dismiss", "restore"]  # fmt: skip
+EditKind = Literal["place", "remove", "cut", "uncut", "link", "unlink", "tap", "untap", "relink",
+                   "spot", "unspot", "wire", "unwire", "rewire", "route", "clear", "where",
+                   "note-add", "note-set", "note-delete", "dismiss", "restore"]  # fmt: skip
 
 
 class EditError(ValueError):
@@ -42,7 +42,10 @@ class EditError(ValueError):
 class BoardEdit:
     """One edit: `place` puts `ref` with `legs` (and `standing`) on the board, moving it
     when it's already there; `remove` takes `ref` back to the tray; `cut` / `uncut` a cut
-    at `holes[0]`; `link` / `unlink` a link from `holes[0]` to `holes[1]`. Holes may be in
+    at `holes[0]`; `link` / `unlink` a link from `holes[0]` to `holes[1]`; `tap` the link
+    `holes[0]`–`holes[1]` split at `holes[2]`, `untap` the tap at `holes[0]` joined back into
+    one link (D-410); `relink` the link's end `holes[0]` (its other end `holes[1]`) moved to
+    `holes[2]` (D-416). Holes may be in
     the margin round the board (negative, or past its size). Off the board (D-375): `spot`
     puts off-board part `ref` with its drawing's corner at `holes[0]` (anywhere), `unspot`
     takes it back to the tray with its wires; `wire` draws a wire from lug `ref` to
@@ -157,6 +160,35 @@ def _tap(layout: Layout, a: Hole, b: Hole, at: Hole) -> Layout:
     return replace(layout, links=links)
 
 
+def _untap(layout: Layout, at: Hole) -> Layout:
+    """The two links ending at `at`, one above it and one below, joined into one in the
+    first one's place: the reverse of `_tap` (D-416)."""
+    ends = [i for i, link in enumerate(layout.links) if at in (link.a, link.b)]
+    if len(ends) < 2:
+        raise EditError(f"There's no tap at {_name(at)}: a tap is two links ending in one hole.")
+    far = {i: layout.links[i].b if layout.links[i].a == at else layout.links[i].a for i in ends}
+    above = [i for i in ends if far[i][1] < at[1]]
+    below = [i for i in ends if far[i][1] > at[1]]
+    if len(above) != 1 or len(below) != 1:
+        raise EditError(f"Lift the tap needs one link above {_name(at)} and one below it, "
+                        "in a line: lift the links one at a time instead.")  # fmt: skip
+    first, second = sorted((above[0], below[0]))
+    joined = Link(far[above[0]], far[below[0]])
+    kept = [(i, link) for i, link in enumerate(layout.links) if i != second]
+    return replace(layout, links=tuple(joined if i == first else link for i, link in kept))
+
+
+def _relink(layout: Layout, end: Hole, other: Hole, to: Hole) -> Layout:
+    """The link from `end` to `other` with `end` moved to `to`, in its place (D-416)."""
+    i = next((i for i, link in enumerate(layout.links) if {link.a, link.b} == {end, other}), None)
+    if i is None:
+        raise EditError(f"There's no link from {_name(end)} to {_name(other)}.")
+    rest = replace(layout, links=layout.links[:i] + layout.links[i + 1 :])
+    moved = _link(rest, other, to).links[-1]
+    top, bottom = sorted((moved.a, moved.b), key=lambda h: h[1])
+    return replace(layout, links=(*layout.links[:i], Link(top, bottom), *layout.links[i + 1 :]))
+
+
 def _spot(layout: Layout, edit: BoardEdit, items: Mapping[str, tuple[str, ...]]) -> Layout:
     if edit.ref not in items:
         raise EditError(f"{edit.ref} isn't an off-board part of this circuit.")
@@ -263,6 +295,10 @@ def _applied(layout: Layout, edit: BoardEdit, board: Mapping[str, BoardPart],
         raise EditError("A link has two ends.")
     if edit.kind == "tap" and len(holes) != 3:
         raise EditError("A tap names the link's two ends and the hole to tap it at.")
+    if edit.kind == "untap" and len(holes) != 1:
+        raise EditError("A tap is in one hole.")
+    if edit.kind == "relink" and len(holes) != 3:
+        raise EditError("Moving a link's end names that end, its other end and where it goes.")
     match edit.kind:
         case "place":
             return _place(layout, edit, board)
@@ -278,6 +314,10 @@ def _applied(layout: Layout, edit: BoardEdit, board: Mapping[str, BoardPart],
             return _unlink(layout, *holes)
         case "tap":
             return _tap(layout, *holes)
+        case "untap":
+            return _untap(layout, holes[0])
+        case "relink":
+            return _relink(layout, *holes)
         case "spot":
             return _spot(layout, edit, items)
         case "unspot":

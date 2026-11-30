@@ -1072,7 +1072,8 @@ def test_the_board_tray_and_settings(js: Page) -> None:
     assert got["groups"] == [["Resistors", ["R1"]], ["Chips", ["IC1"]]]
     assert got["wires"] == "1 of 3 placed; a wire from VR1 lug 2"
     assert got["none"] == {"values": True, "next": True, "shorts": True, "grow": True,
-                           "seeThrough": False, "mirror": False, "rats": True, "rails": False}  # fmt: skip
+                           "seeThrough": False, "mirror": False, "rats": True, "rails": False,
+                           "offBoard": True}  # fmt: skip
     assert got["some"] == {**got["none"], "values": False}  # a garbled one at its default
 
 
@@ -1229,6 +1230,15 @@ def test_a_carried_part_turns_flips_stands_and_lands_by_its_middle(js: Page) -> 
           tapBeside: b.linkTap([[3, 1], [3, 8]], [4, 5]),
           taps: b.linkTaps([[[3, 1], [3, 5]], [[3, 5], [3, 8]], [[4, 1], [4, 2]], [[3, 1], [3, 0]]]),
           noLink: b.linkFrom([3, 1], [6, 1]),
+          lifts: b.liftsTap([[[3, 1], [3, 5]], [[3, 5], [3, 8]], [[4, 1], [4, 2]]], [3, 5]),
+          liftsSameSide: b.liftsTap([[[3, 1], [3, 5]], [[3, 2], [3, 5]]], [3, 5]),
+          liftsThree: b.liftsTap([[[3, 1], [3, 5]], [[3, 5], [3, 8]], [[3, 5], [3, 9]]], [3, 5]),
+          liftsEnd: b.liftsTap([[[3, 1], [3, 5]], [[3, 5], [3, 8]]], [3, 1]),
+          endB: b.linkEnd([[3, 1], [3, 8]], [3, 8]),
+          endMid: b.linkEnd([[3, 1], [3, 8]], [3, 4]),
+          relinked: b.relinkTo([[3, 8], [3, 1]], [5, 11]),
+          relinkStill: b.relinkTo([[3, 8], [3, 1]], [4, 8]),
+          relinkOther: b.relinkTo([[3, 8], [3, 1]], [3, 1]),
           red: b.runRects([[7, 0, 11]]),
           keys: [' ', 'f', 's', '+', '-', 'Delete', 'c', 'k', 'p', 'Escape', 'r'].map((key) => k.boardActionFor({ key })?.action ?? null),
           ctrl: k.boardActionFor({ key: 'z', ctrl: true }),
@@ -1262,6 +1272,15 @@ def test_a_carried_part_turns_flips_stands_and_lands_by_its_middle(js: Page) -> 
     assert got["triPose"]["turns"] == 3
     assert (got["triBody"]["cx"], got["triBody"]["cy"]) == (4.5 * 10, 5 * 10)
     assert got["link"] == [[3, 1], [3, 5]] and got["noLink"] is None
+    # D-416: Lift the tap only where one link ends above the hole and one below it
+    assert got["lifts"] is True
+    assert not got["liftsSameSide"] and not got["liftsThree"] and not got["liftsEnd"]
+    # a link's end pressed: that end and the other; along it, none
+    assert got["endB"] == [[3, 8], [3, 1]] and got["endMid"] is None
+    # dragged: its column kept, the strip under the pointer; the same strip, nothing sent;
+    # onto its other end's strip, sent for the server to refuse in words
+    assert got["relinked"] == [[3, 8], [3, 1], [3, 11]] and got["relinkStill"] is None
+    assert got["relinkOther"] == [[3, 8], [3, 1], [3, 1]]
     assert got["red"] == [{"x": -5, "y": 65, "w": 120, "h": 10}]
     assert got["keys"] == ["turn", "flip", "stand", "longer", "shorter", "remove", "cuts",
                            "links", None, "cancel", None]  # fmt: skip

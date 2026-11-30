@@ -440,6 +440,7 @@ body[data-show="board"] .palette, body[data-show="board"] #schematic, body[data-
 .board-drawing .link { stroke: var(--board-link); stroke-width: 1.4; }
 .board-drawing .link-end { fill: var(--board-link); }
 .board-drawing .link-tap { fill: var(--board-link); pointer-events: none; }
+.board-drawing .board-link.moving { opacity: 0.3; } /* its end being dragged (D-416) */
 /* off-board parts beside the board and their wires (D-375) */
 .board-drawing .off-item { cursor: grab; }
 .board-drawing .off-body { fill: var(--surface-1); stroke: var(--sch-line); stroke-width: 1.2; vector-effect: non-scaling-stroke; }
@@ -449,7 +450,7 @@ body[data-show="board"] .palette, body[data-show="board"] #schematic, body[data-
 .board-drawing .off-label { font: 3.2px var(--font-ui); fill: var(--text); pointer-events: none; }
 .board-drawing .off-label .value { font-family: var(--font-mono); fill: var(--text-2); }
 .board-drawing .off-labels .off-label { paint-order: stroke; stroke: var(--surface-0); stroke-width: 1.5px; stroke-linejoin: round; } /* a switch's name over the wires, edged */
-.board-drawing .copper .off-labels { display: none; }
+.board-drawing .copper:not(.keep-off) .off-labels { display: none; }
 .board-drawing .lug { cursor: crosshair; }
 .board-drawing .lug-ring { fill: var(--board-base); stroke: var(--brass); stroke-width: 1.2; vector-effect: non-scaling-stroke; }
 .board-drawing .lug:hover .lug-ring { stroke: var(--accent-hi); stroke-width: 2; }
@@ -493,11 +494,13 @@ body[data-show="board"] .palette, body[data-show="board"] #schematic, body[data-
 .board-drawing .board-part:hover .leg-name { display: inline; }
 /* see-through: the bodies faint, the copper and cuts under them showing */
 .board-drawing .see-through .board-part .body, .board-drawing .see-through .band, .board-drawing .see-through .stripe { fill-opacity: 0.4; } /* faint, not gone: the outline and label stay (the user, 2026-11-20) */
-/* the copper side (D-378), mirrored: strips, cuts and each solder joint; nothing on the parts side */
+/* the copper side (D-378), mirrored: strips, cuts and each solder joint; nothing on the parts side;
+   the off-board parts and their wires kept in the live view (keep-off, D-416), left off the package's pages */
 .board-drawing .copper .board-parts .body, .board-drawing .copper .board-parts .lead, .board-drawing .copper .board-parts .band,
 .board-drawing .copper .board-parts .stripe, .board-drawing .copper .board-parts .notch, .board-drawing .copper .board-parts .dot,
-.board-drawing .copper .board-labels, .board-drawing .copper .leg-name, .board-drawing .copper .off-items,
-.board-drawing .copper .off-wire .wire, .board-drawing .copper .wire-hit, .board-drawing .copper .wire-run, .board-drawing .copper .lug-end, .board-drawing .copper .off-wire:not(.pad), .board-drawing .copper .guide { display: none; }
+.board-drawing .copper .board-labels, .board-drawing .copper .leg-name, .board-drawing .copper .guide { display: none; }
+.board-drawing .copper:not(.keep-off) .off-items, .board-drawing .copper:not(.keep-off) .off-wire .wire, .board-drawing .copper:not(.keep-off) .wire-hit,
+.board-drawing .copper:not(.keep-off) .wire-run, .board-drawing .copper:not(.keep-off) .lug-end, .board-drawing .copper:not(.keep-off) .off-wire:not(.pad) { display: none; }
 .board-drawing .copper .strip { fill: color-mix(in srgb, var(--picked) 30%, transparent); }
 .board-drawing .copper .leg, .board-drawing .copper .far-end { fill: var(--silver); }
 /* editing (D-374): the tools, a part carried, a link being laid, shorted copper */

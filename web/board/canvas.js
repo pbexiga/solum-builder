@@ -81,8 +81,9 @@ function drawShape(s, parent) {
  *   `onMenu`: a right-click, true when the view showed a menu for it
  * @typedef {{part?: {fp: Footprint, legs: Array<[string, Hole]>, standing: boolean}, link?: [Hole, Hole], hole?: Hole,
  *   item?: {item: OffItem, at: Hole}, wire?: {x1: number, y1: number, x2: number, y2: number},
- *   route?: Array<[number, number]>, marks?: Hole[]}} Ghost
- *   what the view is about to do, drawn faint over the board; `marks`: the holes where a
+ *   route?: Array<[number, number]>, marks?: Hole[], moving?: [Hole, Hole]}} Ghost
+ *   what the view is about to do, drawn faint over the board; `moving`: the link whose end
+ *   is being dragged, faded under its new place (D-416); `marks`: the holes where a
  *   carried part's legs would join their nets (D-377); `route`: a wire's route as a run of
  *   it is dragged (D-380)
  * @typedef {{rats: Array<{net: string, a: Hole, b: Hole}>, cuts: Hole[], links: Array<[Hole, Hole]>}} Guide
@@ -179,21 +180,23 @@ export function boardCanvas(svg, app) {
   /**
    * Draw a board. `fit`: fit the view to it (the first time it's shown).
    * @param {Board} board @param {Record<string, Footprint>} footprints @param {any} circuit
-   * @param {{fit?: boolean, values?: boolean, rulers?: boolean, fixed?: boolean, shorted?: Array<[number, number, number]>, rails?: Record<string, Array<[number, number, number]>>, off?: OffBoard, guide?: Guide, seeThrough?: boolean, chosen?: Record<string, string>, paper?: boolean,
+   * @param {{fit?: boolean, values?: boolean, rulers?: boolean, fixed?: boolean, shorted?: Array<[number, number, number]>, rails?: Record<string, Array<[number, number, number]>>, off?: OffBoard, keepOff?: boolean, guide?: Guide, seeThrough?: boolean, chosen?: Record<string, string>, paper?: boolean,
    *   marks?: Array<{key: string, at: [number, number], title: string}>}} [opts]
    *   `values`: label parts with their values too; `rulers`: the columns' letters and the
    *   strips' numbers, each a menu of size changes (a board that's started); `fixed`: auto-grow
    *   off, the margin greyed (D-372); `shorted`: the copper carrying two nets, red (D-374);
    *   `rails`: the copper carrying only a rail, by net, tinted (Highlight rails, D-381);
-   *   `off`: the off-board parts and wires (D-375); `guide`: the guidance (D-377);
+   *   `off`: the off-board parts and wires (D-375); `keepOff`: they stay drawn with the
+   *   copper side up, landing on their holes (the live view, D-416; the package's copper
+   *   pages leave them off); `guide`: the guidance (D-377);
    *   `seeThrough`: the parts' bodies faint, the copper and cuts under them showing (D-378);
    *   `chosen`: the parts moved on or off the board by choice, each its mark's words (D-385);
    *   `paper`: the board's own holes only, no margin round it (the package's drawing, D-386);
    *   `marks`: the overlap warnings marked where the bodies touch, as the schematic's
    *   problem marks (D-398), a click opens the warning
    */
-  function draw(board, footprints, circuit, { fit: fitting = false, values = true, rulers = false, fixed = false, shorted = [], rails = {}, off = { items: [], wires: [] }, guide = { rats: [], cuts: [], links: [] }, seeThrough = false, chosen = {}, paper = false, marks: flagged = [] } = {}) {
-    drawn = [board, footprints, circuit, { values, rulers, fixed, shorted, rails, off, guide, seeThrough, chosen, paper, marks: flagged }];
+  function draw(board, footprints, circuit, { fit: fitting = false, values = true, rulers = false, fixed = false, shorted = [], rails = {}, off = { items: [], wires: [] }, keepOff = false, guide = { rats: [], cuts: [], links: [] }, seeThrough = false, chosen = {}, paper = false, marks: flagged = [] } = {}) {
+    drawn = [board, footprints, circuit, { values, rulers, fixed, shorted, rails, off, keepOff, guide, seeThrough, chosen, paper, marks: flagged }];
     holes = paper ? { c0: 0, s0: 0, c1: board.columns - 1, s1: board.strips - 1 } : shownHoles(board);
     beside = null;
     for (const { item, at } of off.items) {
@@ -202,7 +205,7 @@ export function boardCanvas(svg, app) {
       beside = beside ? { minX: Math.min(beside.minX, minX), minY: Math.min(beside.minY, minY), maxX: Math.max(beside.maxX, maxX), maxY: Math.max(beside.maxY, maxY) } : { minX, minY, maxX, maxY };
     }
     svg.replaceChildren();
-    const root = el("g", { class: ["board", fixed ? "board-fixed" : "", seeThrough ? "see-through" : "", copper ? "copper" : ""].filter(Boolean).join(" ") }, svg);
+    const root = el("g", { class: ["board", fixed ? "board-fixed" : "", seeThrough ? "see-through" : "", copper ? "copper" : "", keepOff ? "keep-off" : ""].filter(Boolean).join(" ") }, svg);
     if (turned()) root.setAttribute("transform", `translate(${2 * middle()} 0) scale(-1 1)`);
     const { c0, s0, c1, s1 } = holes;
     const half = STEP / 2;
@@ -440,6 +443,8 @@ export function boardCanvas(svg, app) {
     const layer = svg.querySelector(".ghost");
     if (!layer) return;
     layer.replaceChildren();
+    const moving = what?.moving?.map((p) => p.join(",")) ?? [];
+    for (const g of svg.querySelectorAll(".board-link")) g.classList.toggle("moving", moving.includes(g.getAttribute("data-a") ?? "") && moving.includes(g.getAttribute("data-b") ?? ""));
     for (const hole of what?.marks ?? []) el("circle", { cx: holeXY(hole)[0], cy: holeXY(hole)[1], r: STEP * 0.3, class: "mark" }, layer);
     if (what?.part) {
       const { fp, legs, standing } = what.part;

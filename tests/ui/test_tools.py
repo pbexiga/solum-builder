@@ -593,14 +593,14 @@ def test_calculators(page: Page, base_url: str, browser_errors: list[str]) -> No
     # its LED mode: a red 5 mm status LED at 2 mA from 9 V
     page.locator("#ohms-mode").select_option("led")
     expect(page.locator("#ohms-v")).to_be_hidden()
+    expect(page.locator("#led-hint")).to_contain_text("milliamps (mA)")
     expect(page.locator("#led-vf")).to_be_hidden()
     page.locator("#led-led").select_option("WP7113SURDK")
     page.locator("#led-i").fill("2m")
     expect(page.locator("#led-answer")).to_have_text("The resistor: 3.61 kΩ")
     expect(page.locator("#led-standard tr").nth(0)).to_contain_text("3k3")
-    expect(page.locator("#led-brightness")).to_contain_text(
-        "25 times an LED made for status lights"
-    )
+    expect(page.locator("#led-brightness")).to_contain_text("25 times brighter than it needs")
+    expect(page.locator("#led-brightness")).to_contain_text("With a 6k8 it would take 1.07 mA")
     page.locator("#led-i").fill("")
     page.locator("#led-r").fill("100")
     expect(page.locator("#led-limit")).to_contain_text("Over the LED's maximum of 30 mA")

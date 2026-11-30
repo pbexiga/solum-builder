@@ -288,10 +288,12 @@ function ohmsCalculator(series, leds) {
   const li = inputRow("led-i", "Current", "e.g. 2m");
   const lr = inputRow("led-r", "Resistor", "or this, e.g. 4k7");
   const values = selectRow("ohms-series", "Standard values", series);
+  const ledHint = h("p", { class: "hint-text", id: "led-hint" }, ["The resistor takes what the LED doesn't: the supply less the LED's own voltage. Current is in milliamps (mA), thousandths of an amp: 2m is 2 mA. More current, a brighter LED and a shorter battery life; a status LED needs only a few mA (datasheets test at 20 mA)."]);
   const isLed = () => mode.select.value === "led";
   const show = () => {
     for (const row of [v, i, r]) row.row.hidden = isLed();
     for (const row of [supply, led, li, lr]) row.row.hidden = !isLed();
+    ledHint.hidden = !isLed();
     vf.row.hidden = !isLed() || led.select.value !== "typed";
     values.row.hidden = isLed() ? Boolean(lr.input.value.trim()) : Boolean(r.input.value.trim());
   };
@@ -302,8 +304,8 @@ function ohmsCalculator(series, leds) {
   const ledId = () => (led.select.value === "typed" ? "" : led.select.value);
   return calculator({
     key: "ohms",
-    intro: "Fill in two of the voltage, the current and the resistance, the way they're written on a schematic (9, 2m, 4k7), and leave the third blank to find it, with the power the resistor turns into heat. Or work out an LED's resistor: the supply less the LED's own voltage is across the resistor.",
-    rows: [mode.row, v.row, i.row, r.row, supply.row, led.row, vf.row, li.row, lr.row, values.row],
+    intro: "Fill in two of the voltage, the current and the resistance, the way they're written on a schematic (9, 2m, 4k7), and leave the third blank to find it, with the power the resistor turns into heat.",
+    rows: [mode.row, v.row, i.row, r.row, supply.row, led.row, vf.row, li.row, lr.row, values.row, ledHint],
     fields: [mode.select, v.input, i.input, r.input, supply.input, led.select, vf.input, li.input, lr.input, values.select],
     ready: () => (isLed() ? Boolean(supply.input.value.trim()) && filled([li, lr]) >= 1 : filled([v, i, r]) >= 2),
     url: () => isLed()
@@ -316,7 +318,7 @@ function ohmsCalculator(series, leds) {
           h("p", {}, [`The LED drops ${body.vf}, ${body.vf_from}.`]),
           ...(body.standard ? [h("p", {}, [`Nearest ${body.standard.series} values, the current each passes and how bright it is:`]), standardTable(body.standard, "led-standard")] : []),
           ...(body.limit ? [h("p", { class: "warning", id: "led-limit" }, [body.limit])] : []),
-          ...(body.brightness ? [h("p", { id: "led-brightness" }, [body.brightness])] : []),
+          ...(body.brightness.length ? [h("div", { id: "led-brightness" }, body.brightness.map((/** @type {string} */ line) => h("p", {}, [line])))] : []),
           h("p", { id: "led-quarter" }, [body.quarter]),
         ]
       : [

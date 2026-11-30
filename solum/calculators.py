@@ -537,19 +537,47 @@ def _mcd(mcd: float) -> str:
     return f"{float(f'{mcd:.2g}'):g} mcd"
 
 
-def brightness_words(led: LedBrightness, amps: float, reference: LedBrightness) -> str:
-    """How bright an LED is at `amps`, against one made to be a status light (`reference`,
-    leds.yaml; the guide names it), in a short sentence (D-421)."""
+LOWEST_SHOWN = 0.001  # amps: the LED sheets' curves can't be read below about 1 mA (D-421)
+
+
+def brightness_words(led: LedBrightness, amps: float, reference: LedBrightness) -> list[str]:
+    """How bright an LED is at `amps`, in short plain lines for someone learning: what it
+    gives, then against an LED made for status lights (`reference`, leds.yaml) (D-421)."""
     mcd = led.mcd_at(amps)
-    about = f"About {_mcd(mcd)}"
+    lines = [f"About {_mcd(mcd)} (millicandela: how bright an LED looks from the front)."]
+    needs = f"An LED made for status lights gives about {_mcd(reference.mcd)}"
     if mcd < (reference.mcd_min or reference.mcd):
-        return f"{about}: dim, under what an LED made for status lights gives."
-    ratio = mcd / reference.mcd
-    if ratio < 2.0:
-        return f"{about}: as bright as an LED made for status lights."
+        lines.append(f"Dim: {needs[0].lower()}{needs[1:]}.")
+    elif mcd < 2.0 * reference.mcd:
+        lines.append(f"{needs}: this is about as bright, enough to see it's on.")
+    else:
+        lines.append(f"{needs}: this is {mcd / reference.mcd:.0f} times brighter than it needs.")
+    return lines
+
+
+def _dimmer(
+    supply: float, led: Led, amps: float, series: str, reference: LedBrightness
+) -> str | None:
+    """A bigger standard resistor that still lights the LED well: one for the status-light
+    brightness, but never below `LOWEST_SHOWN` (no sheet shows less); None when the current
+    is already about that low."""
+    if led.brightness is None:
+        return None
+    enough = reference.mcd / led.brightness.mcd * led.brightness.at  # a status light's
+    target = max(enough, LOWEST_SHOWN)
+    if target >= 0.9 * amps or supply <= led.volts(target):
+        return None
+    exact = (supply - led.volts(target)) / target
+    ohms = max(series_values(exact / 2.0, exact, series))  # at or under: at least `target`
+    at = _led_amps(supply, ohms, led, 0.0)
+    why = (
+        "as bright as a status light needs"
+        if enough >= LOWEST_SHOWN * (1 - 1e-9)
+        else "still easy to see (1 mA is as low as the LED's datasheet goes)"
+    )
     return (
-        f"{about}: {ratio:.0f} times an LED made for status lights. A bigger resistor would "
-        "still show it's on, and save battery."
+        f"With a {format_value(ohms, 4)} it would take {format_quantity(at, 'A')} and give "
+        f"about {_mcd(led.brightness.mcd_at(at))}: {why}, and the battery lasts longer."
     )
 
 
@@ -619,8 +647,12 @@ def led_view(
         )
     shine = led.brightness if led else None
 
-    def bright(at: float) -> str | None:
-        return brightness_words(shine, at, reference) if shine and reference else None
+    bright: list[str] = []
+    if led and shine and reference:
+        bright = brightness_words(shine, amps, reference)
+        over = _limit(led, amps)  # it already says to use a bigger resistor
+        dimmer = None if over else _dimmer(volts, led, amps, series, reference)
+        bright += [dimmer] if dimmer else []
 
     view: dict[str, Any] = {
         "found": found,
@@ -631,7 +663,7 @@ def led_view(
         "vf_from": "from its fitted curve" if led else "as typed",
         "working": working,
         "quarter": quarter_watt((volts - drop(amps)) * amps),
-        "brightness": bright(amps),
+        "brightness": bright,
         "limit": _limit(led, amps),
     }
     if found == "ohms":

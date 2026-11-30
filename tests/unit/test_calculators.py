@@ -305,7 +305,7 @@ def test_an_led_with_its_voltage_typed() -> None:
         ("3k3", "2.18 mA"),
         ("3k9", "1.85 mA"),
     ]
-    assert view["brightness"] is None  # no sheet to say how bright
+    assert view["brightness"] == []  # no sheet to say how bright
     assert led_view("9", vf="1.8", r="3k6")["answer"] == "2 mA"
 
 
@@ -328,9 +328,15 @@ def test_a_red_leds_resistor_and_brightness() -> None:
     view = led_view("9", RED, i="2m", reference=GUIDE.reference)
     assert view["vf"] == "1.77 V"
     assert view["answer"] == "3.61 kΩ"
-    assert view["brightness"] == (
-        "About 75 mcd: 25 times an LED made for status lights. A bigger resistor would still "
-        "show it's on, and save battery."
+    assert view["brightness"][:2] == [
+        "About 75 mcd (millicandela: how bright an LED looks from the front).",
+        "An LED made for status lights gives about 3 mcd: this is 25 times brighter than it needs.",
+    ]
+    # a bigger resistor, no lower than 1 mA (no sheet shows less): (9 − 1.71) / 1 mA = 7k29,
+    # so 6k8 (E12, at or under), 1.07 mA, 40 mcd
+    assert view["brightness"][2] == (
+        "With a 6k8 it would take 1.07 mA and give about 40 mcd: still easy to see (1 mA is "
+        "as low as the LED's datasheet goes), and the battery lasts longer."
     )
     assert [o["mcd"] for o in view["standard"]["options"]] == ["82 mcd", "70 mcd"]
     assert view["limit"] is None
@@ -348,9 +354,22 @@ def test_brightness_in_words() -> None:
     # at the least) and 3 mcd at 1 mA (the status LED's typical)
     assert GREEN.brightness is not None
     dim = brightness_words(GREEN.brightness, 0.0002, GUIDE.reference)
-    assert dim == "About 0.6 mcd: dim, under what an LED made for status lights gives."
+    assert dim[1] == "Dim: an LED made for status lights gives about 3 mcd."
     same = brightness_words(GREEN.brightness, 0.001, GUIDE.reference)
-    assert same == "About 3 mcd: as bright as an LED made for status lights."
+    assert same[0].startswith("About 3 mcd (millicandela")
+    assert same[1] == (
+        "An LED made for status lights gives about 3 mcd: this is about as bright, enough to "
+        "see it's on."
+    )
+
+
+def test_a_bigger_resistor_for_a_status_lights_brightness() -> None:
+    """The green 5 mm gives 30 mcd at 10 mA, so 3 mcd (a status light's) at 1 mA: at 5 mA
+    the suggestion aims at 1 mA for that brightness, not the floor; at 1 mA already, none."""
+    green = led_view("9", GREEN, i="5m", reference=GUIDE.reference)["brightness"]
+    assert green[2].startswith("With a 6k8 it would take")
+    assert "as bright as a status light needs" in green[2]
+    assert len(led_view("9", GREEN, i="1m", reference=GUIDE.reference)["brightness"]) == 2
 
 
 def test_over_an_leds_maximum_is_said() -> None:
@@ -359,6 +378,7 @@ def test_over_an_leds_maximum_is_said() -> None:
     assert view["limit"] == (
         "Over the LED's maximum of 30 mA (its sheet): it will fail. Use a bigger resistor."
     )
+    assert len(view["brightness"]) == 2  # no second suggestion of a bigger resistor
     options = led_view("9", RED, i="40m", reference=GUIDE.reference)["standard"]["options"]
     assert all(o["limit"] for o in options)
 

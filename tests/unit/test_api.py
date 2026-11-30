@@ -756,7 +756,7 @@ def test_the_led_resistor_calculator(monkeypatch: pytest.MonkeyPatch) -> None:
     assert leds["WP7113SURDK"] == "Red 5 mm (WP7113SURDK)" and len(leds) == 6
     body = c.get("/api/tools/led", params={"supply": "9", "led": "WP7113SURDK", "i": "2m"})
     assert body.json()["answer"] == "3.61 kΩ"
-    assert "75 mcd" in body.json()["brightness"]
+    assert body.json()["brightness"][0].startswith("About 75 mcd")
     bad = c.get("/api/tools/led", params={"supply": "9", "led": "LED99", "i": "2m"})
     assert bad.status_code == 422 and "no LED called 'LED99'" in bad.json()["message"]
     ohms = c.get("/api/tools/ohms", params={"v": "9", "i": "2m"}).json()

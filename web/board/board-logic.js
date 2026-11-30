@@ -16,7 +16,7 @@
  *   from a lug to a hole, to another lug, or loose
  * @typedef {{shape: string, kind: string, legs: string[], steps: number[], flat: number,
  *   stand: number, length: number, width: number, diameter: number, row_holes: number,
- *   refs: string[], look?: Look}} Footprint what `/api/stripboard` sends to draw a board part by
+ *   refs: string[], look?: Look, capacitor?: string}} Footprint what `/api/stripboard` sends to draw a board part by
  * @typedef {{bands?: string[], minus?: string, cathode?: string, face?: boolean}} Look a part's
  *   markings (footprints.py's `look`, D-378): a resistor's colour bands, the leg on an
  *   electrolytic's − stripe, the cathode's leg (a diode's band), a TO-92's flat face
@@ -1323,15 +1323,21 @@ export function firstLeg(fp) {
   return fp.legs[0];
 }
 
+/** A count of holes in words, as the server's (`footprints._holes`): "1 hole", "3 holes". @param {number} n */
+const holeCount = (n) => `${n} ${n === 1 ? "hole" : "holes"}`;
+
 /**
  * The bar's words while a two-legged part is placed by two clicks (D-417): its first leg
- * by its mark ("D1's band", "C4's + leg", "R3's first leg"), then its other leg.
+ * by its mark ("D1's band", "C4's + leg", "R3's first leg"), then its other leg; a film
+ * cap's adds that its legs are usually short (D-420).
  * @param {Footprint} fp @param {string} ref @param {boolean} first
  */
 export function placingWords(fp, ref, first) {
   const look = fp.look ?? {};
   const which = !first ? "its other leg" : look.cathode ? `${ref}'s band` : look.minus ? `${ref}'s + leg` : `${ref}'s first leg`;
-  return `Click the hole for ${which}. Esc cancels.`;
+  const film = fp.capacitor === "film" && fp.steps.length // short leads: allowed longer, but said (D-420)
+    ? ` Film caps' legs are usually short: best ${holeCount(fp.steps[0])} apart.` : "";
+  return `Click the hole for ${which}.${film} Esc cancels.`;
 }
 
 /** Whether legs `span` holes apart (straight or across) are closer than `least` (footprints.`_short`, D-418). @param {number} span @param {number} least */
@@ -1349,10 +1355,9 @@ export function squareTo(from, to) {
  * @param {Footprint} fp @param {string} ref @param {number} span @param {boolean} standing
  */
 export function spanProblem(fp, ref, span, standing) {
-  const holes = (/** @type {number} */ n) => `${n} ${n === 1 ? "hole" : "holes"}`;
-  if (fp.shape === "radial") return short(span, fp.steps[0]) ? `${ref}'s legs must be at least ${holes(fp.steps[0])} apart.` : null;
-  if (standing) return short(span, fp.stand) ? `${ref} standing needs its legs at least ${holes(fp.stand)} apart.` : null;
-  return short(span, fp.flat) ? `${ref} lying flat needs its legs at least ${holes(fp.flat)} apart.` : null;
+  if (fp.shape === "radial") return short(span, fp.steps[0]) ? `${ref}'s legs must be at least ${holeCount(fp.steps[0])} apart.` : null;
+  if (standing) return short(span, fp.stand) ? `${ref} standing needs its legs at least ${holeCount(fp.stand)} apart.` : null;
+  return short(span, fp.flat) ? `${ref} lying flat needs its legs at least ${holeCount(fp.flat)} apart.` : null;
 }
 
 /**

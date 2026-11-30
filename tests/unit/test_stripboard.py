@@ -702,3 +702,6 @@ def test_drawing_data_carries_each_part_s_markings() -> None:
     assert drawn["R2"]["look"] == {"bands": ["blue", "grey", "orange", "gold"]}
     assert drawn["C3"]["look"] == {"minus": "2"}
     assert drawn["C1"]["look"] == {} and drawn["Q1"]["look"] == {}
+    # a capacitor's kind, for the two-click words on a film cap's short legs
+    assert drawn["C1"]["capacitor"] == "film" and drawn["C3"]["capacitor"] == "electrolytic"
+    assert "capacitor" not in drawn["R1"]

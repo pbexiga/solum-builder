@@ -539,24 +539,17 @@ def _mcd(mcd: float) -> str:
 
 def brightness_words(led: LedBrightness, amps: float, reference: LedBrightness) -> str:
     """How bright an LED is at `amps`, against one made to be a status light (`reference`,
-    leds.yaml), in a sentence (D-421)."""
+    leds.yaml; the guide names it), in a short sentence (D-421)."""
     mcd = led.mcd_at(amps)
-    ref = f"{reference.name}, {reference.mcd:g} mcd at {format_quantity(reference.at, 'A')}"
-    about = f"About {_mcd(mcd)} face-on"
-    floor = reference.mcd_min or reference.mcd
-    if mcd < floor:
-        return (
-            f"{about}: dim, under the {floor:g} mcd at the least of an LED made to be a "
-            f"status light ({ref})."
-        )
+    about = f"About {_mcd(mcd)}"
+    if mcd < (reference.mcd_min or reference.mcd):
+        return f"{about}: dim, under what an LED made for status lights gives."
     ratio = mcd / reference.mcd
     if ratio < 2.0:
-        return f"{about}: about as bright as an LED made to be a status light ({ref})."
+        return f"{about}: as bright as an LED made for status lights."
     return (
-        f"{about}: {ratio:.0f} times as bright as an LED made to be a status light ({ref}). "
-        f"A bigger resistor would still show it's on, and save battery: "
-        f"{format_quantity(led.at, 'A')} is the current its sheet measures it at, not what "
-        "a status light needs."
+        f"{about}: {ratio:.0f} times an LED made for status lights. A bigger resistor would "
+        "still show it's on, and save battery."
     )
 
 

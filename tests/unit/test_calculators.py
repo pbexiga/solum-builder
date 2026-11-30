@@ -328,8 +328,10 @@ def test_a_red_leds_resistor_and_brightness() -> None:
     view = led_view("9", RED, i="2m", reference=GUIDE.reference)
     assert view["vf"] == "1.77 V"
     assert view["answer"] == "3.61 kΩ"
-    assert view["brightness"].startswith("About 75 mcd face-on: 25 times as bright")
-    assert "20 mA is the current its sheet measures it at" in view["brightness"]
+    assert view["brightness"] == (
+        "About 75 mcd: 25 times an LED made for status lights. A bigger resistor would still "
+        "show it's on, and save battery."
+    )
     assert [o["mcd"] for o in view["standard"]["options"]] == ["82 mcd", "70 mcd"]
     assert view["limit"] is None
 
@@ -346,9 +348,9 @@ def test_brightness_in_words() -> None:
     # at the least) and 3 mcd at 1 mA (the status LED's typical)
     assert GREEN.brightness is not None
     dim = brightness_words(GREEN.brightness, 0.0002, GUIDE.reference)
-    assert dim.startswith("About 0.6 mcd face-on: dim, under the 1.2 mcd")
+    assert dim == "About 0.6 mcd: dim, under what an LED made for status lights gives."
     same = brightness_words(GREEN.brightness, 0.001, GUIDE.reference)
-    assert same.startswith("About 3 mcd face-on: about as bright as an LED made to be")
+    assert same == "About 3 mcd: as bright as an LED made for status lights."
 
 
 def test_over_an_leds_maximum_is_said() -> None:

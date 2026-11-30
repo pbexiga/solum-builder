@@ -598,7 +598,9 @@ def test_calculators(page: Page, base_url: str, browser_errors: list[str]) -> No
     page.locator("#led-i").fill("2m")
     expect(page.locator("#led-answer")).to_have_text("The resistor: 3.61 kΩ")
     expect(page.locator("#led-standard tr").nth(0)).to_contain_text("3k3")
-    expect(page.locator("#led-brightness")).to_contain_text("25 times as bright")
+    expect(page.locator("#led-brightness")).to_contain_text(
+        "25 times an LED made for status lights"
+    )
     page.locator("#led-i").fill("")
     page.locator("#led-r").fill("100")
     expect(page.locator("#led-limit")).to_contain_text("Over the LED's maximum of 30 mA")

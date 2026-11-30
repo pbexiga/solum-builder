@@ -54,7 +54,8 @@ export function actionFor(press) {
  * The keys of the Board view (D-374), where the schematic's part keys mean nothing: Space
  * turns the part carried or selected, F flips it, S stands it up or lays it flat, + and −
  * lengthen and shorten its legs, Del takes it back to the tray, C and K the cut and link
- * tools on and off (D-406), Esc drops what's carried or turns the tool off. Ctrl keys stay
+ * tools on and off (D-406), Esc drops what's carried or turns the tool off; while a body
+ * slides, the arrows move it and Enter keeps it (D-419). Ctrl keys stay
  * `actionFor`'s (undo, redo, save, run).
  * @param {Press} press @returns {Action | null}
  */
@@ -74,6 +75,11 @@ export function boardActionFor(press) {
     case "c": return { action: "cuts" };
     case "k": return { action: "links" };
     case "t": return { action: "seeThrough" };
+    case "ArrowLeft": return { action: "left" };
+    case "ArrowRight": return { action: "right" };
+    case "ArrowUp": return { action: "up" };
+    case "ArrowDown": return { action: "down" };
+    case "Enter": return { action: "keep" };
   }
   return null;
 }
@@ -134,6 +140,7 @@ export function hotkeyGroups() {
       { keys: "Drag a leg", does: "Move that leg alone, the other kept" },
       { keys: "Space / F / S", does: "Turn, flip, stand up or lay flat the part carried or selected" },
       { keys: "+ / −", does: "Longer or shorter legs (from the second leg, the first kept)" },
+      { keys: "Arrows, then Enter", does: "Slide the body along its legs (right-click → Slide the body), then keep it; Esc puts it back" },
       { keys: "Del or Backspace", does: "Take the selected part back to the tray" },
       { keys: "C / K", does: "Make cuts, lay links; again to move parts" },
       { keys: "T", does: "See-through: the parts faint, the holes under them showing" },

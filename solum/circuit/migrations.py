@@ -5,6 +5,7 @@ schema means: add the migration here, bump `schema.SCHEMA_VERSION`, and add a te
 loads a version-N fixture.
 """
 
+import math
 from collections.abc import Callable, Mapping
 from typing import Any
 
@@ -22,6 +23,7 @@ from solum.circuit.switches import (
     kind_of,
     lug_name,
 )
+from solum.stripboard.board import BoardError, parse_hole
 from solum.units import parse_value
 
 Data = dict[str, Any]
@@ -1091,6 +1093,30 @@ def _v41_to_v42(data: Data) -> Data:
     return data
 
 
+def _v42_to_v43(data: Data) -> Data:
+    """v43 (D-419) added the board's `bodies`, where a body is slid along its legs; left
+    out, a radial part whose legs are stretched now sits over its first leg. A v42 board's
+    radials (a capacitor not axial, an LED) with legs more than a hole apart get their
+    body centred, as they were drawn and checked."""
+    board = data.get("stripboard")
+    if not isinstance(board, dict):
+        return data
+    radial = {
+        p.get("ref")
+        for p in data.get("parts", [])
+        if (p.get("type") == "capacitor" and not p.get("axial")) or p.get("type") == "led"
+    }
+    bodies = dict(board.get("bodies") or {})
+    for ref, legs in (board.get("parts") or {}).items():
+        try:
+            (ax, ay), (bx, by) = (parse_hole(h) for h in legs.values())
+        except (BoardError, ValueError, TypeError):
+            continue
+        if ref in radial and math.hypot(bx - ax, by - ay) > 1:
+            bodies.setdefault(ref, 0.0)
+    return {**data, "stripboard": {**board, "bodies": bodies}} if bodies else data
+
+
 MIGRATIONS: dict[int, Migration] = {
     1: _v1_to_v2, 2: _v2_to_v3, 3: _v3_to_v4, 4: _v4_to_v5, 5: _v5_to_v6, 6: _v6_to_v7,
     7: _v7_to_v8, 8: _v8_to_v9, 9: _v9_to_v10,
@@ -1101,7 +1127,7 @@ MIGRATIONS: dict[int, Migration] = {
     27: _v27_to_v28, 28: _v28_to_v29, 29: _v29_to_v30, 30: _v30_to_v31,
     31: _v31_to_v32, 32: _v32_to_v33, 33: _v33_to_v34, 34: _v34_to_v35,
     35: _v35_to_v36, 36: _v36_to_v37, 37: _v37_to_v38, 38: _v38_to_v39,
-    39: _v39_to_v40, 40: _v40_to_v41, 41: _v41_to_v42,
+    39: _v39_to_v40, 40: _v40_to_v41, 41: _v41_to_v42, 42: _v42_to_v43,
 }  # fmt: skip
 
 

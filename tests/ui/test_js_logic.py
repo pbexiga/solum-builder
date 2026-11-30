@@ -1436,6 +1436,51 @@ def test_two_legged_parts_lie_across_the_grid(js: Page) -> None:
     assert got["problem"] == "R3 lying flat needs its legs at least 3 holes apart."
 
 
+def test_a_body_slides_along_its_legs(js: Page) -> None:
+    """D-419, the server's figures (tests/unit/test_stripboard_body.py): R1 from A1 to F1
+    (least 3) has a hole of room each way, its body centred at 2.5 holes (25 units), slid
+    back a hole at 1.5; a 100 µF can from A1 to D1 (pitch 1) sits over its + leg (pin 1)
+    half a hole in, whichever way round, centred at its pitch. The pointer slides it to the
+    nearest half hole within its room; an arrow along the legs moves it a hole, one across
+    doesn't; a slid body stays put when a leg moves, kept within the new room."""
+    got = run(
+        js,
+        """
+        const b = await m('board/board-logic.js');
+        const r = { shape: 'axial', legs: ['1', '2'], steps: [], flat: 3, stand: 1, length: 6.3, width: 2.5, diameter: 0, refs: ['R1'] };
+        const c = { shape: 'radial', legs: ['1', '2'], steps: [1, 2, 3], flat: 0, stand: 0, length: 0, width: 0, diameter: 6.3, refs: ['C1'], look: { minus: '2' } };
+        const flat = [['1', [0, 0]], ['2', [5, 0]]];
+        const body = (fp, legs, slid = null) => b.partShapes(fp, b.inOrder(fp, legs), false, slid).find((s) => s.kind === 'rect' || s.kind === 'circle').cx;
+        return {
+          room: b.bodyRoom(r, flat, false), roomStanding: b.bodyRoom(r, flat, true),
+          roomLeast: b.bodyRoom(r, [['1', [0, 0]], ['2', [3, 0]]], false),
+          centred: body(r, flat), slidBack: body(r, flat, -1), tooFar: body(r, flat, 3),
+          can: body(c, [['1', [0, 0]], ['2', [3, 0]]]),
+          canTurned: body(c, [['2', [0, 0]], ['1', [3, 0]]]),
+          canLeast: body(c, [['1', [0, 0]], ['2', [1, 0]]]),
+          canCentred: body(c, [['1', [0, 0]], ['2', [3, 0]]], 0),
+          at: [b.bodyAt(r, flat, [33, 2]), b.bodyAt(r, flat, [29, 0]), b.bodyAt(r, flat, [100, 0]), b.bodyAt(r, flat, [-50, 0])],
+          nudged: [b.bodyNudged(r, flat, 0, 1, 0), b.bodyNudged(r, flat, 0, 0, 1), b.bodyNudged(r, flat, 0.5, -1, 0), b.bodyNudged(r, flat, 1, 1, 0)],
+          kept: [
+            b.bodyKept(r, flat, [['1', [0, 0]], ['2', [6, 0]]], false, -1),
+            b.bodyKept(r, flat, [['1', [0, 0]], ['2', [4, 0]]], false, -1),
+            b.bodyKept(r, flat, [['1', [0, 0]], ['2', [6, 0]]], false, null),
+            b.bodyKept(r, flat, [['1', [0, 0]], ['2', [1, 0]]], true, -1),
+          ],
+          read: b.readBoard({ size: [6, 1], parts: { R1: { 1: 'A1', 2: 'F1' }, R2: { 1: 'A2', 2: 'F2' } }, bodies: { R1: -1 } }).parts.map((p) => p.body),
+        };
+        """,
+    )
+    assert (got["room"], got["roomStanding"], got["roomLeast"]) == (1, 0, 0)
+    assert (got["centred"], got["slidBack"], got["tooFar"]) == pytest.approx((25, 15, 35))
+    assert (got["can"], got["canTurned"]) == pytest.approx((5, 25))
+    assert (got["canLeast"], got["canCentred"]) == pytest.approx((5, 15))
+    assert got["at"] == [1, 0.5, 1, -1]
+    assert got["nudged"] == [1, 0, -0.5, 1]
+    assert got["kept"] == [-1.5, -0.5, None, None]
+    assert got["read"] == [-1, None]
+
+
 def test_off_board_parts_lugs_and_wires_are_drawn_where_they_sit(js: Page) -> None:
     """D-375: an off-board part's lugs along the bottom of its drawing, two holes apart; a
     wire from its lug to a hole, to another lug, or hanging loose; a part dropped from the

@@ -621,6 +621,59 @@ def test_a_resistor_lies_across_the_grid(page: Page, base_url: str) -> None:
     page.wait_for_function("!document.documentElement.hasAttribute('data-saving')")
 
 
+def test_a_body_slides_along_its_legs(page: Page, base_url: str) -> None:
+    """D-419: R2 (I4 to I8, a ¼ W resistor: half a hole of room each way) centred at strip
+    index 5 (50 units); Slide the body, ↓ and Enter put it half a hole on (55), kept when
+    saved and reopened; Esc puts a slide back; the pointer slides it (to 45 by I5); a leg
+    dragged leaves it where it was on the board; Centre the body brings it back. A standing
+    part has no Slide the body."""
+    open_with_board(page, base_url, load_yaml(REPO / "tests/fixtures/stripboard/rangemaster.yaml"))
+    show_board(page)
+    body = page.locator("#board .board-part[data-ref='R2'] rect.body")
+    expect(body).to_have_attribute("transform", "rotate(90 80 50)")
+    menu = page.get_by_role("menuitem")
+
+    def slide() -> None:
+        page.mouse.click(*hole_point(page, 8, 5), button="right")
+        page.get_by_role("menuitem", name="Slide the body").click()
+
+    page.mouse.click(*hole_point(page, 8, 5), button="right")
+    expect(page.get_by_role("menuitem", name="Slide the body")).to_be_enabled()
+    expect(page.get_by_role("menuitem", name="Centre the body")).to_have_count(0)
+    page.get_by_role("menuitem", name="Slide the body").click()
+    expect(page.locator("#hint")).to_contain_text("slide the body")
+    page.keyboard.press("ArrowDown")
+    page.keyboard.press("ArrowDown")  # kept within its room
+    page.keyboard.press("Enter")
+    expect(body).to_have_attribute("transform", "rotate(90 80 55)")
+    expect_matches(page)
+    page.keyboard.press("Control+s")
+    expect(page.locator("#dirty")).to_be_hidden()
+    page.reload()
+    show_board(page)
+    expect(body).to_have_attribute("transform", "rotate(90 80 55)")
+    slide()
+    page.keyboard.press("ArrowUp")
+    page.keyboard.press("Escape")
+    expect(body).to_have_attribute("transform", "rotate(90 80 55)")
+    slide()
+    page.mouse.move(*hole_point(page, 8, 4), steps=3)  # I5
+    page.mouse.click(*hole_point(page, 8, 4))
+    expect(body).to_have_attribute("transform", "rotate(90 80 45)")
+    drag_to(page, hole_point(page, 8, 7), hole_point(page, 8, 8))  # its leg 2 to I9
+    leg = page.locator("#board .board-part[data-ref='R2'] .leg").nth(1)
+    expect(leg).to_have_attribute("cy", "80")
+    expect(body).to_have_attribute("transform", "rotate(90 80 45)")
+    page.mouse.click(*hole_point(page, 8, 5), button="right")
+    page.get_by_role("menuitem", name="Centre the body").click()
+    expect(body).to_have_attribute("transform", "rotate(90 80 55)")  # I4 to I9's middle
+    page.mouse.click(*hole_point(page, 7, 2), button="right")  # R3, standing
+    expect(menu.first).to_be_visible()
+    expect(page.get_by_role("menuitem", name="Slide the body")).to_have_count(0)
+    page.keyboard.press("Escape")
+    page.wait_for_function("!document.documentElement.hasAttribute('data-saving')")
+
+
 def lug_point(page: Page, end: str) -> tuple[float, float]:
     box = page.locator(f"#board .off-items .lug[data-lug='{end}'] .lug-ring").bounding_box()
     assert box

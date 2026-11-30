@@ -1,0 +1,24 @@
+{
+  "schema": 42,
+  "id": "v42",
+  "name": "v42",
+  "parts": [
+    {"ref": "IN", "pos": [0, 0], "type": "guitar"},
+    {"ref": "C1", "pos": [100, 0], "type": "capacitor", "value": "100u", "kind": "electrolytic"},
+    {"ref": "C2", "pos": [150, 0], "type": "capacitor", "value": "10u", "kind": "electrolytic"},
+    {"ref": "C3", "pos": [200, 0], "type": "capacitor", "value": "10u", "kind": "electrolytic", "axial": true},
+    {"ref": "R1", "pos": [250, 0], "type": "resistor", "value": "10k"},
+    {"ref": "OUT", "pos": [300, 0], "type": "amp"}
+  ],
+  "wires": [],
+  "labels": [],
+  "stripboard": {
+    "size": [8, 7],
+    "parts": {
+      "C1": {"1": "A1", "2": "D1"},
+      "C2": {"1": "A3", "2": "B3"},
+      "C3": {"1": "A5", "2": "H5"},
+      "R1": {"1": "A7", "2": "F7"}
+    }
+  }
+}

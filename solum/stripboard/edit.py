@@ -26,7 +26,7 @@ from solum.stripboard.board import (
     hole_name,
 )
 from solum.stripboard.check import kept_dismissals, outline_overlaps, placement_faults
-from solum.stripboard.footprints import BoardPart, leg_problem
+from solum.stripboard.footprints import BoardPart, leg_problem, settled_body
 from solum.stripboard.size import crop, fit_box, used_holes
 
 EditKind = Literal["place", "remove", "cut", "uncut", "link", "unlink", "tap", "untap", "relink",
@@ -40,9 +40,10 @@ class EditError(ValueError):
 
 @dataclass(frozen=True)
 class BoardEdit:
-    """One edit: `place` puts `ref` with `legs` (and `standing`) on the board, moving it
-    when it's already there; `remove` takes `ref` back to the tray; `cut` / `uncut` a cut
-    at `holes[0]`; `link` / `unlink` a link from `holes[0]` to `holes[1]`; `tap` the link
+    """One edit: `place` puts `ref` with `legs` (and `standing`, and its `body` slid
+    along its legs, D-419) on the board, moving it when it's already there; `remove` takes
+    `ref` back to the tray; `cut` / `uncut` a cut at `holes[0]`; `link` / `unlink` a link
+    from `holes[0]` to `holes[1]`; `tap` the link
     `holes[0]`–`holes[1]` split at `holes[2]`, `untap` the tap at `holes[0]` joined back into
     one link (D-410); `relink` the link's end `holes[0]` (its other end `holes[1]`) moved to
     `holes[2]` (D-416). Holes may be in
@@ -64,6 +65,7 @@ class BoardEdit:
     ref: str = ""
     legs: tuple[tuple[str, Hole], ...] = ()
     standing: bool = False
+    body: float | None = None
     holes: tuple[Hole, ...] = ()
     to: str | None = None
     index: int = -1
@@ -90,10 +92,12 @@ def _place(layout: Layout, edit: BoardEdit, board: Mapping[str, BoardPart]) -> L
     part = board.get(edit.ref)
     if part is None:
         raise EditError(f"{edit.ref} doesn't go on the board.")
-    placed = Placed(edit.ref, edit.legs, edit.standing)
-    problem = leg_problem(part, placed.holes, edit.standing)
+    legs = dict(edit.legs)
+    problem = leg_problem(part, legs, edit.standing)
     if problem:
         raise EditError(problem)
+    body = settled_body(part, legs, edit.standing, edit.body)
+    placed = Placed(edit.ref, edit.legs, edit.standing, body)
     others = tuple(p for p in layout.parts if p.ref != edit.ref)
     if len(others) == len(layout.parts):
         return replace(layout, parts=(*layout.parts, placed))

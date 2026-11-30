@@ -105,7 +105,7 @@ def test_hot_keys(page: Page, base_url: str) -> None:
     expect(keys.locator("tr", has_text="Hide or show the left side")).to_contain_text("[")  # D-408
     expect(keys).to_contain_text("Ctrl+Shift+Z or Ctrl+Y")
     expect(keys.locator("tr", has_text="Make cuts")).to_contain_text("C / K")  # D-374, no P (D-406)
-    expect(keys.locator("tr", has_text="Resistor")).to_contain_text("R")
+    expect(keys.get_by_role("row", name="R Resistor", exact=True)).to_have_count(1)  # palette
     page.keyboard.press("Escape")
     expect(keys).to_have_count(0)
 

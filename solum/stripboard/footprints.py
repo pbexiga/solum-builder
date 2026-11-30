@@ -502,22 +502,73 @@ def _along(fp: Footprint, legs: Iterable[Hole]) -> tuple[float, float]:
     return 0.0, 1.0
 
 
-def body_holes(part: BoardPart, legs: dict[str, Hole], standing: bool) -> set[Hole]:
+def body_room(part: BoardPart, legs: dict[str, Hole], standing: bool) -> float:
+    """How far the body may slide each way from the middle of its legs, in holes (D-419):
+    an axial part lying flat or a radial part, the legs' distance less its least span (an
+    axial's flat span, a radial's pitch: the body plus a lead bend each end), halved; 0
+    for any other part, a standing one, or legs at their least span."""
+    fp = part.footprint
+    if standing or fp.shape not in ("axial", "radial") or len(legs) != 2:
+        return 0.0
+    (ax, ay), (bx, by) = legs.values()
+    least = fp.flat if fp.shape == "axial" else fp.steps[0]
+    return max(0.0, (math.hypot(bx - ax, by - ay) - least) / 2)
+
+
+def body_offset(part: BoardPart, legs: dict[str, Hole], standing: bool,
+                body: float | None = None) -> float:  # fmt: skip
+    """Where the body sits (D-419): its middle's distance from the middle of its legs,
+    towards its last leg, in holes. `body` is the builder's, kept within `body_room`; none:
+    the default, centred, but a radial whose legs are stretched past its pitch over its
+    first leg (an electrolytic's +), as a part with one lead bent out sits."""
+    room = body_room(part, legs, standing)
+    if body is None:
+        return -room if part.footprint.shape == "radial" else 0.0
+    return min(max(body, -room), room)
+
+
+def settled_body(part: BoardPart, legs: dict[str, Hole], standing: bool,
+                 body: float | None) -> float | None:  # fmt: skip
+    """`body` as a placed part keeps it (D-419): within its room, to a thousandth of a
+    hole; none where that's the default (a part that can't slide included)."""
+    if body is None:
+        return None
+    at = round(body_offset(part, legs, standing, body), 3)
+    return None if abs(at - body_offset(part, legs, standing)) < 1e-6 else at
+
+
+def _shift(part: BoardPart, legs: dict[str, Hole], standing: bool,
+           body: float | None) -> tuple[float, float]:  # fmt: skip
+    """The body's move from the middle of its legs, in holes (`body_offset` along them)."""
+    offset = body_offset(part, legs, standing, body)
+    if not offset:
+        return 0.0, 0.0
+    names = part.legs if set(part.legs) == set(legs) else tuple(legs)  # a test's bare part
+    (ax, ay), (bx, by) = legs[names[0]], legs[names[-1]]
+    n = math.hypot(bx - ax, by - ay)
+    return offset * (bx - ax) / n, offset * (by - ay) / n
+
+
+def body_holes(part: BoardPart, legs: dict[str, Hole], standing: bool,
+               body: float | None = None) -> set[Hole]:  # fmt: skip
     """The holes the part's body covers, its own legs left out (legs already checked); a
-    chip's, the holes between its rows (D-401)."""
+    chip's, the holes between its rows (D-401). `body`: where it's slid to (D-419)."""
     fp = part.footprint
     if standing or not (fp.diameter or fp.length or fp.shape == "dip"):
         return set()
     x0 = min(h[0] for h in legs.values())
     y0 = min(h[1] for h in legs.values())
-    shape = _body_shape(fp, frozenset((h[0] - x0, h[1] - y0) for h in legs.values()))
+    shift = _shift(part, legs, standing, body)
+    shape = _body_shape(fp, frozenset((h[0] - x0, h[1] - y0) for h in legs.values()), shift)
     return {(x + x0, y + y0) for x, y in shape}
 
 
-def body_outline(part: BoardPart, legs: dict[str, Hole], standing: bool) -> Outline | None:
+def body_outline(part: BoardPart, legs: dict[str, Hole], standing: bool,
+                 body: float | None = None) -> Outline | None:  # fmt: skip
     """The body's real outline in mm (hole (0, 0) at 0, 0), centred as `_body_shape`
     centres it: a circle's box and radius, or a box (radius 0), turned with its legs when
-    they lie across the grid (D-418); None for no body (D-394).
+    they lie across the grid (D-418); None for no body (D-394). `body`: where it's slid
+    to along its legs (D-419).
     A standing part's body is over its first leg, its lead bent over to the other: a box
     along the legs as wide as the body, from the body's far side to the lead's (D-403)."""
     fp = part.footprint
@@ -536,7 +587,9 @@ def body_outline(part: BoardPart, legs: dict[str, Hole], standing: bool) -> Outl
     if not (fp.diameter or fp.length or fp.width):
         return None
     xs, ys = [h[0] for h in legs.values()], [h[1] for h in legs.values()]
-    cx, cy = (min(xs) + max(xs)) / 2 * PITCH, (min(ys) + max(ys)) / 2 * PITCH
+    sx, sy = _shift(part, legs, standing, body)
+    cx, cy = (min(xs) + max(xs)) / 2 + sx, (min(ys) + max(ys)) / 2 + sy
+    cx, cy = cx * PITCH, cy * PITCH
     if fp.diameter:
         r = fp.diameter / 2
         return Outline(cx - r, cy - r, cx + r, cy + r, r)
@@ -612,12 +665,14 @@ def _across_overlap(a: Outline, b: Outline) -> float:
 
 
 @cache
-def _body_shape(fp: Footprint, legs: frozenset[Hole]) -> frozenset[Hole]:
-    """A body's holes for legs placed from (0, 0): the same wherever the part sits, so
-    worked out once per footprint and leg shape (the search asks thousands of times)."""
+def _body_shape(fp: Footprint, legs: frozenset[Hole],
+                shift: tuple[float, float] = (0.0, 0.0)) -> frozenset[Hole]:  # fmt: skip
+    """A body's holes for legs placed from (0, 0), its middle `shift` holes from theirs
+    (slid, D-419): the same wherever the part sits, so worked out once per footprint, leg
+    shape and shift (the search asks thousands of times)."""
     xs = [h[0] for h in legs]
     ys = [h[1] for h in legs]
-    cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+    cx, cy = (min(xs) + max(xs)) / 2 + shift[0], (min(ys) + max(ys)) / 2 + shift[1]
     ux, uy = _along(fp, sorted(legs))  # a DIP's length runs down the columns (D-418: or across)
     reach = math.ceil(max(fp.diameter, fp.length, fp.width) / PITCH) + 1
     covered = set()

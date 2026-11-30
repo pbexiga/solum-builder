@@ -10,7 +10,7 @@
  */
 
 import { fitView, holdView, panBy, revealPoint, viewBoxText, zoomAt, resizeView } from "../schematic/viewport.js";
-import { STEP, columnName, holeName, holeXY, itemRefs, itemShape, labelAt, legLabel, linkTaps, partShapes, pointAlong, routePath, runRects, shownHoles, valueOf, wireHops, wireObstacles, wireRoutes } from "./board-logic.js";
+import { STEP, columnName, holeName, holeXY, inOrder, itemRefs, itemShape, labelAt, legLabel, linkTaps, partShapes, pointAlong, routePath, runRects, shownHoles, valueOf, wireHops, wireObstacles, wireRoutes } from "./board-logic.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 const FIT_PAD = STEP; // board units round the shown holes when fitting
@@ -70,7 +70,7 @@ function drawShape(s, parent) {
  *   onPress: (spot: Spot) => boolean,
  *   onDrag: (hole: Hole, point: [number, number]) => void,
  *   onRelease: (hole: Hole, moved: boolean, spot: Spot) => void,
- *   onHover: (hole: Hole | null) => void,
+ *   onHover: (hole: Hole | null, point?: [number, number]) => void,
  *   onMenu: (spot: Spot, x: number, y: number) => boolean,
  * }} CanvasApp
  *   `onClick`: a press that didn't move (and the view didn't take); `onLine`: a ruler's mark
@@ -79,7 +79,7 @@ function drawShape(s, parent) {
  *   `onDrag` and ended by `onRelease` (with what's under the pointer there) instead of
  *   panning; `onHover`: the pointer over the board with no button down (null: it left);
  *   `onMenu`: a right-click, true when the view showed a menu for it
- * @typedef {{part?: {fp: Footprint, legs: Array<[string, Hole]>, standing: boolean}, link?: [Hole, Hole], hole?: Hole,
+ * @typedef {{part?: {fp: Footprint, legs: Array<[string, Hole]>, standing: boolean, body?: number | null}, link?: [Hole, Hole], hole?: Hole,
  *   item?: {item: OffItem, at: Hole}, wire?: {x1: number, y1: number, x2: number, y2: number},
  *   route?: Array<[number, number]>, marks?: Hole[], moving?: [Hole, Hole]}} Ghost
  *   what the view is about to do, drawn faint over the board; `moving`: the link whose end
@@ -271,9 +271,8 @@ export function boardCanvas(svg, app) {
         for (const [, hole] of placed.legs) el("circle", { cx: holeXY(hole)[0], cy: holeXY(hole)[1], r: STEP * 0.3, class: "leg" }, g);
         continue;
       }
-      const order = new Map(fp.legs.map((leg, i) => [leg, i]));
-      const legs = [...placed.legs].sort((a, b) => (order.get(a[0]) ?? 0) - (order.get(b[0]) ?? 0));
-      const shapes = partShapes(fp, legs, placed.standing);
+      const legs = inOrder(fp, placed.legs);
+      const shapes = partShapes(fp, legs, placed.standing, placed.body);
       for (const s of shapes.filter((s) => s.kind === "lead")) el("line", { x1: s.x1, y1: s.y1, x2: s.x2, y2: s.y2, class: "lead" }, g);
       for (const s of shapes) drawShape(s, g);
       for (const [, hole] of legs) el("circle", { cx: holeXY(hole)[0], cy: holeXY(hole)[1], r: STEP * 0.16, class: "leg" }, g);
@@ -447,8 +446,8 @@ export function boardCanvas(svg, app) {
     for (const g of svg.querySelectorAll(".board-link")) g.classList.toggle("moving", moving.includes(g.getAttribute("data-a") ?? "") && moving.includes(g.getAttribute("data-b") ?? ""));
     for (const hole of what?.marks ?? []) el("circle", { cx: holeXY(hole)[0], cy: holeXY(hole)[1], r: STEP * 0.3, class: "mark" }, layer);
     if (what?.part) {
-      const { fp, legs, standing } = what.part;
-      for (const s of partShapes(fp, legs, standing)) {
+      const { fp, legs, standing, body } = what.part;
+      for (const s of partShapes(fp, inOrder(fp, legs), standing, body ?? null)) {
         if (s.kind === "lead") el("line", { x1: s.x1, y1: s.y1, x2: s.x2, y2: s.y2, class: "lead" }, layer);
         else drawShape(s, layer);
       }
@@ -559,7 +558,7 @@ export function boardCanvas(svg, app) {
   });
 
   svg.addEventListener("pointermove", (e) => {
-    if (!pressing) app.onHover(holeAt(e.clientX, e.clientY)); // a drag from the tray too
+    if (!pressing) app.onHover(holeAt(e.clientX, e.clientY), /** @type {[number, number]} */ (toBoard(e.clientX, e.clientY))); // a drag from the tray too
   });
   svg.addEventListener("pointerleave", () => app.onHover(null));
   svg.addEventListener("contextmenu", (e) => {

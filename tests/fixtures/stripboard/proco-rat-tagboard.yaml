@@ -83,3 +83,6 @@ wires:
   - {from: OUT.in, lug: VR3.2}
   - {from: OUT.S, lug: IN.S}
   - {from: VR3.1, lug: OUT.S}
+# The drawing's capacitors with their legs bent out sit centred between them, as drawn
+# (D-419: left out, a radial's body would sit over its first leg).
+bodies: {C2: 0, C4: 0, C6: 0, C7: 0, C8: 0, C11: 0, C13: 0}

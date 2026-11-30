@@ -187,7 +187,8 @@ def problem(layout: Layout | None, circuit: Circuit, models: ModelLibrary,
 
 
 def _moved(o: Outline, x: int, y: int) -> Outline:
-    return (o[0] + x * PITCH, o[1] + y * PITCH, o[2] + x * PITCH, o[3] + y * PITCH, o[4])
+    """`o` moved x columns and y strips (the layout places square to the grid, D-418)."""
+    return Outline(o[0] + x * PITCH, o[1] + y * PITCH, o[2] + x * PITCH, o[3] + y * PITCH, o[4])
 
 
 def _cells(v: _Variant, x: int, y: int) -> list[tuple[int, int]]:

@@ -504,10 +504,10 @@ def test_parts_are_placed_turned_moved_cut_and_linked_by_hand(
 def test_two_legged_parts_are_placed_by_two_clicks_and_a_leg_dragged(
     page: Page, base_url: str
 ) -> None:
-    """D-417: R2 clicked in the tray (no drag) is placed by two clicks, I4 then a hole
-    beside I8 (snapped to I's column); Esc and the row again cancel; C3 by its + leg
-    first finishes the board; R2's first leg dragged three holes up, its other leg still;
-    a leg clicked selects; + grows R2 from its other leg."""
+    """D-417: R2 clicked in the tray (no drag) is placed by two clicks, I4 then I8; Esc
+    and the row again cancel; C3 by its + leg first finishes the board; R2's first leg
+    dragged three holes up, its other leg still; a leg clicked selects; + grows R2 from
+    its other leg."""
     board = load_yaml(REPO / "tests/fixtures/stripboard/rangemaster.yaml")
     del board["parts"]["R2"], board["parts"]["C3"]
     open_with_board(page, base_url, board)
@@ -529,7 +529,7 @@ def test_two_legged_parts_are_placed_by_two_clicks_and_a_leg_dragged(
     expect(hint).to_have_text("Click the hole for its other leg. Esc cancels.")
     page.mouse.move(*hole_point(page, 9, 6), steps=3)
     expect(page.locator("#board .ghost .leg")).to_have_count(2)
-    page.mouse.click(*hole_point(page, 9, 7))  # J8: I8, square to the grid
+    page.mouse.click(*hole_point(page, 8, 7))  # I8
     r2 = page.locator("#board .board-part[data-ref='R2']")
     expect(r2).to_have_count(1)
     expect(r2.locator(".leg").nth(0)).to_have_attribute("cy", "30")
@@ -578,6 +578,46 @@ def test_two_legged_parts_are_placed_by_two_clicks_and_a_leg_dragged(
     page.keyboard.press("+")
     expect(r2.locator(".leg").nth(1)).to_have_attribute("cy", "80")
     expect(r2.locator(".leg").nth(0)).to_have_attribute("cy", "30")
+    page.wait_for_function("!document.documentElement.hasAttribute('data-saving')")
+
+
+def test_a_resistor_lies_across_the_grid(page: Page, base_url: str) -> None:
+    """D-418: R2 placed by two clicks from I4 to K6 (2.83 holes) is too close, said and
+    refused; to J8 it lies across the grid, its body turned (atan(4/1) = 75.96°), the board
+    still matching; saved and reopened it's the same; Space turns it a quarter round."""
+    board = load_yaml(REPO / "tests/fixtures/stripboard/rangemaster.yaml")
+    del board["parts"]["R2"]
+    open_with_board(page, base_url, board)
+    show_board(page)
+    hint = page.locator("#hint")
+    page.locator("#board-tray-body li[data-ref='R2']").click()
+    page.mouse.click(*hole_point(page, 8, 3))  # I4
+    page.mouse.move(*hole_point(page, 10, 5), steps=3)  # K6
+    expect(hint).to_have_text("R2 lying flat needs its legs at least 3 holes apart.")
+    page.mouse.click(*hole_point(page, 10, 5))
+    r2 = page.locator("#board .board-part[data-ref='R2']")
+    expect(r2).to_have_count(0)
+    page.mouse.click(*hole_point(page, 9, 7))  # J8
+    expect(r2).to_have_count(1)
+    expect(r2.locator(".leg").nth(1)).to_have_attribute("cx", "90")
+    expect(r2.locator(".leg").nth(1)).to_have_attribute("cy", "70")
+    expect(r2.locator("rect.body")).to_have_attribute("transform", re.compile(r"rotate\(75\.96"))
+    expect_matches(page)
+    page.keyboard.press("Control+s")
+    expect(page.locator("#dirty")).to_be_hidden()
+    page.reload()
+    show_board(page)
+    expect(r2.locator(".leg").nth(0)).to_have_attribute("cx", "80")
+    expect(r2.locator(".leg").nth(1)).to_have_attribute("cx", "90")
+    expect(r2.locator(".leg").nth(1)).to_have_attribute("cy", "70")
+    page.mouse.click(*hole_point(page, 9, 7))
+    expect(r2).to_have_class(re.compile(r"\bselected\b"))
+    page.keyboard.press(" ")
+    legs = r2.locator(".leg")
+    expect(legs.nth(0)).not_to_have_attribute("cx", "80")
+    at = [float(legs.nth(i).get_attribute(a) or 0) for i in (0, 1) for a in ("cx", "cy")]
+    x0, y0, x1, y1 = at
+    assert (x1 - x0, y1 - y0) == (-40.0, 10.0)  # (1, 4) turned a quarter: (−4, 1)
     page.wait_for_function("!document.documentElement.hasAttribute('data-saving')")
 
 

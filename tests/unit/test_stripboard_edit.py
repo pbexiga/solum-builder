@@ -93,7 +93,7 @@ def test_a_quarter_watt_resistor_lies_flat_three_holes_apart() -> None:
 def test_legs_as_the_footprint_doesnt_allow_are_refused() -> None:
     with pytest.raises(EditError, match="R2 lying flat needs its legs at least 3 holes apart"):
         edit(without("R2"), place("R2", {"1": "J4", "2": "J6"}))
-    with pytest.raises(EditError, match="R3's legs must be in one row or one column"):
+    with pytest.raises(EditError, match="R3 standing needs its legs in one row or one column"):
         edit(without("R3"), place("R3", {"1": "G3", "2": "H4"}, standing=True))
     stood = edit(without("R3"), place("R3", {"1": "G3", "2": "G5"}, standing=True))
     assert legs(stood, "R3") == {"1": "G3", "2": "G5"}  # a lead bent further: no most (D-410)

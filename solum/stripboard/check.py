@@ -31,6 +31,7 @@ from solum.stripboard.board import (
 from solum.stripboard.footprints import (
     BoardPart,
     NoFootprint,
+    Outline,
     PinRef,
     board_parts,
     board_refs,
@@ -192,7 +193,7 @@ def outline_overlaps(layout: Layout, board: Mapping[str, BoardPart]) -> list[Ove
     when they share a hole: `placement_faults`), or one hanging more than half a hole past
     the board's edge. Warnings, not faults: the builder knows their parts, and may note or
     dismiss each (D-398)."""
-    found: list[tuple[str, tuple[float, float, float, float, float]]] = []
+    found: list[tuple[str, Outline]] = []
     for p in layout.parts:
         part = board.get(p.ref)
         if part is None:
@@ -208,7 +209,7 @@ def outline_overlaps(layout: Layout, board: Mapping[str, BoardPart]) -> list[Ove
                     f"{a} and {b}'s bodies touch: move one a hole further away if you can."
                 )))  # fmt: skip
     edge = (-PITCH, -PITCH, layout.columns * PITCH, layout.strips * PITCH)  # half a hole out
-    for ref, (x0, y0, x1, y1, _) in found:
+    for ref, (x0, y0, x1, y1, *_) in found:
         if max(edge[0] - x0, edge[1] - y0, x1 - edge[2], y1 - edge[3]) > _SLACK:
             overlaps.append(Overlap((ref, EDGE), (
                 f"{ref} hangs past the board's edge: check it clears the enclosure, or move it in."

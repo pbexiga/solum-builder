@@ -36,7 +36,7 @@ from solum.stripboard.check import (
     progress,
 )
 from solum.stripboard.edit import BoardEdit, EditError, edit_layout
-from solum.stripboard.footprints import board_parts, outline_overlap
+from solum.stripboard.footprints import Outline, board_parts, outline_overlap
 
 REPO = Path(__file__).resolve().parents[2]
 LIBRARY = REPO / "library"
@@ -59,13 +59,13 @@ def test_outlines_overlap_by_how_far_they_run_into_each_other() -> None:
     """Two 6 mm circles 5 mm apart: 1 mm; a 3 mm radius 2 mm from a box: 1 mm (4 mm: 1 mm
     apart); a circle's centre inside a box, 0.5 mm in: radius plus 0.5; two boxes: the
     lesser overlap; apart: 0 or less."""
-    circle = (-3.0, -3.0, 3.0, 3.0, 3.0)
-    assert outline_overlap(circle, (2.0, -3.0, 8.0, 3.0, 3.0)) == pytest.approx(1.0)
-    assert outline_overlap(circle, (2.0, -1.0, 9.0, 1.0, 0.0)) == pytest.approx(1.0)
-    assert outline_overlap((4.0, -1.0, 9.0, 1.0, 0.0), circle) == pytest.approx(-1.0)
-    assert outline_overlap(circle, (-0.5, -5.0, 9.0, 5.0, 0.0)) == pytest.approx(3.5)
-    assert outline_overlap((0, 0, 4, 4, 0), (3, 1, 9, 2, 0)) == pytest.approx(1.0)
-    assert outline_overlap((0, 0, 4, 4, 0), (5, 0, 9, 4, 0)) <= 0
+    circle = Outline(-3.0, -3.0, 3.0, 3.0, 3.0)
+    assert outline_overlap(circle, Outline(2.0, -3.0, 8.0, 3.0, 3.0)) == pytest.approx(1.0)
+    assert outline_overlap(circle, Outline(2.0, -1.0, 9.0, 1.0)) == pytest.approx(1.0)
+    assert outline_overlap(Outline(4.0, -1.0, 9.0, 1.0), circle) == pytest.approx(-1.0)
+    assert outline_overlap(circle, Outline(-0.5, -5.0, 9.0, 5.0)) == pytest.approx(3.5)
+    assert outline_overlap(Outline(0, 0, 4, 4), Outline(3, 1, 9, 2)) == pytest.approx(1.0)
+    assert outline_overlap(Outline(0, 0, 4, 4), Outline(5, 0, 9, 4)) <= 0
 
 
 def test_a_v39_board_has_no_notes_and_its_overlap_is_a_plain_warning() -> None:

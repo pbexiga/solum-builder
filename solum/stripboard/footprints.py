@@ -9,7 +9,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from functools import cache
 from itertools import pairwise
-from typing import Literal
+from typing import Literal, NamedTuple
 
 from solum.circuit.parts import pin_offsets
 from solum.circuit.schema import (
@@ -414,14 +414,14 @@ def leg_problem(part: BoardPart, legs: dict[str, Hole], standing: bool) -> str |
         return f"{part.ref} can't be stood up: only resistors and diodes stand."
     if fp.shape in ("axial", "radial"):
         a, b = legs.values()
-        if a[0] != b[0] and a[1] != b[1]:
-            return f"{part.ref}'s legs must be in one row or one column."
-        span = abs(a[0] - b[0]) + abs(a[1] - b[1])
-        if fp.shape == "radial" and span < fp.steps[0]:  # no most: leads bent out (D-410)
+        if standing and a[0] != b[0] and a[1] != b[1]:  # only one lying flat goes across (D-418)
+            return f"{part.ref} standing needs its legs in one row or one column."
+        span = math.hypot(a[0] - b[0], a[1] - b[1])  # a distance in holes: across too (D-418)
+        if fp.shape == "radial" and _short(span, fp.steps[0]):  # no most: leads bent (D-410)
             return f"{part.ref}'s legs must be at least {_holes(fp.steps[0])} apart."
-        if fp.shape == "axial" and standing and span < fp.stand:
+        if fp.shape == "axial" and standing and _short(span, fp.stand):
             return f"{part.ref} standing needs its legs at least {_holes(fp.stand)} apart."
-        if fp.shape == "axial" and not standing and span < fp.flat:
+        if fp.shape == "axial" and not standing and _short(span, fp.flat):
             return f"{part.ref} lying flat needs its legs at least {_holes(fp.flat)} apart."
         return None
     if fp.shape == "dip":
@@ -448,6 +448,11 @@ def leg_problem(part: BoardPart, legs: dict[str, Hole], standing: bool) -> str |
     return None
 
 
+def _short(span: float, least: int) -> bool:
+    """Whether legs `span` holes apart (straight or across) are closer than `least`."""
+    return span < least - 1e-9
+
+
 def _holes(count: int) -> str:
     """'1 hole', '3 holes' (the browser's `spanProblem` says the same, D-417)."""
     return f"{count} {'hole' if count == 1 else 'holes'}"
@@ -462,7 +467,39 @@ def _holes_text(steps: tuple[int, ...]) -> str:
 
 
 LEAD = 0.6  # mm: a ¼ W resistor's or a small diode's lead, bent over a standing body (D-403)
-Outline = tuple[float, float, float, float, float]  # x0, y0, x1, y1 in mm; radius (0: a box)
+
+
+class Outline(NamedTuple):
+    """A body's outline in mm: its box (`x0`..`y1`), a circle's `radius` (0: a box), and a
+    box lying across the grid's `corners` (D-418; none when square to it: the box is it)."""
+
+    x0: float
+    y0: float
+    x1: float
+    y1: float
+    radius: float = 0.0
+    corners: tuple[tuple[float, float], ...] = ()
+
+    def moved(self, dx: float, dy: float) -> "Outline":
+        """The outline `dx`, `dy` mm along."""
+        return Outline(self.x0 + dx, self.y0 + dy, self.x1 + dx, self.y1 + dy, self.radius,
+                       tuple((x + dx, y + dy) for x, y in self.corners))  # fmt: skip
+
+
+def _along(fp: Footprint, legs: Iterable[Hole]) -> tuple[float, float]:
+    """The unit step along a body's length: a two-legged part's from one leg to the other
+    (across the grid when it lies across, D-418); else along the row when its legs spread
+    as far that way as down the column (a DIP's down its column)."""
+    holes = list(legs)
+    xs, ys = [h[0] for h in holes], [h[1] for h in holes]
+    if fp.shape in ("axial", "radial") and len(holes) == 2:
+        dx, dy = holes[1][0] - holes[0][0], holes[1][1] - holes[0][1]
+        if dx and dy:
+            n = math.hypot(dx, dy)
+            return dx / n, dy / n
+    if fp.shape != "dip" and max(xs) - min(xs) >= max(ys) - min(ys):
+        return 1.0, 0.0
+    return 0.0, 1.0
 
 
 def body_holes(part: BoardPart, legs: dict[str, Hole], standing: bool) -> set[Hole]:
@@ -479,7 +516,8 @@ def body_holes(part: BoardPart, legs: dict[str, Hole], standing: bool) -> set[Ho
 
 def body_outline(part: BoardPart, legs: dict[str, Hole], standing: bool) -> Outline | None:
     """The body's real outline in mm (hole (0, 0) at 0, 0), centred as `_body_shape`
-    centres it: a circle's box and radius, or a box (radius 0); None for no body (D-394).
+    centres it: a circle's box and radius, or a box (radius 0), turned with its legs when
+    they lie across the grid (D-418); None for no body (D-394).
     A standing part's body is over its first leg, its lead bent over to the other: a box
     along the legs as wide as the body, from the body's far side to the lead's (D-403)."""
     fp = part.footprint
@@ -494,18 +532,24 @@ def body_outline(part: BoardPart, legs: dict[str, Hole], standing: bool) -> Outl
         across = (r * abs(uy), r * abs(ux))  # half the body's width, across the legs' line
         x0, x1 = sorted(x for x, _ in ends)
         y0, y1 = sorted(y for _, y in ends)
-        return x0 - across[0], y0 - across[1], x1 + across[0], y1 + across[1], 0.0
+        return Outline(x0 - across[0], y0 - across[1], x1 + across[0], y1 + across[1])
     if not (fp.diameter or fp.length or fp.width):
         return None
     xs, ys = [h[0] for h in legs.values()], [h[1] for h in legs.values()]
     cx, cy = (min(xs) + max(xs)) / 2 * PITCH, (min(ys) + max(ys)) / 2 * PITCH
     if fp.diameter:
         r = fp.diameter / 2
-        return cx - r, cy - r, cx + r, cy + r, r
-    along_x = fp.shape != "dip" and max(xs) - min(xs) >= max(ys) - min(ys)
+        return Outline(cx - r, cy - r, cx + r, cy + r, r)
+    dx, dy = _along(fp, legs.values())
     length = fp.length or (len(fp.order) // 2) * PITCH
-    hx, hy = (length / 2, fp.width / 2) if along_x else (fp.width / 2, length / 2)
-    return cx - hx, cy - hy, cx + hx, cy + hy, 0.0
+    if dx and dy:  # lying across the grid (D-418): its four corners, and the box round them
+        hl, hw = length / 2, fp.width / 2
+        corners = tuple((cx + a * hl * dx - b * hw * dy, cy + a * hl * dy + b * hw * dx)
+                        for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1)))  # fmt: skip
+        cxs, cys = [x for x, _ in corners], [y for _, y in corners]
+        return Outline(min(cxs), min(cys), max(cxs), max(cys), 0.0, corners)
+    hx, hy = (length / 2, fp.width / 2) if dx else (fp.width / 2, length / 2)
+    return Outline(cx - hx, cy - hy, cx + hx, cy + hy)
 
 
 def outline_overlap(a: Outline, b: Outline) -> float:
@@ -513,7 +557,10 @@ def outline_overlap(a: Outline, b: Outline) -> float:
     circles by their centres, a circle and a box by the box's point nearest the centre (the
     centre inside the box: the radius plus its way to the nearest side), two boxes by the
     lesser of their overlaps across and along (D-394). Used against a small margin only:
-    the outlines are one maker's, so the amount is never shown (D-398)."""
+    the outlines are one maker's, so the amount is never shown (D-398). A body lying across
+    the grid by the separating axes: the least its shapes overlap seen along any (D-418)."""
+    if a.corners or b.corners:
+        return _across_overlap(a, b)
     if a[4] and b[4]:
         ax, ay, bx, by = (a[0] + a[2]) / 2, (a[1] + a[3]) / 2, (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
         return a[4] + b[4] - math.hypot(ax - bx, ay - by)
@@ -527,6 +574,43 @@ def outline_overlap(a: Outline, b: Outline) -> float:
     return min(min(a[2], b[2]) - max(a[0], b[0]), min(a[3], b[3]) - max(a[1], b[1]))
 
 
+def _polygon(o: Outline) -> tuple[tuple[float, float], ...]:
+    return o.corners or ((o.x0, o.y0), (o.x1, o.y0), (o.x1, o.y1), (o.x0, o.y1))
+
+
+def _across_overlap(a: Outline, b: Outline) -> float:
+    """`outline_overlap` with a box lying across the grid (D-418): along each box's sides'
+    normals (and, for a circle, the line from its centre to the box's nearest corner) the
+    two shapes' shadows overlap by some amount; the least of them (0 or less: apart)."""
+    shapes = [o for o in (a, b) if not o.radius]
+    axes = []
+    for o in shapes:
+        pts = _polygon(o)
+        for (x0, y0), (x1, y1) in pairwise((*pts, pts[0])):
+            n = math.hypot(x1 - x0, y1 - y0)
+            axes.append(((y0 - y1) / n, (x1 - x0) / n))
+    circle = next((o for o in (a, b) if o.radius), None)
+    if circle is not None:
+        cx, cy = (circle.x0 + circle.x1) / 2, (circle.y0 + circle.y1) / 2
+        px, py = min(_polygon(shapes[0]), key=lambda p: math.hypot(p[0] - cx, p[1] - cy))
+        n = math.hypot(px - cx, py - cy)
+        if n > 1e-9:
+            axes.append(((px - cx) / n, (py - cy) / n))
+
+    def shadow(o: Outline, ax: float, ay: float) -> tuple[float, float]:
+        if o.radius:
+            c = (o.x0 + o.x1) / 2 * ax + (o.y0 + o.y1) / 2 * ay
+            return c - o.radius, c + o.radius
+        dots = [x * ax + y * ay for x, y in _polygon(o)]
+        return min(dots), max(dots)
+
+    def overlap(ax: float, ay: float) -> float:
+        (a0, a1), (b0, b1) = shadow(a, ax, ay), shadow(b, ax, ay)
+        return min(a1, b1) - max(a0, b0)
+
+    return min(overlap(ax, ay) for ax, ay in axes)
+
+
 @cache
 def _body_shape(fp: Footprint, legs: frozenset[Hole]) -> frozenset[Hole]:
     """A body's holes for legs placed from (0, 0): the same wherever the part sits, so
@@ -534,9 +618,7 @@ def _body_shape(fp: Footprint, legs: frozenset[Hole]) -> frozenset[Hole]:
     xs = [h[0] for h in legs]
     ys = [h[1] for h in legs]
     cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
-    along_x = max(xs) - min(xs) >= max(ys) - min(ys)
-    if fp.shape == "dip":
-        along_x = False  # its length runs down the columns, its width across them
+    ux, uy = _along(fp, sorted(legs))  # a DIP's length runs down the columns (D-418: or across)
     reach = math.ceil(max(fp.diameter, fp.length, fp.width) / PITCH) + 1
     covered = set()
     for x in range(math.floor(cx) - reach, math.ceil(cx) + reach + 1):
@@ -546,8 +628,8 @@ def _body_shape(fp: Footprint, legs: frozenset[Hole]) -> frozenset[Hole]:
                 inside = dx * dx + dy * dy < (fp.diameter / 2) ** 2 - 1e-6
             else:
                 length = fp.length or (len(fp.order) // 2) * PITCH
-                hx, hy = (length, fp.width) if along_x else (fp.width, length)
-                inside = abs(dx) < hx / 2 - 1e-6 and abs(dy) < hy / 2 - 1e-6
+                along, across = dx * ux + dy * uy, dy * ux - dx * uy
+                inside = abs(along) < length / 2 - 1e-6 and abs(across) < fp.width / 2 - 1e-6
             if inside:
                 covered.add((x, y))
     return frozenset(covered - legs)

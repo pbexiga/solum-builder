@@ -1178,11 +1178,13 @@ export function partsOnNet(progress, net) {
 }
 
 /**
- * @typedef {{turns: number, flipped: boolean, standing: boolean, span: number}} Pose
+ * @typedef {{turns: number, flipped: boolean, standing: boolean, span: number, skew?: number}} Pose
  *   how a part sits, from its footprint's own way (legs down across the strips, first leg
  *   on top): turned a quarter `turns` times clockwise on screen, its legs' order `flipped`,
  *   an axial part `standing`, `span` holes between a two-leg part's legs or a line's legs
- *   (0 for a chip). The server decides whether it may sit there (D-374).
+ *   (0 for a chip), and `skew` holes sideways from its first leg to its second, a two-leg
+ *   part lying across the grid (D-418; none: square). The server decides whether it may
+ *   sit there (D-374).
  * @typedef {Array<[string, Hole]>} Pattern each leg's hole, from where the part is put
  */
 
@@ -1206,7 +1208,7 @@ export function legPattern(fp, pose) {
   } else if (fp.shape === "triangle") { // a trimmer (D-393): 1 above 3, the wiper a hole back to the left, as footprints.TRIANGLE
     at = [[1, 0], [0, 1], [1, 2]];
   } else {
-    at = fp.legs.map((_, i) => [0, i * pose.span]);
+    at = fp.legs.map((_, i) => [i * (pose.skew ?? 0), i * pose.span]); // skewed: across the grid (D-418)
   }
   const names = pose.flipped && fp.shape !== "dip" ? [...fp.legs].reverse() : fp.legs; // a triangle's ends 1 and 3 swapped
   const turn = (/** @type {[number, number]} */ [x, y]) => /** @type {[number, number]} */ ([-y, x]);
@@ -1244,10 +1246,13 @@ export function poseOf(fp, legs, standing) {
   const a = at.get(fp.legs[0]);
   const b = at.get(fp.legs[1]);
   if (!a || !b) return null;
-  const span = fp.shape === "dip" ? 0 : Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]);
+  const [dx, dy] = [Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])];
+  // a two-legged part across the grid: its longer way the span, its shorter the skew (D-418)
+  const span = fp.shape === "dip" ? 0 : twoLegged(fp) ? Math.max(dx, dy) : dx + dy;
+  const skews = twoLegged(fp) && dx && dy ? [Math.min(dx, dy), -Math.min(dx, dy)] : [0];
   for (const flipped of [false, true]) {
-    for (let turns = 0; turns < 4; turns++) {
-      const pose = { turns, flipped, standing, span };
+    for (let turns = 0; turns < 4; turns++) for (const skew of skews) {
+      const pose = skew ? { turns, flipped, standing, span, skew } : { turns, flipped, standing, span };
       const pattern = legPattern(fp, pose);
       const [, origin] = pattern[0];
       const first = /** @type {Hole} */ (at.get(pattern[0][0]));
@@ -1274,13 +1279,16 @@ export function poseOf(fp, legs, standing) {
 export function posed(fp, pose, move) {
   if (move === "turn") return { ...pose, turns: (pose.turns + (fp.shape === "dip" ? 2 : 1)) % 4 };
   if (move === "flip") return fp.shape === "dip" ? null : { ...pose, flipped: !pose.flipped };
-  if (move === "stand") return fp.shape === "axial" ? { ...pose, standing: !pose.standing, span: pose.standing ? fp.flat : fp.stand } : null;
+  if (move === "stand") { // standing goes square to the grid (D-418)
+    if (fp.shape !== "axial") return null;
+    return { turns: pose.turns, flipped: pose.flipped, standing: !pose.standing, span: pose.standing ? fp.flat : fp.stand };
+  }
   if (fp.shape === "dip") return null;
   const by = move === "longer" ? 1 : -1;
-  if (fp.shape === "axial" || fp.shape === "radial") {
+  if (fp.shape === "axial" || fp.shape === "radial") { // across the grid: its longer way, the least span a distance (D-418)
     const span = pose.span + by;
     const least = fp.shape === "radial" ? fp.steps[0] : pose.standing ? fp.stand : fp.flat;
-    return span >= least ? { ...pose, span } : null;
+    return span > 0 && !short(Math.hypot(span, pose.skew ?? 0), least) ? { ...pose, span } : null;
   }
   const i = fp.steps.indexOf(pose.span) + by;
   return i >= 0 && i < fp.steps.length ? { ...pose, span: fp.steps[i] } : null;
@@ -1321,7 +1329,10 @@ export function placingWords(fp, ref, first) {
   return `Click the hole for ${which}. Esc cancels.`;
 }
 
-/** `to` brought to `from`'s row or its column, whichever the pointer is nearer (B2: square to the grid). @param {Hole} from @param {Hole} to @returns {Hole} */
+/** Whether legs `span` holes apart (straight or across) are closer than `least` (footprints.`_short`, D-418). @param {number} span @param {number} least */
+const short = (span, least) => span < least - 1e-9;
+
+/** `to` brought to `from`'s row or its column, whichever the pointer is nearer (a standing part: square to the grid). @param {Hole} from @param {Hole} to @returns {Hole} */
 export function squareTo(from, to) {
   return Math.abs(to[0] - from[0]) >= Math.abs(to[1] - from[1]) ? [to[0], from[1]] : [from[0], to[1]];
 }
@@ -1329,28 +1340,32 @@ export function squareTo(from, to) {
 /**
  * What's wrong with a two-legged part's span, in `leg_problem`'s words (the server's
  * check: these only say it as the pointer moves, before the edit is sent), or null.
+ * `span`: the legs' distance in holes, across the grid too (D-418).
  * @param {Footprint} fp @param {string} ref @param {number} span @param {boolean} standing
  */
 export function spanProblem(fp, ref, span, standing) {
   const holes = (/** @type {number} */ n) => `${n} ${n === 1 ? "hole" : "holes"}`;
-  if (fp.shape === "radial") return span < fp.steps[0] ? `${ref}'s legs must be at least ${holes(fp.steps[0])} apart.` : null;
-  if (standing) return span < fp.stand ? `${ref} standing needs its legs at least ${holes(fp.stand)} apart.` : null;
-  return span < fp.flat ? `${ref} lying flat needs its legs at least ${holes(fp.flat)} apart.` : null;
+  if (fp.shape === "radial") return short(span, fp.steps[0]) ? `${ref}'s legs must be at least ${holes(fp.steps[0])} apart.` : null;
+  if (standing) return short(span, fp.stand) ? `${ref} standing needs its legs at least ${holes(fp.stand)} apart.` : null;
+  return short(span, fp.flat) ? `${ref} lying flat needs its legs at least ${holes(fp.flat)} apart.` : null;
 }
 
 /**
- * A two-legged part with leg `leg` at `at` and its other leg at `to`, brought square to
- * the grid (D-417). `standing` null: from the span, as two-click placement takes it: an
- * axial part shorter than its least flat span stands; else as given (a leg dragged).
+ * A two-legged part with leg `leg` at `at` and its other leg at `to` (D-417): any hole
+ * lying flat, across the grid too (D-418); standing, brought square to the grid.
+ * `standing` null: from the span, as two-click placement takes it: an axial part in a row
+ * or column closer than its least flat span stands (across the grid it's too close, not
+ * stood); else as given (a leg dragged).
  * `problem`: the span too short, in the server's words.
  * @param {Footprint} fp @param {string} ref @param {string} leg @param {Hole} at @param {Hole} to
  * @param {boolean | null} standing
  * @returns {{legs: Pattern, standing: boolean, problem: string | null}} legs in the footprint's order
  */
 export function legsBetween(fp, ref, leg, at, to, standing) {
-  const other = /** @type {Hole} */ (squareTo(at, to));
-  const span = Math.abs(other[0] - at[0]) + Math.abs(other[1] - at[1]);
-  const stands = standing ?? (fp.shape === "axial" && span < fp.flat);
+  const square = at[0] === to[0] || at[1] === to[1]; // across the grid and too close: said, not stood (D-418)
+  const stands = standing ?? (fp.shape === "axial" && square && short(Math.hypot(to[0] - at[0], to[1] - at[1]), fp.flat));
+  const other = stands ? squareTo(at, to) : to;
+  const span = Math.hypot(other[0] - at[0], other[1] - at[1]);
   /** @type {Pattern} */
   const legs = fp.legs.map((name) => [name, name === leg ? at : other]);
   return { legs, standing: stands, problem: spanProblem(fp, ref, span, stands) };
@@ -1389,8 +1404,9 @@ function inShape(s, x, y) {
 
 /**
  * A placed two-legged part's legs one hole longer or shorter (+ and −, D-417): its
- * `firstLeg` kept still, the other moved along their line; null when it's at its least
- * span (`posed`'s), or not a two-legged part.
+ * `firstLeg` kept still, the other moved along their line (across the grid: a hole along
+ * its longer way, D-418); null when it's at its least span (`posed`'s), or not a
+ * two-legged part.
  * @param {Footprint} fp @param {Pattern} legs @param {boolean} standing @param {"longer" | "shorter"} move
  * @returns {Pattern | null}
  */
@@ -1401,12 +1417,15 @@ export function stretched(fp, legs, standing, move) {
   const otherLeg = fp.legs.find((leg) => leg !== keep);
   const b = otherLeg ? at.get(otherLeg) : undefined;
   if (!twoLegged(fp) || !a || !b) return null;
-  const span = Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]);
+  const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+  const alongX = Math.abs(dx) >= Math.abs(dy);
+  const [span, skew] = alongX ? [Math.abs(dx), dy] : [Math.abs(dy), dx];
   if (!span) return null;
-  const next = posed(fp, { turns: 0, flipped: false, standing, span }, move);
+  const next = posed(fp, { turns: 0, flipped: false, standing, span, skew }, move);
   if (!next) return null;
-  const [dx, dy] = [Math.sign(b[0] - a[0]), Math.sign(b[1] - a[1])];
-  return fp.legs.map((leg) => [leg, leg === keep ? a : [a[0] + dx * next.span, a[1] + dy * next.span]]);
+  /** @type {Hole} */
+  const to = alongX ? [a[0] + Math.sign(dx) * next.span, b[1]] : [b[0], a[1] + Math.sign(dy) * next.span];
+  return fp.legs.map((leg) => [leg, leg === keep ? a : to]);
 }
 
 /**

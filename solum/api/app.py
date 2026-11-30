@@ -40,10 +40,13 @@ from solum.calculators import KINDS as FILTER_KINDS
 from solum.calculators import (
     SERIES_CHOICES,
     FilterError,
+    calculator_leds,
     combine_view,
     db_view,
     divider_view,
     filter_view,
+    led_view,
+    ohms_view,
 )
 from solum.circuit.connectivity import ConnectivityError, connect
 from solum.circuit.enclosures import SIZES as ENCLOSURE_SIZES
@@ -85,10 +88,12 @@ from solum.fixes import (
 )
 from solum.guides import (
     GuideError,
+    LedGuide,
     battery_guide,
     capacitor_guide,
     footprint_table,
     inductor_guide,
+    led_guide,
     pickup_guide,
 )
 from solum.library import BlockLibrary, Layer
@@ -523,6 +528,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     except GuideError:  # a broken guide: the pickup's name stays "pickup"
         pickup_names = {}
 
+    def leds_guide() -> LedGuide | None:
+        """leds.yaml, or None when it's broken (the calculator then says no brightness)."""
+        try:
+            return led_guide(settings.library_dir)
+        except GuideError:
+            return None
+
     def view_of(circuit: Circuit) -> dict[str, Any]:
         return circuit_view(circuit, models, pickup_names)
 
@@ -881,7 +893,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def tool_tables() -> dict[str, Any]:
         """The colour code, the converter's quantities, and the calculators' filter kinds and
         E-series, for the Tools pages' pickers."""
-        return {**tables(), "filters": FILTER_KINDS, "series": SERIES_CHOICES}
+        leds = {k: led.name for k, led in calculator_leds(models, leds_guide()).items()}
+        return {**tables(), "filters": FILTER_KINDS, "series": SERIES_CHOICES, "leds": leds}
 
     @app.get("/api/tools/convert")
     def convert(unit: str, value: str = "", code: str = "") -> dict[str, Any]:
@@ -936,6 +949,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def decibels(db: str = "", times: str = "", volts: str = "") -> dict[str, Any]:
         """Calculators → Decibels (D-320)."""
         return db_view(db, times, volts)
+
+    @app.get("/api/tools/ohms")
+    def ohms_law(v: str = "", i: str = "", r: str = "", series: str = "E12") -> dict[str, Any]:
+        """Calculators → Ohm's law (D-421)."""
+        return ohms_view(v, i, r, series)
+
+    @app.get("/api/tools/led")
+    def led_resistor(
+        supply: str, led: str = "", vf: str = "", i: str = "", r: str = "", series: str = "E12"
+    ) -> dict[str, Any]:
+        """Calculators → Ohm's law, LED resistor (D-421): `led` a model id, or `vf` typed."""
+        guide = leds_guide()
+        chosen = None
+        if led:
+            chosen = calculator_leds(models, guide).get(led)
+            if chosen is None:
+                raise FilterError(f"There's no LED called {led!r}: pick one from the list.")
+        reference = guide.reference if guide else None
+        return led_view(supply, chosen, vf, i, r, series, reference)
 
     @app.post("/api/view")
     def view(req: CircuitRequest) -> dict[str, Any]:

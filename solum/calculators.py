@@ -6,11 +6,16 @@ the numbers shown. Pure; values parsed and written by `units`.
 - Resistors or capacitors in series and in parallel, and the standard pair that makes a
   value (`combine_view`).
 - Decibels and voltage ratios (`db_view`).
+- Ohm's law, the power and a ¼ W resistor (`ohms_view`); an LED's resistor and how bright
+  it is (`led_view`, D-421).
 """
 
 import math
+from dataclasses import dataclass
 from typing import Any, Literal
 
+from solum.guides import LedBrightness, LedGuide
+from solum.models import ModelLibrary
 from solum.units import (
     format_quantity,
     format_value,
@@ -376,4 +381,277 @@ def db_view(db: str = "", times: str = "", volts: str = "") -> dict[str, Any]:
     if volts.strip():
         given = _read(volts, "V", "signal")
         view["out"] = f"{format_quantity(given, 'V')} in, {format_quantity(given * ratio, 'V')} out"
+    return view
+
+
+# ---- Ohm's law -------------------------------------------------------------------------
+
+QUARTER_WATT = 0.25  # the one resistor size the app assumes (D-421)
+OHMS_FORMULAS = {"volts": "V = I × R", "amps": "I = V / R", "ohms": "R = V / I"}
+LEAVE_ONE_OHM = (
+    "Fill in two of the voltage, the current and the resistance, and leave the third blank "
+    "to find it."
+)
+
+
+def _watts(watts: float) -> str:
+    return format_quantity(watts, "W")
+
+
+def quarter_watt(watts: float, volts: float | None = None, series: str = "E12") -> str:
+    """Whether a ¼ W resistor copes with `watts`, in a sentence; when too much and the
+    voltage across it is fixed (`volts`), the least standard resistance that copes."""
+    if watts <= QUARTER_WATT:
+        return f"{_watts(watts)} in the resistor: fine for a ¼ W resistor."
+    advice = f"use a resistor rated above {_watts(watts)}"
+    if volts is not None:
+        need = volts**2 / QUARTER_WATT
+        least = series_values(need, need * 10.0, series)[0]
+        advice = (
+            f"with {format_quantity(volts, 'V')} across it, use at least "
+            f"{format_quantity(least, OHM)}, or a resistor rated above {_watts(watts)}"
+        )
+    return f"{_watts(watts)} in the resistor: too much for a ¼ W resistor: {advice}."
+
+
+def _either_side(ohms: float, series: str) -> list[float]:
+    """The standard values next to `ohms` in `series`: below and above it (one when it is
+    one)."""
+    near = series_values(ohms / 2.0, ohms * 2.0, series)
+    exact = [v for v in near if abs(v / ohms - 1.0) < 1e-6]
+    if exact:
+        return exact
+    return [max(v for v in near if v < ohms), min(v for v in near if v > ohms)]
+
+
+def ohms_view(v: str = "", i: str = "", r: str = "", series: str = "E12") -> dict[str, Any]:
+    """Ohm's law from two of `v`, `i` and `r` as typed (`9`, `2m`, `4k7`): the third with
+    the sum written out, the power in the resistor and whether a ¼ W one copes; a resistance
+    found also as the standard values either side in `series`, with the current each
+    passes."""
+    given = [bool(x.strip()) for x in (v, i, r)]
+    if sum(given) != 2:
+        raise FilterError(LEAVE_ONE_OHM)
+    series = _series(series)
+    if not given[0]:
+        amps, ohms = _read(i, "A", "current"), _read(r, OHM, "resistance")
+        volts, found = amps * ohms, "volts"
+        working = f"{format_quantity(amps, 'A')} × {format_quantity(ohms, OHM)}"
+    else:
+        volts = _read(v, "V", "voltage")
+        if not given[1]:
+            ohms = _read(r, OHM, "resistance")
+            amps, found = volts / ohms, "amps"
+            working = f"{format_quantity(volts, 'V')} / {format_quantity(ohms, OHM)}"
+        else:
+            amps = _read(i, "A", "current")
+            ohms, found = volts / amps, "ohms"
+            working = f"{format_quantity(volts, 'V')} / {format_quantity(amps, 'A')}"
+    answer = {"volts": (volts, "V"), "amps": (amps, "A"), "ohms": (ohms, OHM)}[found]
+    watts = volts * amps
+    view: dict[str, Any] = {
+        "found": found,
+        "answer": format_quantity(*answer),
+        "working": f"{OHMS_FORMULAS[found]}: {working} = {format_quantity(*answer)}",
+        "power": f"P = V × I: {format_quantity(volts, 'V')} × "
+        f"{format_quantity(amps, 'A')} = {_watts(watts)}",
+        "quarter": quarter_watt(watts, volts if given[0] else None, series),
+    }
+    if found == "ohms":
+        view["standard"] = {
+            "series": series,
+            "options": [
+                {
+                    "value": format_value(s, 4),
+                    "amps": format_quantity(volts / s, "A"),
+                    "power": _watts(volts**2 / s),
+                    "off": _off(volts / s, amps),
+                }
+                for s in _either_side(ohms, series)
+            ],
+        }
+    return view
+
+
+# ---- an LED's resistor -----------------------------------------------------------------
+
+THERMAL_VOLTS = 1.380649e-23 * 300.15 / 1.602176634e-19  # kT/q at ngspice's 27 °C
+
+
+@dataclass(frozen=True)
+class Led:
+    """An LED for the calculator: its fitted diode card (`is_`, `n`, `rs`: V = n·Vt·ln(I/IS
+    + 1) + RS·I, the SPICE diode's forward curve), its maximum DC current and its sheet's
+    brightness, when known."""
+
+    name: str
+    is_: float
+    n: float
+    rs: float
+    max_amps: float | None = None
+    brightness: LedBrightness | None = None
+
+    def volts(self, amps: float) -> float:
+        """Its forward voltage at `amps`."""
+        return self.n * THERMAL_VOLTS * math.log1p(amps / self.is_) + self.rs * amps
+
+
+def calculator_leds(models: ModelLibrary, guide: LedGuide | None) -> dict[str, Led]:
+    """Every LED model as the calculator's LED, by id: those in leds.yaml first, in its
+    order, named and with their sheet's brightness; any other (one you added) by its id,
+    without."""
+    listed = {b.model: b for b in guide.leds} if guide else {}
+    ids = [m for m in listed if m in models] + [m for m in models.ids("led") if m not in listed]
+    out = {}
+    for model_id in ids:
+        model = models.get(model_id)
+        is_, n, rs = (model.param(k) for k in ("is", "n", "rs"))
+        if is_ is None:
+            continue  # not a diode card the curve can be read from
+        shine = listed.get(model_id)
+        out[model_id] = Led(
+            name=f"{shine.name} ({model_id})" if shine else model_id,
+            is_=is_,
+            n=n or 1.0,  # SPICE's defaults
+            rs=rs or 0.0,
+            max_amps=model.info.ratings.get("if_avg"),
+            brightness=shine,
+        )
+    return out
+
+
+def _led_amps(supply: float, ohms: float, led: Led | None, vf: float) -> float:
+    """The current through `ohms` and the LED from `supply`: the LED's curve met by
+    bisection (log-spaced), or (supply − vf) / R for a typed voltage."""
+    if led is None:
+        return (supply - vf) / ohms
+    low, high = 1e-12, supply / ohms
+    for _ in range(200):
+        mid = math.sqrt(low * high)
+        low, high = (mid, high) if supply - ohms * mid - led.volts(mid) > 0 else (low, mid)
+    return math.sqrt(low * high)
+
+
+def _mcd(mcd: float) -> str:
+    """An intensity to two figures: "450 mcd", "4.6 mcd"."""
+    return f"{float(f'{mcd:.2g}'):g} mcd"
+
+
+def brightness_words(led: LedBrightness, amps: float, reference: LedBrightness) -> str:
+    """How bright an LED is at `amps`, against one made to be a status light (`reference`,
+    leds.yaml), in a sentence (D-421)."""
+    mcd = led.mcd_at(amps)
+    ref = f"{reference.name}, {reference.mcd:g} mcd at {format_quantity(reference.at, 'A')}"
+    about = f"About {_mcd(mcd)} face-on"
+    floor = reference.mcd_min or reference.mcd
+    if mcd < floor:
+        return (
+            f"{about}: dim, under the {floor:g} mcd at the least of an LED made to be a "
+            f"status light ({ref})."
+        )
+    ratio = mcd / reference.mcd
+    if ratio < 2.0:
+        return f"{about}: about as bright as an LED made to be a status light ({ref})."
+    return (
+        f"{about}: {ratio:.0f} times as bright as an LED made to be a status light ({ref}). "
+        f"A bigger resistor would still show it's on, and save battery: "
+        f"{format_quantity(led.at, 'A')} is the current its sheet measures it at, not what "
+        "a status light needs."
+    )
+
+
+def _limit(led: Led | None, amps: float) -> str | None:
+    if led is None or led.max_amps is None or amps <= led.max_amps:
+        return None
+    return (
+        f"Over the LED's maximum of {format_quantity(led.max_amps, 'A')} (its sheet): it "
+        "will fail. Use a bigger resistor."
+    )
+
+
+def led_view(
+    supply: str,
+    led: Led | None = None,
+    vf: str = "",
+    i: str = "",
+    r: str = "",
+    series: str = "E12",
+    reference: LedBrightness | None = None,
+) -> dict[str, Any]:
+    """An LED's resistor from `supply`: the LED's voltage from its card (`led`) or as typed
+    (`vf`), and the current (`i`) or the resistor (`r`), the other found with the sum written
+    out. A resistor found comes with the standard values either side in `series` and the
+    current each passes. The power in the resistor and the ¼ W check; how bright the LED is
+    against `reference` when its sheet's brightness is known; a current over its maximum
+    said."""
+    volts = _read(supply, "V", "supply")
+    if bool(i.strip()) == bool(r.strip()):
+        raise FilterError("Fill in the current or the resistor, and leave the other blank.")
+    typed = 0.0
+    if led is None:
+        if not vf.strip():
+            raise FilterError("Pick an LED, or type its voltage.")
+        typed = _read(vf, "V", "LED's voltage")
+    series = _series(series)
+
+    def drop(amps: float) -> float:
+        return led.volts(amps) if led else typed
+
+    if i.strip():
+        amps = _read(i, "A", "current")
+        if volts <= drop(amps):
+            raise FilterError(
+                f"The supply must be above the LED's voltage ({format_quantity(drop(amps), 'V')} "
+                f"at {format_quantity(amps, 'A')})."
+            )
+        ohms = (volts - drop(amps)) / amps
+        found = "ohms"
+        working = (
+            f"R = (Vsupply − Vled) / I: ({format_quantity(volts, 'V')} − "
+            f"{format_quantity(drop(amps), 'V')}) / {format_quantity(amps, 'A')} = "
+            f"{format_quantity(ohms, OHM)}"
+        )
+    else:
+        ohms = _read(r, OHM, "resistor")
+        if led is None and volts <= typed:
+            raise FilterError(
+                f"The supply must be above the LED's voltage ({format_quantity(typed, 'V')})."
+            )
+        amps = _led_amps(volts, ohms, led, typed)
+        found = "amps"
+        working = (
+            f"I = (Vsupply − Vled) / R: ({format_quantity(volts, 'V')} − "
+            f"{format_quantity(drop(amps), 'V')}) / {format_quantity(ohms, OHM)} = "
+            f"{format_quantity(amps, 'A')}"
+        )
+    shine = led.brightness if led else None
+
+    def bright(at: float) -> str | None:
+        return brightness_words(shine, at, reference) if shine and reference else None
+
+    view: dict[str, Any] = {
+        "found": found,
+        "answer": format_quantity(
+            ohms if found == "ohms" else amps, OHM if found == "ohms" else "A"
+        ),
+        "vf": format_quantity(drop(amps), "V"),
+        "vf_from": "from its fitted curve" if led else "as typed",
+        "working": working,
+        "quarter": quarter_watt((volts - drop(amps)) * amps),
+        "brightness": bright(amps),
+        "limit": _limit(led, amps),
+    }
+    if found == "ohms":
+        options = []
+        for s in _either_side(ohms, series):
+            at = _led_amps(volts, s, led, typed)
+            options.append(
+                {
+                    "value": format_value(s, 4),
+                    "amps": format_quantity(at, "A"),
+                    "mcd": _mcd(shine.mcd_at(at)) if shine else "",
+                    "limit": bool(_limit(led, at)),
+                }
+            )
+        view["standard"] = {"series": series, "options": options}
     return view

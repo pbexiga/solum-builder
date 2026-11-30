@@ -577,6 +577,38 @@ def test_calculators(page: Page, base_url: str, browser_errors: list[str]) -> No
     expect(page.locator("#filter-found")).to_have_text("1.59 nF: use 1n5 (E12)")
     expect(result).to_contain_text("106 Hz, +6.1 %")
 
+    # Ohm's law (D-421): 9 V and 2 mA want 4k5, between 3k9 and 4k7
+    pick.select_option("ohms")
+    page.locator("#ohms-v").fill("9")
+    page.locator("#ohms-i").fill("2m")
+    expect(page.locator("#ohms-answer")).to_have_text("4.5 kΩ")
+    expect(page.locator("#ohms-standard tr").nth(0)).to_contain_text("3k9")
+    expect(page.locator("#ohms-quarter")).to_have_text(
+        "18 mW in the resistor: fine for a ¼ W resistor."
+    )
+    page.locator("#ohms-r").fill("4k7")
+    expect(page.locator("#calc-ohms .error")).to_contain_text("leave the third blank")
+    expect(page.locator("#ohms-series")).to_be_hidden()
+
+    # its LED mode: a red 5 mm status LED at 2 mA from 9 V
+    page.locator("#ohms-mode").select_option("led")
+    expect(page.locator("#ohms-v")).to_be_hidden()
+    expect(page.locator("#led-vf")).to_be_hidden()
+    page.locator("#led-led").select_option("WP7113SURDK")
+    page.locator("#led-i").fill("2m")
+    expect(page.locator("#led-answer")).to_have_text("The resistor: 3.61 kΩ")
+    expect(page.locator("#led-standard tr").nth(0)).to_contain_text("3k3")
+    expect(page.locator("#led-brightness")).to_contain_text("25 times as bright")
+    page.locator("#led-i").fill("")
+    page.locator("#led-r").fill("100")
+    expect(page.locator("#led-limit")).to_contain_text("Over the LED's maximum of 30 mA")
+    # another LED, its voltage typed
+    page.locator("#led-led").select_option("typed")
+    page.locator("#led-vf").fill("1.8")
+    page.locator("#led-r").fill("3k6")
+    expect(page.locator("#led-answer")).to_have_text("The current: 2 mA")
+    expect(page.locator("#led-brightness")).to_have_count(0)
+
     # Voltage divider: 9 V, 10k and 10k, then a 100k load
     pick.select_option("divider")
     expect(page.locator("#div-supply")).to_have_value("9")
@@ -642,6 +674,13 @@ def test_the_calculators_window_grows_downwards(page: Page, base_url: str) -> No
         assert (seen[name]["wider"], seen[name]["taller"]) == (0, 0), name
     assert len({round(m["top"]) for m in seen.values()}) == 1  # anchored at the top
     assert seen["db"]["height"] < seen["divider"]["height"] < seen["filter"]["height"]
+    # an LED's resistor at its longest (over the LED's maximum, D-421) fits too
+    page.locator("#calc-pick").select_option("ohms")
+    page.locator("#ohms-mode").select_option("led")
+    page.locator("#led-i").fill("40m")
+    expect(page.locator("#led-limit")).to_be_visible()
+    m = page.evaluate(MEASURE_CALCULATORS)
+    assert (m["wider"], m["taller"]) == (0, 0) and m["height"] < seen["filter"]["height"]
 
 
 def test_the_calculators_window_scrolls_only_on_a_short_screen(page: Page, base_url: str) -> None:

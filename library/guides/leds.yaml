@@ -1,0 +1,72 @@
+# LEDs' brightness (D-421): the one source for the LED resistor calculator's brightness
+# words. Each LED is one of library/models/led (its forward voltage comes from that fitted
+# card); here is its typical luminous intensity at the sheet's test current, read from the
+# maker's sheet. Every sheet below draws "Luminous Intensity vs. Forward Current" as a
+# straight line through zero up to its maximum current (read off the PDFs' vector drawings,
+# 2026-11-30), so the intensity at another current is scaled by current. Where a sheet gives
+# two rows of intensity, the one marked as traceable to CIE127-2007 is used.
+title: LEDs' brightness
+reference:
+  # What an LED made to be a status light gives: the sheet lists "Status indicator" and
+  # "Low power consumption", and specifies it at 2 mA.
+  name: Kingbright WP7113LGD, a 5 mm low-current green LED
+  mcd: 3.0
+  mcd_min: 1.2
+  at: 0.002
+  angle: 30
+  source: >
+    Kingbright WP7113LGD data sheet, Spec No DSAF1779, Rev. V.10B (01/08/2026), Selection
+    guide (Iv at 2 mA: min 1.2, typ 3 mcd; viewing angle 30°) and Applications (status
+    indicator): https://www.kingbrightusa.com/images/catalog/SPEC/WP7113LGD.pdf
+leds:
+  - model: WP7113SURDK
+    name: Red 5 mm
+    mcd: 750
+    at: 0.02
+    angle: 30
+    source: >
+      Kingbright WP7113SURDK data sheet, Spec No DSAF1320, Rev. V.8A (03/26/2025), Selection
+      guide (CIE127-2007 row: typ 750 mcd at 20 mA; 30°) and Luminous Intensity vs. Forward
+      Current (page 3)
+  - model: WP710A10SURDK
+    name: Red 3 mm
+    mcd: 400
+    at: 0.02
+    angle: 50
+    source: >
+      Kingbright WP710A10SURDK data sheet, Spec No DSAN6992, Rev. V.6A (03/26/2025),
+      Selection guide (CIE127-2007 row: typ 400 mcd at 20 mA; 50°) and Luminous Intensity vs.
+      Forward Current (page 3)
+  - model: APT1608SURCK
+    name: Red surface-mount (1.6 × 0.8 mm)
+    mcd: 80
+    at: 0.02
+    angle: 120
+    source: >
+      Kingbright APT1608SURCK data sheet, Spec No DSAD0926, Rev. V.22A (04/08/2023),
+      Selection guide (CIE127-2007 row: typ 80 mcd at 20 mA; 120°) and Luminous Intensity vs.
+      Forward Current (page 3)
+  - model: WP7113GD
+    name: Green 5 mm
+    mcd: 30
+    at: 0.01
+    angle: 30
+    source: >
+      Kingbright WP7113GD data sheet, Spec No DSAE9335, Rev. V.12B (04/02/2019), Selection
+      guide (typ 30 mcd at 10 mA; 30°) and Luminous Intensity vs. Forward Current (page 3)
+  - model: WP7113QBC-D
+    name: Blue 5 mm
+    mcd: 4500
+    at: 0.02
+    angle: 20
+    source: >
+      Kingbright WP7113QBC/D data sheet, Spec No DSAG3481, Rev. V.18B (03/26/2025), Selection
+      guide (typ 4500 mcd at 20 mA; 20°) and Luminous Intensity vs. Forward Current (page 3)
+  - model: WP7113QWC-D
+    name: White 5 mm
+    mcd: 3600
+    at: 0.02
+    angle: 20
+    source: >
+      Kingbright WP7113QWC/D data sheet, Spec No DSAI6407, Rev. V.6B (10/09/2023), Selection
+      guide (typ 3600 mcd at 20 mA; 20°) and Luminous Intensity vs. Forward Current (page 3)

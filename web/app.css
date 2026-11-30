@@ -403,6 +403,7 @@ body[data-show="board"] .palette, body[data-show="board"] #schematic, body[data-
 .board-tray .done { color: var(--text-2); }
 .board-tray .board-next { margin: 4px 0 8px; padding: 4px 6px; border-left: 2px solid var(--accent); background: var(--surface-2); color: var(--text); cursor: pointer; }
 .board-tray .board-list li.next { background: var(--info-bg); color: var(--text); }
+.board-tray .board-list li.placing { background: var(--surface-2); color: var(--text); box-shadow: inset 2px 0 0 var(--accent); }
 .board-tray .board-list li .choice { color: var(--accent); font-size: 11px; margin-left: 4px; }
 /* the tray's two lists (D-385): each headed by a band that stays in view, the second set
    off by a rule; a row's move button shows on hover; a list lit as a drag's drop */
@@ -509,6 +510,7 @@ body[data-show="board"] .palette, body[data-show="board"] #schematic, body[data-
 .board-tools button { padding: 3px 10px; }
 #board[data-tool="cuts"], #board[data-tool="links"] { cursor: crosshair; }
 #board.carrying { cursor: grabbing; }
+#board.placing { cursor: crosshair; } /* two-click placement (D-417) */
 .board-drawing .strip.shorted { fill: var(--error); opacity: 0.45; }
 .board-drawing .strip.rail-supply { fill: var(--board-rail-supply); }
 .board-drawing .strip.rail-ground { fill: var(--board-rail-ground); }

@@ -186,6 +186,9 @@ def test_legs_must_sit_as_the_footprint_allows() -> None:
     assert "at least 3 holes" in (leg_problem(r1, {"1": (2, 5), "2": (2, 3)}, False) or "")
     assert leg_problem(r1, {"1": (2, 4), "2": (2, 3)}, True) is None  # stood up
     assert leg_problem(r1, {"1": (2, 5), "2": (2, 3)}, True) is None  # a lead bent further
+    assert leg_problem(r1, {"1": (2, 3), "2": (2, 3)}, True) == (  # one hole, not "1 holes"
+        "R1 standing needs its legs at least 1 hole apart."
+    )
     assert "one row or one column" in (leg_problem(r1, {"1": (3, 7), "2": (2, 3)}, False) or "")
     assert leg_problem(c1, {"1": (2, 4), "2": (2, 3)}, False) == (
         "C1's legs must be at least 2 holes apart."

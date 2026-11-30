@@ -1287,6 +1287,92 @@ def test_a_carried_part_turns_flips_stands_and_lands_by_its_middle(js: Page) -> 
     assert got["ctrl"] is None
 
 
+def test_two_legged_parts_by_two_clicks_a_leg_dragged_and_stretched(js: Page) -> None:
+    """D-417: the first leg is the marked end (a diode's band, an electrolytic's +); the
+    second snaps to the first's row or column; standing or flat from the span, too close in
+    the server's words; a leg grabbed near its hole where it shows, not under its own body;
+    + and − from the other leg, the first kept."""
+    got = run(
+        js,
+        """
+        const b = await m('board/board-logic.js');
+        const r = { shape: 'axial', legs: ['1', '2'], steps: [], flat: 3, stand: 1, length: 6.3, width: 2.5, diameter: 0, refs: ['R3'] };
+        const d = { shape: 'axial', legs: ['A', 'K'], steps: [], flat: 2, stand: 1, refs: ['D1'], look: { cathode: 'K' } };
+        const c = { shape: 'radial', legs: ['1', '2'], steps: [2, 3], flat: 0, stand: 0, length: 0, width: 0, diameter: 5, refs: ['C4'], look: { minus: '2' } };
+        const q = { shape: 'inline', legs: ['E', 'B', 'C'], steps: [1, 2], flat: 0, stand: 0, refs: ['Q1'] };
+        const flat = [['1', [2, 2]], ['2', [6, 2]]];
+        return {
+          first: [b.firstLeg(r), b.firstLeg(d), b.firstLeg(c)],
+          words: [b.placingWords(r, 'R3', true), b.placingWords(d, 'D1', true), b.placingWords(c, 'C4', true), b.placingWords(c, 'C4', false)],
+          square: [b.squareTo([2, 2], [6, 3]), b.squareTo([2, 2], [3, 7]), b.squareTo([2, 2], [4, 4])],
+          flat: b.legsBetween(r, 'R3', '1', [2, 2], [6, 3], null),
+          stood: b.legsBetween(r, 'R3', '1', [2, 2], [4, 2], null),
+          same: b.legsBetween(r, 'R3', '1', [2, 2], [2, 2], null).problem,
+          diode: b.legsBetween(d, 'D1', 'K', [5, 1], [5, 4], null),
+          dragShort: b.legsBetween(r, 'R3', '1', [2, 2], [4, 2], false).problem,
+          capShort: b.legsBetween(c, 'C4', '1', [2, 2], [2, 3], null).problem,
+          two: [r, d, c, q].map(b.twoLegged),
+          grabLeg: b.legGrabbed(r, flat, false, [61, 19]),
+          grabBody: b.legGrabbed(r, flat, false, [40, 20]),
+          grabUnderStanding: b.legGrabbed(r, [['1', [2, 2]], ['2', [2, 3]]], true, [20, 20]),
+          grabStandingLead: b.legGrabbed(r, [['1', [2, 2]], ['2', [2, 3]]], true, [20, 30]),
+          grabCanSmall: b.legGrabbed(c, [['1', [2, 2]], ['2', [2, 3]]], false, [20, 20]),
+          grabCanSelected: b.legGrabbed(c, [['1', [2, 2]], ['2', [2, 3]]], false, [20, 30], true),
+          grabStandingSelected: b.legGrabbed(r, [['1', [2, 2]], ['2', [2, 3]]], true, [20, 20], true),
+          grabCanStretched: b.legGrabbed(c, [['1', [2, 2]], ['2', [2, 5]]], false, [20, 20]),
+          grabLine: b.legGrabbed(q, [['E', [1, 1]], ['B', [1, 2]], ['C', [1, 3]]], false, [10, 10]),
+          longer: b.stretched(r, flat, false, 'longer'),
+          shorter: b.stretched(r, flat, false, 'shorter'),
+          leastShorter: b.stretched(r, [['1', [2, 2]], ['2', [5, 2]]], false, 'shorter'),
+          backwards: b.stretched(r, [['1', [6, 2]], ['2', [2, 2]]], false, 'longer'),
+          diodeLonger: b.stretched(d, [['A', [5, 4]], ['K', [5, 1]]], false, 'longer'),
+          line: b.stretched(q, [['E', [1, 1]], ['B', [1, 2]], ['C', [1, 3]]], false, 'longer'),
+        };
+        """,
+    )
+    assert got["first"] == ["1", "K", "1"]  # an electrolytic's + is the leg off its − stripe
+    assert got["words"] == [
+        "Click the hole for R3's first leg. Esc cancels.",
+        "Click the hole for D1's band. Esc cancels.",
+        "Click the hole for C4's + leg. Esc cancels.",
+        "Click the hole for its other leg. Esc cancels.",
+    ]
+    # the nearer of the row and the column; a tie keeps the row
+    assert got["square"] == [[6, 2], [2, 7], [4, 2]]
+    assert got["flat"] == {
+        "legs": [["1", [2, 2]], ["2", [6, 2]]],
+        "standing": False,
+        "problem": None,
+    }
+    # 2 apart is under R3's least flat span (3): it stands
+    assert got["stood"] == {
+        "legs": [["1", [2, 2]], ["2", [4, 2]]],
+        "standing": True,
+        "problem": None,
+    }
+    assert got["same"] == "R3 standing needs its legs at least 1 hole apart."
+    # the band where the first click was; legs in the footprint's order
+    assert got["diode"] == {
+        "legs": [["A", [5, 4]], ["K", [5, 1]]],
+        "standing": False,
+        "problem": None,
+    }
+    assert got["dragShort"] == "R3 lying flat needs its legs at least 3 holes apart."
+    assert got["capShort"] == "C4's legs must be at least 2 holes apart."
+    assert got["two"] == [True, True, True, False]
+    assert got["grabLeg"] == "2" and got["grabBody"] is None and got["grabLine"] is None
+    assert got["grabUnderStanding"] is None and got["grabStandingLead"] == "2"
+    # a 5 mm can one hole apart covers its legs (the body moves it); three apart (7.6 mm), they show
+    assert got["grabCanSmall"] is None and got["grabCanStretched"] == "1"
+    # selected, a leg under its body drags too
+    assert got["grabCanSelected"] == "2" and got["grabStandingSelected"] == "1"
+    assert got["longer"] == [["1", [2, 2]], ["2", [7, 2]]]
+    assert got["shorter"] == [["1", [2, 2]], ["2", [5, 2]]]
+    assert got["leastShorter"] is None and got["line"] is None
+    assert got["backwards"] == [["1", [6, 2]], ["2", [1, 2]]]
+    assert got["diodeLonger"] == [["A", [5, 5]], ["K", [5, 1]]]  # the band kept still
+
+
 def test_off_board_parts_lugs_and_wires_are_drawn_where_they_sit(js: Page) -> None:
     """D-375: an off-board part's lugs along the bottom of its drawing, two holes apart; a
     wire from its lug to a hole, to another lug, or hanging loose; a part dropped from the

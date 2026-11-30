@@ -368,6 +368,7 @@ const board = boardView($("canvas-body"), {
   },
   refuse: (message) => refusal.show(message),
   marks: () => state.marks,
+  hint: (text) => hint(text),
 });
 // the side panes that hide, per view (D-408)
 const sides = sidePanes(/** @type {HTMLElement} */ (document.querySelector(".workspace")), {

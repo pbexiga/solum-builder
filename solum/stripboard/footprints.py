@@ -418,12 +418,11 @@ def leg_problem(part: BoardPart, legs: dict[str, Hole], standing: bool) -> str |
             return f"{part.ref}'s legs must be in one row or one column."
         span = abs(a[0] - b[0]) + abs(a[1] - b[1])
         if fp.shape == "radial" and span < fp.steps[0]:  # no most: leads bent out (D-410)
-            unit = "hole" if fp.steps[0] == 1 else "holes"
-            return f"{part.ref}'s legs must be at least {fp.steps[0]} {unit} apart."
+            return f"{part.ref}'s legs must be at least {_holes(fp.steps[0])} apart."
         if fp.shape == "axial" and standing and span < fp.stand:
-            return f"{part.ref} standing needs its legs at least {fp.stand} holes apart."
+            return f"{part.ref} standing needs its legs at least {_holes(fp.stand)} apart."
         if fp.shape == "axial" and not standing and span < fp.flat:
-            return f"{part.ref} lying flat needs its legs at least {fp.flat} holes apart."
+            return f"{part.ref} lying flat needs its legs at least {_holes(fp.flat)} apart."
         return None
     if fp.shape == "dip":
         count = len(fp.order)
@@ -447,6 +446,11 @@ def leg_problem(part: BoardPart, legs: dict[str, Hole], standing: bool) -> str |
     if step is None or abs(step[0] + step[1]) not in fp.steps:
         return f"{part.ref}'s legs go in a line, in order, {_holes_text(fp.steps)} apart."
     return None
+
+
+def _holes(count: int) -> str:
+    """'1 hole', '3 holes' (the browser's `spanProblem` says the same, D-417)."""
+    return f"{count} {'hole' if count == 1 else 'holes'}"
 
 
 def _holes_text(steps: tuple[int, ...]) -> str:

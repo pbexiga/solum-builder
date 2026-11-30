@@ -501,6 +501,86 @@ def test_parts_are_placed_turned_moved_cut_and_linked_by_hand(
     page.wait_for_function("!document.documentElement.hasAttribute('data-saving')")
 
 
+def test_two_legged_parts_are_placed_by_two_clicks_and_a_leg_dragged(
+    page: Page, base_url: str
+) -> None:
+    """D-417: R2 clicked in the tray (no drag) is placed by two clicks, I4 then a hole
+    beside I8 (snapped to I's column); Esc and the row again cancel; C3 by its + leg
+    first finishes the board; R2's first leg dragged three holes up, its other leg still;
+    a leg clicked selects; + grows R2 from its other leg."""
+    board = load_yaml(REPO / "tests/fixtures/stripboard/rangemaster.yaml")
+    del board["parts"]["R2"], board["parts"]["C3"]
+    open_with_board(page, base_url, board)
+    show_board(page)
+    hint = page.locator("#hint")
+    placing = re.compile(r"\bplacing\b")
+    row = page.locator("#board-tray-body li[data-ref='R2']")
+    row.click()
+    expect(row).to_have_class(placing)
+    expect(hint).to_have_text("Click the hole for R2's first leg. Esc cancels.")
+    page.keyboard.press("Escape")
+    expect(row).not_to_have_class(placing)
+    expect(hint).to_contain_text("Drag a part from the tray")
+    row.click()
+    row.click()  # the row again: cancelled
+    expect(row).not_to_have_class(placing)
+    row.click()
+    page.mouse.click(*hole_point(page, 8, 3))  # I4
+    expect(hint).to_have_text("Click the hole for its other leg. Esc cancels.")
+    page.mouse.move(*hole_point(page, 9, 6), steps=3)
+    expect(page.locator("#board .ghost .leg")).to_have_count(2)
+    page.mouse.click(*hole_point(page, 9, 7))  # J8: I8, square to the grid
+    r2 = page.locator("#board .board-part[data-ref='R2']")
+    expect(r2).to_have_count(1)
+    expect(r2.locator(".leg").nth(0)).to_have_attribute("cy", "30")
+    expect(r2.locator(".leg").nth(1)).to_have_attribute("cy", "70")
+    expect(r2.locator(".leg").nth(1)).to_have_attribute("cx", "80")
+    expect(hint).to_contain_text("Drag a part from the tray")
+    # C3, an electrolytic: its + leg first (F2), then F3: every net done
+    c3 = page.locator("#board-tray-body li[data-ref='C3']")
+    c3.click()
+    expect(hint).to_have_text("Click the hole for C3's + leg. Esc cancels.")
+    page.mouse.click(*hole_point(page, 5, 1))
+    page.mouse.click(*hole_point(page, 5, 2))
+    expect(page.locator("#board-nets-body .board-progress")).to_have_text("All 8 nets done.")
+    expect_matches(page)
+    # C3, a can one hole apart, covers its legs: a press on F3 moves the whole part (undone);
+    # once selected, the same press drags that leg alone (F3 to F1, the + leg kept at F2)
+    can = page.locator("#board .board-part[data-ref='C3']")
+    page.mouse.click(*hole_point(page, 11, 3))  # an empty hole: C3 unselected
+    expect(can).not_to_have_class(re.compile(r"\bselected\b"))
+    drag_to(page, hole_point(page, 5, 2), hole_point(page, 5, 1))
+    expect(can.locator(".leg").nth(0)).to_have_attribute("cy", "0")
+    page.keyboard.press("Control+z")
+    expect(can.locator(".leg").nth(0)).to_have_attribute("cy", "10")
+    page.mouse.click(*hole_point(page, 5, 2))
+    expect(can).to_have_class(re.compile(r"\bselected\b"))
+    drag_to(page, hole_point(page, 5, 2), hole_point(page, 5, 0))
+    expect(can.locator(".leg").nth(1)).to_have_attribute("cy", "0")
+    expect(can.locator(".leg").nth(0)).to_have_attribute("cy", "10")
+    page.keyboard.press("Control+z")
+    expect(can.locator(".leg").nth(1)).to_have_attribute("cy", "20")
+    # R2's first leg dragged from I4 to I1: its other leg stays at I8; undone
+    drag_to(page, hole_point(page, 8, 3), hole_point(page, 8, 0))
+    expect(r2.locator(".leg").nth(0)).to_have_attribute("cy", "0")
+    expect(r2.locator(".leg").nth(1)).to_have_attribute("cy", "70")
+    page.keyboard.press("Control+z")
+    expect(r2.locator(".leg").nth(0)).to_have_attribute("cy", "30")
+    # dragged to two holes from the other (I6): too close to lie flat, so it stands; undone
+    drag_to(page, hole_point(page, 8, 3), hole_point(page, 8, 5))
+    expect(r2.locator("circle:not(.leg)")).to_have_count(1)  # a standing body: a circle
+    expect(r2.locator(".leg").nth(0)).to_have_attribute("cy", "50")
+    page.keyboard.press("Control+z")
+    expect(r2.locator(".leg").nth(0)).to_have_attribute("cy", "30")
+    # a leg clicked selects the part; + grows it from its other leg, the first kept
+    page.mouse.click(*hole_point(page, 8, 7))
+    expect(r2).to_have_class(re.compile(r"\bselected\b"))
+    page.keyboard.press("+")
+    expect(r2.locator(".leg").nth(1)).to_have_attribute("cy", "80")
+    expect(r2.locator(".leg").nth(0)).to_have_attribute("cy", "30")
+    page.wait_for_function("!document.documentElement.hasAttribute('data-saving')")
+
+
 def lug_point(page: Page, end: str) -> tuple[float, float]:
     box = page.locator(f"#board .off-items .lug[data-lug='{end}'] .lug-ring").bounding_box()
     assert box

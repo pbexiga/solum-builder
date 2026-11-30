@@ -1289,7 +1289,8 @@ def test_a_carried_part_turns_flips_stands_and_lands_by_its_middle(js: Page) -> 
 
 def test_two_legged_parts_by_two_clicks_a_leg_dragged_and_stretched(js: Page) -> None:
     """D-417: the first leg is the marked end (a diode's band, an electrolytic's +); the
-    second snaps to the first's row or column; standing or flat from the span, too close in
+    second goes where it's put lying flat (across the grid, D-418), square to the grid
+    standing (`squareTo`); standing or flat from the span, too close in
     the server's words; a leg grabbed near its hole where it shows, not under its own body;
     + and − from the other leg, the first kept."""
     got = run(
@@ -1339,8 +1340,8 @@ def test_two_legged_parts_by_two_clicks_a_leg_dragged_and_stretched(js: Page) ->
     ]
     # the nearer of the row and the column; a tie keeps the row
     assert got["square"] == [[6, 2], [2, 7], [4, 2]]
-    assert got["flat"] == {
-        "legs": [["1", [2, 2]], ["2", [6, 2]]],
+    assert got["flat"] == {  # 4.12 holes across the grid: flat where it was put (D-418)
+        "legs": [["1", [2, 2]], ["2", [6, 3]]],
         "standing": False,
         "problem": None,
     }
@@ -1371,6 +1372,68 @@ def test_two_legged_parts_by_two_clicks_a_leg_dragged_and_stretched(js: Page) ->
     assert got["leastShorter"] is None and got["line"] is None
     assert got["backwards"] == [["1", [6, 2]], ["2", [1, 2]]]
     assert got["diodeLonger"] == [["A", [5, 5]], ["K", [5, 1]]]  # the band kept still
+
+
+def test_two_legged_parts_lie_across_the_grid(js: Page) -> None:
+    """D-418: the least span is a distance (R3, least 3 flat: 3.16 across fine, 2.83 too
+    close, said: only one in a row or column too close stands); a part across the grid keeps its pose when
+    picked up, turns a quarter about its middle ((3, 1) → (−1, 3)), flips its legs, stands
+    square; + and − add a hole along its longer way; its body is drawn turned."""
+    got = run(
+        js,
+        """
+        const b = await m('board/board-logic.js');
+        const r = { shape: 'axial', legs: ['1', '2'], steps: [], flat: 3, stand: 1, length: 6.3, width: 2.5, diameter: 0, refs: ['R3'] };
+        const c = { shape: 'radial', legs: ['1', '2'], steps: [1, 2], flat: 0, stand: 0, length: 0, width: 0, diameter: 5, refs: ['C4'] };
+        const across = [['1', [2, 2]], ['2', [5, 3]]];
+        const pose = b.poseOf(r, across, false);
+        const body = b.partShapes(r, across, false).find((s) => s.kind === 'rect');
+        return {
+          fine: b.legsBetween(r, 'R3', '1', [0, 0], [3, 1], null),
+          close: b.legsBetween(r, 'R3', '1', [0, 0], [2, 2], null),
+          dragClose: b.legsBetween(r, 'R3', '1', [0, 0], [2, 2], false).problem,
+          can: b.legsBetween(c, 'C4', '1', [0, 0], [1, 1], null),
+          pose,
+          again: b.legsAt(r, pose, b.middleOf(across)),
+          turned: b.legsAt(r, b.posed(r, pose, 'turn'), [0, 0]),
+          flipped: b.legsAt(r, b.posed(r, pose, 'flip'), b.middleOf(across)),
+          stood: b.posed(r, pose, 'stand'),
+          longer: b.stretched(r, across, false, 'longer'),
+          shorter: b.stretched(r, across, false, 'shorter'),
+          shortest: b.stretched(r, [['1', [0, 0]], ['2', [3, 2]]], false, 'shorter'),
+          angle: body.angle,
+          problem: b.spanProblem(r, 'R3', Math.hypot(2, 2), false),
+        };
+        """,
+    )
+    assert got["fine"] == {
+        "legs": [["1", [0, 0]], ["2", [3, 1]]],
+        "standing": False,
+        "problem": None,
+    }
+    assert got["close"] == {
+        "legs": [["1", [0, 0]], ["2", [2, 2]]],
+        "standing": False,
+        "problem": "R3 lying flat needs its legs at least 3 holes apart.",
+    }
+    assert got["dragClose"] == "R3 lying flat needs its legs at least 3 holes apart."
+    assert got["can"] == {
+        "legs": [["1", [0, 0]], ["2", [1, 1]]],
+        "standing": False,
+        "problem": None,
+    }
+    assert got["pose"]["span"] == 3 and abs(got["pose"]["skew"]) == 1
+    assert got["again"] == [["1", [2, 2]], ["2", [5, 3]]]  # picked up and put back: the same
+    first, second = (h for _, h in got["turned"])
+    assert [second[0] - first[0], second[1] - first[1]] == [-1, 3]
+    assert sorted(got["flipped"]) == [["1", [5, 3]], ["2", [2, 2]]]
+    assert got["stood"] == {"turns": got["pose"]["turns"], "flipped": got["pose"]["flipped"],
+                            "standing": True, "span": 1}  # fmt: skip
+    assert got["longer"] == [["1", [2, 2]], ["2", [6, 3]]]
+    assert got["shorter"] is None  # (2, 1): 2.24 holes, under 3
+    assert got["shortest"] is None  # (2, 2): 2.83
+    assert got["angle"] == pytest.approx(18.435, abs=1e-3)  # atan(1/3)
+    assert got["problem"] == "R3 lying flat needs its legs at least 3 holes apart."
 
 
 def test_off_board_parts_lugs_and_wires_are_drawn_where_they_sit(js: Page) -> None:

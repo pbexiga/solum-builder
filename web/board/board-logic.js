@@ -1294,6 +1294,121 @@ export function moveWords(move, pose) {
   return { turn: "Turn", flip: "Flip", stand: pose.standing ? "Lay flat" : "Stand up", longer: "Longer legs", shorter: "Shorter legs" }[move];
 }
 
+/** A two-legged part (axial or radial): placed by two clicks, dragged by a leg (D-417). @param {Footprint} fp */
+export const twoLegged = (fp) => fp.shape === "axial" || fp.shape === "radial";
+
+/**
+ * The leg a two-click placement starts from, and + and − keep still (D-417): the marked
+ * end where the part has one (a diode's band, an electrolytic's +, the leg not on its −
+ * stripe), else the footprint's first leg.
+ * @param {Footprint} fp @returns {string}
+ */
+export function firstLeg(fp) {
+  const look = fp.look ?? {};
+  if (look.cathode) return look.cathode;
+  if (look.minus) return fp.legs.find((leg) => leg !== look.minus) ?? fp.legs[0];
+  return fp.legs[0];
+}
+
+/**
+ * The bar's words while a two-legged part is placed by two clicks (D-417): its first leg
+ * by its mark ("D1's band", "C4's + leg", "R3's first leg"), then its other leg.
+ * @param {Footprint} fp @param {string} ref @param {boolean} first
+ */
+export function placingWords(fp, ref, first) {
+  const look = fp.look ?? {};
+  const which = !first ? "its other leg" : look.cathode ? `${ref}'s band` : look.minus ? `${ref}'s + leg` : `${ref}'s first leg`;
+  return `Click the hole for ${which}. Esc cancels.`;
+}
+
+/** `to` brought to `from`'s row or its column, whichever the pointer is nearer (B2: square to the grid). @param {Hole} from @param {Hole} to @returns {Hole} */
+export function squareTo(from, to) {
+  return Math.abs(to[0] - from[0]) >= Math.abs(to[1] - from[1]) ? [to[0], from[1]] : [from[0], to[1]];
+}
+
+/**
+ * What's wrong with a two-legged part's span, in `leg_problem`'s words (the server's
+ * check: these only say it as the pointer moves, before the edit is sent), or null.
+ * @param {Footprint} fp @param {string} ref @param {number} span @param {boolean} standing
+ */
+export function spanProblem(fp, ref, span, standing) {
+  const holes = (/** @type {number} */ n) => `${n} ${n === 1 ? "hole" : "holes"}`;
+  if (fp.shape === "radial") return span < fp.steps[0] ? `${ref}'s legs must be at least ${holes(fp.steps[0])} apart.` : null;
+  if (standing) return span < fp.stand ? `${ref} standing needs its legs at least ${holes(fp.stand)} apart.` : null;
+  return span < fp.flat ? `${ref} lying flat needs its legs at least ${holes(fp.flat)} apart.` : null;
+}
+
+/**
+ * A two-legged part with leg `leg` at `at` and its other leg at `to`, brought square to
+ * the grid (D-417). `standing` null: from the span, as two-click placement takes it: an
+ * axial part shorter than its least flat span stands; else as given (a leg dragged).
+ * `problem`: the span too short, in the server's words.
+ * @param {Footprint} fp @param {string} ref @param {string} leg @param {Hole} at @param {Hole} to
+ * @param {boolean | null} standing
+ * @returns {{legs: Pattern, standing: boolean, problem: string | null}} legs in the footprint's order
+ */
+export function legsBetween(fp, ref, leg, at, to, standing) {
+  const other = /** @type {Hole} */ (squareTo(at, to));
+  const span = Math.abs(other[0] - at[0]) + Math.abs(other[1] - at[1]);
+  const stands = standing ?? (fp.shape === "axial" && span < fp.flat);
+  /** @type {Pattern} */
+  const legs = fp.legs.map((name) => [name, name === leg ? at : other]);
+  return { legs, standing: stands, problem: spanProblem(fp, ref, span, stands) };
+}
+
+/**
+ * The leg of a placed two-legged part at `point` (board units), for a leg drag (D-417):
+ * within a third of a hole of the leg, where the leg shows. A leg under its own body (a
+ * small capacitor at its least spacing, a standing part's first leg) is the body: pressing
+ * there moves the part, unless the part is `selected`. Null: none.
+ * @param {Footprint} fp @param {Pattern} legs @param {boolean} standing @param {[number, number]} point
+ * @param {boolean} [selected] the part selected: a leg under its body drags too
+ * @returns {string | null}
+ */
+export function legGrabbed(fp, legs, standing, point, selected = false) {
+  if (!twoLegged(fp)) return null;
+  const order = new Map(fp.legs.map((leg, i) => [leg, i]));
+  const sorted = [...legs].sort((a, b) => (order.get(a[0]) ?? 0) - (order.get(b[0]) ?? 0));
+  const bodies = partShapes(fp, sorted, standing).filter((s) => s.kind === "rect" || s.kind === "circle");
+  for (const [leg, hole] of legs) {
+    const [x, y] = holeXY(hole);
+    if (Math.hypot(point[0] - x, point[1] - y) <= STEP / 3 && (selected || !bodies.some((s) => inShape(s, x, y)))) return leg;
+  }
+  return null;
+}
+
+/** Whether (x, y) is inside a body: a circle, or a rectangle turned about its middle. @param {Shape} s @param {number} x @param {number} y */
+function inShape(s, x, y) {
+  if (s.kind === "circle") return Math.hypot(x - s.cx, y - s.cy) < s.r;
+  if (s.kind !== "rect") return false;
+  const t = (-s.angle * Math.PI) / 180;
+  const [dx, dy] = [x - s.cx, y - s.cy];
+  const [u, v] = [dx * Math.cos(t) - dy * Math.sin(t), dx * Math.sin(t) + dy * Math.cos(t)];
+  return Math.abs(u) < s.w / 2 && Math.abs(v) < s.h / 2;
+}
+
+/**
+ * A placed two-legged part's legs one hole longer or shorter (+ and −, D-417): its
+ * `firstLeg` kept still, the other moved along their line; null when it's at its least
+ * span (`posed`'s), or not a two-legged part.
+ * @param {Footprint} fp @param {Pattern} legs @param {boolean} standing @param {"longer" | "shorter"} move
+ * @returns {Pattern | null}
+ */
+export function stretched(fp, legs, standing, move) {
+  const at = new Map(legs);
+  const keep = firstLeg(fp);
+  const a = at.get(keep);
+  const otherLeg = fp.legs.find((leg) => leg !== keep);
+  const b = otherLeg ? at.get(otherLeg) : undefined;
+  if (!twoLegged(fp) || !a || !b) return null;
+  const span = Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]);
+  if (!span) return null;
+  const next = posed(fp, { turns: 0, flipped: false, standing, span }, move);
+  if (!next) return null;
+  const [dx, dy] = [Math.sign(b[0] - a[0]), Math.sign(b[1] - a[1])];
+  return fp.legs.map((leg) => [leg, leg === keep ? a : [a[0] + dx * next.span, a[1] + dy * next.span]]);
+}
+
 /**
  * The legs in the board's plain form for the server: leg → [column, strip].
  * @param {Pattern} legs @returns {Record<string, Hole>}

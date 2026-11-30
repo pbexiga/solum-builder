@@ -11,7 +11,9 @@
  *
  * Editing (D-374): a part is carried from the tray (dragged, or clicked then the board
  * clicked) or picked up off the board, turned, flipped, stood up or lengthened on the way
- * (keys, or a placed part's right-click menu), and put down; the Cuts and Links tools cut
+ * (keys, or a placed part's right-click menu), and put down. A two-legged part clicked in
+ * the tray is placed by two clicks, its marked end first, and a placed one's leg dragged
+ * moves that leg alone (D-417). The Cuts and Links tools cut
  * and mend strips, lay and lift links. Each edit goes to the server
  * (`POST /api/stripboard/edit`), which refuses it in a sentence or answers the new board,
  * applied as one step of the board's own history (`editBoard`, D-370).
@@ -43,7 +45,7 @@ import { compactRun } from "./compact-run.js";
 import { boardNotes } from "./board-notes.js";
 import { needsCard } from "./needs.js";
 import { openForm } from "../editor/form.js";
-import { BOARD_SETTINGS, EDGE, overlapKey, overlapMarks, overlapParts, boardRefOf, choiceMark, chosenMarks, drawnBoard, firstPose, holeName, isOut, itemRefs, legNeeds, legsAt, legsData, lineChanges, liftsTap, linkEnd, linkFrom, linkTap, lugPlaces, lugWords as lugWordsOf, offBoardDrawing, markedHoles, runAt, middleOf, moveWords, netWords, netsLine, netsOf, offBoardRows, partsOnNet, placedRows, posed, poseOf, readBoard, readSettings, relinkTo, shownHoles, sizeLine, spotFor, staleLine, standUpOf, suggestionsLine, trayGroups, trayRows, whereMove, wireLine, wireObstacles, wireRoutes } from "./board-logic.js";
+import { BOARD_SETTINGS, EDGE, overlapKey, overlapMarks, overlapParts, boardRefOf, choiceMark, chosenMarks, drawnBoard, firstLeg, firstPose, holeName, isOut, itemRefs, legGrabbed, legLabel, legNeeds, legsAt, legsBetween, legsData, lineChanges, liftsTap, linkEnd, linkFrom, linkTap, lugPlaces, lugWords as lugWordsOf, offBoardDrawing, markedHoles, runAt, middleOf, moveWords, netWords, netsLine, netsOf, offBoardRows, partsOnNet, placedRows, placingWords, posed, poseOf, readBoard, readSettings, relinkTo, shownHoles, sizeLine, spotFor, staleLine, standUpOf, stretched, suggestionsLine, trayGroups, trayRows, twoLegged, whereMove, wireLine, wireObstacles, wireRoutes } from "./board-logic.js";
 
 /**
  * @typedef {import("../schematic/render.js").Selection} Selection
@@ -72,6 +74,7 @@ import { BOARD_SETTINGS, EDGE, overlapKey, overlapMarks, overlapParts, boardRefO
  *   marks: () => boolean,
  *   reviewing?: (open: boolean) => void,
  *   reveal?: (el: Element | null) => void,
+ *   hint?: (text: string) => void,
  * }} BoardApp
  *   `resting`: what's selected when the empty canvas is clicked (the root's own choice);
  *   `shown`: told when the view changes, so the root sets its hint (`hint`) and buttons;
@@ -80,13 +83,14 @@ import { BOARD_SETTINGS, EDGE, overlapKey, overlapMarks, overlapParts, boardRefO
  *   with it (a trimmer's style, D-393), one undo step; `marks`: View → Problem marks is on
  *   (the board's overlaps marked too, D-398); `reviewing`: a full layout's review has
  *   opened (true) or closed (false), so a hidden right column can be shown (D-408);
- *   `reveal`: an element in a side column brought into view, a hidden side peeking out
+ *   `reveal`: an element in a side column brought into view, a hidden side peeking out;
+ *   `hint`: the line under the canvas set (the view's `hint` changed: two-click placement's words)
  */
 
 const BUTTON_TITLE = "Lay out a stripboard for this circuit";
 const SETTINGS_KEY = "solum.board"; // the editor's settings, kept by the server (D-311)
 const PLACED_KEY = "solum.boardPlaced"; // the tray shows the placed parts (kept by the server, D-311)
-const HINT = "Drag a part from the tray onto the board: Space turns it, F flips it, S stands it up. C makes cuts, K lays links. Drag from a pot's or jack's lug to a hole to wire it, a wire's middle to move it; right-click for more.";
+const HINT = "Drag a part from the tray onto the board, or click a resistor, diode or capacitor and click the holes for its legs: Space turns it, F flips it, S stands it up. C makes cuts, K lays links. Drag from a pot's or jack's lug to a hole to wire it, a wire's middle to move it; right-click for more.";
 const POSE_MOVES = /** @type {PoseMove[]} */ (["turn", "flip", "stand", "longer", "shorter"]);
 const MOVE_KEYS = { turn: "Space", flip: "F", stand: "S", longer: "+", shorter: "−" };
 
@@ -154,10 +158,15 @@ export function boardView(host, app) {
   let wiring = null;
   /** @type {{index: number, run: number, at: number | null} | null} a wire's middle run being dragged (D-380) */
   let bending = null;
+  /** @type {{ref: string, first: Hole | null} | null} a two-legged part placed by two clicks, its first leg's hole once clicked (D-417) */
+  let placing = null;
+  /** @type {{ref: string, leg: string, standing: boolean} | null} a placed part's leg pressed: a drag moves that leg alone, a click selects (D-417) */
+  let legDrag = null;
 
   const canvas = boardCanvas(svg, {
     onClick: (spot) => {
       if (locked) return;
+      if (placing) return void placeAt(spot.hole);
       if (spot.mark) return openWarning(spot.mark);
       if (spot.suggest) return void acceptOne(spot.suggest);
       if (tool === "cuts") return void toggleCut(spot.hole);
@@ -168,6 +177,7 @@ export function boardView(host, app) {
     onPress: (spot) => {
       if (locked) return false; // pans
       if (carry || carryItem) return true; // picked up from the tray: this press puts it down
+      if (placing) return false; // a click is a leg's hole (onClick), a drag pans
       if (spot.suggest) return false; // a click makes it
       if (tool === "parts" && spot.wire?.end === "run") {
         bending = { index: spot.wire.index, run: spot.wire.run, at: null };
@@ -188,12 +198,15 @@ export function boardView(host, app) {
         return true;
       }
       if (tool !== "parts" || !spot.ref || !placedLegs(spot.ref)) return false;
+      const leg = grabbedLeg(spot.ref, spot.point);
+      if (leg) return (legDrag = leg), true;
       pressedPart = { ref: spot.ref, hole: spot.hole };
       return true;
     },
     onDrag: (hole, point) => {
       aim = hole;
       if (bending) return showBending(point);
+      if (legDrag) return showLegDrag(hole);
       if (wiring) return showWiring(point);
       if (pressedItem && !carryItem) pickItem(pressedItem.ref, pressedItem.hole);
       if (carryItem) return showCarriedItem();
@@ -208,6 +221,7 @@ export function boardView(host, app) {
       const item = pressedItem;
       pressedItem = null;
       if (bending) return void endBending(moved);
+      if (legDrag) return void endLegDrag(hole, moved);
       if (wiring) return void endWiring(hole, moved, spot);
       if (carryItem) return void putItem(hole);
       if (item && !moved) return selectItem(item.ref);
@@ -235,6 +249,7 @@ export function boardView(host, app) {
     onHover: (hole) => {
       if (locked) return;
       aim = hole;
+      if (placing) return showPlacing();
       if (carry) return showCarried();
       if (carryItem) return showCarriedItem();
       canvas.ghost(hole && tool !== "parts" ? { hole } : null);
@@ -331,7 +346,12 @@ export function boardView(host, app) {
     const moved = Math.hypot(e.clientX - trayPress.x, e.clientY - trayPress.y) > 3;
     trayPress = null;
     lightDrop(null);
-    if (!moved) return;
+    if (!moved) {
+      // a click: a two-legged part is placed by two clicks (D-417), any other stays carried (D-374)
+      const fp = carry?.from === "tray" ? progress?.footprints[carry.ref] : null;
+      if (carry && fp && twoLegged(fp)) startPlacing(carry.ref);
+      return;
+    }
     const list = trayListAt(e.clientX, e.clientY);
     if (list) {
       const ref = carryItem ? carryItem.item.ref : carry?.ref;
@@ -437,6 +457,100 @@ export function boardView(host, app) {
     const was = placedLegs(c.ref);
     if (was && was.standing === c.pose.standing && legs.every(([leg, h]) => was.legs.some(([l, w]) => l === leg && w[0] === h[0] && w[1] === h[1]))) return;
     await boardEdit({ kind: "place", ref: c.ref, legs: legsData(legs), standing: c.pose.standing }, `${c.from === "tray" ? "Place" : "Move"} ${c.ref}`);
+  }
+
+  /** Start placing a two-legged part by two clicks (D-417): its tray row lit, the bar saying which leg first. @param {string} ref */
+  function startPlacing(ref) {
+    setTool("parts"); // drops what was carried
+    placing = { ref, first: null };
+    svg.classList.add("placing");
+    lightPlacing();
+    showPlacing();
+    focus();
+  }
+
+  /** The tray row of the part being placed lit, and no other. */
+  function lightPlacing() {
+    for (const li of tray.querySelectorAll("li.placing")) li.classList.remove("placing");
+    if (placing) tray.querySelector(`.board-list li[data-ref="${CSS.escape(placing.ref)}"]`)?.classList.add("placing");
+  }
+
+  /** Where the part being placed would go: its first leg's hole, then to the hole under the pointer, square to the grid. */
+  function placingNow() {
+    const fp = placing && progress?.footprints[placing.ref];
+    if (!placing?.first || !fp || !aim) return null;
+    if (aim[0] === placing.first[0] && aim[1] === placing.first[1]) return null; // still on the first leg's hole
+    return legsBetween(fp, placing.ref, firstLeg(fp), placing.first, aim, null);
+  }
+
+  /** The ghost and the bar while placing by two clicks: the aimed hole, then the part from its first leg, and its span's problem. */
+  function showPlacing() {
+    const fp = placing && progress?.footprints[placing.ref];
+    if (!placing || !fp) return;
+    const guide = guidanceNow();
+    const marks = progress && guide ? markedHoles(progress, guide, placing.ref) : [];
+    const now = placingNow();
+    if (now) canvas.ghost({ marks, part: { fp, legs: now.legs, standing: now.standing } });
+    else canvas.ghost(aim ? { marks, hole: aim } : marks.length ? { marks } : null);
+    app.hint?.(now?.problem ?? placingWords(fp, placing.ref, !placing.first));
+  }
+
+  /** A hole clicked while placing: the first leg's, then the other's, which places the part (refused: try another hole). @param {Hole} hole */
+  async function placeAt(hole) {
+    if (!placing) return;
+    aim = hole;
+    if (!placing.first) {
+      placing = { ...placing, first: hole };
+      return showPlacing();
+    }
+    const now = placingNow();
+    if (!now) return;
+    if (now.problem) return app.refuse(now.problem);
+    const ref = placing.ref;
+    const refused = await boardEdit({ kind: "place", ref, legs: legsData(now.legs), standing: now.standing }, `Place ${ref}`);
+    if (!refused && placing?.ref === ref) drop();
+  }
+
+  /** The leg of placed part `ref` under `point`, for a leg drag (D-417; under its body only once selected); null: none. @param {string} ref @param {[number, number]} point */
+  function grabbedLeg(ref, point) {
+    const fp = progress?.footprints[ref];
+    const placed = placedLegs(ref);
+    const leg = fp && placed ? legGrabbed(fp, placed.legs, placed.standing, point, selectedPlaced() === ref) : null;
+    return leg && placed ? { ref, leg, standing: placed.standing } : null;
+  }
+
+  /** Where a leg being dragged puts the part: that leg at `hole` (square to the other), the other leg kept. @param {Hole} hole */
+  function legDragged(hole) {
+    const fp = legDrag && progress?.footprints[legDrag.ref];
+    const placed = legDrag && placedLegs(legDrag.ref);
+    const other = fp && placed?.legs.find(([leg]) => leg !== legDrag?.leg);
+    if (!legDrag || !fp || !other) return null;
+    // a flat axial part dragged closer than it lies flat stands, as two clicks place it; a standing one stays standing (D-417)
+    return { fp, ...legsBetween(fp, legDrag.ref, other[0], other[1], hole, legDrag.standing || null) };
+  }
+
+  /** The part as the dragged leg leaves it, faint, and its span's problem on the bar. @param {Hole} hole */
+  function showLegDrag(hole) {
+    const now = legDragged(hole);
+    if (!now) return;
+    canvas.ghost({ part: { fp: now.fp, legs: now.legs, standing: now.standing } });
+    app.hint?.(now.problem ?? HINT);
+  }
+
+  /** A leg let go: moved there, one undo step (too close: refused in words); not moved, the part selected. @param {Hole} hole @param {boolean} moved */
+  async function endLegDrag(hole, moved) {
+    const grabbed = legDrag;
+    const now = legDragged(hole);
+    legDrag = null;
+    canvas.ghost(null);
+    app.hint?.(HINT);
+    if (!grabbed) return;
+    if (!moved) return selectPart(grabbed.ref);
+    const was = placedLegs(grabbed.ref);
+    if (!now || !was) return;
+    if (now.legs.every(([leg, h]) => was.legs.some(([l, w]) => l === leg && w[0] === h[0] && w[1] === h[1]))) return;
+    if (now.problem) return app.refuse(now.problem);
+    await boardEdit({ kind: "place", ref: grabbed.ref, legs: legsData(now.legs), standing: now.standing }, `Move ${grabbed.ref}'s ${legLabel(now.fp, grabbed.leg)}`);
   }
 
   /** The board as the open circuit holds it. */
@@ -640,7 +754,13 @@ export function boardView(host, app) {
     wiring = null;
     bending = null;
     linkStart = pressedLink = movingEnd = null;
-    svg.classList.remove("carrying");
+    legDrag = null;
+    if (placing) {
+      placing = null;
+      lightPlacing();
+      app.hint?.(HINT);
+    }
+    svg.classList.remove("carrying", "placing");
     canvas.ghost(null);
     focus();
   }
@@ -653,6 +773,7 @@ export function boardView(host, app) {
   /** The board part the guidance is about: the one carried, else the one selected (placed or not). */
   function focused() {
     if (carry) return carry.ref;
+    if (placing) return placing.ref;
     const selection = app.selection();
     if (!selection || selection.resting || !progress) return null;
     const refs = selection.kind === "part" ? [selection.id] : selection.kind === "items" ? (selection.items?.parts ?? []) : [];
@@ -692,6 +813,7 @@ export function boardView(host, app) {
    * @param {PoseMove} move
    */
   function repose(move, ref = selectedPlaced()) {
+    if (placing) return true; // the legs go where they're clicked
     if (carry) {
       const fp = progress?.footprints[carry.ref];
       const next = fp && posed(fp, carry.pose, move);
@@ -702,6 +824,11 @@ export function boardView(host, app) {
     const fp = ref ? progress?.footprints[ref] : null;
     const placed = ref ? placedLegs(ref) : null;
     if (!ref || !fp || !placed) return false;
+    if ((move === "longer" || move === "shorter") && twoLegged(fp)) { // from the other leg, the first kept (D-417)
+      const legs = stretched(fp, placed.legs, placed.standing, move);
+      if (legs) void boardEdit({ kind: "place", ref, legs: legsData(legs), standing: placed.standing }, `${moveWords(move, firstPose(fp))} ${ref}`);
+      return true;
+    }
     const pose = poseOf(fp, placed.legs, placed.standing) ?? firstPose(fp);
     const next = posed(fp, pose, move);
     if (!next) return true;
@@ -1002,13 +1129,15 @@ export function boardView(host, app) {
           pickItemFromTray(ref);
         });
       }
-      if (r.mark && progress?.footprints[r.ref]) {
+      const fp = r.mark ? progress?.footprints[r.ref] : null;
+      if (fp) {
         item.classList.add("carriable");
-        item.title = "Drag onto the board, or click and then click the board";
+        item.title = twoLegged(fp) ? "Drag onto the board, or click and then click the holes for its legs" : "Drag onto the board, or click and then click the board";
         item.addEventListener("pointerdown", (e) => {
           if (e.button !== 0) return;
           e.preventDefault(); // no text selection while dragging (and no focus move: blur by hand)
           /** @type {HTMLElement | null} */ (document.activeElement)?.blur?.();
+          if (placing?.ref === r.ref) return drop(); // the row again: placing cancelled (D-417)
           trayPress = { x: e.clientX, y: e.clientY };
           pickFromTray(r.ref);
         });
@@ -1070,6 +1199,7 @@ export function boardView(host, app) {
     notesPane.update();
     fillSettings();
     if (next) $("board-tray-body").querySelector(`.board-list li[data-ref="${CSS.escape(next.ref)}"]`)?.classList.add("next");
+    lightPlacing();
   }
 
   /**
@@ -1109,8 +1239,10 @@ export function boardView(host, app) {
   /** *What to place next* (D-377): the part and why; a click picks it up. @param {{ref: string, why: string}} next */
   function nextNote(next) {
     const note = h("p", { class: "board-next" }, [next.why]);
-    note.title = "Click to pick it up, then click the board where it goes";
-    note.addEventListener("click", () => pickFromTray(next.ref));
+    const fp = progress?.footprints[next.ref];
+    const two = Boolean(fp && twoLegged(fp));
+    note.title = two ? "Click, then click the holes for its legs" : "Click to pick it up, then click the board where it goes";
+    note.addEventListener("click", () => (two ? startPlacing(next.ref) : pickFromTray(next.ref)));
     return note;
   }
 
@@ -1262,7 +1394,7 @@ export function boardView(host, app) {
       if (locked && action === "seeThrough") return setSetting("seeThrough", !settings.seeThrough), true; // T still looks under the parts in a review (D-406)
       if (locked) return true; // the board isn't editable while a full layout runs or is reviewed
       if (action === "cancel") {
-        if (carry || carryItem || wiring || linkStart || movingEnd) drop();
+        if (carry || carryItem || wiring || linkStart || movingEnd || placing || legDrag) drop();
         else if (tool !== "parts") setTool("parts");
         else return false;
         return true;
@@ -1278,8 +1410,11 @@ export function boardView(host, app) {
       }
       return POSE_MOVES.includes(/** @type {PoseMove} */ (action)) && repose(/** @type {PoseMove} */ (action));
     },
-    /** The line under the canvas in the Board view. */
-    hint: HINT,
+    /** The line under the canvas in the Board view: two-click placement's words while placing (D-417). */
+    get hint() {
+      const fp = placing && progress?.footprints[placing.ref];
+      return placing && fp ? placingWords(fp, placing.ref, !placing.first) : HINT;
+    },
     show,
     /** The circuit changed or was opened: drawn again, re-checked. */
     changed() {

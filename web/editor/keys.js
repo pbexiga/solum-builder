@@ -130,12 +130,14 @@ export function hotkeyGroups() {
     ] },
     { title: "On the board", rows: [
       { keys: "Drag from the tray", does: "Place a part (or click it, then click the board)" },
+      { keys: "Click in the tray", does: "A resistor, diode or capacitor: click the holes for its legs, the marked end first" },
+      { keys: "Drag a leg", does: "Move that leg alone, the other kept" },
       { keys: "Space / F / S", does: "Turn, flip, stand up or lay flat the part carried or selected" },
-      { keys: "+ / −", does: "Longer or shorter legs" },
+      { keys: "+ / −", does: "Longer or shorter legs (from the second leg, the first kept)" },
       { keys: "Del or Backspace", does: "Take the selected part back to the tray" },
       { keys: "C / K", does: "Make cuts, lay links; again to move parts" },
       { keys: "T", does: "See-through: the parts faint, the holes under them showing" },
-      { keys: "Esc", does: "Drop what's carried; Cuts or Links off" },
+      { keys: "Esc", does: "Drop what's carried or stop placing; Cuts or Links off" },
     ] },
     { title: "Elsewhere", rows: [
       { keys: "Enter / Esc", does: "In a part's form: apply / cancel" },

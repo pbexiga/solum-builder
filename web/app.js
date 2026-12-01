@@ -843,7 +843,7 @@ function setStale(stale) {
   state.stale = stale;
   $("run").classList.toggle("stale", stale);
   $("stale").hidden = !stale;
-  $("power-draw").classList.toggle("stale", stale);
+  power.showDraw(); // the current and the chip's battery life greyed (D-423)
 }
 
 /** The Run button: simulate the circuit as it is now, at the probed point (or the output). */

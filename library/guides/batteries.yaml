@@ -16,6 +16,9 @@ source: >
   620 ohm 2 hrs/day, 21 °C: https://www.ee.columbia.edu/sites/default/files/content/docs/Duracell%209V%20battery.pdf
   (Energizer's sheet, despite the file's name); the same curve in the earlier sheet,
   https://www-users.cs.york.ac.uk/~mjf/zergling/Datasheet/E522.pdf
+# The test's load: what the states' hours were measured into, so the battery's capacity is
+# the current through it summed over the states (D-423).
+load_ohms: 620
 states:
   - state: fresh
     name: Fresh

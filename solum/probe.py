@@ -25,6 +25,7 @@ from solum.analysis.dc import (
 )
 from solum.analysis.measures import corner_3db, features, gain_at, peak, readings, to_db
 from solum.analysis.signal import NodeStats, last_cycles
+from solum.calculators import battery_life
 from solum.circuit.build import CircuitBuilder, guitar_into
 from solum.circuit.chips import supply_nets, unused
 from solum.circuit.connectivity import Nets, connect, loose_net, loose_parts
@@ -111,19 +112,26 @@ def _db(h: npt.NDArray[np.complex128]) -> list[float]:
     return [round(float(x), 2) for x in to_db(h)]
 
 
-def op_data(op: OpResult) -> dict[str, Any]:
+def op_data(op: OpResult, capacity: float = 0.0) -> dict[str, Any]:
     """The DC results; `supply` is what each rail delivers (amps, and as text: "23.4 mA");
-    `held`: each bias target, where it is, its trimmer's turn and whether it's met (D-127)."""
+    `held`: each bias target, where it is, its trimmer's turn and whether it's met (D-127);
+    `battery_life`: how long a battery of `capacity` amp-hours lasts at the draw, when one
+    rail draws it all (the Power chip shows it on a battery, D-423)."""
+    amps = [abs(a) for a in op.supply.values()]
+    life = battery_life(amps[0], capacity) if len(amps) == 1 and capacity > 0 else None
     return {
         "voltages": op.voltages, "currents": op.currents, "bias": op.bias,
         "held": [{**asdict(h), "met": h.met} for h in op.held],
         "supply": {rail: {"amps": amps, "text": format_quantity(abs(amps), "A")}
                    for rail, amps in op.supply.items()},
+        "battery_life": life,
     }  # fmt: skip
 
 
 # No power (D-359): the op-amp models make up a supply, so no DC reading is shown at all
-NO_DC: dict[str, Any] = {"voltages": {}, "currents": {}, "bias": {}, "held": [], "supply": {}}
+NO_DC: dict[str, Any] = {
+    "voltages": {}, "currents": {}, "bias": {}, "held": [], "supply": {}, "battery_life": None,
+}  # fmt: skip
 
 
 def freq_axis(freq: Array) -> dict[str, Any]:
@@ -200,20 +208,25 @@ def _time_ms(tran: TranResult, n: int) -> list[float]:
 
 
 def run_view(
-    sim: Simulator, circuit: Circuit, nodes: Sequence[str], level: str, curves: Sequence[str] = ()
+    sim: Simulator,
+    circuit: Circuit,
+    nodes: Sequence[str],
+    level: str,
+    curves: Sequence[str] = (),
+    capacity: float = 0.0,
 ) -> dict[str, Any]:
     """DC everywhere; AC and scope at `nodes` and the output, AC alone at `curves` too (the
     Frequency pane's pinned net, D-366: no scope or impedance for it). AC and scope are None when
     the circuit has no guitar input, or no power (`no_power` says why, D-358); with no
     power there's no DC either (`NO_DC`), and `no_power_refs` are the jacks to blame
-    (D-359)."""
+    (D-359). `capacity`: a 9 V battery's, for `op`'s battery life (D-423)."""
     nets = connect(circuit)
     probes = probe_nets(circuit, nets)
     wanted = [nets.resolve(n) for n in nodes] + ([probes.output] if probes.output else [])
     wanted = list(dict.fromkeys(wanted))
     off = no_power(circuit)
     result: dict[str, Any] = {
-        "op": op_data(sim.op(circuit)) if off is None else NO_DC,
+        "op": op_data(sim.op(circuit), capacity) if off is None else NO_DC,
         "nodes": wanted,
         "ac": None,
         "tran": None,

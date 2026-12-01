@@ -47,19 +47,48 @@ export function powerMenu(els, app) {
     );
     select.title = "The supply plugged into the pedal: ideal and perfectly clean. 18 V or −9 V made inside the pedal comes from a charge pump block (Blocks), on its own net.";
     const chip = powerChip();
+    const jackless = app.view()?.battery_wiring === "alone";
+    select.disabled = Boolean(chip?.battery);
+    if (chip?.battery) select.title = `The battery powers the pedal, so this supply isn't used. ${jackless ? "Draw a DC jack to use it." : "Plug the DC jack in (Knobs → Power) to use it."}`;
+    app.showSupplyTiles();
+    showDraw();
+  }
+
+  /** The chip: who powers the pedal and, on a battery, a second line with the current drawn
+   * at the last run and about how long a 9 V battery lasts at it (D-423). */
+  function showChip() {
+    const chip = powerChip();
     const el = els.chip;
     el.hidden = !chip;
-    el.textContent = chip?.text ?? "";
     el.classList.toggle("battery", Boolean(chip?.battery));
+    el.classList.toggle("stale", app.stale());
+    const life = lifeLine(chip);
+    el.replaceChildren(
+      h("span", { class: "power-chip-name" }, [chip?.text ?? ""]),
+      ...(life ? [h("span", { class: "power-chip-life" }, [`${life.current} · ${life.text}`])] : []),
+    );
     // with no DC jack drawn there's no plug to put in: draw one (9c)
     const jackless = app.view()?.battery_wiring === "alone";
     el.title = chip?.battery
       ? `The battery powers the pedal: set its voltage on the battery part${jackless ? ". To use a supply, draw a DC jack and wire the battery's + to its battery lug." : ", or plug the DC jack in (Knobs → Power)."}`
       : "The DC jack powers the pedal, at the voltage picked here.";
-    select.disabled = Boolean(chip?.battery);
-    if (chip?.battery) select.title = `The battery powers the pedal, so this supply isn't used. ${jackless ? "Draw a DC jack to use it." : "Plug the DC jack in (Knobs → Power) to use it."}`;
-    app.showSupplyTiles();
-    showDraw();
+    if (life) {
+      el.title += `\n\nAt the last run it draws ${life.current}: a 9 V alkaline battery would last ${life.text.replace("~", "about ")} to nearly flat (from Energizer's 522 sheet, about 600 mAh). A rough guide: a battery lasts longer than this at a very small draw and less at a heavy one.`;
+    }
+  }
+
+  /**
+   * The chip's second line, while a battery powers the pedal and the last run drew from it:
+   * the current and the battery life the server worked out, or null.
+   * @param {{text: string, battery?: boolean} | null} chip
+   * @returns {{current: string, text: string} | null}
+   */
+  function lifeLine(chip) {
+    const op = app.run()?.op;
+    const life = op?.battery_life;
+    const supply = Object.values(op?.supply ?? {});
+    if (!chip?.battery || !life || supply.length !== 1) return null;
+    return { current: supply[0].text, text: life.text };
   }
 
   /** The Power chip as the knobs are now (`chipNow`). */
@@ -67,12 +96,14 @@ export function powerMenu(els, app) {
     return chipNow(app.view()?.power, app.controls());
   }
 
-  /** The current each supply delivers at the last run, next to the Power menu ("23.4 mA"). */
+  /** The current each supply delivers at the last run, next to the Power menu ("23.4 mA"),
+   * or on the chip's second line on a battery (D-423). */
   function showDraw() {
+    showChip();
     const el = els.draw;
     const supply = app.run()?.op?.supply ?? {};
     const rails = Object.entries(supply);
-    el.hidden = !rails.length;
+    el.hidden = !rails.length || Boolean(lifeLine(powerChip()));
     el.textContent = rails.length === 1 ? rails[0][1].text : rails.map(([n, d]) => `${n.replace("-", "\u2212")} ${d.text}`).join(" · ");
     el.title = rails.length
       ? `Current drawn from the supply at the last run: ${rails.map(([n, d]) => `${n} ${d.text}`).join(", ")}. Pick an adapter (or supply output) rated above it; a charge pump draws about twice what it delivers. An estimate: op-amp models differ in how well they model their own current.`

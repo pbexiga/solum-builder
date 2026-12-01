@@ -9,13 +9,17 @@ the numbers shown. Pure; values parsed and written by `units`.
 - Ohm's law, the power and a ¼ W resistor (`ohms_view`, D-421).
 - The LED resistor chart Help shows (`led_chart`, D-421).
 - The pot taper charts and swap form Help shows (`pot_taper_chart`, `pot_swap_view`, D-422).
+- How long a 9 V battery lasts at the run's draw, for the Power chip (`battery_capacity`,
+  `battery_life`, D-423).
 """
 
 import math
 from dataclasses import dataclass
+from itertools import pairwise
 from typing import Any, Literal
 
 from solum.circuit.pot import pot_resistances
+from solum.guides import BatteryGuide
 from solum.models import Model, ModelLibrary
 from solum.units import (
     format_quantity,
@@ -669,3 +673,36 @@ def pot_taper_chart() -> dict[str, Any]:
             resistor(f"{half} audio", TAPER_POT / 2, "A"),
         ],
     }
+
+
+LIFE_MAX_HOURS = 1000.0  # past this a battery's shelf life, not the pedal, ends it (D-423)
+
+
+def battery_capacity(guide: BatteryGuide) -> float:
+    """The battery's capacity in amp-hours, to its last state (nearly flat, D-423): the
+    current through the datasheet test's load at each state's voltage, summed over the
+    hours between states (trapezoids)."""
+    return sum(
+        (b.hours - a.hours) * (a.volts + b.volts) / 2 / guide.load_ohms
+        for a, b in pairwise(guide.states)
+    )
+
+
+def battery_life(amps: float, capacity: float) -> dict[str, Any] | None:
+    """How long a battery of `capacity` amp-hours lasts at `amps` (D-423): capacity over
+    current, as rough as that is ("~170 h"); None for no draw."""
+    if amps <= 0:
+        return None
+    hours = capacity / amps
+    return {"hours": hours, "text": _hours_text(hours)}
+
+
+def _hours_text(hours: float) -> str:
+    """Rounded so it doesn't look exact: to the hour under 10 h, to 5 h under 100 h, then to
+    10 h, and "1000+ h" past `LIFE_MAX_HOURS`."""
+    if hours >= LIFE_MAX_HOURS:
+        return f"{LIFE_MAX_HOURS:.0f}+ h"
+    if hours < 1:
+        return "under 1 h"
+    step = 1 if hours < 10 else 5 if hours < 100 else 10
+    return f"~{max(step, round(hours / step) * step):.0f} h"

@@ -1,4 +1,5 @@
-"""`solum.calculators`: Tools → Calculators… (D-319, D-320, D-421)."""
+"""`solum.calculators`: Tools → Calculators… (D-319, D-320, D-421), and the Power chip's
+battery life (D-423)."""
 
 import math
 from pathlib import Path
@@ -7,6 +8,8 @@ import pytest
 
 from solum.calculators import (
     FilterError,
+    battery_capacity,
+    battery_life,
     combine_view,
     corner_hz,
     db_view,
@@ -24,7 +27,10 @@ from solum.calculators import (
     quarter_watt,
     rheostat_ohms,
 )
+from solum.guides import battery_guide
 from solum.models import load_models
+from solum.probe import op_data
+from solum.simulate import OpResult
 
 
 def test_the_corner_is_one_over_two_pi_r_c() -> None:
@@ -401,3 +407,46 @@ def test_the_pot_swap_form() -> None:
         pot_swap_view("100k", "250k")
     with pytest.raises(FilterError):
         pot_swap_view("", "250k")
+
+
+def test_the_battery_holds_about_600_mah_to_nearly_flat(repo: Path) -> None:
+    """D-423: Energizer 522 into 620 Ω, the current at each state's voltage summed over the
+    hours between: 28 h at (9 + 7.4) / 2 V, 12 h at (7.4 + 6.6) / 2, 10 h at (6.6 + 5.5) / 2,
+    all over 620 Ω = 0.3703 + 0.1355 + 0.0976 = 0.6034 Ah."""
+    assert battery_capacity(battery_guide(repo / "library")) == pytest.approx(0.6034, abs=1e-4)
+
+
+@pytest.mark.parametrize(
+    ("amps", "hours", "text"),
+    [
+        (12e-3, 50.0, "~50 h"),  # the datasheet's own test: 50 h to nearly flat
+        (4.2e-3, 142.857, "~140 h"),  # to 10 h past 100 h
+        (26e-3, 23.077, "~25 h"),  # to 5 h under 100 h
+        (85.7e-3, 7.001, "~7 h"),  # to the hour under 10 h
+        (0.7e-3, 857.143, "~860 h"),
+        (0.5e-3, 1200.0, "1000+ h"),  # a battery's shelf life ends it first
+        (1.0, 0.6, "under 1 h"),
+    ],
+)
+def test_battery_life_is_capacity_over_current_rounded(
+    amps: float, hours: float, text: str
+) -> None:
+    life = battery_life(amps, 0.6)
+    assert life is not None
+    assert life["hours"] == pytest.approx(hours, rel=1e-3)
+    assert life["text"] == text
+
+
+def test_no_draw_no_battery_life() -> None:
+    assert battery_life(0.0, 0.6) is None
+
+
+def test_the_run_sends_battery_life_only_when_one_rail_draws_it_all() -> None:
+    """D-423: a battery powers one rail, so two rails (±9 V) get none; nor does no capacity
+    (a broken battery guide)."""
+    one = op_data(OpResult({}, {}, supply={"V+": 6e-3}), 0.6)
+    assert one["battery_life"]["text"] == "~100 h"
+    assert op_data(OpResult({}, {}, supply={"V+": 6e-3, "V-": -6e-3}), 0.6)["battery_life"] is None
+    assert op_data(OpResult({}, {}, supply={"V+": 6e-3}))["battery_life"] is None
+    negative = op_data(OpResult({}, {}, supply={"V-": -6e-3}), 0.6)  # a Fuzz Face's −9 V
+    assert negative["battery_life"]["text"] == "~100 h"

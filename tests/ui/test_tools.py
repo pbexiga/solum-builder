@@ -718,3 +718,21 @@ def test_a_calculator_taller_than_the_largest_scrolls(page: Page, base_url: str)
     m = page.evaluate(MEASURE_CALCULATORS)
     assert m["height"] == pytest.approx(770, abs=1)
     assert m["taller"] > 0 and m["wider"] == 0
+
+
+def test_pot_taper_sheet(page: Page, base_url: str, browser_errors: list[str]) -> None:
+    """Help → Pot tapers (D-422): the swap form answers as typed, the swaps table starts
+    folded, and both charts draw."""
+    open_circuit(page, base_url)
+    menu(page, "help-menu", "menu-pot-tapers")
+    sheet = page.locator("#pot-tapers")
+    expect(sheet.locator("#swap-resistor")).to_have_text("A 470k resistor, giving 242k")
+    page.fill("#swap-wanted", "50k")
+    expect(sheet.locator("#swap-answer")).to_contain_text("R = 1 / (1/50k − 1/500k) = 55k6")
+    page.fill("#swap-wanted", "1M")
+    expect(sheet.locator(".error")).to_contain_text("must be smaller than the pot's")
+    browser_errors.clear()  # the refused value's 422, expected
+    expect(sheet.locator("#pot-swaps")).not_to_be_visible()
+    sheet.locator(".pot-swaps > summary").click()
+    expect(sheet.locator("#pot-swaps tbody tr")).to_have_count(9)
+    expect(sheet.locator(".taper-plot canvas")).to_have_count(2)

@@ -758,6 +758,21 @@ def test_ohms_law_and_the_led_chart(monkeypatch: pytest.MonkeyPatch) -> None:
     assert chart["leds"][0]["name"] == "Red" and chart["rows"][4]["resistor"] == "4k7"
 
 
+def test_the_pot_taper_chart(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Help → Pot tapers (D-422)."""
+    c = client(monkeypatch, lambda _s: FakeEngine())
+    chart = c.get("/api/guides/pot-tapers").json()
+    assert chart["rotation"][25] == 50 and chart["volume"][0]["values"][25] == pytest.approx(
+        -6.02, abs=0.01
+    )
+    assert (
+        c.get("/api/tools/pot-swap", params={"pot": "500k", "wanted": "250k"}).json()["resistor"]
+        == "470k"
+    )
+    bad = c.get("/api/tools/pot-swap", params={"pot": "100k", "wanted": "1M"})
+    assert bad.status_code == 422 and "smaller than the pot" in bad.json()["message"]
+
+
 def test_curve_features_for_a_live_curve(monkeypatch: pytest.MonkeyPatch) -> None:
     """Phase 8b: the browser's curve (dB), measured on the server (one owner)."""
     c = client(monkeypatch, lambda _s: FakeEngine())

@@ -1486,3 +1486,20 @@ button.flip.cancel > [data-label="go"], button.flip:not(.cancel) > [data-label="
 .pin-chip #frequency-pin-net { color: var(--text); font-family: var(--font-mono); }
 .pin-chip .link { padding: 0 2px; }
 .large-view:not([open]) > summary > .pin-tools { display: none; }
+
+/* Help → Pot tapers (D-422): the pot's wiring drawings and the charts */
+.pot-wirings { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 6px 0 4px; }
+.pot-wiring { margin: 0; }
+.pot-wiring figcaption { font-size: 12px; color: var(--text-2); }
+.pot-drawing { width: 220px; height: auto; display: block; }
+.pot-drawing .track, .pot-drawing .added-part { fill: none; stroke: var(--sch-line); stroke-width: 1.5; }
+.pot-drawing .wire { fill: none; stroke: var(--sch-line); stroke-width: 1.5; }
+.pot-drawing .wire.added, .pot-drawing .added-part { stroke: var(--accent-hi); }
+.pot-drawing .arrow, .pot-drawing .dot { fill: var(--sch-line); }
+.pot-drawing text { fill: var(--text-2); font-size: 11px; font-family: var(--font-mono); }
+.pot-drawing text.lug { fill: var(--text); }
+.taper-plot { margin: 8px 0 2px; }
+.pot-swap-form { max-width: 680px; margin-bottom: 6px; }
+.pot-swap-form .form-row { grid-template-columns: 120px 140px 1fr; }
+.pot-swaps > summary { cursor: pointer; color: var(--text-2); margin: 6px 0 8px; }
+.pot-swaps > summary:hover { color: var(--text); }

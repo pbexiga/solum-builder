@@ -80,15 +80,16 @@ def test_tube_refs(kind: str, ref: str, half: str | None, ok: bool) -> None:
 
 
 def test_a_triodes_pins_carry_their_socket_numbers(models: ModelLibrary) -> None:
-    """GE ET-T509B's terminal connections: section on pins 1-3 is unit A (D-427)."""
+    """GE ET-T509B's terminal connections: section 1 (pins 6-8) is unit A, as KiCad's
+    ECC83 draws it (D-427)."""
     c = load_circuit(STAGE)
     numbers = {
         ref: {pin: pin_number(c.part(ref), pin, models) for pin in pins}
         for ref, pins in {"V1A": "PGK", "V1B": "PGK", "V1C": ("F1", "F2", "CT")}.items()
     }
     assert numbers == {
-        "V1A": {"P": 1, "G": 2, "K": 3},
-        "V1B": {"P": 6, "G": 7, "K": 8},
+        "V1A": {"P": 6, "G": 7, "K": 8},
+        "V1B": {"P": 1, "G": 2, "K": 3},
         "V1C": {"F1": 4, "F2": 5, "CT": 9},
     }
 

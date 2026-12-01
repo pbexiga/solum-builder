@@ -2433,7 +2433,7 @@ def test_inspector_fields_for_a_tube(js: Page) -> None:
         """
         const f = await m('editor/fields.js');
         const chips = { '12AX7': { type: 'triode', halves: 2, simulated: ['P', 'G', 'K'],
-          package: { name: '9-pin noval', source: 'the sheet', pins: { 'a.P': 1, 'a.G': 2, 'a.K': 3, F1: 4, F2: 5, 'b.P': 6, 'b.G': 7, 'b.K': 8, CT: 9 } },
+          package: { name: '9-pin noval', source: 'the sheet', pins: { 'b.P': 1, 'b.G': 2, 'b.K': 3, F1: 4, F2: 5, 'a.P': 6, 'a.G': 7, 'a.K': 8, CT: 9 } },
           heater: { volts: 6.3, amps: 0.3 } } };
         const pins = (ref, nets) => ({ ref, pins: Object.entries(nets).map(([name, net]) => ({ name, net })) });
         const view = { labels: [{ net: 'V+' }, { net: 'GND' }],
@@ -2453,7 +2453,7 @@ def test_inspector_fields_for_a_tube(js: Page) -> None:
     assert r["b"] == [
         ["model", "Model", "12AX7"],
         ["chip", "Tube", "V1, a dual triode: V1A and V1B, heater V1C"],
-        ["pin_P", "Pin 6 · plate", "p"], ["pin_G", "Pin 7 · grid", "g"], ["pin_K", "Pin 8 · cathode", "k"],
+        ["pin_P", "Pin 1 · plate", "p"], ["pin_G", "Pin 2 · grid", "g"], ["pin_K", "Pin 3 · cathode", "k"],
     ]  # fmt: skip
     assert r["c"][0] == ["wiring", "Heater",
         "12.6 V across pins 4 and 5, or 6.3 V with 4 and 5 joined against 9",

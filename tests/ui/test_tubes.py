@@ -41,3 +41,20 @@ def test_a_12ax7_stage_runs_and_its_probe_numbers_the_pins(page: Page, base_url:
     expect(table.locator("tbody th")).to_have_text(["6 (P)", "7 (G)", "8 (K)"])
     plate = table.locator("tbody tr").first.locator("td").nth(1).inner_text()
     assert 9.0 < float(plate.split()[0]) < 12.0  # starved: a few µA through 100k from 12 V
+
+
+def test_a_triodes_part_view_draws_its_plate_curves_and_load_lines(
+    page: Page, base_url: str
+) -> None:
+    """V3 (D-428): the triode's readings (Va, Vgk, Ia, gm, ra, μ, its load lines and its
+    room up to cut-off and down to grid current) over its plate curves; the heater's
+    current in its own view."""
+    open_fixture(page, base_url, "tube-stage")
+    click_part(page, "V1A")
+    expect(page.locator("#device-plot .uplot")).to_have_count(1)
+    expect(page.locator('[data-field="loads"]')).to_contain_text("DC 101")
+    expect(page.locator("#probe-body")).to_contain_text("Room up (to cut-off)")
+    expect(page.locator("#probe-body")).to_contain_text("Room down (to grid current)")
+    expect(page.locator('[data-field="ia"]')).to_contain_text("µA")
+    click_part(page, "V1C")
+    expect(page.locator('[data-field="current"]')).to_contain_text("143 mA")

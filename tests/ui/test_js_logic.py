@@ -1950,3 +1950,28 @@ def test_lay_it_out_for_me_s_run_words(js: Page) -> None:
                              "About 20 seconds left.", "About 20 seconds left.",
                              "Almost done.", "Taking a little longer than expected…"]  # fmt: skip
     assert got["same"] == [1, -1]
+
+
+def test_plate_curves(js: Page) -> None:
+    """A triode's plate curves (D-428): mA, each grid curve with its voltage, the load
+    lines as the server gives them, the current axis 15 % over the AC line's reach."""
+    result = run(
+        js,
+        """
+        const s = await m('series.js');
+        const plate = { top: 15, va: [0, 10], grids: [0, -0.5], curves: [[0, 2e-4], [0, 1e-4]],
+          bias: { vgk: -0.4, va: [0, 10], ia: [0, 1.2e-4] }, point: [9, 2.7e-5],
+          dc_line: { ohms: 101.5e3, va: [0, 12], ia: [1.2e-4, 0] },
+          ac_line: { ohms: 84.8e3, va: [0, 11.3], ia: [1.33e-4, 0] }, grid_current: 1.2e-4 };
+        return { p: s.plateCurves({ type: 'triode', detail: { plate } }),
+                 none: s.plateCurves({ type: 'jfet', detail: {} }) };
+        """,
+    )
+    p = result["p"]
+    assert [c["grid"] for c in p["curves"]] == [0, -0.5]
+    assert p["curves"][0]["ia"] == pytest.approx([0, 0.2])
+    assert p["point"] == pytest.approx([9, 0.027])
+    assert p["acLine"]["ia"] == pytest.approx([0.133, 0]) and p["acLine"]["ohms"] == 84.8e3
+    assert p["yMax"] == pytest.approx(1.15 * 0.133)
+    assert p["bias"]["grid"] == -0.4
+    assert result["none"] is None

@@ -91,15 +91,19 @@ function impedanceCell(field, z) {
   return td;
 }
 
-/** @param {{up: number | null, down: number | null}} room @param {{up: number, down: number} | null} swing */
-function headroomRows(room, swing) {
+/**
+ * @param {{up: number | null, down: number | null}} room @param {{up: number, down: number} | null} swing
+ * @param {string[]} [limits] what stops it up and down, when the part says (a triode's, D-428)
+ */
+function headroomRows(room, swing, limits) {
   /** @type {Array<[string, ...(Node|string)[]]>} */
   const rows = [];
-  for (const dir of /** @type {const} */ (["up", "down"])) {
+  for (const [i, dir] of /** @type {const} */ (["up", "down"]).entries()) {
     const r = room[dir];
     const s = swing?.[dir];
     const ok = r == null || s == null || s < r;
-    rows.push([dir === "up" ? "Room up" : "Room down", cell(`room-${dir}`, volts(r)), h("td", { class: ok ? "flag-ok" : "flag-warn", "data-field": `swing-${dir}` }, [s == null ? "—" : `swings ${volts(s)}`])]);
+    const label = `${dir === "up" ? "Room up" : "Room down"}${limits ? ` (to ${limits[i]})` : ""}`;
+    rows.push([label, cell(`room-${dir}`, volts(r)), h("td", { class: ok ? "flag-ok" : "flag-warn", "data-field": `swing-${dir}` }, [s == null ? "—" : `swings ${volts(s)}`])]);
   }
   return rows;
 }
@@ -206,6 +210,35 @@ function partDetail(part) {
         ],
         curve: true,
         hint: "Drain current against Vgs at this Vds, on a log scale (below the threshold it falls off steeply, not to zero); the dot is the operating point.",
+      };
+    case "triode":
+      return {
+        rows: [
+          ["Va (P to K)", cell("vak", volts(d.vak))],
+          ["Vgk (G to K)", cell("vgk", volts(d.vgk, 3))],
+          ["Ia (plate current)", cell("ia", d.display.ia ?? "—")],
+          ["Ig (grid current)", cell("ig", d.display.ig ?? "—")],
+          ["gm", cell("gm", d.display.gm ?? "— (cut off)")],
+          ["ra", cell("ra", d.display.ra ?? "— (cut off)")],
+          ["μ (gm × ra)", cell("mu", d.mu == null ? "—" : d.mu.toFixed(1))],
+          ["Load lines", cell("loads", `DC ${d.display.dc_line}, AC ${d.display.ac_line} at 1 kHz`)],
+          ["Judged at", cell("terminal", d.stage.follower ? "cathode (cathode follower)" : "plate")],
+          ...headroomRows(d.stage.headroom, d.stage.swing, d.stage.limits),
+        ],
+        curve: true,
+        hint: "Plate curves of the model, one per grid voltage (labelled, in volts from the cathode), the one at this bias in colour. The DC load line (solid) runs through the bias point (the dot) with what the plate and cathode see at DC; the AC load line (dashed) with what they see at 1 kHz, along which the signal swings: up to cut-off, down to grid current.",
+      };
+    case "heater":
+      return {
+        rows: [
+          ["Current", cell("current", d.display.current)],
+          ["Power", cell("power", d.display.power)],
+          ["F1 to CT", cell("half-a", volts(d.halves[0]))],
+          ["CT to F2", cell("half-b", volts(d.halves[1]))],
+          ["Rated", cell("rated", d.display.rated)],
+        ],
+        curve: false,
+        hint: "The heater draws this from the supply it's wired to; the Power chip's reading and battery life include it.",
       };
     case "opamp":
       if (d.unused) {

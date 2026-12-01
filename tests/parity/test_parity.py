@@ -180,3 +180,32 @@ def test_a_mosfet_common_source_stage(js: Page, sim: Simulator) -> None:
     )
     assert worst_db(js, sim, stage) < TOLERANCE_DB
     assert sim.ac(stage).saturated == []  # amplifying, not fully on
+
+
+@pytest.mark.parametrize(("b_plus", "bypass"), [(12.0, None), (250.0, "22u")])
+def test_a_triode_common_cathode_stage(
+    js: Page, sim: Simulator, b_plus: float, bypass: str | None
+) -> None:
+    """V3 (D-428): a 12AX7 stage starved on 12 V (cathode unbypassed) and on 250 V (its
+    1k5 bypassed by 22 µF), as ngspice linearises the triode's card: its gm, ra and its
+    three capacitances (Miller's included)."""
+    b = (
+        CircuitBuilder("triode cc")
+        .rail("V+", b_plus)
+        .part("IN", "guitar", "in")
+        .part("C1", "capacitor", "in", "g", value="22n")
+        .part("R1", "resistor", "g", "0", value="1M")
+        .part("R2", "resistor", "V+", "p", value="100k")
+        .part("R3", "resistor", "k", "0", value="1k5")
+        .part("C2", "capacitor", "p", "out", value="22n")
+        .part("R4", "resistor", "out", "0", value="1M")
+        .part("V1A", "triode", "p", "g", "k", model="12AX7", half="a")
+        .part("V1B", "triode", "V+", "0", "0", model="12AX7", half="b")
+        .part("V1C", "heater", pins={"F1": "V+", "F2": "0"}, model="12AX7")
+        .part("OUT", "amp", "out")
+    )
+    if bypass:
+        b.part("C3", "capacitor", "k", "0", value=bypass)
+    stage = b.probe("in", "out").build()
+    assert worst_db(js, sim, stage) < TOLERANCE_DB
+    assert sim.ac(stage).saturated == []

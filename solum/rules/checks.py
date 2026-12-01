@@ -64,6 +64,7 @@ from solum.circuit.schema import (
     Resistor,
     Switch,
     Trimmer,
+    Triode,
     VSource,
 )
 from solum.circuit.supply import battery_of, live_rails, on_battery, powered_off
@@ -810,6 +811,18 @@ def jfet_ohmic(ctx: Context) -> Iterator[Hit]:
     for hit in _saturated(ctx, Jfet, "ohmic"):
         part = ctx.circuit.part(str(hit.ref))
         yield Hit(hit.ref, values={"vds": _v(abs(ctx.v(part, "D") - ctx.v(part, "S")))})
+
+
+@check("operating_point")
+def triode_cut_off(ctx: Context) -> Iterator[Hit]:
+    yield from _saturated(ctx, Triode, "cut off")  # D-428
+
+
+@check("operating_point")
+def triode_grid_current(ctx: Context) -> Iterator[Hit]:
+    for hit in _saturated(ctx, Triode, "grid current"):  # D-428
+        part = ctx.circuit.part(str(hit.ref))
+        yield Hit(hit.ref, values={"vgk": _v(ctx.v(part, "G") - ctx.v(part, "K"))})
 
 
 def _jfet_sign(ctx: Context, p: Jfet) -> float | None:

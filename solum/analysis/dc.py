@@ -10,7 +10,7 @@ from dataclasses import dataclass
 
 from solum.circuit.chips import left_out, spare_ota, supply_nets
 from solum.circuit.connectivity import Nets
-from solum.circuit.schema import Bjt, Circuit, Jfet, Mosfet, Opamp, Ota
+from solum.circuit.schema import Bjt, Circuit, Jfet, Mosfet, Opamp, Ota, Triode
 from solum.models import Model, ModelLibrary
 
 # Volts: below this, with the collector past the base (Vce < Vbe), a transistor is
@@ -23,6 +23,9 @@ BJT_VCE_FLOOR = 0.1  # volts: below this, bottomed out whatever the base does (D
 # 2N7000's 1 mA at 2.1 V against VTO 2.4 V, D-175), where the square law's VGS - VTO says 0.
 MOSFET_VDS_SAT = 0.2
 CUTOFF_CURRENT = 1e-7  # amps: below this a transistor is effectively off
+# Volts: a triode's grid above its cathode by more than this at rest draws grid current:
+# tens of µA at 0 V on our models, as much as a starved stage's plate current (D-428)
+GRID_CONDUCTS = 0.0
 # Volts: an output this close to a supply rail is stuck there. Classic op-amps (TL072,
 # 4558) can't swing closer than ~1.5 V, so a railed output sits just inside this.
 OPAMP_RAIL_MARGIN = 2.0
@@ -60,7 +63,7 @@ def opamp_output_limits(model: Model, high: float, low: float) -> tuple[float, f
 @dataclass(frozen=True)
 class Saturation:
     ref: str
-    state: str  # "saturated", "cut off", "ohmic", "railed" (D-427)
+    state: str  # "saturated", "cut off", "ohmic", "railed" (D-427), "grid current" (D-428)
     message: str
 
 
@@ -156,6 +159,25 @@ def saturation(
                     "ohmic",
                     f"{part.ref} is fully on (ohmic, Vds = {vds:.2f} V): it acts as a "
                     "resistor, not an amplifier.",
+                )
+        elif isinstance(part, Triode):
+            plate = currents.get(f"{part.ref}.ia")
+            if plate is None:
+                continue
+            vgk = v(part.ref, "G") - v(part.ref, "K")
+            if abs(plate) < CUTOFF_CURRENT:
+                flag(
+                    part.ref,
+                    "cut off",
+                    f"{part.ref} is cut off: its grid is too far below its cathode "
+                    f"(Vgk = {vgk:.2f} V), so no plate current flows and it doesn't amplify.",
+                )
+            elif vgk > GRID_CONDUCTS:
+                flag(
+                    part.ref,
+                    "grid current",
+                    f"{part.ref}'s grid sits above its cathode at rest (Vgk = {vgk:+.2f} V): "
+                    "grid current flows, so it clips the signal at once.",
                 )
         elif isinstance(part, Opamp | Ota) and not spare_ota(circuit, nets, part):
             out = v(part.ref, "out")

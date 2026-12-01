@@ -84,7 +84,8 @@ class Ac:
     sense: bool = False
     inject: str | None = None
     # `open`: the guitar or the amp left out, 1 GΩ to ground in its place so its net keeps
-    # a path at DC: an impedance looking into the circuit from there (D-127).
+    # a path at DC: an impedance looking into the circuit from there (D-127); or a triode,
+    # each of its pins so: what its plate and cathode drive, its load lines (D-428).
     open: str | None = None
 
 
@@ -157,6 +158,9 @@ class Netlist:
     devices: dict[str, str] = field(default_factory=dict)  # ref → SPICE device for currents
     elements: tuple[Element, ...] = ()
     sensed: dict[str, tuple["Sensed", ...]] = field(default_factory=dict)  # `Ac.sense`
+    # a triode's plate and grid currents at the operating point (`Op` only): "V1A.ia" and
+    # "V1A.ig" → the 0 V source in series with the pin, its branch current into the pin
+    meters: dict[str, str] = field(default_factory=dict)
 
     def node(self, net: str) -> str:
         try:
@@ -209,6 +213,8 @@ class _Emitter:
     sense: bool = False
     ripple: bool = True  # charge pumps switch (False: their average, `Tran.pump_ripple`)
     sensed: dict[str, tuple[Sensed, ...]] = field(default_factory=dict)
+    meter: bool = False  # an `Op`: a triode's plate and grid through 0 V sources (`meters`)
+    meters: dict[str, str] = field(default_factory=dict)
 
     def pin(self, part: Part, pin: str) -> str:
         return self.nodes[self.nets.net_of(part.ref, pin)]
@@ -416,7 +422,18 @@ def _chip_unit(e: _Emitter, p: ChipUnit) -> None:
 def _triode(e: _Emitter, p: Triode) -> None:
     """One triode of a tube (D-427): its model's subcircuit on plate, grid and cathode."""
     model = e.model(p, "triode")
-    e.device(p, "X", model, {k: e.pin(p, k) for k in ("P", "G", "K")})
+    pins = {k: e.pin(p, k) for k in ("P", "G", "K")}
+    if e.meter:  # its plate and grid currents, which ngspice can't read inside the card
+        used = set(e.nodes.values())
+        for pin, key in (("P", "ia"), ("G", "ig")):
+            inner, i = f"m_{p.ref.lower()}_{pin.lower()}", 2
+            while inner in used:
+                inner, i = f"m_{p.ref.lower()}_{pin.lower()}_{i}", i + 1
+            source = element_name("V", f"M{p.ref}", pin)
+            e.add(source, pins[pin], inner, "DC", "0")
+            e.meters[f"{p.ref}.{key}"] = source
+            pins[pin] = inner
+    e.device(p, "X", model, pins)
 
 
 def heater_ohms(model: Model) -> float:
@@ -679,10 +696,18 @@ OPEN_OHMS = 1e9  # what a part left out leaves at its pin: nothing, but a path a
 
 
 def _leave_out(e: _Emitter, p: Part) -> None:
-    """The guitar or the amp, left out (`Ac.open`)."""
+    """The guitar, the amp or a triode left out (`Ac.open`): a triode's load lines are
+    what its plate and cathode see without it (D-428)."""
+    if isinstance(p, Triode):
+        for end in ("P", "G", "K"):
+            e.add(element_name("R", f"{p.ref}_open", end), e.pin(p, end), "0",
+                  spice_number(OPEN_OHMS))  # fmt: skip
+        return
     pin = {Guitar: "out", AmpInput: "in"}.get(type(p))
     if pin is None:
-        raise NetlistError(f"Only the guitar or the amp can be left out, not {p.ref}.", p.ref)
+        raise NetlistError(
+            f"Only the guitar, the amp or a triode can be left out, not {p.ref}.", p.ref
+        )
     e.add(element_name("R", f"{p.ref}_open"), e.pin(p, pin), "0", spice_number(OPEN_OHMS))
 
 
@@ -831,9 +856,12 @@ def generate_netlist(
     e = _emitter(circuit, models, nets)
     nets, nodes = e.nets, e.nodes
     e.sense = isinstance(analysis, Ac) and analysis.sense
+    e.meter = isinstance(analysis, Op)
     e.ripple = not isinstance(analysis, Tran) or analysis.pump_ripple
     guitar = input_part(circuit)
-    if guitar is None and isinstance(analysis, Ac | Tran):
+    # a current driven into a net needs no guitar: a triode's load lines (D-428)
+    driven = isinstance(analysis, Ac) and analysis.inject
+    if guitar is None and isinstance(analysis, Ac | Tran) and not driven:
         raise NetlistError("Add a guitar input to the circuit to see its response.")
     if isinstance(analysis, Dc):
         swept = next((p for p in circuit.parts if p.ref == analysis.source), None)
@@ -884,6 +912,7 @@ def generate_netlist(
         devices=e.devices,
         elements=tuple(e.elements),
         sensed=e.sensed,
+        meters=e.meters,
     )
 
 

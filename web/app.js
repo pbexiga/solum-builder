@@ -39,13 +39,13 @@ import { sidePanes } from "./side-panes.js";
 import { refusalBar } from "./refusal.js";
 import { liveCurves, liveValues, nearestStep, readingRows } from "./live.js";
 import { h, knobControl, refreshPins, paneInfo, restoreLargeViews, shrinkLargeViews, renderDc, renderKnobs, renderNodeView, renderPartView, renderProbeFailed, renderProblems, renderReadings, renderSweepSummary, showKnob } from "./panels.js";
-import { barPlot, curvePlot, forgetColours, linePlot, liveLinePlot } from "./plots.js";
+import { barPlot, curvePlot, forgetColours, linePlot, liveLinePlot, platePlot } from "./plots.js";
 import { desktopMenus, desktopUnsaved } from "./desktop.js";
 import { settingsSheet } from "./settings.js";
 import { Schematic, supplyKind } from "./schematic/render.js";
 import { setSwitchKinds } from "./schematic/symbols.js";
 import {
-  capacitorSeries, deviceCurve, frequencySeries, harmonicBars, scopeSeries, snapshotOf, sweepSummary, valueSweepSeries,
+  capacitorSeries, deviceCurve, frequencySeries, harmonicBars, plateCurves, scopeSeries, snapshotOf, sweepSummary, valueSweepSeries,
 } from "./series.js";
 import { dismissProblem, labelsAt, problemTarget, restoreProblem } from "./problems.js";
 import { debounce, focusNet, keptControls, latestOnly, oneAtATime, openingOf, withControls } from "./state.js";
@@ -1686,7 +1686,9 @@ function render(net) {
     const tried = sweep?.ref === part.ref && sweep.parts?.length ? sweep : null; // its readings at each value tried (D-318)
     const curveEl = renderPartView($("probe-body"), part, (n) => select({ kind: "net", id: n }), tried);
     const curve = deviceCurve(part);
-    if (curveEl && curve) curvePlot(curveEl, curve);
+    const plate = plateCurves(part); // a triode's plate curves and load lines (D-428)
+    if (curveEl && plate) platePlot(curveEl, plate);
+    else if (curveEl && curve) curvePlot(curveEl, curve);
   } else {
     renderNodeView($("probe-body"), view, run, net);
   }

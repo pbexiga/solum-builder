@@ -139,3 +139,45 @@ def test_a_part_off_by_design_isnt_cut_off(circuit: Callable[..., CircuitBuilder
     m = circuit("mosfet").rail("V+", 9.0)
     m.part("Q1", "mosfet", pins={"D": "d", "G": "g", "S": "0"}, model="2N7000", off_by_design=True)
     assert states(m, {"g": 0.0, "d": 9.0, "V+": 9.0}, {"Q1.id": 1e-12}) == []
+
+
+def triode(circuit: Callable[..., CircuitBuilder]) -> CircuitBuilder:
+    """V1A on p, g, k (100k plate load, 1M grid leak, 1k5 cathode resistor); V1B's plate
+    on V+ and its grid and cathode grounded (parked)."""
+    return (
+        circuit("triode")
+        .rail("V+", 12.0)
+        .part("R1", "resistor", "V+", "p", value="100k")
+        .part("R2", "resistor", "g", "0", value="1M")
+        .part("R3", "resistor", "k", "0", value="1k5")
+        .part("V1A", "triode", "p", "g", "k", model="12AX7", half="a")
+        .part("V1B", "triode", "V+", "0", "0", model="12AX7", half="b")
+        .part("V1C", "heater", pins={"F1": "V+", "F2": "0"}, model="12AX7")
+    )
+
+
+def test_a_triode_cut_off_or_with_its_grid_above_its_cathode(
+    circuit: Callable[..., CircuitBuilder],
+) -> None:
+    """D-428: cut off under 100 nA of plate current; grid current when the grid is above
+    its cathode at rest. A starved stage's grid 0.5 V below its cathode, 27 µA: fine."""
+    v = {"p": 9.3, "g": 0.0, "k": 0.5, "V+": 12.0}
+    ok = {"V1A.ia": 27e-6, "V1B.ia": 50e-6}
+    assert states(triode(circuit), v, ok) == []
+    assert states(triode(circuit), {**v, "g": -9.0}, {**ok, "V1A.ia": 1e-9}) == [
+        Saturation(
+            "V1A",
+            "cut off",
+            "V1A is cut off: its grid is too far below its cathode (Vgk = -9.50 V), so no plate "
+            "current flows and it doesn't amplify.",
+        )
+    ]
+    assert states(triode(circuit), {**v, "g": 0.7}, ok) == [
+        Saturation(
+            "V1A",
+            "grid current",
+            "V1A's grid sits above its cathode at rest (Vgk = +0.20 V): grid current flows, so "
+            "it clips the signal at once.",
+        )
+    ]
+    assert states(triode(circuit), v, {}) == []  # no currents read: nothing to judge by

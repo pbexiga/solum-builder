@@ -57,7 +57,7 @@ def opamp_output_limits(model: Model, high: float, low: float) -> tuple[float, f
 @dataclass(frozen=True)
 class Saturation:
     ref: str
-    state: str  # "saturated", "cut off", "triode", "railed"
+    state: str  # "saturated", "cut off", "ohmic" (a FET past its knee), "railed"
     message: str
 
 
@@ -129,7 +129,7 @@ def saturation(
             elif vds < vgs - sign * vto:
                 flag(
                     part.ref,
-                    "triode",
+                    "ohmic",
                     f"{part.ref} is in its ohmic region (Vds = {vds:.2f} V): it acts as a "
                     "resistor, not an amplifier.",
                 )
@@ -150,7 +150,7 @@ def saturation(
             elif vds < mosfet_vds_sat(vgs, vto):
                 flag(
                     part.ref,
-                    "triode",
+                    "ohmic",
                     f"{part.ref} is fully on (ohmic, Vds = {vds:.2f} V): it acts as a "
                     "resistor, not an amplifier.",
                 )

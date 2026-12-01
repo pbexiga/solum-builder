@@ -60,7 +60,7 @@ def test_jfet_pinched_off_and_ohmic(circuit: Callable[..., CircuitBuilder]) -> N
     assert states(jfet(circuit), {**v, "d": 0.5}, {"Q1.id": 1e-3}) == [  # Vds 0.2 < 0.37
         Saturation(
             "Q1",
-            "triode",
+            "ohmic",
             "Q1 is in its ohmic region (Vds = 0.20 V): it acts as a resistor, not an amplifier.",
         )
     ]
@@ -74,7 +74,7 @@ def test_jfet_measured_pinch_off_replaces_the_models(
     v = {"g": 0.0, "s": 0.3, "d": 1.3, "V+": 9.0}
     assert states(jfet(circuit), v, {"Q1.id": 1e-3}) == []
     measured = jfet(circuit, measured={"idss": 5e-3, "vp": -2.0})
-    assert [s.state for s in states(measured, v, {"Q1.id": 1e-3})] == ["triode"]
+    assert [s.state for s in states(measured, v, {"Q1.id": 1e-3})] == ["ohmic"]
 
 
 def test_mosfet_off_ohmic_and_amplifying(circuit: Callable[..., CircuitBuilder]) -> None:
@@ -86,12 +86,12 @@ def test_mosfet_off_ohmic_and_amplifying(circuit: Callable[..., CircuitBuilder])
     assert states(c, {"g": 4.0, "d": 1.5, "V+": 9.0}, {"Q1.id": 0.1}) == [
         Saturation(
             "Q1",
-            "triode",
+            "ohmic",
             "Q1 is fully on (ohmic, Vds = 1.50 V): it acts as a resistor, not an amplifier.",
         )
     ]
     near = {"g": 2.42, "V+": 9.0}  # the parity stage's first try: 3.9 mA, the drain at 48 mV
-    assert [s.state for s in states(c, {**near, "d": 0.048}, {"Q1.id": 3.9e-3})] == ["triode"]
+    assert [s.state for s in states(c, {**near, "d": 0.048}, {"Q1.id": 3.9e-3})] == ["ohmic"]
     assert states(c, {**near, "d": 0.25}, {"Q1.id": 3.9e-3}) == []
     assert states(c, {"g": 0.0, "d": 9.0, "V+": 9.0}, {"Q1.id": 1e-12}) == [
         Saturation(

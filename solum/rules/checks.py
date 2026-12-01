@@ -803,7 +803,7 @@ def jfet_cut_off(ctx: Context) -> Iterator[Hit]:
 
 @check("operating_point")
 def jfet_ohmic(ctx: Context) -> Iterator[Hit]:
-    for hit in _saturated(ctx, Jfet, "triode"):
+    for hit in _saturated(ctx, Jfet, "ohmic"):
         part = ctx.circuit.part(str(hit.ref))
         yield Hit(hit.ref, values={"vds": _v(abs(ctx.v(part, "D") - ctx.v(part, "S")))})
 

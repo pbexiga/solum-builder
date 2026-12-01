@@ -7,7 +7,7 @@
 
 import { closeForm, openForm } from "./editor/form.js";
 import { exportSheet } from "./export.js";
-import { aboutSheet, capacitorSheet, hotkeysSheet, ledResistorSheet, manualSheet, ohmsLawSheet, potTaperSheet, resistorGuideSheet } from "./help.js";
+import { aboutSheet, capacitorSheet, hotkeysSheet, ledResistorSheet, loadingSheet, manualSheet, ohmsLawSheet, potTaperSheet, resistorGuideSheet } from "./help.js";
 import { menu, openMenu } from "./menus.js";
 import { isNamedNet, nameNet, setNetNote, setPartNote } from "./notes-logic.js";
 import { addModelSheet, converterSheet, partsSheet, calculatorsSheet, resistorSheet } from "./tools.js";
@@ -175,6 +175,7 @@ export function appMenus(host, schematic, app) {
       { label: "Ohm's law…", id: "menu-ohms-law", hint: "voltage, current and resistance, simply", run: ohmsLawSheet },
       { label: "LED resistors…", id: "menu-led-resistors", hint: "which resistor for a status LED", run: () => app.report(ledResistorSheet()) },
       { label: "Pot tapers…", id: "menu-pot-tapers", hint: "a linear pot made to act as an audio one", run: () => app.report(potTaperSheet()) },
+      { label: "Loading…", id: "menu-loading", hint: "what the next stage does to the one before", run: () => app.report(loadingSheet()) },
       "-",
       { label: "About Solum Builder…", id: "menu-about", run: () => app.report(aboutSheet()) },
     ];

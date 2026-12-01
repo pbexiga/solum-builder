@@ -1504,6 +1504,13 @@ button.flip.cancel > [data-label="go"], button.flip:not(.cancel) > [data-label="
 .pot-drawing text { fill: var(--text-2); font-size: 11px; font-family: var(--font-mono); }
 .pot-drawing text.lug { fill: var(--text); }
 .taper-plot { margin: 8px 0 2px; }
+.loading-drawing { width: 360px; max-width: 100%; height: auto; display: block; }
+.loading-drawing .stage { fill: none; stroke: var(--border); stroke-dasharray: 4 3; }
+.loading-drawing .wire, .loading-drawing .part { fill: none; stroke: var(--sch-line); stroke-width: 1.5; }
+.loading-drawing .part.load { stroke: var(--accent-hi); }
+.loading-drawing .dot { fill: var(--sch-line); }
+.loading-drawing text { fill: var(--text-2); font-size: 11px; font-family: var(--font-mono); }
+.loading-drawing text.name { fill: var(--text); }
 .pot-swap-form { max-width: 680px; margin-bottom: 6px; }
 .pot-swap-form .form-row { grid-template-columns: 120px 140px 1fr; }
 .pot-swaps > summary { cursor: pointer; color: var(--text-2); margin: 6px 0 8px; }

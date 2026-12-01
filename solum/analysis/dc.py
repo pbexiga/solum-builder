@@ -54,10 +54,13 @@ def opamp_output_limits(model: Model, high: float, low: float) -> tuple[float, f
     )
 
 
+# A FET's "ohmic" state: drain-source voltage below its knee (Vds < Vgs - Vp), where it
+# acts as a resistor. JFET texts and datasheets call this the ohmic (or linear) region;
+# MOSFET texts often call it the triode region, a word kept for the tube here (D-427).
 @dataclass(frozen=True)
 class Saturation:
     ref: str
-    state: str  # "saturated", "cut off", "ohmic" (a FET past its knee), "railed"
+    state: str  # "saturated", "cut off", "ohmic", "railed" (D-427)
     message: str
 
 

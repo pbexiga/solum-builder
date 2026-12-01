@@ -10,6 +10,7 @@ from solum.calculators import (
     combine_view,
     corner_hz,
     db_view,
+    divider_share,
     divider_view,
     effect,
     filter_view,
@@ -17,7 +18,11 @@ from solum.calculators import (
     led_from,
     level_db,
     ohms_view,
+    pot_swap,
+    pot_swap_view,
+    pot_taper_chart,
     quarter_watt,
+    rheostat_ohms,
 )
 from solum.models import load_models
 
@@ -329,3 +334,70 @@ def test_the_led_resistor_chart() -> None:
     assert chart["rows"][0]["amps"][0] == "7.1 mA"
     assert chart["rows"][4]["amps"] == ["1.5 mA", "1.5 mA", "1.4 mA", "1.4 mA"]
     assert chart["rows"][-1]["amps"][0] == "0.33 mA"
+
+
+def test_a_volume_pot_with_a_tapering_resistor() -> None:
+    """D-422: a linear pot at half, a ¼ resistor from the wiper to lug 1: (½ ‖ ¼) = ⅙ below
+    the wiper, ½ above, so ⅙ / (⅙ + ½) = 25 % of the signal; to lug 3 it mirrors, 75 %."""
+    assert divider_share(0.5, "B") == pytest.approx(0.5)
+    assert divider_share(0.5, "A") == pytest.approx(0.1)
+    assert divider_share(0.5, "B", 0.25, 1) == pytest.approx(0.25)
+    assert divider_share(0.5, "B", 0.25, 3) == pytest.approx(0.75)
+    # at a quarter: (¼ ‖ ¼) = ⅛ below, ¾ above: ⅛ / ⅞ = 1/7
+    assert divider_share(0.25, "B", 0.25, 1) == pytest.approx(1 / 7)
+    # the ends stay the ends: nothing at 0, all of it at full
+    assert divider_share(0.0, "B", 0.25, 1) == pytest.approx(0.0, abs=1e-5)
+    assert divider_share(1.0, "B", 0.25, 1) == pytest.approx(1.0, abs=1e-5)
+
+
+def test_a_variable_resistor_with_a_resistor_across() -> None:
+    """D-422, formulas.md: a 500k linear with a 500k across: 250k ‖ 500k = 167k at half,
+    500k ‖ 500k = 250k at full; a 250k audio is 25k at half."""
+    assert rheostat_ohms(500e3, 0.5, "B", 500e3) == pytest.approx(166_667, rel=1e-4)
+    assert rheostat_ohms(500e3, 1.0, "B", 500e3) == pytest.approx(250e3, rel=1e-4)
+    assert rheostat_ohms(250e3, 0.5, "A") == pytest.approx(25e3)
+
+
+def test_the_pot_taper_chart() -> None:
+    chart = pot_taper_chart()
+    assert len(chart["rotation"]) == 51 and chart["rotation"][-1] == 100
+    by = {c["label"]: c["values"] for c in chart["volume"] + chart["resistor"]}
+    # in dB: a quarter of the signal is -12.0 dB, half -6.0, a tenth (audio at half) -20
+    assert by["Linear, ¼ of the pot from wiper to lug 1"][25] == pytest.approx(-12.04, abs=0.01)
+    assert by["Linear"][25] == pytest.approx(-6.02, abs=0.01)
+    assert by["Audio"][25] == pytest.approx(-20.0, abs=0.01)
+    assert by["Linear"][0] == -40.0  # fully down: the floor, not minus infinity
+    assert by["500k linear, 500k across"][25] == pytest.approx(166.67)
+    assert by["250k audio"][25] == pytest.approx(25)
+
+
+def test_a_pot_made_to_act_as_a_smaller_one() -> None:
+    """D-422: 500k → 250k wants 1 / (1/250k − 1/500k) = 500k, not an E12 value: 470k is the
+    nearest, 500k ‖ 470k = 242k; halfway round it's at 250k ‖ 470k = 163k, 67 % of that.
+    100k → 50k wants 100k exactly, halfway 50k ‖ 100k = 33.3k of 50k: 67 %."""
+    swap = pot_swap(500e3, 250e3)
+    assert (swap["resistor"], swap["gives"], swap["halfway"]) == ("470k", "242k", "67 %")
+    assert pot_swap(100e3, 50e3) == {
+        "exact": "100k",
+        "pot": "100k",
+        "wanted": "50k",
+        "resistor": "100k",
+        "gives": "50k",
+        "halfway": "67 %",
+    }
+    # 500k → 100k wants 125k: 120k, 500k ‖ 120k = 96.8k; halfway 250k ‖ 120k = 81.1k, 84 %
+    assert pot_swap(500e3, 100e3)["halfway"] == "84 %"
+    with pytest.raises(ValueError, match="smaller"):
+        pot_swap(100e3, 250e3)
+
+
+def test_the_pot_swap_form() -> None:
+    view = pot_swap_view("500k", "250k")
+    assert view["working"] == (
+        "R = 1 / (1/250k \u2212 1/500k) = 500k; nearest standard (E12): 470k, which gives 242k"
+    )
+    assert pot_swap_view("100k", "50k")["working"].endswith("100k is a standard value")
+    with pytest.raises(FilterError, match="smaller than the pot"):
+        pot_swap_view("100k", "250k")
+    with pytest.raises(FilterError):
+        pot_swap_view("", "250k")

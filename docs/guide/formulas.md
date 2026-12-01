@@ -25,7 +25,11 @@ Two equal resistors in parallel make half of one: `500k` beside `500k` is 250 k�
 You need a 250k pot and only have a 500k. Put a `500k` resistor across the two lugs you use, not in series with it: in series it would only add.
 
 - Used as a variable resistor (the wiper and one end), the most you now get is 500k beside 500k = 250 kΩ.
-- The feel changes too. Halfway round, the pot's 250k sits beside the 500k: (250 × 500) / 750 = 167 kΩ, not the 125 kΩ a real 250k pot gives at half. The resistance rises quickly at first and flattens towards the end.
+- The feel changes too. Halfway round, the pot's 250k sits beside the 500k: (250 × 500) / 750 = 167 kΩ, not the 125 kΩ a real 250k pot gives at half. The resistance rises quickly at first and flattens towards the end, towards a reverse audio feel: no resistor gives this wiring an audio feel.
+- As a volume control (all three lugs), put the `500k` across lugs 1 and 3 instead: the stage before sees 250 kΩ and the knob turns exactly as before.
+- 500k isn't a standard resistor value: a `470k` gives 242 kΩ.
+
+Help → **Pot tapers…** explains both wirings, works out the resistor for any pot and value, and shows how a resistor from the wiper to lug 1 gives a linear volume pot an audio feel.
 
 Tools → **Calculators…** → *Parallel and series* combines any values, and finds the standard pair that makes one you need.
 

@@ -21,7 +21,7 @@ const tables = () => getJson("api/tools");
  * A labelled input row in a tool sheet.
  * @param {string} id @param {string} label @param {string} placeholder
  */
-function inputRow(id, label, placeholder) {
+export function inputRow(id, label, placeholder) {
   const input = /** @type {HTMLInputElement} */ (h("input", { id, type: "text", autocomplete: "off", spellcheck: "false", placeholder }));
   return { input, row: h("div", { class: "form-row" }, [h("label", { for: id }, [label]), input, h("span", { class: "unit" }, [])]) };
 }
@@ -31,7 +31,7 @@ function inputRow(id, label, placeholder) {
  * answer is shown.
  * @param {HTMLElement} error @param {() => string} url @param {(body: any) => void} show
  */
-function asker(error, url, show) {
+export function asker(error, url, show) {
   const latest = latestOnly();
   return debounce(async () => {
     const ticket = latest.next();

@@ -8,12 +8,14 @@ the numbers shown. Pure; values parsed and written by `units`.
 - Decibels and voltage ratios (`db_view`).
 - Ohm's law, the power and a ¼ W resistor (`ohms_view`, D-421).
 - The LED resistor chart Help shows (`led_chart`, D-421).
+- The pot taper charts and swap form Help shows (`pot_taper_chart`, `pot_swap_view`, D-422).
 """
 
 import math
 from dataclasses import dataclass
 from typing import Any, Literal
 
+from solum.circuit.pot import pot_resistances
 from solum.models import Model, ModelLibrary
 from solum.units import (
     format_quantity,
@@ -552,5 +554,118 @@ def led_chart(models: ModelLibrary) -> dict[str, Any]:
                 "amps": [_milliamps(led.amps(CHART_SUPPLY, r)) for led in leds],
             }
             for r in resistors
+        ],
+    }
+
+
+TAPER_STEPS = 50  # the charts' rotation steps, 0 to 100 %
+TAPER_SHARE = 0.25  # the tapering resistor as a share of the pot (R.G. Keen: ¼ to ⅕)
+TAPER_POT = 500e3  # the variable-resistor chart: formulas.md's 500k made to act as a 250k
+TAPER_FLOOR_DB = -40.0  # the volume chart's floor: quieter is as good as off
+POT_SWAPS = (  # (the pot you have, the value you want): common swaps, in pot values
+    (1e6, 500e3), (500e3, 250e3), (500e3, 100e3), (250e3, 100e3), (100e3, 50e3),
+    (100e3, 25e3), (50e3, 25e3), (25e3, 10e3), (10e3, 5e3),
+)  # fmt: skip
+
+
+def pot_swap(pot: float, wanted: float, series: str = "E12") -> dict[str, Any]:
+    """A pot made to act as a smaller one (D-422): the resistor beside it that gives
+    `wanted` (R = 1 / (1/wanted - 1/pot)), the nearest standard one and the value it gives,
+    and, used as a variable resistor, how far up its range a linear pot then is halfway
+    round (a plain one is at 50 %)."""
+    if not 0 < wanted < pot:
+        raise ValueError("The value wanted must be smaller than the pot's.")
+    exact = 1.0 / (1.0 / wanted - 1.0 / pot)
+    resistor = snap_to_series(exact, series)
+    halfway = rheostat_ohms(pot, 0.5, "B", resistor) / rheostat_ohms(pot, 1.0, "B", resistor)
+    return {
+        "exact": format_value(exact, 3),
+        "pot": format_value(pot, 3),
+        "wanted": format_value(wanted, 3),
+        "resistor": format_value(resistor, 3),
+        "gives": format_value(_parallel(pot, resistor), 3),
+        "halfway": f"{round(100 * halfway)} %",
+    }
+
+
+def pot_swap_view(pot: str, wanted: str) -> dict[str, Any]:
+    """Help → Pot tapers' swap form (D-422): `pot_swap` from typed values, with its sum
+    written out."""
+    pot_ohms = _read(pot, OHM, "pot's value")
+    wanted_ohms = _read(wanted, OHM, "value you want")
+    if wanted_ohms >= pot_ohms:
+        raise FilterError(
+            "The value you want must be smaller than the pot's: a resistor beside a pot "
+            "only lowers it. For a bigger value, use a bigger pot."
+        )
+    swap = pot_swap(pot_ohms, wanted_ohms)
+    working = f"R = 1 / (1/{swap['wanted']} \u2212 1/{swap['pot']}) = {swap['exact']}"
+    nearest = (
+        f"{swap['resistor']} is a standard value"
+        if swap["resistor"] == swap["exact"]
+        else f"nearest standard (E12): {swap['resistor']}, which gives {swap['gives']}"
+    )
+    return {**swap, "working": f"{working}; {nearest}"}
+
+
+def divider_share(rotation: float, taper: str, across: float | None = None, lug: int = 1) -> float:
+    """A pot as a volume control, signal on lug 3 and lug 1 to ground: the share of the
+    signal at the wiper. `across` (a share of the pot's value) is a resistor from the
+    wiper to `lug`, beside that part of the track (D-422)."""
+    low, high = pot_resistances(TAPER_POT, rotation, taper)  # the share is the same at any value
+    if across is not None:
+        if lug == 1:
+            low = _parallel(low, across * TAPER_POT)
+        else:
+            high = _parallel(high, across * TAPER_POT)
+    return low / (low + high)
+
+
+def rheostat_ohms(total: float, rotation: float, taper: str, across: float | None = None) -> float:
+    """A pot as a variable resistor (lug 1 and the wiper): its resistance, with `across`
+    ohms beside those two lugs (D-422)."""
+    ohms = pot_resistances(total, rotation, taper)[0]
+    return _parallel(ohms, across) if across is not None else ohms
+
+
+def pot_taper_chart() -> dict[str, Any]:
+    """Help → Pot tapers (D-422): the curves its two charts draw, from the pot model. As a
+    volume control, the level at the wiper in dB (floored at `TAPER_FLOOR_DB`) for a
+    linear, audio and reverse audio pot and a linear one with a ¼ resistor from the wiper
+    to lug 1 or lug 3; as a variable resistor, a 500k linear with a 500k across it beside a
+    250k linear and audio (kΩ)."""
+    rotations = [k / TAPER_STEPS for k in range(TAPER_STEPS + 1)]
+    share = "\u00bc of the pot"
+
+    def volume(label: str, taper: str, across: float | None = None, lug: int = 1) -> dict[str, Any]:
+        shares = [divider_share(r, taper, across, lug) for r in rotations]
+        values = [max(20 * math.log10(max(x, 1e-9)), TAPER_FLOOR_DB) for x in shares]
+        return {"label": label, "values": [round(v, 2) for v in values]}
+
+    def resistor(
+        label: str, total: float, taper: str, across: float | None = None
+    ) -> dict[str, Any]:
+        values = [rheostat_ohms(total, r, taper, across) / 1e3 for r in rotations]
+        return {"label": label, "values": [round(v, 2) for v in values]}
+
+    pot = format_value(TAPER_POT, 3)
+    half = format_value(TAPER_POT / 2, 3)
+    return {
+        "rotation": [round(100 * r) for r in rotations],
+        "share": TAPER_SHARE,
+        "floor": TAPER_FLOOR_DB,
+        "swaps": [pot_swap(pot, wanted) for pot, wanted in POT_SWAPS],
+        "volume": [
+            volume("Linear", "B"),
+            volume("Audio", "A"),
+            volume("Reverse audio", "C"),
+            volume(f"Linear, {share} from wiper to lug 1", "B", TAPER_SHARE, 1),
+            volume(f"Linear, {share} from wiper to lug 3", "B", TAPER_SHARE, 3),
+        ],
+        "resistor": [
+            resistor(f"{pot} linear", TAPER_POT, "B"),
+            resistor(f"{pot} linear, {pot} across", TAPER_POT, "B", TAPER_POT),
+            resistor(f"{half} linear", TAPER_POT / 2, "B"),
+            resistor(f"{half} audio", TAPER_POT / 2, "A"),
         ],
     }

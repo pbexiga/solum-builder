@@ -2,13 +2,15 @@
  * Help menu pages (DOM, D-095): Documentation (the user guide's pages in a large window,
  * D-290), Choosing capacitors (from the capacitor guide the server
  * serves, the same text as the inspector's hints), Resistor colour code (the chart, from
- * the server's colour table), Ohm's law and LED resistors (D-421), Hot keys and About. Also the resistor drawing the Tools calculator uses.
+ * the server's colour table), Ohm's law and LED resistors (D-421), Pot tapers (D-422), Hot keys and About. Also the resistor drawing the Tools calculator uses.
  */
 
 import { getJson } from "./api.js";
 import { sheet } from "./editor/form.js";
 import { hotkeyGroups } from "./editor/keys.js";
 import { h } from "./panels.js";
+import { linePlot } from "./plots.js";
+import { asker, inputRow } from "./tools.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 
@@ -268,6 +270,212 @@ export async function ledResistorSheet() {
       h("p", {}, [`A red LED on ${chart.supply} with a 4k7: (9 − ${red.volts.replace(" V", "")}) / 4700 = ${chart.rows.find((/** @type {any} */ row) => row.resistor === "4k7").amps[0]}. For 2 mA: (9 − ${red.volts.replace(" V", "")}) / 0.002 = 3.6 kΩ, so a 3k3 or a 3k9. Tools → Calculators → Ohm's law works sums like these.`]),
     ],
   });
+}
+
+/**
+ * A pot's wiring for Help → Pot tapers (D-422): the track, its lugs and wiper, and the
+ * added resistor: from the wiper to lug 1 or lug 3, or across lugs 1 and 3 (a volume
+ * control), or across lug 1 and the wiper (a variable resistor, lug 3 unused).
+ * @param {"lug1" | "lug3" | "across" | "rheostat"} kind
+ */
+function potWiring(kind) {
+  const svg = document.createElementNS(SVG, "svg");
+  svg.setAttribute("viewBox", "0 0 220 150");
+  svg.setAttribute("class", "pot-drawing");
+  svg.setAttribute("role", "img");
+  const add = (/** @type {string} */ tag, /** @type {Record<string, string>} */ attrs, text = "") => {
+    const el = document.createElementNS(SVG, tag);
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+    if (text) el.textContent = text;
+    svg.append(el);
+    return el;
+  };
+  const wire = (/** @type {string} */ d, cls = "wire") => add("path", { d, class: cls });
+  const volume = kind !== "rheostat";
+  const WIPER = 82; // the wiper's height on the track, a little past half
+  add("rect", { x: "52", y: "30", width: "16", height: "90", rx: "2", class: "track" });
+  // lug 3 at the top, lug 1 at the bottom, the wiper's arrow from the right
+  wire("M60 30 V12");
+  wire("M60 120 V138");
+  wire(`M112 ${WIPER} H72`);
+  add("path", { d: `M70 ${WIPER} l8 -4 v8 z`, class: "arrow" });
+  const lugX = kind === "across" ? "76" : "46"; // clear of the resistor drawn on the left
+  const anchor = kind === "across" ? "start" : "end";
+  add("text", { x: lugX, y: "26", class: "lug", "text-anchor": anchor }, "3");
+  add("text", { x: lugX, y: "132", class: "lug", "text-anchor": anchor }, "1");
+  add("text", { x: "90", y: String(WIPER - 6), class: "lug" }, "2");
+  add("text", { x: "68", y: "10", class: "says" }, volume ? "signal in" : "not used");
+  if (volume) {
+    wire("M50 138 H70"); // ground
+    wire("M54 142 H66");
+    wire("M58 146 H62");
+    add("text", { x: "74", y: "148", class: "says" }, "ground");
+    wire(`M112 ${WIPER} H150`);
+    add("text", { x: "154", y: String(WIPER + 4), class: "says" }, "out");
+  } else {
+    wire("M60 138 H40"); // lug 1 and the wiper go to the circuit
+    add("text", { x: "4", y: "134", class: "says" }, "end");
+    wire(`M112 ${WIPER} H150`);
+    add("text", { x: "154", y: String(WIPER + 4), class: "says" }, "end");
+  }
+  // the added resistor: on the left from lug 3 to lug 1, else on the right from the wiper
+  const x = kind === "across" ? 28 : 112;
+  const top = kind === "lug1" || kind === "rheostat" ? WIPER : 12;
+  const bottom = kind === "lug3" ? WIPER : 138;
+  const mid = (top + bottom) / 2;
+  if (kind !== "lug1" && kind !== "rheostat") wire(`M60 12 H${x}`, "wire added");
+  if (kind !== "lug3") wire(`M60 138 H${x}`, "wire added");
+  wire(`M${x} ${top} V${mid - 14}`, "wire added");
+  wire(`M${x} ${mid + 14} V${bottom}`, "wire added");
+  add("rect", { x: String(x - 6), y: String(mid - 14), width: "12", height: "28", rx: "1", class: "added-part" });
+  if (kind !== "across") add("circle", { cx: "112", cy: String(WIPER), r: "2.5", class: "dot" });
+  return svg;
+}
+
+/**
+ * One of Help → Pot tapers' charts: its curves against rotation, the real pots dashed and
+ * the tricks solid (D-422).
+ * @param {number[]} rotation @param {Array<{label: string, values: number[]}>} curves
+ * @param {string[]} styles one per curve @param {string} yLabel @param {string} unit
+ * @param {[number, number]} [yRange]
+ */
+function taperPlot(rotation, curves, styles, yLabel, unit, yRange) {
+  const el = h("div", { class: "taper-plot" });
+  const draw = () => linePlot(el, {
+    x: rotation,
+    series: curves.map((c, i) => ({ label: c.label, style: styles[i], values: c.values })),
+  }, {
+    xLabel: "how far the knob is turned, %",
+    yLabel,
+    xRange: [0, 100],
+    ...(yRange ? { yRange } : {}),
+    height: 240,
+    hover: { x: (v) => `${v} % round`, y: (v) => `${v.toFixed(unit === "dB" ? 1 : 0)} ${unit}` },
+  });
+  return { el, draw };
+}
+
+/**
+ * Help → Pot tapers (D-422): what a taper is; making a 500k pot act as a 250k, wired
+ * either way, common swaps (from the server) and whether dropping the value changes the
+ * taper; what a taper does to a volume knob (its level in dB, from the server's pot
+ * model) and the resistor that gives a linear pot an audio feel, why it works and its
+ * catch; the same for a gain or tone knob; the sums.
+ */
+export async function potTaperSheet() {
+  const chart = await getJson("api/guides/pot-tapers");
+  const [linear, audio, , fake, reverse] = chart.volume;
+  const across = chart.resistor[1];
+  const at = (/** @type {{values: number[]}} */ curve, /** @type {number} */ percent) =>
+    curve.values[chart.rotation.indexOf(percent)];
+  const dB = (/** @type {{values: number[]}} */ curve, /** @type {number} */ percent) =>
+    `${Math.round(at(curve, percent)).toString().replace("-", "−")} dB`;
+  const steps = (/** @type {{values: number[]}} */ curve) => [10, 24, 50, 76, 90].map((p) => dB(curve, p)).join(", ");
+  const volume = taperPlot(chart.rotation, chart.volume, ["input", "expected", "snapshot", "current", "pinned"], "level, dB", "dB", [chart.floor, 0]);
+  const resistor = taperPlot(chart.rotation, chart.resistor, ["input", "current", "snapshot", "expected"], "resistance, kΩ", "kΩ");
+  const sum = (/** @type {string} */ text) => h("p", { class: "values" }, [text]);
+  const figure = (/** @type {"lug1" | "lug3" | "across" | "rheostat"} */ kind, /** @type {string} */ caption) =>
+    h("figure", { class: "pot-wiring" }, [potWiring(kind), h("figcaption", {}, [caption])]);
+  const swap = potSwapForm();
+  sheet({
+    title: "Pot tapers",
+    id: "pot-tapers",
+    wide: true,
+    body: [
+      h("p", {}, ["A pot is a strip of resistance (the track) with a contact that slides along it as you turn the knob (the wiper). Lug 1 and lug 3 are the track's two ends, lug 2 is the wiper. Turned fully anticlockwise, the wiper sits at lug 1."]),
+      h("p", {}, ["The ", h("strong", {}, ["taper"]), " is how the resistance from lug 1 to the wiper grows as you turn: evenly on a ", h("strong", {}, ["linear"]), " pot (B), slowly at first and then fast on an ", h("strong", {}, ["audio"]), " pot (A, or log), and fast at first then slowly on a ", h("strong", {}, ["reverse audio"]), " pot (C)."]),
+
+      h("h3", {}, ["Making a 500k pot act as a 250k"]),
+      h("p", {}, ["Put a 500k resistor beside the pot, not in series with it: in series it would only add. Where it goes depends on how the pot is wired."]),
+      h("div", { class: "pot-wirings" }, [
+        figure("across", "A volume control: 500k from lug 1 to lug 3"),
+        figure("rheostat", "A variable resistor: 500k from lug 1 to the wiper"),
+      ]),
+      h("p", {}, [h("strong", {}, ["A volume control"]), " (all three lugs used): the resistor goes across the whole track, lug 1 to lug 3. The stage before now sees 500k beside 500k = 250k, as it would a 250k pot, and the knob turns exactly as before: the share of the signal at each setting doesn't depend on the pot's value. So it sounds as a 250k pot does. After a guitar's pickups that's the difference you'd expect: the lower load takes a little treble off, so a 250k sounds slightly darker than a 500k."]),
+      h("p", {}, [h("strong", {}, ["A variable resistor"]), " (the wiper and one end, as in a gain or tone control): the resistor goes across the two lugs used. The most it reaches is now 250k, but the knob feels different: halfway round it's at ", `${Math.round(at(across, 50))}k`, ", where a 250k linear pot is at 125k. Most of the change happens in the first half of the turn. See ", h("em", {}, ["As a variable resistor"]), " below."]),
+
+      h("h3", {}, ["Work out the resistor"]),
+      swap.form,
+      h("details", { class: "pot-swaps" }, [
+        h("summary", {}, ["Common swaps"]),
+        h("table", { id: "pot-swaps" }, [
+          h("thead", {}, [h("tr", {}, ["Pot you have", "Value you want", "Resistor beside it", "Gives", "Halfway round, as a variable resistor"].map((t) => h("th", {}, [t])))]),
+          h("tbody", {}, chart.swaps.map((/** @type {any} */ r) => h("tr", {}, [r.pot, r.wanted, r.resistor, r.gives, r.halfway].map((t) => h("td", {}, [t]))))),
+        ]),
+        h("p", { class: "hint-text" }, ["The nearest standard (E12) resistor to the exact one. The last column is how far up its new range a linear pot is when the knob is halfway round: a plain pot is at 50 %."]),
+      ]),
+
+      h("h3", {}, ["Does dropping the value change the taper?"]),
+      h("p", {}, [h("strong", {}, ["As a volume control, no."]), " The resistor across lugs 1 and 3 sits beside the whole track, not beside part of it. The wiper still splits the track in the same proportion at every setting, so the share of the signal, and the knob's feel, stay as they were. Only what the stage before sees changes."]),
+      h("p", {}, [h("strong", {}, ["As a variable resistor, yes."]), " There the resistor sits beside only the part of the track in use, and how much it pulls that part down depends on how big the part is. Turned a little way, the part is small and the resistor hardly touches it; turned far, the part is large and the resistor pulls it down a lot. So the resistance rises quickly at first and flattens out towards the top: the taper bends towards reverse audio. The further you drop the value, the more it bends. Halving a pot puts the knob at two thirds of its range by halfway round; dropping it to a fifth, at over four fifths. Halving is usually fine; dropping much further makes the top half of the knob do little."]),
+
+      h("h3", {}, ["What the taper does to a volume knob"]),
+      h("p", {}, ["The chart shows how loud the signal is at each setting, in dB below full: −6 dB is half the signal, −20 dB a tenth. Our ears judge loudness in steps like these, not in plain fractions, which is why the taper matters."]),
+      volume.el,
+      h("ul", {}, [
+        h("li", {}, [h("strong", {}, ["Linear:"]), ` ${dB(linear, 10)} a tenth of the way round and ${dB(linear, 50)} at halfway, so the whole second half adds only ${Math.round(-at(linear, 50))} dB. The volume jumps up at the start and the top half of the knob seems to do little.`]),
+        h("li", {}, [h("strong", {}, ["Audio:"]), ` ${dB(audio, 50)} at halfway, and the second half brings up the rest. The loudness rises through the whole turn.`]),
+        h("li", {}, [h("strong", {}, ["Linear with a resistor from the wiper to lug 1"]), ` (a quarter of the pot's value): ${steps(fake)} at 10, 24, 50, 76 and 90 % round. Steady steps all the way: an audio feel from a linear pot.`]),
+        h("li", {}, [h("strong", {}, ["Linear with a resistor from the wiper to lug 3:"]), ` already ${dB(reverse, 50)} at halfway, close to full. Rarely wanted for volume; reverse audio pots turn up in some speed and bias controls.`]),
+      ]),
+      h("p", { class: "hint-text" }, ["The real pots are dashed. The resistor is a quarter of the pot's value: 25k on a 100k, 125k on a 500k."]),
+      h("div", { class: "pot-wirings" }, [
+        figure("lug1", "Wiper to lug 1: an audio feel"),
+        figure("lug3", "Wiper to lug 3: a reverse audio feel"),
+      ]),
+      h("h3", {}, ["Why the resistor from the wiper to lug 1 works"]),
+      h("p", {}, ["It sits beside the part of the track below the wiper, and two resistances side by side make less than either, so it pulls that part down. Turned a little way, that part is small and the resistor hardly changes it. Further round, that part grows, the resistor pulls it down harder, and the level stays well under a plain linear pot's. Near the end the part above the wiper shrinks to nothing, so the level catches up to full at the top. Slow at first, then fast: an audio pot's curve."]),
+      h("p", {}, ["A smaller resistor bends the curve more. A quarter to a fifth of the pot's value is close to an audio pot; about half the value gives something between linear and audio."]),
+      h("p", {}, [h("strong", {}, ["The catch:"]), " the resistor also loads whatever drives the pot. Turned up full, the stage before sees only a fifth of the pot's value: a 500k with a 125k from the wiper to lug 1 looks like 100k. That's fine after an op-amp or a buffer, but straight after a guitar's pickups it would take off treble, so there use a real audio pot."]),
+
+      h("h3", {}, ["As a variable resistor"]),
+      h("p", {}, ["With a resistor across lug 1 and the wiper, as in the 500k → 250k trick above, the resistance rises quickly at first and flattens towards the end, for the same reason: the resistor pulls the larger settings down the most."]),
+      resistor.el,
+      h("ul", {}, [
+        h("li", {}, ["In a gain control, most of the gain comes in the first half of the turn; the top half adds less."]),
+        h("li", {}, ["In a tone control, the sweep bunches up at the start of the turn."]),
+        h("li", {}, ["Wired this way no resistor gives an audio feel: the curve only ever bends the other way. For that, use an audio pot."]),
+        h("li", {}, ["A resistor in series instead adds its value at every setting, so the knob never reaches zero: a minimum, for a gain that should never go fully off."]),
+      ]),
+
+      h("h3", {}, ["The sums"]),
+      h("p", {}, ["Two resistances side by side (in parallel):"]),
+      sum("R = (R1 × R2) / (R1 + R2)"),
+      h("p", {}, ["As a volume control, with Rlow the part of the track below the wiper (beside the resistor) and Rhigh the part above:"]),
+      sum("share of the signal = Rlow / (Rlow + Rhigh)    level = 20 × log10(share) dB"),
+      h("p", {}, ["A linear 100k halfway round, with a 25k from the wiper to lug 1: Rlow is 50k beside 25k = 16.7k, Rhigh is 50k, so the share is 16.7 / 66.7 = 0.25, −12 dB. A plain linear pot gives 0.5, −6 dB."]),
+      h("p", { class: "hint-text" }, ["The curves come from Solum Builder's pot model, the one the simulator uses. The tapering resistor is described in R.G. Keen's ", link("http://www.geofex.com/Article_Folders/potsecrets/potscret.htm", "The Secret Life of Pots"), " (GEOFEX)."]),
+    ],
+  });
+  volume.draw();
+  resistor.draw();
+  swap.ask();
+}
+
+/**
+ * Help → Pot tapers' swap form (D-422): the pot you have and the value you want, the
+ * resistor that makes one act as the other from the server, and where it goes either way.
+ */
+function potSwapForm() {
+  const pot = inputRow("swap-pot", "Pot you have", "e.g. 500k");
+  const wanted = inputRow("swap-wanted", "Value you want", "e.g. 250k");
+  pot.input.value = "500k";
+  wanted.input.value = "250k";
+  const error = h("p", { class: "error", role: "alert", hidden: "" });
+  const answer = h("div", { class: "tool-result", id: "swap-answer" });
+  const typed = (/** @type {HTMLInputElement} */ input) => encodeURIComponent(input.value.trim());
+  const ask = asker(error, () => `api/tools/pot-swap?pot=${typed(pot.input)}&wanted=${typed(wanted.input)}`, (body) => {
+    answer.replaceChildren(
+      h("h3", { id: "swap-resistor" }, [`A ${body.resistor} resistor, giving ${body.gives}`]),
+      h("p", { class: "values" }, [body.working]),
+      h("ul", {}, [
+        h("li", {}, [h("strong", {}, ["As a volume control:"]), " across lugs 1 and 3. The knob turns just as before."]),
+        h("li", {}, [h("strong", {}, ["As a variable resistor:"]), ` across lug 1 and the wiper. Halfway round it's at ${body.halfway} of its range, where a plain pot is at 50 %.`]),
+      ]),
+    );
+  });
+  for (const input of [pot.input, wanted.input]) input.addEventListener("input", ask);
+  return { form: h("div", { class: "pot-swap-form" }, [pot.row, wanted.row, error, answer]), ask };
 }
 
 /** Help → Hot keys: every shortcut, from the editor's own list (keys.js). */

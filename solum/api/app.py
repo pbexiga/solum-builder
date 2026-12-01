@@ -46,6 +46,8 @@ from solum.calculators import (
     filter_view,
     led_chart,
     ohms_view,
+    pot_swap_view,
+    pot_taper_chart,
 )
 from solum.circuit.connectivity import ConnectivityError, connect
 from solum.circuit.enclosures import SIZES as ENCLOSURE_SIZES
@@ -854,6 +856,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         """Help → LED resistors: the current each resistor gives each LED colour (D-421)."""
         return led_chart(models)
 
+    @app.get("/api/guides/pot-tapers")
+    def pot_tapers() -> dict[str, Any]:
+        """Help → Pot tapers: the curves of its two charts, from the pot model (D-422)."""
+        return pot_taper_chart()
+
     @app.get("/api/guides/pickups")
     def pickups() -> dict[str, Any]:
         """The guitar input's pickup choices, measured (D-096)."""
@@ -948,6 +955,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def ohms_law(v: str = "", i: str = "", r: str = "", series: str = "E12") -> dict[str, Any]:
         """Calculators → Ohm's law (D-421)."""
         return ohms_view(v, i, r, series)
+
+    @app.get("/api/tools/pot-swap")
+    def pot_swap_tool(pot: str = "", wanted: str = "") -> dict[str, Any]:
+        """Help → Pot tapers: the resistor that makes a pot act as a smaller one (D-422)."""
+        return pot_swap_view(pot, wanted)
 
     @app.post("/api/view")
     def view(req: CircuitRequest) -> dict[str, Any]:

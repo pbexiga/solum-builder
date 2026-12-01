@@ -2,7 +2,7 @@
  * Help menu pages (DOM, D-095): Documentation (the user guide's pages in a large window,
  * D-290), Choosing capacitors (from the capacitor guide the server
  * serves, the same text as the inspector's hints), Resistor colour code (the chart, from
- * the server's colour table), Hot keys and About. Also the resistor drawing the Tools calculator uses.
+ * the server's colour table), Ohm's law and LED resistors (D-421), Hot keys and About. Also the resistor drawing the Tools calculator uses.
  */
 
 import { getJson } from "./api.js";
@@ -176,6 +176,96 @@ export async function resistorGuideSheet() {
       h("div", { class: "band-examples" }, examples.map((/** @type {any} */ e) => exampleResistor(e, byName))),
       colourChart(colours),
       ...writingValues(),
+    ],
+  });
+}
+
+/**
+ * Help → Ohm's law (D-421): what voltage, current and resistance are, V = I × R and its
+ * two other ways round, power, and where it shows up in a pedal; simple, for learning.
+ */
+export function ohmsLawSheet() {
+  const sum = (/** @type {string} */ text) => h("p", { class: "values" }, [text]);
+  sheet({
+    title: "Ohm's law",
+    id: "ohms-law",
+    wide: true,
+    body: [
+      h("p", {}, ["Ohm's law links the three things in any circuit:"]),
+      h("ul", {}, [
+        h("li", {}, [h("strong", {}, ["Voltage"]), " (V, in volts): the push. A 9 V battery pushes harder than a 1.5 V one."]),
+        h("li", {}, [h("strong", {}, ["Current"]), " (I, in amps): how much electricity flows. In a pedal it's small, so it's counted in milliamps (mA), thousandths of an amp: 2m is 2 mA."]),
+        h("li", {}, [h("strong", {}, ["Resistance"]), " (R, in ohms, Ω): how much a part holds the flow back. That's what a resistor does. 4k7 is 4,700 Ω."]),
+      ]),
+      h("h3", {}, ["The law"]),
+      sum("V = I × R"),
+      h("p", {}, ["The same sum, turned round to find whichever one you're missing:"]),
+      sum("I = V / R    and    R = V / I"),
+      h("p", {}, ["More push gives more current; more resistance gives less."]),
+      h("h3", {}, ["An example"]),
+      h("p", {}, ["A 4k7 resistor across a 9 V battery:"]),
+      sum("I = 9 V / 4700 Ω = 0.0019 A = 1.9 mA"),
+      h("p", {}, ["Double the resistor to 9k4 and the current halves, to about 0.95 mA. Double the battery to 18 V and the current doubles, to 3.8 mA."]),
+      h("h3", {}, ["Power: the heat"]),
+      h("p", {}, ["The current through a resistor turns into heat. How much, in watts:"]),
+      sum("P = V × I"),
+      h("p", {}, ["The 4k7 on 9 V: 9 × 0.0019 = 0.017 W (17 mW). An ordinary resistor is rated ¼ W (0.25 W), so that's nothing. It matters only when the resistance is small: 100 Ω across 9 V passes 90 mA and makes 0.81 W, enough to burn a ¼ W resistor."]),
+      h("h3", {}, ["Only the voltage across the resistor counts"]),
+      h("p", {}, ["Use the voltage across the resistor itself, not the whole supply. An LED keeps about 1.8 V (red) to 2.7 V (blue) across itself, so with one in series a 4k7 on 9 V gets only 9 − 1.8 = 7.2 V: 7.2 / 4700 = 1.5 mA. Help → LED resistors has a chart."]),
+      h("h3", {}, ["Where it shows up in a pedal"]),
+      h("ul", {}, [
+        h("li", {}, ["Picking an LED's resistor, as above."]),
+        h("li", {}, ["A voltage divider: two resistors from 9 V to ground share the current, so each takes part of the voltage: the 4.5 V bias many pedals use (Tools → Calculators → Voltage divider)."]),
+        h("li", {}, ["A resistor in the power line drops I × R: 100 Ω with 20 mA through it drops 2 V, so the circuit gets 7 V."]),
+        h("li", {}, ["How much a pedal draws from its battery: its current, in mA."]),
+      ]),
+      h("p", {}, ["Tools → Calculators → Ohm's law works these sums for you, with the power and the nearest standard resistor values."]),
+    ],
+  });
+}
+
+/**
+ * Help → LED resistors (D-421): the chart first (the current each resistor gives each LED
+ * colour on 9 V, from the server's LED models), then suggestions, how the resistor changes
+ * the LED, and the sum.
+ */
+export async function ledResistorSheet() {
+  const chart = await getJson("api/guides/led-resistors");
+  const red = chart.leds[0];
+  const cell = (/** @type {string} */ text) => h("td", { class: "values" }, [text]);
+  sheet({
+    title: "LED resistors",
+    id: "led-resistors",
+    wide: true,
+    body: [
+      h("p", {}, ["An LED always needs a resistor in series. The resistor sets the current, and the current sets how bright the LED is. Without one, the LED takes all the current the supply can give and burns out."]),
+      h("h3", {}, [`The current each resistor gives, on ${chart.supply}`]),
+      h("table", { id: "led-chart" }, [
+        h("thead", {}, [
+          h("tr", {}, [h("th", {}, ["Resistor"]), ...chart.leds.map((/** @type {any} */ l) => h("th", {}, [l.name]))]),
+          h("tr", { class: "hint-text" }, [h("th", {}, ["LED drops"]), ...chart.leds.map((/** @type {any} */ l) => cell(l.volts))]),
+        ]),
+        h("tbody", {}, chart.rows.map((/** @type {any} */ row) => h("tr", {}, [h("th", {}, [row.resistor]), ...row.amps.map(cell)]))),
+      ]),
+      h("p", { class: "hint-text" }, ["Worked out from Solum Builder's models of Kingbright's 5 mm LEDs, each fitted to its datasheet. mA is milliamps, thousandths of an amp."]),
+      h("h3", {}, ["Suggestions"]),
+      h("ul", {}, [
+        h("li", {}, ["Start with 4k7, about 1.5 mA: a modern LED is clearly lit at that."]),
+        h("li", {}, ["Too bright, which blue and white often are in a dim room: go up, to 10k or 22k."]),
+        h("li", {}, ["Hard to see in daylight: go down, to 2k2."]),
+        h("li", {}, ["On 18 V there's about twice the voltage across the resistor: use about twice the value for the same current."]),
+      ]),
+      h("h3", {}, ["How the resistor changes the LED"]),
+      h("ul", {}, [
+        h("li", {}, ["A bigger resistor lets less current through, so the LED is dimmer. LED datasheets show the brightness rising in step with the current: half the current, about half as bright."]),
+        h("li", {}, ["Less current also means a longer battery life."]),
+        h("li", {}, ["The 20 mA on LED datasheets is the current they're tested at, not what a status light needs: makers sell low-current LEDs for status lights that are specified at 2 mA (Kingbright's WP7113LGD, for one)."]),
+        h("li", {}, [`Every current in the chart is far under each LED's maximum (${[...new Set(chart.leds.map((/** @type {any} */ l) => l.max))].join(" or ")}).`]),
+      ]),
+      h("h3", {}, ["The sum"]),
+      h("p", {}, ["An LED keeps about the same voltage across it whatever the current (its forward voltage, the chart's LED drops row). The resistor takes the rest of the supply, so:"]),
+      h("p", { class: "values" }, ["I = (Vsupply − Vled) / R    and    R = (Vsupply − Vled) / I"]),
+      h("p", {}, [`A red LED on ${chart.supply} with a 4k7: (9 − ${red.volts.replace(" V", "")}) / 4700 = ${chart.rows.find((/** @type {any} */ row) => row.resistor === "4k7").amps[0]}. For 2 mA: (9 − ${red.volts.replace(" V", "")}) / 0.002 = 3.6 kΩ, so a 3k3 or a 3k9. Tools → Calculators → Ohm's law works sums like these.`]),
     ],
   });
 }

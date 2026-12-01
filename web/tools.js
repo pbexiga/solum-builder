@@ -8,13 +8,13 @@
 
 import { getJson, postJson } from "./api.js";
 import { sheet } from "./editor/form.js";
-import { resistorDrawing, resistorGuideSheet } from "./help.js";
+import { ohmsLawSheet, resistorDrawing, resistorGuideSheet } from "./help.js";
 import { h, infoPopup } from "./panels.js";
 import { ORIGIN_TAGS, SHOWS, checksText, excludedText, originText, partGroups } from "./parts.js";
 import { debounce, latestOnly } from "./state.js";
 import { remember, remembered } from "./storage.js";
 
-/** @returns {Promise<{colours: any[], quantities: Array<{unit: string, name: string, example: string}>, filters: Record<string, string>}>} */
+/** @returns {Promise<{colours: any[], quantities: Array<{unit: string, name: string, example: string}>, filters: Record<string, string>, series: Record<string, string>}>} */
 const tables = () => getJson("api/tools");
 
 /**
@@ -258,8 +258,46 @@ function dbCalculator() {
   });
 }
 
+/**
+ * Ohm's law (D-421): two of V, I and R, the third found, with the power, the ¼ W check and,
+ * for a resistance found, the standard values either side.
+ * @param {Record<string, string>} series
+ */
+function ohmsCalculator(series) {
+  const v = inputRow("ohms-v", "Voltage", "e.g. 9");
+  const i = inputRow("ohms-i", "Current", "e.g. 2m");
+  const r = inputRow("ohms-r", "Resistance", "e.g. 4k7");
+  const values = selectRow("ohms-series", "Standard values", series);
+  const explain = h("button", { type: "button", id: "open-ohms-law", class: "explain" }, ["What is Ohm's law?…"]);
+  explain.addEventListener("click", ohmsLawSheet);
+  const showSeries = () => (values.row.hidden = Boolean(r.input.value.trim()));
+  r.input.addEventListener("input", showSeries);
+  showSeries();
+  return calculator({
+    key: "ohms",
+    intro: "Fill in two of the voltage, the current and the resistance, the way they're written on a schematic (9, 2m, 4k7), and leave the third blank to find it, with the power the resistor turns into heat. For an LED's resistor, Help → LED resistors has a chart.",
+    rows: [explain, v.row, i.row, r.row, values.row],
+    fields: [v.input, i.input, r.input, values.select],
+    ready: () => [v, i, r].filter((row) => row.input.value.trim()).length >= 2,
+    url: () => `api/tools/ohms?v=${typed(v)}&i=${typed(i)}&r=${typed(r)}&series=${values.select.value}`,
+    show: (body) => [
+      h("h3", { id: "ohms-answer" }, [body.answer]),
+      h("p", { class: "values" }, [body.working]),
+      h("p", { class: "values" }, [body.power]),
+      ...(body.standard
+        ? [
+            h("p", {}, [`The nearest ${body.standard.series} values:`]),
+            h("table", { id: "ohms-standard" }, [h("thead", {}, [h("tr", {}, ["Resistor", "Current", "Power", "Current vs asked"].map((t) => h("th", {}, [t])))]), h("tbody", {}, body.standard.options.map((/** @type {any} */ o) => h("tr", {}, [h("th", {}, [o.value]), h("td", { class: "values" }, [o.amps]), h("td", { class: "values" }, [o.power]), h("td", { class: "values" }, [o.off])])))]),
+          ]
+        : []),
+      h("p", { id: "ohms-quarter" }, [body.quarter]),
+    ],
+  });
+}
+
 const CALCULATORS = {
   filter: "Filter (high-pass or low-pass)",
+  ohms: "Ohm's law",
   divider: "Voltage divider",
   combine: "Parallel and series",
   db: "Decibels",
@@ -272,7 +310,7 @@ const CALCULATORS = {
 export async function calculatorsSheet() {
   const { filters, series } = await tables();
   const pick = selectRow("calc-pick", "Calculator", CALCULATORS);
-  const sections = [filterCalculator(filters, series), dividerCalculator(), combineCalculator(series), dbCalculator()];
+  const sections = [filterCalculator(filters, series), ohmsCalculator(series), dividerCalculator(), combineCalculator(series), dbCalculator()];
   const showPicked = () => {
     for (const s of sections) s.hidden = s.id !== `calc-${pick.select.value}`;
     remember("solum.calculator", pick.select.value);

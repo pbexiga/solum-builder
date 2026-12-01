@@ -71,6 +71,37 @@ def test_resistor_colour_code(page: Page, base_url: str) -> None:
     expect(page.locator("#resistor-code")).to_have_count(0)
 
 
+def test_ohms_law_explained(page: Page, base_url: str) -> None:
+    """Help → Ohm's law (D-421): the simple explanation, opened from the Help menu and from
+    the calculator's link."""
+    open_circuit(page, base_url)
+    menu(page, "help-menu", "menu-ohms-law")
+    sheet = page.locator("#ohms-law")
+    expect(sheet).to_contain_text("I = 9 V / 4700 Ω = 0.0019 A = 1.9 mA")
+    expect(sheet.locator("h3").first).to_have_text("The law")
+    page.keyboard.press("Escape")
+    menu(page, "tools-menu", "menu-calculators")
+    page.locator("#calc-pick").select_option("ohms")
+    page.locator("#open-ohms-law").click()
+    expect(page.locator("#ohms-law")).to_be_visible()
+    expect(page.locator("#calculators")).to_have_count(0)
+
+
+def test_led_resistor_chart(page: Page, base_url: str, browser_errors: list[str]) -> None:
+    """Help → LED resistors (D-421): the chart of currents on 9 V by LED colour, with the
+    suggestions and the sum worked from the same numbers."""
+    open_circuit(page, base_url)
+    menu(page, "help-menu", "menu-led-resistors")
+    sheet = page.locator("#led-resistors")
+    expect(sheet.locator("#led-chart thead tr").first).to_have_text("ResistorRedGreenBlueWhite")
+    expect(sheet.locator("#led-chart tbody tr")).to_have_count(9)
+    expect(sheet.locator("#led-chart tbody tr").nth(4)).to_have_text("4k71.5 mA1.5 mA1.4 mA1.4 mA")
+    expect(sheet).to_contain_text("Start with 4k7")
+    expect(sheet).to_contain_text("(9 − 1.77) / 4700 = 1.5 mA")
+    expect(sheet).to_contain_text("far under each LED's maximum (30 mA or 25 mA)")
+    assert browser_errors == []
+
+
 def test_resistor_colour_chart(page: Page, base_url: str) -> None:
     """Help → Resistor colour code (D-095): the chart like the paper card, every colour
     painted, every multiplier, the tolerance letters, and two labelled examples."""
@@ -577,6 +608,22 @@ def test_calculators(page: Page, base_url: str, browser_errors: list[str]) -> No
     expect(page.locator("#filter-found")).to_have_text("1.59 nF: use 1n5 (E12)")
     expect(result).to_contain_text("106 Hz, +6.1 %")
 
+    # Ohm's law (D-421): 9 V and 2 mA want 4k5, between 3k9 and 4k7
+    pick.select_option("ohms")
+    page.locator("#ohms-v").fill("9")
+    page.locator("#ohms-i").fill("2m")
+    expect(page.locator("#ohms-answer")).to_have_text("4.5 kΩ")
+    expect(page.locator("#ohms-standard tbody tr").nth(0)).to_contain_text("3k9")
+    expect(page.locator("#ohms-standard thead")).to_have_text(
+        "ResistorCurrentPowerCurrent vs asked"
+    )
+    expect(page.locator("#ohms-quarter")).to_have_text(
+        "18 mW in the resistor: fine for a ¼ W resistor."
+    )
+    page.locator("#ohms-r").fill("4k7")
+    expect(page.locator("#calc-ohms .error")).to_contain_text("leave the third blank")
+    expect(page.locator("#ohms-series")).to_be_hidden()
+
     # Voltage divider: 9 V, 10k and 10k, then a 100k load
     pick.select_option("divider")
     expect(page.locator("#div-supply")).to_have_value("9")
@@ -636,7 +683,7 @@ def test_the_calculators_window_grows_downwards(page: Page, base_url: str) -> No
         page.locator(field).fill(value)
     expect(page.locator("#filter-change")).to_be_visible()
     seen = {}
-    for name in ("filter", "divider", "combine", "db"):
+    for name in ("filter", "ohms", "divider", "combine", "db"):
         page.locator("#calc-pick").select_option(name)
         seen[name] = page.evaluate(MEASURE_CALCULATORS)
         assert (seen[name]["wider"], seen[name]["taller"]) == (0, 0), name

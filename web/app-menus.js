@@ -7,7 +7,7 @@
 
 import { closeForm, openForm } from "./editor/form.js";
 import { exportSheet } from "./export.js";
-import { aboutSheet, capacitorSheet, hotkeysSheet, manualSheet, resistorGuideSheet } from "./help.js";
+import { aboutSheet, capacitorSheet, hotkeysSheet, ledResistorSheet, manualSheet, ohmsLawSheet, resistorGuideSheet } from "./help.js";
 import { menu, openMenu } from "./menus.js";
 import { isNamedNet, nameNet, setNetNote, setPartNote } from "./notes-logic.js";
 import { addModelSheet, converterSheet, partsSheet, calculatorsSheet, resistorSheet } from "./tools.js";
@@ -172,6 +172,8 @@ export function appMenus(host, schematic, app) {
       "-",
       { label: "Choosing capacitors…", id: "menu-capacitors", run: () => app.report(capacitorSheet()) },
       { label: "Resistor colour code and values…", id: "menu-resistor-guide", run: () => app.report(resistorGuideSheet()) },
+      { label: "Ohm's law…", id: "menu-ohms-law", hint: "voltage, current and resistance, simply", run: ohmsLawSheet },
+      { label: "LED resistors…", id: "menu-led-resistors", hint: "which resistor for a status LED", run: () => app.report(ledResistorSheet()) },
       "-",
       { label: "About Solum Builder…", id: "menu-about", run: () => app.report(aboutSheet()) },
     ];

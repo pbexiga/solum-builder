@@ -1038,6 +1038,7 @@ table.readout tr.rail th { color: var(--text-2); }
 #calculators.sheet { align-self: flex-start; margin-top: max(0px, calc((100vh - 802px) / 2)); max-height: min(770px, calc(100vh - 32px)); }
 #calculators .sheet-body { overflow-x: hidden; }
 .calculator > p:first-child { margin-top: 0; }
+.calculator > .explain { margin-bottom: 12px; }
 #calculators .tool-result h3 { margin: 10px 0 2px; font-size: inherit; color: var(--text); }
 #calculators .tool-result th { font-weight: normal; text-align: left; padding-right: 14px; }
 #calculators .tool-result td.values { padding-right: 14px; }

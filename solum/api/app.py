@@ -44,6 +44,8 @@ from solum.calculators import (
     db_view,
     divider_view,
     filter_view,
+    led_chart,
+    ohms_view,
 )
 from solum.circuit.connectivity import ConnectivityError, connect
 from solum.circuit.enclosures import SIZES as ENCLOSURE_SIZES
@@ -847,6 +849,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         """Help → Choosing capacitors and the inspector's kind hints (D-095)."""
         return capacitor_guide(settings.library_dir).model_dump()
 
+    @app.get("/api/guides/led-resistors")
+    def led_resistors() -> dict[str, Any]:
+        """Help → LED resistors: the current each resistor gives each LED colour (D-421)."""
+        return led_chart(models)
+
     @app.get("/api/guides/pickups")
     def pickups() -> dict[str, Any]:
         """The guitar input's pickup choices, measured (D-096)."""
@@ -936,6 +943,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def decibels(db: str = "", times: str = "", volts: str = "") -> dict[str, Any]:
         """Calculators → Decibels (D-320)."""
         return db_view(db, times, volts)
+
+    @app.get("/api/tools/ohms")
+    def ohms_law(v: str = "", i: str = "", r: str = "", series: str = "E12") -> dict[str, Any]:
+        """Calculators → Ohm's law (D-421)."""
+        return ohms_view(v, i, r, series)
 
     @app.post("/api/view")
     def view(req: CircuitRequest) -> dict[str, Any]:

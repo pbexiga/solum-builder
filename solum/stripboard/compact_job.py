@@ -46,11 +46,15 @@ LARGE = 25  # board parts past which a layout made for you is likely larger than
 # more 1.16-1.74x their area, D-413)
 PROGRESS_EVERY = 0.2  # seconds between a worker's reports
 SAMPLE = 0.5  # seconds of real steps the estimate times
-# the opening's speed against a whole run's (it speeds up as the board shrinks) and a run
-# lasting as long as its slowest seed: 0.70 at P6h5g; re-measured 2026-11-26 on the Mac, nine
-# starters' Quick runs took 1.07–2.1× that estimate (median 1.42), so 0.70 / 1.42 (D-399)
-RAMP = 0.49
+# a whole run's speed against the opening's (the sample's speed is divided by it): the board
+# shrinks as it goes, but a run lasts as long as its slowest seed and its workers share the
+# machine. 0.49 (D-399); re-measured 2026-12-01 on Linux (16 cores, 4 workers), all 19
+# starters' runs took 1.36-2.78x that estimate (median 1.72), so 0.49 x 1.72 (D-425)
+RAMP = 0.84
 SPAWN = 1.5  # seconds a run spends starting its workers (measured on a Mac)
+# the flat attempt (D-403) waits for a free worker when the seeds fill them all, then runs
+# alone: a When needed run took 1.41-1.86x Never's (median 1.72), so 0.8 of a round (D-425)
+FLAT_ROUND = 0.8
 FELL_BACK = "Couldn't do better than the first rough layout: here it is."
 
 
@@ -214,7 +218,7 @@ def estimate(layout: Layout | None, circuit: Circuit, models: ModelLibrary,
 
     steps = steps_for(len(pb.refs))
     flat = flat_needed(pb)
-    # the flat attempt too (D-403): it starts as the quickest attempt ends and runs
-    # mostly alone, so it costs its share, not a whole round (TS808: +26 %, 4 workers)
-    rounds = max(math.ceil(ATTEMPTS / WORKERS), (ATTEMPTS + flat) / WORKERS)
+    rounds: float = math.ceil(ATTEMPTS / WORKERS)
+    if flat and math.ceil((ATTEMPTS + 1) / WORKERS) > rounds:
+        rounds += FLAT_ROUND  # the flat attempt needs a round of its own (D-425)
     return Estimate(round(SPAWN + base + rounds * steps / speed, 1), len(pb.refs))

@@ -131,6 +131,7 @@ class BatteryGuide(BaseModel):
     title: str
     intro: str
     source: str
+    load_ohms: float = Field(gt=0)  # the datasheet test's load, into which `hours` were read
     states: list[BatteryState] = Field(min_length=1)
 
 

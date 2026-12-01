@@ -40,6 +40,7 @@ from solum.calculators import KINDS as FILTER_KINDS
 from solum.calculators import (
     SERIES_CHOICES,
     FilterError,
+    battery_capacity,
     combine_view,
     db_view,
     divider_view,
@@ -526,6 +527,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         pickup_names = {p.kind: p.name for p in pickup_guide(settings.library_dir).pickups}
     except GuideError:  # a broken guide: the pickup's name stays "pickup"
         pickup_names = {}
+    try:  # the Power chip's battery life (D-423)
+        battery_ah = battery_capacity(battery_guide(settings.library_dir))
+    except GuideError:  # a broken guide: no battery life shown
+        battery_ah = 0.0
 
     def view_of(circuit: Circuit) -> dict[str, Any]:
         return circuit_view(circuit, models, pickup_names)
@@ -1172,7 +1177,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.post("/api/run")
     def run(req: RunRequest) -> dict[str, Any]:
-        return run_view(*runnable(req.circuit), req.nodes, req.level, req.curves)
+        return run_view(*runnable(req.circuit), req.nodes, req.level, req.curves, battery_ah)
 
     @app.post("/api/impedance")
     def impedance(req: CircuitRequest) -> dict[str, Any]:

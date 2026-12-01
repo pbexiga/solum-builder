@@ -85,8 +85,13 @@ header .sep { width: 1px; align-self: stretch; margin: 2px 0; background: var(--
 .board-button[aria-pressed="true"], .board-button[aria-pressed="true"]:hover { border-color: var(--accent); background: var(--info-bg); color: var(--text); }
 .power { display: flex; align-items: center; gap: 8px; color: var(--text-2); }
 /* who powers the pedal when the drawing has a battery or a DC jack (D-145) */
-.power-chip { color: var(--text-2); font-family: var(--font-mono); font-size: 11px; border: 1px solid var(--border); border-radius: 3px; padding: 0 5px; white-space: nowrap; flex: none; } /* as the Not saved chip */
+.power-chip { display: inline-flex; flex-direction: column; align-items: center; color: var(--text-2); font-family: var(--font-mono); font-size: 11px; line-height: 13px; border: 1px solid var(--border); border-radius: 3px; padding: 0 6px; white-space: nowrap; flex: none; } /* as the Not saved chip */
+/* a monospace face sits high in its line: a pixel above the text centres it in the box */
+.power-chip-name { padding-top: 1px; }
 .power-chip.battery { color: var(--accent-hi); border-color: var(--accent-hi); }
+/* on a battery, the last run's draw and battery life under it (D-423) */
+.power-chip-life { font-size: 10px; line-height: 13px; padding-bottom: 1px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.power-chip.stale .power-chip-life { opacity: 0.5; }
 .power-chip[hidden] { display: none; }
 .power select:disabled { opacity: 0.5; cursor: not-allowed; }
 .power-draw { font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--text-2); }
@@ -136,10 +141,10 @@ a.button:hover { border-color: var(--accent); color: var(--accent-hi); }
 a.button[hidden] { display: none; }
 button:disabled { opacity: 0.45; cursor: default; border-color: var(--border); color: var(--text-3); }
 button.primary { background: var(--accent); border-color: var(--accent); color: var(--text); }
-.dirty { color: var(--warning); font-family: var(--font-mono); font-size: 11px; border: 1px solid var(--warning); border-radius: 3px; padding: 0 5px; white-space: nowrap; flex: none; }
+.dirty { color: var(--warning); font-family: var(--font-mono); font-size: 11px; line-height: 13px; border: 1px solid var(--warning); border-radius: 3px; padding: 1px 6px 0; white-space: nowrap; flex: none; }
 .dirty[hidden] { display: none; }
 .badges { display: inline-flex; gap: 6px; flex: none; }
-.badge { font-family: var(--font-mono); font-size: 11px; color: var(--text-2); border: 1px solid var(--border); border-radius: 3px; padding: 0 5px; white-space: nowrap; }
+.badge { font-family: var(--font-mono); font-size: 11px; line-height: 13px; color: var(--text-2); border: 1px solid var(--border); border-radius: 3px; padding: 1px 6px 0; white-space: nowrap; }
 .badge.block { color: var(--accent-hi); border-color: var(--accent); text-transform: uppercase; letter-spacing: 0.08em; }
 .badge.readonly { color: var(--text-3); }
 kbd {

@@ -488,11 +488,36 @@ def test_a_battery_with_no_dc_jack_says_to_draw_one(page: Page, base_url: str) -
     DC jack, not to plug one in."""
     open_fixture(page, base_url, "battery-alone")
     chip = page.locator("#power-chip")
-    expect(chip).to_have_text("Battery · 9 V")
+    expect(chip.locator(".power-chip-name")).to_have_text("Battery · 9 V")
     expect(chip).to_have_attribute("title", re.compile(r"draw a DC jack"))
     menu = page.locator("#power")
     expect(menu).to_be_disabled()
     expect(menu).to_have_attribute("title", re.compile(r"Draw a DC jack to use it\.$"))
+
+
+def test_on_a_battery_the_chip_says_the_draw_and_how_long_it_lasts(
+    page: Page, base_url: str
+) -> None:
+    """D-423 (C3's accept line): on a battery the chip's second line is the run's current and
+    about how long a 9 V battery lasts at it, the current no longer beside the menu; greyed
+    when the run is stale; a heavier load and a run change it. The fixture's R2, 10k across
+    9 V: 900 µA, 0.6034 Ah / 0.9 mA = 670 h; 4k7: 1.91 mA, 315 h → ~320 h."""
+    open_fixture(page, base_url, "battery-alone")
+    life = page.locator("#power-chip .power-chip-life")
+    expect(life).to_have_text("900 µA · ~670 h")
+    expect(page.locator("#power-draw")).to_be_hidden()
+    expect(page.locator("#power-chip")).to_have_attribute(
+        "title", re.compile(r"about 670 h to nearly flat")
+    )
+    page.locator('g.part[data-ref="R2"]').dblclick()
+    page.locator("#field-value").fill("4k7")
+    page.locator("form.popup button.primary").click()
+    expect(page.locator("#power-chip")).to_have_class(re.compile("stale"))
+    before = updates(page)
+    page.locator("#run").click()
+    wait_for_update(page, before)
+    expect(life).to_have_text("1.91 mA · ~320 h")
+    expect(page.locator("#power-chip")).not_to_have_class(re.compile("stale"))
 
 
 def test_the_dc_jacks_text_follows_its_power_switch(page: Page, base_url: str) -> None:
@@ -603,12 +628,13 @@ def test_a_cable_out_keeps_the_curves_and_no_power_says_why(page: Page, base_url
     said = "The pedal has no power: J2 has no cable in, so its battery is cut off."
     expect(page.locator("#frequency-plot")).to_contain_text(f"No frequency response. {said}")
     expect(page.locator("#scope-plot")).to_contain_text(f"No waveform. {said}")
-    expect(page.locator("#power-chip")).to_have_text("Battery · cut off")
+    expect(page.locator("#power-chip .power-chip-name")).to_have_text("Battery · cut off")
+    expect(page.locator("#power-chip .power-chip-life")).to_have_count(0)  # no draw, no life
     before = updates(page)
     power.locator('[data-position="0"]').click()
     wait_for_update(page, before)
     expect(page.locator("#frequency-plot")).not_to_contain_text("no power")
-    expect(page.locator("#power-chip")).to_have_text("Battery · 9 V")
+    expect(page.locator("#power-chip .power-chip-name")).to_have_text("Battery · 9 V")
 
 
 def test_the_guitar_inputs_own_ring_cuts_the_battery_from_knobs(page: Page, base_url: str) -> None:
@@ -631,21 +657,21 @@ def test_the_guitar_inputs_own_ring_cuts_the_battery_from_knobs(page: Page, base
     saved = page.request.post(f"{base_url}api/circuits", data={"circuit": circuit, "name": "ring"})
     open_circuit(page, base_url, "circuit/" + saved.json()["circuit"]["id"])
     chip = page.locator("#power-chip")
-    expect(chip).to_have_text("Battery · 9 V")
+    expect(chip.locator(".power-chip-name")).to_have_text("Battery · 9 V")
     cable = page.locator('#knobs-body [data-knob="IN.plug"]')
     expect(cable).to_contain_text("Guitar cable")
     for at, said in ((1, "has a TRS cable in"), (2, "has no cable in")):
         before = updates(page)
         cable.locator(f'[data-position="{at}"]').click()
         wait_for_update(page, before)
-        expect(chip).to_have_text("Battery · cut off")
+        expect(chip.locator(".power-chip-name")).to_have_text("Battery · cut off")
         expect(page.locator("#frequency-plot")).to_contain_text(
             f"The pedal has no power: IN {said}, so its battery is cut off."
         )
     before = updates(page)
     cable.locator('[data-position="0"]').click()
     wait_for_update(page, before)
-    expect(chip).to_have_text("Battery · 9 V")
+    expect(chip.locator(".power-chip-name")).to_have_text("Battery · 9 V")
     expect(page.locator("#frequency-plot canvas").first).to_be_visible()
 
 

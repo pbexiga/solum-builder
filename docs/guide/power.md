@@ -10,6 +10,8 @@ A pedal's power starts at the adapter's DC plug: mains is never simulated. There
 
 Beside the menu, after a run, is the current the circuit draws from the supply (*1.82 mA*): what to size a battery or an adapter by.
 
+When a [battery](#battery) powers the pedal, the chip beside **Power** says so (*Battery · 9 V*) and, after a run, takes the current on a second line with about how long a 9 V alkaline battery would last at it: *4.2 mA · ~140 h*. It greys with the current when the circuit has changed since the run; run again to see what a change (a bigger LED resistor, say) buys. The hours are the battery's capacity, about 600 mAh to *Nearly flat* on Energizer's 522 sheet, divided by the current, rounded so they don't look exact. Treat them as a rough guide: a battery gives a little more than its share at a very small draw and less at a heavy one (an LED at 20 mA, a charge pump), and past about 1000 h (*1000+ h*) its shelf life ends it first.
+
 18 V or −9 V made *inside* the pedal from a 9 V supply is a charge pump's job, on its own net: see [Charge pumps and regulators](#charge-pumps-and-regulators).
 
 ## Which parts to draw

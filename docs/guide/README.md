@@ -44,3 +44,4 @@ This guide opens in the app from **Help → Documentation**. Type in the search 
 
 - [Germanium transistors](germanium.md): swapping a transistor's model, entering your own unit's gain and leakage, and what the swap changes.
 - [Germanium study](germanium-study.md): the simulations behind that page, with every figure per card and per starter.
+- [Tube model study](tube-model-study.md): how a triode is simulated, from starved plate to high voltage: the equations and the hand-over between them, every fitted number, the data, the errors and the checks.

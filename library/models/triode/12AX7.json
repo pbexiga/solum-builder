@@ -51,56 +51,213 @@
   },
   "fit": {
     "sheet": "JJ Electronic ECC83S data sheet (2 pages, current production); Merlin Blencowe, Triodes at Low Voltages (valvewizard.co.uk)",
-    "figure": "JJ ECC83S page 2, plate characteristics (Ug 0 to -4 V, Ua to 375 V); Blencowe Fig. 2 (anode curves at 0-10 V, ten samples averaged) and Fig. 3 (grid current at Va = 12 V)",
+    "figure": "JJ ECC83S page 2, plate characteristics (Ug 0 to -4 V, Ua to 375 V) and transfer characteristics (Ua 100-250 V); Blencowe Fig. 2 (anode curves at 0-10 V, ten samples averaged) and Fig. 3 (grid current at Va = 12 V)",
     "points": [],
-    "method": "The V0 spike (D-426): ten numbers (G, mu, gamma, C, Gg, xi, Cg, mulo, Vl; Ig0 held at 0) fitted together by least squares to the JJ chart's plate curves, Blencowe's low-voltage curves and grid current, each range weighted equally. Scripts in scratch/v0 (fit3.py); the fit-model skill's triode form follows in V2.",
-    "note": "Plate current rms error: 0-3 V 15 %, 3-9 V 8 %, 60-150 V 12 %, 150-400 V 18 %; grid current 3 %. 10-60 V rests on few points (about 25 %). Tubes vary: Blencowe measured up to ±50 % in plate resistance between samples at low voltage."
+    "method": "Twelve numbers (the high-voltage law G, mu, gamma, C; grid current Gg, xi, Cg, no floor; the low-voltage law G_lo, mu_lo, gamma_lo, C_lo; the hand-over Vx) fitted together by least squares to the curves in .claude/skills/fit-model/worked/triode/data.json, each data set weighted equally, errors relative with a floor of 3 % of the sheet chart's full scale (1 % of Blencowe's, 2 µA for grid current), plate current held rising with plate voltage; the best of 40 starts (fit_triodes.py, D-426). Capacitances: JJ Electronic ECC83S data sheet (2 pages, current production), Capacitances: cg/k 1.6 pF, cg/a 1.7 pF, ca 0.33 pF",
+    "note": "Error of the fit: low-voltage plate 0-3 V 11.0 % rms; low-voltage plate 3-10 V 6.2 % rms; sheet plate 0-60 V 10.7 % rms; sheet plate 60-150 V 5.8 % rms; sheet plate 150-450 V 6.6 % rms; sheet transfer 60-150 V 4.9 % rms; sheet transfer 150-450 V 6.0 % rms; grid current 0.6 % rms. Tubes vary: Blencowe measured up to ±50 % in plate resistance between samples at low voltage. 10-60 V rests on the sheet's lowest curves near their foot."
   },
   "validation": [
     {
       "quantity": "ia",
       "conditions": {
-        "b_plus": 250.0,
+        "va": 250,
+        "vgk": -2
+      },
+      "datasheet": {
+        "typ": 0.0012,
+        "tol": 0.00011999999999999999,
+        "source": "JJ Electronic ECC83S data sheet (2 pages, current production)",
+        "note": "Typical characteristics, Ua 250 V, Ug -2 V (page 1)"
+      },
+      "simulated": 0.00126447
+    },
+    {
+      "quantity": "gm",
+      "conditions": {
+        "va": 250,
+        "vgk": -2
+      },
+      "datasheet": {
+        "typ": 0.0016,
+        "tol": 0.00016,
+        "source": "JJ Electronic ECC83S data sheet (2 pages, current production)",
+        "note": "Typical characteristics, Ua 250 V, Ug -2 V (page 1)"
+      },
+      "simulated": 0.00172295
+    },
+    {
+      "quantity": "ra",
+      "conditions": {
+        "va": 250,
+        "vgk": -2
+      },
+      "datasheet": {
+        "typ": 62500.0,
+        "tol": null,
+        "source": "JJ Electronic ECC83S data sheet (2 pages, current production)",
+        "note": "Typical characteristics, Ua 250 V, Ug -2 V (page 1): the model is 12 % under; JJ's own plate curves give about 59 kΩ here (6 % under this typical), and the model is 7 % under them: shown, not checked (the user, 2026-12-01)"
+      },
+      "simulated": 54878.2
+    },
+    {
+      "quantity": "mu",
+      "conditions": {
+        "va": 250,
+        "vgk": -2
+      },
+      "datasheet": {
+        "typ": 100,
+        "tol": 10.0,
+        "source": "JJ Electronic ECC83S data sheet (2 pages, current production)",
+        "note": "Typical characteristics, Ua 250 V, Ug -2 V (page 1)"
+      },
+      "simulated": 94.5525
+    },
+    {
+      "quantity": "ia",
+      "conditions": {
+        "va": 100,
+        "vgk": -1
+      },
+      "datasheet": {
+        "typ": 0.0005,
+        "tol": null,
+        "source": "General Electric 12AX7 data sheet ET-T509B (6-53)",
+        "note": "Typical characteristics, Ua 100 V, Ug -1 V (page 1, class A, each section): another maker's tube, shown for comparison, not checked (makers differ)"
+      },
+      "simulated": 0.000466554
+    },
+    {
+      "quantity": "gm",
+      "conditions": {
+        "va": 100,
+        "vgk": -1
+      },
+      "datasheet": {
+        "typ": 0.00125,
+        "tol": null,
+        "source": "General Electric 12AX7 data sheet ET-T509B (6-53)",
+        "note": "Typical characteristics, Ua 100 V, Ug -1 V (page 1, class A, each section): another maker's tube, shown for comparison, not checked (makers differ)"
+      },
+      "simulated": 0.00100973
+    },
+    {
+      "quantity": "ra",
+      "conditions": {
+        "va": 100,
+        "vgk": -1
+      },
+      "datasheet": {
+        "typ": 80000.0,
+        "tol": null,
+        "source": "General Electric 12AX7 data sheet ET-T509B (6-53)",
+        "note": "Typical characteristics, Ua 100 V, Ug -1 V (page 1, class A, each section): another maker's tube, shown for comparison, not checked (makers differ)"
+      },
+      "simulated": 94850.1
+    },
+    {
+      "quantity": "mu",
+      "conditions": {
+        "va": 100,
+        "vgk": -1
+      },
+      "datasheet": {
+        "typ": 100,
+        "tol": null,
+        "source": "General Electric 12AX7 data sheet ET-T509B (6-53)",
+        "note": "Typical characteristics, Ua 100 V, Ug -1 V (page 1, class A, each section): another maker's tube, shown for comparison, not checked (makers differ)"
+      },
+      "simulated": 95.7731
+    },
+    {
+      "quantity": "ia",
+      "conditions": {
+        "b_plus": 250,
         "ra": 47000.0,
         "rk": 1200.0
       },
       "datasheet": {
         "typ": 0.00118,
-        "tol": 0.1,
+        "tol": 0.00011800000000000001,
         "source": "JJ Electronic ECC83S data sheet (2 pages, current production)",
         "note": "Resistance-coupled amplifier, cathode grid bias: Ub 250 V, Ra 47 k, Rk 1.2 k (Rg 150k, the next grid: no DC effect)"
       },
-      "simulated": 0.001225054
+      "simulated": 0.0011945
     },
     {
       "quantity": "ia",
       "conditions": {
-        "b_plus": 250.0,
+        "b_plus": 400,
+        "ra": 47000.0,
+        "rk": 680.0
+      },
+      "datasheet": {
+        "typ": 0.00245,
+        "tol": 0.000245,
+        "source": "JJ Electronic ECC83S data sheet (2 pages, current production)",
+        "note": "Resistance-coupled amplifier, cathode grid bias: Ub 400 V, Ra 47 k, Rk 0.68 k (Rg 150k)"
+      },
+      "simulated": 0.00249289
+    },
+    {
+      "quantity": "ia",
+      "conditions": {
+        "b_plus": 250,
         "ra": 100000.0,
         "rk": 1500.0
       },
       "datasheet": {
         "typ": 0.00086,
-        "tol": 0.1,
+        "tol": 8.6e-05,
         "source": "JJ Electronic ECC83S data sheet (2 pages, current production)",
-        "note": "Resistance-coupled amplifier, cathode grid bias: Ub 250 V, Ra 100 k, Rk 1.5 k (Rg 330k, the next grid: no DC effect)"
+        "note": "Resistance-coupled amplifier, cathode grid bias: Ub 250 V, Ra 100 k, Rk 1.5 k (Rg 330k)"
       },
-      "simulated": 0.000903371
+      "simulated": 0.000873544
     },
     {
       "quantity": "ia",
       "conditions": {
-        "b_plus": 250.0,
+        "b_plus": 400,
+        "ra": 100000.0,
+        "rk": 820.0
+      },
+      "datasheet": {
+        "typ": 0.00172,
+        "tol": 0.000172,
+        "source": "JJ Electronic ECC83S data sheet (2 pages, current production)",
+        "note": "Resistance-coupled amplifier, cathode grid bias: Ub 400 V, Ra 100 k, Rk 0.82 k (Rg 330k)"
+      },
+      "simulated": 0.0017584
+    },
+    {
+      "quantity": "ia",
+      "conditions": {
+        "b_plus": 250,
         "ra": 220000.0,
         "rk": 2700.0
       },
       "datasheet": {
         "typ": 0.00048,
-        "tol": 0.1,
+        "tol": 4.8e-05,
         "source": "JJ Electronic ECC83S data sheet (2 pages, current production)",
-        "note": "Resistance-coupled amplifier, cathode grid bias: Ub 250 V, Ra 220 k, Rk 2.7 k (Rg 680k, the next grid: no DC effect)"
+        "note": "Resistance-coupled amplifier, cathode grid bias: Ub 250 V, Ra 220 k, Rk 2.7 k (Rg 680k)"
       },
-      "simulated": 0.000519452
+      "simulated": 0.000503446
+    },
+    {
+      "quantity": "ia",
+      "conditions": {
+        "b_plus": 400,
+        "ra": 220000.0,
+        "rk": 1200.0
+      },
+      "datasheet": {
+        "typ": 0.00102,
+        "tol": 0.00010200000000000001,
+        "source": "JJ Electronic ECC83S data sheet (2 pages, current production)",
+        "note": "Resistance-coupled amplifier, cathode grid bias: Ub 400 V, Ra 220 k, Rk 1.2 k (Rg 680k)"
+      },
+      "simulated": 0.00105041
     }
   ]
 }

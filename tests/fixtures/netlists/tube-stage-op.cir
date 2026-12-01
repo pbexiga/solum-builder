@@ -12,16 +12,16 @@ X_V1B v_ 0 0 12AX7
 R_V1C_1 v_ v1c_ct 42
 R_V1C_2 v1c_ct 0 42
 R_OUT o 0 1000000
-* 12AX7 (ECC83) triode, one section (our model from JJ's ECC83S sheet and Blencowe's curves)
-* Built by Solum Builder (D-426): Dempwolf-Holters-Zolzer with mu falling at low plate voltage
-* mu(Va) = mu*(Va+Vl)/(Va+Vl*mu/mulo): mu=96.8973, mulo=23.8949, Vl=18.9071 V
+* 12AX7 triode, one section (our model, D-426: JJ Electronic ECC83S data sheet (2 pages, current production); Merlin Blencowe, Triodes at Low Voltages (valvewizard.co.uk))
+* Dempwolf-Holters-Zolzer cathode laws, low-voltage handed over to high by s = 1/(1+(Va/Vx)^2)
+* G=0.00179643, mu=93.7641, gamma=1.13968, C=2.93112, Gg=0.000533909, xi=1.24626, Cg=7.10973, G_lo=0.00206889, mu_lo=54.0994, gamma_lo=1.26671, C_lo=6.20646, Vx=22.2705
 .subckt 12AX7 P G K
 * pins: plate grid cathode
-Bp P K I = 0.00116374*pwr(ln(1+exp(5.69368*((V(P,K)*(max(V(P,K),0)+76.6711)/(96.8973*(max(V(P,K),0)+18.9071)))+V(G,K))))/5.69368,1.21624) - (0.00168261*pwr(ln(1+exp(2.96783*V(G,K)))/2.96783,2.80735))
-Bg G K I = (0.00168261*pwr(ln(1+exp(2.96783*V(G,K)))/2.96783,2.80735))
-Cgk G K 1.6p
-Cga G P 1.7p
-Cak P K 0.33p
+Bp P K I = max((1/(1+(max(V(P,K),0)/22.2705)*(max(V(P,K),0)/22.2705)))*0.00206889*pwr(ln(1+exp(6.20646*(V(P,K)/54.0994+V(G,K))))/6.20646,1.26671)+(1-(1/(1+(max(V(P,K),0)/22.2705)*(max(V(P,K),0)/22.2705))))*0.00179643*pwr(ln(1+exp(2.93112*(V(P,K)/93.7641+V(G,K))))/2.93112,1.13968)-0.000533909*pwr(ln(1+exp(7.10973*V(G,K)))/7.10973,1.24626),0)*(1-exp(-max(V(P,K),0)/0.1))
+Bg G K I = 0.000533909*pwr(ln(1+exp(7.10973*V(G,K)))/7.10973,1.24626)
+Cgk G K 1.6e-12
+Cga G P 1.7e-12
+Cak P K 3.3e-13
 .ends 12AX7
 .op
 .end

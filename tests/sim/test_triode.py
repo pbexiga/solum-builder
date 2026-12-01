@@ -2,21 +2,36 @@
 ECC83S resistance-coupled table gives it, and its heater wired 12.6 V or 6.3 V.
 
 JJ's table (page 1, cathode grid bias): Ub 250 V, Ra 100 kΩ, Rk 1.5 kΩ, Rg 330 kΩ gives
-Ia 0.86 mA; Ub 250 V, Ra 47 kΩ, Rk 1.2 kΩ gives 1.18 mA. V0's fit (D-426) is within 8 % of
-the table, so 10 % here. The sheet's heater: 12.6 V at 150 mA, 6.3 V at 300 mA.
+Ia 0.86 mA; Ub 250 V, Ra 47 kΩ, Rk 1.2 kΩ gives 1.18 mA, 10 % here as in the model's
+record. The sheet's heater: 12.6 V at 150 mA, 6.3 V at 300 mA. And each triode's card in
+ngspice against the fitter's own sums (`fit_models.Triode`, D-426).
 """
 
+import importlib.util
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from solum.circuit.build import CircuitBuilder
+from solum.model_checks import triode_point
 from solum.models import ModelLibrary, load_models
-from solum.netlist import Op, generate_netlist
+from solum.netlist import Op, Tran, generate_netlist
 from solum.sim.native import NativeNgspice
 from solum.simulate import Simulator
 
 REPO = Path(__file__).parents[2]
+TRIODES = ("12AX7", "12AT7", "12AU7")
+_spec = importlib.util.spec_from_file_location("fit_models", REPO / "scripts" / "fit_models.py")
+assert _spec and _spec.loader
+fit = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(fit)
+
+
+def fitted(models: ModelLibrary, tube: str):
+    """The fitter's numbers, from the card's third comment line ("G=…, mu=…, …")."""
+    line = models.get(tube).card.splitlines()[2].lstrip("* ")
+    return fit.Triode.from_vector([float(kv.split("=")[1]) for kv in line.split(", ")])
 
 
 @pytest.fixture(scope="module")
@@ -91,3 +106,36 @@ def test_a_heater_on_the_supply_rail_counts_in_what_the_rail_delivers(
     op = Simulator(engine, models).op(b.part("OUT", "amp", "p").build())
     plate = (12.0 - op.voltages["p"]) / 100e3
     assert op.supply["V+"] == pytest.approx(12.0 / 84.0 + plate, rel=1e-3)
+
+
+@pytest.mark.sim
+@pytest.mark.parametrize("tube", TRIODES)
+@pytest.mark.parametrize(("va", "vgk"), [(250.0, -2.0), (100.0, -1.0), (40.0, -0.5), (12.0, 0.0),
+                                         (5.0, -0.2), (1.0, 0.3)])  # fmt: skip
+def test_the_card_in_ngspice_is_the_fitters_triode(
+    engine: NativeNgspice, models: ModelLibrary, tube: str, va: float, vgk: float
+) -> None:
+    ia = triode_point(engine, models, models.get(tube), va, vgk)[0]
+    assert ia == pytest.approx(
+        float(fitted(models, tube).ia(np.array(va), np.array(vgk))), rel=1e-4
+    )
+
+
+@pytest.mark.sim
+@pytest.mark.parametrize("tube", TRIODES)
+def test_a_starved_stage_on_12_v_runs_a_clipping_transient(
+    engine: NativeNgspice, models: ModelLibrary, tube: str
+) -> None:
+    """Grid-leak bias on 12 V (Blencowe's way), driven hard enough to clip both ways: the
+    plate swings through the hand-over's low end every cycle and the run completes."""
+    b = CircuitBuilder("starved").rail("V+", 12.0).part("IN", "guitar", "in")
+    b.part("C1", "capacitor", "in", "g", value="100n").part("R1", "resistor", "g", "0", value="1M")
+    b.part("R2", "resistor", "V+", "p", value="47k")
+    b.part("V1A", "triode", "p", "g", "0", model=tube, half="a")
+    b.part("V1B", "triode", model=tube, half="b")
+    b.part("V1C", "heater", pins={"F1": "V+", "F2": "0"}, model=tube)
+    b.part("C2", "capacitor", "p", "o", value="100n").part("R3", "resistor", "o", "0", value="1M")
+    run = Tran(freq=1e3, amplitude=2.0, stop=20e-3, max_step=10e-6)
+    netlist = generate_netlist(b.part("OUT", "amp", "o").build(), models, run)
+    plate = np.asarray(engine.run(netlist.text).plot("tran").vectors[netlist.nodes["p"]].real)
+    assert 0.0 < plate.min() < 4.0 and 8.0 < plate.max() <= 12.0

@@ -395,3 +395,73 @@ def test_one_capacitance_point_sets_cj0_with_the_default_grading() -> None:
     cj, vj, m = fit.fit_junction_cap([(0.5, 9e-12)])
     assert (vj, m) == (0.75, 0.33)
     assert cj / (1 + 0.5 / 0.75) ** 0.33 == pytest.approx(9e-12)
+
+
+# --- triodes (D-426) ---------------------------------------------------------------------
+HIGH = fit.CathodeLaw(g=2e-3, mu=100.0, gamma=1.5, c=5.0)
+LOW = fit.CathodeLaw(g=1e-3, mu=50.0, gamma=1.2, c=6.0)
+BLEND = fit.Triode(HIGH, gg=5e-4, xi=1.3, cg=7.0, low=LOW, vx=20.0)
+
+
+def test_a_cathode_law_is_dhz_by_hand() -> None:
+    # Va 200 V, Vg -1 V: x = softplus(5·(2 − 1))/5 = ln(1 + e⁵)/5
+    x = math.log1p(math.exp(5.0)) / 5.0
+    assert float(HIGH.ik(200.0, -1.0)) == pytest.approx(2e-3 * x**1.5, rel=1e-12)
+
+
+def test_the_low_law_has_all_of_the_current_at_zero_and_half_at_vx() -> None:
+    assert float(BLEND.share(0.0)) == 1.0
+    assert float(BLEND.share(20.0)) == pytest.approx(0.5)
+    assert float(BLEND.share(200.0)) == pytest.approx(1 / 101)
+    mid = (float(LOW.ik(20.0, 0.0)) + float(HIGH.ik(20.0, 0.0))) / 2
+    assert float(BLEND.ik(20.0, 0.0)) == pytest.approx(mid)
+
+
+def test_a_negative_plate_voltage_counts_as_zero_in_the_share() -> None:
+    assert float(BLEND.share(-5.0)) == 1.0
+
+
+def test_without_low_voltage_data_the_high_law_is_all() -> None:
+    high_only = fit.Triode(HIGH, gg=5e-4, xi=1.3, cg=7.0)
+    assert float(high_only.ik(5.0, 0.0)) == pytest.approx(float(HIGH.ik(5.0, 0.0)))
+    assert len(high_only.vector()) == 7
+
+
+def test_grid_current_has_no_floor() -> None:
+    assert float(BLEND.ig(-3.0)) < 1e-12
+
+
+def test_plate_current_is_never_negative() -> None:
+    # Va 0 with the grid 3 V positive: the grid takes more than the cathode gives
+    greedy = dataclasses.replace(BLEND, gg=5e-3)
+    assert float(greedy.ik(0.0, 3.0)) < float(greedy.ig(3.0))
+    assert float(greedy.ia(0.0, 3.0)) == 0.0
+
+
+def test_no_plate_current_at_or_below_zero_plate_volts() -> None:
+    assert float(BLEND.ia(0.0, 0.5)) == 0.0
+    assert float(BLEND.ia(-5.0, 1.0)) == 0.0
+    ungated = float(BLEND.ik(0.75, 0.0) - BLEND.ig(0.0))
+    assert float(BLEND.ia(0.75, 0.0)) == pytest.approx(ungated, rel=6e-4)
+
+
+def test_small_signal_mu_is_gm_times_ra() -> None:
+    ia, gm, ra, mu = BLEND.small_signal(250.0, -2.0)
+    assert ia > 0 and gm > 0 and ra > 0
+    assert mu == pytest.approx(gm * ra)
+
+
+def test_a_triode_survives_its_vector() -> None:
+    assert fit.Triode.from_vector(BLEND.vector()) == BLEND
+    assert len(BLEND.vector()) == len(fit.TRIODE_NAMES)
+
+
+def test_the_card_carries_both_laws_and_the_hand_over() -> None:
+    card = fit.triode_card("T1", BLEND, 1.6e-12, 1.7e-12, 0.33e-12, ["a test"])
+    assert card.startswith("* a test\n.subckt T1 P G K\n")
+    bp = next(line for line in card.splitlines() if line.startswith("Bp "))
+    assert bp.startswith("Bp P K I = max(") and bp.endswith(",0)*(1-exp(-max(V(P,K),0)/0.1))")
+    assert "max(V(P,K),0)/20" in bp and "V(P,K)/50" in bp and "V(P,K)/100" in bp
+    assert "Cga G P 1.7e-12" in card and card.endswith(".ends T1\n")
+    high_only = fit.triode_card("T2", fit.Triode(HIGH, 5e-4, 1.3, 7.0), 1e-12, 1e-12, 1e-12, [])
+    assert "max(V(P,K),0)/" not in high_only.split("*(1-exp")[0]

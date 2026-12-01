@@ -1,6 +1,6 @@
 ---
 name: fit-model
-description: Fit Solum Builder's own SPICE model to a maker's datasheet (BJT, diode, LED, JFET, op-amp) and add it to library/models with its record and measured checks. Use when a part has no model we may ship, or the user asks for a model built from a sheet.
+description: Fit Solum Builder's own SPICE model to a maker's datasheet (BJT, diode, LED, JFET, op-amp, triode) and add it to library/models with its record and measured checks. Use when a part has no model we may ship, or the user asks for a model built from a sheet.
 ---
 
 # Fit a model from a datasheet
@@ -9,7 +9,7 @@ Our models are a maker's own published card where one exists and may be shipped,
 own, built from the maker's datasheet (D-156, D-159). This skill is the second case. The
 decisions that set the method: D-161 (JFETs, range middles), D-162 (op-amp macromodel),
 D-163 (BJTs: Gummel-Poon from the typical curves), D-157/D-158/D-160 (LEDs and diodes),
-D-180 (OTAs), and `docs/guide/germanium-study.md` (germanium).
+D-180 (OTAs), D-426 (triodes), and `docs/guide/germanium-study.md` (germanium).
 
 Run everything from the repo's top folder. Anything that needs numpy or ngspice runs in the
 dev image: `make run CMD="python <script> <args>"` (`make dev-image` builds it).
@@ -43,8 +43,14 @@ dev image: `make run CMD="python <script> <args>"` (`make dev-image` builds it).
      whole single-part spec; 2N5088/2N5089, a family curve scaled per part).
    - Diode, LED, JFET, op-amp: an entry in `tools/fit_diodes.py`, `fit_leds.py`,
      `fit_jfets.py` or `fit_opamps.py`, shaped as its neighbours.
+   - Triode: its curves read into `worked/triode/data.json` (`digitize.py` for a vector
+     sheet, `blencowe.py` for Blencowe's low-voltage figures) and an entry in
+     `tools/fit_triodes.py`'s `PARTS`. It needs low-voltage curves as well as the sheet's:
+     search for them; without any the model holds only from the sheet's lowest plate
+     voltage (`va_min`, warned about). `worked/triode/NOTES.md` is the method.
    - Checks: every min/max row of the sheet's table that `solum/model_checks.py` can
-     measure, each citing its row.
+     measure, each citing its row. A typical figure's `tol` is in the quantity's own units
+     (10 % of 1.2 mA is `tol: 0.00012`), never a fraction.
 4. **Fit.** `make run CMD="python .claude/skills/fit-model/tools/fit_bjts.py ID"` (or the
    type's fitter). It writes `library/models/<type>/ID.lib` and `.json` and prints the card
    and its worst errors. Aim for hFE within a few percent, voltages within a few mV.

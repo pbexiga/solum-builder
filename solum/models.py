@@ -52,6 +52,8 @@ Quantity = Literal[
     "iol",
     "ioh",
     "ia",
+    "ra",
+    "mu",
 ]
 
 # Each quantity in plain words, as a datasheet names it (the parts list, 9c).
@@ -65,6 +67,7 @@ QUANTITY_NAMES: dict[str, str] = {
     "vout": "Output voltage", "gm": "Transconductance",
     "iout_max": "Peak output current", "v_switch": "Switching voltage",
     "iol": "Output current (low)", "ioh": "Output current (high)", "ia": "Plate current",
+    "ra": "Plate resistance", "mu": "Amplification factor",
 }  # fmt: skip
 
 # LTspice-only params that ngspice 44 rejects (D-029), kept as metadata instead:

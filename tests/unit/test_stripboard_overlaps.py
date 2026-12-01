@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from solum.circuit.io import circuit_to_dict, load_circuit, parse_circuit
+from solum.circuit.schema import SCHEMA_VERSION
 from solum.guides import footprint_table
 from solum.models import load_models
 from solum.stripboard.board import (
@@ -71,7 +72,7 @@ def test_outlines_overlap_by_how_far_they_run_into_each_other() -> None:
 def test_a_v39_board_has_no_notes_and_its_overlap_is_a_plain_warning() -> None:
     """v40 added `notes` and `dismissed`: a v39 board has neither, its overlap is warned of
     with no amount (the outlines are one maker's), and empty lists aren't written."""
-    assert V39.schema_ == 43 and (LAYOUT.notes, LAYOUT.dismissed) == ((), ())
+    assert V39.schema_ == SCHEMA_VERSION and (LAYOUT.notes, LAYOUT.dismissed) == ((), ())
     assert outline_overlaps(LAYOUT, BOARD) == [Overlap(("TR1", "C1"), TOUCH)]
     saved = circuit_to_dict(V39)["stripboard"]
     assert "notes" not in saved and "dismissed" not in saved

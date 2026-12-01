@@ -409,6 +409,23 @@ def regulator_vout(
     return _op(engine, models, b)["o"]
 
 
+def triode_ia(engine: SimEngine, models: ModelLibrary, model: Model, b_plus: float, ra: float,
+              rk: float) -> float:  # fmt: skip
+    """A triode's plate current in a common-cathode stage with cathode bias, as a sheet's
+    resistance-coupled table gives it (D-427): grid on ground through 1M, plate load `ra`
+    from `b_plus`, cathode resistor `rk`. Unit A of the tube; B and the heater unwired."""
+    b = (
+        CircuitBuilder("triode").rail("V+", b_plus)
+        .part("R1", "resistor", "V+", "p", value=format_value(ra, 6))
+        .part("R2", "resistor", "k", "0", value=format_value(rk, 6))
+        .part("R3", "resistor", "g", "0", value="1M")
+        .part("V1A", "triode", "p", "g", "k", model=model.id, half="a")
+        .part("V1B", "triode", model=model.id, half="b")
+        .part("V1C", "heater", model=model.id)
+    )  # fmt: skip
+    return (b_plus - _op(engine, models, b)["p"]) / ra
+
+
 def measure(engine: SimEngine, models: ModelLibrary, model: Model, quantity: str,
             conditions: dict[str, float]) -> float:  # fmt: skip
     """One validation quantity under the given conditions (see `Validation`)."""
@@ -464,6 +481,8 @@ def measure(engine: SimEngine, models: ModelLibrary, model: Model, quantity: str
             return ota_gm(engine, models, model, c["supply"], c["iabc"])
         case "iout_max":
             return ota_iout_max(engine, models, model, c["supply"], c["iabc"])
+        case "ia":
+            return triode_ia(engine, models, model, c["b_plus"], c["ra"], c["rk"])
         case "vout" if model.info.type == "regulator":
             return regulator_vout(engine, models, model, c["supply"], c["load"])
         case "vout":

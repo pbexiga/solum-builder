@@ -55,6 +55,9 @@ export const PALETTE = [
   { key: "y", type: "battery", name: "Battery", group: "Signal & power", prefix: "BAT", fields: { volts: 9, state: "fresh" } },
   { key: "k", type: "chargepump", name: "Charge pump", group: "Signal & power", prefix: "IC", model: "TC1044S" },
   { type: "regulator", name: "Regulator", group: "Signal & power", prefix: "IC", fields: {}, model: "78L12" },
+  // a dual triode as its two triodes and its heater, V1A to V1C, as KiCad's valves (D-427)
+  { type: "triode", name: "Dual triode", group: "Tubes", prefix: "V", fields: {}, model: "12AX7", halves: 2,
+    offsets: [[0, 0], [100, 0]], power: [200, 0], unit: "heater" },
 ];
 
 /**
@@ -280,15 +283,16 @@ export function chipRefs(circuit, ref) {
   return circuit.parts.filter((p) => isChipPart(p) && p.ref.slice(0, -1) === name).map((p) => p.ref).sort();
 }
 
-/** The part types that are a chip's units (D-180): with `half`, one of a chip of several. */
-export const CHIP_UNIT_TYPES = ["opamp", "inverter", "ota"];
+/** The part types that are a chip's units (D-180): with `half`, one of a chip of several; a tube's triodes too (D-427). */
+export const CHIP_UNIT_TYPES = ["opamp", "inverter", "ota", "triode"];
 
 /**
- * A unit or the power unit of a chip of several: a dual or quad op-amp, a 4049, an LM13700.
+ * A unit or the power unit of a chip of several: a dual or quad op-amp, a 4049, an LM13700;
+ * a tube's triode or its heater (D-427).
  * @param {any} part
  */
 export function isChipPart(part) {
-  return (CHIP_UNIT_TYPES.includes(part.type) && Boolean(part.half)) || part.type === "powerunit";
+  return (CHIP_UNIT_TYPES.includes(part.type) && Boolean(part.half)) || part.type === "powerunit" || part.type === "heater";
 }
 
 /**
@@ -353,7 +357,7 @@ export function addPart(circuit, type, pos, rot = 0, models = {}) {
   const halves = (entry.offsets ?? HALF_OFFSETS).slice(0, entry.halves).map(([dx, dy], i) => (
     { ...part, ref: `${ref}${"ABCDEF"[i]}`, half: "abcdef"[i], pos: [at[0] + dx, at[1] + dy] }));
   const [dx, dy] = entry.power ?? POWER_OFFSETS[entry.halves];
-  const unit = { ref: `${ref}${"ABCDEFG"[entry.halves]}`, type: "powerunit", pos: [at[0] + dx, at[1] + dy], ...(rot ? { rot } : {}), model: part.model };
+  const unit = { ref: `${ref}${"ABCDEFG"[entry.halves]}`, type: entry.unit ?? "powerunit", pos: [at[0] + dx, at[1] + dy], ...(rot ? { rot } : {}), model: part.model };
   const chip = [...halves, unit];
   return { circuit: inSeries({ ...circuit, parts: [...circuit.parts, ...chip] }, chip.map((h) => h.ref)), ref: `${ref}A` };
 }

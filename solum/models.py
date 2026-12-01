@@ -21,9 +21,10 @@ from solum.units import parse_spice_number
 
 ModelType = Literal[
     "diode", "led", "jfet", "bjt", "mosfet", "opamp", "inverter", "ota", "chargepump",
-    "regulator",
+    "regulator", "triode",
 ]  # fmt: skip
-CHIP_TYPES: tuple[ModelType, ...] = ("opamp", "inverter", "ota")  # drawn as chip units (D-180)
+# drawn as a chip's units (D-180); a dual triode's two and its heater too (D-427)
+CHIP_TYPES: tuple[ModelType, ...] = ("opamp", "inverter", "ota", "triode")
 Quantity = Literal[
     "vf",
     "vz",
@@ -50,6 +51,7 @@ Quantity = Literal[
     "v_switch",
     "iol",
     "ioh",
+    "ia",
 ]
 
 # Each quantity in plain words, as a datasheet names it (the parts list, 9c).
@@ -62,7 +64,7 @@ QUANTITY_NAMES: dict[str, str] = {
     "swing_neg": "Output swing (-)", "buffer_out": "Output as a buffer",
     "vout": "Output voltage", "gm": "Transconductance",
     "iout_max": "Peak output current", "v_switch": "Switching voltage",
-    "iol": "Output current (low)", "ioh": "Output current (high)",
+    "iol": "Output current (low)", "ioh": "Output current (high)", "ia": "Plate current",
 }  # fmt: skip
 
 # LTspice-only params that ngspice 44 rejects (D-029), kept as metadata instead:
@@ -344,16 +346,21 @@ class Model:
     def chip_spec(self) -> dict[str, Any] | None:
         """A chip model's chip, for its form (D-140, D-180): its part type, how many
         units, the pins it simulates, and the datasheet's pin numbers with where they were
-        read (or None). None for a model that isn't a chip."""
+        read (or None); a tube's heater voltage and current (D-427). None for a model that
+        isn't a chip."""
         if self.info.type not in CHIP_TYPES:
             return None
         package = self.info.package
-        return {
+        spec: dict[str, Any] = {
             "type": self.info.type,
             "halves": self.halves,
             "simulated": list(self.info.pins),
             "package": package.model_dump() if package else None,
         }
+        ratings = self.info.ratings
+        if "heater_v" in ratings and "heater_i" in ratings:  # a tube's, at 6.3 V (D-427)
+            spec["heater"] = {"volts": ratings["heater_v"], "amps": ratings["heater_i"]}
+        return spec
 
     def pin_number(self, pin: str, half: str | None = None) -> int | None:
         """The datasheet pin number of a chip's `pin` (on unit `half` of a chip of several), or

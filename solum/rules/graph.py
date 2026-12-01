@@ -44,6 +44,7 @@ from solum.circuit.schema import (
     Resistor,
     Switch,
     Trimmer,
+    Triode,
     VSource,
 )
 from solum.circuit.supply import battery_of, live_rails
@@ -153,7 +154,7 @@ def _battery_edges(circuit: Circuit, nets: Nets, part: Battery) -> list[Edge]:
 
 def bias_anchors(circuit: Circuit, nets: Nets) -> set[str]:
     """Nets whose DC voltage something drives: ground, supplies, live DC sources, op-amp
-    outputs and transistors' collector/emitter/drain/source."""
+    outputs, transistors' collector/emitter/drain/source and triodes' plate/cathode."""
     found = {GROUND, *live_rails(circuit)}
     driven = {
         "opamp": ("out",),
@@ -164,6 +165,7 @@ def bias_anchors(circuit: Circuit, nets: Nets) -> set[str]:
         "bjt": ("C", "E"),
         "jfet": ("D", "S"),
         "mosfet": ("D", "S"),
+        "triode": ("P", "K"),  # a tube's plate and cathode, as a JFET's drain and source
         "regulator": ("out",),
     }
     for p in circuit.parts:
@@ -198,7 +200,7 @@ def signal_edges(
                 edges.append((nets.net_of(p.ref, "in"), nets.net_of(p.ref, "out")))
             case Switch():
                 edges += [_chain(nets, p, pair)[0] for pair in closed_contacts(p)]
-            case Jfet() | Bjt() | Mosfet() if active:
+            case Jfet() | Bjt() | Mosfet() | Triode() if active:
                 edges += _all_pins(nets, p)
             case Resistor() | Capacitor() | Inductor() | Pot() | Trimmer() | Diode() | Led():
                 edges += _all_pins(nets, p)

@@ -295,7 +295,7 @@ def test_models_by_type(monkeypatch: pytest.MonkeyPatch) -> None:
     assert models["regulator"] == ["78L12"]
     assert set(models) == {
         "diode", "led", "jfet", "bjt", "mosfet", "opamp", "inverter", "ota", "chargepump",
-        "regulator",
+        "regulator", "triode",
         "yours", "zeners", "smd",
     }  # fmt: skip
     assert models["yours"] == []  # the user's own models' ids (9c), none in a fresh DATA_DIR

@@ -977,6 +977,68 @@
       "title": "Guitar",
       "type": "object"
     },
+    "Heater": {
+      "additionalProperties": false,
+      "description": "A dual triode's heater (v44, D-427), its unit C as KiCad draws it: the filament's\ntwo ends F1 (socket pin 4) and F2 (pin 5) and its centre tap CT (pin 9). Wired 12.6 V\nacross F1 and F2, or 6.3 V with F1 and F2 joined and CT the other side. It draws its\ncurrent like a resistor; its model is the tube's.",
+      "properties": {
+        "ref": {
+          "pattern": "^[A-Za-z][A-Za-z0-9]*$",
+          "title": "Ref",
+          "type": "string"
+        },
+        "pos": {
+          "default": [
+            0,
+            0
+          ],
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "Pos",
+          "type": "array"
+        },
+        "rot": {
+          "default": 0,
+          "enum": [
+            0,
+            90,
+            180,
+            270
+          ],
+          "title": "Rot",
+          "type": "integer"
+        },
+        "note": {
+          "default": "",
+          "maxLength": 5000,
+          "title": "Note",
+          "type": "string"
+        },
+        "type": {
+          "const": "heater",
+          "title": "Type",
+          "type": "string"
+        },
+        "model": {
+          "title": "Model",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ref",
+        "type",
+        "model"
+      ],
+      "title": "Heater",
+      "type": "object"
+    },
     "Inductor": {
       "additionalProperties": false,
       "description": "A coil (v18, D-173): its inductance `value` (H) in series with its wire's\n`resistance` (Ω, 0 for an ideal one). `kind`: the inductor guide's entry it was filled\nfrom (`library/guides/inductors.yaml`: measured wah inductors), or None. Pins 1, 2.",
@@ -2592,6 +2654,77 @@
       "title": "Trimmer",
       "type": "object"
     },
+    "Triode": {
+      "additionalProperties": false,
+      "description": "One triode of a dual-triode tube (v44, D-427): a 12AX7, 12AT7 or 12AU7, V1A and V1B,\nas KiCad draws an ECC83's units. Pins P (plate), G (grid), K (cathode); the tube's\nheater is its unit C (`Heater`). Not a chip in the op-amp sense: no V+ and V-, never\non the board (a tube sits in its socket, off the board).",
+      "properties": {
+        "ref": {
+          "pattern": "^[A-Za-z][A-Za-z0-9]*$",
+          "title": "Ref",
+          "type": "string"
+        },
+        "pos": {
+          "default": [
+            0,
+            0
+          ],
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "Pos",
+          "type": "array"
+        },
+        "rot": {
+          "default": 0,
+          "enum": [
+            0,
+            90,
+            180,
+            270
+          ],
+          "title": "Rot",
+          "type": "integer"
+        },
+        "note": {
+          "default": "",
+          "maxLength": 5000,
+          "title": "Note",
+          "type": "string"
+        },
+        "model": {
+          "title": "Model",
+          "type": "string"
+        },
+        "type": {
+          "const": "triode",
+          "title": "Type",
+          "type": "string"
+        },
+        "half": {
+          "enum": [
+            "a",
+            "b"
+          ],
+          "title": "Half",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ref",
+        "model",
+        "type",
+        "half"
+      ],
+      "title": "Triode",
+      "type": "object"
+    },
     "VSource": {
       "additionalProperties": false,
       "description": "Ideal DC voltage source. Pins + and -.",
@@ -2724,7 +2857,7 @@
   "additionalProperties": false,
   "properties": {
     "schema": {
-      "const": 43,
+      "const": 44,
       "title": "Schema",
       "type": "integer"
     },
@@ -2782,6 +2915,7 @@
             "dcjack": "#/$defs/DcJack",
             "diode": "#/$defs/Diode",
             "guitar": "#/$defs/Guitar",
+            "heater": "#/$defs/Heater",
             "inductor": "#/$defs/Inductor",
             "inverter": "#/$defs/Inverter",
             "jack": "#/$defs/Jack",
@@ -2796,6 +2930,7 @@
             "resistor": "#/$defs/Resistor",
             "switch": "#/$defs/Switch",
             "trimmer": "#/$defs/Trimmer",
+            "triode": "#/$defs/Triode",
             "vsource": "#/$defs/VSource"
           },
           "propertyName": "type"
@@ -2844,7 +2979,13 @@
             "$ref": "#/$defs/Ota"
           },
           {
+            "$ref": "#/$defs/Triode"
+          },
+          {
             "$ref": "#/$defs/PowerUnit"
+          },
+          {
+            "$ref": "#/$defs/Heater"
           },
           {
             "$ref": "#/$defs/VSource"
@@ -2961,7 +3102,7 @@
     "name",
     "parts"
   ],
-  "title": "Solum Builder circuit, schema v43",
+  "title": "Solum Builder circuit, schema v44",
   "type": "object",
   "$schema": "https://json-schema.org/draft/2020-12/schema"
 }

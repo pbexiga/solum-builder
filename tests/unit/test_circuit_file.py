@@ -233,10 +233,10 @@ def test_schema_v1_file_loads_as_current(repo: Path) -> None:
     (and dropped provenance), v6 text blocks (and dropped the power mode); a v1 file
     loads unchanged and saves as v6 at v1.0."""
     c = load_circuit(repo / "tests/fixtures/circuits/old/schema-v1.json")
-    assert c.schema_ == SCHEMA_VERSION == 43
+    assert c.schema_ == SCHEMA_VERSION == 44
     assert c.tags == [] and c.texts == []
     assert [p.ref for p in c.parts] == ["R1", "R2"]
-    assert circuit_to_dict(c)["schema"] == 43
+    assert circuit_to_dict(c)["schema"] == 44
     assert (str(c.version), c.final) == ("v1.0", False)
 
 
@@ -819,7 +819,7 @@ def test_a_v40_board_reads_as_standing_when_needed(repo: Path) -> None:
     default, "needed", its standing parts kept; the default isn't written, another choice
     is, and it survives saving and loading."""
     c = load_circuit(repo / "tests/fixtures/circuits/old/schema-v40.json")
-    assert c.schema_ == 43 and c.stripboard is not None
+    assert c.schema_ == SCHEMA_VERSION and c.stripboard is not None
     layout = c.stripboard.layout()
     assert layout.stand_up == "needed" and [p.ref for p in layout.parts if p.standing] == ["R1"]
     assert "stand_up" not in circuit_to_dict(c)["stripboard"]
@@ -838,10 +838,17 @@ def test_a_v41_capacitor_reads_as_radial(repo: Path) -> None:
     radial, saving no `axial`; set, it survives saving and loading."""
     c = load_circuit(repo / "tests/fixtures/circuits/old/schema-v41.json")
     c1 = c.part("C1")
-    assert c.schema_ == 43 and isinstance(c1, Capacitor) and not c1.axial
+    assert c.schema_ == SCHEMA_VERSION and isinstance(c1, Capacitor) and not c1.axial
     assert "axial" not in next(p for p in circuit_to_dict(c)["parts"] if p["ref"] == "C1")
     axial = c.with_part("C1", axial=True)
     saved = next(p for p in circuit_to_dict(axial)["parts"] if p["ref"] == "C1")
     assert saved["axial"] is True
     again = parse_circuit(circuit_to_dict(axial)).part("C1")
     assert isinstance(again, Capacitor) and again.axial
+
+
+def test_a_v43_file_reads_as_v44_with_its_dc_source_keeping_v1(repo: Path) -> None:
+    """v44 (D-427) added the dual triode: a v43 file has none and loads unchanged. A DC
+    source keeps its V1: a tube's refs (V1A, V1B, V1C) share V with it but not a ref."""
+    c = load_circuit(repo / "tests/fixtures/circuits/old/schema-v43.json")
+    assert c.schema_ == SCHEMA_VERSION and [p.ref for p in c.parts] == ["IN", "C1", "V1", "OUT"]

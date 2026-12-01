@@ -48,6 +48,7 @@ from solum.circuit.schema import (
     DcJack,
     Diode,
     Guitar,
+    Heater,
     Inductor,
     Inverter,
     Jack,
@@ -240,7 +241,8 @@ def labels_joined(ctx: Context) -> Iterator[Hit]:
 def _pins_left_open(part: Part) -> set[str]:
     """Pins that may sensibly connect to nothing: a pot's ends (wired as a variable
     resistor), a switch's throws (a spare position), unused compensation pins, a
-    TRS jack's ring and a charge pump's pins 1, 6 and 7."""
+    TRS jack's ring, a charge pump's pins 1, 6 and 7 and a heater's centre tap (12.6 V
+    wiring, D-427)."""
     if isinstance(part, Pot | Trimmer):
         return {"1", "3"}
     if isinstance(part, Switch):
@@ -251,6 +253,8 @@ def _pins_left_open(part: Part) -> set[str]:
         return {"ring"}  # a TRS jack's ring: only a battery uses it
     if isinstance(part, Jack):
         return {"R"}  # a TRS jack's ring: a battery's switch, or nothing (D-174)
+    if isinstance(part, Heater):  # 12.6 V across F1 and F2 leaves the centre tap open
+        return {"CT"}
     if isinstance(part, Ota):  # an LM13700's diodes and buffer are used or not (D-180)
         return {"dbias", "bufin", "bufout"}
     if isinstance(part, ChargePump):  # boost or FB, LV or VREF, OSC (v28)

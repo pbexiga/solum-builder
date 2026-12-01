@@ -120,6 +120,16 @@ def test_hand_drawn_fixture_snapshot(models: ModelLibrary) -> None:
     check_snapshot("jfet-drive-ac", generate_netlist(c, models, Ac()).text)
 
 
+def test_tube_stage_snapshot(models: ModelLibrary) -> None:
+    """A 12AX7 stage (D-427): V1A's subcircuit on plate, grid and cathode; V1B's on its
+    grounded pins; the heater V1C as two 42 ohm halves (12.6 V across F1 and F2)."""
+    c = load_circuit(TESTS / "fixtures" / "circuits" / "tube-stage.json")
+    text = generate_netlist(c, models, Op()).text
+    check_snapshot("tube-stage-op", text)
+    assert "X_V1A p g k 12AX7" in text.splitlines()
+    assert {"R_V1C_1 v_ v1c_ct 42", "R_V1C_2 v1c_ct 0 42"} <= set(text.splitlines())
+
+
 def test_generation_is_deterministic(models: ModelLibrary, circuit: Builder) -> None:
     c = every_part(circuit).build()
     assert generate_netlist(c, models, Ac()).text == generate_netlist(c, models, Ac()).text

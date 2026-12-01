@@ -94,6 +94,7 @@ Every model in `library/models/`, written from the records by `python3 scripts/m
 | CA3080 | ota | Solum Builder fit | Ours (fitted from Intersil CA3080/CA3080A data sheet File Number 475.4 (September 1998)) | https://www.renesas.com/en/document/dst/ca3080-ca3080a-datasheet | 3: https://www.renesas.com/en/document/dst/ca3080-ca3080a-datasheet | Settled: Our own model built from the maker's data sheet (D-180): the values are Solum Builder's |
 | LM13700 | ota | Solum Builder fit | Ours (fitted from TI LM13700 data sheet SNOSBW2F (November 2015)) | https://www.ti.com/lit/ds/symlink/lm13700.pdf | 3: https://www.ti.com/lit/ds/symlink/lm13700.pdf | Settled: Our own model built from the maker's data sheet (D-180): the values are Solum Builder's |
 | 78L12 | regulator | onsemi | Pulled (onsemi) | https://www.onsemi.com/pdf/datasheet/mc78l00a-d.pdf | 1: onsemi MC78L00A/D | Settled: values read from the manufacturer's data sheet |
+| 12AX7 | triode | Solum Builder fit | Ours (fitted from JJ Electronic ECC83S data sheet (2 pages, current production); Merlin Blencowe, Triodes at Low Voltages (valvewizard.co.uk)) | https://static.mercateo.com/f8/46120173547f4560a0f07fe7c8fbf31a/pdf/ecc83s.pdf | 3: JJ Electronic ECC83S data sheet (2 pages | Settled: Our own model built from the maker's data sheet (D-162): the values are Solum Builder's |
 <!-- shipped:end -->
 
 ## Sheets

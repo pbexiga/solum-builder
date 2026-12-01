@@ -1,0 +1,11 @@
+* 12AX7 (ECC83) triode, one section (our model from JJ's ECC83S sheet and Blencowe's curves)
+* Built by Solum Builder (D-426): Dempwolf-Holters-Zolzer with mu falling at low plate voltage
+* mu(Va) = mu*(Va+Vl)/(Va+Vl*mu/mulo): mu=96.8973, mulo=23.8949, Vl=18.9071 V
+.subckt 12AX7 P G K
+* pins: plate grid cathode
+Bp P K I = 0.00116374*pwr(ln(1+exp(5.69368*((V(P,K)*(max(V(P,K),0)+76.6711)/(96.8973*(max(V(P,K),0)+18.9071)))+V(G,K))))/5.69368,1.21624) - (0.00168261*pwr(ln(1+exp(2.96783*V(G,K)))/2.96783,2.80735))
+Bg G K I = (0.00168261*pwr(ln(1+exp(2.96783*V(G,K)))/2.96783,2.80735))
+Cgk G K 1.6p
+Cga G P 1.7p
+Cak P K 0.33p
+.ends 12AX7

@@ -1,0 +1,43 @@
+"""A dual triode in the browser (D-427): placed from the palette as V1A, V1B and its heater
+V1C, each pin numbered with its socket pin as KiCad draws an ECC83; a wired 12AX7 stage
+runs and its probe lists the pins as numbered on the tube."""
+
+import pytest
+from playwright.sync_api import Page, expect
+
+from tests.ui.conftest import click_part, open_fixture
+from tests.ui.test_editor import click_at, drawn_refs, new_circuit, views, wait_for_view
+
+pytestmark = pytest.mark.ui
+
+
+def _numbers(page: Page, ref: str) -> list[str]:
+    found = page.eval_on_selector_all(
+        f'g.part-text[data-ref="{ref}"] text.pin-number', "(ts) => ts.map((t) => t.textContent)"
+    )
+    return sorted(found)
+
+
+@pytest.mark.usefixtures("half_drawn")  # unwired: refused runs
+def test_the_dual_triode_tile_places_a_tube_numbered_as_its_socket(
+    page: Page, base_url: str
+) -> None:
+    new_circuit(page, base_url, "Tube tile")
+    before = views(page)
+    page.locator('.palette [data-place="triode"]').click()
+    click_at(page, 0, 0)
+    wait_for_view(page, before)
+    assert drawn_refs(page) == ["V1A", "V1B", "V1C"]
+    assert _numbers(page, "V1A") == ["1", "2", "3"]
+    assert _numbers(page, "V1B") == ["6", "7", "8"]
+    assert _numbers(page, "V1C") == ["4", "5", "9"]
+
+
+def test_a_12ax7_stage_runs_and_its_probe_numbers_the_pins(page: Page, base_url: str) -> None:
+    open_fixture(page, base_url, "tube-stage")
+    click_part(page, "V1A")
+    table = page.locator("table.pin-table").first
+    expect(table.locator("thead th").first).to_have_text("Pin, 9-pin noval")
+    expect(table.locator("tbody th")).to_have_text(["1 (P)", "2 (G)", "3 (K)"])
+    plate = table.locator("tbody tr").first.locator("td").nth(1).inner_text()
+    assert 9.0 < float(plate.split()[0]) < 12.0  # starved: a few µA through 100k from 12 V

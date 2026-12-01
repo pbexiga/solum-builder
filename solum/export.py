@@ -34,6 +34,7 @@ from solum.circuit.schema import (
     DcJack,
     Diode,
     Guitar,
+    Heater,
     Inductor,
     Jack,
     Jfet,
@@ -46,6 +47,7 @@ from solum.circuit.schema import (
     Resistor,
     Switch,
     Trimmer,
+    Triode,
 )
 from solum.models import Model, ModelLibrary
 from solum.netlist import Ac, Op, Tran, generate_netlist
@@ -64,6 +66,7 @@ SECTIONS: tuple[tuple[Where, str], ...] = (
 )
 STATUS_LED = "status"  # an LED with this label (any case) is the bypass LED: off-board
 OFF_BOARD = (Pot, Jack, DcJack, Battery)
+TUBE = (Triode, Heater)  # a tube in its socket, off the board (D-427)
 ON_BOARD = (Resistor, Capacitor, Inductor, Trimmer, Diode, Bjt, Jfet, Mosfet, ChargePump,
             Regulator, PowerUnit, *CHIP_UNITS)  # fmt: skip
 
@@ -74,7 +77,7 @@ def is_status_led(part: Part) -> bool:
 
 
 def _usual_where(part: Part) -> Where | None:
-    if isinstance(part, OFF_BOARD):
+    if isinstance(part, (*OFF_BOARD, *TUBE)):
         return "off-board"
     if isinstance(part, Switch):
         return "board" if part.switch_kind.group == "DIP" else "off-board"
@@ -104,6 +107,8 @@ def why_not_moved(part: Part) -> str | None:
     chip's unit or a DIP switch's pole, D-397)."""
     if isinstance(part, (*CHIP_UNITS, PowerUnit)):
         return "A chip stays on the board."
+    if isinstance(part, TUBE):
+        return "A tube sits in its socket, off the board, wired like a pot."
     if isinstance(part, Switch) and part.switch_kind.group == "DIP":
         return "A DIP switch stays on the board."  # its poles are one part (D-397)
     if isinstance(part, Switch):
@@ -164,14 +169,14 @@ class BomLine:
 
 ORDER = (  # parts-list order: passives, then semiconductors, then chips, then off-board
     "resistor", "trimmer", "capacitor", "inductor", "diode", "led", "bjt", "jfet", "mosfet",
-    "opamp", "inverter", "ota", "chargepump", "regulator", "pot", "switch", "jack", "dcjack",
-    "battery",
+    "opamp", "inverter", "ota", "chargepump", "regulator", "triode", "pot", "switch", "jack",
+    "dcjack", "battery",
 )  # fmt: skip
 _PART_NAMES = {
     "resistor": "Resistor", "trimmer": "Trimmer", "capacitor": "Capacitor",
     "inductor": "Inductor", "diode": "Diode", "led": "LED", "bjt": "Transistor",
     "jfet": "JFET", "mosfet": "MOSFET", "opamp": "Op-amp", "inverter": "Inverter chip",
-    "ota": "OTA", "chargepump": "Charge pump", "regulator": "Regulator",
+    "ota": "OTA", "chargepump": "Charge pump", "regulator": "Regulator", "triode": "Tube",
     "pot": "Pot", "switch": "Switch",
     "jack": "Jack", "dcjack": "DC jack", "battery": "Battery",
 }  # fmt: skip
@@ -250,7 +255,7 @@ def _item(part: Part, models: ModelLibrary, chosen: Mapping[str, Where]) -> _Ite
     source, a chip's power unit: the chip's first unit stands for it)."""
     ref = part.ref
     where = built_where(part, chosen)
-    if where is None or isinstance(part, PowerUnit):
+    if where is None or isinstance(part, PowerUnit | Heater):
         return None
 
     def make(value: str, details: str, name: str | None = None) -> _Item:
@@ -302,6 +307,10 @@ def _item(part: Part, models: ModelLibrary, chosen: Mapping[str, Where]) -> _Ite
             return None  # one chip, however many units
         return _Item(part.type, where, unit.model, _package(models, unit.model, pinout=False),
                      unit.chip, unit.chip)  # fmt: skip
+    if isinstance(part, Triode):
+        if part.half != "a":
+            return None  # one tube, two triodes (D-427)
+        return _Item(part.type, where, part.model, "dual triode", part.chip, part.chip)
     if isinstance(part, ChargePump | Regulator):
         return make(part.model, _package(models, part.model, pinout=False))
     if isinstance(part, Jack):
@@ -357,8 +366,8 @@ CHECKLIST = (
 
 def hardware(circuit: Circuit, models: ModelLibrary) -> list[BomLine]:
     """What a build needs besides its parts (D-204): the enclosure, the kept stripboard's
-    size to cut (P6h2), a knob per pot, a socket
-    per DIP chip, a bezel for each LED off the board, the battery's clip."""
+    size to cut (P6h2), a knob per pot, a socket per DIP chip, a socket per tube (D-427), a
+    bezel for each LED off the board, the battery's clip."""
     lines = []
     box = circuit.enclosure
     if box is None:
@@ -394,6 +403,14 @@ def hardware(circuit: Circuit, models: ModelLibrary) -> list[BomLine]:
                 sockets.setdefault(package.name, []).append(ref)
     for name, refs_ in sorted(sockets.items()):
         lines.append(BomLine("hardware", "IC socket", name, "so the chip can be swapped",
+                             tuple(sorted(refs_, key=ref_key))))  # fmt: skip
+    tubes: dict[str, list[str]] = {}
+    for p in circuit.parts:
+        if isinstance(p, Triode) and p.half == "a" and p.model in models:
+            package = models.get(p.model).info.package
+            tubes.setdefault(package.name if package else "tube", []).append(p.chip)
+    for name, refs_ in sorted(tubes.items()):
+        lines.append(BomLine("hardware", "Tube socket", name, "wired off the board",
                              tuple(sorted(refs_, key=ref_key))))  # fmt: skip
     chosen = chosen_where(circuit)
     for p in circuit.parts:

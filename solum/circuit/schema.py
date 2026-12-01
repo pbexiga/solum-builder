@@ -41,7 +41,7 @@ from solum.circuit.switches import (
 from solum.stripboard.board import Layout, layout_from_data
 from solum.units import format_quantity, format_value, parse_value
 
-SCHEMA_VERSION: Final = 43
+SCHEMA_VERSION: Final = 44
 
 Point = tuple[int, int]
 Rotation = Literal[0, 90, 180, 270]
@@ -425,11 +425,25 @@ class Ota(_ChipUnit):
     half: Literal["a", "b"] | None = None
 
 
+class Triode(_ChipUnit):
+    """One triode of a dual-triode tube (v44, D-427): a 12AX7, 12AT7 or 12AU7, V1A and V1B,
+    as KiCad draws an ECC83's units. Pins P (plate), G (grid), K (cathode); the tube's
+    heater is its unit C (`Heater`). Not a chip in the op-amp sense: no V+ and V-, never
+    on the board (a tube sits in its socket, off the board)."""
+
+    type: Literal["triode"]
+    half: Literal["a", "b"]
+
+
 CHIP_UNITS = (Opamp, Inverter, Ota)
 ChipUnit = Opamp | Inverter | Ota
-# how many units a chip of each type may have (a single has no half and isn't listed)
-CHIP_SIZES: Final[dict[str, tuple[int, ...]]] = {"opamp": (2, 4), "inverter": (6,), "ota": (2,)}
-_UNIT_NAMES: Final = {"opamp": "op-amps", "inverter": "inverters", "ota": "OTAs"}
+# how many units a chip of each type may have (a single has no half and isn't listed);
+# a tube is two triodes and its heater (D-427)
+CHIP_SIZES: Final[dict[str, tuple[int, ...]]] = {
+    "opamp": (2, 4), "inverter": (6,), "ota": (2,), "triode": (2,)
+}  # fmt: skip
+_UNIT_NAMES: Final = {"opamp": "op-amps", "inverter": "inverters", "ota": "OTAs",
+                      "triode": "triodes"}  # fmt: skip
 
 
 class PowerUnit(_Part):
@@ -439,6 +453,20 @@ class PowerUnit(_Part):
     the chip's. It joins nothing itself: the chip's units run from the nets on its pins."""
 
     type: Literal["powerunit"]
+    model: str
+
+    @property
+    def chip(self) -> str:
+        return self.ref[:-1]
+
+
+class Heater(_Part):
+    """A dual triode's heater (v44, D-427), its unit C as KiCad draws it: the filament's
+    two ends F1 (socket pin 4) and F2 (pin 5) and its centre tap CT (pin 9). Wired 12.6 V
+    across F1 and F2, or 6.3 V with F1 and F2 joined and CT the other side. It draws its
+    current like a resistor; its model is the tube's."""
+
+    type: Literal["heater"]
     model: str
 
     @property
@@ -587,8 +615,8 @@ class AmpInput(_Part):
 
 Part = Annotated[
     Resistor | Capacitor | Inductor | Pot | Trimmer | Switch | Diode | Led | Jfet | Bjt | Mosfet
-    | Opamp | Inverter | Ota | PowerUnit | VSource | ChargePump | Regulator | Guitar | AmpInput
-    | DcJack | Battery | Jack,
+    | Opamp | Inverter | Ota | Triode | PowerUnit | Heater | VSource | ChargePump | Regulator
+    | Guitar | AmpInput | DcJack | Battery | Jack,
     Field(discriminator="type"),
 ]  # fmt: skip
 
@@ -784,7 +812,7 @@ class Stripboard(_Model):
 
 
 class Circuit(_Model):
-    schema_: Literal[43] = Field(alias="schema")
+    schema_: Literal[44] = Field(alias="schema")
     id: str = Field(pattern=ID_PATTERN)
     name: str
     description: str = ""
@@ -822,17 +850,20 @@ class Circuit(_Model):
     def _whole_chips(self) -> Self:
         """A chip's units are all there, of one type and one model: a dual's IC1A and IC1B
         (D-140), a quad's IC1A to IC1D (v18, D-172), a 4049's IC1A to IC1F (v20, D-180),
-        and its power unit, the next letter (v19, D-179)."""
-        chips: dict[str, list[ChipUnit]] = {}
+        and its power unit, the next letter (v19, D-179); a tube's two triodes and its
+        heater, V1C (v44, D-427)."""
+        chips: dict[str, list[ChipUnit | Triode]] = {}
         for p in self.parts:
-            if isinstance(p, CHIP_UNITS) and p.half:
+            if isinstance(p, (*CHIP_UNITS, Triode)) and p.half:
                 chips.setdefault(p.chip, []).append(p)
-        units = {p.chip: p for p in self.parts if isinstance(p, PowerUnit)}
+        units = {p.chip: p for p in self.parts if isinstance(p, PowerUnit | Heater)}
         for chip, stray in units.items():
             if chip not in chips:
+                what = "a tube's heater" if isinstance(stray, Heater) else "a power unit"
+                whole = "tube" if isinstance(stray, Heater) else "chip"
                 raise ValueError(
-                    f"{stray.ref} is a power unit, but chip {chip} has nothing else in the "
-                    "file. Delete it, or the chip's other units went missing."
+                    f"{stray.ref} is {what}, but {whole} {chip} has nothing else in the "
+                    f"file. Delete it, or the {whole}'s other units went missing."
                 )
         for chip, found in chips.items():
             kinds = sorted({p.type for p in found})
@@ -848,17 +879,23 @@ class Circuit(_Model):
             if have != want:
                 missing = ", ".join(f"{chip}{x}" for x in want if x not in have)
                 span = f"{chip}A and {chip}B" if size == 2 else f"{chip}A to {chip}{want[-1]}"
+                whole = "tube" if kind == "triode" else "chip"
                 raise ValueError(
-                    f"Chip {chip} has {size} {_UNIT_NAMES[kind]}, {span}, but {missing} isn't "
-                    "in the file. Add it or delete the chip."
+                    f"{whole.capitalize()} {chip} has {size} {_UNIT_NAMES[kind]}, {span}, but "
+                    f"{missing} isn't in the file. Add it or delete the {whole}."
                 )
             power = f"{chip}{chr(ord(want[-1]) + 1)}"
             unit = units.get(chip)
-            if unit is None or unit.ref != power:
+            tube = kind == "triode"
+            if unit is None or unit.ref != power or isinstance(unit, Heater) != tube:
                 where = f"it's named {unit.ref}" if unit else "it isn't in the file"
+                if unit and unit.ref == power:
+                    where = "it's a chip's power unit" if tube else "it's a tube's heater"
+                what = "heater (pins 4, 5 and 9)" if tube else "power unit (V+ and V-)"
+                whole = "tube" if tube else "chip"
                 raise ValueError(
-                    f"Chip {chip}'s power unit (V+ and V-) is {power}, but {where}. "
-                    "Add it or delete the chip."
+                    f"{'Tube' if tube else 'Chip'} {chip}'s {what} is {power}, but {where}. "
+                    f"Add it or delete the {whole}."
                 )
             models = list(dict.fromkeys([*(p.model for p in found), unit.model]))
             if len(models) > 1:

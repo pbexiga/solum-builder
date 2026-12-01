@@ -26,6 +26,7 @@ from solum.circuit.schema import (
     DcJack,
     Diode,
     Guitar,
+    Heater,
     Inductor,
     Inverter,
     Jack,
@@ -40,6 +41,7 @@ from solum.circuit.schema import (
     Resistor,
     Switch,
     Trimmer,
+    Triode,
     VSource,
 )
 from solum.circuit.supply import battery_of, live_rails, on_battery
@@ -223,7 +225,9 @@ class _Emitter:
         self.lines.append(" ".join(items))
         self.elements.append(Element(self.current, items))
 
-    def model(self, part: Diode | Led | Jfet | Bjt | Mosfet | ChipUnit, kind: str) -> Model:
+    def model(
+        self, part: Diode | Led | Jfet | Bjt | Mosfet | ChipUnit | Triode, kind: str
+    ) -> Model:
         model = self.models.get(part.model)
         if model.info.type != kind:
             raise NetlistError(
@@ -407,6 +411,28 @@ def _chip_unit(e: _Emitter, p: ChipUnit) -> None:
     pos, neg = supply_nets(e.circuit, e.nets, p)
     pins |= {"V+": e.rail(pos), "V-": e.rail(neg)}
     e.device(p, "X", model, pins)
+
+
+def _triode(e: _Emitter, p: Triode) -> None:
+    """One triode of a tube (D-427): its model's subcircuit on plate, grid and cathode."""
+    model = e.model(p, "triode")
+    e.device(p, "X", model, {k: e.pin(p, k) for k in ("P", "G", "K")})
+
+
+def heater_ohms(model: Model) -> float:
+    """Each half of a tube's heater as a resistor (D-427): the sheet's heater voltage over
+    its current with the halves in parallel (6.3 V, 0.3 A: 42 ohm a half), so 12.6 V across
+    F1 and F2 or 6.3 V from F1 and F2 joined to CT draws the sheet's current. A hot
+    filament's resistance; a cold one's is lower, which only matters at switch-on."""
+    ratings = model.info.ratings
+    return ratings["heater_v"] / (ratings["heater_i"] / 2)
+
+
+def _heater(e: _Emitter, p: Heater) -> None:
+    """A tube's heater (D-427): F1 to CT and CT to F2, each `heater_ohms`."""
+    ohms = spice_number(heater_ohms(e.models.get(p.model)))
+    e.add(element_name("R", p.ref, "1"), e.pin(p, "F1"), e.pin(p, "CT"), ohms)
+    e.add(element_name("R", p.ref, "2"), e.pin(p, "CT"), e.pin(p, "F2"), ohms)
 
 
 def _vsource(e: _Emitter, p: VSource) -> None:
@@ -627,6 +653,10 @@ def _emit(e: _Emitter, part: Part, analysis: Analysis) -> None:
             _mosfet(e, part)
         case Opamp() | Inverter() | Ota():
             _chip_unit(e, part)
+        case Triode():
+            _triode(e, part)
+        case Heater():
+            _heater(e, part)
         case VSource():
             _vsource(e, part)
         case ChargePump():

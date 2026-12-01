@@ -1,4 +1,5 @@
-"""Build a circuit in code: the one circuit builder (tests and the app's test jigs use it).
+"""Build a circuit in code: the one circuit builder (tests and the app's test jigs use it),
+and the jig that makes a block runnable on its own (`jig`).
 
 Each part is placed on a grid and every connected pin gets a net label, so the result is
 an ordinary circuit file (current schema) that goes through the real pipeline.
@@ -10,14 +11,18 @@ from typing import Any, Self
 
 from pydantic import TypeAdapter
 
-from solum.circuit.io import parse_circuit
+from solum.circuit.io import circuit_to_dict, parse_circuit
 from solum.circuit.parts import POWER_PINS, pin_offsets, pin_positions
 from solum.circuit.schema import SCHEMA_VERSION, Circuit, Guitar, Part, id_from_name
+from solum.units import format_value
 
 GRID_X, GRID_Y, PER_ROW = 200, 400, 8
 DEFAULT_SUPPLY = ("V+", "GND")  # a chip's power pins unless `supply` says otherwise
 CHIP_TYPES = ("opamp", "inverter", "ota")  # parts with a chip's power (D-180)
 _PART = TypeAdapter[Part](Part)
+FAR = -100_000  # the jig's parts are drawn far from the block
+# the block jig's own resistors: numbered past any block's, refs being R and a number (D-141)
+JIG_RS, JIG_LOAD, JIG_VREF = "R901", "R902", ("R903", "R904")
 
 
 @dataclass
@@ -189,3 +194,52 @@ def guitar_into(guitar: Guitar, load: str, rotation: float | None = None) -> Cir
         .part("OUT", "amp", "in", value=load)
         .build()
     )
+
+
+def jig(
+    block: Circuit,
+    source_ohms: float = 0.0,
+    load_ohms: float = 1e6,
+    far: int = FAR,
+    supply_load: float | None = None,
+) -> Circuit:
+    """`block` with an ideal guitar behind `source_ohms` (0: none) on its `in` port and an
+    amp of `load_ohms` on `out` (when it has both, and `out` isn't a supply), and a
+    100k/100k divider from V+ on a `vref` port; joined to the block by labels, drawn
+    `far` away (nearer for a sheet a UI test looks at). A power block (an `out`, no `in`)
+    gets a `supply_load` resistor on `out`, when given, and a guitar through 1M so
+    transient runs have an input."""
+    ports = block.ports
+    b = CircuitBuilder("jig")
+    probes = None
+    if "in" in ports and "out" in ports and ports["out"] not in ("V+", "V-"):
+        inp, out = ports["in"], ports["out"]
+        if source_ohms > 0:
+            b.part("IN", "guitar", "jig_src")
+            b.part(JIG_RS, "resistor", "jig_src", inp, value=format_value(source_ohms, 6))
+        else:
+            b.part("IN", "guitar", inp)
+        b.part("OUT", "amp", out, value=format_value(load_ohms, 6))
+        probes = {"in": inp, "out": out}
+    if supply_load is not None and "out" in ports and "in" not in ports:
+        b.part("IN", "guitar", "jig_src")
+        b.part(JIG_RS, "resistor", "jig_src", ports["out"], value="1M")
+        b.part(JIG_LOAD, "resistor", ports["out"], "0", value=format_value(supply_load, 6))
+    if "vref" in ports:
+        b.part(JIG_VREF[0], "resistor", "V+", ports["vref"], value="100k")
+        b.part(JIG_VREF[1], "resistor", ports["vref"], "0", value="100k")
+
+    def moved(item: dict[str, Any]) -> dict[str, Any]:
+        x, y = item["pos"]
+        return {**item, "pos": [x + far, y + far]}
+
+    data = circuit_to_dict(block)
+    data.update(
+        parts=[*data["parts"], *map(moved, b.parts)],
+        labels=[*data.get("labels", []), *map(moved, b.labels)],
+        template=False,
+        ports={},
+    )
+    if probes:
+        data["probes"] = probes
+    return parse_circuit(data)

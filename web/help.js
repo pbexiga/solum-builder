@@ -2,7 +2,7 @@
  * Help menu pages (DOM, D-095): Documentation (the user guide's pages in a large window,
  * D-290), Choosing capacitors (from the capacitor guide the server
  * serves, the same text as the inspector's hints), Resistor colour code (the chart, from
- * the server's colour table), Ohm's law and LED resistors (D-421), Pot tapers (D-422), Hot keys and About. Also the resistor drawing the Tools calculator uses.
+ * the server's colour table), Ohm's law and LED resistors (D-421), Pot tapers (D-422), Loading (D-424), Hot keys and About. Also the resistor drawing the Tools calculator uses.
  */
 
 import { getJson } from "./api.js";
@@ -476,6 +476,161 @@ function potSwapForm() {
   });
   for (const input of [pot.input, wanted.input]) input.addEventListener("input", ask);
   return { form: h("div", { class: "pot-swap-form" }, [pot.row, wanted.row, error, answer]), ask };
+}
+
+/**
+ * Help → Loading's drawing (D-424): the stage before as a source behind its output
+ * impedance, the next stage's input impedance to ground, and the voltage between them.
+ */
+function loadingDrawing() {
+  const svg = document.createElementNS(SVG, "svg");
+  svg.setAttribute("viewBox", "0 0 360 150");
+  svg.setAttribute("class", "loading-drawing");
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", "The stage before: a source behind its output impedance, into the next stage's input impedance to ground");
+  const add = (/** @type {string} */ tag, /** @type {Record<string, string>} */ attrs, text = "") => {
+    const el = document.createElementNS(SVG, tag);
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+    if (text) el.textContent = text;
+    svg.append(el);
+    return el;
+  };
+  const wire = (/** @type {string} */ d) => add("path", { d, class: "wire" });
+  add("rect", { x: "8", y: "18", width: "158", height: "116", rx: "6", class: "stage" });
+  add("rect", { x: "214", y: "18", width: "138", height: "116", rx: "6", class: "stage" });
+  add("text", { x: "16", y: "34", class: "says" }, "the stage before");
+  add("text", { x: "222", y: "34", class: "says" }, "the next stage");
+  // the source: a circle with a wave in it, its bottom to ground
+  add("circle", { cx: "40", cy: "80", r: "14", class: "part" });
+  add("path", { d: "M31 80 q4.5 -8 9 0 t9 0", class: "part" });
+  wire("M40 66 V52 H76");
+  wire("M40 94 V122");
+  // Zout in the line, then out to the next stage
+  add("rect", { x: "76", y: "45", width: "40", height: "14", rx: "1", class: "part" });
+  add("text", { x: "96", y: "76", class: "name", "text-anchor": "middle" }, "Zout");
+  wire("M116 52 H270");
+  add("circle", { cx: "190", cy: "52", r: "2.5", class: "dot" });
+  add("text", { x: "190", y: "44", class: "says", "text-anchor": "middle" }, "what's left");
+  // Zin to ground
+  wire("M270 52 V64");
+  add("rect", { x: "263", y: "64", width: "14", height: "40", rx: "1", class: "part load" });
+  add("text", { x: "286", y: "88", class: "name" }, "Zin");
+  wire("M270 104 V122");
+  wire("M20 122 H340");
+  add("text", { x: "180", y: "144", class: "says", "text-anchor": "middle" }, "ground");
+  return svg;
+}
+
+/**
+ * One of Help → Loading's frequency plots (D-424): its curves in dB on a log axis.
+ * @param {{freq: number[], freq_text: string[], curves: Array<{label: string, values: number[]}>}} part
+ * @param {[number, number]} yRange
+ */
+function loadingPlot(part, yRange) {
+  const styles = ["input", "current", "snapshot", "expected", "pinned"];
+  const el = h("div", { class: "taper-plot" });
+  const draw = () => linePlot(el, {
+    x: part.freq,
+    xText: part.freq_text,
+    series: part.curves.map((c, i) => ({ label: c.label, style: styles[i], values: c.values })),
+  }, {
+    log: true,
+    xLabel: "frequency",
+    yLabel: "level, dB",
+    yRange,
+    height: 240,
+    hover: { x: (v) => `${v}`, y: (v) => `${v.toFixed(1)} dB` },
+  });
+  return { el, draw };
+}
+
+/**
+ * Help → Loading (D-424): what loading is and why it matters, then what the next stage
+ * does to the one before: a bias divider, a tone stack's 1 MΩ, a pickup into a Fuzz Face,
+ * the guitar's own volume knob, a pedal's output into a cable and an amp; the sums. Every
+ * figure from the server (the simulator, and the calculators' sums).
+ */
+export async function loadingSheet() {
+  const g = await getJson("api/guides/loading");
+  const dB = (/** @type {number} */ v) => `${Math.round(v).toString().replace("-", "−")} dB`;
+  const less = (/** @type {number} */ v) => `${Math.abs(v).toFixed(0)} dB`;
+  const [tone1M, ...toneLower] = g.tone.curves;
+  const [pick1M, pick100k, pick10k, pickFuzz] = g.pickup.curves;
+  const [stiff, light] = g.dividers;
+  const outHalf = g.outputs[g.outputs.length - 1];
+  const cablePf = Math.round(parseFloat(g.cable_pf) * parseFloat(g.output_cable));
+  const sum = (/** @type {string} */ text) => h("p", { class: "values" }, [text]);
+  const table = (/** @type {string} */ id, /** @type {string[]} */ heads, /** @type {string[][]} */ rows) =>
+    h("table", { id }, [
+      h("thead", {}, [h("tr", {}, heads.map((t) => h("th", {}, [t])))]),
+      h("tbody", {}, rows.map((r) => h("tr", {}, r.map((t, i) => h(i ? "td" : "th", i ? { class: "values" } : {}, [t]))))),
+    ]);
+  const tone = loadingPlot(g.tone, [-40, 0]);
+  const pickup = loadingPlot(g.pickup, [-50, 10]);
+  sheet({
+    title: "Loading",
+    id: "loading",
+    wide: true,
+    body: [
+      h("p", {}, ["Every stage in a pedal hands its signal to the next one: the guitar to the input, one transistor to the next, the tone control to the output, the output to the amp. ", h("strong", {}, ["Loading"]), " is what the next stage does to the one before it, just by being connected."]),
+
+      h("h3", {}, ["What loading is"]),
+      h("p", {}, ["No stage is a perfect source. Each behaves as if it had a resistance in series with its output, its ", h("strong", {}, ["output impedance"]), " (Zout). Each stage it feeds draws a little current, as if it were a resistance to ground, its ", h("strong", {}, ["input impedance"]), " (Zin). Together they make a voltage divider: some of the signal is lost across Zout, and only what's left reaches the next stage."]),
+      h("figure", { class: "pot-wiring" }, [loadingDrawing(), h("figcaption", {}, ["The stage before and the next one: a divider made of Zout and Zin"])]),
+      h("p", {}, ["What matters is how big Zin is next to Zout. The bigger the load is, compared with the source, the less it takes:"]),
+      table("loading-ratios", ["Zin, as times Zout", "Signal kept", "Level"], g.ratios.map((/** @type {any} */ r) => [r.ratio, r.kept, r.db])),
+      h("p", {}, [h("strong", {}, ["The rule of thumb:"]), ` make the input at least 10 times the output impedance before it. That keeps ${g.ratios.find((/** @type {any} */ r) => r.ratio === "10×").kept} of the signal, a loss of under 1 dB, too little to hear.`]),
+      h("p", {}, ["Impedance is the word for resistance that changes with frequency. Resistors don't change, but capacitors, cables and a pickup's coil do. So the loss isn't the same at every frequency, and loading changes the ", h("em", {}, ["tone"]), ", not just the level. That's why it matters so much in a pedal."]),
+
+      h("h3", {}, ["A bias divider sagging under its load"]),
+      h("p", {}, ["Two equal resistors from 9 V to ground give 4.5 V in the middle: the bias many pedals use. Whatever the middle feeds sits beside the bottom resistor and pulls it down. The divider's own output impedance is the two resistors side by side:"]),
+      table("loading-dividers", ["Divider", "Its Zout", ...stiff.loads.map((/** @type {any} */ l) => `Into ${l.load}`)],
+        g.dividers.map((/** @type {any} */ d) => [`${d.top} + ${d.bottom}`, d.source, ...d.loads.map((/** @type {any} */ l) => `${l.middle} (${l.sag} down)`)])),
+      h("p", {}, [`The ${stiff.top} pair holds its ${stiff.middle} into ${stiff.loads[1].load}; the ${light.top} pair sags to ${light.loads[1].middle}. A transistor's base, or an op-amp input through a resistor, is such a load: a divider with too high a Zout biases the stage wrong. A lighter divider draws less from the battery, so the trade is current against stiffness. Many op-amp pedals use a 100k pair with a capacitor across the bottom one, and feed each input through a 1M resistor, which the 100k pair barely notices. Tools → Calculators → Voltage divider works out any divider with a load.`]),
+
+      h("h3", {}, ["Why a tone stack wants about 1 MΩ"]),
+      h("p", {}, [`A passive tone stack, such as the Big Muff's, is made only of resistors and capacitors, and its output impedance is high: about ${g.tone.zout} at 1 kHz with the Tone knob at noon. Here it is fed from a stiff source into four loads:`]),
+      tone.el,
+      h("ul", {}, [
+        h("li", {}, [`Into ${tone1M.label.replace("into ", "")}, more than 30 times its output impedance, it's at ${dB(tone1M.mid)} at 1 kHz. That loss is the tone stack's own: it's how it shapes the sound.`]),
+        ...toneLower.map((/** @type {any} */ c) => h("li", {}, [`${c.label[0].toUpperCase()}${c.label.slice(1)}: ${dB(c.mid)}, another ${less(c.mid - tone1M.mid)} lost to the load.`])),
+      ]),
+      h("p", {}, ["Every dB lost here has to be made up by the next stage, and making up level adds noise. So a tone stack wants a load much bigger than its own output impedance: a stage with an input of about 1 MΩ (a JFET, an op-amp, or the Big Muff's own recovery stage, which is built for it). A plain transistor stage, or a 10k volume pot, after it would throw away a lot."]),
+
+      h("h3", {}, ["A pickup into the input"]),
+      h("p", {}, [`A passive pickup is a coil of thin wire: it has a lot of inductance, so its output impedance climbs with frequency, to tens of kilohms in the treble. Here is the Strat pickup from the guitar input's list, its volume pot full, on ${g.pickup.cable} of cable, into three plain loads and into the Fuzz Face:`]),
+      pickup.el,
+      h("ul", {}, [
+        h("li", {}, [h("strong", {}, [`Into ${pick1M.label.replace("into ", "")}`]), ` (an amp, or a pedal with a high-impedance input): the pickup's resonant peak shows, ${pick1M.top}. That peak is much of what makes a pickup sound bright and lively.`]),
+        h("li", {}, [h("strong", {}, [`Into ${pick100k.label.replace("into ", "")}:`]), ` the peak shrinks to ${pick100k.top}. The sound is darker and flatter.`]),
+        h("li", {}, [h("strong", {}, [`Into ${pick10k.label.replace("into ", "")}:`]), ` ${pick10k.top}, and ${dB(pick10k.mid)} at 1 kHz. The treble is gone.`]),
+        h("li", {}, [h("strong", {}, ["Into the Fuzz Face:"]), ` its input impedance is very low, ${g.pickup.fuzz_zin} at 1 kHz with the Fuzz knob at noon (between ${g.pickup.fuzz_range[0]} and ${g.pickup.fuzz_range[1]} as it turns). The pickup is at ${dB(pickFuzz.mid)} at 1 kHz.`]),
+      ]),
+      h("p", {}, ["A Fuzz Face is designed around this. The loss is part of its sound, and it's why it cleans up so well when you roll the guitar's volume back: the pot's resistance in front of the low input takes the drive down. Put a buffer in front of it and that goes: it sounds harsher and no longer cleans up. That's why a Fuzz Face is usually first in the chain, straight after the guitar. On the guitar input, ", h("em", {}, ["No pickup (buffered)"]), " is a guitar with a buffer in front."]),
+
+      h("h3", {}, ["The guitar's own output"]),
+      h("p", {}, [`The guitar itself is a source with an output impedance: the pickup and its volume pot. The volume pot changes it. Into an amp's 1 MΩ, the same Strat:`]),
+      table("loading-guitar", ["Volume", "Output impedance at 1 kHz", "Top end"], g.guitar.map((/** @type {any} */ r) => [r.volume, r.zout, r.top])),
+      h("p", {}, ["Turned part way down, the pot's two halves sit in the signal's path, and the output impedance is at its highest. Against the cable's capacitance (" + g.cable_pf + " a metre) that makes a treble cut: the guitar sounds duller turned down a little. A treble bleed capacitor across the volume pot's lugs keeps the treble as you turn down."]),
+
+      h("h3", {}, ["A pedal's output into a cable and an amp"]),
+      h("p", {}, [`The same goes for the end of the pedal. Its output drives the cable to the amp, whose capacitance (${g.output_cable} is about ${cablePf} pF) is a load that grows with frequency, and the amp's input, about 1 MΩ.`]),
+      table("loading-outputs", ["Output", "Output impedance at 1 kHz", "Level into 1 MΩ", `Treble 3 dB down, on ${g.output_cable} of cable`], g.outputs.map((/** @type {any} */ r) => [r.label, r.zout, r.level, r.corner])),
+      h("p", {}, ["An op-amp's output is so low that no cable or amp loads it. A volume pot at the output is the opposite: halfway round its output impedance is high, and a long cable takes some treble. Anything under a few kilohms drives any cable; above about 50k, a long cable starts to be heard. That's what a buffer at the end of a pedalboard is for."]),
+
+      h("h3", {}, ["The sums"]),
+      h("p", {}, ["The level at the load, from the divider:"]),
+      sum("Vload = Vsource × Zin / (Zin + Zout)    level = 20 × log10(Zin / (Zin + Zout)) dB"),
+      h("p", {}, ["10× gives 10 / 11 = 0.91 of the signal: −0.8 dB. Equal impedances give half: −6 dB."]),
+      h("p", {}, ["A cable's treble cut, with C the cable's capacitance (about 100 pF a metre):"]),
+      sum("f = 1 / (2 × π × Zout × C)"),
+      h("p", {}, [`The Fuzz Face's ${outHalf.zout} at Volume half, on ${g.output_cable} of cable (${cablePf} pF): ${outHalf.corner}.`]),
+      h("p", {}, ["In your own circuit, View → Impedance in and out shows the input and output impedance at 1 kHz, what the guitar and the amp do to it, and the pickup's peak into it."]),
+      h("p", { class: "hint-text" }, ["Every curve and impedance here is from the simulator: the Big Muff tone stack block, the Strat pickup from the guitar input's list (measured by UIUC Physics 406), and the TS808 and Fuzz Face starters as they open. The cable is 100 pF a metre, as on the guitar input."]),
+    ],
+  });
+  tone.draw();
+  pickup.draw();
 }
 
 /** Help → Hot keys: every shortcut, from the editor's own list (keys.js). */

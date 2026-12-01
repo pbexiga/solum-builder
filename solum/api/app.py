@@ -99,6 +99,7 @@ from solum.guides import (
 from solum.library import BlockLibrary, Layer
 from solum.linear import LinearError
 from solum.live import NUDGE, Field, LiveError, live_view
+from solum.loading import loading_guide
 from solum.manual import ManualError, load_manual, page_html
 from solum.markings import (
     MarkingError,
@@ -865,6 +866,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def pot_tapers() -> dict[str, Any]:
         """Help → Pot tapers: the curves of its two charts, from the pot model (D-422)."""
         return pot_taper_chart()
+
+    @app.get("/api/guides/loading")
+    def loading() -> dict[str, Any]:
+        """Help → Loading: its tables and curves, through the simulator (D-424)."""
+        return loading_guide(require_sim(), settings.library_dir)
 
     @app.get("/api/guides/pickups")
     def pickups() -> dict[str, Any]:

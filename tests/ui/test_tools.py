@@ -736,3 +736,16 @@ def test_pot_taper_sheet(page: Page, base_url: str, browser_errors: list[str]) -
     sheet.locator(".pot-swaps > summary").click()
     expect(sheet.locator("#pot-swaps tbody tr")).to_have_count(9)
     expect(sheet.locator(".taper-plot canvas")).to_have_count(2)
+
+
+def test_loading_sheet(page: Page, base_url: str) -> None:
+    """Help → Loading (D-424): its tables filled from the server and both charts drawn."""
+    open_circuit(page, base_url)
+    menu(page, "help-menu", "menu-loading")
+    sheet = page.locator("#loading")
+    expect(sheet.locator("#loading-ratios tbody tr")).to_have_count(5)
+    expect(sheet.locator("#loading-dividers")).to_contain_text("4.29 V (5 % down)")
+    expect(sheet.locator("#loading-outputs tbody tr")).to_have_count(3)
+    expect(sheet.locator("#loading-guitar tbody tr")).to_have_count(3)
+    expect(sheet.locator(".taper-plot canvas")).to_have_count(2)
+    expect(sheet).to_contain_text("into the Fuzz Face")

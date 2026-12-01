@@ -268,6 +268,7 @@ def divider_view(supply: str, r1: str, r2: str, load: str = "") -> dict[str, Any
         loaded = volts * _parallel(bottom, loaded_r) / (top + _parallel(bottom, loaded_r))
         sag = (1.0 - loaded / middle) * 100.0
         view["loaded"] = format_quantity(loaded, "V")
+        view["sag_percent"] = round(sag, 2)
         view["sag"] = (
             f"The load pulls the middle down {sag:.1f} %, from {format_quantity(middle, 'V')} "
             f"to {format_quantity(loaded, 'V')}."

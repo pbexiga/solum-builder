@@ -279,7 +279,7 @@ def impedance_view(sim: Simulator, circuit: Circuit) -> dict[str, Any]:
         source = sim.impedance(alone, "in", open="OUT")[0]
         out["zin"] = {
             "ref": guitar.ref, "net": probes.input, **_ohms(z, saturated),
-            **_level(source, z), "source": _ohms(source, [])["text"],
+            **load_level(source, z), "source": _ohms(source, [])["text"],
             "resonance": _resonances(sim, circuit, guitar, alone, probes.input),
             "amp": format_quantity(parse_value(amp_ohms), "\u03a9"),
         }  # fmt: skip
@@ -287,14 +287,14 @@ def impedance_view(sim: Simulator, circuit: Circuit) -> dict[str, Any]:
         z, saturated = sim.impedance(circuit, probes.output, open=amp.ref)
         load = parse_value(str(amp.value))
         out["zout"] = {
-            "ref": amp.ref, "net": probes.output, **_ohms(z, saturated), **_level(z, load),
+            "ref": amp.ref, "net": probes.output, **_ohms(z, saturated), **load_level(z, load),
             "load": format_quantity(load, "\u03a9"),
             "follows": _output_knobs(circuit, nets, probes.output),
         }  # fmt: skip
     return out
 
 
-def _level(source: complex, load: complex) -> dict[str, Any]:
+def load_level(source: complex, load: complex) -> dict[str, Any]:
     """What a source impedance driving a load does to the level, against the source
     unloaded: 20·log10|load / (source + load)| dB, and as the overlay writes it (a minus
     sign). Usually a loss; a coil into a capacitive input can resonate and rise a little
@@ -316,12 +316,12 @@ def _resonances(
     bypassed = sim.ac(alone)
     loaded = sim.ac(circuit)
     return {
-        "alone": _resonance(bypassed.freq, bypassed.responses["in"]),
-        "loaded": _resonance(loaded.freq, loaded.responses[net]),
+        "alone": resonance(bypassed.freq, bypassed.responses["in"]),
+        "loaded": resonance(loaded.freq, loaded.responses[net]),
     }
 
 
-def _resonance(freq: npt.NDArray[np.float64], h: npt.NDArray[np.complex128]) -> dict[str, Any]:
+def resonance(freq: npt.NDArray[np.float64], h: npt.NDArray[np.complex128]) -> dict[str, Any]:
     """Where a pickup's response peaks in `RESONANCE_BAND`, and how far over its level at
     `RESONANCE_BASE_HZ`; with no peak (a heavy load), where it is 3 dB down instead."""
     band = (freq >= RESONANCE_BAND[0]) & (freq <= RESONANCE_BAND[1])

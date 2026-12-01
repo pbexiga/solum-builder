@@ -44,7 +44,7 @@ R1 is the top resistor, R2 the one to ground.
 - Two `10k` resistors across a 9 V supply give 9 × 10 / 20 = 4.5 V: the half-supply reference most op-amp pedals bias their inputs to.
 - A `100k` over a `22k` gives 9 × 22 / 122 = 1.62 V.
 
-A divider only holds its voltage while little current is drawn from the middle. Whatever it feeds sits in parallel with R2.
+A divider only holds its voltage while little current is drawn from the middle. Whatever it feeds sits in parallel with R2. Help → **Loading…** shows how far a load pulls it down, and loading between stages in general.
 
 Tools → **Calculators…** → *Voltage divider* works it out, with a load.
 
@@ -134,6 +134,8 @@ with R in ohms, L in henries, C in farads and the peak in hertz.
 
 - The Strat in the IN form's list, 2.55 H with 151 pF, peaks at 1 / (2 × π × √(2.55 × 0.000000000151)) = 8.11 kHz; with 6.38 kΩ its Q is 2 × π × 8110 × 2.55 / 6380 = 20.4.
 - Going the other way, an 8.2 kΩ pickup peaking at 5.2 kHz with a Q of 2.1 has L = 2.1 × 8200 / (2 × π × 5200) = 0.527 H, and C = 1 / ((2 × π × 5200)² × 0.527) = 1.78 nF.
+
+What the pedal's input does to the peak: Help → **Loading…**.
 
 Any three of the five give the other two, except L, C and the peak, which leave R open. The IN form does these sums as you type: see [Your own pickup](getting-audio.md#your-own-pickup).
 

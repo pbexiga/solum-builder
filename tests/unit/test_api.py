@@ -773,6 +773,16 @@ def test_the_pot_taper_chart(monkeypatch: pytest.MonkeyPatch) -> None:
     assert bad.status_code == 422 and "smaller than the pot" in bad.json()["message"]
 
 
+def test_loading_sheet_needs_the_simulator(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Help → Loading's curves come from ngspice (D-424): without it, a plain 503."""
+
+    def missing(_s: object) -> None:
+        raise EngineUnavailable("ngspice isn't installed.")
+
+    r = client(monkeypatch, missing).get("/api/guides/loading")
+    assert r.status_code == 503
+
+
 def test_curve_features_for_a_live_curve(monkeypatch: pytest.MonkeyPatch) -> None:
     """Phase 8b: the browser's curve (dB), measured on the server (one owner)."""
     c = client(monkeypatch, lambda _s: FakeEngine())

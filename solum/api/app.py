@@ -52,6 +52,7 @@ from solum.calculators import (
 )
 from solum.circuit.connectivity import ConnectivityError, connect
 from solum.circuit.enclosures import SIZES as ENCLOSURE_SIZES
+from solum.circuit.enclosures import fit as enclosure_fit
 from solum.circuit.io import (
     CircuitError,
     circuit_to_dict,
@@ -142,6 +143,7 @@ from solum.simulate import (
 from solum.store import CircuitStore, StoreError, blank_circuit, split_id
 from solum.stripboard import compact_job
 from solum.stripboard.board import (
+    PITCH,
     STAND_UP,
     BoardError,
     Layout,
@@ -1572,9 +1574,26 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
 
     @app.get("/api/enclosures")
-    def enclosures() -> list[dict[str, Any]]:
-        """The standard enclosure sizes (D-204): a guide to choosing a box (D-439)."""
-        return [asdict(e) | {"text": e.text} for e in ENCLOSURE_SIZES]
+    def enclosures(columns: int | None = None, strips: int | None = None) -> dict[str, Any]:
+        """The standard enclosure sizes (D-204), from the makers' drawings, and with a board
+        of `columns` x `strips` holes, how it sits on each one's floor: the Board view's
+        Box view (D-440). A board's size is its holes times the pitch."""
+        board = None
+        if columns is not None and strips is not None:
+            if not (0 < columns <= 1000 and 0 < strips <= 1000):
+                raise HTTPException(422, "A board is 1 to 1000 holes each way.")
+            board = (columns * PITCH, strips * PITCH)
+        boxes = []
+        for e in ENCLOSURE_SIZES:
+            row: dict[str, Any] = {"name": e.name, "outside": e.outside, "inside": e.inside,
+                                   "text": e.text, "inside_text": e.inside_text,
+                                   "source": e.source}  # fmt: skip
+            if board is not None:
+                f = enclosure_fit(e, *board)
+                row["fit"] = {"fits": f.fits, "turned": f.turned, "along": f.along,
+                              "across": f.across}  # fmt: skip
+            boxes.append(row)
+        return {"board": board, "boxes": boxes}
 
     @app.get("/api/export/{kind}/{cid}/check")
     def export_check(kind: str, cid: str) -> dict[str, Any]:

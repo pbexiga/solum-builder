@@ -1200,3 +1200,22 @@ def test_the_time_estimate_is_this_circuit_s_on_this_machine(
     )
     assert got["seconds"] > compact_job.SPAWN
     assert got["parts"] == 8 and got["large"] == compact_job.LARGE
+
+
+def test_enclosures_with_and_without_a_board(monkeypatch: pytest.MonkeyPatch) -> None:
+    """D-440: the sizes alone, or with each box's fit for a board of columns x strips holes
+    (25 x 16 at 2.54 mm: 63.5 x 40.64 mm)."""
+    api = client(monkeypatch, lambda _s: FakeEngine())
+    plain = api.get("/api/enclosures").json()
+    assert plain["board"] is None and "fit" not in plain["boxes"][0]
+    assert plain["boxes"][2]["name"] == "125B" and plain["boxes"][2]["inside"] == [
+        115.4,
+        60.3,
+        33.0,
+    ]
+    got = api.get("/api/enclosures?columns=25&strips=16").json()
+    assert got["board"] == pytest.approx([63.5, 40.64])
+    fits = {b["name"]: b["fit"]["fits"] for b in got["boxes"]}
+    assert fits == {"1590A": False, "1590B": True, "125B": True, "1590N1": True,
+                    "1590BB": True, "1590XX": True}  # fmt: skip
+    assert api.get("/api/enclosures?columns=0&strips=16").status_code == 422

@@ -41,6 +41,7 @@ import { latestOnly } from "../state.js";
 import { remember, remembered } from "../storage.js";
 import { boardCanvas } from "./canvas.js";
 import { confirmLayOut } from "./layout-dialog.js";
+import { openBoxView } from "./box-view.js";
 import { compactRun } from "./compact-run.js";
 import { boardNotes } from "./board-notes.js";
 import { needsCard } from "./needs.js";
@@ -111,6 +112,10 @@ export function boardView(host, app) {
   const wireButton = /** @type {HTMLButtonElement} */ ($("board-wire"));
   const layoutButton = /** @type {HTMLButtonElement} */ (h("button", { type: "button", id: "board-layout", class: "board-layout" }, ["Lay it out for me…"]));
   layoutButton.title = "Let the app lay out the whole board, wired and checked, as a draft to look over (one undo step)";
+  // the standard boxes with this board on each one's floor (D-440)
+  const boxButton = /** @type {HTMLButtonElement} */ (h("button", { type: "button", id: "board-box-view", class: "board-layout" }, ["Box view…"]));
+  boxButton.title = "See the board on the floor of each standard box, to scale, and which it fits";
+  boxButton.addEventListener("click", () => void openBoxView(app.circuit()?.stripboard?.size ?? null));
   const acceptButton = /** @type {HTMLButtonElement} */ ($("board-accept"));
   const needs = needsCard($("board-needs"));
   const notesPane = boardNotes($("board-notes-body"), $("board-notes-count"), {
@@ -1390,7 +1395,7 @@ export function boardView(host, app) {
   }
 
   /**
-   * Settings: *Layout…* first; the editor's settings as toggles in two columns, *Show* and
+   * Settings: *Lay it out for me…* and *Box view…* first; the editor's settings as toggles in two columns, *Show* and
    * *While editing* (D-406), remembered per viewer; *Clear board* at the bottom, asked first,
    * once one is started.
    */
@@ -1409,7 +1414,7 @@ export function boardView(host, app) {
     clear.addEventListener("click", async () => {
       if (await confirmed("Clear the board?", "Every part, cut, link and wire comes off the board. Edit → Undo brings them back.", "Clear board", "clear")) app.editBoard(null, "Clear board");
     });
-    $("board-settings-body").replaceChildren(layoutButton, ...group("show", "Show"), ...group("edit", "While editing"), ...(app.circuit()?.stripboard ? [clear] : []));
+    $("board-settings-body").replaceChildren(h("div", { class: "board-settings-buttons" }, [layoutButton, boxButton]), ...group("show", "Show"), ...group("edit", "While editing"), ...(app.circuit()?.stripboard ? [clear] : []));
   }
 
   /** The button marked once the open circuit has a board. */

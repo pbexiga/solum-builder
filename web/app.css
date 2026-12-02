@@ -562,6 +562,29 @@ body[data-show="board"] .palette, body[data-show="board"] #schematic, body[data-
 .board-panels .board-subhead { margin: 10px 0 4px; font-size: 12px; color: var(--text-3); }
 .board-panels .clear-board { display: block; width: 100%; margin-top: 16px; color: var(--error); }
 .board-panels .board-layout { display: block; width: 100%; margin: 0 0 4px; padding: 5px 10px; }
+.board-panels .board-settings-buttons { display: flex; gap: 6px; margin: 0 0 4px; }
+.board-panels .board-settings-buttons .board-layout { flex: 1; width: auto; margin: 0; }
+/* Box view (D-440): each box's floor to scale with the board on it */
+#box-view.sheet { max-width: 1000px; }
+.box-lead, .box-source { margin: 0 0 10px; }
+.box-source { margin: 10px 0 0; }
+.box-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.box-card { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; text-align: left; background: var(--surface-0); border: 1px solid var(--border); border-radius: 4px; color: var(--text); font: inherit; cursor: pointer; }
+.box-card:hover, .box-card:focus-visible { border-color: var(--accent); }
+.box-card-head, .box-big-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.box-name { font-family: var(--font-mono); color: var(--accent-hi); }
+.box-dims { font-size: 11px; color: var(--text-3); }
+.box-card-drawing { display: flex; align-items: center; justify-content: center; height: 210px; }
+.box-fit { font-size: 12px; }
+.box-fit.ok { color: var(--ok); }
+.box-fit.short { color: var(--error); }
+.box-big { display: flex; justify-content: center; margin: 12px 0; }
+.box-drawing .box-floor { fill: var(--surface-1); stroke: var(--silver); stroke-dasharray: 6 4; }
+.box-drawing .box-board-base { fill: var(--board-base); }
+.box-drawing .box-board-strip { fill: var(--board-copper); opacity: 0.6; }
+.box-drawing .box-board-edge { fill: none; stroke: var(--border); }
+.box-drawing .short .box-board-edge { stroke: var(--error); stroke-width: 2; }
+.box-drawing .box-gap { fill: var(--text-3); font-family: var(--font-ui); font-size: 12px; }
 .board-panels .board-settings-head { font-family: var(--font-display); font-weight: 300; text-transform: uppercase; letter-spacing: 0.14em; font-size: 10px; color: var(--text-3); margin: 12px 2px 6px; }
 .board-panels .board-settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 /* the Layout dialog (P6h2): a radio list, each choice's line under its name, greyed with its reason */

@@ -1415,3 +1415,33 @@ def test_find_part_in_the_board_view(page: Page, base_url: str) -> None:
     row = page.locator('#board-tray-body li[data-ref="R2"]').first
     expect(row).to_be_in_viewport()
     expect(row).to_have_class(re.compile(r"\bflash\b"))
+
+
+def test_box_view_shows_the_board_in_each_box(page: Page, base_url: str) -> None:
+    """D-440: Settings' Box view: the six boxes with the 12 x 9 board (30.5 x 22.9 mm) on
+    each floor; the 125B (115.4 x 60.3) leaves 85 and 37 mm. A click enlarges a box, All
+    boxes goes back. No board yet: the sizes only."""
+    open_with_board(page, base_url, load_yaml(REPO / "tests/fixtures/stripboard/rangemaster.yaml"))
+    show_board(page)
+    page.locator("#board-settings summary").click()
+    page.locator("#board-box-view").click()
+    cards = page.locator("#box-view .box-card")
+    expect(cards).to_have_count(6)
+    box = page.locator('#box-view [data-box="125B"]')
+    expect(box.locator(".box-fit")).to_have_text("Fits: 85 mm spare along, 37 across")
+    expect(box).to_contain_text("inside 115.4 × 60.3 × 33 mm")
+    box.click()
+    expect(page.locator("#box-view .box-big .box-board")).to_have_count(1)
+    page.locator("#box-back").click()
+    expect(cards).to_have_count(6)
+    page.keyboard.press("Escape")
+    expect(page.locator("#box-view")).to_have_count(0)
+
+    open_with_board(page, base_url, None)
+    page.locator("#board-button").click()
+    if not page.locator("#board-settings").evaluate("(e) => e.open"):  # remembered open
+        page.locator("#board-settings summary").click()
+    page.locator("#board-box-view").click()
+    expect(page.locator("#box-view .box-lead")).to_contain_text("No board laid out yet")
+    expect(page.locator("#box-view .box-fit")).to_have_count(0)
+    expect(page.locator("#box-view .box-board")).to_have_count(0)

@@ -1,6 +1,9 @@
 """A dual triode in the browser (D-427): placed from the palette as V1A, V1B and its heater
 V1C, each pin numbered with its socket pin as KiCad draws an ECC83; a wired 12AX7 stage
-runs and its probe lists the pins as numbered on the tube."""
+runs and its probe lists the pins as numbered on the tube. A spare triode is drawn faded
+(D-429)."""
+
+import re
 
 import pytest
 from playwright.sync_api import Page, expect
@@ -31,6 +34,9 @@ def test_the_dual_triode_tile_places_a_tube_numbered_as_its_socket(
     assert _numbers(page, "V1A") == ["6", "7", "8"]
     assert _numbers(page, "V1B") == ["1", "2", "3"]
     assert _numbers(page, "V1C") == ["4", "5", "9"]
+    for ref in ("V1A", "V1B"):  # nothing on them yet: spares, not simulated (D-429)
+        expect(page.locator(f'g.part[data-ref="{ref}"]')).to_have_class(re.compile(r"\bunused\b"))
+    expect(page.locator('g.part[data-ref="V1C"]')).not_to_have_class(re.compile(r"\bunused\b"))
 
 
 def test_a_12ax7_stage_runs_and_its_probe_numbers_the_pins(page: Page, base_url: str) -> None:

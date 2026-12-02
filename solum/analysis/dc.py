@@ -8,7 +8,7 @@ rules give the finer, explained warnings.
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from solum.circuit.chips import left_out, spare_ota, supply_nets
+from solum.circuit.chips import left_out, parked, spare_ota, supply_nets
 from solum.circuit.connectivity import Nets
 from solum.circuit.schema import Bjt, Circuit, Jfet, Mosfet, Opamp, Ota, Triode
 from solum.models import Model, ModelLibrary
@@ -162,8 +162,8 @@ def saturation(
                 )
         elif isinstance(part, Triode):
             plate = currents.get(f"{part.ref}.ia")
-            if plate is None:
-                continue
+            if plate is None or parked(circuit, nets, part):
+                continue  # a parked spare draws nothing by design (V4)
             vgk = v(part.ref, "G") - v(part.ref, "K")
             if abs(plate) < CUTOFF_CURRENT:
                 flag(

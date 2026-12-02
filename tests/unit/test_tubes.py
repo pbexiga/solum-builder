@@ -1,16 +1,19 @@
 """A dual triode (schema v44, D-427): the schema's whole-tube check, its refs, its pins'
 socket numbers, the parts list's tube and socket, and the rules' view of it (a heater's
-centre tap may stay open; the signal passes grid to plate)."""
+centre tap may stay open; the signal passes grid to plate; a spare triode is unused until
+wired, and parked with its grid and cathode joined and its plate open)."""
 
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from solum.circuit.build import CircuitBuilder
+from solum.circuit.chips import left_out, parked, unused, unused_halves
 from solum.circuit.connectivity import connect
 from solum.circuit.io import CircuitError, load_circuit, parse_circuit
 from solum.circuit.refs import ref_problem
-from solum.circuit.schema import SCHEMA_VERSION
+from solum.circuit.schema import SCHEMA_VERSION, Triode
 from solum.export import bom, built_where, why_not_moved
 from solum.models import ModelLibrary, load_models
 from solum.netlist import heater_ohms
@@ -119,3 +122,36 @@ def test_the_signal_passes_a_triode_from_grid_to_plate() -> None:
     joined = graph.groups(nets.members, graph.signal_edges(c, nets))
     assert joined["g"] == joined["p"] == joined["o"]
     assert "p" in graph.bias_anchors(c, nets) and "k" in graph.bias_anchors(c, nets)
+
+
+@pytest.mark.parametrize(
+    ("b_nets", "spare", "is_parked"),
+    [
+        ((None, None, None), True, False),  # unwired: left out, its own warning
+        ((None, "GND", "GND"), False, True),  # parked: grid and cathode grounded, plate open
+        (("V+", "GND", "GND"), False, False),  # plate on V+: it draws current, so not parked
+        ((None, "g", "k"), False, False),  # grid and cathode apart: not parked
+    ],
+)
+def test_a_spare_triode_is_unused_until_wired_and_parked_with_grid_on_cathode(
+    b_nets: tuple[str | None, ...], spare: bool, is_parked: bool
+) -> None:
+    c = (
+        CircuitBuilder("t")
+        .rail("V+", 12)
+        .part("V1A", "triode", "p", "g", "k", model="12AX7", half="a")
+        .part("V1B", "triode", *b_nets, model="12AX7", half="b")
+        .part("V1C", "heater", "V+", None, "GND", model="12AX7")
+        .part("R1", "resistor", "V+", "p", value="100k")
+        .part("R2", "resistor", "g", "GND", value="1M")
+        .part("R3", "resistor", "k", "GND", value="1k5")
+        .build()
+    )
+    nets = connect(c)
+    b = c.part("V1B")
+    assert isinstance(b, Triode)
+    assert unused(c, nets, b) is spare
+    assert ("V1B" in unused_halves(c, nets)) is spare
+    assert ("V1B" in left_out(c, nets)) is spare
+    assert parked(c, nets, b) is is_parked
+    assert "V1A" not in unused_halves(c, nets)

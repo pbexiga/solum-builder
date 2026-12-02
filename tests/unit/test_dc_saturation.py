@@ -143,7 +143,7 @@ def test_a_part_off_by_design_isnt_cut_off(circuit: Callable[..., CircuitBuilder
 
 def triode(circuit: Callable[..., CircuitBuilder]) -> CircuitBuilder:
     """V1A on p, g, k (100k plate load, 1M grid leak, 1k5 cathode resistor); V1B's plate
-    on V+ and its grid and cathode grounded (parked)."""
+    on V+ and its grid and cathode grounded (working, if wastefully)."""
     return (
         circuit("triode")
         .rail("V+", 12.0)
@@ -181,3 +181,20 @@ def test_a_triode_cut_off_or_with_its_grid_above_its_cathode(
         )
     ]
     assert states(triode(circuit), v, {}) == []  # no currents read: nothing to judge by
+
+
+def test_a_parked_triode_isnt_called_cut_off(circuit: Callable[..., CircuitBuilder]) -> None:
+    """D-429: a spare triode parked (grid and cathode grounded, plate open) draws nothing
+    on purpose."""
+    c = (
+        circuit("parked")
+        .rail("V+", 12.0)
+        .part("R1", "resistor", "V+", "p", value="100k")
+        .part("R2", "resistor", "g", "0", value="1M")
+        .part("R3", "resistor", "k", "0", value="1k5")
+        .part("V1A", "triode", "p", "g", "k", model="12AX7", half="a")
+        .part("V1B", "triode", pins={"G": "0", "K": "0"}, model="12AX7", half="b")
+        .part("V1C", "heater", pins={"F1": "V+", "F2": "0"}, model="12AX7")
+    )
+    v = {"p": 9.3, "g": 0.0, "k": 0.5, "V+": 12.0}
+    assert states(c, v, {"V1A.ia": 27e-6, "V1B.ia": 0.0}) == []

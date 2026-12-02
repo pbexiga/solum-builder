@@ -13,7 +13,7 @@ from functools import cached_property
 from solum.analysis.dc import Saturation, opamp_input_limits, saturation
 from solum.bias import BiasError
 from solum.circuit.cables import battery_cutter, plug_said
-from solum.circuit.chips import halves, spare_ota, supply_nets, unused_halves
+from solum.circuit.chips import halves, parked, spare_ota, supply_nets, unused_halves
 from solum.circuit.connectivity import (
     GROUND,
     ConnectivityError,
@@ -157,7 +157,7 @@ class Context:
         return supply_nets(self.circuit, self.n, part)
 
     def model(
-        self, part: Diode | Led | Jfet | Bjt | Mosfet | ChipUnit | ChargePump | Regulator
+        self, part: Diode | Led | Jfet | Bjt | Mosfet | ChipUnit | Triode | ChargePump | Regulator
     ) -> Model:
         return self.models.get(part.model)
 
@@ -277,6 +277,8 @@ def _open_pins(ctx: Context, part: Part) -> str | None:
     ]
     if isinstance(part, Ota) and spare_ota(ctx.circuit, ctx.n, part):
         found = [pin for pin in found if pin not in ("out", "iabc")]  # off, as datasheets leave it
+    if isinstance(part, Triode) and parked(ctx.circuit, ctx.n, part):
+        found = [pin for pin in found if pin != "P"]  # a spare triode's plate, left open
     if not found:
         return None
     return f"{'pin' if len(found) == 1 else 'pins'} {listing(found, 9)}"
@@ -296,7 +298,7 @@ def part_not_simulated(ctx: Context) -> Iterator[Hit]:
     """A part no current reaches, left out of the simulation (D-165)."""
     spare = spare_poles(ctx.circuit, ctx.n)
     for part in ctx.circuit.parts:
-        if part.ref in ctx.loose - spare:
+        if part.ref in ctx.loose - spare - ctx.spare:  # a chip's spare unit: its own rule
             pins = _open_pins(ctx, part)
             verb = "connect" if pins and pins.startswith("pins") else "connects"
             yield Hit(part.ref, values={"open": f" ({pins} {verb} to nothing)" if pins else ""})
@@ -400,7 +402,7 @@ def opamp_output_on_supply(ctx: Context) -> Iterator[Hit]:
             yield Hit(p.ref, (out,), {"net": out})
 
 
-def _pin(ctx: Context, p: ChipUnit, pin: str) -> str:
+def _pin(ctx: Context, p: ChipUnit | Triode, pin: str) -> str:
     """`pin 7` from the model's datasheet numbers, else the pin's name (`out`)."""
     number = ctx.model(p).pin_number(pin, p.half)
     return f"pin {number}" if number else pin
@@ -454,6 +456,21 @@ def chip_unit_unused(ctx: Context) -> Iterator[Hit]:
             values={"chip": p.chip, "model": p.model, "units": f"{n} {_UNIT_NOUNS[p.type]}",
                     "how": how},
         )  # fmt: skip
+
+
+@check("topology")
+def triode_spare(ctx: Context) -> Iterator[Hit]:
+    """A tube's triode with nothing on it (V4): a real tube has both, and a floating grid
+    picks up hum and noise, so it's parked: grid and cathode to ground, plate left open.
+    Not simulated while unwired (a floating grid has no DC solution)."""
+    for p in ctx.circuit.parts:
+        if isinstance(p, Triode) and p.ref in ctx.spare:
+            pins = {pin: _pin(ctx, p, pin) for pin in ("P", "G", "K")}
+            yield Hit(
+                p.ref,
+                values={"tube": p.chip, "model": p.model, "plate": pins["P"],
+                        "grid": pins["G"], "cathode": pins["K"]},
+            )  # fmt: skip
 
 
 @check("topology")

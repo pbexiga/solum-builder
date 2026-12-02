@@ -370,6 +370,16 @@ def transistor_input_unbiased(ctx: Context) -> Iterator[Hit]:
 
 
 @check("topology")
+def triode_grid_unbiased(ctx: Context) -> Iterator[Hit]:
+    """A triode's grid with no DC path to a set voltage (no grid leak, V4): in ngspice its
+    own grid current holds it, but a real one floats, charges and blocks the stage."""
+    for p in ctx.parts(Triode):
+        net = ctx.net(p, "G")
+        if net not in ctx.biased:
+            yield Hit(p.ref, (net,), {"pin": _pin(ctx, p, "G")})
+
+
+@check("topology")
 def opamp_supply_missing(ctx: Context) -> Iterator[Hit]:
     powered = {GROUND, *ctx.circuit.power.rails}
     holders = _power_holders(ctx)

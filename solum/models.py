@@ -235,6 +235,22 @@ class Model:
         return self.info.type == "diode" and any(v.quantity == "vz" for v in self.info.validation)
 
     @property
+    def adjustable(self) -> bool:
+        """An adjustable regulator (an LM317, D-436): its package names an `adj` pin, which
+        the part's `gnd` pin stands for (`part_pins`). It holds its output `v_out` above
+        that pin, so two resistors set the output. False for anything else."""
+        pins = self.info.package.pins if self.info.package else {}
+        return self.info.type == "regulator" and "adj" in pins
+
+    def part_pins(self) -> dict[str, int]:
+        """The package's pin numbers under the part's own pin names: an adjustable
+        regulator's `adj` is the part's `gnd` (D-436); everything else as the record has it."""
+        pins = dict(self.info.package.pins) if self.info.package else {}
+        if self.adjustable:
+            pins["gnd"] = pins.pop("adj")
+        return pins
+
+    @property
     def depletion(self) -> bool:
         """A MOSFET that's on at VGS = 0 (D-178): its threshold VTO on the far side of zero
         (below it for N-channel, above for P-channel). False for anything else."""
@@ -368,7 +384,7 @@ class Model:
     def pin_number(self, pin: str, half: str | None = None) -> int | None:
         """The datasheet pin number of a chip's `pin` (on unit `half` of a chip of several), or
         None when the record has no package or the chip has no such pin."""
-        pins = self.info.package.pins if self.info.package else {}
+        pins = self.part_pins()
         return pins.get(f"{half}.{pin}") or pins.get(pin)
 
     def param(self, name: str) -> float | None:

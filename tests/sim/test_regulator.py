@@ -63,3 +63,32 @@ def test_the_input_draws_the_load_and_the_bias_current(sim: Simulator) -> None:
     )  # fmt: skip
     op = sim.op(b.build())
     assert op.supply["V+"] == pytest.approx(op.voltages["o"] / 1200 + 4.2e-3, rel=1e-3)
+
+
+def adjusted(sim: Simulator, vin: float, r2: str = "2k2") -> float:
+    """An LM317 (D-436) as TI's Typical Application: R1 240 Ω from OUT to ADJ, R2 from ADJ
+    to ground."""
+    b = (
+        CircuitBuilder("lm317").rail("V+", 9)
+        .part("V1", "vsource", "VS", "0", value=vin)
+        .part("U1", "regulator", "VS", "o", "adj", model="LM317")
+        .part("R1", "resistor", "o", "adj", value="240")
+        .part("R2", "resistor", "adj", "0", value=r2)
+    )  # fmt: skip
+    return sim.op(b.build()).voltages["o"]
+
+
+def test_an_lm317_sets_its_output_by_two_resistors(sim: Simulator) -> None:
+    """TI's Equation 1: 1.25 V x (1 + R2/R1) + 50 µA x R2; 2k2: 12.708 + 0.110 = 12.82 V.
+    Line regulation 0.01 %/V: 19 mV from 20 V to 35 V in. (Nearer its dropout, as at 15 V,
+    the model's 0.1 V rounded corner, held at the reference, costs ~5 mV at the output.)"""
+    assert adjusted(sim, 20.0) == pytest.approx(12.82, abs=0.01)
+    assert adjusted(sim, 35.0) - adjusted(sim, 20.0) == pytest.approx(0.019, abs=0.003)
+    # 1k: 1.25 x (1 + 1000/240) + 0.05 = 6.51 V, a heater's 6.3 V within its ±10 % (D-429)
+    assert adjusted(sim, 12.0, "1k") == pytest.approx(6.51, abs=0.01)
+
+
+def test_an_lm317_below_dropout_follows_its_input(sim: Simulator) -> None:
+    """Less than 1.65 V from input to output (Figure 6-18 at 200 mA): the output is the
+    input less about that (the rounded corner and ADJ's 50 µA add ~30 mV)."""
+    assert adjusted(sim, 13.0) == pytest.approx(13.0 - 1.65, abs=0.05)

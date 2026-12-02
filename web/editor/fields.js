@@ -322,7 +322,7 @@ export function inspectorFields(part, ctx) {
       );
       break;
     case "regulator": // D-227
-      fields.push({ ...model(), about: "Holds its output at the model's voltage while its input stays above that plus its dropout (a 78L12: 12 V from 13.7 V or more). Feed it from a charge pump's 18 V for a 12 V supply; its bias current (4.2 mA for a 78L12) flows to ground whatever the load. The datasheet's caps: 0.33 µF on the input, 0.1 µF on the output." });
+      fields.push({ ...model(), about: "Holds its output at the model's voltage while its input stays above that plus its dropout (a 78L12: 12 V from 13.7 V or more). Feed it from a charge pump's 18 V for a 12 V supply; its bias current (4.2 mA for a 78L12) flows to ground whatever the load. The datasheet's caps: 0.33 µF on the input, 0.1 µF on the output. An adjustable one (LM317) holds its output 1.25 V above its ADJ pin: 240 Ω from OUT to ADJ and R2 from ADJ to ground give 1.25 V × (1 + R2 / 240 Ω), and need 1.65 V or more from input to output." });
       break;
     case "guitar":
       fields.push(...guitarFields(part, ctx.pickups ?? [], ctx.view?.parts?.find((/** @type {any} */ p) => p.ref === part.ref)?.draw?.taken));

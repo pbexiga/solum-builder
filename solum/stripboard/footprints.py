@@ -134,7 +134,7 @@ def _package(model: Model, ref: str, adapter: bool = False) -> str:
 
 
 def _pin_order(model: Model) -> tuple[str, ...]:
-    pins = model.info.package.pins if model.info.package else {}
+    pins = model.part_pins()
     return tuple(sorted(pins, key=lambda p: pins[p]))
 
 

@@ -443,10 +443,11 @@ const REGULATOR_PINS = /** @type {const} */ ([
 /**
  * A fixed regulator (D-227) as KiCad's Regulator_Linear draws one: a box, IN on the left,
  * OUT on the right, GND below, with its datasheet pin numbers when the model has them
- * (= parts.py PIN_OFFSETS["regulator"]).
- * @param {Array<{name: string, number?: number | null}>} pins
+ * (= parts.py PIN_OFFSETS["regulator"]). An adjustable one (an LM317, D-436) names its
+ * lower pin ADJ, as KiCad's LM317_TO-220 does.
+ * @param {Array<{name: string, number?: number | null}>} pins @param {{adjustable?: boolean}} draw
  */
-function regulator(pins) {
+function regulator(pins, draw = {}) {
   /** @type {Shape[]} */
   const shapes = [{ rect: [-30, -15, 60, 35] }];
   /** @type {Record<string, number[]>} */
@@ -455,7 +456,8 @@ function regulator(pins) {
   const numbers = {};
   for (const pin of REGULATOR_PINS) {
     const [x1, y1, x2, y2] = pin.lead;
-    shapes.push(line(x1, y1, x2, y2), { text: pin.text, at: [...pin.at], size: 7, anchor: pin.anchor });
+    const text = pin.name === "gnd" && draw.adjustable ? "ADJ" : pin.text;
+    shapes.push(line(x1, y1, x2, y2), { text, at: [...pin.at], size: 7, anchor: pin.anchor });
     leads[pin.name] = [x2, y2];
     const n = pins.find((p) => p.name === pin.name)?.number;
     if (n != null) numbers[pin.name] = { at: [...pin.number], text: String(n) };
@@ -815,7 +817,7 @@ export function symbol(part, position) {
     case "heater": return heater(part.pins ?? []);
     case "vsource": return vsource();
     case "chargepump": return chargepump();
-    case "regulator": return regulator(part.pins ?? []);
+    case "regulator": return regulator(part.pins ?? [], draw);
     case "guitar": return guitar(position === undefined ? draw : { ...draw, plug: draw.plugs?.[position] ?? draw.plug });
     case "dcjack": return dcjack(position === undefined ? draw : { plugged: position === 0 });
     case "battery": return battery();

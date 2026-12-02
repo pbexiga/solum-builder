@@ -362,8 +362,8 @@ def _part_entry(
 
 def _model_draw(part: Part, models: ModelLibrary | None) -> dict[str, Any]:
     """What a part's model changes in its drawing: a depletion MOSFET's solid channel
-    (D-178), a zener's bent cathode bar (D-229)."""
-    if models is None or not isinstance(part, Mosfet | Diode):
+    (D-178), a zener's bent cathode bar (D-229), an adjustable regulator's ADJ (D-436)."""
+    if models is None or not isinstance(part, Mosfet | Diode | Regulator):
         return {}
     try:
         model = models.get(part.model)
@@ -371,6 +371,8 @@ def _model_draw(part: Part, models: ModelLibrary | None) -> dict[str, Any]:
         return {}
     if isinstance(part, Mosfet):
         return {"depletion": True} if model.depletion else {}
+    if isinstance(part, Regulator):
+        return {"adjustable": True} if model.adjustable else {}
     return {"zener": True} if model.zener else {}
 
 

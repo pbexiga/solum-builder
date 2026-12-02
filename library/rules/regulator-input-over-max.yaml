@@ -3,12 +3,13 @@ layer: operating_point
 severity: error
 check: regulator_input_over_max
 title: Regulator input too high
-message: "{ref} gets {volts} on its input; the {model}'s absolute maximum is {limit}."
+message: "{ref} has {volts} {where}; the {model}'s absolute maximum is {limit}."
 why: >
   Above its absolute maximum input voltage a regulator can be destroyed. A 78L12's is
   35 V, far above anything a pedal makes, so this mostly catches a regulator wired to the
-  wrong net.
-fix: "Feed {ref} from a lower supply, below {limit}."
+  wrong net. An adjustable one (an LM317) floats with its output: its limit is from its
+  input to its output (40 V), whatever the input itself.
+fix: "Feed {ref} from a lower supply, so it has under {limit} {where}."
 fixtures:
   bad:
     - rails: {V+: 9}
@@ -17,9 +18,24 @@ fixtures:
         - {ref: U1, type: regulator, nets: [VIN, V12, GND], model: 78L12}
         - {ref: R1, type: resistor, nets: [V12, GND], value: 10k}
       expect: [U1]
+    # an LM317 floats: 60 V in for 12.8 V out is 47 V across, over its 40 V (D-436)
+    - rails: {V+: 9}
+      parts:
+        - {ref: V1, type: vsource, nets: [VIN, GND], value: 60}
+        - {ref: U1, type: regulator, nets: [VIN, VOUT, ADJ], model: LM317}
+        - {ref: R1, type: resistor, nets: [VOUT, ADJ], value: 240}
+        - {ref: R2, type: resistor, nets: [ADJ, GND], value: 2k2}
+      expect: [U1]
   good:
     - rails: {V+: 9}
       parts:
         - {ref: V1, type: vsource, nets: [VIN, GND], value: 18}
         - {ref: U1, type: regulator, nets: [VIN, V12, GND], model: 78L12}
         - {ref: R1, type: resistor, nets: [V12, GND], value: 10k}
+    # 48 V in for 12.8 V out: 35 V across, within its 40 V though the input is over it
+    - rails: {V+: 9}
+      parts:
+        - {ref: V1, type: vsource, nets: [VIN, GND], value: 48}
+        - {ref: U1, type: regulator, nets: [VIN, VOUT, ADJ], model: LM317}
+        - {ref: R1, type: resistor, nets: [VOUT, ADJ], value: 240}
+        - {ref: R2, type: resistor, nets: [ADJ, GND], value: 2k2}

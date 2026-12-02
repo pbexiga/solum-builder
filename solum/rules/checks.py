@@ -1051,25 +1051,42 @@ def pump_supply_over_max(ctx: Context) -> Iterator[Hit]:
             yield Hit(p.ref, values={"volts": _v(across), "limit": _v(limit), "model": p.model})
 
 
+_ON_INPUT, _IN_TO_OUT = "on its input", "from its input to its output"
+
+
 @check("operating_point")
 def regulator_input_over_max(ctx: Context) -> Iterator[Hit]:
+    """A fixed regulator's input over its `vi_max`; an adjustable one's input-to-output
+    difference over its `vio_max` (it floats with its output, D-436)."""
     for p in ctx.parts(Regulator):
-        across = ctx.v(p, "in") - ctx.v(p, "gnd")
-        limit = ctx.model(p).info.ratings.get("vi_max")
+        ratings = ctx.model(p).info.ratings
+        floats = "vio_max" in ratings
+        across = ctx.v(p, "in") - ctx.v(p, "out" if floats else "gnd")
+        limit = ratings["vio_max"] if floats else ratings.get("vi_max")
+        where = _IN_TO_OUT if floats else _ON_INPUT
         if limit is not None and across > limit:
-            yield Hit(p.ref, values={"volts": _v(across), "limit": _v(limit), "model": p.model})
+            values = {"volts": _v(across), "limit": _v(limit), "model": p.model, "where": where}
+            yield Hit(p.ref, values=values)
 
 
 @check("operating_point")
 def regulator_dropout(ctx: Context) -> Iterator[Hit]:
-    """Less than its output plus its dropout across a regulator: it can't hold its output."""
+    """Less than its output plus its dropout across a regulator: it can't hold its output.
+    An adjustable one (D-436) holds `v_out` above its ADJ pin, so its own test is the input
+    to output difference against the dropout, and the output it's set for."""
     for p in ctx.parts(Regulator):
-        params = ctx.model(p).info.params
+        model = ctx.model(p)
+        params = model.info.params
         across = ctx.v(p, "in") - ctx.v(p, "gnd")
         needs = params["v_out"] + params["v_dropout"]
         if across < needs:
-            values = {"volts": _v(across), "needs": _v(needs), "model": p.model,
-                      "vout": _v(params["v_out"])}  # fmt: skip
+            if model.adjustable:
+                values = {"volts": _v(ctx.v(p, "in") - ctx.v(p, "out")), "where": _IN_TO_OUT,
+                          "needs": _v(params["v_dropout"]), "model": p.model,
+                          "vout": "its output"}  # fmt: skip
+            else:
+                values = {"volts": _v(across), "needs": _v(needs), "model": p.model,
+                          "where": _ON_INPUT, "vout": _v(params["v_out"])}  # fmt: skip
             yield Hit(p.ref, (ctx.net(p, "in"), ctx.net(p, "out")), values)
 
 

@@ -184,6 +184,17 @@ def test_a_bipolar_electrolytic_takes_nichicon_ues_sizes(
     assert look(board["C1"], c.part("C1")) == {}
 
 
+def test_an_lm317_stands_in_a_to220_adj_out_in(circuit: Callable[..., CircuitBuilder]) -> None:
+    """D-436: ST's TO-220 (10.2 × 4.5 mm, legs 2.54 mm apart), legs in pin order: ADJ (the
+    part's gnd pin), OUT, IN."""
+    c = circuit().part("U1", "regulator", "a", "b", "c", model="LM317").build()
+    board, problems = board_parts(c, MODELS, TABLE)
+    assert problems == []
+    u1 = board["U1"]
+    assert (u1.footprint.shape, u1.footprint.length, u1.footprint.width) == ("inline", 10.2, 4.5)
+    assert u1.footprint.order == ("gnd", "out", "in")
+
+
 def test_a_capacitor_without_a_type_or_size_gets_no_footprint(
     circuit: Callable[..., CircuitBuilder],
 ) -> None:

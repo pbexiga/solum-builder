@@ -280,6 +280,14 @@ inline:
       KiCad TO-92_Inline_Wide (legs 2.54 mm apart, body outline), after NXP SOT54
       (sot054_po.pdf); the narrow 1.27 mm legs are bent out to the board's 2.54 mm, as on
       stripboard. TO-92 mini takes the same: its body is smaller
+  - package: TO-220
+    length: 10.2
+    width: 4.5
+    holes: [1, 2]
+    source: >
+      ST LM317 data sheet DS0433 Rev 22, Table 7 (TO-220 single gauge): E 10.00-10.40 mm
+      wide, A 4.40-4.60 mm thick, legs e 2.40-2.70 mm apart (2.54 mm, the board's pitch);
+      standing upright, its tab (the output on an LM317) at the back (D-436)
   - package: TO-18
     diameter: 4.8
     holes: [1, 2]

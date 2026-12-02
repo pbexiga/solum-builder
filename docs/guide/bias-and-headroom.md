@@ -29,7 +29,7 @@ Hover a block to light its parts on the sheet; click it to keep them lit and ope
 
 Everything here is measured with a sine at the guitar input, at the three pick levels (Soft 0.1 V, Medium 0.3 V, Hard 1 V peak, as in [Probing](probing.md#the-test-signal)) and at one tone at a time: **100 Hz**, **200 Hz**, **1 kHz** or **3 kHz**. A circuit opens at 200 Hz; click another tone to measure it, or **Measure all**. One tone isn't enough because a circuit's gain changes with frequency: a treble booster gains far more at 3 kHz than at 100 Hz, so it clips from a softer pick there. With all four measured, the top line names the worst, and a block pushed hardest at another tone says so (*worst at 1 kHz*). A change measures the picked tone again.
 
-Each run waits for the circuit to **settle**: it plays until each cycle repeats the last, like a pedal played for a moment rather than just switched on. A circuit still moving after 0.4 s says so.
+Each run waits for the circuit to **settle**: it plays until each cycle repeats the last, like a pedal played for a moment rather than just switched on. How long that takes is found first, up to 2 s, and the bar says *Still resolving* while it is. A circuit still moving at 2 s says it *didn't resolve in time* and that Bias & headroom isn't accurate, with **Wait up to 10 s** to search longer for the rest of the session (until the app restarts). One that doesn't resolve in 10 s either is more likely oscillating or creeping (a bias that keeps drifting) than slow.
 
 The numbers are always the whole circuit's: each stage is measured in place, loaded by everything around it.
 

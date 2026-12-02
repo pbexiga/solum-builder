@@ -8,7 +8,7 @@ by type. Both go through `Simulator`, so bias targets are solved and runs are ca
 import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass
-from typing import Any
+from typing import Any, Protocol
 
 import numpy as np
 import numpy.typing as npt
@@ -95,10 +95,15 @@ from solum.stages import (
 from solum.units import format_quantity, parse_value, signed_db
 from solum.view import controls, drawn_pins, part_text, pin_number, probe_nets, rail_nets
 
-Progress = Callable[[int, int], None]  # steps done, of how many: a progress bar (D-123)
+
+class Progress(Protocol):
+    """A progress bar (D-123): steps done, of how many, and what's under way when the
+    bar alone doesn't say it (`"settling"`: the settle search, D-122)."""
+
+    def __call__(self, done: int, of: int, note: str = "") -> None: ...
 
 
-def _quiet(_done: int, _of: int) -> None:
+def _quiet(done: int, of: int, note: str = "") -> None:
     """No progress bar to tell."""
 
 
@@ -1125,15 +1130,20 @@ def stages_view(
     `gain_db`: its own small-signal gain at every tone, and `parts`: what a click lights;
     `pots`: each knob's chip, where it acts (`pot_places`), its name and rotation;
     `arrows`: each arrow's loss at every tone (`_Path.arrow_db`, D-123), guitar first.
-    `progress`: the small-signal pass, then each pick's transient (D-127)."""
+    `progress`: the small-signal pass, the settle search if it runs (noted `"settling"`),
+    then each pick's transient (D-127). `settle_limit`: the longest wait searched."""
     steps = 1 + len(LEVELS)
     progress(0, steps)
     path = _signal_path(sim, circuit, tone)
     if isinstance(path, str):
         return {"rows": [], "summary": "", "note": path, "picks": LEVELS, "tone": tone,
-                "settled": True, "pots": [], "arrows": []}  # fmt: skip
+                "settled": True, "settle_limit": sim.settle_limit, "pots": [],
+                "arrows": []}  # fmt: skip
     nets = connect(circuit)
     c = _Ctx(sim, circuit, nets, sim.op(circuit), "med")
+    if not sim.knows_settling(circuit):
+        progress(1, steps, "settling")
+        sim.settling(circuit)
     trans = {}
     for i, lv in enumerate(LEVELS, start=1):
         progress(i, steps)
@@ -1173,7 +1183,8 @@ def stages_view(
     out = probe_nets(circuit, nets).output
     arrows = [path.arrow_db(k, out) for k in range(len(path.found) + 1)]
     return {"rows": rows, "summary": summary, "note": None, "picks": LEVELS, "tone": tone,
-            "settled": _settled(list(trans.values())), "pots": pots, "arrows": arrows}  # fmt: skip
+            "settled": _settled(list(trans.values())), "settle_limit": sim.settle_limit,
+            "pots": pots, "arrows": arrows}  # fmt: skip
 
 
 def stage_levels(

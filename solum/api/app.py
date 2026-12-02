@@ -132,6 +132,7 @@ from solum.settings_file import SettingsError, SettingsFile, cache_max_gb, with_
 from solum.sim.engine import EngineUnavailable, SimEngine, SimError, engine_from_settings
 from solum.simulate import (
     MAX_AMPLITUDE,
+    SETTLE_LIMITS,
     TONE_HZ,
     TONES,
     Simulator,
@@ -267,6 +268,10 @@ class StagesRequest(BaseModel):
     circuit: dict[str, Any]
     tone: float = TONE_HZ  # Hz, one of TONES (D-122)
     progress: bool = False  # answer step by step, for a progress bar (`progressing`, D-127)
+
+
+class SettleLimitRequest(BaseModel):
+    seconds: float  # one of SETTLE_LIMITS (D-122)
 
 
 class LevelRequest(BaseModel):
@@ -657,8 +662,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         (`{"done", "of"}`), then `{"result"}`, or `{"message"}` for an error found on the
         way; an error before the first step is the usual 422. Otherwise just the result."""
         if not asked:
-            return work(lambda _done, _of: None)
-        return streamed(lambda put: work(lambda done, of: put({"done": done, "of": of})))
+            return work(lambda _done, _of, _note="": None)
+
+        def step(put: Callable[[dict[str, Any]], None]) -> Progress:
+            return lambda done, of, note="": put(
+                {"done": done, "of": of, **({"note": note} if note else {})}
+            )
+
+        return streamed(lambda put: work(step(put)))
 
     def searched(
         kind: str, req: FixRequest, s: Simulator, work: Callable[[Progress], dict[str, Any]]
@@ -668,7 +679,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         same circuit is instant; any change to it is a new key (D-127)."""
         asked = json.dumps(req.model_dump(exclude={"progress"}), sort_keys=True)
         key = content_hash(FIXES_VERSION, kind, asked, s.engine.name, s.engine.version(),
-                           s.models.fingerprint)  # fmt: skip
+                           s.models.fingerprint, str(s.settle_limit))  # fmt: skip
         kept = renders.get_bytes(key)
         if kept is not None:
             found: dict[str, Any] = json.loads(kept)
@@ -1102,6 +1113,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         check_tone(req.tone)
         s, circuit = runnable(req.circuit)
         return progressing(req.progress, lambda step: stages_view(s, circuit, req.tone, step))
+
+    @app.put("/api/settle-limit")
+    def settle_limit(req: SettleLimitRequest) -> dict[str, float]:
+        """The longest settling wait searched, until the app restarts: Bias & headroom's
+        "Wait up to 10 s" for a circuit that didn't resolve in 2 s (D-122)."""
+        if req.seconds not in SETTLE_LIMITS:
+            raise HTTPException(
+                422, f"The wait must be {' or '.join(f'{x:g} s' for x in SETTLE_LIMITS)}."
+            )
+        require_sim().settle_limit = req.seconds
+        return {"seconds": req.seconds}
 
     @app.post("/api/stages/level")
     def stages_level(req: LevelRequest) -> dict[str, Any]:

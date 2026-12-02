@@ -1204,8 +1204,10 @@ body[data-frequency-editing="true"] #schematic { outline: 2px solid var(--accent
 .stage-tones .segmented button[aria-checked="true"] { border-style: solid; }
 #stages-measure-all { padding: 1px 8px; font-size: 11px; }
 /* what to do or all done, or the bar of a tone being measured, in the room right of the chips (round 3) */
-.stage-tones .tone-state { flex: 1; display: flex; justify-content: center; min-width: max-content; }
+.stage-tones .tone-state { flex: 1; display: flex; justify-content: center; align-items: center; min-width: max-content; }
 #stages-tone-note { margin: 0; padding: 0; border: 0; font-size: 11px; }
+/* beside the bar while the settle search runs (D-438) */
+#stages-resolving { margin: 0 6px 0 0; font-size: 11px; white-space: nowrap; }
 .stages-summary { margin: 0 0 8px; color: var(--text); font-size: 13px; }
 #stages-settling { margin: -4px 0 8px; font-size: 12px; }
 .stage-chain { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; align-items: stretch; gap: 6px 0; font-size: 12px; }

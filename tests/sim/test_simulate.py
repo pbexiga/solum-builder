@@ -14,7 +14,7 @@ from solum.circuit.io import load_circuit
 from solum.models import ModelLibrary, load_models
 from solum.sim.engine import SimError
 from solum.sim.native import NativeNgspice
-from solum.simulate import Settling, Simulator
+from solum.simulate import LONG_SETTLE_S, MAX_SETTLE_S, Settling, Simulator
 
 REPO = Path(__file__).parents[2]
 Builder = Callable[..., CircuitBuilder]
@@ -294,12 +294,32 @@ def clamp(circuit: Builder, series: str, cap: str) -> CircuitBuilder:
 def test_settling_is_found_per_circuit(
     sim: Simulator, circuit: Builder, series: str, cap: str, seconds: float, settled: bool
 ) -> None:
-    """D-122: the wait comes from the circuit, not a count of cycles."""
+    """D-122: the wait comes from the circuit, not a count of cycles (searched to 0.4 s
+    here, to keep it quick: the limit's own tests follow)."""
+    quick = Simulator(sim.engine, sim.models, settle_limit=0.4)
     c = clamp(circuit, series, cap).build()
-    found = sim.settling(c)
+    found = quick.settling(c)
     assert found.seconds == pytest.approx(seconds)
     assert found.settled is settled
-    assert sim.tran(c, ["out"], "hard").settled is settled
+    assert quick.tran(c, ["out"], "hard").settled is settled
+
+
+def test_the_search_goes_to_its_limit_and_a_longer_one_searches_again(
+    sim: Simulator, circuit: Builder
+) -> None:
+    """The default limit is 2 s (the Fuzz War MKI resolves at 1.6 s): a 10 uF clamp that a
+    0.4 s search leaves sliding resolves under it (1.6 s). A 47 uF one doesn't, and asking
+    for 10 s (the pane's button) searches again rather than reading the 2 s answer: it
+    resolves at 6.4 s."""
+    s = Simulator(sim.engine, sim.models)
+    assert s.settle_limit == MAX_SETTLE_S == 2.0
+    assert s.settling(clamp(circuit, "10k", "10u").build()) == Settling(1.6, True)
+    slower = clamp(circuit, "10k", "47u").build()
+    assert s.settling(slower) == Settling(2.0, False)
+    assert s.knows_settling(slower)
+    s.settle_limit = LONG_SETTLE_S
+    assert not s.knows_settling(slower)
+    assert s.settling(slower) == Settling(6.4, True)
 
 
 def test_an_edited_circuits_search_starts_at_its_last_wait(
@@ -308,10 +328,10 @@ def test_an_edited_circuits_search_starts_at_its_last_wait(
     """An edit (a knob, a value) starts the search at the wait the circuit needed before,
     and checks the shorter waits on that same run: the answer is a fresh search's, with
     the earlier runs saved. A slower circuit still doubles on from there."""
-    fresh = Simulator(sim.engine, sim.models)
+    fresh = Simulator(sim.engine, sim.models, settle_limit=0.4)
     for series, cap, most in (("1k", "1u", 2), ("10k", "3u3", 3), ("10k", "47u", 3)):
         runs: list[str] = []
-        counted = Simulator(sim.engine, sim.models)
+        counted = Simulator(sim.engine, sim.models, settle_limit=0.4)
         real = counted._run
 
         def run(

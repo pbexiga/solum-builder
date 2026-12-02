@@ -71,7 +71,9 @@ SETTLE_TOLERANCE = 0.01  # of a net's harmonics
 SETTLE_NOISE = 0.003  # changes this small are steady, whatever their ratio (jitter can
 # line up twice by chance; a real slow drift, the 47 uF clamp in the tests, is 0.5 then 0.9 %)
 SETTLE_FLOOR = 0.05  # a net's harmonics count as at least this much of the guitar's peak
-MAX_SETTLE_S = 0.4
+MAX_SETTLE_S = 2.0  # the longest wait searched by default: the Fuzz War MKI needs 1.6 s
+LONG_SETTLE_S = 10.0  # the longer wait a person may ask for, for the session
+SETTLE_LIMITS = (MAX_SETTLE_S, LONG_SETTLE_S)
 STIFF_PROBE_CYCLES = 2  # a short run counting the simulator's steps first
 STIFF_STEPS = 4.0  # times the tone's steps: the starters take 1-1.2, a charge pump 44
 SETTLE_MEMO = 64  # circuits whose settling a simulator remembers
@@ -146,7 +148,7 @@ class TranResult:
 @dataclass(frozen=True)
 class Settling:
     seconds: float  # how long to wait before measuring
-    settled: bool | None  # False: still drifting at MAX_SETTLE_S; None: not checked
+    settled: bool | None  # False: still drifting at the limit; None: not checked
 
 
 @dataclass(frozen=True)
@@ -171,14 +173,22 @@ class SweepResult:
 
 class Simulator:
     def __init__(
-        self, engine: SimEngine, models: ModelLibrary, timeout: float | None = DEFAULT_TIMEOUT
+        self,
+        engine: SimEngine,
+        models: ModelLibrary,
+        timeout: float | None = DEFAULT_TIMEOUT,
+        settle_limit: float = MAX_SETTLE_S,
     ) -> None:
         self.engine = engine
+        self.settle_limit = settle_limit  # the longest settling wait searched (D-122)
         # a measured transistor's BF and leakage are fitted on the simulated tester (D-153)
         self.models = models.with_fitter(lambda m, hfe, leak: fit_bjt(engine, models, m, hfe, leak))
         self.timeout = timeout
-        self._settled: dict[str, Settling] = {}  # first search run's netlist → its settling
+        self._settled: dict[tuple[str, float], Settling] = {}  # (netlist, limit) → settling
         self._last_wait: dict[str, float] = {}  # circuit id → the wait its last search found
+        # one search at a time: a run's scope and the Bias & headroom pane ask together on
+        # opening, and the second waits for the first's answer rather than searching again
+        self._settle_lock = threading.Lock()
         self._ops: list[tuple[Circuit, OpResult]] = []  # the last circuits solved (`_op`)
         self._ops_lock = threading.Lock()
 
@@ -335,21 +345,36 @@ class Simulator:
         (D-122): coupling caps charged, and a clipping stage's bias moved where the signal
         holds it. Found at a hard pick and `SETTLE_HZ`: the wait is doubled from
         `SETTLE_START_S` until every net has settled by then (`_repeats`), up to
-        `MAX_SETTLE_S`; the answer is kept per circuit (`SETTLE_MEMO` circuits). An edited
+        `settle_limit`; the answer is kept per circuit and limit (`SETTLE_MEMO`). An edited
         circuit (same id) starts at the wait it needed last time (`_settle`)."""
         biased = self._biased(circuit).circuit
         if input_part(biased) is None:
             raise NetlistError("Add a guitar input to the circuit to see its waveforms.")
         wait = SETTLE_START_S
-        key = generate_netlist(biased, self.models, _settle_run(wait)).text
-        if key not in self._settled:
-            if len(self._settled) >= SETTLE_MEMO:
-                self._settled.pop(next(iter(self._settled)))
-            self._settled[key] = self._settle(biased, self._last_wait.get(circuit.id, wait))
-            if len(self._last_wait) >= SETTLE_MEMO and circuit.id not in self._last_wait:
-                self._last_wait.pop(next(iter(self._last_wait)))
-            self._last_wait[circuit.id] = self._settled[key].seconds or wait
-        return self._settled[key]
+        key = self._settle_key(biased)
+        with self._settle_lock:
+            if key not in self._settled:
+                start = min(self._last_wait.get(circuit.id, wait), self.settle_limit)
+                found = self._settle(biased, start)
+                if len(self._settled) >= SETTLE_MEMO:
+                    self._settled.pop(next(iter(self._settled)))
+                self._settled[key] = found
+                if len(self._last_wait) >= SETTLE_MEMO and circuit.id not in self._last_wait:
+                    self._last_wait.pop(next(iter(self._last_wait)))
+                self._last_wait[circuit.id] = found.seconds or wait
+            return self._settled[key]
+
+    def knows_settling(self, circuit: Circuit) -> bool:
+        """Whether `settling` has its answer for `circuit` at this limit already: if not,
+        a search runs first (or is running, for a run's scope), and the Bias & headroom
+        pane says it's resolving."""
+        biased = self._biased(circuit).circuit
+        return input_part(biased) is None or self._settle_key(biased) in self._settled
+
+    def _settle_key(self, biased: Circuit) -> tuple[str, float]:
+        return generate_netlist(
+            biased, self.models, _settle_run(SETTLE_START_S)
+        ).text, self.settle_limit
 
     def _settle(self, biased: Circuit, wait: float) -> Settling:
         # The search's first run is at `wait`; the shorter waits of the doubling series
@@ -375,12 +400,12 @@ class Simulator:
                 for node in dict.fromkeys(netlist.nodes.values())
                 if node != "0" and node in vectors
             ]
-            for w in _waits_upto(wait):
+            for w in _waits_upto(wait, self.settle_limit):
                 if w > tried and all(_repeats(time, v, w, LEVELS["hard"]) for v in waves):
                     return Settling(w, True)
-            if wait >= MAX_SETTLE_S:
+            if wait >= self.settle_limit:
                 return Settling(wait, False)
-            tried, wait = wait, min(2 * wait, MAX_SETTLE_S)
+            tried, wait = wait, min(2 * wait, self.settle_limit)
 
     def tran(
         self, circuit: Circuit, nodes: Sequence[str], level: str | float, tone: float = TONE_HZ
@@ -560,12 +585,12 @@ def model_library(settings: Settings) -> ModelLibrary:
     return load_models([d for d in model_dirs if d.is_dir()])
 
 
-def _waits_upto(wait: float) -> list[float]:
+def _waits_upto(wait: float, limit: float) -> list[float]:
     """The settle search's waits up to `wait`, shortest first: `SETTLE_START_S` doubled,
-    the last one capped at `MAX_SETTLE_S`."""
+    the last one capped at `limit`."""
     waits = [SETTLE_START_S]
     while waits[-1] < wait - 1e-12:
-        waits.append(min(2 * waits[-1], MAX_SETTLE_S))
+        waits.append(min(2 * waits[-1], limit))
     return waits
 
 

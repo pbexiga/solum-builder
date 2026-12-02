@@ -27,6 +27,7 @@ from solum.sim.native import NativeNgspice
 from solum.simulate import Simulator
 from solum.units import parse_value, snap_to_series
 from tests.sim.test_probe import Builder, common_emitter
+from tests.sim.test_simulate import clamp
 
 pytestmark = pytest.mark.sim
 REPO = Path(__file__).resolve().parents[2]
@@ -137,6 +138,36 @@ def test_a_search_asked_again_is_reused(tmp_path: Path, monkeypatch: pytest.Monk
     turned = circuit_to_dict(starter("proco-rat").with_part("VR1", rotation=0.2))
     client.post("/api/stages/gain", json={"circuit": turned, "ref": "IC1"})
     assert runs == ["IC1", "IC1"]
+
+
+def test_a_circuit_that_didnt_resolve_waits_longer_when_asked(
+    tmp_path: Path, circuit: Builder
+) -> None:
+    """D-122: the settle search shows in the pane's progress (`"settling"`) while it runs;
+    a circuit still moving at 2 s says so, and the pane's "Wait up to 10 s" sets the limit
+    for the session: the search runs again, and the 47 uF clamp resolves (at 6.4 s)."""
+    settings = load_settings({"DATA_DIR": str(tmp_path / "data"),
+                              "CACHE_DIR": str(tmp_path / "cache"),
+                              "LIBRARY_DIR": str(REPO / "library")})  # fmt: skip
+    client = TestClient(create_app(settings))
+    slow = circuit_to_dict(clamp(circuit, "10k", "47u").build())
+
+    def measured() -> tuple[list[str], dict[str, Any]]:
+        got = client.post("/api/stages", json={"circuit": slow, "progress": True})
+        lines = [json.loads(x) for x in got.text.splitlines()]
+        return [x.get("note", "") for x in lines[:-1]], lines[-1]["result"]
+
+    notes, first = measured()
+    assert notes == ["", "settling", "", "", "", ""]
+    assert (first["settled"], first["settle_limit"]) == (False, 2.0)
+    notes, again = measured()
+    assert "settling" not in notes and again["settled"] is False  # its answer is kept
+    bad = client.put("/api/settle-limit", json={"seconds": 5})
+    assert bad.status_code == 422 and bad.json()["message"] == "The wait must be 2 s or 10 s."
+    assert client.put("/api/settle-limit", json={"seconds": 10}).json() == {"seconds": 10.0}
+    notes, longer = measured()
+    assert "settling" in notes
+    assert (longer["settled"], longer["settle_limit"]) == (True, 10.0)
 
 
 def test_the_endpoint(tmp_path: Path) -> None:

@@ -38,7 +38,7 @@ import { allSwitchKinds, kindOf, poleDraw } from "../schematic/symbols.js";
 import { COMPARE_MAX } from "../series.js";
 
 const TAPERS = [["A", "A (log)"], ["B", "B (linear)"], ["C", "C (reverse log)"], ["W", "W (centre-tap)"]];
-const CAP_KINDS = [["", "unspecified"], ["film", "film"], ["ceramic", "ceramic"], ["c0g", "C0G"], ["electrolytic", "electrolytic"], ["tantalum", "tantalum"]];
+const CAP_KINDS = [["", "unspecified"], ["film", "film"], ["ceramic", "ceramic"], ["c0g", "C0G"], ["electrolytic", "electrolytic"], ["bipolar", "bipolar electrolytic (NP)"], ["tantalum", "tantalum"]];
 
 /**
  * The Kind dropdown's options, each with its one-line hint from the capacitor guide

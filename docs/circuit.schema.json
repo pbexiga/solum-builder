@@ -452,6 +452,7 @@
                 "ceramic",
                 "c0g",
                 "electrolytic",
+                "bipolar",
                 "tantalum"
               ],
               "type": "string"
@@ -2857,7 +2858,7 @@
   "additionalProperties": false,
   "properties": {
     "schema": {
-      "const": 44,
+      "const": 45,
       "title": "Schema",
       "type": "integer"
     },
@@ -3102,7 +3103,7 @@
     "name",
     "parts"
   ],
-  "title": "Solum Builder circuit, schema v44",
+  "title": "Solum Builder circuit, schema v45",
   "type": "object",
   "$schema": "https://json-schema.org/draft/2020-12/schema"
 }

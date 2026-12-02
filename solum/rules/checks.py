@@ -47,6 +47,7 @@ from solum.circuit.refs import ref_key
 from solum.circuit.schema import (
     CHIP_UNITS,
     POLARISED,
+    RATED,
     AmpInput,
     Battery,
     Bjt,
@@ -1133,7 +1134,7 @@ def cap_no_rating(ctx: Context) -> Iterator[Hit]:
     more without a charge pump, which its own rule checks)."""
     found = _refs(
         [p for p in ctx.circuit.parts
-         if isinstance(p, Capacitor) and p.kind in POLARISED and p.rating_v is None]
+         if isinstance(p, Capacitor) and p.kind in RATED and p.rating_v is None]
     )  # fmt: skip
     if found:
         top = supply_top(ctx.circuit) or 9.0

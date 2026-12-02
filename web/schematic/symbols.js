@@ -570,7 +570,7 @@ export function poleDraw(part) {
 }
 
 /** A capacitor's type as schematics write it under the value. */
-const CAP_TYPES = { film: "film", ceramic: "ceramic", c0g: "C0G", electrolytic: "electrolytic", tantalum: "tantalum" };
+const CAP_TYPES = { film: "film", ceramic: "ceramic", c0g: "C0G", electrolytic: "electrolytic", bipolar: "bipolar", tantalum: "tantalum" };
 
 /**
  * The line under a part's ref: the view's text, and a switch with named positions saying

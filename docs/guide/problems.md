@@ -26,7 +26,7 @@ Some problems stop the run: ngspice would make up a voltage on a net with no DC 
 
 ## Capacitor ratings
 
-An electrolytic or tantalum needs a voltage rating to buy: *Electrolytic with no voltage rating* (under **Before you build**) says when one is empty, *Capacitor over its voltage rating* and *Capacitor close to its voltage rating* when the DC across it is over, or within 80 % of, the rating. Their rows have **Use suggested ratings**, which sets them all in one edit:
+An electrolytic (bipolar too) or tantalum needs a voltage rating to buy: *Electrolytic with no voltage rating* (under **Before you build**) says when one is empty, *Capacitor over its voltage rating* and *Capacitor close to its voltage rating* when the DC across it is over, or within 80 % of, the rating. Their rows have **Use suggested ratings**, which sets them all in one edit:
 
 - an empty rating gets the supply's (16 V on 9 V, 25 V on 18 V: the smallest sold with 20 % to spare);
 - a rating that's too low gets the smallest one with room for the DC across it, from the last run;

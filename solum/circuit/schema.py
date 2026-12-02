@@ -41,7 +41,7 @@ from solum.circuit.switches import (
 from solum.stripboard.board import Layout, layout_from_data
 from solum.units import format_quantity, format_value, parse_value
 
-SCHEMA_VERSION: Final = 44
+SCHEMA_VERSION: Final = 45
 
 Point = tuple[int, int]
 Rotation = Literal[0, 90, 180, 270]
@@ -137,6 +137,8 @@ class Resistor(_Part):
 
 
 POLARISED = ("electrolytic", "tantalum")  # capacitor kinds with a + pin (pin 1)
+# kinds bought by their voltage rating: the polarised ones and the bipolar electrolytic (D-435)
+RATED = (*POLARISED, "bipolar")
 
 
 class Capacitor(_Part):
@@ -144,7 +146,7 @@ class Capacitor(_Part):
 
     type: Literal["capacitor"]
     value: Farads
-    kind: Literal["film", "ceramic", "c0g", "electrolytic", "tantalum"] | None = None
+    kind: Literal["film", "ceramic", "c0g", "electrolytic", "bipolar", "tantalum"] | None = None
     rating_v: float | None = None
     axial: bool = False  # an electrolytic with a lead at each end, lying flat (v42, D-411)
 
@@ -812,7 +814,7 @@ class Stripboard(_Model):
 
 
 class Circuit(_Model):
-    schema_: Literal[44] = Field(alias="schema")
+    schema_: Literal[45] = Field(alias="schema")
     id: str = Field(pattern=ID_PATTERN)
     name: str
     description: str = ""

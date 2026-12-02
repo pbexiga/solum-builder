@@ -23,7 +23,7 @@ from solum.circuit.enclosures import size_of
 from solum.circuit.refs import ref_key
 from solum.circuit.schema import (
     CHIP_UNITS,
-    POLARISED,
+    RATED,
     AmpInput,
     Battery,
     Bjt,
@@ -182,7 +182,8 @@ _PART_NAMES = {
 }  # fmt: skip
 _CAP_KINDS = {
     "film": "film", "ceramic": "ceramic (X7R)", "c0g": "ceramic C0G (NP0)",
-    "electrolytic": "electrolytic", "tantalum": "tantalum",
+    "electrolytic": "electrolytic", "bipolar": "bipolar electrolytic (NP)",
+    "tantalum": "tantalum",
 }  # fmt: skip
 TAPERS = {"A": "log (A)", "B": "linear (B)", "C": "reverse log (C)", "W": "W taper"}
 _WATTS = {0.125: "⅛ W", 0.25: "¼ W", 0.5: "½ W"}
@@ -271,7 +272,7 @@ def _item(part: Part, models: ModelLibrary, chosen: Mapping[str, Where]) -> _Ite
             kind = "axial electrolytic"  # D-411
         if part.rating_v is not None:
             kind += f", {format_quantity(part.rating_v, 'V')}"
-        elif part.kind in POLARISED:
+        elif part.kind in RATED:
             kind += ", voltage rating not set"
         return make(format_value(parse_value(part.value)), kind)
     if isinstance(part, Inductor):

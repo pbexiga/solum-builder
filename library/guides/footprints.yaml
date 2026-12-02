@@ -157,6 +157,29 @@ radial:
       pitch: 5.0
       holes: [2, 3]
       source: *nrws
+  bipolar:  # bipolar electrolytic, by value at 25 V; under the column's smallest (33µ) its case (D-435)
+    - max_value: 33µ
+      diameter: 8
+      pitch: 3.5
+      holes: [1, 2, 3]
+      source: &ues >
+        Nichicon UES (bi-polarized, for audio), CAT.8100N: dimension table, 25 V column, and
+        lead spacing by case diameter (nichicon.co.jp/english/series_items/catalog_pdf/e-ues.pdf)
+    - max_value: 100µ
+      diameter: 10
+      pitch: 5.0
+      holes: [2, 3]
+      source: *ues
+    - max_value: 330µ
+      diameter: 12.5
+      pitch: 5.0
+      holes: [2, 3]
+      source: *ues
+    - max_value: 1m
+      diameter: 16
+      pitch: 7.5
+      holes: [3, 4]
+      source: *ues
   film:  # box film, by value at 63 V
     - max_value: 150n
       length: 7.2

@@ -43,6 +43,7 @@ from solum.stripboard.footprints import (
     dip_legs,
     drawing_data,
     leg_problem,
+    look,
     one_board_part,
     triangle_legs,
 )
@@ -162,6 +163,25 @@ def test_an_axial_electrolytic_lies_flat_or_stands_as_a_resistor(
     assert leg_problem(board["C1"], {"1": (2, 7), "2": (2, 3)}, False) is None
     assert "at least 4 holes" in (leg_problem(board["C1"], {"1": (2, 6), "2": (2, 3)}, False) or "")
     assert leg_problem(board["C1"], {"1": (2, 5), "2": (2, 3)}, True) is None
+
+
+def test_a_bipolar_electrolytic_takes_nichicon_ues_sizes(
+    circuit: Callable[..., CircuitBuilder],
+) -> None:
+    """D-435: by value at 25 V from Nichicon UES: 10µ in its smallest case (8 mm, 3.5 mm
+    leads, as its 33µ), 220µ in 12.5 mm; no + mark, it goes either way round."""
+    c = (
+        circuit()
+        .part("C1", "capacitor", "a", "0", value="10µ", kind="bipolar", rating_v=25)
+        .part("C2", "capacitor", "a", "0", value="220µ", kind="bipolar", rating_v=25)
+        .build()
+    )
+    board, problems = board_parts(c, MODELS, TABLE)
+    assert problems == []
+    c1, c2 = board["C1"].footprint, board["C2"].footprint
+    assert (c1.shape, c1.diameter, c1.steps) == ("radial", 8, (1, 2, 3))
+    assert (c2.diameter, c2.steps) == (12.5, (2, 3))
+    assert look(board["C1"], c.part("C1")) == {}
 
 
 def test_a_capacitor_without_a_type_or_size_gets_no_footprint(

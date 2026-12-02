@@ -1,12 +1,12 @@
 {
-  "schema": 44,
+  "schema": 45,
   "id": "triode-starved-follower-v1",
   "name": "Gain stage and cathode follower · triode, starved plate (Blencowe)",
   "version": {
     "major": 1,
     "minor": 0
   },
-  "description": "A whole 12AU7 at 12 V: a starved gain stage (V1A, gain about 7) straight into a cathode follower (V1B), so the output can drive a volume pot and the next pedal. Merlin Blencowe's practical line stage, Fig. 9 of \"Triodes at Low Voltages\" (valvewizard.co.uk/Triodes_at_low_voltages_Blencowe.pdf): R1 1k grid stopper, R2 220k and TR1 1M pulling the grid up (the grid's own current biases it), R4 47k plate, R5 47k cathode, C3 10µ out, C2 10µ decoupling, Volume; his 10 µF bipolar C1 is a 4.7 µF film here and his 47k volume a 50k. He measured 8.5 times gain with an ECC82 (12AU7), 2 V peak to peak before visible distortion. Its input is only about 10k: drive it from a buffer (an op-amp or JFET buffer block), not straight from a guitar. Wants a regulated 12 V (not a switch-mode adapter, Blencowe says); the heater draws 150 mA from it.",
+  "description": "A whole 12AU7 at 12 V: a starved gain stage (V1A, gain about 7) straight into a cathode follower (V1B), so the output can drive a volume pot and the next pedal. Merlin Blencowe's practical line stage, Fig. 9 of \"Triodes at Low Voltages\" (valvewizard.co.uk/Triodes_at_low_voltages_Blencowe.pdf): R1 1k grid stopper, R2 220k and TR1 1M pulling the grid up (the grid's own current biases it), R4 47k plate, R5 47k cathode, C3 10µ out, C2 10µ decoupling, Volume (his 47k: 50k is the value sold), C1 a 10 µF bipolar electrolytic. He measured 8.5 times gain with an ECC82 (12AU7), 2 V peak to peak before visible distortion. Its input is only about 10k: drive it from a buffer (an op-amp or JFET buffer block), not straight from a guitar. Wants a regulated 12 V (not a switch-mode adapter, Blencowe says); the heater draws 150 mA from it.",
   "tags": [
     "tube",
     "triode",
@@ -28,10 +28,11 @@
         60,
         0
       ],
-      "note": "Blencowe's 10 µF bipolar electrolytic: the grid sits a little below ground once warm but at the supply before, so it can't be a polarised one. A 4.7 µF film does the job (into this stage's 10k or so it rolls off below about 3 Hz).",
+      "note": "Bipolar, as Blencowe says: the grid sits a little below ground once warm but at the supply before, so a polarised one would be reversed half the time. Nichicon sells 10 µF bipolars (UES) at 50 V.",
       "type": "capacitor",
-      "value": "4µ7",
-      "kind": "film"
+      "value": "10µ",
+      "kind": "bipolar",
+      "rating_v": 50.0
     },
     {
       "ref": "R1",

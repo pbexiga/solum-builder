@@ -233,10 +233,10 @@ def test_schema_v1_file_loads_as_current(repo: Path) -> None:
     (and dropped provenance), v6 text blocks (and dropped the power mode); a v1 file
     loads unchanged and saves as v6 at v1.0."""
     c = load_circuit(repo / "tests/fixtures/circuits/old/schema-v1.json")
-    assert c.schema_ == SCHEMA_VERSION == 44
+    assert c.schema_ == SCHEMA_VERSION == 45
     assert c.tags == [] and c.texts == []
     assert [p.ref for p in c.parts] == ["R1", "R2"]
-    assert circuit_to_dict(c)["schema"] == 44
+    assert circuit_to_dict(c)["schema"] == 45
     assert (str(c.version), c.final) == ("v1.0", False)
 
 
@@ -852,3 +852,11 @@ def test_a_v43_file_reads_as_v44_with_its_dc_source_keeping_v1(repo: Path) -> No
     source keeps its V1: a tube's refs (V1A, V1B, V1C) share V with it but not a ref."""
     c = load_circuit(repo / "tests/fixtures/circuits/old/schema-v43.json")
     assert c.schema_ == SCHEMA_VERSION and [p.ref for p in c.parts] == ["IN", "C1", "V1", "OUT"]
+
+
+def test_a_v44_file_reads_as_v45_unchanged(repo: Path) -> None:
+    """v45 (D-435) added the bipolar electrolytic: a v44 file (a tube stage) has none and
+    loads unchanged, its tube whole."""
+    c = load_circuit(repo / "tests/fixtures/circuits/old/schema-v44.json")
+    assert c.schema_ == SCHEMA_VERSION == 45
+    assert {"V1A", "V1B", "V1C"} <= {p.ref for p in c.parts}

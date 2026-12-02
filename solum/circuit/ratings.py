@@ -5,7 +5,7 @@ where a voltage stops being safe to touch."""
 from collections.abc import Mapping
 
 from solum.circuit.connectivity import Nets
-from solum.circuit.schema import POLARISED, Battery, Capacitor, Circuit
+from solum.circuit.schema import RATED, Battery, Capacitor, Circuit
 from solum.units import parse_value
 
 CAP_MARGIN = 0.8  # a capacitor with more than this share of its rating across it is too close
@@ -16,7 +16,10 @@ CAP_RATINGS = (6.3, 10.0, 16.0, 25.0, 35.0, 50.0, 63.0, 100.0, 160.0, 200.0, 250
 # included (TDK FG18 / FG28: 25, 50, 100, 250 VDC), as sold, the footprints' own (D-429)
 FILM_RATINGS = (50.0, 63.0, 100.0, 250.0, 400.0, 630.0)
 CERAMIC_RATINGS = (25.0, 50.0, 100.0, 250.0)
-_SERIES = {"film": FILM_RATINGS, "ceramic": CERAMIC_RATINGS, "c0g": CERAMIC_RATINGS}
+# volts: bipolar electrolytics, Nichicon UES (the footprint's own: 16, 25, 35, 50 V; D-435)
+BIPOLAR_RATINGS = (16.0, 25.0, 35.0, 50.0)
+_UNRATED = {"film": FILM_RATINGS, "ceramic": CERAMIC_RATINGS, "c0g": CERAMIC_RATINGS}
+_SERIES = {**_UNRATED, "bipolar": BIPOLAR_RATINGS}
 # volts: a film or ceramic with more than this across and no rating gets asked for one: the
 # smallest rating sold for it (50 V) with `CAP_MARGIN` spare (D-429)
 UNRATED_TOP = CAP_MARGIN * 50.0
@@ -44,7 +47,7 @@ def cap_rating(volts: float, kind: str | None = None) -> float | None:
 def needs_rating(part: Capacitor, across: float) -> bool:
     """A film or ceramic with no rating and more across it than `UNRATED_TOP` (D-429): one
     from the drawer may be rated 50 V."""
-    return part.kind in _SERIES and part.rating_v is None and across > UNRATED_TOP
+    return part.kind in _UNRATED and part.rating_v is None and across > UNRATED_TOP
 
 
 def supply_top(circuit: Circuit) -> float | None:
@@ -67,7 +70,7 @@ def cap_rating_view(circuit: Circuit) -> dict[str, object] | None:
     """The view's `cap_rating`: the rating to fill (`suggested_cap_rating`) and the kinds
     that take one, so the form keeps no list of its own (D-360). None with no supply."""
     volts = suggested_cap_rating(circuit)
-    return None if volts is None else {"volts": volts, "kinds": list(POLARISED)}
+    return None if volts is None else {"volts": volts, "kinds": list(RATED)}
 
 
 def rating_fill(
@@ -84,7 +87,7 @@ def rating_fill(
         if not isinstance(p, Capacitor) or p.kind is None:
             continue
         across = _across(nets, p, voltages)
-        if p.rating_v is None and p.kind in POLARISED:
+        if p.rating_v is None and p.kind in RATED:
             if supply is not None:
                 fill[p.ref] = supply
             continue

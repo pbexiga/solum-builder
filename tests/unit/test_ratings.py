@@ -46,7 +46,8 @@ def test_the_supply_by_its_size_whatever_the_plugs(circuit: Builder) -> None:
 def test_the_rating_on_choosing_the_type(circuit: Builder) -> None:
     nine = circuit().rail("V+", 9.0).part("C1", "capacitor", "V+", "0", value="10u").build()
     assert suggested_cap_rating(nine) == 16.0
-    assert cap_rating_view(nine) == {"volts": 16.0, "kinds": ["electrolytic", "tantalum"]}
+    kinds = ["electrolytic", "tantalum", "bipolar"]
+    assert cap_rating_view(nine) == {"volts": 16.0, "kinds": kinds}
     assert circuit_view(nine)["cap_rating"] == cap_rating_view(nine)
     eighteen = circuit().rail("V+", 18.0).build()
     assert suggested_cap_rating(eighteen) == 25.0
@@ -116,3 +117,16 @@ def test_a_film_or_ceramic_needs_a_rating_only_past_40_volts(circuit: Builder) -
     assert needs_rating(c.part("C1"), 125.0) and not needs_rating(c.part("C3"), 32.6)  # type: ignore[arg-type]
     # C1 unrated and C2 under-rated get film's 250 V; C3 has little across it and stays
     assert rating_fill(c, connect(c), dc) == {"C1": 250.0, "C2": 250.0}
+
+
+def test_a_bipolar_electrolytic_is_rated_as_an_electrolytic_from_its_own_series(
+    circuit: Builder,
+) -> None:
+    """D-435: a bipolar is bought by its rating, so an empty one is filled from the supply
+    (9 V: 16 V) and never asked for one as a film is; its series is Nichicon UES's (16, 25,
+    35, 50 V), so 20 V across wants 25 V and 45 V more than it sells."""
+    c = circuit().rail("V+", 9.0).part("C1", "capacitor", "V+", "0", value="10u", kind="bipolar")
+    built = c.build()
+    assert rating_fill(built, connect(built), None) == {"C1": 16.0}
+    assert not needs_rating(built.part("C1"), 45.0)  # type: ignore[arg-type]
+    assert cap_rating(20.0, "bipolar") == 25.0 and cap_rating(45.0, "bipolar") is None

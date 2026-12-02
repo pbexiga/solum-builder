@@ -114,7 +114,6 @@ const state = {
   /** @type {import("./editor/fields.js").BatteryState[]} a 9 V battery's states as it drains (D-143) */ batteries: [],
   /** @type {import("./editor/fields.js").InductorPreset[]} measured wah inductors (D-173) */ inductors: [],
   /** @type {import("./editor/fields.js").PickupChoice[]} the measured pickups (D-096) */ pickups: [],
-  /** @type {Array<{name: string, text: string}>} the standard enclosure sizes (D-204) */ enclosures: [],
   /** @type {string | null} */ placing: null,
   /** @type {{circuit: any, name: string, inserted: boolean} | null} the block being placed */ placingBlock: null,
   /** @type {any} what Ctrl+C took (a block, D-072) */ clipboard: null,
@@ -243,7 +242,6 @@ const files = fileDialogs($("canvas-body"), {
   circuit: () => state.circuit,
   dirty: () => state.dirty,
   isBlock: () => isBlock(),
-  enclosures: () => state.enclosures,
   go: (source) => go(source),
   leaveTo: (source) => leaveTo(source),
   confirmLeave: () => confirmLeave(),
@@ -2084,11 +2082,10 @@ async function start() {
   if (source) restoreLargeViews();
   menus.build();
   wireControls();
-  const [starters, models, capacitors, pickups, jfets, bjts, chips, switches, batteries, inductors, enclosures] = await Promise.all([getJson("api/starters"), getJson("api/models"), getJson("api/guides/capacitors"), getJson("api/guides/pickups"), getJson("api/models/jfets"), getJson("api/models/bjts"), getJson("api/models/chips"), getJson("api/switches"), getJson("api/guides/batteries"), getJson("api/guides/inductors"), getJson("api/enclosures")]);
+  const [starters, models, capacitors, pickups, jfets, bjts, chips, switches, batteries, inductors] = await Promise.all([getJson("api/starters"), getJson("api/models"), getJson("api/guides/capacitors"), getJson("api/guides/pickups"), getJson("api/models/jfets"), getJson("api/models/bjts"), getJson("api/models/chips"), getJson("api/switches"), getJson("api/guides/batteries"), getJson("api/guides/inductors")]);
   setSwitchKinds(switches); // before anything is drawn: a pole's lugs come from its type (D-143)
   state.batteries = batteries.states;
   state.inductors = inductors.inductors;
-  state.enclosures = enclosures;
   state.starters = starters;
   state.models = models;
   state.jfets = jfets;

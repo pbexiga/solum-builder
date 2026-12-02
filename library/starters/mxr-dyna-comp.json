@@ -1385,8 +1385,5 @@
  "probes": {
   "in": "in",
   "out": "out"
- },
- "enclosure": {
-  "size": "125B"
  }
 }

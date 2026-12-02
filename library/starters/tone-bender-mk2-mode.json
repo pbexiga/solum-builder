@@ -850,9 +850,6 @@
     "part:SW1A": "Mode: MkII (Q1's boost stage in front) or 1.5 (the guitar straight into Q2 through C4, Q1 left out). Only capacitors switch, so the bias is the same in both.",
     "part:C4": "In MkII mode C4 floats, and in 1.5 mode C3 and C2 do: switching modes can pop (the Missing pull-down warnings). Aion's board has no pull-downs here; 1M to ground on each would stop it, but shifts Q2's bias a little (D-135)."
   },
-  "enclosure": {
-    "size": "125B"
-  },
   "texts": [
     {
       "title": "Credit",

@@ -1,6 +1,6 @@
 /**
  * The file dialogs (DOM, D-075, D-076): Save, Save as, Open (Recent and All circuits,
- * D-287), Properties (with the enclosure, D-204), final (after the Ready to build check,
+ * D-287), Properties, final (after the Ready to build check,
  * D-362) and unlock, New major version,
  * Delete; and the name at the top renamed in place (`nameEditor`, D-287). The Open and Blocks
  * dialogs' shared list controls live here too (`listView`, `listControls`, `entryTag`).
@@ -30,7 +30,6 @@ import { remember, remembered } from "./storage.js";
  * @property {() => any} circuit
  * @property {() => boolean} dirty unsaved changes
  * @property {() => boolean} isBlock the open thing is a block
- * @property {() => Array<{name: string, text: string}>} enclosures the standard enclosure sizes (D-204)
  * @property {(source: Source) => void} go open `source` (leaving is already fine)
  * @property {(source: Source) => Promise<void>} leaveTo open `source` once leaving is fine
  * @property {() => Promise<boolean>} confirmLeave the save prompt
@@ -392,49 +391,17 @@ export function fileDialogs(host, app) {
         { name: "name", label: "Name", kind: "text", value: c.name },
         { name: "tags", label: "Tags", kind: "text", value: (c.tags ?? []).join(", "), hint: "Comma-separated, for search." },
         { name: "description", label: "Description", kind: "text", value: c.description ?? "" },
-        ...(app.isBlock() ? [] : enclosureFields(c.enclosure)),
       ],
       extra,
       onSubmit: async (values) => {
         const name = values.name.trim();
         if (!name) return `Give the ${app.isBlock() ? "block" : "circuit"} a name.`;
-        const box = app.isBlock() ? { enclosure: c.enclosure ?? null } : enclosureOf(values);
-        if ("error" in box) return box.error;
-        const { enclosure: _old, ...rest } = c;
-        const next = { ...rest, name, tags: splitValues(values.tags), description: values.description.trim(), ...(box.enclosure ? { enclosure: box.enclosure } : {}) };
-        const same = next.name === c.name && next.description === (c.description ?? "") && JSON.stringify(next.tags) === JSON.stringify(c.tags ?? []) && JSON.stringify(next.enclosure ?? null) === JSON.stringify(c.enclosure ?? null);
+        const next = { ...c, name, tags: splitValues(values.tags), description: values.description.trim() };
+        const same = next.name === c.name && next.description === (c.description ?? "") && JSON.stringify(next.tags) === JSON.stringify(c.tags ?? []);
         if (same) return null;
         return why ?? app.tryEdit(next, "Edit properties");
       },
     });
-  }
-
-  /**
-   * File → Properties' enclosure (D-204): a standard size (`app.enclosures()`, from the
-   * server), Custom with its mm, or none yet.
-   * @param {any} box the circuit's `enclosure` @returns {import("./editor/fields.js").Field[]}
-   */
-  function enclosureFields(box) {
-    /** @type {Array<[string, string]>} */
-    const options = [["", "not chosen yet"], ...app.enclosures().map((e) => /** @type {[string, string]} */ ([e.name, `${e.name} \u00b7 ${e.text}`])), ["custom", "Custom\u2026"]];
-    const mm = (/** @type {string} */ name, /** @type {string} */ label) => ({ name, label, kind: /** @type {const} */ ("number"), unit: "mm", value: box?.size === "custom" ? String(box[name]) : "", showIf: { field: "enclosure", is: "custom" } });
-    return [
-      { name: "enclosure", label: "Enclosure", kind: "select", value: box?.size ?? "", options, hint: "For the parts list; sizes outside, as sellers list them." },
-      mm("length", "Length"), mm("width", "Width"), mm("height", "Height"),
-    ];
-  }
-
-  /**
-   * The enclosure the form's values give, or what's wrong with them.
-   * @param {Record<string, string>} v @returns {{enclosure: any} | {error: string}}
-   */
-  function enclosureOf(v) {
-    if (!v.enclosure) return { enclosure: null };
-    if (v.enclosure !== "custom") return { enclosure: { size: v.enclosure } };
-    const dims = ["length", "width", "height"].map((k) => Number(v[k]));
-    if (dims.some((x) => !(x > 0 && x <= 1000))) return { error: "Give a custom enclosure's length, width and height in mm." };
-    const [length, width, height] = dims;
-    return { enclosure: { size: "custom", length, width, height } };
   }
 
   /**

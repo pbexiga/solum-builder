@@ -135,7 +135,6 @@ build:
   parts:
     - "C1 and C2 are electrolytic as before. C3 (10 nF output cap), untyped in the main source, is film: the app's capacitor guide's kind for the signal path (`library/guides/capacitors.yaml`)."
     - "Electrolytics rated 16 V: the sources give no rating, so this is the app's own advice for a 9 V circuit (the smallest rating sold with the supply under 80 % of it, D-203)."
-    - "Enclosure 125B, as the Aion Solaris."
 
 # A published stripboard layout (P6g, D-391): only its link and a person's counts are kept.
 stripboard:

@@ -96,7 +96,6 @@ circuit = d.circuit(
     tags=["boost"],
     power={"rails": {"V+": 9.0}},
     probes={"in": "in", "out": "out"},
-    enclosure={"size": "125B"},
     net_notes={"VREF": "4.5 V bias from the R5/R6 divider, held steady by C4."},
 )
 differences = net_differences(circuit, INTENDED)

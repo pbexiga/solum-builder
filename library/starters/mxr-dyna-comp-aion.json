@@ -2165,8 +2165,5 @@
  },
  "net_notes": {
   "VB": "About a third of the supply: the OTA's output bias and Q1's."
- },
- "enclosure": {
-  "size": "125B"
  }
 }

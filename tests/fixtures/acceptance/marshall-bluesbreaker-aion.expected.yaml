@@ -103,4 +103,3 @@ build:
     - "The circuit and every value are from this document's schematic and parts list; the Gain DIP's settings from its build notes' figure."
     - "Capacitor types from its parts list: C2 and C6 NP0/C0G (\"MLCC capacitor, NP0/C0G\"), C12 X7R (\"MLCC capacitor, X7R\"), C10 and C11 electrolytic, the rest film (\"Film capacitor\"), the 1µ C9 too (\"Film capacitor, 7.2 x 3.5mm\")."
     - "The electrolytics' ratings aren't given: 16 V, the app's advice on a 9 V pedal."
-    - "Enclosure 125B (\"Enclosure, die-cast aluminum\")."

@@ -1573,7 +1573,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/api/enclosures")
     def enclosures() -> list[dict[str, Any]]:
-        """The standard enclosure sizes, for File → Properties (D-204)."""
+        """The standard enclosure sizes (D-204): a guide to choosing a box (D-439)."""
         return [asdict(e) | {"text": e.text} for e in ENCLOSURE_SIZES]
 
     @app.get("/api/export/{kind}/{cid}/check")

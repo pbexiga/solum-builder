@@ -198,4 +198,3 @@ build:
     - "Capacitor types from madbean's shopping list: the 47p, 120p and 330p \"Ceramic / MLCC\" drawn C0G (the app's advice for small caps in the signal path), the 10n to 1µ film, the rest electrolytic."
     - "Electrolytic ratings from the shopping list: one 470µ at 25 V (C16, on the 12 V jack), the other 470µ, the 220µ, the 47µ and 22µ at 16 V (\"16v min.\")."
     - "Pots as the B.O.M.: Drive 500kA, Bias 10kB, EQ 10kB, Hi 500kA, Lo 100kA, Level 100kA; T1 a 2k trimmer (Bourns 3362P)."
-    - "Enclosure: madbean's drill guide is a 125BB, a box of the 1590BB's shape (the guide's outline); drawn as our 1590BB, the nearest listed size."

@@ -1724,8 +1724,5 @@
   },
   "net_notes": {
     "VCC": "9 V after D100, filtered by C100: every stage's supply."
-  },
-  "enclosure": {
-    "size": "125B"
   }
 }

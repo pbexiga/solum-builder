@@ -39,7 +39,7 @@ Press **▶ Run** (or Ctrl+Enter). Turn on **Auto-run** to have it run after eve
 After the run:
 
 - **Power** shows the current the circuit draws from the supply (about 170 µA here).
-- **Problems** says *No problems found*, with one note under *Before you build*: *No enclosure chosen*, which only matters for the parts list. See [Problems](problems.md).
+- **Problems** says *No problems found*. See [Problems](problems.md).
 - **Bias & headroom** shows the signal's path as a chain of blocks: *Guitar ▸ Q1 (+25 dB, gain stage) ▸ Volume 50 % ▸ Amp*, and says what clips first. See [Bias & headroom](bias-and-headroom.md).
 
 ## 5. Probe it

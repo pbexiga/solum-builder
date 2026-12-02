@@ -168,7 +168,6 @@ build:
     - "The circuit and every value are from the main source's schematic."
     - "Capacitor types aren't given there, so they follow the app's advice: C8 390p and C13 820p NP0/C0G (small caps in the signal path), C2, C15 and C17-C22 electrolytic, the rest film, C9, C10 and C16 too."
     - "Electrolytics rated 16 V, 25 V on VB (about 16 V) and at U2B's output: the source gives no rating, so this is the app's own advice (D-203)."
-    - "Enclosure 125B, a builder's choice (the Klon has its own case), as the Aion version's."
 
 # A published stripboard layout (P6g, D-391): only its link and a person's counts are kept.
 stripboard:

@@ -457,8 +457,5 @@
     "net:q2c": "Q2 collector, about -4.5 V: the classic bias target.",
     "part:R4": "Feedback from Q2's emitter to Q1's base: sets the bias and tames the gain.",
     "part:C2": "With the Fuzz pot, bypasses Q2's emitter: more Fuzz, less feedback, more gain."
-  },
-  "enclosure": {
-    "size": "125B"
   }
 }

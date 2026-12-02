@@ -2947,9 +2947,6 @@
     "part:Q1": "Output buffer (emitter follower).",
     "net:clip": "After the first stage's clipping diodes, on to the second stage through C27."
   },
-  "enclosure": {
-    "size": "125B"
-  },
   "texts": [
     {
       "title": "Source",

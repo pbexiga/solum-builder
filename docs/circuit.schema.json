@@ -789,63 +789,6 @@
       "title": "Dismissal",
       "type": "object"
     },
-    "Enclosure": {
-      "additionalProperties": false,
-      "description": "The box a circuit is built in (v23, D-204): a standard size (`enclosures.SIZES`) or\n`custom` with its own outside length, width and height in mm.",
-      "properties": {
-        "size": {
-          "title": "Size",
-          "type": "string"
-        },
-        "length": {
-          "anyOf": [
-            {
-              "exclusiveMinimum": 0,
-              "maximum": 1000,
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Length"
-        },
-        "width": {
-          "anyOf": [
-            {
-              "exclusiveMinimum": 0,
-              "maximum": 1000,
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Width"
-        },
-        "height": {
-          "anyOf": [
-            {
-              "exclusiveMinimum": 0,
-              "maximum": 1000,
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Height"
-        }
-      },
-      "required": [
-        "size"
-      ],
-      "title": "Enclosure",
-      "type": "object"
-    },
     "Guitar": {
       "additionalProperties": false,
       "description": "The signal input. One pin, `out`; the other side is ground. `ideal` is a stiff\nsource (a buffer or an active pickup in front); with a `pickup`, the guitar's volume\npot (`volume`, its `taper` and `rotation`; None: no pot) and `cable` metres of lead\nsit between the coil and the circuit (D-096). Ideal (\"buffered\") ignores the cable;\nits volume pot sits before the buffer, so it turns only the level (D-134). Its input\njack is a jack (D-364): `plug` as a `Jack`'s, so a TS plug's sleeve joins a TRS\ninput's ring to ground and a TRS plug or none leaves it open; with no cable no\nguitar reaches the pedal. A J drawn into it takes over (`solum/circuit/cables.py`).",
@@ -2858,7 +2801,7 @@
   "additionalProperties": false,
   "properties": {
     "schema": {
-      "const": 45,
+      "const": 46,
       "title": "Schema",
       "type": "integer"
     },
@@ -3074,17 +3017,6 @@
       "title": "Dismissed",
       "type": "array"
     },
-    "enclosure": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/Enclosure"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null
-    },
     "stripboard": {
       "anyOf": [
         {
@@ -3103,7 +3035,7 @@
     "name",
     "parts"
   ],
-  "title": "Solum Builder circuit, schema v45",
+  "title": "Solum Builder circuit, schema v46",
   "type": "object",
   "$schema": "https://json-schema.org/draft/2020-12/schema"
 }

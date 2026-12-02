@@ -418,7 +418,6 @@ data = {
         "effect into the output about 22 dB under the dry signal, and the Output "
         "pot already holds the effect's output at ground.",
     },
-    "enclosure": {"size": "125B"},
 }
 
 

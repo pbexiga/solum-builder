@@ -57,4 +57,3 @@ build:
   parts:
     - "Every capacitor's type from the document's parts list: the 470 pF Miller caps NP0/C0G (\"MLCC capacitor, NP0/C0G\"), C15 X7R (\"MLCC capacitor, X7R\"), the rest film (\"Film capacitor\"), C14 electrolytic."
     - "C14's rating isn't given: 16 V, the app's advice on a 9 V pedal."
-    - "Enclosure 125B (\"Enclosure, die-cast aluminum\")."

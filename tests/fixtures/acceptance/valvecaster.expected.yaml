@@ -52,4 +52,3 @@ build:
   parts:
     - "The capacitors' types aren't given: film for all four (C1, C2 47n, C3 1µ, C4 10n), the app's advice for coupling and tone caps; none needs a rating on 9 V."
     - "Pots as the schematic: Gain B50k, Tone A100k, Volume A100k."
-    - "Enclosure 125B: the app's advice; Beavis gives none (the tube stands out of the lid on a socket)."

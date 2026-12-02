@@ -156,4 +156,3 @@ build:
     - "The checks' voltages are from this kit document's Troubleshooting page (1.0.2). Its Wayback snapshot is an older copy (before 1.0.2) cut off at 1 MB, without that page."
     - "Every capacitor's type from the PCB document's parts list: the 47p, 100p and 220p caps NP0/C0G (\"MLCC capacitor, NP0/C0G\"), C28 X7R (\"MLCC capacitor, X7R\"), C23-C27 electrolytic, the rest film (\"Film capacitor\"), C11, C21 and C22 too (\"1uF Film capacitor, 7.2 x 3.5mm\")."
     - "The electrolytics' ratings aren't given: 16 V, the app's advice on a 9 V pedal."
-    - "Enclosure 125B (\"Enclosure, die-cast aluminum\")."

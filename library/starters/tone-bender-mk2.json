@@ -642,9 +642,6 @@
     "part:R6": "Feedback from Q3's emitter to Q2's base, as in a Fuzz Face.",
     "part:VR2": "Attack: with C5, bypasses Q3's emitter: more Fuzz, more gain."
   },
-  "enclosure": {
-    "size": "125B"
-  },
   "texts": [
     {
       "title": "Source",

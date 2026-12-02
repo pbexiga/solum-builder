@@ -2881,8 +2881,5 @@
   },
   "net_notes": {
     "clip": "After the first stage's clipping diodes, on to the second stage through C9."
-  },
-  "enclosure": {
-    "size": "125B"
   }
 }

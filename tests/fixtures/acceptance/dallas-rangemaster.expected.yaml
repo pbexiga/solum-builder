@@ -102,7 +102,6 @@ build:
   parts:
     - "Capacitor types from the main source: the 47 µF is an aluminium electrolytic, the 5 nF and 10 nF are film."
     - "Electrolytics rated 16 V: the sources give no rating, so this is the app's own advice for a 9 V circuit (the smallest rating sold with the supply under 80 % of it, D-203)."
-    - "Enclosure 125B, the size Aion FX's kits of the germanium circuits use (the Solaris, the Deimos)."
 
 # A published stripboard layout (P6g, D-391): only its link and a person's counts are kept.
 stripboard:

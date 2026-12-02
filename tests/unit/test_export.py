@@ -10,7 +10,7 @@ import pytest
 
 from solum.circuit.build import CircuitBuilder
 from solum.circuit.io import load_circuit
-from solum.circuit.schema import Enclosure, Stripboard
+from solum.circuit.schema import Stripboard
 from solum.export import (
     BOM_COLUMNS,
     CHECKLIST,
@@ -237,7 +237,7 @@ def test_one_drawn_jack_leaves_the_other_end_counted() -> None:
 
 
 def test_hardware_follows_the_parts() -> None:
-    """D-204: the enclosure (chosen or not), a knob per pot, a socket per DIP chip, a bezel
+    """D-204: no enclosure (D-439), a knob per pot, a socket per DIP chip, a bezel
     for the status LED and the battery's clip."""
     c = (
         CircuitBuilder()
@@ -252,26 +252,23 @@ def test_hardware_follows_the_parts() -> None:
     )
     lines = [x for x in bom(c.build(), MODELS) if x.where == "hardware"]
     rows = [(x.part, x.value, x.quantity, x.refs) for x in lines]
-    assert rows[0] == ("Enclosure", "not chosen", 1, ())
+    assert "Enclosure" not in [x.part for x in lines]
     assert ("Knob", "", 2, ("VR1 (Gain)", "VR2 (Tone)")) in rows
     assert ("IC socket", "8-pin DIP", 2, ("IC1", "IC2")) in rows
     assert ("LED bezel", "", 1, ("LED1 (Status)",)) in rows
     assert ("Battery clip", "9 V snap", 1, ("BAT1",)) in rows
-    chosen = c.build().model_copy(update={"enclosure": Enclosure(size="1590B")})
-    box = bom(chosen, MODELS)[-5]
-    assert (box.value, box.details) == ("1590B", "112 \u00d7 60.5 \u00d7 31 mm outside")
 
 
 def test_a_kept_board_is_listed_with_the_size_to_cut_it() -> None:
-    """P6h2: a circuit with a board lists the stripboard to cut, after the enclosure: its
+    """P6h2: a circuit with a board lists the stripboard to cut, first of the hardware: its
     size in holes and in mm (13 x 2.54 = 33.02, 15 x 2.54 = 38.1), at 0.1" pitch. No
     board, no line."""
     c = CircuitBuilder().part("R1", "resistor", "a", "GND", value="1k").build()
     assert not [x for x in bom(c, MODELS) if x.part == "Stripboard"]
     kept = c.model_copy(update={"stripboard": Stripboard(size=(13, 15))})
     lines = [x for x in bom(kept, MODELS) if x.where == "hardware"]
-    assert lines[1].part == "Stripboard"
-    assert (lines[1].value, lines[1].details, lines[1].quantity) == (
+    assert lines[0].part == "Stripboard"
+    assert (lines[0].value, lines[0].details, lines[0].quantity) == (
         "13 \u00d7 15 holes",
         'cut to 33 \u00d7 38 mm, 0.1" pitch',
         1,

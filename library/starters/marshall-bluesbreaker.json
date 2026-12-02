@@ -1227,8 +1227,5 @@
     "part:VR2": "Tone: a treble cut, C8 to VB through the pot, then R12 and C9.",
     "part:VR3": "Volume, between the tone network and VB; C10 blocks VB's DC from the output and R13 holds the output at ground.",
     "part:D1": "Reverse-polarity protection, in series with the supply."
-  },
-  "enclosure": {
-    "size": "125B"
   }
 }

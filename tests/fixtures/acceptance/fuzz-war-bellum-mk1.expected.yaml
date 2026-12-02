@@ -49,4 +49,3 @@ build:
     - "Every capacitor's type from the parts list: film for the 680n, 20n and 120n (\"Film capacitor\"), C100 electrolytic; C7 drawn C0G (see substitutions)."
     - "C100's rating isn't given: 16 V, the app's advice on a 9 V pedal."
     - "Pots as the parts list: Drive B100K, Tone B100K, Volume B1M."
-    - "Enclosure 125B, the document's drill template."

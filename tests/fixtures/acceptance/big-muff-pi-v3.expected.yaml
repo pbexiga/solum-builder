@@ -188,7 +188,6 @@ build:
       licence: Aion FX project documentation (short quotes, for testing); the projects may be built, commercially too, without attribution (its License & Usage page)
   parts:
     - "The main source gives no types. From the Aion Halo, by role (its values are another Big Muff version's): the 470 pF Miller caps NP0/C0G (\"470pF MLCC capacitor, NP0/C0G\"); the coupling, feedback and tone caps film (\"Film capacitor\"). The four 1 µF caps, 100 nF in the Halo, are film too: no polarised part where the source doesn't show one."
-    - "Enclosure 125B, as the Halo."
 
 # A published stripboard layout (P6g, D-391): only its link and a person's counts are kept.
 stripboard:

@@ -135,7 +135,6 @@ build:
     - "C16 and C17 are rated 16 V, not the original's 10 V: C17 has the full 9 V across it, past the app's 80 % margin on a 10 V part (cap-rating-close), and one rating keeps the parts list to one line."
     - "C2 and C7 (1 µF non-polarised electrolytic in the original) are film, as the Aion Stratus lists them (\"1uF Film capacitor\"); the app has no non-polarised electrolytic kind."
     - "C1, C3, C5, C6, C8 film and C4 (51 pF) C0G, as the Stratus lists the same parts."
-    - "Enclosure 125B, as the Stratus."
 
 # A published stripboard layout (P6g, D-391): only its link and a person's counts are kept.
 stripboard:

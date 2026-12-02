@@ -10,7 +10,7 @@ Your circuits and blocks are plain JSON files in the app's data folder (`DATA_DI
 - **Save** (Ctrl+S): saves over the open file. A new sheet, a starter or a read-only file asks for a name instead.
 - **Save as…**: a copy under a new name, in My circuits.
 - **Import…**: a Solum Builder file from somewhere else becomes a new circuit of yours. See [Importing a file](#importing-a-file).
-- **Properties…**: the name, tags, description and enclosure, with the file's details.
+- **Properties…**: the name, tags and description, with the file's details.
 - **New major version…**: keeps the current version as final and carries on with the next.
 - **Export…**: the parts list and build package. See [Export and build](export.md).
 - **Delete this circuit…**: removes this version's file, after asking. It can't be undone; other versions stay.
@@ -55,7 +55,6 @@ Starters and core blocks are always read-only: Save on one asks for a name and m
 File → **Properties…** has:
 
 - **Name**, **Tags** (comma-separated, for search) and **Description**: an edit, saved with Save.
-- **Enclosure**: one of the standard boxes (1590A, 1590B, 125B, 1590BB, 1590XX) or a custom size, for the parts list.
 - The file's details: its kind, where it is (`<data>/circuits/…`), its version, when it was last saved and whether it can be changed, with **Mark as final** or **Unlock**.
 
 ## Undo and History

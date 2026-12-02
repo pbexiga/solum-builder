@@ -1,4 +1,4 @@
-"""The worked example for the build-starter skill: Aion FX's Refractor (Klon Centaur) drawn
+"""A worked example for the draw-circuit skill: Aion FX's Refractor (Klon Centaur) drawn
 as a starter by script (D-213). The starters it made have been edited in the app since, so
 it writes to scratch/example/ now, not over them. A new starter's script writes to
 library/starters/.
@@ -6,7 +6,7 @@ library/starters/.
 
 Parts placed by hand to follow Aion's
 drawing, wires pin to pin, the drawn connectivity checked against the intended netlist.
-Run in the dev image: make run CMD="python .claude/skills/build-starter/make_klon.py"
+Run in the dev image: make run CMD="python .claude/skills/draw-circuit/make_klon.py"
 """
 
 import json

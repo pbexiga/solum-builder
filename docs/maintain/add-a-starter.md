@@ -13,7 +13,7 @@ A starter is a real pedal, drawn from a published source, that opens from File �
 
 ## Steps
 
-1. Draw it in the app, from File → New sheet, and save it. Set File → Properties: name, description, enclosure. (An agent can't draw in the app: it writes a script that places the parts and wires and checks the drawn nets against the intended netlist, as `.claude/skills/build-starter/make_klon.py` does, then goes on from step 3.)
+1. Draw it in the app, from File → New sheet, and save it. Set File → Properties: name, description, enclosure. (An agent can't draw in the app: it writes a script that places the parts and wires and checks the drawn nets against the intended netlist, with the `draw-circuit` skill, as `.claude/skills/draw-circuit/make_klon.py` does, then goes on from step 3.)
 2. Copy the saved file from `DATA_DIR/circuits/` into `library/starters/<id>.json`, set `"starter": true` and give it a plain id (`proco-rat`, `ts808`).
 3. Write `tests/fixtures/acceptance/<id>.expected.yaml` (copy one that's close):
    - `source`: title, url, Wayback snapshot, date read, licence;

@@ -21,15 +21,17 @@ Builder = Callable[..., CircuitBuilder]
 
 @pytest.mark.parametrize(
     ("volts", "rating"),
-    [(5.0, 6.3), (9.0, 16.0), (12.8, 16.0), (12.9, 25.0), (18.0, 25.0), (80.0, 100.0)],
-)
+    [(5.0, 6.3), (9.0, 16.0), (12.8, 16.0), (12.9, 25.0), (18.0, 25.0), (80.0, 100.0),
+     (81.0, 160.0), (250.0, 350.0), (300.0, 400.0), (360.0, 450.0)],
+)  # fmt: skip
 def test_the_smallest_rating_sold_with_room(volts: float, rating: float) -> None:
-    """Inside 80 % of it: 9 V needs 11.25 V, so 16 V; 18 V needs 22.5 V, so 25 V."""
-    assert cap_rating(volts) == rating
+    """Inside 80 % of it: 9 V needs 11.25 V, so 16 V; 18 V needs 22.5 V, so 25 V; a tube's
+    250 V supply needs 312.5 V, so 350 V (D-429)."""
+    assert cap_rating(volts) == pytest.approx(rating)
 
 
 def test_past_the_largest_rating_there_is_none() -> None:
-    assert cap_rating(81.0) is None
+    assert cap_rating(361.0) is None  # 450 V is the largest sold here
 
 
 def test_the_supply_by_its_size_whatever_the_plugs(circuit: Builder) -> None:

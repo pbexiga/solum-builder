@@ -33,7 +33,7 @@ from solum.circuit.parts import (
 )
 from solum.circuit.pot import MIN_RESISTANCE
 from solum.circuit.pump import SPARE_PINS, pump_wiring
-from solum.circuit.ratings import CAP_MARGIN, cap_rating, supply_top
+from solum.circuit.ratings import CAP_MARGIN, RESISTOR_MAX_V, cap_rating, supply_top
 from solum.circuit.refs import ref_key
 from solum.circuit.schema import (
     CHIP_UNITS,
@@ -1156,6 +1156,16 @@ def cap_rating_close(ctx: Context) -> Iterator[Hit]:
             advice = cap_rating_advice(across)
             values = {"volts": _v(across), "limit": _v(p.rating_v), "advice": advice}
             yield Hit(p.ref, values=values)
+
+
+@check("operating_point")
+def resistor_over_voltage(ctx: Context) -> Iterator[Hit]:
+    """More across a resistor than its working voltage (D-429): it can arc or break down
+    however little power it takes. Below it, the power rules cover √(P·R)."""
+    for p in ctx.parts(Resistor):
+        across = abs(ctx.v(p, "1") - ctx.v(p, "2"))
+        if across > RESISTOR_MAX_V:
+            yield Hit(p.ref, values={"volts": _v(across), "limit": _v(RESISTOR_MAX_V)})
 
 
 @check("operating_point")

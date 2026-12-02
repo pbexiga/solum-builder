@@ -1,5 +1,5 @@
-"""Capacitor voltage ratings (D-203, D-360): what's sold, what a supply calls for, and the
-ratings *Use suggested ratings* fills in."""
+"""Voltage ratings (D-203, D-360, D-429): the capacitor ratings sold, what a supply calls
+for, the ratings *Use suggested ratings* fills in, and a resistor's working voltage."""
 
 from collections.abc import Mapping
 
@@ -8,7 +8,12 @@ from solum.circuit.schema import POLARISED, Battery, Capacitor, Circuit
 from solum.units import parse_value
 
 CAP_MARGIN = 0.8  # a capacitor with more than this share of its rating across it is too close
-CAP_RATINGS = (6.3, 10.0, 16.0, 25.0, 35.0, 50.0, 63.0, 100.0)  # volts: electrolytics sold
+# volts: electrolytics sold, to the 450 V a tube's high-voltage supply needs (D-429)
+CAP_RATINGS = (6.3, 10.0, 16.0, 25.0, 35.0, 50.0, 63.0, 100.0, 160.0, 200.0, 250.0, 350.0,
+               400.0, 450.0)  # fmt: skip
+# volts: the most across a resistor, the common 0207 metal film's working voltage (Yageo
+# MF0207, Vishay MRS25, TE LR1: 350 V); its power rating limits it below √(P·R) (D-429)
+RESISTOR_MAX_V = 350.0
 # the problems whose rows offer *Use suggested ratings* (D-360)
 RATING_RULES = ("cap-no-rating", "cap-over-voltage", "cap-rating-close")
 

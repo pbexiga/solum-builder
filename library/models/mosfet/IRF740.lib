@@ -1,0 +1,5 @@
+* IRF740 N-channel power MOSFET, 400 V 10 A (TO-220; a high-voltage boost's switch), our model from Vishay's sheet
+* Built by Solum Builder from Vishay IRF740 data sheet, S21-0853-Rev. D (16-Aug-2021, document 91054) (D-443)
+.model IRF740 VDMOS(vto=4.2612 kp=10.63 ksubthres=0.32888 mtriode=0.89385 lambda=0.0028292
++ rs=0.030822 rd=0.32065 cgs=1.1467e-09 cgdmax=2.238e-09 cgdmin=1e-14 a=0.51919
++ cjo=1.3166e-09 m=0.82736 vj=2.4272 is=2.1022e-09 n=1.3927 rb=0.010388)

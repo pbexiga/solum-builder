@@ -181,6 +181,7 @@ def build(d):
             "Solum Builder's",
             "original": "Solum Builder fit",
         },
+        "datasheet": old.get("datasheet", d["url"]),
         "fixes": [],
         "ratings": d.get("ratings", old.get("ratings", {})),
         "rating_sources": d.get("rating_sources", old.get("rating_sources", {})),

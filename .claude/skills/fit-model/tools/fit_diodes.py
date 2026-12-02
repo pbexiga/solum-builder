@@ -1,9 +1,12 @@
-"""Fit 1N60 and BAT42 (D-156) and write their .lib and .json; measure afterwards with
+"""Fit 1N60, BAT42 (D-156) and BYV26 (D-443) and write their .lib and .json: the IDs named
+on the command line, or all. Measure afterwards with
 make run CMD="python .claude/skills/fit-model/tools/add_model.py
     .claude/skills/fit-model/tools/remeasure.py 1N60 BAT42", from the repo root."""
 
 import importlib.util
 import json
+import math
+import sys
 from pathlib import Path
 
 spec = importlib.util.spec_from_file_location("fit_models", "scripts/fit_models.py")
@@ -50,6 +53,25 @@ B42 = [
     (0.8314, 200.2),
 ]
 
+# Vishay BYV26 Fig. 4 (forward current vs forward voltage; the 25 °C curve), from the vector
+# drawing (axes from the tick labels: 0-7 V by 1 mA-10 A, log): volts, mA
+BYV = [
+    (0.8397, 0.9619),
+    (1.075, 11.15),
+    (1.406, 79.47),
+    (1.829, 344.9),
+    (2.343, 903.2),
+    (2.779, 1458.0),
+    (3.331, 2391.0),
+    (3.975, 3844.0),
+    (4.687, 5934.0),
+    (5.409, 8494.0),
+    (5.763, 9832.0),
+]
+# Fig. 6 (BYV26E diode capacitance, 1 MHz), read the same way: reverse volts, pF
+BYV_CAP = [(0.1008, 34.37), (0.2993, 30.35), (0.4961, 27.66), (0.9915, 23.71), (1.981, 19.76),
+           (4.735, 15.12), (9.751, 11.85), (19.48, 9.31), (29.26, 8.111)]  # fmt: skip
+VS26 = "Vishay BYV26A-E data sheet, Rev. 1.8, 21-Feb-18 (doc 86040)"
 XY = "Wuxi Xuyang Electronic 1N60P/1N60 data sheet, rev. b (Point Contact Germanium Diodes)"
 VI42 = "Vishay BAT42/BAT43 data sheet, Rev. 2.2, 12-May-2025 (doc 85660)"
 HELD = (
@@ -58,6 +80,16 @@ HELD = (
     "1N4148's "
     "curve points"
 )
+_cj, _vj, _m = fm.fit_junction_cap([(v, c * 1e-12) for v, c in BYV_CAP])
+# trr 75 ns max (BYV26E) from IF = 0.5 A, reversed at 1 A, to 0.25 A: a stored charge's
+# trr = TT * ln((IF + IR) / (IR - 0.25 A)) = TT * ln 2, so TT = 75 ns / ln 2
+_TT = 75e-9 / 0.6931
+
+FITTED = (
+    "A point of the typical curve the fit was given (the curve has only six drawn points up "
+    "to 1.5 A, so none was held out); ±50 mV, as for the 1N4148's curve points"
+)
+
 PARTS = [
     dict(
         id="1N60",
@@ -208,19 +240,81 @@ PARTS = [
             "vr_max": f"{VI42}: Repetitive peak reverse voltage 30 V",
         },
     ),
+    dict(
+        id="BYV26",
+        desc="BYV26E ultra-fast avalanche diode, 1000 V 1 A: a high-voltage boost's "
+        "rectifier (our fit to Vishay's sheet)",
+        maker="Vishay",
+        url="https://www.vishay.com/docs/86040/byv26.pdf",
+        retrieved="2026-12-02",
+        sheet=VS26,
+        figure="Fig. 4 - Forward Current vs. Forward Voltage (captioned 'Max. Reverse "
+        "Current vs. Junction Temperature' on the sheet, a slip: its axes are IF and VF), "
+        "the Tj = 25 °C curve, read from the PDF's vector drawing",
+        pts=BYV,
+        top=1.5,
+        fit_all=True,
+        is_max=5e-6,
+        extra={"cjo": _cj, "vj": _vj, "m": _m, "tt": _TT, "bv": 1100.0, "ibv": 100e-6},
+        extra_note=f"CJO {_cj * 1e12:.3g} pF, VJ {_vj:.3g} V and M {_m:.3g} fitted to Fig. 6 "
+        "(BYV26E diode capacitance, 1 MHz, 0.1-30 V); TT 108 ns from the table's trr, 75 ns "
+        "max for the BYV26E (IF 0.5 A, IR 1 A, to 0.25 A: trr = TT·ln 2), so a slow unit's; "
+        "BV 1100 V at 100 µA, the BYV26E's minimum breakdown",
+        is_note="IS held under the sheet's 5 µA reverse-current limit at VRRM",
+        note="The BYV26E, the grade a-wai/boost_psu's parts list buys (BYV26E-TAP), for a "
+        "300 V output. Fig. 4 runs to 10 A, ten times its 1 A rating: the fit stops at "
+        "1.5 A (one diode with a series resistance can't follow it further: fitted to 10 A "
+        "it missed by 0.26 V at 0.08 A). The curve is drawn as six straight segments up "
+        "to there, so all six points were fitted. "
+        "Within 50 mV from 1 mA to 1.5 A; past 2 A the card runs above the curve. A soft "
+        "curve (N 4.8): 2.3 V at 0.9 A against the table's 2.5 V maximum at 1 A",
+        checks=[
+            (
+                "vf",
+                {"if": 1.0},
+                {"max": 2.5, "source": f"{VS26}, Electrical characteristics: VF at IF = 1 A"},
+            ),
+            (
+                "ir",
+                {"vr": 1000.0},
+                {
+                    "max": 5e-6,
+                    "source": f"{VS26}, Electrical characteristics: IR at VR = VRRM "
+                    "(1000 V, BYV26E)",
+                },
+            ),
+        ],
+        package={
+            "name": "SOD-57",
+            "pins": {"K": 1, "A": 2},
+            "source": f"{VS26}: SOD-57 (Package dimensions, page 3; Mechanical data: "
+            "'color band denotes cathode end'); pins numbered by KiCad's convention, 1 "
+            "cathode, 2 anode: the sheet doesn't number the leads (D-159)",
+        },
+        ratings={"if_avg": 1.0, "vr_max": 1000.0},
+        rating_sources={
+            "if_avg": f"{VS26}, Absolute maximum ratings: average forward current 1 A",
+            "vr_max": f"{VS26}, Absolute maximum ratings: VRRM 1000 V (BYV26E)",
+        },
+    ),
 ]
 
+WANTED = set(sys.argv[1:])
 for d in PARTS:
-    pts = [(v, ma / 1000) for v, ma in d["pts"]]
+    if WANTED and d["id"] not in WANTED:
+        continue
+    pts = [(v, ma / 1000) for v, ma in d["pts"] if ma / 1000 <= d.get("top", math.inf)]
     fitted = pts[0::2] + ([pts[-1]] if len(pts) % 2 == 0 else [])
     held = [p for p in pts if p not in fitted]
+    if d.get("fit_all"):  # too few drawn points to hold half out: fit all, check against them
+        fitted, held = pts, pts[1::2]
     f = fm.fit_diode(fitted, is_max=d["is_max"])
     card = fm.diode_card(d["id"], f, **d["extra"])
     folder = Path("library/models/diode")
     (folder / f"{d['id']}.lib").write_text(
         f"* {d['desc']}\n* Fitted by Solum Builder to {d['sheet']}, {d['figure']} (D-156)\n{card}"
     )
-    pick = [held[0], held[len(held) // 2], held[-1]]
+    pick = sorted({held[0], held[len(held) // 2], held[-1]})
     validation = [
         {"quantity": q, "conditions": c, "simulated": 0.0, "datasheet": ds}
         for q, c, ds in d["checks"]
@@ -235,7 +329,7 @@ for d in PARTS:
                     "source": f"{d['sheet']}, {d['figure']}",
                     "typ": round(v, 4),
                     "tol": 0.05,
-                    "note": HELD,
+                    "note": FITTED if d.get("fit_all") else HELD,
                 },
             }
         )
@@ -250,14 +344,16 @@ for d in PARTS:
         "manufacturer": d["maker"],
         "source": {
             "url": d["url"],
-            "retrieved": "2026-10-29",
+            "retrieved": d.get("retrieved", "2026-10-29"),
             "licence": "Our own fit to the maker's datasheet curve (D-156): the values are "
             "Solum Builder's",
             "original": "Solum Builder fit",
         },
+        **({"datasheet": d["url"]} if "retrieved" in d else {}),
         "fixes": [],
         "ratings": d["ratings"],
         "rating_sources": d["rating_sources"],
+        **({"package": d["package"]} if "package" in d else {}),
         "fit": {
             "sheet": d["sheet"],
             "figure": d["figure"],
@@ -268,8 +364,11 @@ for d in PARTS:
             "27 "
             "°C) "
             "over "
-            "every other curve "
-            "point; " + d["is_note"] + "; " + d["extra_note"],
+            + ("every curve point to the stop" if d.get("fit_all") else "every other curve point")
+            + "; "
+            + d["is_note"]
+            + "; "
+            + d["extra_note"],
             "note": d["note"],
         },
         "validation": validation,

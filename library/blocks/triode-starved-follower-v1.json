@@ -1,0 +1,447 @@
+{
+  "schema": 44,
+  "id": "triode-starved-follower-v1",
+  "name": "Gain stage and cathode follower · triode, starved plate (Blencowe)",
+  "version": {
+    "major": 1,
+    "minor": 0
+  },
+  "description": "A whole 12AU7 at 12 V: a starved gain stage (V1A, gain about 7) straight into a cathode follower (V1B), so the output can drive a volume pot and the next pedal. Merlin Blencowe's practical line stage, Fig. 9 of \"Triodes at Low Voltages\" (valvewizard.co.uk/Triodes_at_low_voltages_Blencowe.pdf): R1 1k grid stopper, R2 220k and TR1 1M pulling the grid up (the grid's own current biases it), R4 47k plate, R5 47k cathode, C3 10µ out, C2 10µ decoupling, Volume; his 10 µF bipolar C1 is a 4.7 µF film here and his 47k volume a 50k. He measured 8.5 times gain with an ECC82 (12AU7), 2 V peak to peak before visible distortion. Its input is only about 10k: drive it from a buffer (an op-amp or JFET buffer block), not straight from a guitar. Wants a regulated 12 V (not a switch-mode adapter, Blencowe says); the heater draws 150 mA from it.",
+  "tags": [
+    "tube",
+    "triode",
+    "gain stage",
+    "buffer",
+    "cathode follower",
+    "starved plate"
+  ],
+  "template": true,
+  "power": {
+    "rails": {
+      "V+": 12.0
+    }
+  },
+  "parts": [
+    {
+      "ref": "C1",
+      "pos": [
+        60,
+        0
+      ],
+      "note": "Blencowe's 10 µF bipolar electrolytic: the grid sits a little below ground once warm but at the supply before, so it can't be a polarised one. A 4.7 µF film does the job (into this stage's 10k or so it rolls off below about 3 Hz).",
+      "type": "capacitor",
+      "value": "4µ7",
+      "kind": "film"
+    },
+    {
+      "ref": "R1",
+      "pos": [
+        120,
+        0
+      ],
+      "note": "Grid stopper: with the grid's own current it sets how much the stage cancels its distortion (Blencowe's compromise value).",
+      "type": "resistor",
+      "value": "1k"
+    },
+    {
+      "ref": "V1A",
+      "pos": [
+        260,
+        0
+      ],
+      "note": "The gain stage (Blencowe's V1a, pins 6-8): cathode straight to ground, the grid pulled up to the supply through R2 and TR1 so the grid's own current biases it a fraction of a volt negative (Blencowe's pull-up grid-leak bias).",
+      "model": "12AU7",
+      "type": "triode",
+      "half": "a"
+    },
+    {
+      "ref": "R2",
+      "pos": [
+        180,
+        -160
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "220k"
+    },
+    {
+      "ref": "TR1",
+      "pos": [
+        180,
+        -100
+      ],
+      "rot": 90,
+      "note": "Blencowe: set the plate (pin 6) to 5-6 V, or by ear; any 12AX7, 12AT7 or 12AU7 will set up. The model's 12AU7 draws more current here than his did (tubes vary by half again at these voltages) and reaches only 3.2 V with TR1 at its end, so the app solves it to 3 V, where its gain (about 7) is near the 8.5 he measured. Set it on the bench for your own tube.",
+      "type": "trimmer",
+      "value": "1M",
+      "bias_target": {
+        "node": "V1A.P",
+        "volts": 3.0
+      },
+      "label": "Bias"
+    },
+    {
+      "ref": "R4",
+      "pos": [
+        260,
+        -100
+      ],
+      "rot": 90,
+      "note": "Plate resistor.",
+      "type": "resistor",
+      "value": "47k"
+    },
+    {
+      "ref": "V1B",
+      "pos": [
+        380,
+        -60
+      ],
+      "note": "The cathode follower (Blencowe's V1b, pins 1-3): its grid straight on V1A's plate, its cathode following a volt or so above it, so it drives the volume pot and what comes after with a low impedance.",
+      "model": "12AU7",
+      "type": "triode",
+      "half": "b"
+    },
+    {
+      "ref": "R5",
+      "pos": [
+        370,
+        60
+      ],
+      "rot": 90,
+      "note": "The follower's cathode resistor. Smaller drives more but draws more grid current in V1B, which upsets V1A (Blencowe).",
+      "type": "resistor",
+      "value": "47k"
+    },
+    {
+      "ref": "C3",
+      "pos": [
+        440,
+        40
+      ],
+      "type": "capacitor",
+      "value": "10µ",
+      "kind": "electrolytic",
+      "rating_v": 16.0
+    },
+    {
+      "ref": "VR1",
+      "pos": [
+        520,
+        60
+      ],
+      "rot": 270,
+      "note": "Blencowe's 47k; 50k is the value sold. The heaviest load it should see after it is about 100k.",
+      "type": "pot",
+      "value": "50k",
+      "taper": "A",
+      "label": "Volume"
+    },
+    {
+      "ref": "C2",
+      "pos": [
+        460,
+        -140
+      ],
+      "rot": 90,
+      "note": "Supply decoupling.",
+      "type": "capacitor",
+      "value": "10µ",
+      "kind": "electrolytic",
+      "rating_v": 25.0
+    },
+    {
+      "ref": "V1C",
+      "pos": [
+        580,
+        -100
+      ],
+      "note": "Pins 4 and 5 across the 12 V, pin 9 open (12.6 V wiring): about 150 mA, so the adapter must give it.",
+      "type": "heater",
+      "model": "12AU7"
+    }
+  ],
+  "wires": [
+    {
+      "from": [
+        80,
+        0
+      ],
+      "to": [
+        100,
+        0
+      ]
+    },
+    {
+      "from": [
+        140,
+        0
+      ],
+      "to": [
+        180,
+        0
+      ]
+    },
+    {
+      "from": [
+        180,
+        0
+      ],
+      "to": [
+        230,
+        0
+      ]
+    },
+    {
+      "from": [
+        180,
+        -140
+      ],
+      "to": [
+        180,
+        -120
+      ]
+    },
+    {
+      "from": [
+        200,
+        -100
+      ],
+      "to": [
+        200,
+        -130
+      ]
+    },
+    {
+      "from": [
+        200,
+        -130
+      ],
+      "to": [
+        180,
+        -130
+      ]
+    },
+    {
+      "from": [
+        180,
+        -80
+      ],
+      "to": [
+        180,
+        0
+      ]
+    },
+    {
+      "from": [
+        260,
+        -80
+      ],
+      "to": [
+        260,
+        -40
+      ]
+    },
+    {
+      "from": [
+        260,
+        -60
+      ],
+      "to": [
+        350,
+        -60
+      ]
+    },
+    {
+      "from": [
+        370,
+        -20
+      ],
+      "to": [
+        370,
+        40
+      ]
+    },
+    {
+      "from": [
+        370,
+        40
+      ],
+      "to": [
+        420,
+        40
+      ]
+    },
+    {
+      "from": [
+        460,
+        40
+      ],
+      "to": [
+        520,
+        40
+      ]
+    },
+    {
+      "from": [
+        500,
+        60
+      ],
+      "to": [
+        500,
+        100
+      ]
+    },
+    {
+      "from": [
+        520,
+        80
+      ],
+      "to": [
+        520,
+        100
+      ]
+    },
+    {
+      "from": [
+        250,
+        40
+      ],
+      "to": [
+        250,
+        60
+      ]
+    },
+    {
+      "from": [
+        380,
+        -100
+      ],
+      "to": [
+        380,
+        -120
+      ]
+    },
+    {
+      "from": [
+        570,
+        -50
+      ],
+      "to": [
+        570,
+        -20
+      ]
+    },
+    {
+      "from": [
+        590,
+        -50
+      ],
+      "to": [
+        590,
+        -30
+      ]
+    },
+    {
+      "from": [
+        590,
+        -30
+      ],
+      "to": [
+        630,
+        -30
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "net": "in",
+      "pos": [
+        40,
+        0
+      ]
+    },
+    {
+      "net": "out",
+      "pos": [
+        500,
+        100
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        520,
+        100
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        370,
+        80
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        460,
+        -120
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        250,
+        60
+      ]
+    },
+    {
+      "net": "V+",
+      "pos": [
+        180,
+        -180
+      ]
+    },
+    {
+      "net": "V+",
+      "pos": [
+        260,
+        -120
+      ]
+    },
+    {
+      "net": "V+",
+      "pos": [
+        460,
+        -160
+      ]
+    },
+    {
+      "net": "V+",
+      "pos": [
+        380,
+        -120
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        570,
+        -20
+      ]
+    },
+    {
+      "net": "V+",
+      "pos": [
+        630,
+        -30
+      ]
+    }
+  ],
+  "ports": {
+    "in": "in",
+    "out": "out",
+    "V+": "V+"
+  }
+}

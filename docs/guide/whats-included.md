@@ -44,6 +44,8 @@ Blocks that bias from a mid-supply voltage have a **vref** port: wire it to the 
 | Gain stage · JFET (Fetzer Valve) | Run Off Groove's one-JFET gain stage, with a trimmer the app sets to put the drain at 4.5 V, and a Volume pot. |
 | Gain stage · op-amp (TS808) | A non-inverting op-amp stage with the Tube Screamer's values: about 21.5 dB, less in the bass. Add diodes across its feedback for a clipper. |
 | Gain stage · Big Muff (BJT, soft clipping) | One of the Big Muff's clipping stages: a transistor with diodes in its feedback. Delete the diodes for the input booster. |
+| Gain stage · triode, starved plate (Valvecaster) | The Valvecaster's first stage: a 12AU7 triode on 9 V with Gain on its cathode, its other triode parked. Starved, so a little gain and soft clipping. |
+| Gain stage and cathode follower · triode, starved plate (Blencowe) | Merlin Blencowe's 12 V line stage: one 12AU7 as a starved gain stage into a cathode follower, a trimmer the app sets for the plate, and Volume. Put a buffer before it. |
 | Treble booster · Rangemaster (germanium) | The Rangemaster's single germanium PNP on a negative supply. Put it first: it needs the guitar's pickup driving it. |
 | Clipper · diodes to ground (Rat) | The Rat's clipper: a resistor and two diodes back to back to ground. Swap the diodes to change where it clips. |
 | Clipper and tone · Tube Screamer (TS808) | The Tube Screamer's heart: the soft-clipping stage with Drive, then the low-pass and active Tone control. |
@@ -81,6 +83,7 @@ Blocks that bias from a mid-supply voltage have a **vref** port: wire it to the 
 | Charge pump · inverter, op-amp (no chip) | The inverter built the same way. Also checked in simulation only. |
 | 12 V supply · charge pump and zener | The doubler with a resistor and a 12 V zener after it: the simplest regulator, to learn how one works. |
 | 12 V supply · charge pump and regulator (78L12) | The doubler with a 78L12 regulator, holding 12 V whatever the circuit draws. |
+| Supply · starved plate from 12 V (LT1054) | An LT1054 doubling a 12 V adapter to about 22 V for tube plates; the heaters stay on the 12 V. |
 
 ## Models
 

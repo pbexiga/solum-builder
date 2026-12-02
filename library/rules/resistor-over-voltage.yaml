@@ -7,19 +7,19 @@ title: Resistor over its working voltage
 message: "{ref} has {volts} across it, over a resistor's usual {limit} working voltage."
 why: >
   A resistor has a voltage limit as well as a power one: past it, it can arc along its body
-  or break down, however little power it takes. The common ¼ W metal film (0207 size) is
-  rated for {limit}. Only a high-voltage tube supply gets near it.
+  or break down, however little power it takes. A small metal film resistor (0204 size)
+  is rated for {limit}. Only a high-voltage tube supply gets near it.
 fix: >
   Split {ref} into two or more resistors in series that add up to its value, so each has
   under {limit} across it, or use a high-voltage resistor rated for {volts}.
 fixtures:
   bad:
-    - rails: {V+: 400}
+    - rails: {V+: 250}
       parts:
         - {ref: R1, type: resistor, nets: [V+, GND], value: 10M}
       expect: [R1]
   good:
-    - rails: {V+: 400}
-      parts:   # split in two: 200 V each
+    - rails: {V+: 250}
+      parts:   # split in two: 125 V each
         - {ref: R1, type: resistor, nets: [V+, m], value: 4M7}
         - {ref: R2, type: resistor, nets: [m, GND], value: 4M7}

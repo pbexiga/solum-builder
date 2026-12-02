@@ -11,9 +11,9 @@ CAP_MARGIN = 0.8  # a capacitor with more than this share of its rating across i
 # volts: electrolytics sold, to the 450 V a tube's high-voltage supply needs (D-429)
 CAP_RATINGS = (6.3, 10.0, 16.0, 25.0, 35.0, 50.0, 63.0, 100.0, 160.0, 200.0, 250.0, 350.0,
                400.0, 450.0)  # fmt: skip
-# volts: the most across a resistor, the common 0207 metal film's working voltage (Yageo
-# MF0207, Vishay MRS25, TE LR1: 350 V); its power rating limits it below √(P·R) (D-429)
-RESISTOR_MAX_V = 350.0
+# volts: the most across a resistor: the user's own, a 0.4 W 0204 metal film (musikding.de,
+# "Maximum voltage 200V"); its power rating limits it below √(P·R) (D-429)
+RESISTOR_MAX_V = 200.0
 # the problems whose rows offer *Use suggested ratings* (D-360)
 RATING_RULES = ("cap-no-rating", "cap-over-voltage", "cap-rating-close")
 

@@ -1200,13 +1200,6 @@ def switch_custom(ctx: Context) -> Iterator[Hit]:
             yield Hit(p.ref, values={"switch": p.switch})
 
 
-@check("topology")
-def enclosure_not_chosen(ctx: Context) -> Iterator[Hit]:
-    """A circuit (not a block) with no enclosure: the parts list can't name one (D-204)."""
-    if ctx.circuit.enclosure is None and not ctx.circuit.template:
-        yield Hit()
-
-
 @check("operating_point")
 def cap_rating_close(ctx: Context) -> Iterator[Hit]:
     """Within its rating but with less room than `CAP_MARGIN` leaves (over it,

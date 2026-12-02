@@ -86,4 +86,3 @@ build:
   parts:
     - "The circuit and every value are from the service schematic, with its part numbers."
     - "Capacitor types: C1-C7, C11 and C15 electrolytic with their printed ratings (10/16, 47/16, 100/16; C2 and C11 47/6.3, on VB); the 47p, 100p and 220p caps NP0/C0G and the rest film, as the Aion version's parts list has them. C22 and C24 are tantalum on the schematic (0.15/35T, 1/35T); they're drawn film, the app's advice for the signal path and what Aion's Sapphire fits (it sounds the same, and film doesn't fail as a short)."
-    - "Enclosure 125B, a builder's choice (the Boss pedal has its own case), as the Aion version's."

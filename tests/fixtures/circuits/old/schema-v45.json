@@ -1,0 +1,279 @@
+{
+ "schema": 45,
+ "id": "boxed",
+ "name": "Boxed",
+ "power": {
+  "rails": {
+   "V+": 12.0
+  }
+ },
+ "parts": [
+  {
+   "ref": "IN",
+   "type": "guitar",
+   "pos": [
+    100,
+    100
+   ]
+  },
+  {
+   "ref": "C1",
+   "type": "capacitor",
+   "pos": [
+    300,
+    100
+   ],
+   "value": "22n",
+   "kind": "film"
+  },
+  {
+   "ref": "R1",
+   "type": "resistor",
+   "pos": [
+    500,
+    100
+   ],
+   "value": "1M"
+  },
+  {
+   "ref": "R2",
+   "type": "resistor",
+   "pos": [
+    700,
+    100
+   ],
+   "value": "100k"
+  },
+  {
+   "ref": "R3",
+   "type": "resistor",
+   "pos": [
+    900,
+    100
+   ],
+   "value": "1k5"
+  },
+  {
+   "ref": "C2",
+   "type": "capacitor",
+   "pos": [
+    1100,
+    100
+   ],
+   "value": "100n",
+   "kind": "film"
+  },
+  {
+   "ref": "R4",
+   "type": "resistor",
+   "pos": [
+    1300,
+    100
+   ],
+   "value": "1M"
+  },
+  {
+   "ref": "V1A",
+   "type": "triode",
+   "pos": [
+    1500,
+    100
+   ],
+   "model": "12AX7",
+   "half": "a"
+  },
+  {
+   "ref": "V1B",
+   "type": "triode",
+   "pos": [
+    100,
+    500
+   ],
+   "model": "12AX7",
+   "half": "b"
+  },
+  {
+   "ref": "V1C",
+   "type": "heater",
+   "pos": [
+    300,
+    500
+   ],
+   "model": "12AX7"
+  },
+  {
+   "ref": "OUT",
+   "type": "amp",
+   "pos": [
+    500,
+    500
+   ]
+  }
+ ],
+ "labels": [
+  {
+   "net": "in",
+   "pos": [
+    120,
+    100
+   ]
+  },
+  {
+   "net": "in",
+   "pos": [
+    280,
+    100
+   ]
+  },
+  {
+   "net": "g",
+   "pos": [
+    320,
+    100
+   ]
+  },
+  {
+   "net": "g",
+   "pos": [
+    480,
+    100
+   ]
+  },
+  {
+   "net": "GND",
+   "pos": [
+    520,
+    100
+   ]
+  },
+  {
+   "net": "V+",
+   "pos": [
+    680,
+    100
+   ]
+  },
+  {
+   "net": "p",
+   "pos": [
+    720,
+    100
+   ]
+  },
+  {
+   "net": "k",
+   "pos": [
+    880,
+    100
+   ]
+  },
+  {
+   "net": "GND",
+   "pos": [
+    920,
+    100
+   ]
+  },
+  {
+   "net": "p",
+   "pos": [
+    1080,
+    100
+   ]
+  },
+  {
+   "net": "o",
+   "pos": [
+    1120,
+    100
+   ]
+  },
+  {
+   "net": "o",
+   "pos": [
+    1280,
+    100
+   ]
+  },
+  {
+   "net": "GND",
+   "pos": [
+    1320,
+    100
+   ]
+  },
+  {
+   "net": "p",
+   "pos": [
+    1500,
+    60
+   ]
+  },
+  {
+   "net": "g",
+   "pos": [
+    1470,
+    100
+   ]
+  },
+  {
+   "net": "k",
+   "pos": [
+    1490,
+    140
+   ]
+  },
+  {
+   "net": "V+",
+   "pos": [
+    100,
+    460
+   ]
+  },
+  {
+   "net": "GND",
+   "pos": [
+    70,
+    500
+   ]
+  },
+  {
+   "net": "GND",
+   "pos": [
+    90,
+    540
+   ]
+  },
+  {
+   "net": "V+",
+   "pos": [
+    290,
+    550
+   ]
+  },
+  {
+   "net": "GND",
+   "pos": [
+    310,
+    550
+   ]
+  },
+  {
+   "net": "o",
+   "pos": [
+    480,
+    500
+   ]
+  }
+ ],
+ "probes": {
+  "in": "in",
+  "out": "o"
+ },
+ "enclosure": {
+  "size": "custom",
+  "length": 100,
+  "width": 50,
+  "height": 30
+ }
+}

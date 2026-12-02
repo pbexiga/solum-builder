@@ -2799,8 +2799,5 @@
     "VNEG": "madbean's V-: about -11.4 V from the LT1054.",
     "V++": "The tube's plates' supply, V+F through R20 and C24.",
     "V--": "Its cathodes' and grids' supply, VNEG through R21 and C25."
-  },
-  "enclosure": {
-    "size": "1590BB"
   }
 }

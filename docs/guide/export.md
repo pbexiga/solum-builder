@@ -6,7 +6,7 @@ When a circuit is ready to build, File → **Export…** makes everything you ne
 
 ## Ready to build
 
-The top of the window checks the saved circuit for anything that stops you buying or building it: changes since the last save, a circuit that doesn't simulate (then there's no bias sheet), and each build check not dismissed, errors first: a capacitor with no kind, an electrolytic with no voltage rating, a part with no package, no enclosure chosen. Click a row to close the window and select that part. Nothing here stops an export; *Nothing to check: every part says what to buy* means it's all there.
+The top of the window checks the saved circuit for anything that stops you buying or building it: changes since the last save, a circuit that doesn't simulate (then there's no bias sheet), and each build check not dismissed, errors first: a capacitor with no kind, an electrolytic with no voltage rating, a part with no package. Click a row to close the window and select that part. Nothing here stops an export; *Nothing to check: every part says what to buy* means it's all there.
 
 ## The outputs
 
@@ -22,6 +22,6 @@ The top of the window checks the saved circuit for anything that stops you buyin
 
 A "page to print" opens in a new tab: print it from the browser.
 
-## Before export: the enclosure and capacitor kinds
+## Before export: capacitor kinds and labels
 
-The parts list can only name what the circuit says. Set the enclosure in File → **Properties…**, each capacitor's kind and rating in its form (Help → **Choosing capacitors…** says which goes where; View → **Capacitor types** shows them all on the sheet), and a label on each pot and switch, which names its knob.
+The parts list can only name what the circuit says. Set each capacitor's kind and rating in its form (Help → **Choosing capacitors…** says which goes where; View → **Capacitor types** shows them all on the sheet), and a label on each pot and switch, which names its knob.

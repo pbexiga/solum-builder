@@ -43,7 +43,6 @@ def test_a_good_circuit_runs(checker: Checker, sim: Simulator) -> None:
     assert {p.rule for p in problems} == {
         "no-guitar-input",
         "no-amp-output",
-        "enclosure-not-chosen",
     }  # notes only
 
 

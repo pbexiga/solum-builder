@@ -145,4 +145,3 @@ build:
     - "The circuit and every value are from this document's schematic and parts list (the main source above checks them)."
     - "Capacitor types from its parts list: C6 NP0/C0G (\"MLCC capacitor, NP0/C0G\"), C16 X7R (\"MLCC capacitor, X7R\"), C14 and C15 electrolytic, the rest film (\"Film capacitor\"), C7 and C13 too (\"1uF Film capacitor\"). C3 is \"Ceramic capacitor, X5F\": drawn as C0G, the app's advice for a small cap in the signal path (it simulates the same)."
     - "The electrolytics' ratings aren't given: 16 V, the app's advice on a 9 V pedal."
-    - "Enclosure 125B (\"Enclosure, die-cast aluminum\")."

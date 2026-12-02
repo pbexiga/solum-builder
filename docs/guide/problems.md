@@ -14,7 +14,7 @@ The pane's title counts them (*Problems · 2 warnings*). Each row has:
 
 Click a row to select the parts it names and probe them. With View → **Problem marks** on, each problem is also marked on the drawing, coloured by how serious it is; hover a mark for its message, click it to open its row.
 
-Notes about the build (a capacitor with no kind, no enclosure chosen) gather under **Before you build**, so they don't hide the problems that matter while you design.
+Notes about the build (a capacitor with no kind, an electrolytic with no rating) gather under **Before you build**, so they don't hide the problems that matter while you design.
 
 ## What is checked
 

@@ -8,6 +8,8 @@ from typing import Any
 import pytest
 from playwright.sync_api import Locator, Page, expect
 
+from solum.circuit.build import CircuitBuilder
+from solum.circuit.io import circuit_to_dict
 from tests.ui.conftest import (
     REPO,
     info_text,
@@ -128,6 +130,47 @@ def test_a_shut_pane_measures_when_opened(page: Page, base_url: str) -> None:
     page.locator("#panel-stages > summary").click()  # open: measured now
     expect(page.locator(CHAIN)).to_have_count(3, timeout=15_000)
     assert labels(page) == ["IC1", "D1, D2", "Q1"]
+
+
+def test_a_circuit_that_didnt_resolve_offers_a_longer_wait(page: Page, base_url: str) -> None:
+    """D-122: a coupling cap into a diode, 10k x 47 uF, still moving at 2 s: the pane says
+    it didn't resolve and Bias & headroom isn't accurate, with "Wait up to 10 s"; while
+    the search runs it says it's still resolving. Waiting longer, it resolves (6.4 s) and
+    the warning goes. (On opening, the run's scope usually searches first; the pane's
+    request then finds its answer.) The limit is put back for the other tests (one server)."""
+    slow = (
+        CircuitBuilder("slow clamp").part("IN", "guitar", "in")
+        .part("R1", "resistor", "in", "a", value="10k")
+        .part("C1", "capacitor", "a", "out", value="47u")
+        .part("D1", "diode", "out", "GND", model="1N4148")
+        .part("R2", "resistor", "out", "GND", value="100k")
+        .part("OUT", "amp", "out")
+    )  # fmt: skip
+    made = {"circuit": circuit_to_dict(slow.build()), "name": "slow clamp"}
+    saved = page.request.post(f"{base_url}api/circuits", data=made).json()["circuit"]["id"]
+    try:
+        page.goto(base_url)
+        page.evaluate("""() => { window.resolvingShown = 0;
+          new MutationObserver(() => { const n = document.getElementById('stages-resolving');
+            if (n && !n.hidden) window.resolvingShown++; })
+            .observe(document.body, {subtree: true, attributes: true, childList: true}); }""")
+        open_circuit(page, base_url, f"circuit/{saved}")
+        warning = page.locator("#stages-settling")
+        expect(warning).to_contain_text(
+            "Didn't resolve in 2 s: a cap or a bias here is still moving, so Bias & headroom"
+            " isn't accurate.",
+            timeout=20_000,
+        )
+        page.evaluate("window.resolvingShown = 0")
+        with page.expect_response(lambda r: r.url.endswith("api/stages"), timeout=30_000) as got:
+            page.locator("#stages-wait-longer").click()  # the pane's own request searches now
+        notes = [json.loads(x).get("note") for x in got.value.text().splitlines()]
+        assert "settling" in notes
+        expect(page.locator(CHAIN)).not_to_have_count(0, timeout=30_000)
+        expect(warning).to_have_count(0)
+        assert page.evaluate("window.resolvingShown") > 0
+    finally:
+        page.request.put(f"{base_url}api/settle-limit", data={"seconds": 2})
 
 
 def test_the_other_tones_on_demand(page: Page, base_url: str) -> None:
@@ -304,8 +347,13 @@ def test_chain_wording(js: Page) -> None:
         names: [s.toneName(1000), s.toneName(3000), s.toneName(200)],
         rowWorst: s.rowWorst(by, 0), one: s.rowWorst(new Map([[200, by.get(200)]]), 0),
         worst: s.worstTone(by), partial: s.worstTone(new Map([[200, by.get(200)]])),
-        settled: [s.settledText({settled: true}), s.settledText({settled: false}),
-                  s.settledText({settled: null})],
+        settled: [s.settledText({settled: true}), s.settledText({settled: false, settle_limit: 2}),
+                  s.settledText({settled: null}),
+                  s.settledText({settled: false, settle_limit: 10})],
+        longer: [s.canWaitLonger({settled: false, settle_limit: 2}),
+                 s.canWaitLonger({settled: false, settle_limit: 10}),
+                 s.canWaitLonger({settled: true, settle_limit: 2}),
+                 s.canWaitLonger({settled: null, settle_limit: 2})],
         spots: [s.chipSpot({at: 'block', index: 1}, 3), s.chipSpot({at: 'arrow', index: -1}, 3),
                 s.chipSpot({at: 'arrow', index: 0}, 3), s.chipSpot({at: 'end', index: -1}, 3)],
         where: [{at: 'block', index: 0}, {at: 'arrow', index: -1}, {at: 'arrow', index: 0},
@@ -327,8 +375,13 @@ def test_chain_wording(js: Page) -> None:
     # 200 Hz clips from a hard pick as the others do (100 Hz doesn't): driven most at 3 kHz
     assert out["worst"] == 3000 and out["partial"] is None
     assert out["settled"][0] is None
-    assert out["settled"][1].startswith("Still settling after 0.4 s")
+    assert out["settled"][1] == (
+        "Didn't resolve in 2 s: a cap or a bias here is still moving, so Bias & headroom"
+        " isn't accurate."
+    )
     assert "oscillator of its own" in out["settled"][2]
+    assert out["settled"][3].startswith("Didn't resolve in 10 s either: a circuit this slow")
+    assert out["longer"] == [True, False, False, False]  # the 10 s button: only after 2 s
     # the arrows: 0 after the guitar, 3 into the amp (where a pot at the end goes)
     assert out["spots"] == [{"block": 1}, {"arrow": 0}, {"arrow": 1}, {"arrow": 3}]
     assert out["where"][0].startswith("On U1: it sets how much it amplifies")

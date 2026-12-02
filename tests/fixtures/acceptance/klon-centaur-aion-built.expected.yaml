@@ -147,4 +147,3 @@ build:
     - "The checks' voltages are from this kit document's Troubleshooting page (1.0.7)."
     - "Every capacitor's type from the PCB document's parts list: C8 and C13 NP0/C0G (\"MLCC capacitor, NP0/C0G\"), C16 film though Aion lists a tantalum (see substitutions), C15 and C17-C22 electrolytic, the rest film (\"Film capacitor\"), C9 and C10 too."
     - "The electrolytics' ratings aren't given: 16 V, the app's advice on a 9 V pedal; 25 V for C22 on VB (18 V) and C15 at IC2B's output (IC2 swings over 27 V)."
-    - "Enclosure 125B (\"Enclosure, die-cast aluminum\", \"Can also use a Hammond 1590N1\")."

@@ -26,7 +26,7 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
 
 def test_the_tone_bender_package_holds_every_output(client: TestClient) -> None:
     """The Aion version: its bias trimmers give it a bias sheet (D-251)."""
-    body = {"svg": SVG, "ready": [{"severity": "info", "text": "No enclosure chosen."}],
+    body = {"svg": SVG, "ready": [{"severity": "info", "text": "No amp output."}],
             "dismissed": 1}  # fmt: skip
     got = client.post("/api/export/starter/tone-bender-mk2-mode/package.zip", json=body)
     assert got.status_code == 200
@@ -43,7 +43,7 @@ def test_the_tone_bender_package_holds_every_output(client: TestClient) -> None:
     for pdf in ("parts-list.pdf", "schematic.pdf", "bias-sheet.pdf", "notes.pdf", "wiring.pdf"):
         assert z.read(folder + pdf).startswith(b"%PDF")
     index = z.read(folder + "index.html").decode()
-    assert "<strong>Note</strong>: No enclosure chosen." in index and "1 dismissed" in index
+    assert "<strong>Note</strong>: No amp output." in index and "1 dismissed" in index
     assert '<a href="bias-sheet.pdf">' in index
     saved = json.loads(z.read(folder + "circuit.json"))
     assert saved["name"] == "Tone Bender MkII (Aion Deimos, Mode switch)"

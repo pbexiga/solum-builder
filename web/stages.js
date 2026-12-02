@@ -17,12 +17,12 @@
  * and plot data are `stages-logic.js`'s.
  */
 
-import { postJson, postProgress } from "./api.js";
+import { postJson, postProgress, putJson } from "./api.js";
 import { applyDiff, editDiff } from "./editor/edit.js";
 import { curveChanges, noMarks } from "./layers.js";
 import { h, infoButton, largeView, paneInfo, showKnob } from "./panels.js";
 import { linePlot, setMarks } from "./plots.js";
-import { addedChanges, arrangements, discreteParts, discreteText, clipMarks, gainSpots, nearestStep, stepOption, roomText, arrowLoss, biasAim, biasMark, blockMarks, blockRole, canCentre, cellText, changeText, chipSpot, clipperText, curveNets, fixLabel, fixTitle, LEVELS, levelCurve, levelDiagram, pickLines, PICK_STYLES, potWhere, biasScale, reachText, roleText, rowWorst, settledText, signedDb, startFields, SWEEP_LEVELS, TONES, toneName, triedOption, TRY_FIELDS, tryLabel, tryPatches, waveSeries, waveTable, worstTone } from "./stages-logic.js";
+import { addedChanges, arrangements, discreteParts, discreteText, clipMarks, gainSpots, nearestStep, stepOption, roomText, arrowLoss, biasAim, biasMark, blockMarks, blockRole, canCentre, cellText, changeText, chipSpot, clipperText, curveNets, fixLabel, fixTitle, LEVELS, levelCurve, levelDiagram, pickLines, PICK_STYLES, potWhere, biasScale, canWaitLonger, LONG_SETTLE_S, reachText, roleText, rowWorst, settledText, signedDb, startFields, SWEEP_LEVELS, TONES, toneName, triedOption, TRY_FIELDS, tryLabel, tryPatches, waveSeries, waveTable, worstTone } from "./stages-logic.js";
 
 const NOTES = [
   "The chain: each stage and clipper in the order the signal meets them, measured with a sine at three picks (Soft 0.1 V, Medium 0.3 V, Hard 1 V peak at the guitar). "
@@ -30,7 +30,8 @@ const NOTES = [
     + "An arrow's loss under 1 dB isn't shown; a tone stack can lose 15–20 dB.",
   "The tone: 200 Hz when a circuit opens. Pick 100 Hz, 1 kHz or 3 kHz, or Measure all; with all four in, the top line names the worst. "
     + "A change measures the tone picked again.",
-  "Each run waits for the circuit to settle, like a pedal played for a moment; one still moving after 0.4 s says so.",
+  "Each run waits for the circuit to settle, like a pedal played for a moment: how long is found first (\"Still resolving\"), up to 2 s. "
+    + "One still moving then says so, and offers to wait up to 10 s for the rest of the session.",
   "Hover a block to light its parts; click it to keep them lit and open its card.",
   "In the card: the bar is where a stage's output sits between its limits (an asterisk: an op-amp's rule-of-thumb swing). "
     + "Spare: how much louder it could get before it clips; over: how much room it lacks; held: diodes in its feedback stop it short. "
@@ -200,15 +201,17 @@ export function stagesPane(panel, el, deps) {
   // right of the chips, centred in the room left (round 3): what to do, or all done; while a
   // tone is measured, a bar in its place for how far it's got (the small-signal pass, then each pick)
   const toneNote = h("span", { class: "hint", id: "stages-tone-note" });
+  // beside the bar while the settle search runs (D-122): the first measure of a slow circuit takes seconds
+  const resolveNote = h("span", { class: "hint", id: "stages-resolving", hidden: "" }, ["Still resolving…"]);
   const toneBar = /** @type {HTMLProgressElement} */ (h("progress", { class: "tone-progress", id: "stages-tone-progress", hidden: "" }));
   /** @type {ReturnType<typeof setTimeout> | undefined} the bar is due to show (`showBusy`) */
   let busyTimer;
   const tonesBar = h("div", { class: "stage-tones", id: "stage-tones" }, [
     h("span", { class: "segmented", role: "radiogroup", "aria-label": "Test tone" }, toneButtons),
     measureAll,
-    h("span", { class: "tone-state" }, [toneNote, toneBar]),
+    h("span", { class: "tone-state" }, [toneNote, resolveNote, toneBar]),
   ]);
-  /** @type {Map<number, {done: number, of: number}>} each tone being measured: its steps so far */
+  /** @type {Map<number, {done: number, of: number, note?: string}>} each tone being measured: its steps so far (`note` "settling": the settle search) */
   const toneSteps = new Map();
   /** the picked block's Waveform section, under the tones (D-127) */
   const waveSlot = h("div", { id: "stages-wave-slot" });
@@ -310,9 +313,9 @@ export function stagesPane(panel, el, deps) {
     measuring.add(t);
     showTones();
     try {
-      const got = await postProgress("api/stages", { circuit: JSON.parse(key), tone: t }, (done, of) => {
+      const got = await postProgress("api/stages", { circuit: JSON.parse(key), tone: t }, (done, of, item) => {
         if (mine !== asked) return;
-        toneSteps.set(t, { done, of });
+        toneSteps.set(t, { done, of, note: item?.note });
         showTones();
       });
       if (mine !== asked) return;
@@ -374,7 +377,9 @@ export function stagesPane(panel, el, deps) {
     showBusy(at !== undefined && !!measured);
     if (step) Object.assign(toneBar, { max: step.of, value: step.done });
     else toneBar.removeAttribute("value"); // started, no step yet: a bar that only says it's busy
-    toneBar.title = busy.length ? `Measuring ${busy.join(", ")}…` : "";
+    const resolving = step?.note === "settling";
+    resolveNote.hidden = !resolving;
+    toneBar.title = resolving ? "Still resolving: waiting for the circuit to settle…" : busy.length ? `Measuring ${busy.join(", ")}…` : "";
     toneBar.setAttribute("aria-label", toneBar.title);
     toneNote.textContent = !measured ? "" : missing.length ? "Click a tone to measure it." : "Measured at every tone.";
   }
@@ -399,6 +404,25 @@ export function stagesPane(panel, el, deps) {
         toneNote.hidden = true;
       }, BUSY_AFTER_MS);
     }
+  }
+
+  /** "Wait up to 10 s": the longer settling limit for the session (D-122), then every tone measured afresh. */
+  function waitLonger() {
+    const b = h("button", { type: "button", id: "stages-wait-longer", title: "Search up to 10 s for when the circuit settles, for the rest of this session" }, ["Wait up to 10 s"]);
+    b.addEventListener("click", async () => {
+      b.setAttribute("disabled", "");
+      try {
+        await putJson("api/settle-limit", { seconds: LONG_SETTLE_S });
+      } catch (err) {
+        b.replaceWith(h("span", { class: "warning" }, [/** @type {Error} */ (err).message]));
+        return;
+      }
+      shown = null; // every tone's answer was found at the shorter limit
+      stale = true;
+      el.dataset.loading = "true";
+      await refresh();
+    });
+    return b;
   }
 
   /** @param {string} [note] */
@@ -825,7 +849,7 @@ export function stagesPane(panel, el, deps) {
     const settled = settledText(d);
     body.replaceChildren(
       h("p", { class: "stages-summary", id: "stages-summary" }, [summary.join(" ")]),
-      ...(settled ? [h("p", { class: "warning", id: "stages-settling" }, [settled])] : []),
+      ...(settled ? [h("p", { class: "warning", id: "stages-settling" }, [settled, ...(canWaitLonger(d) ? [" ", waitLonger()] : [])])] : []),
       chain(d, "stage-chain"),
     );
     strip.replaceChildren(...(view.expanded() ? [chain(d, "stage-strip-chain")] : []));

@@ -1200,8 +1200,5 @@
     "part:C3": "With R4, a high-pass in the feedback leg (about 720 Hz): bass gets less gain and less distortion.",
     "part:C4": "51 pF across the diodes: a low-pass that softens the clipping, strongest at full Distortion.",
     "part:C5": "With R8, a passive low-pass (about 723 Hz) after the clipper: the mid hump."
-  },
-  "enclosure": {
-    "size": "125B"
   }
 }

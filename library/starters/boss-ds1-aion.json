@@ -1819,8 +1819,5 @@
  },
  "net_notes": {
   "clip": "The clipping node: the signal after the diodes, into the tone stack."
- },
- "enclosure": {
-  "size": "125B"
  }
 }

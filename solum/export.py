@@ -19,7 +19,6 @@ from typing import Any, Literal, cast
 
 from solum import __version__
 from solum.circuit.connectivity import ConnectivityError, connect
-from solum.circuit.enclosures import size_of
 from solum.circuit.refs import ref_key
 from solum.circuit.schema import (
     CHIP_UNITS,
@@ -160,7 +159,7 @@ class BomLine:
     value: str  # "4k7", "B100k", "2N5089"
     details: str  # what else to buy it by: type, rating, taper, package and pinout
     refs: tuple[str, ...]
-    count: int | None = None  # how many, when it isn't one per ref (an enclosure)
+    count: int | None = None  # how many, when it isn't one per ref (the stripboard)
 
     @property
     def quantity(self) -> int:
@@ -366,22 +365,10 @@ CHECKLIST = (
 
 
 def hardware(circuit: Circuit, models: ModelLibrary) -> list[BomLine]:
-    """What a build needs besides its parts (D-204): the enclosure, the kept stripboard's
-    size to cut (P6h2), a knob per pot, a socket per DIP chip, a socket per tube (D-427), a
-    bezel for each LED off the board, the battery's clip."""
+    """What a build needs besides its parts (D-204; no enclosure, D-439): the kept
+    stripboard's size to cut (P6h2), a knob per pot, a socket per DIP chip, a socket per
+    tube (D-427), a bezel for each LED off the board, the battery's clip."""
     lines = []
-    box = circuit.enclosure
-    if box is None:
-        lines.append(
-            BomLine(
-                "hardware", "Enclosure", "not chosen", "pick one in File \u2192 Properties", (), 1
-            )
-        )
-    elif (size := size_of(box.size)) is not None:
-        lines.append(BomLine("hardware", "Enclosure", size.name, f"{size.text} outside", (), 1))
-    else:
-        dims = f"{box.length:g} \u00d7 {box.width:g} \u00d7 {box.height:g} mm outside"
-        lines.append(BomLine("hardware", "Enclosure", "Custom", dims, (), 1))
     if circuit.stripboard:
         columns, strips = circuit.stripboard.size
         mm = f"{round(columns * PITCH):d} \u00d7 {round(strips * PITCH):d} mm"

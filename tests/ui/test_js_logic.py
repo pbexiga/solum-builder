@@ -1975,3 +1975,32 @@ def test_plate_curves(js: Page) -> None:
     assert p["yMax"] == pytest.approx(1.15 * 0.133)
     assert p["bias"]["grid"] == -0.4
     assert result["none"] is None
+
+
+def test_box_view_words_and_drawing(js: Page) -> None:
+    """D-440: a box card's line from the server's fit, and the board centred on the floor
+    (turned when the fit says so)."""
+    got = run(
+        js,
+        """
+        const b = await m('board/box-logic.js');
+        const box = {name: '1590B', inside: [107.05, 55.45, 27], fit: {fits: true, turned: true, along: 7.05, across: 25.45}};
+        return {
+          fits: b.fitWords({fits: true, turned: false, along: 51.9, across: 19.66}).text,
+          turned: b.fitWords(box.fit).text,
+          wide: b.fitWords({fits: false, turned: false, along: 24.3, across: -6.94}),
+          both: b.fitWords({fits: false, turned: false, along: -2, across: -3.25}).text,
+          drawn: b.boxDrawing(box, [30, 100]),
+          bare: b.boxDrawing({...box, fit: undefined}, null),
+        };
+        """,
+    )
+    assert got["fits"] == "Fits: 52 mm spare along, 20 across"
+    assert got["turned"] == "Fits turned: 7 mm spare along, 25 across"
+    assert got["wide"] == {"ok": False, "text": "Too small: the board is 6.9 mm too wide"}
+    assert got["both"] == "Too small: the board is 2.0 mm too long and 3.3 mm too wide"
+    # turned: 100 along the box, 30 across; centred in 107.05 x 55.45
+    assert got["drawn"]["board"] == pytest.approx(
+        {"x": 3.525, "y": 12.725, "w": 100, "h": 30, "turned": True}
+    )
+    assert got["bare"] == {"floor": {"w": 107.05, "h": 55.45}, "board": None}

@@ -1713,8 +1713,5 @@
  },
  "net_notes": {
   "q2c": "First clipping stage's collector, on to the second stage through C7."
- },
- "enclosure": {
-  "size": "125B"
  }
 }

@@ -726,12 +726,7 @@ def test_save_reload_properties_and_search(page: Page, base_url: str) -> None:
     expect(page.locator("#dirty")).to_be_hidden()
     menu(page, "file-menu", "menu-properties")
     page.locator("#field-tags").fill("germanium, fuzz")
-    expect(page.locator("#field-length")).to_be_hidden()  # Custom's mm only for Custom
-    page.locator("#field-enclosure").select_option("custom")
-    page.locator("#field-length").fill("100")
-    page.locator("form.popup button.primary").click()
-    expect(page.locator("form.popup .error")).to_contain_text("length, width and height")
-    page.locator("#field-enclosure").select_option("125B")  # D-204
+    expect(page.locator("#field-enclosure")).to_have_count(0)  # no enclosure (D-439)
     before = views(page)
     page.locator("form.popup button.primary").click()
     wait_for_view(page, before)
@@ -743,7 +738,7 @@ def test_save_reload_properties_and_search(page: Page, base_url: str) -> None:
     assert drawn_refs(page) == ["Q1"]
     saved = api(page, base_url, "GET", f"api/circuits/{cid}")["circuit"]
     assert saved["tags"] == ["germanium", "fuzz"]
-    assert saved["enclosure"] == {"size": "125B"}
+    assert "enclosure" not in saved
 
     menu(page, "file-menu", "menu-open")
     found = (

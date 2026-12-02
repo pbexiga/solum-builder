@@ -233,10 +233,10 @@ def test_schema_v1_file_loads_as_current(repo: Path) -> None:
     (and dropped provenance), v6 text blocks (and dropped the power mode); a v1 file
     loads unchanged and saves as v6 at v1.0."""
     c = load_circuit(repo / "tests/fixtures/circuits/old/schema-v1.json")
-    assert c.schema_ == SCHEMA_VERSION == 45
+    assert c.schema_ == SCHEMA_VERSION == 46
     assert c.tags == [] and c.texts == []
     assert [p.ref for p in c.parts] == ["R1", "R2"]
-    assert circuit_to_dict(c)["schema"] == 45
+    assert circuit_to_dict(c)["schema"] == 46
     assert (str(c.version), c.final) == ("v1.0", False)
 
 
@@ -593,9 +593,10 @@ def test_refs_sort_as_a_parts_list_does() -> None:
     ]  # fmt: skip
 
 
-def test_a_v22_file_loads_as_v23_with_no_enclosure(repo: Path) -> None:
+def test_a_v22_file_loads(repo: Path) -> None:
+    """v23 added an enclosure (D-204), v46 took it away (D-439): a v22 file loads as is."""
     c = load_circuit(repo / "tests/fixtures/circuits/old/schema-v22.json")
-    assert c.schema_ == SCHEMA_VERSION and c.enclosure is None
+    assert c.schema_ == SCHEMA_VERSION
 
 
 def test_a_v26_file_loads_as_v27_unchanged(repo: Path) -> None:
@@ -631,21 +632,6 @@ def test_a_general_note_needs_a_title_or_text() -> None:
     assert Note(title="Build", text="").title == "Build"
     with pytest.raises(ValidationError):
         Note(title="  ", text="")
-
-
-def test_an_enclosure_is_a_standard_size_or_custom_with_its_mm() -> None:
-    from pydantic import ValidationError
-
-    from solum.circuit.enclosures import size_of
-    from solum.circuit.schema import Enclosure
-
-    assert Enclosure(size="125B").size == "125B"
-    assert size_of("125B") is not None and size_of("125B").text == "122 \u00d7 66 \u00d7 39.5 mm"  # type: ignore[union-attr]
-    assert Enclosure(size="custom", length=100, width=50, height=30).length == 100
-    for bad in ({"size": "1590Z"}, {"size": "custom", "length": 100},
-                {"size": "1590B", "length": 100, "width": 50, "height": 30}):  # fmt: skip
-        with pytest.raises(ValidationError):
-            Enclosure(**bad)
 
 
 def test_a_v30_jacks_cable_in_or_out_becomes_what_plug_is_in_it(repo: Path) -> None:
@@ -858,5 +844,14 @@ def test_a_v44_file_reads_as_v45_unchanged(repo: Path) -> None:
     """v45 (D-435) added the bipolar electrolytic: a v44 file (a tube stage) has none and
     loads unchanged, its tube whole."""
     c = load_circuit(repo / "tests/fixtures/circuits/old/schema-v44.json")
-    assert c.schema_ == SCHEMA_VERSION == 45
+    assert c.schema_ == SCHEMA_VERSION
     assert {"V1A", "V1B", "V1C"} <= {p.ref for p in c.parts}
+
+
+def test_a_v45_files_enclosure_is_dropped(repo: Path) -> None:
+    """v46 (D-439) took the enclosure away: a v45 file with a custom box loads without it,
+    the rest unchanged, and saves without it."""
+    c = load_circuit(repo / "tests/fixtures/circuits/old/schema-v45.json")
+    assert c.schema_ == SCHEMA_VERSION == 46
+    assert {"V1A", "V1B", "V1C"} <= {p.ref for p in c.parts}
+    assert "enclosure" not in circuit_to_dict(c)

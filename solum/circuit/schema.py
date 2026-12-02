@@ -21,9 +21,6 @@ from pydantic import (
     model_validator,
 )
 
-from solum.circuit.enclosures import CUSTOM as ENCLOSURE_CUSTOM
-from solum.circuit.enclosures import SIZES as ENCLOSURE_SIZES
-from solum.circuit.enclosures import size_of
 from solum.circuit.pickup import PickupError, Quantity, check_set
 from solum.circuit.refs import ref_problem
 from solum.circuit.switches import (
@@ -41,7 +38,7 @@ from solum.circuit.switches import (
 from solum.stripboard.board import Layout, layout_from_data
 from solum.units import format_quantity, format_value, parse_value
 
-SCHEMA_VERSION: Final = 45
+SCHEMA_VERSION: Final = 46
 
 Point = tuple[int, int]
 Rotation = Literal[0, 90, 180, 270]
@@ -725,28 +722,6 @@ class Version(_Model):
         return f"v{self.major}.{self.minor}"
 
 
-class Enclosure(_Model):
-    """The box a circuit is built in (v23, D-204): a standard size (`enclosures.SIZES`) or
-    `custom` with its own outside length, width and height in mm."""
-
-    size: str
-    length: float | None = Field(None, gt=0, le=1000)
-    width: float | None = Field(None, gt=0, le=1000)
-    height: float | None = Field(None, gt=0, le=1000)
-
-    @model_validator(mode="after")
-    def _known(self) -> Self:
-        if self.size == ENCLOSURE_CUSTOM:
-            if None in (self.length, self.width, self.height):
-                raise ValueError("A custom enclosure needs its length, width and height in mm.")
-        elif size_of(self.size) is None:
-            names = ", ".join(s.name for s in ENCLOSURE_SIZES)
-            raise ValueError(f"Enclosure {self.size!r} isn't one of {names} or custom.")
-        elif (self.length, self.width, self.height) != (None, None, None):
-            raise ValueError(f"A {self.size} has its own size; give mm only for a custom one.")
-        return self
-
-
 class BoardWire(_Model):
     """An off-board wire (v36, D-375): `from` a lug (`VR1.2`, `IN.S`, `V+`) to a `hole` on
     the board, to another `lug`, or loose (neither). v37 (D-380): `runs`, the middle runs
@@ -814,7 +789,7 @@ class Stripboard(_Model):
 
 
 class Circuit(_Model):
-    schema_: Literal[45] = Field(alias="schema")
+    schema_: Literal[46] = Field(alias="schema")
     id: str = Field(pattern=ID_PATTERN)
     name: str
     description: str = ""
@@ -833,7 +808,6 @@ class Circuit(_Model):
     notes: list[Note] = Field(default_factory=list)  # general notes (v30)
     net_notes: dict[str, NoteText] = Field(default_factory=dict)  # by net name (v30)
     dismissed: list[Dismissal] = Field(default_factory=list)  # problems dismissed (D-176)
-    enclosure: Enclosure | None = None  # the box it's built in (v23, D-204)
     stripboard: Stripboard | None = None  # the board laid out in the Board view (v35, D-368)
 
     @model_validator(mode="after")

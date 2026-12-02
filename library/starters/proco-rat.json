@@ -1044,8 +1044,5 @@
     "net:clip": "D1/D2 to ground: hard clipping at about ±0.6 V.",
     "part:C3": "The LM308's compensation cap: sets its bandwidth and slew rate, part of the Rat's sound.",
     "net:tone": "Filter control: a low-pass sweeping from about 475 Hz to 32 kHz."
-  },
-  "enclosure": {
-    "size": "125B"
   }
 }

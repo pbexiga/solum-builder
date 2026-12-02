@@ -9,12 +9,12 @@ NAMES = ["circuit.json", "parts-list.pdf", "parts-list.csv", "schematic.pdf", "s
 
 def test_open_items_come_first_then_each_file() -> None:
     c = CircuitBuilder("Fuzz & co").build()
-    ready = [ReadyRow("warning", "C2 <close> to its rating"), ReadyRow("info", "No enclosure")]
+    ready = [ReadyRow("warning", "C2 <close> to its rating"), ReadyRow("info", "No amp output")]
     text = index_page(c, NAMES, ready, dismissed=2)
     assert "<h1>Fuzz &amp; co</h1>" in text and "Build package · v1.0" in text
     assert text.index("Ready to build") < text.index("In this package")
     assert "<strong>Warning</strong>: C2 &lt;close&gt; to its rating" in text
-    assert "<strong>Note</strong>: No enclosure" in text and "2 dismissed" in text
+    assert "<strong>Note</strong>: No amp output" in text and "2 dismissed" in text
     assert '<a href="netlists/">netlists/</a>' in text and '<a href="circuit.json">' in text
     assert "bias-sheet.pdf" not in text  # not in the package, so not listed
 

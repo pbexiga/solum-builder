@@ -1406,8 +1406,5 @@
     "net:q2c": "Second clipping stage: clips again, harder and squarer.",
     "net:tw": "Tone stack output: a mid scoop near 1 kHz with the Tone knob centred.",
     "part:C10": "Miller cap: rolls off the highs above about 1.2 kHz before the clipping stages."
-  },
-  "enclosure": {
-    "size": "125B"
   }
 }

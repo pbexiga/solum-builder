@@ -36,4 +36,3 @@ build:
     - "Every capacitor's type from the parts list: film for the 100n, 2n2 and 6n8 (\"Film capacitor, 7.2 x 2.5mm\"), C100 electrolytic; the ceramics drawn C0G (see substitutions)."
     - "C100's rating isn't given: 16 V, the app's advice on a 9 V pedal."
     - "Pots as the parts list: three B100K."
-    - "Enclosure 125B, the document's drill template."

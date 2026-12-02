@@ -36,8 +36,8 @@ export const NEAR_DB = 6;
  * @typedef {{ref: string, name: string, at: "block" | "arrow" | "end", index: number, rotation: number}} PotChip a
  *   knob on the chain (D-122): on block `index`, on the arrow after row `index` (-1: the guitar), or at the end
  * @typedef {{rows: Row[], summary: string, note: string | null, picks: Record<string, number>, tone: number,
- *   settled: boolean | null, pots: PotChip[], arrows?: Array<Record<string, number> | null>}} Stages one tone's
- *   measures; `settled` false: still drifting; null: not checked; `arrows`: each arrow's loss in dB by tone (D-123)
+ *   settled: boolean | null, settle_limit?: number, pots: PotChip[], arrows?: Array<Record<string, number> | null>}} Stages one tone's
+ *   measures; `settled` false: still drifting at `settle_limit` seconds (the longest wait searched); null: not checked; `arrows`: each arrow's loss in dB by tone (D-123)
  * @typedef {{amplitude: number, rows: Array<{net: string, peak: number, predicted: number}>}} LevelPoint one
  *   input level's peaks, from `POST /api/stages/level`
  * @typedef {"ok" | "near" | "over" | "held" | "clip" | "off"} Tone how a cell is coloured
@@ -645,10 +645,21 @@ export function worstTone(byTone) {
   return best;
 }
 
+/** The longer settling wait a person may ask for, for the session (D-122): `LONG_SETTLE_S` on the server. */
+export const LONG_SETTLE_S = 10;
+
+/** Whether the pane offers "Wait up to 10 s": the runs didn't resolve, at a shorter limit. @param {Stages} data */
+export function canWaitLonger(data) {
+  return data.settled === false && (data.settle_limit ?? 0) < LONG_SETTLE_S;
+}
+
 /** A line saying the numbers may be off, or nothing when the runs settled (D-122). @param {Stages} data */
 export function settledText(data) {
   if (data.settled === false) {
-    return "Still settling after 0.4 s: a cap or a bias here is still moving, so these numbers are a little off.";
+    const limit = `${data.settle_limit ?? 2} s`;
+    return canWaitLonger(data)
+      ? `Didn't resolve in ${limit}: a cap or a bias here is still moving, so Bias & headroom isn't accurate.`
+      : `Didn't resolve in ${limit} either: a circuit this slow is more likely oscillating or creeping (a bias that keeps drifting) than settling, so Bias & headroom isn't accurate.`;
   }
   if (data.settled === null) {
     return "Not checked for settling: the circuit runs an oscillator of its own (a charge pump), too slow to check.";

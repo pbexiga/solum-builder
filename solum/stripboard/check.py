@@ -44,6 +44,7 @@ from solum.stripboard.footprints import (
 from solum.stripboard.offboard import (
     POWER,
     SLEEVE,
+    TUBE_PIN_WORDS,
     OffItem,
     default_spots,
     lug_nets,
@@ -71,7 +72,7 @@ class Checked:
 
 def end_words(end: str) -> str:
     """An off-board lug in words: "the input", "the input jack's sleeve", "ground", "the V-
-    supply", "VR1 lug 1"."""
+    supply", "VR1 lug 1", "V1A plate"."""
     named = {"IN.out": "the input", "OUT.in": "the output", GROUND: "ground",
              f"IN.{SLEEVE}": "the input jack's sleeve",
              f"OUT.{SLEEVE}": "the output jack's sleeve"}  # fmt: skip
@@ -80,6 +81,8 @@ def end_words(end: str) -> str:
     ref, dot, pin = end.partition(".")
     if not dot:
         return f"the {end} supply"
+    if pin in TUBE_PIN_WORDS:
+        return f"{ref} {TUBE_PIN_WORDS[pin]}"  # "V1A plate"
     return f"{ref} lug {pin}" if pin.isdigit() else f"{ref} {pin}"
 
 

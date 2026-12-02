@@ -46,7 +46,13 @@ from solum.stripboard.footprints import (
     one_board_part,
     triangle_legs,
 )
-from solum.stripboard.offboard import default_spots, lug_nets, off_board_items, switch_drawing
+from solum.stripboard.offboard import (
+    default_spots,
+    lug_nets,
+    off_board_items,
+    socket_drawing,
+    switch_drawing,
+)
 from solum.stripboard.start import start_for_me
 from solum.stripboard.wiring import WiringError, pad_cost, wire_for_me
 from solum.yamlio import load_yaml
@@ -253,6 +259,33 @@ def test_a_dual_pot_is_one_off_board_part_with_its_gangs_lugs() -> None:
     assert [lug.end for lug in items["VR1"].lugs] == [
         "VR1A.1", "VR1A.2", "VR1A.3", "VR1B.1", "VR1B.2", "VR1B.3"]  # fmt: skip
     assert [lug.label for lug in items["VR1"].lugs][:2] == ["A1", "A2"]
+
+
+def test_a_tube_is_its_socket_with_nine_lugs_by_pin_number() -> None:
+    """V5, D-430: the tube's three units are one off-board part, its socket, each lug
+    labelled with its pin number (unit A on 6-8, the heater on 4, 5 and 9)."""
+    stage = load_circuit(REPO / "tests/fixtures/circuits/tube-stage.json")
+    board, _ = board_parts(stage, MODELS, TABLE)
+    items = {i.ref: i for i in off_board_items(stage, connect(stage), board, MODELS)}
+    socket = items["V1"]
+    assert (socket.kind, socket.shape, socket.value) == ("tube", "socket", "12AX7")
+    assert [(lug.label, lug.end) for lug in socket.lugs] == [
+        ("1", "V1B.P"), ("2", "V1B.G"), ("3", "V1B.K"), ("4", "V1C.F1"), ("5", "V1C.F2"),
+        ("6", "V1A.P"), ("7", "V1A.G"), ("8", "V1A.K"), ("9", "V1C.CT"),
+    ]  # fmt: skip
+    assert len(set(socket.places)) == 9
+
+
+def test_a_sockets_pins_go_clockwise_from_the_gap_at_the_top() -> None:
+    """Seen from the wiring side: pin 1 just right of the gap, 5 at the bottom, 9 just
+    left of the gap; on the half-hole grid, inside the drawing, none closer than 1.5."""
+    (side, _), places = socket_drawing(9)
+    centre = (side - 1) / 2
+    assert places[0][0] > centre and places[0][1] < centre  # top right
+    assert places[4][1] == max(y for _, y in places)  # bottom
+    assert places[8][0] < centre and places[8][1] < centre  # top left
+    assert all(0 < c < side - 1 and c * 2 == round(c * 2) for p in places for c in p)
+    assert min(math.dist(a, b) for i, a in enumerate(places) for b in places[i + 1 :]) >= 1.5
 
 
 def test_a_footswitch_is_drawn_as_a_square_of_lugs_and_a_toggle_as_a_slim_one() -> None:

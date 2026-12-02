@@ -95,10 +95,12 @@ def _hole_key(hole: Hole) -> tuple[int, int]:
 
 def lug_text(end: str, items: list[OffItem]) -> str:
     """An off-board lug as the package names it: its part as the parts list does, then the
-    lug as drawn, a jack's spelt out ("VR1 (Gain) lug 2", "IN (Input) tip"); else
-    `end_words`."""
+    lug as drawn, a jack's spelt out ("VR1 (Gain) lug 2", "IN (Input) tip"), a tube's
+    socket pin with what it is ("V1 socket pin 6 (V1A plate)"); else `end_words`."""
     for item in items:
         for lug in item.lugs:
+            if lug.end == end and lug.words:
+                return f"{item.name} socket pin {lug.label} ({lug.words})"
             if lug.end == end:
                 label = JACK_LUGS.get(lug.label, lug.label) if item.kind == "jack" else lug.label
                 return f"{item.name} {'lug ' if label[:1].isdigit() else ''}{label}"

@@ -363,7 +363,8 @@ export function boardCanvas(svg, app) {
    * An off-board part: its body with its name, its lugs labelled. A row of lugs hangs
    * below a box named inside; a switch is drawn as the real one from behind (D-384): a
    * footswitch's rounded square, a toggle's slim box, a rotary's disc, the lugs inside,
-   * the name above and each lug's label beside it.
+   * the name above and each lug's label beside it; a tube's socket a disc too, from the
+   * wiring side, its pins numbered clockwise from the gap at the top (D-430).
    * @param {OffItem} item @param {Hole} at @param {Element} parent @param {boolean} values @param {string} [cls]
    * @param {string} [mark] why it's off the board when that's the builder's choice (D-385)
    * @param {Element} [names] where a name drawn above the body goes (a layer over the wires,
@@ -372,7 +373,7 @@ export function boardCanvas(svg, app) {
   function drawItem(item, at, parent, values, cls = "off-item", mark = "", names) {
     const { body, lugs, wall } = itemShape(item, at);
     const g = el("g", { class: `${cls} off-${item.kind} off-shape-${item.shape}`, "data-item": item.ref, "data-refs": itemRefs(item).join(" ") }, parent);
-    if (item.shape === "rotary") el("circle", { cx: body.x + body.w / 2, cy: body.y + body.h / 2, r: body.w / 2, class: "off-body" }, g);
+    if (item.shape === "rotary" || item.shape === "socket") el("circle", { cx: body.x + body.w / 2, cy: body.y + body.h / 2, r: body.w / 2, class: "off-body" }, g);
     else el("rect", { x: body.x, y: body.y, width: body.w, height: body.h, rx: item.shape === "stomp" ? STEP * 0.8 : 2, class: "off-body" }, g);
     const value = values && item.value ? item.value : "";
     const name = item.kind === "power" ? item.name : item.ref;
@@ -391,7 +392,9 @@ export function boardCanvas(svg, app) {
       el("circle", { cx: lug.x, cy: lug.y, r: STEP * 0.32, class: "lug-ring" }, l);
       const label = wall ? { x: lug.x, y: lug.y - STEP * 0.45, "text-anchor": "middle" } : { x: lug.x + STEP * 0.42, y: lug.y - STEP * 0.3, "text-anchor": "start" };
       el("text", { ...label, class: "lug-label" }, l).textContent = lug.label;
-      el("title", {}, l).textContent = `${item.ref} ${lug.label}: drag to a hole or another lug to wire it`;
+      const words = item.lugs.find((x) => x.end === lug.end)?.words;
+      const named = words ? `${item.ref} pin ${lug.label} (${words})` : `${item.ref} ${lug.label}`;
+      el("title", {}, l).textContent = `${named}: drag to a hole or another lug to wire it`;
     }
   }
 

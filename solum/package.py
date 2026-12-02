@@ -52,7 +52,7 @@ CONTENTS = (
         "The stripboard layout, checked: the cuts, links and numbered off-board "
         "wires, then both sides at real size.",
     ),
-    ("wiring.pdf", "Generic wiring: the footswitch, the jacks, the DC jack."),
+    ("wiring.pdf", "Wiring: the footswitch, the jacks, the DC jack, a tube's socket."),
     ("netlists/", "ngspice netlists (DC, frequency response, waveform) and every model's card."),
 )
 
@@ -82,7 +82,7 @@ def package_files(
     files.append(("notes.pdf", pdf(notes_page(circuit), web_dir)))
     if board_page is not None:
         files.append(("stripboard.pdf", pdf(board_page, web_dir)))
-    files.append(("wiring.pdf", pdf(wiring_page(circuit, wiring_dir), web_dir)))
+    files.append(("wiring.pdf", pdf(wiring_page(circuit, wiring_dir, models), web_dir)))
     files += [OutFile(f"netlists/{f.name}", f.text) for f in simulated.netlists]
     return files
 

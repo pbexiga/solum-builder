@@ -330,7 +330,7 @@ export class Schematic {
       const anchor = p.rot ? "middle" : String(at[2]);
       el("text", { x: p.pos[0] + dx, y: p.pos[1] + dy, "text-anchor": anchor, class: "pin-number" }, text).textContent = number;
     }
-    if (p.draw?.unused) g.classList.add("unused"); // a chip's spare half: not simulated
+    if (p.draw?.unused) g.classList.add("unused"); // a chip's spare half, a tube's spare triode: not simulated
   }
 
   /** Re-draw one switch at a new position (knob change). @param {string} ref @param {number} position */

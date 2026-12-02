@@ -75,6 +75,16 @@ axial:
         2.16-2.71 mm across (the largest taken; highered.mheducation.com 1N34A.pdf); its
         spans as DO-15's, the same length
 
+  inductor:  # every inductor, whatever its value: the one size for now (D-437)
+    - length: 7.11
+      diameter: 2.79
+      flat: 4
+      stand: 1
+      source: >
+        Bourns 78F102J-RC, 1 mH axial (DigiKey 78F102J-RC-ND: 0.110" dia x 0.280" L),
+        the Archibald's L1 (madbean's board lays it flat). Flat over 4 holes, the least
+        that hold the body with the leads bent at its ends; standing, half the diameter and
+        1 mm of lead (D-411)
   electrolytic:  # axial (a capacitor's `axial`, D-411), by value at 25 V, the first whose `max_value` holds it
     - max_value: 47µ
       length: 10
@@ -157,6 +167,29 @@ radial:
       pitch: 5.0
       holes: [2, 3]
       source: *nrws
+  bipolar:  # bipolar electrolytic, by value at 25 V; under the column's smallest (33µ) its case (D-435)
+    - max_value: 33µ
+      diameter: 8
+      pitch: 3.5
+      holes: [1, 2, 3]
+      source: &ues >
+        Nichicon UES (bi-polarized, for audio), CAT.8100N: dimension table, 25 V column, and
+        lead spacing by case diameter (nichicon.co.jp/english/series_items/catalog_pdf/e-ues.pdf)
+    - max_value: 100µ
+      diameter: 10
+      pitch: 5.0
+      holes: [2, 3]
+      source: *ues
+    - max_value: 330µ
+      diameter: 12.5
+      pitch: 5.0
+      holes: [2, 3]
+      source: *ues
+    - max_value: 1m
+      diameter: 16
+      pitch: 7.5
+      holes: [3, 4]
+      source: *ues
   film:  # box film, by value at 63 V
     - max_value: 150n
       length: 7.2
@@ -257,6 +290,14 @@ inline:
       KiCad TO-92_Inline_Wide (legs 2.54 mm apart, body outline), after NXP SOT54
       (sot054_po.pdf); the narrow 1.27 mm legs are bent out to the board's 2.54 mm, as on
       stripboard. TO-92 mini takes the same: its body is smaller
+  - package: TO-220
+    length: 10.2
+    width: 4.5
+    holes: [1, 2]
+    source: >
+      ST LM317 data sheet DS0433 Rev 22, Table 7 (TO-220 single gauge): E 10.00-10.40 mm
+      wide, A 4.40-4.60 mm thick, legs e 2.40-2.70 mm apart (2.54 mm, the board's pitch);
+      standing upright, its tab (the output on an LM317) at the back (D-436)
   - package: TO-18
     diameter: 4.8
     holes: [1, 2]

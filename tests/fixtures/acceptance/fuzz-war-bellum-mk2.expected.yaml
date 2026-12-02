@@ -1,0 +1,39 @@
+# Expected values for library/starters/fuzz-war-bellum-mk2.json (D-019, D-214, D-432).
+# Refs follow PedalPCB's schematic; its pots FUZZ, TONE and VOLUME are VR1, VR2 and VR3
+# (signal order), FUZZ labelled Sustain as the document's controls list and drill template
+# name it. PedalPCB's power refs (D100, C100) are kept.
+circuit: fuzz-war-bellum-mk2
+source:
+  title: PedalPCB, "Bellum MKII Fuzz" build document (revised 4/7/21), its schematic (page 4) and parts list (pages 2-3), based on the Death By Audio Fuzz War as made today
+  url: https://docs.pedalpcb.com/project/BellumMKII-PedalPCB.pdf
+  snapshot: http://web.archive.org/web/20251115074520/https://docs.pedalpcb.com/project/BellumMKII-PedalPCB.pdf
+  read: 2026-12-02
+  licence: >-
+    © 2020 PedalPCB.com. Drawn from the schematic in our own drawing, credited; nothing of
+    the document is quoted beyond its part values and control names.
+substitutions:
+  - >-
+    The 470p (C2, C5) and 680p (C11) caps, "Ceramic capacitor" in the parts list, are drawn
+    C0G: the app's advice for a small cap in the signal path, and how such values are sold.
+  - FUZZ (VR1) is labelled Sustain, the name the document's controls list and drill template give the knob.
+  - The supply is an ideal 9 V into D100, as the other starters'; without the LED and its R100 (the footswitch's).
+
+# PedalPCB's document gives no voltages, gains or frequencies, and no other source found gives
+# figures for these values (D-214): the starter ships with no checks (the user agreed,
+# 2026-12-02).
+checks: []
+
+omitted:
+  - what: Bias voltages, gain, frequency response
+    why: >-
+      None published: PedalPCB's document has values only. At 9 V the simulation reads VCC
+      8.83 V after D100; Q1 and Q3 collectors 4.33 V, Q2's 3.91 V, Q4's 4.35 V (emitter
+      0.99 V); every knob at noon, +35.7 dB at 1 kHz from the guitar input to the output
+      (+35.5 dB at 100 Hz, +29.5 dB at 10 kHz).
+
+build:
+  parts:
+    - "Every capacitor's type from the parts list: film for the 100n, 2n2 and 6n8 (\"Film capacitor, 7.2 x 2.5mm\"), C100 electrolytic; the ceramics drawn C0G (see substitutions)."
+    - "C100's rating isn't given: 16 V, the app's advice on a 9 V pedal."
+    - "Pots as the parts list: three B100K."
+    - "Enclosure 125B, the document's drill template."

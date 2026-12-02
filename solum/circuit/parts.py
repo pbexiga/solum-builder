@@ -68,6 +68,11 @@ PIN_OFFSETS: dict[str, dict[str, Point]] = {
     },
     # a chip's power unit (D-179): V+ above, V- below, as the op-amp's were
     "powerunit": {"V+": (0, -40), "V-": (0, 40)},
+    # a tube's triode and its heater as KiCad draws an ECC83's units (D-427): plate on top,
+    # grid on the left, cathode under the left of the envelope; the heater's three pins
+    # out of the bottom, F1 (pin 4), CT (pin 9), F2 (pin 5)
+    "triode": {"P": (0, -40), "G": (-30, 0), "K": (-10, 40)},
+    "heater": {"F1": (-10, 50), "CT": (0, 50), "F2": (10, 50)},
     "vsource": {"+": (0, -20), "-": (0, 20)},
     # the 8-pin box as the datasheets draw it (D-226): 1-4 down the left, 8-5 up the right;
     # pins 1, 6 and 7 (boost or FB, LV or VREF, OSC) may be wired or left open: pin 1 on

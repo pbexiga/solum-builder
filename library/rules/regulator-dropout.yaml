@@ -3,7 +3,7 @@ layer: operating_point
 severity: warning
 check: regulator_dropout
 title: Regulator input too low to regulate
-message: "{ref} gets {volts} on its input; the {model} needs about {needs} to hold {vout}."
+message: "{ref} has {volts} {where}; the {model} needs about {needs} to hold {vout}."
 why: >
   A linear regulator needs its input a little above its output (its dropout voltage: 1.7 V
   for a 78L12) to hold the output steady. Below that its output follows the input down,
@@ -16,9 +16,24 @@ fixtures:
         - {ref: U1, type: regulator, nets: [V+, V12, GND], model: 78L12}
         - {ref: R1, type: resistor, nets: [V12, GND], value: 10k}
       expect: [U1]
+    # an LM317 set for 12.8 V from 13 V: under its 1.65 V dropout (D-436)
+    - rails: {V+: 9}
+      parts:
+        - {ref: V1, type: vsource, nets: [VIN, GND], value: 13}
+        - {ref: U1, type: regulator, nets: [VIN, VOUT, ADJ], model: LM317}
+        - {ref: R1, type: resistor, nets: [VOUT, ADJ], value: 240}
+        - {ref: R2, type: resistor, nets: [ADJ, GND], value: 2k2}
+      expect: [U1]
   good:
     - rails: {V+: 9}
       parts:
         - {ref: V1, type: vsource, nets: [VIN, GND], value: 18}
         - {ref: U1, type: regulator, nets: [VIN, V12, GND], model: 78L12}
         - {ref: R1, type: resistor, nets: [V12, GND], value: 10k}
+    # the same from 15 V: 2.2 V across, enough
+    - rails: {V+: 9}
+      parts:
+        - {ref: V1, type: vsource, nets: [VIN, GND], value: 15}
+        - {ref: U1, type: regulator, nets: [VIN, VOUT, ADJ], model: LM317}
+        - {ref: R1, type: resistor, nets: [VOUT, ADJ], value: 240}
+        - {ref: R2, type: resistor, nets: [ADJ, GND], value: 2k2}

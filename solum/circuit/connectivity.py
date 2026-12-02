@@ -21,6 +21,7 @@ from solum.circuit.schema import (
     Circuit,
     Diode,
     Guitar,
+    Heater,
     Inductor,
     Inverter,
     Jack,
@@ -290,7 +291,7 @@ def _nets(
 
 
 # Parts that pass current only between their own pins: with one pin joined, none flows
-PASSIVE_PARTS = (Resistor, Capacitor, Inductor, Pot, Trimmer, Diode, Led, Switch)
+PASSIVE_PARTS = (Resistor, Capacitor, Inductor, Pot, Trimmer, Diode, Led, Switch, Heater)
 GROUNDED_PARTS = (Guitar, AmpInput)  # tied to ground inside, whatever their pins touch
 # drawn for the build, absent from the simulation: a jack (D-174), a chip's power unit (its
 # chip's op-amps take their supply from its nets, D-179)

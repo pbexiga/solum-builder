@@ -8,7 +8,7 @@ ohmic region is Vds = Vgs - Vto = 0.37 V.
 from collections.abc import Callable
 from pathlib import Path
 
-from solum.analysis.dc import Saturation, saturation
+from solum.analysis.dc import Saturation, bjt_bottomed, bjt_reversed, saturation
 from solum.circuit.build import CircuitBuilder
 from solum.circuit.connectivity import connect
 from solum.models import load_models
@@ -47,6 +47,25 @@ def test_bjt_with_no_collector_current_is_cut_off(circuit: Callable[..., Circuit
     assert states(bjt(circuit), {**v, "c": 4.5, "b": 0.6}, {"Q1.ic": 1e-3}) == []
 
 
+def test_bjt_regions_by_hand() -> None:
+    assert bjt_bottomed(0.05, 0.6)  # under the 0.1 V floor whatever the base
+    assert bjt_bottomed(0.25, 0.6)  # under 0.3 V with the collector past the base
+    assert not bjt_bottomed(0.25, 0.2)  # germanium at low current still amplifies (D-133)
+    assert not bjt_bottomed(4.5, 0.6)
+    # backwards (D-432): the emitter 4.57 V over the collector, the base 0.55 V over it
+    assert bjt_reversed(-4.57, 0.55)
+    assert not bjt_reversed(-0.05, 0.55)  # bottomed out backwards: saturated
+    assert not bjt_reversed(4.5, -4.0)  # the right way round
+
+
+def test_a_bjt_working_backwards_is_not_saturated(circuit: Callable[..., CircuitBuilder]) -> None:
+    """The Fuzz War MKI's stage (D-432): emitter on the load at 6.15 V, collector 1.58 V."""
+    c = circuit("rev").rail("V+", 9.0).part("Q1", "bjt", "c", "b", "e", model="2N5088")
+    v = {"c": 1.58, "b": 2.11, "e": 6.15, "V+": 9.0}
+    assert states(c, v, {"Q1.ic": -2.4e-5}) == []
+    assert states(c, {**v, "e": 1.6}, {"Q1.ic": -2.4e-5})[0].state == "saturated"
+
+
 def test_jfet_pinched_off_and_ohmic(circuit: Callable[..., CircuitBuilder]) -> None:
     v = {"g": 0.0, "s": 0.3, "V+": 9.0}  # Vgs = -0.3 V
     assert states(jfet(circuit), {**v, "d": 4.5}, {"Q1.id": 1e-3}) == []  # Vds 4.2 V: fine
@@ -60,7 +79,7 @@ def test_jfet_pinched_off_and_ohmic(circuit: Callable[..., CircuitBuilder]) -> N
     assert states(jfet(circuit), {**v, "d": 0.5}, {"Q1.id": 1e-3}) == [  # Vds 0.2 < 0.37
         Saturation(
             "Q1",
-            "triode",
+            "ohmic",
             "Q1 is in its ohmic region (Vds = 0.20 V): it acts as a resistor, not an amplifier.",
         )
     ]
@@ -74,7 +93,7 @@ def test_jfet_measured_pinch_off_replaces_the_models(
     v = {"g": 0.0, "s": 0.3, "d": 1.3, "V+": 9.0}
     assert states(jfet(circuit), v, {"Q1.id": 1e-3}) == []
     measured = jfet(circuit, measured={"idss": 5e-3, "vp": -2.0})
-    assert [s.state for s in states(measured, v, {"Q1.id": 1e-3})] == ["triode"]
+    assert [s.state for s in states(measured, v, {"Q1.id": 1e-3})] == ["ohmic"]
 
 
 def test_mosfet_off_ohmic_and_amplifying(circuit: Callable[..., CircuitBuilder]) -> None:
@@ -86,12 +105,12 @@ def test_mosfet_off_ohmic_and_amplifying(circuit: Callable[..., CircuitBuilder])
     assert states(c, {"g": 4.0, "d": 1.5, "V+": 9.0}, {"Q1.id": 0.1}) == [
         Saturation(
             "Q1",
-            "triode",
+            "ohmic",
             "Q1 is fully on (ohmic, Vds = 1.50 V): it acts as a resistor, not an amplifier.",
         )
     ]
     near = {"g": 2.42, "V+": 9.0}  # the parity stage's first try: 3.9 mA, the drain at 48 mV
-    assert [s.state for s in states(c, {**near, "d": 0.048}, {"Q1.id": 3.9e-3})] == ["triode"]
+    assert [s.state for s in states(c, {**near, "d": 0.048}, {"Q1.id": 3.9e-3})] == ["ohmic"]
     assert states(c, {**near, "d": 0.25}, {"Q1.id": 3.9e-3}) == []
     assert states(c, {"g": 0.0, "d": 9.0, "V+": 9.0}, {"Q1.id": 1e-12}) == [
         Saturation(
@@ -139,3 +158,62 @@ def test_a_part_off_by_design_isnt_cut_off(circuit: Callable[..., CircuitBuilder
     m = circuit("mosfet").rail("V+", 9.0)
     m.part("Q1", "mosfet", pins={"D": "d", "G": "g", "S": "0"}, model="2N7000", off_by_design=True)
     assert states(m, {"g": 0.0, "d": 9.0, "V+": 9.0}, {"Q1.id": 1e-12}) == []
+
+
+def triode(circuit: Callable[..., CircuitBuilder]) -> CircuitBuilder:
+    """V1A on p, g, k (100k plate load, 1M grid leak, 1k5 cathode resistor); V1B's plate
+    on V+ and its grid and cathode grounded (working, if wastefully)."""
+    return (
+        circuit("triode")
+        .rail("V+", 12.0)
+        .part("R1", "resistor", "V+", "p", value="100k")
+        .part("R2", "resistor", "g", "0", value="1M")
+        .part("R3", "resistor", "k", "0", value="1k5")
+        .part("V1A", "triode", "p", "g", "k", model="12AX7", half="a")
+        .part("V1B", "triode", "V+", "0", "0", model="12AX7", half="b")
+        .part("V1C", "heater", pins={"F1": "V+", "F2": "0"}, model="12AX7")
+    )
+
+
+def test_a_triode_cut_off_or_with_its_grid_above_its_cathode(
+    circuit: Callable[..., CircuitBuilder],
+) -> None:
+    """D-428: cut off under 100 nA of plate current; grid current when the grid is above
+    its cathode at rest. A starved stage's grid 0.5 V below its cathode, 27 µA: fine."""
+    v = {"p": 9.3, "g": 0.0, "k": 0.5, "V+": 12.0}
+    ok = {"V1A.ia": 27e-6, "V1B.ia": 50e-6}
+    assert states(triode(circuit), v, ok) == []
+    assert states(triode(circuit), {**v, "g": -9.0}, {**ok, "V1A.ia": 1e-9}) == [
+        Saturation(
+            "V1A",
+            "cut off",
+            "V1A is cut off: its grid is too far below its cathode (Vgk = -9.50 V), so no plate "
+            "current flows and it doesn't amplify.",
+        )
+    ]
+    assert states(triode(circuit), {**v, "g": 0.7}, ok) == [
+        Saturation(
+            "V1A",
+            "grid current",
+            "V1A's grid sits above its cathode at rest (Vgk = +0.20 V): grid current flows, so "
+            "it clips the signal at once.",
+        )
+    ]
+    assert states(triode(circuit), v, {}) == []  # no currents read: nothing to judge by
+
+
+def test_a_parked_triode_isnt_called_cut_off(circuit: Callable[..., CircuitBuilder]) -> None:
+    """D-429: a spare triode parked (grid and cathode grounded, plate open) draws nothing
+    on purpose."""
+    c = (
+        circuit("parked")
+        .rail("V+", 12.0)
+        .part("R1", "resistor", "V+", "p", value="100k")
+        .part("R2", "resistor", "g", "0", value="1M")
+        .part("R3", "resistor", "k", "0", value="1k5")
+        .part("V1A", "triode", "p", "g", "k", model="12AX7", half="a")
+        .part("V1B", "triode", pins={"G": "0", "K": "0"}, model="12AX7", half="b")
+        .part("V1C", "heater", pins={"F1": "V+", "F2": "0"}, model="12AX7")
+    )
+    v = {"p": 9.3, "g": 0.0, "k": 0.5, "V+": 12.0}
+    assert states(c, v, {"V1A.ia": 27e-6, "V1B.ia": 0.0}) == []

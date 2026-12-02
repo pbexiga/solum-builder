@@ -32,6 +32,14 @@ kinds:
     values: 1 µF and up
     use: Power filtering, bulk and reservoir caps, big coupling caps, emitter/source bypass caps.
     watch: Polarised, wide tolerance (±20 %), leaks a little, ages.
+  - kind: bipolar
+    name: Bipolar electrolytic (NP)
+    hint: big values where the DC across swings both ways
+    values: 1 µF to hundreds of µF
+    use: >
+      A big coupling cap whose DC turns round: one side sits below the other once warm but
+      above it at switch-on (a starved tube's grid), or a crossover. Fitted either way round.
+    watch: Larger than a polarised electrolytic of the same value; wide tolerance (±20 %).
   - kind: tantalum
     name: Tantalum
     hint: compact but polarised; fails short

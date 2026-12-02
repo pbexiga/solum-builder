@@ -1,0 +1,48 @@
+id: triode-grid-unbiased
+layer: topology
+severity: warning
+check: triode_grid_unbiased
+title: Grid with no grid leak
+message: "{ref}'s grid ({pin}) has no DC path to a set voltage."
+why: >
+  A triode's grid needs a resistor that holds it at a set voltage: a grid leak, usually
+  to ground. Fed only through a capacitor it floats: the little grid current a tube draws
+  charges the capacitor, the grid drifts negative and the stage chokes or cuts off
+  (blocking). The simulation can't show this, so check it here.
+fix: >
+  Add a grid leak from {ref}'s grid ({pin}) to ground: 1M is usual (470k to 2M2),
+  or to the bias point if the stage has one.
+fixtures:
+  bad:
+    - rails: {V+: 12}
+      parts:
+        - {ref: IN, type: guitar, nets: [in]}
+        - {ref: C1, type: capacitor, nets: [in, g], value: 22n}
+        - {ref: V1A, type: triode, nets: [p, g, k], model: 12AX7, half: a}
+        - {ref: V1B, type: triode, nets: [~, GND, GND], model: 12AX7, half: b}
+        - {ref: V1C, type: heater, nets: [V+, ~, GND], model: 12AX7}
+        - {ref: R1, type: resistor, nets: [V+, p], value: 100k}
+        - {ref: R3, type: resistor, nets: [k, GND], value: 1k5}
+      expect: [V1A]
+  good:
+    - rails: {V+: 12}
+      parts:
+        - {ref: IN, type: guitar, nets: [in]}
+        - {ref: C1, type: capacitor, nets: [in, g], value: 22n}
+        - {ref: R2, type: resistor, nets: [g, GND], value: 1M}
+        - {ref: V1A, type: triode, nets: [p, g, k], model: 12AX7, half: a}
+        - {ref: V1B, type: triode, nets: [~, GND, GND], model: 12AX7, half: b}
+        - {ref: V1C, type: heater, nets: [V+, ~, GND], model: 12AX7}
+        - {ref: R1, type: resistor, nets: [V+, p], value: 100k}
+        - {ref: R3, type: resistor, nets: [k, GND], value: 1k5}
+    - rails: {V+: 12}
+      parts:   # a cathode follower straight off the plate before it: DC-coupled
+        - {ref: IN, type: guitar, nets: [in]}
+        - {ref: C1, type: capacitor, nets: [in, g], value: 22n}
+        - {ref: R2, type: resistor, nets: [g, GND], value: 1M}
+        - {ref: V1A, type: triode, nets: [p, g, k], model: 12AX7, half: a}
+        - {ref: R1, type: resistor, nets: [V+, p], value: 100k}
+        - {ref: R3, type: resistor, nets: [k, GND], value: 1k5}
+        - {ref: V1B, type: triode, nets: [V+, p, k2], model: 12AX7, half: b}
+        - {ref: R4, type: resistor, nets: [k2, GND], value: 47k}
+        - {ref: V1C, type: heater, nets: [V+, ~, GND], model: 12AX7}

@@ -202,3 +202,33 @@ export function deviceCurve(partView) {
     swing: null,
   };
 }
+
+/**
+ * A triode's plate curves (D-428): plate current in mA against plate-to-cathode volts at
+ * each grid voltage, the curve at its own bias, the DC and AC load lines and the bias
+ * point, as tube builders draw them. The current axis stops a little above where the AC
+ * load line meets it (the zero-grid curve rises far past what the stage can use).
+ * @param {any} partView /api/part for a triode
+ * @returns {{top: number, yMax: number, va: number[], curves: Array<{grid: number, ia: number[]}>,
+ *   bias: {grid: number, va: number[], ia: number[]}, dcLine: {va: number[], ia: number[], ohms: number},
+ *   acLine: {va: number[], ia: number[], ohms: number}, point: number[]} | null}
+ */
+export function plateCurves(partView) {
+  const p = partView?.type === "triode" ? partView.detail?.plate : null;
+  if (!p) return null;
+  const mA = (/** @type {number[]} */ a) => a.map((i) => i * 1e3);
+  const line = (/** @type {any} */ l) => ({ va: l.va, ia: mA(l.ia), ohms: l.ohms });
+  const dcLine = line(p.dc_line);
+  const acLine = line(p.ac_line);
+  const reach = Math.max(...dcLine.ia, ...acLine.ia, 2 * p.point[1] * 1e3);
+  return {
+    top: p.top,
+    yMax: reach > 0 ? 1.15 * reach : 1,
+    va: p.va,
+    curves: p.grids.map((/** @type {number} */ grid, /** @type {number} */ i) => ({ grid, ia: mA(p.curves[i]) })),
+    bias: { grid: p.bias.vgk, va: p.bias.va, ia: mA(p.bias.ia) },
+    dcLine,
+    acLine,
+    point: [p.point[0], p.point[1] * 1e3],
+  };
+}

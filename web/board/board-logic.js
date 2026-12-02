@@ -274,10 +274,12 @@ export function boardRefOf(footprints, ref) {
  * @typedef {{net: string, state: "done" | "pieces" | "shorted", placed: number, total: number,
  *   pieces: number, shorts: Array<{other: string, words: string}>, wires?: string[]}} NetProgress
  * @typedef {{leg: string, hole: string | null, net: string | null, reach: Array<{to: string, joined: boolean}>}} LegProgress
- * @typedef {{end: string, label: string, net: string}} Lug an off-board part's lug: `end` as wires name it
+ * @typedef {{end: string, label: string, net: string, words: string}} Lug an off-board part's lug: `end` as wires name it,
+ *   `words` what it is when its label doesn't say (a tube's pin: "V1A plate", D-430)
  * @typedef {{ref: string, name: string, kind: string, value: string, details: string, lugs: Lug[],
  *   shape: string, size: [number, number], places: Array<[number, number]>}} OffItem an off-board
- *   part beside the board (D-375): drawn as `shape` (row, stomp, toggle, rotary, D-384), its
+ *   part beside the board (D-375): drawn as `shape` (row, stomp, toggle, rotary, D-384; a
+ *   tube's socket, D-430), its
  *   drawing `size` in holes, each lug's place in it in holes from its top-left hole (offboard.py)
  * @typedef {{parts: [string, string], text: string, reason: string}} Overlap two bodies
  *   touching, or one past the board's edge (`parts[1]` "edge"), D-394; `reason` the

@@ -1,0 +1,263 @@
+{
+  "id": "12AT7",
+  "type": "triode",
+  "description": "12AT7 (ECC81, 6201) high-mu dual triode (our model from JJ's sheet and Blencowe's low-voltage curves)",
+  "spice_name": "12AT7",
+  "kind": "subckt",
+  "pins": [
+    "P",
+    "G",
+    "K"
+  ],
+  "card": "12AT7.lib",
+  "manufacturer": "JJ Electronic",
+  "source": {
+    "url": "https://effectrode.com/wp-content/uploads/2018/08/ECC81-Data-Sheet.pdf",
+    "retrieved": "2026-12-01",
+    "licence": "Our own model built from the maker's data sheet (D-162): the values are Solum Builder's",
+    "original": "Solum Builder fit"
+  },
+  "datasheet": "https://effectrode.com/wp-content/uploads/2018/08/ECC81-Data-Sheet.pdf",
+  "fixes": [],
+  "ratings": {
+    "va_max": 300.0,
+    "pa_max": 2.5,
+    "vhk_max": 90.0,
+    "heater_v": 6.3,
+    "heater_i": 0.3,
+    "ik_max": 0.015,
+    "rg_max": 1000000.0
+  },
+  "rating_sources": {
+    "va_max": "JJ Electronic ECC81 data sheet (2 pages, current production): Limiting Values, Ua 300 V",
+    "pa_max": "JJ Electronic ECC81 data sheet (2 pages, current production): Limiting Values, Wa 2.5 W",
+    "vhk_max": "JJ Electronic ECC81 data sheet (2 pages, current production): Limiting Values, Uk/f 90 V",
+    "heater_v": "JJ Electronic ECC81 data sheet (2 pages, current production): Uf 6.3 / 12.6 V (pins 4 and 5 joined against 9, or 4 to 5)",
+    "heater_i": "JJ Electronic ECC81 data sheet (2 pages, current production): If 300 / 150 mA",
+    "ik_max": "JJ Electronic ECC81 data sheet (2 pages, current production): Limiting Values, Ik 15 mA",
+    "rg_max": "JJ Electronic ECC81 data sheet (2 pages, current production): Limiting Values, Rg 1 MΩ (grid circuit resistance, cathode bias)"
+  },
+  "channels": 2,
+  "package": {
+    "name": "9-pin noval",
+    "pins": {
+      "b.P": 1,
+      "b.G": 2,
+      "b.K": 3,
+      "F1": 4,
+      "F2": 5,
+      "a.P": 6,
+      "a.G": 7,
+      "a.K": 8,
+      "CT": 9
+    },
+    "source": "JJ Electronic ECC81 data sheet (2 pages, current production), page 1's base diagram (noval, bottom view): pins 1-3 plate, grid and cathode of the primed system, 4 and 5 heater, 6-8 the unprimed system, 9 heater centre tap; unit A the unprimed on 6-8, as the 12AX7 (D-427)"
+  },
+  "fit": {
+    "sheet": "JJ Electronic ECC81 data sheet (2 pages, current production); Merlin Blencowe, Triodes at Low Voltages (valvewizard.co.uk)",
+    "figure": "JJ ECC81 page 2, plate characteristics (Ug 0 to -6 V, Ua to 400 V) and transfer characteristics (Ua 100-250 V); Blencowe Fig. 2 (anode curves at 0-10 V, ten samples averaged) and Fig. 3 (grid current at Va = 12 V)",
+    "points": [],
+    "method": "Twelve numbers (the high-voltage law G, mu, gamma, C; grid current Gg, xi, Cg, no floor; the low-voltage law G_lo, mu_lo, gamma_lo, C_lo; the hand-over Vx) fitted together by least squares to the curves in .claude/skills/fit-model/worked/triode/data.json, each data set weighted equally, errors relative with a floor of 3 % of the sheet chart's full scale (1 % of Blencowe's, 2 µA for grid current), plate current held rising with plate voltage; the best of 40 starts (fit_triodes.py, D-426). Capacitances: Tube Amp Doctor 12AT7/ECC81 technical data RT002 (Version 1.0, 2011): direct interelectrode capacitances, grid to cathode 2.2 pF, grid to plate 1.5 pF, plate to cathode 0.2 pF (JJ's sheet gives none)",
+    "note": "Error of the fit: low-voltage plate 0-3 V 7.3 % rms; low-voltage plate 3-10 V 4.3 % rms; sheet plate 0-60 V 20.0 % rms; sheet plate 60-150 V 6.0 % rms; sheet plate 150-450 V 8.6 % rms; sheet transfer 60-150 V 9.5 % rms; sheet transfer 150-450 V 7.2 % rms; grid current 2.8 % rms. Tubes vary: Blencowe measured up to ±50 % in plate resistance between samples at low voltage. 10-60 V rests on the sheet's lowest curves near their foot."
+  },
+  "validation": [
+    {
+      "quantity": "ia",
+      "conditions": {
+        "va": 250,
+        "vgk": -2
+      },
+      "datasheet": {
+        "typ": 0.01,
+        "tol": 0.001,
+        "source": "JJ Electronic ECC81 data sheet (2 pages, current production)",
+        "note": "Typical characteristics, Ua 250 V, Ug -2 V (page 1)"
+      },
+      "simulated": 0.00979633
+    },
+    {
+      "quantity": "gm",
+      "conditions": {
+        "va": 250,
+        "vgk": -2
+      },
+      "datasheet": {
+        "typ": 0.0055,
+        "tol": 0.00055,
+        "source": "JJ Electronic ECC81 data sheet (2 pages, current production)",
+        "note": "Typical characteristics, Ua 250 V, Ug -2 V (page 1)"
+      },
+      "simulated": 0.00524328
+    },
+    {
+      "quantity": "ra",
+      "conditions": {
+        "va": 250,
+        "vgk": -2
+      },
+      "datasheet": {
+        "typ": 11000.0,
+        "tol": 1100.0,
+        "source": "JJ Electronic ECC81 data sheet (2 pages, current production)",
+        "note": "Typical characteristics, Ua 250 V, Ug -2 V (page 1)"
+      },
+      "simulated": 10820.2
+    },
+    {
+      "quantity": "mu",
+      "conditions": {
+        "va": 250,
+        "vgk": -2
+      },
+      "datasheet": {
+        "typ": 60,
+        "tol": 6.0,
+        "source": "JJ Electronic ECC81 data sheet (2 pages, current production)",
+        "note": "Typical characteristics, Ua 250 V, Ug -2 V (page 1)"
+      },
+      "simulated": 56.7332
+    },
+    {
+      "quantity": "ia",
+      "conditions": {
+        "va": 100,
+        "vgk": -1
+      },
+      "datasheet": {
+        "typ": 0.003,
+        "tol": null,
+        "source": "Ei-RC ECC81/12AT7 data sheet (Nis)",
+        "note": "Typical characteristics, Ua 100 V, Ug -1 V (page 2, Typical characteristics and operating conditions): another maker's tube, shown for comparison, not checked (makers differ)"
+      },
+      "simulated": 0.00348869
+    },
+    {
+      "quantity": "gm",
+      "conditions": {
+        "va": 100,
+        "vgk": -1
+      },
+      "datasheet": {
+        "typ": 0.00375,
+        "tol": null,
+        "source": "Ei-RC ECC81/12AT7 data sheet (Nis)",
+        "note": "Typical characteristics, Ua 100 V, Ug -1 V (page 2, Typical characteristics and operating conditions): another maker's tube, shown for comparison, not checked (makers differ)"
+      },
+      "simulated": 0.00378297
+    },
+    {
+      "quantity": "ra",
+      "conditions": {
+        "va": 100,
+        "vgk": -1
+      },
+      "datasheet": {
+        "typ": 16500.0,
+        "tol": null,
+        "source": "Ei-RC ECC81/12AT7 data sheet (Nis)",
+        "note": "Typical characteristics, Ua 100 V, Ug -1 V (page 2, Typical characteristics and operating conditions): another maker's tube, shown for comparison, not checked (makers differ)"
+      },
+      "simulated": 16904.9
+    },
+    {
+      "quantity": "mu",
+      "conditions": {
+        "va": 100,
+        "vgk": -1
+      },
+      "datasheet": {
+        "typ": 62,
+        "tol": null,
+        "source": "Ei-RC ECC81/12AT7 data sheet (Nis)",
+        "note": "Typical characteristics, Ua 100 V, Ug -1 V (page 2, Typical characteristics and operating conditions): another maker's tube, shown for comparison, not checked (makers differ)"
+      },
+      "simulated": 63.9507
+    },
+    {
+      "quantity": "ia",
+      "conditions": {
+        "va": 250.0,
+        "vgk": -2.0
+      },
+      "datasheet": {
+        "min": 0.007,
+        "max": 0.016,
+        "source": "Electro-Harmonix 12AT7WCEH data sheet",
+        "note": "Plate current at 250 V, -2 V (Electrical parameters)"
+      },
+      "simulated": 0.00979633
+    },
+    {
+      "quantity": "gm",
+      "conditions": {
+        "va": 250.0,
+        "vgk": -2.0
+      },
+      "datasheet": {
+        "min": 0.0041,
+        "max": 0.0068,
+        "source": "Electro-Harmonix 12AT7WCEH data sheet",
+        "note": "Slope of characteristic at 250 V, -2 V (Electrical parameters)"
+      },
+      "simulated": 0.00524328
+    },
+    {
+      "quantity": "mu",
+      "conditions": {
+        "va": 250.0,
+        "vgk": -2.0
+      },
+      "datasheet": {
+        "min": 45.0,
+        "source": "Electro-Harmonix 12AT7WCEH data sheet",
+        "note": "Amplification factor at 250 V, -2 V (Electrical parameters)"
+      },
+      "simulated": 56.7332
+    },
+    {
+      "quantity": "ia",
+      "conditions": {
+        "b_plus": 250,
+        "ra": 47000.0,
+        "rk": 1200.0
+      },
+      "datasheet": {
+        "typ": 0.0019,
+        "tol": 0.00019,
+        "source": "Tube Amp Doctor 12AT7/ECC81 technical data RT002 (Version 1.0, 2011)",
+        "note": "Resistance-coupled stage: Ub 250 V, Ra 47 k, Rk 1.2 k (page 1's table)"
+      },
+      "simulated": 0.00201551
+    },
+    {
+      "quantity": "ia",
+      "conditions": {
+        "b_plus": 250,
+        "ra": 100000.0,
+        "rk": 2200.0
+      },
+      "datasheet": {
+        "typ": 0.0011,
+        "tol": 0.00011000000000000002,
+        "source": "Tube Amp Doctor 12AT7/ECC81 technical data RT002 (Version 1.0, 2011)",
+        "note": "Resistance-coupled stage: Ub 250 V, Ra 100 k, Rk 2.2 k (page 1's table)"
+      },
+      "simulated": 0.00113975
+    },
+    {
+      "quantity": "ia",
+      "conditions": {
+        "b_plus": 250,
+        "ra": 220000.0,
+        "rk": 3900.0
+      },
+      "datasheet": {
+        "typ": 0.0006,
+        "tol": 5.9999999999999995e-05,
+        "source": "Tube Amp Doctor 12AT7/ECC81 technical data RT002 (Version 1.0, 2011)",
+        "note": "Resistance-coupled stage: Ub 250 V, Ra 220 k, Rk 3.9 k (page 1's table)"
+      },
+      "simulated": 0.000623257
+    }
+  ]
+}

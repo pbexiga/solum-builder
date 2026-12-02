@@ -1,0 +1,575 @@
+{
+  "schema": 44,
+  "id": "valvecaster",
+  "name": "Valvecaster",
+  "version": {
+    "major": 1,
+    "minor": 0
+  },
+  "description": "matsumin's Valvecaster: a 12AU7 tube boost and overdrive running from 9 V, two starved-plate stages, then Tone and Volume. Drawn from Beavis Audio's schematic (beavisaudio.com/projects/valvecaster, CC BY-NC-SA 4.0). Beavis letters the first stage V1A on pins 1-3; here it's V1B, as KiCad and GE number a 12AU7's sections (unit A on pins 6-8), so the pin numbers match the drawing.",
+  "tags": [
+    "overdrive",
+    "boost",
+    "tube",
+    "starved plate"
+  ],
+  "starter": true,
+  "power": {
+    "rails": {
+      "V+": 9.0
+    }
+  },
+  "parts": [
+    {
+      "ref": "IN",
+      "type": "guitar"
+    },
+    {
+      "ref": "C1",
+      "pos": [
+        80,
+        0
+      ],
+      "type": "capacitor",
+      "value": "47n",
+      "kind": "film"
+    },
+    {
+      "ref": "R1",
+      "pos": [
+        140,
+        60
+      ],
+      "rot": 90,
+      "note": "Grid leak: holds the first grid at ground for DC.",
+      "type": "resistor",
+      "value": "1M"
+    },
+    {
+      "ref": "V1B",
+      "pos": [
+        240,
+        0
+      ],
+      "note": "Beavis's V1A (pins 1-3). Its cathode sits a little above ground through Gain; with 9 V on the plate through 220k it runs starved, well below its rated 250 V.",
+      "model": "12AU7",
+      "type": "triode",
+      "half": "b"
+    },
+    {
+      "ref": "R2",
+      "pos": [
+        240,
+        -100
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "220k"
+    },
+    {
+      "ref": "VR1",
+      "pos": [
+        230,
+        120
+      ],
+      "rot": 270,
+      "note": "A variable resistor from the cathode to ground: clockwise is less resistance, so more gain (Beavis's wiring: the cathode on the wiper, ground on lug 3).",
+      "type": "pot",
+      "value": "50k",
+      "label": "Gain"
+    },
+    {
+      "ref": "C2",
+      "pos": [
+        320,
+        -60
+      ],
+      "type": "capacitor",
+      "value": "47n",
+      "kind": "film"
+    },
+    {
+      "ref": "R4",
+      "pos": [
+        380,
+        60
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "470k"
+    },
+    {
+      "ref": "V1A",
+      "pos": [
+        460,
+        0
+      ],
+      "note": "Beavis's V1B (pins 6-8): its cathode straight to ground, so the grid's own current biases it.",
+      "model": "12AU7",
+      "type": "triode",
+      "half": "a"
+    },
+    {
+      "ref": "R3",
+      "pos": [
+        460,
+        -100
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "100k"
+    },
+    {
+      "ref": "C3",
+      "pos": [
+        540,
+        -60
+      ],
+      "type": "capacitor",
+      "value": "1µ",
+      "kind": "film"
+    },
+    {
+      "ref": "C4",
+      "pos": [
+        620,
+        -20
+      ],
+      "rot": 90,
+      "type": "capacitor",
+      "value": "10n",
+      "kind": "film"
+    },
+    {
+      "ref": "VR2",
+      "pos": [
+        620,
+        60
+      ],
+      "rot": 270,
+      "note": "With C4, a treble cut to ground: clockwise is less resistance, so darker (Beavis's wiring: the signal on lug 3, C4 on the wiper).",
+      "type": "pot",
+      "value": "100k",
+      "taper": "A",
+      "label": "Tone"
+    },
+    {
+      "ref": "VR3",
+      "pos": [
+        740,
+        -60
+      ],
+      "rot": 180,
+      "type": "pot",
+      "value": "100k",
+      "taper": "A",
+      "label": "Volume"
+    },
+    {
+      "ref": "OUT",
+      "pos": [
+        840,
+        0
+      ],
+      "type": "amp"
+    },
+    {
+      "ref": "V1C",
+      "pos": [
+        340,
+        160
+      ],
+      "note": "Pins 4 and 5 across the 9 V supply, pin 9 open: a 12.6 V heater on 9 V, under-heated, as the Valvecaster is built.",
+      "type": "heater",
+      "model": "12AU7"
+    }
+  ],
+  "wires": [
+    {
+      "from": [
+        20,
+        0
+      ],
+      "to": [
+        60,
+        0
+      ]
+    },
+    {
+      "from": [
+        100,
+        0
+      ],
+      "to": [
+        210,
+        0
+      ]
+    },
+    {
+      "from": [
+        140,
+        0
+      ],
+      "to": [
+        140,
+        40
+      ]
+    },
+    {
+      "from": [
+        240,
+        -40
+      ],
+      "to": [
+        240,
+        -80
+      ]
+    },
+    {
+      "from": [
+        230,
+        40
+      ],
+      "to": [
+        230,
+        100
+      ]
+    },
+    {
+      "from": [
+        210,
+        120
+      ],
+      "to": [
+        190,
+        120
+      ]
+    },
+    {
+      "from": [
+        190,
+        120
+      ],
+      "to": [
+        190,
+        160
+      ]
+    },
+    {
+      "from": [
+        190,
+        160
+      ],
+      "to": [
+        230,
+        160
+      ]
+    },
+    {
+      "from": [
+        230,
+        160
+      ],
+      "to": [
+        230,
+        140
+      ]
+    },
+    {
+      "from": [
+        240,
+        -60
+      ],
+      "to": [
+        300,
+        -60
+      ]
+    },
+    {
+      "from": [
+        340,
+        -60
+      ],
+      "to": [
+        380,
+        -60
+      ]
+    },
+    {
+      "from": [
+        380,
+        -60
+      ],
+      "to": [
+        380,
+        0
+      ]
+    },
+    {
+      "from": [
+        380,
+        0
+      ],
+      "to": [
+        430,
+        0
+      ]
+    },
+    {
+      "from": [
+        380,
+        0
+      ],
+      "to": [
+        380,
+        40
+      ]
+    },
+    {
+      "from": [
+        460,
+        -40
+      ],
+      "to": [
+        460,
+        -80
+      ]
+    },
+    {
+      "from": [
+        460,
+        -60
+      ],
+      "to": [
+        520,
+        -60
+      ]
+    },
+    {
+      "from": [
+        560,
+        -60
+      ],
+      "to": [
+        720,
+        -60
+      ]
+    },
+    {
+      "from": [
+        620,
+        -60
+      ],
+      "to": [
+        620,
+        -40
+      ]
+    },
+    {
+      "from": [
+        620,
+        0
+      ],
+      "to": [
+        620,
+        40
+      ]
+    },
+    {
+      "from": [
+        600,
+        60
+      ],
+      "to": [
+        580,
+        60
+      ]
+    },
+    {
+      "from": [
+        580,
+        60
+      ],
+      "to": [
+        580,
+        100
+      ]
+    },
+    {
+      "from": [
+        580,
+        100
+      ],
+      "to": [
+        620,
+        100
+      ]
+    },
+    {
+      "from": [
+        620,
+        100
+      ],
+      "to": [
+        620,
+        80
+      ]
+    },
+    {
+      "from": [
+        740,
+        -40
+      ],
+      "to": [
+        740,
+        0
+      ]
+    },
+    {
+      "from": [
+        740,
+        0
+      ],
+      "to": [
+        820,
+        0
+      ]
+    },
+    {
+      "from": [
+        760,
+        -60
+      ],
+      "to": [
+        800,
+        -60
+      ]
+    },
+    {
+      "from": [
+        330,
+        210
+      ],
+      "to": [
+        330,
+        240
+      ]
+    },
+    {
+      "from": [
+        350,
+        210
+      ],
+      "to": [
+        350,
+        200
+      ]
+    },
+    {
+      "from": [
+        350,
+        200
+      ],
+      "to": [
+        400,
+        200
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "net": "in",
+      "pos": [
+        20,
+        0
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        140,
+        80
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        190,
+        160
+      ]
+    },
+    {
+      "net": "V+",
+      "pos": [
+        240,
+        -120
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        380,
+        80
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        450,
+        40
+      ]
+    },
+    {
+      "net": "V+",
+      "pos": [
+        460,
+        -120
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        580,
+        100
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        800,
+        -60
+      ]
+    },
+    {
+      "net": "out",
+      "pos": [
+        820,
+        0
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        330,
+        240
+      ]
+    },
+    {
+      "net": "V+",
+      "pos": [
+        400,
+        200
+      ]
+    }
+  ],
+  "probes": {
+    "in": "in",
+    "out": "out"
+  },
+  "net_notes": {
+    "V+": "9 V straight to both plates' resistors and across the heater: no filter, as drawn."
+  },
+  "enclosure": {
+    "size": "125B"
+  }
+}

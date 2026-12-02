@@ -94,7 +94,7 @@ def recording_limit(seconds: float) -> float:
 @dataclass(frozen=True)
 class OpResult:
     voltages: dict[str, float]  # net → volts
-    currents: dict[str, float]  # "Q1.ic", "Q1.ib", "J1.id" → amps (into the terminal)
+    currents: dict[str, float]  # "Q1.ic", "Q1.ib", "J1.id", "V1A.ia" → amps (into the terminal)
     bias: dict[str, float] = field(default_factory=dict)  # trimmer ref → solved rotation
     supply: dict[str, float] = field(default_factory=dict)  # rail → amps it delivers
     held: list["Held"] = field(default_factory=list)  # each bias target, as the run met it
@@ -246,6 +246,8 @@ class Simulator:
                 vec = vectors.get(f"@{name.lower()}[{key}]")
                 if vec is not None:
                     currents[f"{ref}.{key}"] = float(vec[0].real)
+        for key, name in netlist.meters.items():  # a triode's "V1A.ia" and "V1A.ig"
+            currents[key] = float(vectors[f"{name.lower()}#branch"][0].real)
         supply = {  # a source's branch current flows + to - inside it: delivered is minus
             rail: -float(vectors[f"{name.lower()}#branch"][0].real)
             for rail, name in rail_sources(circuit).items()

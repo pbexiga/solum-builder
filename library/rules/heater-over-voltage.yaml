@@ -1,0 +1,32 @@
+id: heater-over-voltage
+layer: operating_point
+severity: warning
+check: heater_over_voltage
+title: Heater over its voltage
+message: "{ref} has {volts} across a heater half, over its {rated} ({model})."
+why: >
+  Each half of the heater is made for {rated}, give or take a tenth. More burns it out
+  early. Usually the heater is wired for {rated} (pins 4 and 5 joined against 9) on a
+  supply that wants the {both} wiring.
+fix: >
+  For a {both} supply, wire the heater across pins 4 and 5 and leave pin 9 open; for
+  {rated}, join pins 4 and 5 and feed pin 9. Or drop the supply to it with a regulator.
+fixtures:
+  bad:
+    - rails: {V+: 12}
+      parts:   # wired for 6.3 V on 12 V
+        - {ref: V1A, type: triode, nets: [~, GND, GND], model: 12AX7, half: a}
+        - {ref: V1B, type: triode, nets: [~, GND, GND], model: 12AX7, half: b}
+        - {ref: V1C, type: heater, nets: [V+, GND, V+], model: 12AX7}
+      expect: [V1C]
+  good:
+    - rails: {V+: 12}
+      parts:   # 12.6 V wiring on 12 V
+        - {ref: V1A, type: triode, nets: [~, GND, GND], model: 12AX7, half: a}
+        - {ref: V1B, type: triode, nets: [~, GND, GND], model: 12AX7, half: b}
+        - {ref: V1C, type: heater, nets: [V+, ~, GND], model: 12AX7}
+    - rails: {V+: 9}
+      parts:   # under-heated, as the Valvecaster's: a design choice, not flagged
+        - {ref: V1A, type: triode, nets: [~, GND, GND], model: 12AX7, half: a}
+        - {ref: V1B, type: triode, nets: [~, GND, GND], model: 12AX7, half: b}
+        - {ref: V1C, type: heater, nets: [V+, ~, GND], model: 12AX7}

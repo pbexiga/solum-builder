@@ -1,0 +1,1731 @@
+{
+  "schema": 44,
+  "id": "fuzz-war-bellum-mk1",
+  "name": "Fuzz War (Bellum MKI)",
+  "version": {
+    "major": 1,
+    "minor": 0
+  },
+  "description": "Death By Audio's original Fuzz War, drawn from PedalPCB's Bellum MKI build document (docs.pedalpcb.com, revised 2021): seven 2N5088 stages, five of gain, germanium diodes to ground, Tone, a clipping stage with germanium diodes in its feedback, and an output stage, every transistor reversed as PedalPCB draws it, with Drive, Tone and Volume. R24, D3 and D4, left out of some units, are fitted. Without PedalPCB's LED. Today's four-transistor pedal is the Fuzz War (Bellum MKII) starter.",
+  "tags": [
+    "fuzz",
+    "silicon"
+  ],
+  "starter": true,
+  "power": {
+    "rails": {
+      "V+": 9.0
+    }
+  },
+  "parts": [
+    {
+      "ref": "D100",
+      "pos": [
+        60,
+        -300
+      ],
+      "note": "Reverse-polarity protection: a Schottky, so the drop is small.",
+      "type": "diode",
+      "model": "1N5817"
+    },
+    {
+      "ref": "C100",
+      "pos": [
+        140,
+        -260
+      ],
+      "rot": 90,
+      "type": "capacitor",
+      "value": "100µ",
+      "kind": "electrolytic",
+      "rating_v": 16.0
+    },
+    {
+      "ref": "IN",
+      "type": "guitar"
+    },
+    {
+      "ref": "R25",
+      "pos": [
+        40,
+        40
+      ],
+      "rot": 90,
+      "note": "Pull-down: keeps C1 discharged so the bypass switch doesn't pop.",
+      "type": "resistor",
+      "value": "1M"
+    },
+    {
+      "ref": "C1",
+      "pos": [
+        100,
+        0
+      ],
+      "type": "capacitor",
+      "value": "680n",
+      "kind": "film"
+    },
+    {
+      "ref": "R3",
+      "pos": [
+        160,
+        -100
+      ],
+      "rot": 270,
+      "type": "resistor",
+      "value": "820k"
+    },
+    {
+      "ref": "Q1",
+      "pos": [
+        220,
+        0
+      ],
+      "note": "Reversed, as PedalPCB draws it: the emitter (TO-92 pin 1) to the load and VCC, the collector (pin 3) to the 390R. Its gain is the reverse beta, a few, so 820k from VCC biases it; the right way round it would saturate. The five gain stages are alike; Q1's 390R adds Drive.",
+      "type": "bjt",
+      "model": "2N5088"
+    },
+    {
+      "ref": "R2",
+      "pos": [
+        260,
+        -100
+      ],
+      "rot": 270,
+      "type": "resistor",
+      "value": "120k"
+    },
+    {
+      "ref": "R1",
+      "pos": [
+        300,
+        60
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "390"
+    },
+    {
+      "ref": "VR1",
+      "pos": [
+        300,
+        120
+      ],
+      "rot": 270,
+      "note": "A variable resistor under R1, its wiper to ground: clockwise is less resistance under Q1, so more gain.",
+      "type": "pot",
+      "value": "100k",
+      "label": "Drive"
+    },
+    {
+      "ref": "C2",
+      "pos": [
+        340,
+        -40
+      ],
+      "type": "capacitor",
+      "value": "680n",
+      "kind": "film"
+    },
+    {
+      "ref": "R4",
+      "pos": [
+        380,
+        -100
+      ],
+      "rot": 270,
+      "type": "resistor",
+      "value": "820k"
+    },
+    {
+      "ref": "Q2",
+      "pos": [
+        440,
+        0
+      ],
+      "note": "Reversed, as PedalPCB draws it: the emitter (TO-92 pin 1) to the load and VCC, the collector (pin 3) to the 390R. Its gain is the reverse beta, a few, so 820k from VCC biases it; the right way round it would saturate.",
+      "type": "bjt",
+      "model": "2N5088"
+    },
+    {
+      "ref": "R6",
+      "pos": [
+        480,
+        -100
+      ],
+      "rot": 270,
+      "type": "resistor",
+      "value": "180k"
+    },
+    {
+      "ref": "R5",
+      "pos": [
+        520,
+        60
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "390"
+    },
+    {
+      "ref": "C3",
+      "pos": [
+        560,
+        -40
+      ],
+      "type": "capacitor",
+      "value": "680n",
+      "kind": "film"
+    },
+    {
+      "ref": "R7",
+      "pos": [
+        600,
+        -100
+      ],
+      "rot": 270,
+      "type": "resistor",
+      "value": "820k"
+    },
+    {
+      "ref": "Q3",
+      "pos": [
+        660,
+        0
+      ],
+      "note": "Reversed, as PedalPCB draws it: the emitter (TO-92 pin 1) to the load and VCC, the collector (pin 3) to the 390R. Its gain is the reverse beta, a few, so 820k from VCC biases it; the right way round it would saturate.",
+      "type": "bjt",
+      "model": "2N5088"
+    },
+    {
+      "ref": "R8",
+      "pos": [
+        700,
+        -100
+      ],
+      "rot": 270,
+      "type": "resistor",
+      "value": "120k"
+    },
+    {
+      "ref": "R9",
+      "pos": [
+        740,
+        60
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "390"
+    },
+    {
+      "ref": "C4",
+      "pos": [
+        780,
+        -40
+      ],
+      "type": "capacitor",
+      "value": "680n",
+      "kind": "film"
+    },
+    {
+      "ref": "R10",
+      "pos": [
+        820,
+        -100
+      ],
+      "rot": 270,
+      "type": "resistor",
+      "value": "820k"
+    },
+    {
+      "ref": "Q4",
+      "pos": [
+        880,
+        0
+      ],
+      "note": "Reversed, as PedalPCB draws it: the emitter (TO-92 pin 1) to the load and VCC, the collector (pin 3) to the 390R. Its gain is the reverse beta, a few, so 820k from VCC biases it; the right way round it would saturate.",
+      "type": "bjt",
+      "model": "2N5088"
+    },
+    {
+      "ref": "R11",
+      "pos": [
+        920,
+        -100
+      ],
+      "rot": 270,
+      "type": "resistor",
+      "value": "120k"
+    },
+    {
+      "ref": "R12",
+      "pos": [
+        960,
+        60
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "390"
+    },
+    {
+      "ref": "C5",
+      "pos": [
+        1000,
+        -40
+      ],
+      "type": "capacitor",
+      "value": "680n",
+      "kind": "film"
+    },
+    {
+      "ref": "R13",
+      "pos": [
+        1040,
+        -100
+      ],
+      "rot": 270,
+      "type": "resistor",
+      "value": "820k"
+    },
+    {
+      "ref": "Q5",
+      "pos": [
+        1100,
+        0
+      ],
+      "note": "Reversed, as PedalPCB draws it: the emitter (TO-92 pin 1) to the load and VCC, the collector (pin 3) to the 390R. Its gain is the reverse beta, a few, so 820k from VCC biases it; the right way round it would saturate.",
+      "type": "bjt",
+      "model": "2N5088"
+    },
+    {
+      "ref": "R14",
+      "pos": [
+        1140,
+        -100
+      ],
+      "rot": 270,
+      "type": "resistor",
+      "value": "180k"
+    },
+    {
+      "ref": "R15",
+      "pos": [
+        1180,
+        60
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "390"
+    },
+    {
+      "ref": "C6",
+      "pos": [
+        1220,
+        -40
+      ],
+      "type": "capacitor",
+      "value": "680n",
+      "kind": "film"
+    },
+    {
+      "ref": "D1",
+      "pos": [
+        1280,
+        20
+      ],
+      "rot": 270,
+      "type": "diode",
+      "model": "1N34A"
+    },
+    {
+      "ref": "D2",
+      "pos": [
+        1340,
+        20
+      ],
+      "rot": 90,
+      "note": "With D1, back to back to ground: they clip Q5's swing at a germanium drop.",
+      "type": "diode",
+      "model": "1N34A"
+    },
+    {
+      "ref": "R16",
+      "pos": [
+        1460,
+        -120
+      ],
+      "type": "resistor",
+      "value": "33k"
+    },
+    {
+      "ref": "C9",
+      "pos": [
+        1460,
+        -220
+      ],
+      "rot": 90,
+      "type": "capacitor",
+      "value": "120n",
+      "kind": "film"
+    },
+    {
+      "ref": "C8",
+      "pos": [
+        1580,
+        -220
+      ],
+      "rot": 90,
+      "type": "capacitor",
+      "value": "20n",
+      "kind": "film"
+    },
+    {
+      "ref": "VR2",
+      "pos": [
+        1520,
+        -40
+      ],
+      "rot": 90,
+      "note": "Between the bass path (R16 into C8 and C9) on lug 1 and the treble path (C7, R17) on lug 3: clockwise is brighter.",
+      "type": "pot",
+      "value": "100k",
+      "label": "Tone"
+    },
+    {
+      "ref": "C7",
+      "pos": [
+        1460,
+        40
+      ],
+      "type": "capacitor",
+      "value": "680p",
+      "kind": "c0g"
+    },
+    {
+      "ref": "R17",
+      "pos": [
+        1520,
+        80
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "33k"
+    },
+    {
+      "ref": "C10",
+      "pos": [
+        1600,
+        -40
+      ],
+      "type": "capacitor",
+      "value": "680n",
+      "kind": "film"
+    },
+    {
+      "ref": "R23",
+      "pos": [
+        1660,
+        -100
+      ],
+      "rot": 270,
+      "type": "resistor",
+      "value": "910k"
+    },
+    {
+      "ref": "R24",
+      "pos": [
+        1760,
+        -80
+      ],
+      "rot": 270,
+      "note": "With D3 and D4, left out of some units (PedalPCB's parts list): fitted here, as drawn.",
+      "type": "resistor",
+      "value": "27k"
+    },
+    {
+      "ref": "D3",
+      "pos": [
+        1820,
+        -200
+      ],
+      "type": "diode",
+      "model": "1N34A"
+    },
+    {
+      "ref": "D4",
+      "pos": [
+        1820,
+        -140
+      ],
+      "rot": 180,
+      "note": "With D3, back to back from Q7's emitter to its base through R24: they soften its clipping once the swing passes a germanium drop.",
+      "type": "diode",
+      "model": "1N34A"
+    },
+    {
+      "ref": "Q7",
+      "pos": [
+        1860,
+        0
+      ],
+      "note": "Reversed, as PedalPCB draws it: the emitter (TO-92 pin 1) to the load and VCC, the collector (pin 3) to the 390R. Its gain is the reverse beta, a few, so 820k from VCC biases it; the right way round it would saturate.",
+      "type": "bjt",
+      "model": "2N5088"
+    },
+    {
+      "ref": "R18",
+      "pos": [
+        1900,
+        -260
+      ],
+      "rot": 270,
+      "type": "resistor",
+      "value": "180k"
+    },
+    {
+      "ref": "R22",
+      "pos": [
+        1940,
+        60
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "390"
+    },
+    {
+      "ref": "C11",
+      "pos": [
+        1980,
+        -100
+      ],
+      "type": "capacitor",
+      "value": "680n",
+      "kind": "film"
+    },
+    {
+      "ref": "R19",
+      "pos": [
+        2040,
+        -180
+      ],
+      "rot": 270,
+      "type": "resistor",
+      "value": "910k"
+    },
+    {
+      "ref": "Q6",
+      "pos": [
+        2100,
+        -100
+      ],
+      "note": "Reversed, as PedalPCB draws it: the emitter (TO-92 pin 1) to the load and VCC, the collector (pin 3) to the 390R. Its gain is the reverse beta, a few, so 820k from VCC biases it; the right way round it would saturate. The output stage, driving Volume.",
+      "type": "bjt",
+      "model": "2N5088"
+    },
+    {
+      "ref": "R20",
+      "pos": [
+        2140,
+        -200
+      ],
+      "rot": 270,
+      "type": "resistor",
+      "value": "180k"
+    },
+    {
+      "ref": "R21",
+      "pos": [
+        2180,
+        -40
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "390"
+    },
+    {
+      "ref": "C12",
+      "pos": [
+        2220,
+        -160
+      ],
+      "type": "capacitor",
+      "value": "680n",
+      "kind": "film"
+    },
+    {
+      "ref": "VR3",
+      "pos": [
+        2300,
+        -120
+      ],
+      "rot": 270,
+      "note": "The signal on the wiper, the output on lug 3, lug 1 to ground, as PedalPCB wires it: clockwise is louder.",
+      "type": "pot",
+      "value": "1M",
+      "label": "Volume"
+    },
+    {
+      "ref": "OUT",
+      "pos": [
+        2420,
+        0
+      ],
+      "type": "amp"
+    }
+  ],
+  "wires": [
+    {
+      "from": [
+        -20,
+        -300
+      ],
+      "to": [
+        40,
+        -300
+      ]
+    },
+    {
+      "from": [
+        80,
+        -300
+      ],
+      "to": [
+        140,
+        -300
+      ]
+    },
+    {
+      "from": [
+        140,
+        -300
+      ],
+      "to": [
+        140,
+        -280
+      ]
+    },
+    {
+      "from": [
+        20,
+        0
+      ],
+      "to": [
+        80,
+        0
+      ]
+    },
+    {
+      "from": [
+        40,
+        0
+      ],
+      "to": [
+        40,
+        20
+      ]
+    },
+    {
+      "from": [
+        120,
+        0
+      ],
+      "to": [
+        160,
+        0
+      ]
+    },
+    {
+      "from": [
+        240,
+        20
+      ],
+      "to": [
+        260,
+        20
+      ]
+    },
+    {
+      "from": [
+        260,
+        20
+      ],
+      "to": [
+        260,
+        -80
+      ]
+    },
+    {
+      "from": [
+        240,
+        -20
+      ],
+      "to": [
+        300,
+        -20
+      ]
+    },
+    {
+      "from": [
+        300,
+        -20
+      ],
+      "to": [
+        300,
+        40
+      ]
+    },
+    {
+      "from": [
+        160,
+        -80
+      ],
+      "to": [
+        160,
+        0
+      ]
+    },
+    {
+      "from": [
+        160,
+        0
+      ],
+      "to": [
+        200,
+        0
+      ]
+    },
+    {
+      "from": [
+        300,
+        80
+      ],
+      "to": [
+        300,
+        100
+      ]
+    },
+    {
+      "from": [
+        280,
+        120
+      ],
+      "to": [
+        260,
+        120
+      ]
+    },
+    {
+      "from": [
+        260,
+        120
+      ],
+      "to": [
+        260,
+        160
+      ]
+    },
+    {
+      "from": [
+        260,
+        160
+      ],
+      "to": [
+        300,
+        160
+      ]
+    },
+    {
+      "from": [
+        300,
+        160
+      ],
+      "to": [
+        300,
+        140
+      ]
+    },
+    {
+      "from": [
+        260,
+        -40
+      ],
+      "to": [
+        320,
+        -40
+      ]
+    },
+    {
+      "from": [
+        360,
+        -40
+      ],
+      "to": [
+        380,
+        -40
+      ]
+    },
+    {
+      "from": [
+        460,
+        20
+      ],
+      "to": [
+        480,
+        20
+      ]
+    },
+    {
+      "from": [
+        480,
+        20
+      ],
+      "to": [
+        480,
+        -80
+      ]
+    },
+    {
+      "from": [
+        460,
+        -20
+      ],
+      "to": [
+        520,
+        -20
+      ]
+    },
+    {
+      "from": [
+        520,
+        -20
+      ],
+      "to": [
+        520,
+        40
+      ]
+    },
+    {
+      "from": [
+        380,
+        -80
+      ],
+      "to": [
+        380,
+        0
+      ]
+    },
+    {
+      "from": [
+        380,
+        0
+      ],
+      "to": [
+        420,
+        0
+      ]
+    },
+    {
+      "from": [
+        480,
+        -40
+      ],
+      "to": [
+        540,
+        -40
+      ]
+    },
+    {
+      "from": [
+        580,
+        -40
+      ],
+      "to": [
+        600,
+        -40
+      ]
+    },
+    {
+      "from": [
+        680,
+        20
+      ],
+      "to": [
+        700,
+        20
+      ]
+    },
+    {
+      "from": [
+        700,
+        20
+      ],
+      "to": [
+        700,
+        -80
+      ]
+    },
+    {
+      "from": [
+        680,
+        -20
+      ],
+      "to": [
+        740,
+        -20
+      ]
+    },
+    {
+      "from": [
+        740,
+        -20
+      ],
+      "to": [
+        740,
+        40
+      ]
+    },
+    {
+      "from": [
+        600,
+        -80
+      ],
+      "to": [
+        600,
+        0
+      ]
+    },
+    {
+      "from": [
+        600,
+        0
+      ],
+      "to": [
+        640,
+        0
+      ]
+    },
+    {
+      "from": [
+        700,
+        -40
+      ],
+      "to": [
+        760,
+        -40
+      ]
+    },
+    {
+      "from": [
+        800,
+        -40
+      ],
+      "to": [
+        820,
+        -40
+      ]
+    },
+    {
+      "from": [
+        900,
+        20
+      ],
+      "to": [
+        920,
+        20
+      ]
+    },
+    {
+      "from": [
+        920,
+        20
+      ],
+      "to": [
+        920,
+        -80
+      ]
+    },
+    {
+      "from": [
+        900,
+        -20
+      ],
+      "to": [
+        960,
+        -20
+      ]
+    },
+    {
+      "from": [
+        960,
+        -20
+      ],
+      "to": [
+        960,
+        40
+      ]
+    },
+    {
+      "from": [
+        820,
+        -80
+      ],
+      "to": [
+        820,
+        0
+      ]
+    },
+    {
+      "from": [
+        820,
+        0
+      ],
+      "to": [
+        860,
+        0
+      ]
+    },
+    {
+      "from": [
+        920,
+        -40
+      ],
+      "to": [
+        980,
+        -40
+      ]
+    },
+    {
+      "from": [
+        1020,
+        -40
+      ],
+      "to": [
+        1040,
+        -40
+      ]
+    },
+    {
+      "from": [
+        1120,
+        20
+      ],
+      "to": [
+        1140,
+        20
+      ]
+    },
+    {
+      "from": [
+        1140,
+        20
+      ],
+      "to": [
+        1140,
+        -80
+      ]
+    },
+    {
+      "from": [
+        1120,
+        -20
+      ],
+      "to": [
+        1180,
+        -20
+      ]
+    },
+    {
+      "from": [
+        1180,
+        -20
+      ],
+      "to": [
+        1180,
+        40
+      ]
+    },
+    {
+      "from": [
+        1040,
+        -80
+      ],
+      "to": [
+        1040,
+        0
+      ]
+    },
+    {
+      "from": [
+        1040,
+        0
+      ],
+      "to": [
+        1080,
+        0
+      ]
+    },
+    {
+      "from": [
+        1140,
+        -40
+      ],
+      "to": [
+        1200,
+        -40
+      ]
+    },
+    {
+      "from": [
+        1400,
+        -120
+      ],
+      "to": [
+        1400,
+        40
+      ]
+    },
+    {
+      "from": [
+        1400,
+        40
+      ],
+      "to": [
+        1440,
+        40
+      ]
+    },
+    {
+      "from": [
+        1240,
+        -40
+      ],
+      "to": [
+        1400,
+        -40
+      ]
+    },
+    {
+      "from": [
+        1280,
+        -40
+      ],
+      "to": [
+        1280,
+        0
+      ]
+    },
+    {
+      "from": [
+        1340,
+        -40
+      ],
+      "to": [
+        1340,
+        0
+      ]
+    },
+    {
+      "from": [
+        1400,
+        -120
+      ],
+      "to": [
+        1440,
+        -120
+      ]
+    },
+    {
+      "from": [
+        1480,
+        -120
+      ],
+      "to": [
+        1520,
+        -120
+      ]
+    },
+    {
+      "from": [
+        1460,
+        -240
+      ],
+      "to": [
+        1580,
+        -240
+      ]
+    },
+    {
+      "from": [
+        1520,
+        -240
+      ],
+      "to": [
+        1520,
+        -60
+      ]
+    },
+    {
+      "from": [
+        1480,
+        40
+      ],
+      "to": [
+        1520,
+        40
+      ]
+    },
+    {
+      "from": [
+        1520,
+        -20
+      ],
+      "to": [
+        1520,
+        60
+      ]
+    },
+    {
+      "from": [
+        1880,
+        20
+      ],
+      "to": [
+        1900,
+        20
+      ]
+    },
+    {
+      "from": [
+        1900,
+        20
+      ],
+      "to": [
+        1900,
+        -240
+      ]
+    },
+    {
+      "from": [
+        1880,
+        -20
+      ],
+      "to": [
+        1940,
+        -20
+      ]
+    },
+    {
+      "from": [
+        1940,
+        -20
+      ],
+      "to": [
+        1940,
+        40
+      ]
+    },
+    {
+      "from": [
+        1540,
+        -40
+      ],
+      "to": [
+        1580,
+        -40
+      ]
+    },
+    {
+      "from": [
+        1620,
+        -40
+      ],
+      "to": [
+        1660,
+        -40
+      ]
+    },
+    {
+      "from": [
+        1660,
+        -40
+      ],
+      "to": [
+        1660,
+        0
+      ]
+    },
+    {
+      "from": [
+        1660,
+        0
+      ],
+      "to": [
+        1840,
+        0
+      ]
+    },
+    {
+      "from": [
+        1660,
+        -80
+      ],
+      "to": [
+        1660,
+        -40
+      ]
+    },
+    {
+      "from": [
+        1760,
+        0
+      ],
+      "to": [
+        1760,
+        -60
+      ]
+    },
+    {
+      "from": [
+        1760,
+        -100
+      ],
+      "to": [
+        1760,
+        -200
+      ]
+    },
+    {
+      "from": [
+        1760,
+        -200
+      ],
+      "to": [
+        1800,
+        -200
+      ]
+    },
+    {
+      "from": [
+        1760,
+        -140
+      ],
+      "to": [
+        1800,
+        -140
+      ]
+    },
+    {
+      "from": [
+        1840,
+        -200
+      ],
+      "to": [
+        1900,
+        -200
+      ]
+    },
+    {
+      "from": [
+        1840,
+        -140
+      ],
+      "to": [
+        1900,
+        -140
+      ]
+    },
+    {
+      "from": [
+        2120,
+        -80
+      ],
+      "to": [
+        2140,
+        -80
+      ]
+    },
+    {
+      "from": [
+        2140,
+        -80
+      ],
+      "to": [
+        2140,
+        -180
+      ]
+    },
+    {
+      "from": [
+        2120,
+        -120
+      ],
+      "to": [
+        2180,
+        -120
+      ]
+    },
+    {
+      "from": [
+        2180,
+        -120
+      ],
+      "to": [
+        2180,
+        -60
+      ]
+    },
+    {
+      "from": [
+        1900,
+        -100
+      ],
+      "to": [
+        1960,
+        -100
+      ]
+    },
+    {
+      "from": [
+        2000,
+        -100
+      ],
+      "to": [
+        2080,
+        -100
+      ]
+    },
+    {
+      "from": [
+        2040,
+        -160
+      ],
+      "to": [
+        2040,
+        -100
+      ]
+    },
+    {
+      "from": [
+        2140,
+        -160
+      ],
+      "to": [
+        2200,
+        -160
+      ]
+    },
+    {
+      "from": [
+        2240,
+        -160
+      ],
+      "to": [
+        2260,
+        -160
+      ]
+    },
+    {
+      "from": [
+        2260,
+        -160
+      ],
+      "to": [
+        2260,
+        -120
+      ]
+    },
+    {
+      "from": [
+        2260,
+        -120
+      ],
+      "to": [
+        2280,
+        -120
+      ]
+    },
+    {
+      "from": [
+        2300,
+        -140
+      ],
+      "to": [
+        2300,
+        -180
+      ]
+    },
+    {
+      "from": [
+        2300,
+        -180
+      ],
+      "to": [
+        2360,
+        -180
+      ]
+    },
+    {
+      "from": [
+        2360,
+        -180
+      ],
+      "to": [
+        2360,
+        0
+      ]
+    },
+    {
+      "from": [
+        2360,
+        0
+      ],
+      "to": [
+        2400,
+        0
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "net": "V+",
+      "pos": [
+        -20,
+        -300
+      ]
+    },
+    {
+      "net": "VCC",
+      "pos": [
+        140,
+        -300
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        140,
+        -240
+      ]
+    },
+    {
+      "net": "in",
+      "pos": [
+        20,
+        0
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        40,
+        60
+      ]
+    },
+    {
+      "net": "VCC",
+      "pos": [
+        260,
+        -120
+      ]
+    },
+    {
+      "net": "VCC",
+      "pos": [
+        160,
+        -120
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        260,
+        160
+      ]
+    },
+    {
+      "net": "VCC",
+      "pos": [
+        480,
+        -120
+      ]
+    },
+    {
+      "net": "VCC",
+      "pos": [
+        380,
+        -120
+      ]
+    },
+    {
+      "net": "VCC",
+      "pos": [
+        700,
+        -120
+      ]
+    },
+    {
+      "net": "VCC",
+      "pos": [
+        600,
+        -120
+      ]
+    },
+    {
+      "net": "VCC",
+      "pos": [
+        920,
+        -120
+      ]
+    },
+    {
+      "net": "VCC",
+      "pos": [
+        820,
+        -120
+      ]
+    },
+    {
+      "net": "VCC",
+      "pos": [
+        1140,
+        -120
+      ]
+    },
+    {
+      "net": "VCC",
+      "pos": [
+        1040,
+        -120
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        520,
+        80
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        740,
+        80
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        960,
+        80
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        1180,
+        80
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        1280,
+        40
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        1340,
+        40
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        1460,
+        -200
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        1580,
+        -200
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        1520,
+        100
+      ]
+    },
+    {
+      "net": "VCC",
+      "pos": [
+        1900,
+        -280
+      ]
+    },
+    {
+      "net": "VCC",
+      "pos": [
+        1660,
+        -120
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        1940,
+        80
+      ]
+    },
+    {
+      "net": "VCC",
+      "pos": [
+        2140,
+        -220
+      ]
+    },
+    {
+      "net": "VCC",
+      "pos": [
+        2040,
+        -200
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        2180,
+        -20
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        2300,
+        -100
+      ]
+    },
+    {
+      "net": "out",
+      "pos": [
+        2400,
+        0
+      ]
+    }
+  ],
+  "probes": {
+    "in": "in",
+    "out": "out"
+  },
+  "net_notes": {
+    "VCC": "9 V after D100, filtered by C100: every stage's supply."
+  },
+  "enclosure": {
+    "size": "125B"
+  }
+}

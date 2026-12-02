@@ -1,0 +1,33 @@
+id: triode-cut-off
+layer: operating_point
+severity: warning
+check: triode_cut_off
+title: Triode cut off
+message: "{ref} is cut off: no plate current flows."
+why: >
+  Its grid sits so far below its cathode that the tube stops conducting, so the stage
+  passes nothing. A starved-plate tube cuts off with its grid a fraction of a volt down;
+  at 250 V it takes a few volts.
+fix: >
+  Check {ref}'s grid and cathode: the grid usually goes to ground through 1M (a grid leak),
+  and the cathode resistor sets how far the grid sits below the cathode. Click {ref} to see
+  its bias point on its plate curves.
+fixtures:
+  bad:
+    - rails: {V+: 12, V-: -9}
+      parts:
+        - {ref: V1A, type: triode, nets: [p, g, GND], model: 12AX7, half: a}
+        - {ref: V1B, type: triode, nets: [V+, GND, GND], model: 12AX7, half: b}
+        - {ref: V1C, type: heater, nets: [V+, ct, GND], model: 12AX7}
+        - {ref: R1, type: resistor, nets: [V+, p], value: 100k}
+        - {ref: R2, type: resistor, nets: [g, V-], value: 1M}
+      expect: [V1A]
+  good:
+    - rails: {V+: 12}
+      parts:
+        - {ref: V1A, type: triode, nets: [p, g, k], model: 12AX7, half: a}
+        - {ref: V1B, type: triode, nets: [V+, GND, GND], model: 12AX7, half: b}
+        - {ref: V1C, type: heater, nets: [V+, ct, GND], model: 12AX7}
+        - {ref: R1, type: resistor, nets: [V+, p], value: 100k}
+        - {ref: R2, type: resistor, nets: [g, GND], value: 1M}
+        - {ref: R3, type: resistor, nets: [k, GND], value: 1k5}

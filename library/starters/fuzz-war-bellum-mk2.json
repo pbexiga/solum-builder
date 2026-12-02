@@ -1,0 +1,1419 @@
+{
+  "schema": 44,
+  "id": "fuzz-war-bellum-mk2",
+  "name": "Fuzz War (Bellum MKII)",
+  "version": {
+    "major": 1,
+    "minor": 0
+  },
+  "description": "Death By Audio's Fuzz War as it's made today, drawn from PedalPCB's Bellum MKII build document (docs.pedalpcb.com, revised 2021): four 2N5088 stages, two of gain, one clipping through back-to-back germanium diodes in its feedback, then a recovery stage, with Sustain, Tone and Volume. Without PedalPCB's LED. The original pedal, with seven transistors, is the Fuzz War (Bellum MKI) starter.",
+  "tags": [
+    "fuzz",
+    "silicon"
+  ],
+  "starter": true,
+  "power": {
+    "rails": {
+      "V+": 9.0
+    }
+  },
+  "parts": [
+    {
+      "ref": "D100",
+      "pos": [
+        60,
+        -300
+      ],
+      "note": "Reverse-polarity protection: a Schottky, so the drop is small.",
+      "type": "diode",
+      "model": "1N5817"
+    },
+    {
+      "ref": "C100",
+      "pos": [
+        140,
+        -260
+      ],
+      "rot": 90,
+      "type": "capacitor",
+      "value": "100µ",
+      "kind": "electrolytic",
+      "rating_v": 16.0
+    },
+    {
+      "ref": "IN",
+      "type": "guitar"
+    },
+    {
+      "ref": "R1",
+      "pos": [
+        40,
+        40
+      ],
+      "rot": 90,
+      "note": "Pull-down: keeps C1 discharged so the bypass switch doesn't pop.",
+      "type": "resistor",
+      "value": "1M"
+    },
+    {
+      "ref": "C1",
+      "pos": [
+        100,
+        0
+      ],
+      "type": "capacitor",
+      "value": "100n",
+      "kind": "film"
+    },
+    {
+      "ref": "R2",
+      "pos": [
+        180,
+        0
+      ],
+      "type": "resistor",
+      "value": "1k5"
+    },
+    {
+      "ref": "R3",
+      "pos": [
+        240,
+        60
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "100k"
+    },
+    {
+      "ref": "R4",
+      "pos": [
+        300,
+        -60
+      ],
+      "type": "resistor",
+      "value": "470k"
+    },
+    {
+      "ref": "C2",
+      "pos": [
+        300,
+        -120
+      ],
+      "type": "capacitor",
+      "value": "470p",
+      "kind": "c0g"
+    },
+    {
+      "ref": "Q1",
+      "pos": [
+        340,
+        0
+      ],
+      "note": "Biased by R4 from its own collector with R3 to ground; C2 rolls off the highest treble. The same stage as Q2.",
+      "type": "bjt",
+      "model": "2N5088"
+    },
+    {
+      "ref": "R5",
+      "pos": [
+        360,
+        -180
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "15k"
+    },
+    {
+      "ref": "R6",
+      "pos": [
+        360,
+        60
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "390"
+    },
+    {
+      "ref": "C3",
+      "pos": [
+        420,
+        -60
+      ],
+      "type": "capacitor",
+      "value": "100n",
+      "kind": "film"
+    },
+    {
+      "ref": "VR1",
+      "pos": [
+        500,
+        0
+      ],
+      "note": "PedalPCB's FUZZ: Q1's signal on the wiper, a series resistance to Q2 one way and a load to ground through R7 the other. Clockwise sends more on to Q2.",
+      "type": "pot",
+      "value": "100k",
+      "label": "Sustain"
+    },
+    {
+      "ref": "R7",
+      "pos": [
+        460,
+        60
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "1k"
+    },
+    {
+      "ref": "C4",
+      "pos": [
+        560,
+        0
+      ],
+      "type": "capacitor",
+      "value": "100n",
+      "kind": "film"
+    },
+    {
+      "ref": "R8",
+      "pos": [
+        620,
+        0
+      ],
+      "type": "resistor",
+      "value": "8k2"
+    },
+    {
+      "ref": "R9",
+      "pos": [
+        680,
+        60
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "100k"
+    },
+    {
+      "ref": "R10",
+      "pos": [
+        740,
+        -60
+      ],
+      "type": "resistor",
+      "value": "470k"
+    },
+    {
+      "ref": "C5",
+      "pos": [
+        740,
+        -120
+      ],
+      "type": "capacitor",
+      "value": "470p",
+      "kind": "c0g"
+    },
+    {
+      "ref": "Q2",
+      "pos": [
+        780,
+        0
+      ],
+      "type": "bjt",
+      "model": "2N5088"
+    },
+    {
+      "ref": "R11",
+      "pos": [
+        800,
+        -180
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "15k"
+    },
+    {
+      "ref": "R12",
+      "pos": [
+        800,
+        60
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "100"
+    },
+    {
+      "ref": "C6",
+      "pos": [
+        860,
+        -60
+      ],
+      "type": "capacitor",
+      "value": "100n",
+      "kind": "film"
+    },
+    {
+      "ref": "R13",
+      "pos": [
+        920,
+        -60
+      ],
+      "type": "resistor",
+      "value": "8k2"
+    },
+    {
+      "ref": "R14",
+      "pos": [
+        980,
+        -140
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "43k"
+    },
+    {
+      "ref": "R15",
+      "pos": [
+        980,
+        60
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "100k"
+    },
+    {
+      "ref": "R16",
+      "pos": [
+        1040,
+        -60
+      ],
+      "type": "resistor",
+      "value": "470k"
+    },
+    {
+      "ref": "D1",
+      "pos": [
+        1040,
+        -240
+      ],
+      "rot": 180,
+      "type": "diode",
+      "model": "1N34A"
+    },
+    {
+      "ref": "D2",
+      "pos": [
+        1040,
+        -180
+      ],
+      "note": "With D1, back to back in Q3's feedback through C7 and R14: they clip the collector's swing softly once it passes their small germanium drop.",
+      "type": "diode",
+      "model": "1N34A"
+    },
+    {
+      "ref": "C7",
+      "pos": [
+        1120,
+        -200
+      ],
+      "type": "capacitor",
+      "value": "100n",
+      "kind": "film"
+    },
+    {
+      "ref": "Q3",
+      "pos": [
+        1160,
+        0
+      ],
+      "type": "bjt",
+      "model": "2N5088"
+    },
+    {
+      "ref": "R17",
+      "pos": [
+        1180,
+        -280
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "15k"
+    },
+    {
+      "ref": "R18",
+      "pos": [
+        1180,
+        60
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "390"
+    },
+    {
+      "ref": "C11",
+      "pos": [
+        1400,
+        -220
+      ],
+      "type": "capacitor",
+      "value": "680p",
+      "kind": "c0g"
+    },
+    {
+      "ref": "R19",
+      "pos": [
+        1340,
+        -160
+      ],
+      "type": "resistor",
+      "value": "33k"
+    },
+    {
+      "ref": "C10",
+      "pos": [
+        1480,
+        -140
+      ],
+      "rot": 90,
+      "type": "capacitor",
+      "value": "100n",
+      "kind": "film"
+    },
+    {
+      "ref": "VR2",
+      "pos": [
+        1420,
+        -40
+      ],
+      "rot": 90,
+      "note": "Between the bass path (R19, C10) on lug 1 and the treble path (C8, R20, C9) on lug 3: clockwise is brighter. C11 passes a little top end past it.",
+      "type": "pot",
+      "value": "100k",
+      "label": "Tone"
+    },
+    {
+      "ref": "C8",
+      "pos": [
+        1340,
+        40
+      ],
+      "type": "capacitor",
+      "value": "2n2",
+      "kind": "film"
+    },
+    {
+      "ref": "R20",
+      "pos": [
+        1420,
+        80
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "6k8"
+    },
+    {
+      "ref": "C9",
+      "pos": [
+        1420,
+        140
+      ],
+      "rot": 90,
+      "type": "capacitor",
+      "value": "6n8",
+      "kind": "film"
+    },
+    {
+      "ref": "C12",
+      "pos": [
+        1620,
+        -40
+      ],
+      "type": "capacitor",
+      "value": "100n",
+      "kind": "film"
+    },
+    {
+      "ref": "R21",
+      "pos": [
+        1700,
+        -120
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "430k"
+    },
+    {
+      "ref": "R22",
+      "pos": [
+        1700,
+        40
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "100k"
+    },
+    {
+      "ref": "Q4",
+      "pos": [
+        1780,
+        -40
+      ],
+      "note": "A recovery stage: a little gain (R23 over R24) after the tone's loss.",
+      "type": "bjt",
+      "model": "2N5088"
+    },
+    {
+      "ref": "R23",
+      "pos": [
+        1800,
+        -140
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "10k"
+    },
+    {
+      "ref": "R24",
+      "pos": [
+        1800,
+        20
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "2k2"
+    },
+    {
+      "ref": "C13",
+      "pos": [
+        1860,
+        -100
+      ],
+      "type": "capacitor",
+      "value": "100n",
+      "kind": "film"
+    },
+    {
+      "ref": "VR3",
+      "pos": [
+        1940,
+        -100
+      ],
+      "rot": 180,
+      "type": "pot",
+      "value": "100k",
+      "label": "Volume"
+    },
+    {
+      "ref": "OUT",
+      "pos": [
+        2020,
+        0
+      ],
+      "type": "amp"
+    }
+  ],
+  "wires": [
+    {
+      "from": [
+        80,
+        -300
+      ],
+      "to": [
+        140,
+        -300
+      ]
+    },
+    {
+      "from": [
+        140,
+        -300
+      ],
+      "to": [
+        140,
+        -280
+      ]
+    },
+    {
+      "from": [
+        -20,
+        -300
+      ],
+      "to": [
+        40,
+        -300
+      ]
+    },
+    {
+      "from": [
+        20,
+        0
+      ],
+      "to": [
+        80,
+        0
+      ]
+    },
+    {
+      "from": [
+        40,
+        0
+      ],
+      "to": [
+        40,
+        20
+      ]
+    },
+    {
+      "from": [
+        120,
+        0
+      ],
+      "to": [
+        160,
+        0
+      ]
+    },
+    {
+      "from": [
+        200,
+        0
+      ],
+      "to": [
+        320,
+        0
+      ]
+    },
+    {
+      "from": [
+        240,
+        0
+      ],
+      "to": [
+        240,
+        -120
+      ]
+    },
+    {
+      "from": [
+        240,
+        -120
+      ],
+      "to": [
+        280,
+        -120
+      ]
+    },
+    {
+      "from": [
+        240,
+        -60
+      ],
+      "to": [
+        280,
+        -60
+      ]
+    },
+    {
+      "from": [
+        240,
+        0
+      ],
+      "to": [
+        240,
+        40
+      ]
+    },
+    {
+      "from": [
+        360,
+        -20
+      ],
+      "to": [
+        360,
+        -160
+      ]
+    },
+    {
+      "from": [
+        320,
+        -60
+      ],
+      "to": [
+        360,
+        -60
+      ]
+    },
+    {
+      "from": [
+        320,
+        -120
+      ],
+      "to": [
+        360,
+        -120
+      ]
+    },
+    {
+      "from": [
+        360,
+        20
+      ],
+      "to": [
+        360,
+        40
+      ]
+    },
+    {
+      "from": [
+        360,
+        -60
+      ],
+      "to": [
+        400,
+        -60
+      ]
+    },
+    {
+      "from": [
+        440,
+        -60
+      ],
+      "to": [
+        500,
+        -60
+      ]
+    },
+    {
+      "from": [
+        500,
+        -60
+      ],
+      "to": [
+        500,
+        -20
+      ]
+    },
+    {
+      "from": [
+        480,
+        0
+      ],
+      "to": [
+        460,
+        0
+      ]
+    },
+    {
+      "from": [
+        460,
+        0
+      ],
+      "to": [
+        460,
+        40
+      ]
+    },
+    {
+      "from": [
+        520,
+        0
+      ],
+      "to": [
+        540,
+        0
+      ]
+    },
+    {
+      "from": [
+        580,
+        0
+      ],
+      "to": [
+        600,
+        0
+      ]
+    },
+    {
+      "from": [
+        640,
+        0
+      ],
+      "to": [
+        760,
+        0
+      ]
+    },
+    {
+      "from": [
+        680,
+        0
+      ],
+      "to": [
+        680,
+        -120
+      ]
+    },
+    {
+      "from": [
+        680,
+        -120
+      ],
+      "to": [
+        720,
+        -120
+      ]
+    },
+    {
+      "from": [
+        680,
+        -60
+      ],
+      "to": [
+        720,
+        -60
+      ]
+    },
+    {
+      "from": [
+        680,
+        0
+      ],
+      "to": [
+        680,
+        40
+      ]
+    },
+    {
+      "from": [
+        800,
+        -20
+      ],
+      "to": [
+        800,
+        -160
+      ]
+    },
+    {
+      "from": [
+        760,
+        -60
+      ],
+      "to": [
+        800,
+        -60
+      ]
+    },
+    {
+      "from": [
+        760,
+        -120
+      ],
+      "to": [
+        800,
+        -120
+      ]
+    },
+    {
+      "from": [
+        800,
+        20
+      ],
+      "to": [
+        800,
+        40
+      ]
+    },
+    {
+      "from": [
+        800,
+        -60
+      ],
+      "to": [
+        840,
+        -60
+      ]
+    },
+    {
+      "from": [
+        880,
+        -60
+      ],
+      "to": [
+        900,
+        -60
+      ]
+    },
+    {
+      "from": [
+        940,
+        -60
+      ],
+      "to": [
+        980,
+        -60
+      ]
+    },
+    {
+      "from": [
+        980,
+        -120
+      ],
+      "to": [
+        980,
+        0
+      ]
+    },
+    {
+      "from": [
+        980,
+        0
+      ],
+      "to": [
+        1140,
+        0
+      ]
+    },
+    {
+      "from": [
+        980,
+        0
+      ],
+      "to": [
+        980,
+        40
+      ]
+    },
+    {
+      "from": [
+        980,
+        -60
+      ],
+      "to": [
+        1020,
+        -60
+      ]
+    },
+    {
+      "from": [
+        980,
+        -160
+      ],
+      "to": [
+        980,
+        -240
+      ]
+    },
+    {
+      "from": [
+        980,
+        -240
+      ],
+      "to": [
+        1020,
+        -240
+      ]
+    },
+    {
+      "from": [
+        980,
+        -180
+      ],
+      "to": [
+        1020,
+        -180
+      ]
+    },
+    {
+      "from": [
+        1060,
+        -240
+      ],
+      "to": [
+        1080,
+        -240
+      ]
+    },
+    {
+      "from": [
+        1080,
+        -240
+      ],
+      "to": [
+        1080,
+        -180
+      ]
+    },
+    {
+      "from": [
+        1060,
+        -180
+      ],
+      "to": [
+        1080,
+        -180
+      ]
+    },
+    {
+      "from": [
+        1080,
+        -200
+      ],
+      "to": [
+        1100,
+        -200
+      ]
+    },
+    {
+      "from": [
+        1180,
+        -20
+      ],
+      "to": [
+        1180,
+        -260
+      ]
+    },
+    {
+      "from": [
+        1140,
+        -200
+      ],
+      "to": [
+        1180,
+        -200
+      ]
+    },
+    {
+      "from": [
+        1060,
+        -60
+      ],
+      "to": [
+        1180,
+        -60
+      ]
+    },
+    {
+      "from": [
+        1180,
+        20
+      ],
+      "to": [
+        1180,
+        40
+      ]
+    },
+    {
+      "from": [
+        1180,
+        -60
+      ],
+      "to": [
+        1260,
+        -60
+      ]
+    },
+    {
+      "from": [
+        1260,
+        -220
+      ],
+      "to": [
+        1260,
+        40
+      ]
+    },
+    {
+      "from": [
+        1260,
+        40
+      ],
+      "to": [
+        1320,
+        40
+      ]
+    },
+    {
+      "from": [
+        1260,
+        -220
+      ],
+      "to": [
+        1380,
+        -220
+      ]
+    },
+    {
+      "from": [
+        1260,
+        -160
+      ],
+      "to": [
+        1320,
+        -160
+      ]
+    },
+    {
+      "from": [
+        1360,
+        -160
+      ],
+      "to": [
+        1420,
+        -160
+      ]
+    },
+    {
+      "from": [
+        1420,
+        -160
+      ],
+      "to": [
+        1420,
+        -60
+      ]
+    },
+    {
+      "from": [
+        1420,
+        -160
+      ],
+      "to": [
+        1480,
+        -160
+      ]
+    },
+    {
+      "from": [
+        1360,
+        40
+      ],
+      "to": [
+        1420,
+        40
+      ]
+    },
+    {
+      "from": [
+        1420,
+        -20
+      ],
+      "to": [
+        1420,
+        60
+      ]
+    },
+    {
+      "from": [
+        1420,
+        100
+      ],
+      "to": [
+        1420,
+        120
+      ]
+    },
+    {
+      "from": [
+        1420,
+        -220
+      ],
+      "to": [
+        1560,
+        -220
+      ]
+    },
+    {
+      "from": [
+        1560,
+        -220
+      ],
+      "to": [
+        1560,
+        -40
+      ]
+    },
+    {
+      "from": [
+        1440,
+        -40
+      ],
+      "to": [
+        1600,
+        -40
+      ]
+    },
+    {
+      "from": [
+        1640,
+        -40
+      ],
+      "to": [
+        1760,
+        -40
+      ]
+    },
+    {
+      "from": [
+        1700,
+        -40
+      ],
+      "to": [
+        1700,
+        -100
+      ]
+    },
+    {
+      "from": [
+        1700,
+        -40
+      ],
+      "to": [
+        1700,
+        20
+      ]
+    },
+    {
+      "from": [
+        1800,
+        -60
+      ],
+      "to": [
+        1800,
+        -120
+      ]
+    },
+    {
+      "from": [
+        1800,
+        -20
+      ],
+      "to": [
+        1800,
+        0
+      ]
+    },
+    {
+      "from": [
+        1800,
+        -100
+      ],
+      "to": [
+        1840,
+        -100
+      ]
+    },
+    {
+      "from": [
+        1880,
+        -100
+      ],
+      "to": [
+        1920,
+        -100
+      ]
+    },
+    {
+      "from": [
+        1940,
+        -80
+      ],
+      "to": [
+        1940,
+        0
+      ]
+    },
+    {
+      "from": [
+        1940,
+        0
+      ],
+      "to": [
+        2000,
+        0
+      ]
+    },
+    {
+      "from": [
+        1960,
+        -100
+      ],
+      "to": [
+        2000,
+        -100
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "net": "V+",
+      "pos": [
+        -20,
+        -300
+      ]
+    },
+    {
+      "net": "VCC",
+      "pos": [
+        140,
+        -300
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        140,
+        -240
+      ]
+    },
+    {
+      "net": "in",
+      "pos": [
+        20,
+        0
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        40,
+        60
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        240,
+        80
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        360,
+        80
+      ]
+    },
+    {
+      "net": "VCC",
+      "pos": [
+        360,
+        -200
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        460,
+        80
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        680,
+        80
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        800,
+        80
+      ]
+    },
+    {
+      "net": "VCC",
+      "pos": [
+        800,
+        -200
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        980,
+        80
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        1180,
+        80
+      ]
+    },
+    {
+      "net": "VCC",
+      "pos": [
+        1180,
+        -300
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        1480,
+        -120
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        1420,
+        160
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        2000,
+        -100
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        1700,
+        60
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        1800,
+        40
+      ]
+    },
+    {
+      "net": "VCC",
+      "pos": [
+        1700,
+        -140
+      ]
+    },
+    {
+      "net": "VCC",
+      "pos": [
+        1800,
+        -160
+      ]
+    },
+    {
+      "net": "out",
+      "pos": [
+        2000,
+        0
+      ]
+    }
+  ],
+  "probes": {
+    "in": "in",
+    "out": "out"
+  },
+  "net_notes": {
+    "VCC": "9 V after D100, filtered by C100: every stage's supply."
+  },
+  "enclosure": {
+    "size": "125B"
+  }
+}

@@ -7,7 +7,7 @@ import json
 import os
 import shutil
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -141,10 +141,15 @@ def reload_kept(page: Page) -> None:
 _saves = itertools.count(1)
 
 
-def open_fixture(page: Page, base_url: str, name: str) -> None:
-    """Save `tests/fixtures/circuits/<name>.json` as a new circuit and open it."""
+def open_fixture(
+    page: Page, base_url: str, name: str, edit: Callable[[dict[str, Any]], None] | None = None
+) -> None:
+    """Save `tests/fixtures/circuits/<name>.json` as a new circuit and open it; `edit`
+    changes the file's data first (a rail's voltage)."""
     page.goto(base_url)
     circuit = json.loads((REPO / "tests" / "fixtures" / "circuits" / f"{name}.json").read_text())
+    if edit:
+        edit(circuit)
     made = {"circuit": circuit, "name": f"{name} {next(_saves)}"}  # a name is saved once
     saved = page.request.post(f"{base_url}api/circuits", data=made)
     open_circuit(page, base_url, "circuit/" + saved.json()["circuit"]["id"])

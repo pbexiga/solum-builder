@@ -197,6 +197,7 @@ def test_starters_are_listed_and_open(monkeypatch: pytest.MonkeyPatch) -> None:
     c = client(monkeypatch, lambda _s: FakeEngine())
     starters = c.get("/api/starters").json()
     assert {s["id"] for s in starters} == {
+        "archibald2022",
         "big-muff-aion-halo",
         "big-muff-pi-v3",
         "boss-bd2",
@@ -205,6 +206,8 @@ def test_starters_are_listed_and_open(monkeypatch: pytest.MonkeyPatch) -> None:
         "boss-ds1-aion",
         "dallas-rangemaster",
         "fuzz-face",
+        "fuzz-war-bellum-mk1",
+        "fuzz-war-bellum-mk2",
         "klon-centaur",
         "klon-centaur-aion",
         "klon-centaur-aion-built",
@@ -216,6 +219,7 @@ def test_starters_are_listed_and_open(monkeypatch: pytest.MonkeyPatch) -> None:
         "tone-bender-mk2",
         "tone-bender-mk2-mode",
         "ts808",
+        "valvecaster",
     }
     view = c.get("/api/starters/ts808").json()
     assert view["circuit"]["name"] == "Ibanez TS808 Tube Screamer"
@@ -292,10 +296,10 @@ def test_models_by_type(monkeypatch: pytest.MonkeyPatch) -> None:
     ]  # fmt: skip
     assert models["chargepump"] == ["ICL7660", "LT1054", "MAX1044", "TC1044S"]
     assert models["mosfet"] == ["2N7000", "BS170", "LND150"]
-    assert models["regulator"] == ["78L12"]
+    assert models["regulator"] == ["78L12", "LM317"]
     assert set(models) == {
         "diode", "led", "jfet", "bjt", "mosfet", "opamp", "inverter", "ota", "chargepump",
-        "regulator",
+        "regulator", "triode",
         "yours", "zeners", "smd",
     }  # fmt: skip
     assert models["yours"] == []  # the user's own models' ids (9c), none in a fresh DATA_DIR
@@ -596,7 +600,7 @@ def test_problems_say_which_ratings_to_fill(monkeypatch: pytest.MonkeyPatch) -> 
     body = client(monkeypatch, missing).post("/api/problems", json={"circuit": circuit}).json()
     assert body["ratings"] == {
         "set": {"C1": 16.0},
-        "rules": ["cap-no-rating", "cap-over-voltage", "cap-rating-close"],
+        "rules": ["cap-no-rating", "cap-over-voltage", "cap-rating-close", "cap-needs-rating"],
     }
 
 

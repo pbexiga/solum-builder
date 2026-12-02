@@ -2,10 +2,10 @@
 pane's measures (Phase 8c, D-106). Pure: topology from the nets, numbers in, numbers out;
 `probe.stages_view` runs the simulations and puts the rows together.
 
-A **stage** is a transistor or an op-amp section the signal passes through. Its kind
-comes from where the signal leaves it: the collector or drain (a gain stage), the
-emitter or source when the collector or drain sits on a supply (a buffer: a follower),
-or an op-amp's output.
+A **stage** is a transistor, a triode or an op-amp section the signal passes through. Its
+kind comes from where the signal leaves it: the collector, drain or plate (a gain stage),
+the emitter, source or cathode when the collector, drain or plate sits on a supply (a
+buffer: a follower; a triode's is a cathode follower, D-428), or an op-amp's output.
 
 A **discrete op-amp** (D-224) is three transistors working as one op-amp, as the BD-2's
 Q2, Q3 and Q4: a matched pair sharing their emitters or sources (the inputs), one of
@@ -40,6 +40,7 @@ from solum.circuit.schema import (
     Opamp,
     Pot,
     Switch,
+    Triode,
     VSource,
 )
 from solum.netlist import input_part
@@ -57,9 +58,12 @@ LEADS_DB = 3.0
 LEVEL_NAMES = {"soft": "soft", "med": "medium", "hard": "hard"}
 
 # where the signal leaves each kind of transistor, and the pin it's measured against
-_OUT_PINS = {"bjt": ("C", "E", "B"), "jfet": ("D", "S", "G"), "mosfet": ("D", "S", "G")}
-# (out, common, in) above; the transistors a stage can be
-Transistor = Bjt | Jfet | Mosfet
+_OUT_PINS = {
+    "bjt": ("C", "E", "B"), "jfet": ("D", "S", "G"), "mosfet": ("D", "S", "G"),
+    "triode": ("P", "K", "G"),  # a tube's plate, cathode and grid (D-428)
+}  # fmt: skip
+# (out, common, in) above; the devices a stage can be, besides an op-amp
+Transistor = Bjt | Jfet | Mosfet | Triode
 
 
 @dataclass(frozen=True)

@@ -8,7 +8,7 @@ dev container (`make dev-image` builds it):
 
 The model-fitting tools are with their skill, in `.claude/skills/fit-model/` (`tools/` the
 working scripts, `worked/` the per-part work the model records cite); the worked example
-of a starter drawn by script is in `.claude/skills/build-starter/`.
+of a starter drawn by script is in `.claude/skills/draw-circuit/`.
 
 | Script | What it does | Runs in |
 |---|---|---|

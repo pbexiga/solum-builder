@@ -23,12 +23,24 @@ from dataclasses import dataclass
 
 from solum.circuit.connectivity import GROUND, Nets
 from solum.circuit.parts import pin_offsets
-from solum.circuit.schema import AmpInput, Battery, Circuit, DcJack, Guitar, Part, Pot, Switch
+from solum.circuit.schema import (
+    AmpInput,
+    Battery,
+    Circuit,
+    DcJack,
+    Guitar,
+    Heater,
+    Part,
+    Pot,
+    Switch,
+    Triode,
+)
 from solum.circuit.switches import POLE_LETTERS, SwitchKind, lug_name
 from solum.export import bom, built_where, chosen_where
 from solum.models import ModelLibrary
 from solum.stripboard.board import Hole, Layout
 from solum.stripboard.footprints import BoardPart
+from solum.view import pin_number
 
 POWER = "power"  # the off-board part that stands for the supplies no drawn part brings
 SUPPLY_PARTS = (Battery, DcJack)  # a drawn supply: its own pins are the supply's wires
@@ -36,18 +48,23 @@ SLEEVE = "S"  # an undrawn jack's sleeve: `IN.S`, on ground
 LUG_GAP = 2  # holes between an off-board part's lugs as drawn
 GAP = 2  # free holes between off-board parts, and between them and the margin
 MARGIN = 3  # the free holes the page draws round the board (board-logic.js's MARGIN)
-ROW, STOMP, TOGGLE, ROTARY = "row", "stomp", "toggle", "rotary"  # how a part is drawn
+ROW, STOMP, TOGGLE, ROTARY, SOCKET = "row", "stomp", "toggle", "rotary", "socket"  # drawn as
+TUBE_PIN_WORDS = {"P": "plate", "G": "grid", "K": "cathode", "F1": "heater", "F2": "heater",
+                  "CT": "heater centre tap"}  # fmt: skip
+SOCKET_PLACES = 10  # a noval socket's pins sit at 9 of 10 places round its ring, the gap the 10th
 Place = tuple[float, float]  # a lug's place in holes from its drawing's top-left hole
 
 
 @dataclass(frozen=True)
 class Lug:
     """An end a wire starts from: `end` as wires name it, `label` as drawn ("2", "T",
-    "V+"), `net` the circuit's net it's on."""
+    "V+"), `net` the circuit's net it's on; `words` what it is when the label doesn't say
+    (a tube's socket pin: "V1A plate", D-430)."""
 
     end: str
     label: str
     net: str
+    words: str = ""
 
 
 @dataclass(frozen=True)
@@ -114,6 +131,26 @@ def ring_drawing(poles: int, throws: int) -> tuple[Hole, list[list[Place]]]:
     return (side, side), found
 
 
+def socket_drawing(count: int) -> tuple[Hole, tuple[Place, ...]]:
+    """A tube socket seen from the wiring side (V5, D-430): `count` pins round a ring of
+    `SOCKET_PLACES` places, the gap at the top, pin 1 the next place clockwise and so on
+    round, as a builder counts them under the chassis."""
+    radius = 3.0
+    side = math.ceil(2 * radius) + 3
+    centre = (side - 1) / 2
+    places = []
+    for n in range(1, count + 1):
+        a = socket_angle(n)
+        places.append((_half(centre + radius * math.cos(a)), _half(centre + radius * math.sin(a))))
+    return (side, side), tuple(places)
+
+
+def socket_angle(pin: int) -> float:
+    """Where a socket's pin is round its ring, seen from the wiring side, in radians from
+    the right, clockwise on the page (y down): the gap at the top, pin 1 just after it."""
+    return math.radians(-90 + 360 * pin / SOCKET_PLACES)
+
+
 def switch_drawing(kind: SwitchKind) -> tuple[str, Hole, dict[str, Place]]:
     """A switch's shape, size and each lug's place by its pin name (A2, or 2 on a single
     pole), every pole's, drawn or not (D-384)."""
@@ -154,7 +191,8 @@ def _drawing(parts: list[Part], pins: list[str]) -> tuple[str, Hole, tuple[Place
 
 def _parts_of(circuit: Circuit, base: str, kind: str) -> list[Part]:
     """The circuit parts one parts-list item stands for: the guitar for `IN`, the amp for
-    `OUT`, a pot's gangs, a switch's poles, else the part itself."""
+    `OUT`, a pot's gangs, a switch's poles, a tube's triodes and heater, else the part
+    itself."""
     if kind == "jack" and base in ("IN", "OUT"):
         wanted = Guitar if base == "IN" else AmpInput
         found: list[Part] = [p for p in circuit.parts if isinstance(p, wanted)]
@@ -163,14 +201,27 @@ def _parts_of(circuit: Circuit, base: str, kind: str) -> list[Part]:
     chosen = chosen_where(circuit)
     return [p for p in circuit.parts if built_where(p, chosen) == "off-board" and (
         p.ref == base or (isinstance(p, Pot) and p.knob == base)
-        or (isinstance(p, Switch) and p.switch == base))]  # fmt: skip
+        or (isinstance(p, Switch) and p.switch == base)
+        or (isinstance(p, Triode | Heater) and p.chip == base))]  # fmt: skip
 
 
 def _kind(parts: list[Part]) -> str:
     part = parts[0]
     if isinstance(part, Guitar | AmpInput):
         return "jack"
+    if isinstance(part, Triode | Heater):
+        return "tube"
     return part.type
+
+
+def _tube_lugs(parts: list[Part], nets: Nets, models: ModelLibrary) -> list[Lug] | None:
+    """A tube's lugs by its socket's pin numbers, 1 to 9, each labelled with its number;
+    None when its model has no pin numbers (then it's drawn as a row by pin name)."""
+    numbered = [(pin_number(p, pin, models), p, pin) for p in parts for pin in pin_offsets(p)]
+    if any(n is None for n, _, _ in numbered):
+        return None
+    return [Lug(f"{p.ref}.{pin}", str(n), nets.net_of(p.ref, pin), f"{p.ref} {TUBE_PIN_WORDS[pin]}")
+            for n, p, pin in sorted(numbered, key=lambda x: x[0] or 0)]  # fmt: skip
 
 
 def off_board_items(circuit: Circuit, nets: Nets, board: Mapping[str, BoardPart],
@@ -188,13 +239,19 @@ def off_board_items(circuit: Circuit, nets: Nets, board: Mapping[str, BoardPart]
             if not parts:
                 continue
             several = len(parts) > 1
-            lugs = [Lug(f"{p.ref}.{pin}", _lug_label(p, pin, several), nets.net_of(p.ref, pin))
-                    for p in parts for pin in pin_offsets(p)]  # fmt: skip
+            tube = _tube_lugs(parts, nets, models) if _kind(parts) == "tube" else None
+            lugs = tube or [Lug(f"{p.ref}.{pin}", _lug_label(p, pin, several),
+                                nets.net_of(p.ref, pin))
+                            for p in parts for pin in pin_offsets(p)]  # fmt: skip
             if isinstance(parts[0], Guitar | AmpInput):
                 lugs.append(Lug(f"{parts[0].ref}.{SLEEVE}", SLEEVE, GROUND))
             if isinstance(parts[0], SUPPLY_PARTS):
                 brought |= {lug.net for lug in lugs}
-            shape, size, places = _drawing(parts, [lug.end.split(".")[1] for lug in lugs])
+            if tube:
+                shape, (size, places) = SOCKET, socket_drawing(int(lugs[-1].label))
+                places = tuple(places[int(lug.label) - 1] for lug in lugs)
+            else:
+                shape, size, places = _drawing(parts, [lug.end.split(".")[1] for lug in lugs])
             items.append(OffItem(base, named, _kind(parts), line.value, line.details,
                                  tuple(lugs), shape, size, places))  # fmt: skip
     carried = {nets.net_of(*pin) for part in board.values() for pin in part.pins.values()}

@@ -6,7 +6,7 @@ build: true
 title: Electrolytic with no voltage rating
 message: "{which} no voltage rating."
 why: >
-  Electrolytics and tantalums are sold by capacitance and voltage rating, so the parts list
+  Electrolytics (bipolar ones too) and tantalums are sold by capacitance and voltage rating, so the parts list
   needs both. With a rating in the file, the checks also warn when the DC across one comes
   too close to it.
 fix: "Give each a voltage rating in its form: {advice} here."
@@ -18,6 +18,11 @@ fixtures:
         - {ref: C1, type: capacitor, nets: [a, GND], value: 100u, kind: electrolytic}
         - {ref: C2, type: capacitor, nets: [a, GND], value: 10u, kind: tantalum}
       expect: [C1, C2]
+    - rails: {V+: 9}
+      parts:   # a bipolar electrolytic is bought by its rating too (D-435)
+        - {ref: R1, type: resistor, nets: [V+, a], value: 10k}
+        - {ref: C1, type: capacitor, nets: [a, GND], value: 10u, kind: bipolar}
+      expect: [C1]
   good:
     - rails: {V+: 9}
       parts:   # a film needs no rating to be bought

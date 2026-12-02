@@ -1,0 +1,34 @@
+* Tube stage
+V_RAIL1 v_ 0 DC 12
+V_IN in 0 DC 0
+C1 in g 2.2e-08
+R1 g 0 1000000
+R2 v_ p 100000
+R3 k 0 1500
+C2 p o 1e-07
+R4 o 0 1000000
+R_LV1A_P p k 1e+12
+R_LV1A_G g k 1e+12
+V_MV1A_P p m_v1a_p DC 0
+V_MV1A_G g m_v1a_g DC 0
+X_V1A m_v1a_p m_v1a_g k 12AX7
+R_LV1B_P v_ 0 1e+12
+V_MV1B_P v_ m_v1b_p DC 0
+V_MV1B_G 0 m_v1b_g DC 0
+X_V1B m_v1b_p m_v1b_g 0 12AX7
+R_V1C_1 v_ v1c_ct 42
+R_V1C_2 v1c_ct 0 42
+R_OUT o 0 1000000
+* 12AX7 triode, one section (our model, D-426: JJ Electronic ECC83S data sheet (2 pages, current production); Merlin Blencowe, Triodes at Low Voltages (valvewizard.co.uk))
+* Dempwolf-Holters-Zolzer cathode laws, low-voltage handed over to high by s = 1/(1+(Va/Vx)^2)
+* G=0.00179643, mu=93.7641, gamma=1.13968, C=2.93112, Gg=0.000533909, xi=1.24626, Cg=7.10973, G_lo=0.00206889, mu_lo=54.0994, gamma_lo=1.26671, C_lo=6.20646, Vx=22.2705
+.subckt 12AX7 P G K
+* pins: plate grid cathode
+Bp P K I = max((1/(1+(max(V(P,K),0)/22.2705)*(max(V(P,K),0)/22.2705)))*0.00206889*pwr(ln(1+exp(6.20646*(V(P,K)/54.0994+V(G,K))))/6.20646,1.26671)+(1-(1/(1+(max(V(P,K),0)/22.2705)*(max(V(P,K),0)/22.2705))))*0.00179643*pwr(ln(1+exp(2.93112*(V(P,K)/93.7641+V(G,K))))/2.93112,1.13968)-0.000533909*pwr(ln(1+exp(7.10973*V(G,K)))/7.10973,1.24626),0)*(1-exp(-max(V(P,K),0)/0.1))
+Bg G K I = 0.000533909*pwr(ln(1+exp(7.10973*V(G,K)))/7.10973,1.24626)
+Cgk G K 1.6e-12
+Cga G P 1.7e-12
+Cak P K 3.3e-13
+.ends 12AX7
+.op
+.end

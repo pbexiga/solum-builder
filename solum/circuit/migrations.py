@@ -1117,6 +1117,19 @@ def _v42_to_v43(data: Data) -> Data:
     return {**data, "stripboard": {**board, "bodies": bodies}} if bodies else data
 
 
+def _v43_to_v44(data: Data) -> Data:
+    """v44 (D-427) added the dual triode (`triode`, its `heater`); an older file has none,
+    so a v43 file is a valid v44 file. The bump stops an older build reading tubes."""
+    return data
+
+
+def _v44_to_v45(data: Data) -> Data:
+    """v45 (D-435) added the bipolar electrolytic (a capacitor's kind `bipolar`); an older
+    file has none, so a v44 file is a valid v45 file. The bump stops an older build reading
+    one."""
+    return data
+
+
 MIGRATIONS: dict[int, Migration] = {
     1: _v1_to_v2, 2: _v2_to_v3, 3: _v3_to_v4, 4: _v4_to_v5, 5: _v5_to_v6, 6: _v6_to_v7,
     7: _v7_to_v8, 8: _v8_to_v9, 9: _v9_to_v10,
@@ -1128,6 +1141,7 @@ MIGRATIONS: dict[int, Migration] = {
     31: _v31_to_v32, 32: _v32_to_v33, 33: _v33_to_v34, 34: _v34_to_v35,
     35: _v35_to_v36, 36: _v36_to_v37, 37: _v37_to_v38, 38: _v38_to_v39,
     39: _v39_to_v40, 40: _v40_to_v41, 41: _v41_to_v42, 42: _v42_to_v43,
+    43: _v43_to_v44, 44: _v44_to_v45,
 }  # fmt: skip
 
 

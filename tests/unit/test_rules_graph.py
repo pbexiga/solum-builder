@@ -1,7 +1,9 @@
 """Connectivity graphs for the topology rules (solum/rules/graph.py), by hand."""
 
+import pytest
+
 from solum.circuit.build import CircuitBuilder
-from solum.circuit.connectivity import connect
+from solum.circuit.connectivity import GROUND, connect
 from solum.rules import graph
 
 
@@ -149,3 +151,29 @@ def test_big_caps_to_a_supply_make_ac_grounds() -> None:
     )
     n = connect(c)
     assert graph.ac_grounds(c, n, {"GND", "V+"}) == {"VREF"}
+
+
+def test_ohms_between_adds_series_and_parallel_and_ignores_the_rest() -> None:
+    """D-429: a grid stopper 68k then a 1M leak; 2M2 across it in parallel; a capacitor and
+    a loose 10k island change nothing; no resistive path is infinity."""
+    c = (
+        CircuitBuilder()
+        .rail("V+", 250.0)
+        .part("R1", "resistor", "g", "x", value="68k")
+        .part("R2", "resistor", "x", "0", value="1M")
+        .part("R3", "resistor", "g", "0", value="2M2")
+        .part("C1", "capacitor", "g", "0", value="100n")
+        .part("R4", "resistor", "y", "z", value="10k")
+        .part("C2", "capacitor", "V+", "w", value="47u")
+        .part("R5", "resistor", "w", "V+", value="10k")
+        .build()
+    )
+    nets = connect(c)
+    series = 68e3 + 1e6
+    assert graph.ohms_between(c, nets, ["g"], [GROUND]) == pytest.approx(
+        series * 2.2e6 / (series + 2.2e6)
+    )
+    assert graph.ohms_between(c, nets, ["x"], [GROUND, "g"]) == pytest.approx(1 / (1 / 68e3 + 1e-6))
+    assert graph.ohms_between(c, nets, ["y"], [GROUND]) == float("inf")
+    assert graph.ohms_between(c, nets, ["w"], ["V+"]) == pytest.approx(10e3)
+    assert graph.ohms_between(c, nets, [GROUND], [GROUND]) == 0.0

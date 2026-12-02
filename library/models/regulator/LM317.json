@@ -1,0 +1,61 @@
+{
+  "id": "LM317",
+  "type": "regulator",
+  "description": "LM317 adjustable regulator, 1.25 V to 37 V, 1.5 A (TI LM317): two resistors set its output, such as a tube's heater supply",
+  "kind": "behavioural",
+  "manufacturer": "Texas Instruments",
+  "source": {
+    "url": "https://www.ti.com/lit/ds/symlink/lm317.pdf",
+    "retrieved": "2026-12-02",
+    "licence": "values read from the manufacturer's data sheet",
+    "original": "Texas Instruments"
+  },
+  "datasheet": "https://www.ti.com/lit/ds/symlink/lm317.pdf",
+  "note": "A behavioural model, not the chip's circuit: the sheet's typical figures (reference voltage, dropout, adjustment pin current, line and load regulation) drive Solum Builder's own model of a regulator (D-227), held above its ADJ pin rather than ground (D-436): Vout = 1.25 V x (1 + R2/R1) + 50 uA x R2, R1 from OUT to ADJ, R2 from ADJ to ground. TI's own TO-220 is the legacy chip and no longer sold; buy ST's or onsemi's LM317T, the same pinout (ADJ 1, OUT 2, IN 3; the tab is OUT). Not modelled: its current limit, thermal shutdown, ripple rejection rising with a cap on ADJ, and the minimum load current (3.5 mA typ, 10 mA max at 40 V across): TI's 240 ohm R1 draws 5.2 mA on its own, so keep R1 at 240 ohms or less.",
+  "ratings": {
+    "vio_max": 40.0
+  },
+  "rating_sources": {
+    "vio_max": "Texas Instruments LM317 data sheet, SLVS044Z (rev. April 2025): Absolute Maximum Ratings, input-output voltage differential 40 V (the regulator floats: it sees only the input-to-output difference)"
+  },
+  "package": {
+    "name": "TO-220",
+    "pins": {
+      "adj": 1,
+      "out": 2,
+      "in": 3
+    },
+    "source": "Texas Instruments LM317 data sheet, SLVS044Z (rev. April 2025), Pin Functions: TO-220 ADJUST 1, OUTPUT 2 and tab, INPUT 3 (Figure 5-2, KCS or KCT, top view); ST's LM317T the same (DS0433 Rev 22, Figure 1)."
+  },
+  "params": {
+    "v_out": 1.25,
+    "v_in_ref": 6.25,
+    "line": 0.000125,
+    "r_out": 0.00084,
+    "v_dropout": 1.65,
+    "i_bias": 0.00005
+  },
+  "param_sources": {
+    "v_out": "Texas Instruments LM317 data sheet, SLVS044Z (rev. April 2025), Electrical Characteristics: reference voltage 1.25 V typ at TJ = 25 C (1.2 to 1.3 V over 3 V <= VIN - VOUT <= 40 V, 10 mA to 1.5 A): what it holds OUT above ADJ",
+    "v_in_ref": "the same table's test condition, VIN - VOUT = 5 V, so 6.25 V from IN to ADJ, where the reference voltage is given",
+    "line": "the same table: line regulation 0.01 %/V typ at TJ = 25 C, of the output per input volt; held at the reference, 0.0001 x 1.25 V = 0.000125 V per volt",
+    "r_out": "the same table: load regulation 0.1 % of VO typ for VO >= 5 V over IO = 10 mA to 1500 mA (legacy chip, TJ = 25 C); at the reference, 0.001 x 1.25 V / 1.49 A = 0.84 milliohms, which the divider scales with the output as the real chip's",
+    "v_dropout": "Figure 6-18, Dropout Voltage vs Temperature (new chip), read at 25 C for a 100 mV drop: about 1.65 V at 200 mA (1.5 V at 20 mA, 2.1 V at 1.5 A); the recommended operating conditions ask for 3 V from input to output",
+    "i_bias": "the same table: adjustment pin current 50 uA typ (100 max): it flows out of ADJ into R2"
+  },
+  "validation": [
+    {
+      "quantity": "vout",
+      "conditions": {
+        "supply": 6.25,
+        "load": 0.01
+      },
+      "simulated": 1.25,
+      "datasheet": {
+        "typ": 1.25,
+        "tol": 0.05,
+        "source": "Texas Instruments LM317 data sheet, SLVS044Z (rev. April 2025), Electrical Characteristics: reference voltage 1.2 to 1.3 V (1.25 V typ) at VIN - VOUT = 5 V, IOUT = 10 mA; with ADJ on ground the output is the reference (Description: 'clamping the adjustment terminal to ground ... programs the output to 1.25V')"
+      }
+    }
+  ]
+}

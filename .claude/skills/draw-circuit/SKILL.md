@@ -1,16 +1,24 @@
 ---
 name: draw-circuit
-description: Draw a circuit as a Solum Builder file the user can open in the app (parts placed, real wires, checked against the intended netlist, no Problems), and put it in their circuits folder. Use when the user wants a circuit you've worked out together drawn, a schematic turned into a file to open, or asks how to get a circuit into the app without drawing it by hand.
+description: Turn a schematic (a picture, a PDF, a published page) or a circuit worked out with the user into a Solum Builder circuit file that opens as a readable drawing and simulates (parts placed, real wires, checked against the intended netlist, no Problems); then ask whether it's the user's own circuit (put in their circuits folder or imported with File → Import) or a starter shipped with the app (with its acceptance file). Use when the user wants a schematic or a circuit in the app without drawing it by hand, a new starter, or a pedal from the wish list.
 ---
 
 # Draw a circuit for the app
 
 An agent can't draw in the editor, so it writes the circuit file. A circuit is one JSON
 file; the app lists every file in its circuits folder, so "importing" is copying the file
-there. This skill is how to make a file that opens as a readable drawing and simulates.
+there. This skill is how to make a file that opens as a readable drawing and simulates,
+from a schematic or from a design worked out together, and where it goes after: the user's
+own circuits, or the app's starters.
 
-A published pedal meant to ship as a starter is the `build-starter` skill's job (it adds
-the source's figures and an acceptance file). This one is for the user's own circuits.
+The drawing is the same either way. Only the end differs:
+
+- **The user's own circuit** (the default): `"starter"` left out, handed over as in
+  *Getting the file into the app*. Nothing in the repo changes.
+- **A starter**: a file in `library/starters/` that ships with the app for everyone and is
+  an acceptance test (D-019), so it needs a published source and the steps in *As a
+  starter*. The app's *Save as* turns a starter the user opens into their own circuit
+  (`"starter": false`), so the same drawing serves both.
 
 ## Where the truth is
 
@@ -21,26 +29,30 @@ The code wins over this page. Read the part you need:
 - `solum/circuit/parts.py`: each part's pins and where they are (`PIN_OFFSETS`).
 - `solum/circuit/refs.py`: the ref each part type takes (R1, VR1, IC1A, IN, OUT).
 - `solum/circuit/switches.py`: the switch types (`KINDS`) and their lugs.
-- `library/models/<type>/`: the models that exist, one `.json` each (the user's own are in
-  their data folder's `models/`).
+- `library/models/<type>/`: the models that exist, one `.json` each, with each part's
+  package pinout (`package.pins`; the user's own models are in their data folder's
+  `models/`).
 - `solum/circuit/draw.py`: `Drawing`, the helper the script uses.
 
 ## Steps
 
-1. **Agree the circuit** with the user: what it does, each stage, the knobs and their
-   names, the supply. Say where every value comes from: the user, a source you can both
-   read, or arithmetic you show (a corner is 1/(2πRC), a gain 1 + Rf/Rg). Never pass off
-   a remembered value of a published pedal as its real one: fetch the schematic or say it
-   is from memory and unchecked.
+1. **Know the circuit.** From a schematic: read it (*Reading a schematic*) and say where
+   it's from. From a design worked out with the user: agree what it does, each stage, the
+   knobs and their names, the supply. Say where every value comes from: the schematic, the
+   user, or arithmetic you show (a corner is 1/(2πRC), a gain 1 + Rf/Rg). Never pass off a
+   remembered value of a published pedal as its real one: fetch the schematic or say it is
+   from memory and unchecked.
 2. **Check the models.** Every transistor, diode, LED, op-amp and chip needs a model that
    exists (`ls library/models/opamp/`). A missing one: offer the nearest and say so, or
    the `fit-model` skill when the user wants the real part.
 3. **Write the netlist meant**: a set of pins per net (`{"C1.2", "R2.2", "IC1.+"}`). This
-   is what the drawing is checked against, so write it from the design before drawing and
-   never change it to make a drawing pass.
+   is what the drawing is checked against, so write it from the schematic or the design
+   before drawing and never change it to make a drawing pass.
 4. **Draw by script**, in `scratch/drawn/<id>.py` (git ignores `scratch/`). Copy
-   `example_boost.py` here: it shows every step. Lay it out as schematics are read: signal
-   left to right, supply at the top, ground at the bottom.
+   `example_boost.py` here: it shows every step (`make_klon.py` is a bigger one, a starter
+   with a bypass board). Lay it out as the schematic draws it, or as schematics are read:
+   signal left to right, supply at the top, ground at the bottom; refs as the source
+   numbers them.
 5. **Run it and look**:
    ```
    make run CMD="python scratch/drawn/<id>.py"
@@ -50,14 +62,40 @@ The code wins over this page. Read the part you need:
    in the real app (temporary folders, nobody's circuits touched), prints its Problems and
    DC voltages, and saves `scratch/drawn/<id>.png`. Read the picture: fix text over
    text, wires through parts and labels on top of each other, then look again. Problems
-   should be none; one that is true of the design is told to the user, not hidden.
-6. **Measure what was designed**: `make run CMD="solum run scratch/drawn/<id>.json --ac
-   out"` gives the gain and corners at a net (`--op` the DC voltages, `--tran out` the
-   waveform's figures). Compare them with step 1's arithmetic and tell the user both.
-7. **Hand it over** (next section), and say what to look at in the app.
+   should be none; one that is true of the circuit is told to the user, not hidden.
+6. **Measure it**: `make run CMD="solum run scratch/drawn/<id>.json --ac out"` gives the
+   gain and corners at a net (`--op` the DC voltages, `--tran out` the waveform's figures).
+   Compare them with step 1's arithmetic or the source's figures and tell the user both. A
+   circuit that's silent or has every transistor saturated is usually a misread schematic:
+   read it again before blaming the circuit.
+7. **Ask where it goes**, unless the user already said: "Is this your own circuit, or
+   should it ship with the app as a starter?" A starter needs a published schematic whose
+   terms allow drawing from it (*As a starter*); a circuit of the user's own, or from a
+   source that forbids it, can only be their own file.
+8. **Hand it over**: their own, as in *Getting the file into the app*; a starter, as in
+   *As a starter*. Say what to look at in the app: the drawing, the knobs' names, anything
+   judged.
+
+## Reading a schematic
+
+- **A PDF**: render the page as a picture big enough to read pin numbers (`pdftoppm -f 4 -l
+  4 -r 300 -png doc.pdf page`), turn it upright, and crop it into pieces: one stage at a
+  time, zoomed, rather than the whole page at once. `pdftotext -layout` gives the parts
+  list's values as text: take values from the list and the drawing both, and say when they
+  differ.
+- **Every junction**: a dot joins, a plain crossing doesn't. Follow each net to its ends
+  and write it down as you go (step 3's netlist).
+- **Pin numbers**: a pot's lug 1, 2 (wiper) and 3, a transistor's 1, 2, 3. Our pot's lug 3
+  is the clockwise end, so a knob turns up clockwise as on the pedal.
+- **Transistor symbols**: where the arrow is says which leg is the emitter. Check the
+  source's pin numbers against the part's package (`package.pins` in its model's `.json`:
+  a 2N5088 is TO-92 E, B, C). A transistor drawn reversed (the emitter to the collector
+  load) can be on purpose: the Fuzz War MKI's are (D-432), and the `bjt-reversed` warning
+  then says so.
+- **What isn't drawn**: a bypass footswitch, LED and DC jack are usually left out of a
+  starter (the supply is an ideal 9 V into the polarity diode, as the other starters').
 
 ## Getting the file into the app
-
 The circuits folder is `circuits/` inside the app's data folder: `data/` beside
 `compose.yaml` unless `DATA_DIR` says otherwise (`.env`, or the environment); File →
 Settings… in the app shows it (with Docker, the host path is the one to use).
@@ -83,6 +121,53 @@ that copy in `scratch/drawn/`), replace it; if it differs, the user has edited i
 app, so ask whether to replace it or use a new name. Once the user edits in the app, their
 file is the circuit: read it back (`solum.circuit.io.load_circuit`) before changing
 anything, and don't redraw from the old script.
+
+## As a starter
+
+A starter is a real pedal, opened from File → New from starter, and an acceptance test:
+the simulation has to match the source's measured or worked figures (D-019).
+`docs/maintain/add-a-starter.md` is the full list of what one needs (source, models,
+drawing, notes, parts list, no Problems) and the wish list. Read it first.
+
+Rules:
+
+- Never fill a value from memory: every part value comes from the source's schematic or
+  parts list, every expected figure from its text, table or graph, with the link, the
+  Wayback snapshot (`https://archive.org/wayback/available?url=…`) and the date read.
+- A non-commercial source (ElectroSmash, CC BY-NC) is cited and said in our own words
+  (`says`), never quoted (D-292). Aion FX's notes are reworded and credited too (D-213).
+- A figure the simulation misses gets `known_gap` with the reason worked by hand. Never a
+  wider tolerance after the fact.
+- A value read off a graph is `from: image` and waits for the user to confirm it.
+- No published figures at all: the starter may ship with no checks, said in `omitted` with
+  the simulation's own figures (D-214), once the user agrees.
+
+Steps, after the drawing's:
+
+1. **The file**: the script writes `library/starters/<id>.json` with
+   `d.circuit(name, id="<id>", starter=True, …)` (pass the id: the name's own id rarely
+   reads well), its description (what the pedal is, its year, the source, any
+   substitution), tags, enclosure and notes on the parts that matter. Run it with
+   `make run CMD="python <script>"`; keep the script in `scratch/`.
+2. **Parts list**: each capacitor's type, each electrolytic's rating, the enclosure: from
+   the source first, else the app's advice (add-a-starter.md, point 5).
+3. **The acceptance file**, `tests/fixtures/acceptance/<id>.expected.yaml`: copy one that
+   is close; add-a-starter.md's step 3 lists its fields.
+4. **The tests that list starters**: `tests/unit/test_api.py` (the starters' ids),
+   `docs/guide/whats-included.md` (a line each), `tests/sim/test_starter_knobs.py` (a
+   starter with a Fuzz, Drive, Gain, Sustain… knob).
+5. **Run the rules and the acceptance tests**: `make test`, then
+   `make run CMD="python -m pytest -q -n 8 tests/rules tests/sim"` and the acceptance
+   file's own (`tests/acceptance/test_starters.py`). Problems must be empty for the starter
+   (a true warning goes in `tests/rules/corpus_warnings.yaml` with its reason); the
+   mutation test's unseen breakages go in `tests/rules/mutation_gaps.yaml` with theirs.
+   Netlist snapshots are new files to review. `make check` and `make accept` before the
+   phase ends.
+6. **Record it**: a decision in `docs/DECISIONS.md` (source, substitutions, anything
+   judged), the wish list's row in add-a-starter.md, `THIRD-PARTY-NOTICES.md` if the
+   source is new.
+7. **Tell the user** what to look at in the app: the drawing, the knobs' names, and any
+   `from: image` value waiting for them.
 
 ## The file
 

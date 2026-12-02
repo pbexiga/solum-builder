@@ -127,8 +127,7 @@ The instructions are in [`AGENTS.md`](../../AGENTS.md), the file coding agents r
 | Skill | What it does |
 |---|---|
 | `fit-model` | Fits our own SPICE model to a maker's datasheet (BJT, diode, LED, JFET, op-amp) and adds it to `library/models/` with its record and measured checks. Holds the fitting tools (`tools/`) and the worked fits the model records cite (`worked/`). |
-| `build-starter` | Turns a published pedal schematic into a starter circuit with its acceptance file: drawn by script, models checked, expected values from the source, no Problems. Holds a worked example (`make_klon.py`). |
-| `draw-circuit` | Draws a circuit worked out with the user as a file they open in the app: parts placed and wired by script, the drawn nets checked against the netlist meant, looked at in the real app (Problems, DC voltages, a picture), then copied into their circuits folder. Holds a worked example (`example_boost.py`) and the look (`look.py`). |
+| `draw-circuit` | Turns a schematic (a picture, a PDF, a published page) or a circuit worked out with the user into a file the app opens: parts placed and wired by script, the drawn nets checked against the netlist meant, looked at in the real app (Problems, DC voltages, a picture). Then asks where it goes: the user's circuits folder, or a starter with its acceptance file (models checked, expected values from the source). Holds two worked examples (`example_boost.py`, `make_klon.py`) and the look (`look.py`). |
 
 The skills are in Claude Code's format; another agent can read a skill's `SKILL.md` and follow it.
 

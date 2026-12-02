@@ -119,7 +119,7 @@ class CircuitBuilder:
         """A charge pump wired as the datasheet's doubler onto `double`, inverter onto
         `invert`, or both (D-226): the chip, its pump cap and diodes, its flying cap, on
         the next free C and D refs. No reservoirs: add those as parts. `boost=True` wires
-        pin 1 to `supply`, as a TC1044S's boost is wired."""
+        pin 1 to `supply`, as a TC1044S's boost is wired; `pins` wires pins 1, 6, 7 to nets."""
 
         def next_ref(prefix: str) -> str:
             taken = {p["ref"] for p in self.parts}
@@ -127,8 +127,11 @@ class CircuitBuilder:
 
         fields.setdefault("model", "TC1044S")
         cp, cm = f"{ref}_cp", f"{ref}_cm"
-        boost: dict[str, str | None] | None = {"1": supply} if fields.pop("boost", False) else None
-        self.part(ref, "chargepump", supply, invert or "0", "0", cp, cm, pins=boost, **fields)
+        pins: dict[str, str | None] = fields.pop("pins", None) or {}
+        if fields.pop("boost", False):
+            pins["1"] = supply
+        self.part(ref, "chargepump", supply, invert or "0", "0", cp, cm, pins=pins or None,
+                  **fields)  # fmt: skip
         if invert:
             self.part(next_ref("C"), "capacitor", cp, cm, value=cap, kind="electrolytic")
         if double:

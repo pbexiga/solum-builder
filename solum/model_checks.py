@@ -28,6 +28,9 @@ def _op(engine: SimEngine, models: ModelLibrary, b: CircuitBuilder) -> dict[str,
             vec = f"@{name.lower()}[{key}]"
             if vec in vectors:
                 out[f"{ref}.{key}"] = float(vectors[vec][0].real)
+    for vec in vectors:  # a source's current, into its + terminal: "V1.i"
+        if vec.endswith("#branch"):
+            out[f"{vec.removesuffix('#branch').upper()}.i"] = float(vectors[vec][0].real)
     return out
 
 
@@ -409,6 +412,52 @@ def regulator_vout(
     return _op(engine, models, b)["o"]
 
 
+def triode_ia(engine: SimEngine, models: ModelLibrary, model: Model, b_plus: float, ra: float,
+              rk: float) -> float:  # fmt: skip
+    """A triode's plate current in a common-cathode stage with cathode bias, as a sheet's
+    resistance-coupled table gives it (D-427): grid on ground through 1M, plate load `ra`
+    from `b_plus`, cathode resistor `rk`. Unit A of the tube; B and the heater unwired."""
+    b = (
+        CircuitBuilder("triode").rail("V+", b_plus)
+        .part("R1", "resistor", "V+", "p", value=format_value(ra, 6))
+        .part("R2", "resistor", "k", "0", value=format_value(rk, 6))
+        .part("R3", "resistor", "g", "0", value="1M")
+        .part("V1A", "triode", "p", "g", "k", model=model.id, half="a")
+        .part("V1B", "triode", model=model.id, half="b")
+        .part("V1C", "heater", model=model.id)
+    )  # fmt: skip
+    return (b_plus - _op(engine, models, b)["p"]) / ra
+
+
+def _triode_ia_at(engine: SimEngine, models: ModelLibrary, model: Model, va: float,
+                  vgk: float) -> float:  # fmt: skip
+    b = (
+        CircuitBuilder("triode").part("V1", "vsource", "p", "0", value=va)
+        .part("V2", "vsource", "g", "0", value=vgk)
+        .part("V3A", "triode", "p", "g", "0", model=model.id, half="a")
+        .part("V3B", "triode", model=model.id, half="b")
+        .part("V3C", "heater", model=model.id)
+    )  # fmt: skip
+    return -_op(engine, models, b)["V1.i"]
+
+
+TRIODE_STEP = (0.01, 0.5)  # volts: the grid and plate steps of `triode_point`'s slopes
+
+
+def triode_point(engine: SimEngine, models: ModelLibrary, model: Model, va: float,
+                 vgk: float) -> tuple[float, float, float, float]:  # fmt: skip
+    """A triode at a fixed bias, as a sheet's typical characteristics give it: plate
+    current (A), transconductance (S), plate resistance (Ω) and amplification factor, the
+    slopes by central differences (`TRIODE_STEP`). Plate and grid on sources, cathode at 0."""
+    dg, da = TRIODE_STEP
+    ia = _triode_ia_at(engine, models, model, va, vgk)
+    gm = (_triode_ia_at(engine, models, model, va, vgk + dg)
+          - _triode_ia_at(engine, models, model, va, vgk - dg)) / (2 * dg)  # fmt: skip
+    ra = 2 * da / (_triode_ia_at(engine, models, model, va + da, vgk)
+                   - _triode_ia_at(engine, models, model, va - da, vgk))  # fmt: skip
+    return ia, gm, ra, gm * ra
+
+
 def measure(engine: SimEngine, models: ModelLibrary, model: Model, quantity: str,
             conditions: dict[str, float]) -> float:  # fmt: skip
     """One validation quantity under the given conditions (see `Validation`)."""
@@ -460,10 +509,20 @@ def measure(engine: SimEngine, models: ModelLibrary, model: Model, quantity: str
             return inverter_drive(engine, models, model, c["supply"], c["vout"], sink=True)
         case "ioh":
             return inverter_drive(engine, models, model, c["supply"], c["vout"], sink=False)
+        case "gm" if model.info.type == "triode":
+            return triode_point(engine, models, model, c["va"], c["vgk"])[1]
         case "gm":
             return ota_gm(engine, models, model, c["supply"], c["iabc"])
         case "iout_max":
             return ota_iout_max(engine, models, model, c["supply"], c["iabc"])
+        case "ia" if "va" in c:
+            return triode_point(engine, models, model, c["va"], c["vgk"])[0]
+        case "ia":
+            return triode_ia(engine, models, model, c["b_plus"], c["ra"], c["rk"])
+        case "ra":
+            return triode_point(engine, models, model, c["va"], c["vgk"])[2]
+        case "mu":
+            return triode_point(engine, models, model, c["va"], c["vgk"])[3]
         case "vout" if model.info.type == "regulator":
             return regulator_vout(engine, models, model, c["supply"], c["load"])
         case "vout":

@@ -1,15 +1,21 @@
 """The generic wiring diagrams (9d1, D-209): a 3PDT true-bypass footswitch with its status
 LED, the jacks, and the DC jack with the battery, as drawings in `library/wiring/` and a
-printable page with the steps. The same for every circuit for now; circuit-specific wiring
-comes later.
+printable page with the steps. The same for every circuit, but for a tube's socket: its
+pinout from the wiring side, drawn from its model's pin numbers (V5, D-430).
 """
 
 import html
+import math
 from dataclasses import dataclass
 from pathlib import Path
 
-from solum.circuit.schema import Circuit
+from solum.circuit.connectivity import connect
+from solum.circuit.parts import pin_offsets
+from solum.circuit.schema import Circuit, Heater, Triode
 from solum.export import PRINT_COLOURS, page
+from solum.models import ModelLibrary
+from solum.stripboard.offboard import TUBE_PIN_WORDS, socket_angle
+from solum.view import pin_number
 
 
 @dataclass(frozen=True)
@@ -97,22 +103,101 @@ PAGE_STYLE = (
 )
 
 
-def _svg(wiring_dir: Path, name: str) -> str:
-    """The drawing, with its styles written into it."""
-    text = (wiring_dir / name).read_text(encoding="utf-8")
+def _styled(text: str) -> str:
+    """A drawing from its `<svg` on, with its styles written into it."""
     svg = text[text.index("<svg") :]
     head = svg.index(">") + 1
     return f"{svg[:head]}<style>{SVG_STYLE}</style>{svg[head:]}"
 
 
-def wiring_page(circuit: Circuit, wiring_dir: Path) -> str:
-    """The wiring diagrams as a printable page (`export.page`), each with its steps."""
+def _svg(wiring_dir: Path, name: str) -> str:
+    """A library drawing, styled."""
+    return _styled((wiring_dir / name).read_text(encoding="utf-8"))
+
+
+def _tube_pins(
+    circuit: Circuit, chip: str, models: ModelLibrary
+) -> dict[int, tuple[Triode | Heater, str]]:
+    """A tube's socket pins by number: each its unit and pin (6: V1A, P)."""
+    units = [p for p in circuit.parts if isinstance(p, Triode | Heater) and p.chip == chip]
+    return {n: (u, pin) for u in units for pin in pin_offsets(u)
+            if (n := pin_number(u, pin, models)) is not None}  # fmt: skip
+
+
+def socket_svg(pins: dict[int, str]) -> str:
+    """A noval socket seen from the wiring side: each pin (by number, its words) round the
+    ring clockwise from the gap at the top, its number in it and its words beside it."""
+    cx, cy, ring, body = 230.0, 120.0, 58.0, 84.0
+    out = ['<svg xmlns="http://www.w3.org/2000/svg" class="wiring" viewBox="0 0 460 250">',
+           f'<circle class="w-body" cx="{cx}" cy="{cy}" r="{body}"/>',
+           f'<circle class="w-body" cx="{cx}" cy="{cy}" r="16"/>',
+           f'<text class="w-note" x="{cx}" y="{cy - body - 8}" '
+           'text-anchor="middle">gap</text>']  # fmt: skip
+    for n, words in sorted(pins.items()):
+        a = socket_angle(n)
+        x, y = cx + ring * math.cos(a), cy + ring * math.sin(a)
+        tx, ty = cx + (body + 14) * math.cos(a), cy + (body + 14) * math.sin(a)
+        anchor = "start" if math.cos(a) > 0.2 else "end" if math.cos(a) < -0.2 else "middle"
+        out += [f'<g class="w-lug"><circle cx="{x:.1f}" cy="{y:.1f}" r="11"/></g>',
+                f'<text class="w-text w-head" x="{x:.1f}" y="{y + 4.5:.1f}" '
+                f'text-anchor="middle">{n}</text>',
+                f'<text class="w-text" x="{tx:.1f}" y="{ty + 4.5:.1f}" '
+                f'text-anchor="{anchor}">{html.escape(words)}</text>']  # fmt: skip
+    out.append(
+        f'<text class="w-note" x="{cx}" y="{cy + body + 30}" text-anchor="middle">'
+        "seen from the wiring side, under the socket</text></svg>"
+    )
+    return "\n".join(out)
+
+
+def heater_step(circuit: Circuit, chip: str, numbers: dict[str, int]) -> str:
+    """How this circuit wires the tube's heater, by pin number: 12.6 V across the ends, or
+    6.3 V with the ends joined and the centre tap the other side."""
+    nets = connect(circuit)
+    f1, f2, ct = (nets.net_of(f"{chip}C", pin) for pin in ("F1", "F2", "CT"))
+    a, b, c = numbers["F1"], numbers["F2"], numbers["CT"]
+    if f1 == f2:
+        return (f"Heater at 6.3 V: pins {a} and {b} joined to one side of the heater "
+                f"supply, pin {c} to the other.")  # fmt: skip
+    tap = "left open" if len(nets.members[ct]) == 1 else "wired as the circuit draws it"
+    return f"Heater at 12.6 V: the supply across pins {a} and {b}; pin {c} {tap}."
+
+
+def socket_section(circuit: Circuit, chip: str, models: ModelLibrary) -> str:
+    """A tube's socket pinout from the wiring side, with how to count the pins and how this
+    circuit wires its heater; empty when its model has no pin numbers."""
+    pins = _tube_pins(circuit, chip, models)
+    if not pins or not any(isinstance(u, Heater) for u, _ in pins.values()):
+        return ""
+    words = {n: f"{u.ref} {TUBE_PIN_WORDS[pin]}" for n, (u, pin) in pins.items()}
+    numbers = {pin: n for n, (u, pin) in pins.items() if isinstance(u, Heater)}
+    model = next(u for u, _ in pins.values()).model
+    steps = (
+        "Turn the socket over: from the wiring side, pin 1 is the first after the gap "
+        "going clockwise, and the rest follow round. (On the tube itself, seen from below, "
+        "it's the same.)",
+        heater_step(circuit, chip, numbers),
+        "Wire each pin as the stripboard's wire list says, or as the schematic's pin numbers show.",
+    )
+    items = "".join(f"<li>{html.escape(s)}</li>" for s in steps)
+    title = f"Tube socket: {chip} ({model}), 9-pin noval"
+    return (f'<section class="diagram"><h2>{html.escape(title)}</h2>\n'
+            f"{_styled(socket_svg(words))}<ul>{items}</ul></section>\n")  # fmt: skip
+
+
+def wiring_page(circuit: Circuit, wiring_dir: Path, models: ModelLibrary | None = None) -> str:
+    """The wiring diagrams as a printable page (`export.page`), each with its steps; with
+    `models`, each tube's socket pinout first."""
     body = f"<style>{PAGE_STYLE}</style>\n"
     body += (
-        "<p>Generic wiring: the same for every pedal for now. Check every lug with a meter.</p>\n"
+        "<p>The footswitch, jacks and DC jack are drawn the same for every pedal for now. "
+        "Check every lug with a meter.</p>\n"
     )
     if positive_ground(circuit):
         body += f'<p class="warn"><strong>{html.escape(POSITIVE_GROUND)}</strong></p>\n'
+    if models is not None:
+        chips = dict.fromkeys(p.chip for p in circuit.parts if isinstance(p, Triode))
+        body += "".join(socket_section(circuit, chip, models) for chip in chips)
     for d in DIAGRAMS:
         steps = "".join(f"<li>{html.escape(s)}</li>" for s in d.steps)
         body += (f'<section class="diagram"><h2>{html.escape(d.title)}</h2>\n'

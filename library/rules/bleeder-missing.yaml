@@ -1,0 +1,24 @@
+id: bleeder-missing
+layer: operating_point
+severity: warning
+check: bleeder_missing
+title: No bleeder resistor
+message: "{ref} charges to {volts}, and once the power is off nothing drains it: it stays above {limit} {held}."
+why: >
+  A capacitor on a high voltage keeps its charge after the power is off and can give a
+  shock minutes later. A bleeder, a resistor across it, drains it in seconds. Only
+  resistors are counted: a tube stops conducting as it cools.
+fix: "Put a bleeder resistor across {ref}: {advice} brings it under {limit} within half a minute."
+fixtures:
+  bad:
+    - rails: {V+: 250}
+      parts:
+        - {ref: R1, type: resistor, nets: [V+, a], value: 10k}
+        - {ref: C1, type: capacitor, nets: [a, GND], value: 47u, kind: electrolytic, rating_v: 350}
+      expect: [C1]
+  good:
+    - rails: {V+: 250}
+      parts:   # 470k across it: under 60 V in about half a minute
+        - {ref: R1, type: resistor, nets: [V+, a], value: 10k}
+        - {ref: R2, type: resistor, nets: [a, GND], value: 470k}
+        - {ref: C1, type: capacitor, nets: [a, GND], value: 47u, kind: electrolytic, rating_v: 350}

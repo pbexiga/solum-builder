@@ -610,3 +610,142 @@ def bjt_card(name: str, fit: GummelPoon, polarity: str = "NPN", **extra: float) 
               "nr": fit.nr if fit.nr != 1.0 else 0.0, "rb": fit.rb, **extra}  # fmt: skip
     body = " ".join(f"{k}={v:.4g}" for k, v in params.items() if v and math.isfinite(v))
     return f".model {name} {polarity}({body})\n"
+
+
+# --- triodes (D-426) ---------------------------------------------------------------------
+def softplus(x: np.ndarray) -> np.ndarray:
+    """ln(1 + eˣ), without overflow."""
+    return np.asarray(np.logaddexp(0.0, x))
+
+
+@dataclass(frozen=True)
+class CathodeLaw:
+    """Dempwolf-Holters-Zölzer's cathode current: Ik = G·(softplus(C·(Va/mu + Vg))/C)^gamma."""
+
+    g: float
+    mu: float
+    gamma: float
+    c: float
+
+    def ik(self, va: np.ndarray, vg: np.ndarray) -> np.ndarray:
+        x = softplus(self.c * (np.asarray(va, float) / self.mu + vg)) / self.c
+        return np.asarray(self.g * x**self.gamma)
+
+    def spice(self) -> str:
+        """The law as an ngspice expression in V(P,K) and V(G,K)."""
+        return (f"{self.g:.6g}*pwr(ln(1+exp({self.c:.6g}*(V(P,K)/{self.mu:.6g}+V(G,K))))"
+                f"/{self.c:.6g},{self.gamma:.6g})")  # fmt: skip
+
+
+TRIODE_GATE = (
+    0.1  # volts: plate current closes off below this (0.06 % at 0.75 V, the data's lowest)
+)
+
+
+@dataclass(frozen=True)
+class Triode:
+    """A triode as D-426 has it: a high-voltage cathode law, a low-voltage one handed over
+    to it smoothly by plate voltage, and grid current.
+
+    Ik = s·Ik_low + (1 − s)·Ik_high, s = 1/(1 + (Va/Vx)²) (Va held at 0 or above in s): all
+    the low law at Va = 0, half each at Vx, mostly the high law well above. Without
+    low-voltage data `low` is None and Ik is the high law alone (valid only where the sheet's
+    curves are: the record's `va_min`). Ig = Gg·(softplus(Cg·Vg)/Cg)^ξ, no constant floor;
+    Ia = max(Ik − Ig, 0)·(1 − exp(−max(Va, 0)/`TRIODE_GATE`)): never negative (a positive
+    grid near Va = 0 takes more than the cathode gives; a smooth floor costs ngspice three
+    times the time), and nothing at or below Va = 0, so a tube can't pull its own plate
+    below its cathode (it gives a plate swinging past 0 nothing to stop it)."""
+
+    high: CathodeLaw
+    gg: float
+    xi: float
+    cg: float
+    low: CathodeLaw | None = None
+    vx: float = 0.0
+
+    def share(self, va: np.ndarray) -> np.ndarray:
+        """s, the low law's share of the cathode current."""
+        if self.low is None:
+            return np.zeros_like(np.asarray(va, float))
+        return np.asarray(1.0 / (1.0 + (np.maximum(va, 0.0) / self.vx) ** 2))
+
+    def ik(self, va: np.ndarray, vg: np.ndarray) -> np.ndarray:
+        high = self.high.ik(va, vg)
+        if self.low is None:
+            return high
+        s = self.share(va)
+        return np.asarray(s * self.low.ik(va, vg) + (1 - s) * high)
+
+    def ig(self, vg: np.ndarray) -> np.ndarray:
+        return np.asarray(
+            self.gg * (softplus(self.cg * np.asarray(vg, float)) / self.cg) ** self.xi
+        )
+
+    def ia(self, va: np.ndarray, vg: np.ndarray) -> np.ndarray:
+        gate = -np.expm1(-np.maximum(va, 0.0) / TRIODE_GATE)
+        return np.asarray(np.maximum(self.ik(va, vg) - self.ig(vg), 0.0) * gate)
+
+    def small_signal(self, va: float, vg: float) -> tuple[float, float, float, float]:
+        """(Ia, gm, ra, μ) at a bias point, by central differences."""
+        h = 1e-3
+
+        def f(a: float, g: float) -> float:
+            return float(self.ia(np.array(a), np.array(g)))
+
+        ia = f(va, vg)
+        gm = (f(va, vg + h) - f(va, vg - h)) / (2 * h)
+        ra = 2 * h / (f(va + h, vg) - f(va - h, vg))
+        return ia, gm, ra, gm * ra
+
+    def vector(self) -> list[float]:
+        """The fitted numbers in `TRIODE_NAMES`' order (low law and Vx last, if any)."""
+        h = self.high
+        out = [h.g, h.mu, h.gamma, h.c, self.gg, self.xi, self.cg]
+        if self.low is not None:
+            lo = self.low
+            out += [lo.g, lo.mu, lo.gamma, lo.c, self.vx]
+        return out
+
+    @classmethod
+    def from_vector(cls, x: list[float] | np.ndarray) -> "Triode":
+        v = [float(a) for a in x]
+        low = CathodeLaw(*v[7:11]) if len(v) == 12 else None
+        return cls(CathodeLaw(*v[:4]), v[4], v[5], v[6], low, v[11] if low else 0.0)
+
+
+TRIODE_NAMES = (
+    "G",
+    "mu",
+    "gamma",
+    "C",
+    "Gg",
+    "xi",
+    "Cg",
+    "G_lo",
+    "mu_lo",
+    "gamma_lo",
+    "C_lo",
+    "Vx",
+)
+
+
+def triode_card(name: str, t: Triode, cgk: float, cga: float, cak: float, header: list[str]) -> str:
+    """The subcircuit (pins plate, grid, cathode): behavioural sources for the plate and grid
+    currents as `Triode` sums them, and the sheet's capacitances."""
+    ik = t.high.spice()
+    if t.low is not None:
+        vp = f"(max(V(P,K),0)/{t.vx:.6g})"
+        s = f"(1/(1+{vp}*{vp}))"
+        ik = f"{s}*{t.low.spice()}+(1-{s})*{ik}"
+    ig = f"{t.gg:.6g}*pwr(ln(1+exp({t.cg:.6g}*V(G,K)))/{t.cg:.6g},{t.xi:.6g})"
+    return "\n".join([
+        *(f"* {h}" for h in header),
+        f".subckt {name} P G K",
+        "* pins: plate grid cathode",
+        f"Bp P K I = max({ik}-{ig},0)*(1-exp(-max(V(P,K),0)/{TRIODE_GATE:g}))",
+        f"Bg G K I = {ig}",
+        f"Cgk G K {cgk:.3g}",
+        f"Cga G P {cga:.3g}",
+        f"Cak P K {cak:.3g}",
+        f".ends {name}",
+    ]) + "\n"  # fmt: skip

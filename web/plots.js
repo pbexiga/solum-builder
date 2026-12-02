@@ -15,6 +15,7 @@ const AMP_DECADES = new Map([
   [-5, "10µ"], [-4, "100µ"], [-3, "1m"], [-2, "10m"], [-1, "100m"], [0, "1"],
 ]);
 const AXIS_FONT = "11px ui-monospace, monospace";
+const PLATE_HEIGHT = 260; // px: a triode's plate curves, a family of curves (D-428)
 const SWEEP_COLOURS = 12; // --plot-sweep-1..12 in theme.css
 const ZOOM_MIN_PX = 6; // a press on a zoomable plot that moves less than this is a click (D-366)
 
@@ -789,5 +790,65 @@ export function curvePlot(el, curve) {
       cursor: { drag: { x: false, y: false } },
     },
     data,
+  );
+}
+
+/**
+ * A triode's plate curves with its DC and AC load lines and bias point (D-428): each grid
+ * curve faint and labelled with its grid voltage at its right-hand end, the curve at the
+ * bias in the current colour, the DC load line solid, the AC load line dashed.
+ * @param {HTMLElement} el
+ * @param {NonNullable<ReturnType<typeof import("./series.js").plateCurves>>} plate
+ */
+export function platePlot(el, plate) {
+  const c = colours();
+  const linear = uPlot.paths.linear?.();
+  const plain = { paths: linear, points: { show: false } };
+  /** @type {uPlot.Series[]} */
+  const series = [{}];
+  /** @type {any[]} */
+  const data = [null];
+  plate.curves.forEach((curve) => {
+    series.push({ label: `Vgk ${curve.grid} V`, stroke: c.axis, width: 1, ...plain });
+    data.push([plate.va, curve.ia]);
+  });
+  series.push({ label: `Vgk ${plate.bias.grid.toFixed(2)} V`, stroke: c.current, width: 2, ...plain });
+  data.push([plate.bias.va, plate.bias.ia]);
+  series.push({ label: "DC load line", stroke: c.output, width: 2, ...plain });
+  data.push([plate.dcLine.va, plate.dcLine.ia]);
+  series.push({ label: "AC load line", stroke: c.marker, width: 2, dash: [6, 4], ...plain });
+  data.push([plate.acLine.va, plate.acLine.ia]);
+  const draw = (/** @type {uPlot} */ u) => {
+    const ctx = u.ctx;
+    ctx.save();
+    ctx.fillStyle = c.axis;
+    ctx.font = `${10 * devicePixelRatio}px ui-monospace, monospace`;
+    ctx.textAlign = "right";
+    for (const curve of plate.curves) { // its grid voltage where it leaves the plot
+      let k = curve.ia.findIndex((i) => i > plate.yMax);
+      if (k < 0) k = curve.ia.length - 1;
+      const x = u.valToPos(plate.va[k], "x", true);
+      const y = u.valToPos(Math.min(curve.ia[k], plate.yMax), "y", true);
+      ctx.fillText(`${curve.grid}`, x - 2 * devicePixelRatio, y + (k === curve.ia.length - 1 ? -3 : 11) * devicePixelRatio);
+    }
+    ctx.fillStyle = c.marker;
+    ctx.beginPath();
+    ctx.arc(u.valToPos(plate.point[0], "x", true), u.valToPos(plate.point[1], "y", true), 4.5 * devicePixelRatio, 0, 2 * Math.PI);
+    ctx.fill();
+    ctx.restore();
+  };
+  return replace(
+    el,
+    {
+      mode: 2,
+      scales: { x: { time: false, range: [0, plate.top] }, y: { range: [0, plate.yMax] } },
+      axes: [axis("Va (plate to cathode, V)"), axis("Ia (mA)")],
+      series,
+      hooks: { draw: [draw] },
+      legend: { show: false }, // the grid curves are labelled on the plot, the rest in the hint
+      cursor: { drag: { x: false, y: false } },
+    },
+    data,
+    PLATE_HEIGHT,
   );
 }

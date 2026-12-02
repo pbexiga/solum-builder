@@ -120,6 +120,36 @@ def test_hand_drawn_fixture_snapshot(models: ModelLibrary) -> None:
     check_snapshot("jfet-drive-ac", generate_netlist(c, models, Ac()).text)
 
 
+def test_tube_stage_snapshot(models: ModelLibrary) -> None:
+    """A 12AX7 stage (D-427): V1A's subcircuit on plate, grid and cathode; V1B's on its
+    grounded pins; the heater V1C as two 42 ohm halves (12.6 V across F1 and F2). At the
+    operating point each plate and grid goes through a 0 V source, its current read as
+    "V1A.ia" and "V1A.ig" (D-428); not in an AC run. A 1 TΩ leak from plate and grid to
+    cathode (D-431)."""
+    c = load_circuit(TESTS / "fixtures" / "circuits" / "tube-stage.json")
+    op = generate_netlist(c, models, Op())
+    check_snapshot("tube-stage-op", op.text)
+    lines = op.text.splitlines()
+    assert {"V_MV1A_P p m_v1a_p DC 0", "X_V1A m_v1a_p m_v1a_g k 12AX7"} <= set(lines)
+    assert {"R_V1C_1 v_ v1c_ct 42", "R_V1C_2 v1c_ct 0 42"} <= set(lines)
+    # ngspice's gmin across the plate and grid, as it gives a junction (D-431); none where
+    # a pin is on its cathode's node (V1B's grid)
+    assert {"R_LV1A_P p k 1e+12", "R_LV1A_G g k 1e+12", "R_LV1B_P v_ 0 1e+12"} <= set(lines)
+    assert not any(line.startswith("R_LV1B_G") for line in lines)
+    assert op.meters == {"V1A.ia": "V_MV1A_P", "V1A.ig": "V_MV1A_G", "V1B.ia": "V_MV1B_P",
+                         "V1B.ig": "V_MV1B_G"}  # fmt: skip
+    assert "X_V1A p g k 12AX7" in generate_netlist(c, models, Ac()).text.splitlines()
+
+
+def test_a_triode_left_out_leaves_each_pin_a_path_at_dc(models: ModelLibrary) -> None:
+    """Its load lines are read with it left out (D-428): 1 GΩ from plate, grid and
+    cathode to ground, and no guitar is needed to drive a current into a net."""
+    c = load_circuit(TESTS / "fixtures" / "circuits" / "tube-stage.json")
+    lines = generate_netlist(c, models, Ac(inject="p", open="V1A")).text.splitlines()
+    assert {"R_V1A_open_P p 0 1000000000", "R_V1A_open_K k 0 1000000000"} <= set(lines)
+    assert not any(line.startswith("X_V1A") for line in lines)
+
+
 def test_generation_is_deterministic(models: ModelLibrary, circuit: Builder) -> None:
     c = every_part(circuit).build()
     assert generate_netlist(c, models, Ac()).text == generate_netlist(c, models, Ac()).text
@@ -431,7 +461,7 @@ def test_the_guitar_or_amp_left_out(models: ModelLibrary, circuit: Builder) -> N
     lines = generate_netlist(c, models, Ac(inject="in", open="IN")).text.splitlines()
     assert "R_IN_open in 0 1000000000" in lines
     assert not any(line.startswith("V_IN") for line in lines)
-    with pytest.raises(NetlistError, match="Only the guitar or the amp can be left out, not R1"):
+    with pytest.raises(NetlistError, match="the amp or a triode can be left out, not R1"):
         generate_netlist(c, models, Ac(inject="in", open="R1"))
 
 

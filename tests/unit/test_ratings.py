@@ -6,10 +6,11 @@ from collections.abc import Callable
 import pytest
 
 from solum.circuit.build import CircuitBuilder
-from solum.circuit.connectivity import connect
+from solum.circuit.connectivity import GROUND, connect
 from solum.circuit.ratings import (
     cap_rating,
     cap_rating_view,
+    needs_rating,
     rating_fill,
     suggested_cap_rating,
     supply_top,
@@ -21,15 +22,17 @@ Builder = Callable[..., CircuitBuilder]
 
 @pytest.mark.parametrize(
     ("volts", "rating"),
-    [(5.0, 6.3), (9.0, 16.0), (12.8, 16.0), (12.9, 25.0), (18.0, 25.0), (80.0, 100.0)],
-)
+    [(5.0, 6.3), (9.0, 16.0), (12.8, 16.0), (12.9, 25.0), (18.0, 25.0), (80.0, 100.0),
+     (81.0, 160.0), (250.0, 350.0), (300.0, 400.0), (360.0, 450.0)],
+)  # fmt: skip
 def test_the_smallest_rating_sold_with_room(volts: float, rating: float) -> None:
-    """Inside 80 % of it: 9 V needs 11.25 V, so 16 V; 18 V needs 22.5 V, so 25 V."""
-    assert cap_rating(volts) == rating
+    """Inside 80 % of it: 9 V needs 11.25 V, so 16 V; 18 V needs 22.5 V, so 25 V; a tube's
+    250 V supply needs 312.5 V, so 350 V (D-429)."""
+    assert cap_rating(volts) == pytest.approx(rating)
 
 
 def test_past_the_largest_rating_there_is_none() -> None:
-    assert cap_rating(81.0) is None
+    assert cap_rating(361.0) is None  # 450 V is the largest sold here
 
 
 def test_the_supply_by_its_size_whatever_the_plugs(circuit: Builder) -> None:
@@ -43,7 +46,8 @@ def test_the_supply_by_its_size_whatever_the_plugs(circuit: Builder) -> None:
 def test_the_rating_on_choosing_the_type(circuit: Builder) -> None:
     nine = circuit().rail("V+", 9.0).part("C1", "capacitor", "V+", "0", value="10u").build()
     assert suggested_cap_rating(nine) == 16.0
-    assert cap_rating_view(nine) == {"volts": 16.0, "kinds": ["electrolytic", "tantalum"]}
+    kinds = ["electrolytic", "tantalum", "bipolar"]
+    assert cap_rating_view(nine) == {"volts": 16.0, "kinds": kinds}
     assert circuit_view(nine)["cap_rating"] == cap_rating_view(nine)
     eighteen = circuit().rail("V+", 18.0).build()
     assert suggested_cap_rating(eighteen) == 25.0
@@ -83,3 +87,46 @@ def test_use_suggested_ratings_fixes_the_wrong_ones_from_the_dc(circuit: Builder
 def test_nothing_to_fill_with_no_supply(circuit: Builder) -> None:
     c = circuit().part("C1", "capacitor", "a", "0", value="10u", kind="electrolytic").build()
     assert rating_fill(c, connect(c), None) == {}
+
+
+@pytest.mark.parametrize(
+    ("volts", "kind", "rating"),
+    [(30.0, "film", 50.0), (45.0, "film", 63.0), (125.0, "film", 250.0), (300.0, "film", 400.0),
+     (450.0, "film", 630.0), (30.0, "ceramic", 50.0), (150.0, "c0g", 250.0),
+     (201.0, "ceramic", None), (125.0, None, 160.0)],
+)  # fmt: skip
+def test_each_kind_rates_from_its_own_series(volts: float, kind: str | None, rating: float) -> None:
+    """D-429: WIMA MKS 2 film to 630 V, TDK FG ceramics to 250 V; no kind: electrolytics."""
+    assert cap_rating(volts, kind) == (None if rating is None else pytest.approx(rating))
+
+
+def test_a_film_or_ceramic_needs_a_rating_only_past_40_volts(circuit: Builder) -> None:
+    c = (
+        circuit("hv")
+        .rail("V+", 250.0)
+        .part("R1", "resistor", "V+", "a", value="470k")
+        .part("R2", "resistor", "a", "0", value="470k")
+        .part("C1", "capacitor", "a", "0", value="100n", kind="film")
+        .part("C2", "capacitor", "a", "0", value="100n", kind="film", rating_v=100)
+        .part("C3", "capacitor", "b", "0", value="100n", kind="ceramic")
+        .part("R3", "resistor", "V+", "b", value="1M")
+        .part("R4", "resistor", "b", "0", value="150k")
+        .build()
+    )
+    dc = {"V+": 250.0, "a": 125.0, "b": 32.6, GROUND: 0.0}
+    assert needs_rating(c.part("C1"), 125.0) and not needs_rating(c.part("C3"), 32.6)  # type: ignore[arg-type]
+    # C1 unrated and C2 under-rated get film's 250 V; C3 has little across it and stays
+    assert rating_fill(c, connect(c), dc) == {"C1": 250.0, "C2": 250.0}
+
+
+def test_a_bipolar_electrolytic_is_rated_as_an_electrolytic_from_its_own_series(
+    circuit: Builder,
+) -> None:
+    """D-435: a bipolar is bought by its rating, so an empty one is filled from the supply
+    (9 V: 16 V) and never asked for one as a film is; its series is Nichicon UES's (16, 25,
+    35, 50 V), so 20 V across wants 25 V and 45 V more than it sells."""
+    c = circuit().rail("V+", 9.0).part("C1", "capacitor", "V+", "0", value="10u", kind="bipolar")
+    built = c.build()
+    assert rating_fill(built, connect(built), None) == {"C1": 16.0}
+    assert not needs_rating(built.part("C1"), 45.0)  # type: ignore[arg-type]
+    assert cap_rating(20.0, "bipolar") == 25.0 and cap_rating(45.0, "bipolar") is None

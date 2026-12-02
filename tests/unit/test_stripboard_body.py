@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from solum.circuit.io import circuit_to_dict, load_circuit
-from solum.circuit.schema import Capacitor, Resistor
+from solum.circuit.schema import SCHEMA_VERSION, Capacitor, Resistor
 from solum.guides import footprint_table
 from solum.models import load_models
 from solum.stripboard.board import Hole, Layout, Placed, layout_data, layout_from_data
@@ -151,7 +151,7 @@ def test_a_v42_board_keeps_its_stretched_radials_centred() -> None:
     apart (C2), the resistor and the axial electrolytic get none. A v43 file without
     `bodies` saves none."""
     c = load_circuit(REPO / "tests/fixtures/circuits/old/schema-v42.json")
-    assert c.schema_ == 43 and c.stripboard is not None
+    assert c.schema_ == SCHEMA_VERSION and c.stripboard is not None
     assert c.stripboard.bodies == {"C1": 0.0}
     assert {p.ref: p.body for p in c.stripboard.layout().parts} == {
         "C1": 0.0, "C2": None, "R1": None, "C3": None}  # fmt: skip

@@ -179,3 +179,26 @@ def test_regulator_after_a_doubler(sim: Simulator, load: float | None) -> None:
     v = sim.op(jig(core_block("regulator-12v"), supply_load=load)).voltages
     assert v["V12"] == pytest.approx(11.98, abs=0.01)
     assert v["V18"] > 13.7 + 2.0  # well clear of its dropout
+
+
+@pytest.mark.parametrize(("load", "low", "high"), [(None, 23.65, 23.75), (10e3, 22.0, 22.6)])
+def test_starved_plate_supply(sim: Simulator, load: float | None, low: float, high: float) -> None:
+    """TI's positive-voltage doubler (LT1054 Figure 20) from 12 V: 2 x 12 V less the chip's
+    0.25 V loss, unloaded (the 1N4001s pass next to nothing); with 10k on it (2.2 mA) each
+    diode drops 0.6-0.7 V, so about 22.4 V."""
+    c = jig(core_block("starved-plate-supply-12v"), supply_load=load)
+    assert low < sim.op(c).voltages["V22"] < high
+
+
+def test_starved_triode_blocks(sim: Simulator) -> None:
+    """Blencowe's Fig. 9 line stage: he measured 8.5 times (18.6 dB) with an ECC82 at a
+    5-6 V plate. The model's 12AU7 reaches only 3.2 V there, so TR1 is solved to 3 V, and
+    the gain at full volume is within 1.5 dB of his. Each block's spare triode, parked,
+    draws no plate current."""
+    blencowe = jig(core_block("triode-starved-follower").with_part("VR1", rotation=1.0))
+    op = sim.op(blencowe)
+    assert [h.met for h in op.held] == [True]
+    assert op.voltages[op.held[0].net] == pytest.approx(3.0, abs=0.01)
+    assert gain_1k(sim, blencowe) == pytest.approx(18.6, abs=1.5)
+    stage = sim.op(jigged("triode-starved-stage"))
+    assert stage.currents["V1A.ia"] == pytest.approx(0.0, abs=1e-9)

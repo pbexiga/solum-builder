@@ -5,7 +5,8 @@ resistor), as Aion names them but numbered (RPD1, LEDR2: D-232); an LED LED or D
 clipping diode swapped for an LED keeps its D1, as mod guides write it); a diode D or
 Z (a zener). A dual's halves end in A or B (IC1A, IC1B), a quad's in A to D, a 4049's
 six inverters in A to F (D-180), and its power unit in the next letter (IC1C, IC1E,
-IC1G: D-179); a switch's poles in A to D (SW1A, D-143), a dual pot's gangs in A and B
+IC1G: D-179), a tube's triodes in A and B and its heater in C (V1A to V1C, D-427); a
+switch's poles in A to D (SW1A, D-143), a dual pot's gangs in A and B
 (VR1A, D-217); the guitar input is always IN, the amp always OUT and the DC jack always
 DC. A knob's or switch's name goes in its label.
 """
@@ -30,6 +31,8 @@ PREFIXES: dict[str, tuple[str, ...]] = {
     "powerunit": ("IC", "U"),  # a chip's power unit: IC1C on a dual (D-179)
     "chargepump": ("IC", "U"),
     "regulator": ("IC", "U"),
+    "triode": ("V",),  # a tube's two triodes, V1A and V1B, as KiCad's valves (D-427)
+    "heater": ("V",),  # its heater, V1C
     "vsource": ("V",),
     "battery": ("BAT",),
     "jack": ("J",),  # KiCad's
@@ -56,6 +59,8 @@ _WHAT = {
     "powerunit": "A chip's power unit",
     "chargepump": "A charge pump",
     "regulator": "A regulator",
+    "triode": "A triode",
+    "heater": "A tube's heater",
     "vsource": "A DC source",
     "battery": "A battery",
     "jack": "A jack",
@@ -80,6 +85,10 @@ def ref_problem(kind: str, ref: str, half: str | None = None) -> str | None:
             "A chip's power unit is the chip's ref and the letter after its last unit, "
             "like IC1C on a dual op-amp."
         )
+    if kind == "heater":  # a tube's unit C (D-427)
+        if re.fullmatch(r"V[1-9][0-9]*C", ref):
+            return None
+        return "A tube's heater is the tube's ref and C, like V1C."
     end = half.upper() if half else ""
     if re.fullmatch(rf"(?:{'|'.join(prefixes)})[1-9][0-9]*{end}", ref):
         return None
@@ -89,6 +98,8 @@ def ref_problem(kind: str, ref: str, half: str | None = None) -> str | None:
         return f"Gang {end} of a dual pot is {shape}, a number and {end}, like {example}."
     if half and kind == "switch":
         return f"Pole {end} of a switch is {shape}, a number and {end}, like {example}."
+    if half and kind == "triode":
+        return f"Triode {end} of a tube is V, a number and {end}, like V1{end}."
     if half:
         return f"Half {end} of a chip is {shape}, a number and {end}, like {example}."
     tail = " Put its name in its label." if kind in NAMED else ""

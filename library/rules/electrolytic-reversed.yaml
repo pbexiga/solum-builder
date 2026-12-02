@@ -20,6 +20,10 @@ fixtures:
       parts:
         - {ref: R1, type: resistor, nets: [V+, a], value: 47}
         - {ref: C1, type: capacitor, nets: [a, GND], value: 100u, kind: electrolytic}
+    - rails: {V+: 9}
+      parts:   # a bipolar electrolytic goes either way round (D-435)
+        - {ref: R1, type: resistor, nets: [V+, a], value: 47}
+        - {ref: C1, type: capacitor, nets: [GND, a], value: 100u, kind: bipolar, rating_v: 16}
     - starter: fuzz-face
     - starter: proco-rat
     - starter: ts808

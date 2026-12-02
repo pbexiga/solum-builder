@@ -1,0 +1,33 @@
+id: triode-grid-current
+layer: operating_point
+severity: warning
+check: triode_grid_current
+title: Triode grid above its cathode
+message: "{ref}'s grid sits {vgk} above its cathode at rest: grid current flows."
+why: >
+  A triode's grid draws current as soon as it rises above its cathode. That loads whatever
+  drives the grid and leaves no room for the top of the signal: the stage clips at once.
+fix: >
+  Bias {ref}'s grid below its cathode: a grid leak (1M) from the grid to ground and a
+  cathode resistor (1k5 for a 12AX7) from the cathode to ground; or check what drives the
+  grid directly.
+fixtures:
+  bad:
+    - rails: {V+: 12}
+      parts:
+        - {ref: V1A, type: triode, nets: [p, g, GND], model: 12AX7, half: a}
+        - {ref: V1B, type: triode, nets: [V+, GND, GND], model: 12AX7, half: b}
+        - {ref: V1C, type: heater, nets: [V+, ct, GND], model: 12AX7}
+        - {ref: R1, type: resistor, nets: [V+, p], value: 100k}
+        - {ref: R2, type: resistor, nets: [V+, g], value: 100k}
+        - {ref: R3, type: resistor, nets: [g, GND], value: 100k}
+      expect: [V1A]
+  good:
+    - rails: {V+: 12}
+      parts:
+        - {ref: V1A, type: triode, nets: [p, g, k], model: 12AX7, half: a}
+        - {ref: V1B, type: triode, nets: [V+, GND, GND], model: 12AX7, half: b}
+        - {ref: V1C, type: heater, nets: [V+, ct, GND], model: 12AX7}
+        - {ref: R1, type: resistor, nets: [V+, p], value: 100k}
+        - {ref: R2, type: resistor, nets: [g, GND], value: 1M}
+        - {ref: R3, type: resistor, nets: [k, GND], value: 1k5}

@@ -8,6 +8,7 @@ File → **New from starter**. Every starter is a real pedal drawn from a publis
 
 | Starter | What it is |
 |---|---|
+| Archibald2022 (Tube Driver) | madbean's clone of B.K. Butler's Tube Driver: an op-amp buffer and Drive stage into a 12AX7's two starved stages, an EQ or Hi/Lo tone (TC), an optional JFET buffer (BUFF) and Level, with Bias on the cathodes. On 12 V, an LT1054 makes the negative supply and an LM317 the heater's 6.3 V. |
 | Big Muff Pi (V3) | Electro-Harmonix's American V3 fuzz (1976-77), from ElectroSmash's schematic: a booster, two clipping stages, the passive tone control and an output stage. |
 | Big Muff Pi (Aion Halo) | Aion FX's Halo, with the Gilmour '73 Ram's Head values and a Midrange switch (scoop, flat, hump). Text beside the drawing lists the parts to change for the other versions. |
 | Boss BD-2 Blues Driver | Drawn from Boss's service schematic, with Boss's parts: two discrete op-amps sharing the Drive pot, diodes clipping between them, Tone, Volume, and an op-amp stage that lifts the bass. |
@@ -16,6 +17,8 @@ File → **New from starter**. Every starter is a real pedal drawn from a publis
 | Boss DS-1 (Aion Comet) | Aion FX's Comet, with the pre-1994 values and a Mode switch for the clipping (the stock diodes, red LEDs, or two diodes each way). |
 | Dallas Rangemaster (OC44) | The 1965 treble booster: one germanium PNP on a positive-ground supply, from ElectroSmash's analysis. |
 | Fuzz Face (AC128) | The Arbiter Fuzz Face with two AC128 germanium PNPs, positive ground, from ElectroSmash's schematic, at the gains it measured. |
+| Fuzz War (Bellum MKI) | Death By Audio's original seven-transistor fuzz, from PedalPCB's Bellum MKI: five gain stages, germanium diodes, a scooped Tone, a clipping stage and an output stage, every transistor reversed as PedalPCB draws it. |
+| Fuzz War (Bellum MKII) | Today's four-transistor Fuzz War, from PedalPCB's Bellum MKII: two gain stages with Sustain between them, a clipping stage with germanium diodes in its feedback, a Big Muff-style Tone and an output stage. |
 | Klon Centaur | The 1994 overdrive as ElectroSmash draws it: a dual Gain pot that turns up a clipping stage while it turns down a clean copy, a summing amp, Treble and Level, with a charge pump making the higher rails. |
 | Klon Centaur (Aion Refractor) | Aion FX's Refractor: the same idea with Aion's parts (BAT41 Schottkys for the germanium diodes); the effect and its power only. |
 | Klon Centaur (Aion Refractor, with footswitch) | The Refractor drawn whole, its true or buffered bypass board and footswitch included. |
@@ -27,6 +30,7 @@ File → **New from starter**. Every starter is a real pedal drawn from a publis
 | Tone Bender MkII (germanium) | The 1966 Sola Sound fuzz as Fuzz Central traced an original: three germanium PNPs, positive ground, fixed bias, Level and Attack. |
 | Tone Bender MkII (Aion Deimos, Mode switch) | Aion FX's Deimos: bias trimmers, and a Mode switch between the MkII and the earlier two-transistor "1.5", much like a Fuzz Face. |
 | Ibanez TS808 Tube Screamer | The true-bypass TS808 from ElectroSmash's schematic: a buffer, the soft-clipping op-amp stage, Tone and Level. |
+| Valvecaster | matsumin's tube boost and overdrive, from Beavis Audio's schematic: a 12AU7's two triodes at 9 V (starved plate), Gain on the first cathode, then Tone and Volume; its heater runs under-heated on the 9 V, as the pedal is built. |
 
 ## Core blocks
 
@@ -41,6 +45,8 @@ Blocks that bias from a mid-supply voltage have a **vref** port: wire it to the 
 | Gain stage · JFET (Fetzer Valve) | Run Off Groove's one-JFET gain stage, with a trimmer the app sets to put the drain at 4.5 V, and a Volume pot. |
 | Gain stage · op-amp (TS808) | A non-inverting op-amp stage with the Tube Screamer's values: about 21.5 dB, less in the bass. Add diodes across its feedback for a clipper. |
 | Gain stage · Big Muff (BJT, soft clipping) | One of the Big Muff's clipping stages: a transistor with diodes in its feedback. Delete the diodes for the input booster. |
+| Gain stage · triode, starved plate (Valvecaster) | The Valvecaster's first stage: a 12AU7 triode on 9 V with Gain on its cathode, its other triode parked. Starved, so a little gain and soft clipping. |
+| Gain stage and cathode follower · triode, starved plate (Blencowe) | Merlin Blencowe's 12 V line stage: one 12AU7 as a starved gain stage into a cathode follower, a trimmer the app sets for the plate, and Volume. Put a buffer before it. |
 | Treble booster · Rangemaster (germanium) | The Rangemaster's single germanium PNP on a negative supply. Put it first: it needs the guitar's pickup driving it. |
 | Clipper · diodes to ground (Rat) | The Rat's clipper: a resistor and two diodes back to back to ground. Swap the diodes to change where it clips. |
 | Clipper and tone · Tube Screamer (TS808) | The Tube Screamer's heart: the soft-clipping stage with Drive, then the low-pass and active Tone control. |
@@ -78,6 +84,7 @@ Blocks that bias from a mid-supply voltage have a **vref** port: wire it to the 
 | Charge pump · inverter, op-amp (no chip) | The inverter built the same way. Also checked in simulation only. |
 | 12 V supply · charge pump and zener | The doubler with a resistor and a 12 V zener after it: the simplest regulator, to learn how one works. |
 | 12 V supply · charge pump and regulator (78L12) | The doubler with a 78L12 regulator, holding 12 V whatever the circuit draws. |
+| Supply · starved plate from 12 V (LT1054) | An LT1054 doubling a 12 V adapter to about 22 V for tube plates; the heaters stay on the 12 V. |
 
 ## Models
 

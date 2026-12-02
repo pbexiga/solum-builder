@@ -1674,13 +1674,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/api/export/{kind}/{cid}/wiring.html")
     def export_wiring_page(kind: str, cid: str) -> Response:
-        """The generic wiring diagrams as a page to print (opens in a tab)."""
-        return page(wiring_page(saved_circuit(kind, cid), settings.library_dir / "wiring"))
+        """The wiring diagrams (a tube's socket among them) as a page to print (opens in a tab)."""
+        return page(wiring_page(saved_circuit(kind, cid), settings.library_dir / "wiring", models))
 
     @app.get("/api/export/{kind}/{cid}/wiring.pdf")
     def export_wiring_pdf(kind: str, cid: str) -> Response:
         c = saved_circuit(kind, cid)
-        page_html = wiring_page(c, settings.library_dir / "wiring")
+        page_html = wiring_page(c, settings.library_dir / "wiring", models)
         return pdf_download(page_html, f"{c.name} wiring.pdf")
 
     @app.post("/api/export/{kind}/{cid}/package.zip")

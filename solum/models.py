@@ -21,9 +21,10 @@ from solum.units import parse_spice_number
 
 ModelType = Literal[
     "diode", "led", "jfet", "bjt", "mosfet", "opamp", "inverter", "ota", "chargepump",
-    "regulator",
+    "regulator", "triode",
 ]  # fmt: skip
-CHIP_TYPES: tuple[ModelType, ...] = ("opamp", "inverter", "ota")  # drawn as chip units (D-180)
+# drawn as a chip's units (D-180); a dual triode's two and its heater too (D-427)
+CHIP_TYPES: tuple[ModelType, ...] = ("opamp", "inverter", "ota", "triode")
 Quantity = Literal[
     "vf",
     "vz",
@@ -50,6 +51,9 @@ Quantity = Literal[
     "v_switch",
     "iol",
     "ioh",
+    "ia",
+    "ra",
+    "mu",
 ]
 
 # Each quantity in plain words, as a datasheet names it (the parts list, 9c).
@@ -62,7 +66,8 @@ QUANTITY_NAMES: dict[str, str] = {
     "swing_neg": "Output swing (-)", "buffer_out": "Output as a buffer",
     "vout": "Output voltage", "gm": "Transconductance",
     "iout_max": "Peak output current", "v_switch": "Switching voltage",
-    "iol": "Output current (low)", "ioh": "Output current (high)",
+    "iol": "Output current (low)", "ioh": "Output current (high)", "ia": "Plate current",
+    "ra": "Plate resistance", "mu": "Amplification factor",
 }  # fmt: skip
 
 # LTspice-only params that ngspice 44 rejects (D-029), kept as metadata instead:
@@ -230,6 +235,22 @@ class Model:
         return self.info.type == "diode" and any(v.quantity == "vz" for v in self.info.validation)
 
     @property
+    def adjustable(self) -> bool:
+        """An adjustable regulator (an LM317, D-436): its package names an `adj` pin, which
+        the part's `gnd` pin stands for (`part_pins`). It holds its output `v_out` above
+        that pin, so two resistors set the output. False for anything else."""
+        pins = self.info.package.pins if self.info.package else {}
+        return self.info.type == "regulator" and "adj" in pins
+
+    def part_pins(self) -> dict[str, int]:
+        """The package's pin numbers under the part's own pin names: an adjustable
+        regulator's `adj` is the part's `gnd` (D-436); everything else as the record has it."""
+        pins = dict(self.info.package.pins) if self.info.package else {}
+        if self.adjustable:
+            pins["gnd"] = pins.pop("adj")
+        return pins
+
+    @property
     def depletion(self) -> bool:
         """A MOSFET that's on at VGS = 0 (D-178): its threshold VTO on the far side of zero
         (below it for N-channel, above for P-channel). False for anything else."""
@@ -344,21 +365,26 @@ class Model:
     def chip_spec(self) -> dict[str, Any] | None:
         """A chip model's chip, for its form (D-140, D-180): its part type, how many
         units, the pins it simulates, and the datasheet's pin numbers with where they were
-        read (or None). None for a model that isn't a chip."""
+        read (or None); a tube's heater voltage and current (D-427). None for a model that
+        isn't a chip."""
         if self.info.type not in CHIP_TYPES:
             return None
         package = self.info.package
-        return {
+        spec: dict[str, Any] = {
             "type": self.info.type,
             "halves": self.halves,
             "simulated": list(self.info.pins),
             "package": package.model_dump() if package else None,
         }
+        ratings = self.info.ratings
+        if "heater_v" in ratings and "heater_i" in ratings:  # a tube's, at 6.3 V (D-427)
+            spec["heater"] = {"volts": ratings["heater_v"], "amps": ratings["heater_i"]}
+        return spec
 
     def pin_number(self, pin: str, half: str | None = None) -> int | None:
         """The datasheet pin number of a chip's `pin` (on unit `half` of a chip of several), or
         None when the record has no package or the chip has no such pin."""
-        pins = self.info.package.pins if self.info.package else {}
+        pins = self.part_pins()
         return pins.get(f"{half}.{pin}") or pins.get(pin)
 
     def param(self, name: str) -> float | None:

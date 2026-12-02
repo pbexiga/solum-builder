@@ -8,9 +8,9 @@ rules give the finer, explained warnings.
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from solum.circuit.chips import left_out, spare_ota, supply_nets
+from solum.circuit.chips import left_out, parked, spare_ota, supply_nets
 from solum.circuit.connectivity import Nets
-from solum.circuit.schema import Bjt, Circuit, Jfet, Mosfet, Opamp, Ota
+from solum.circuit.schema import Bjt, Circuit, Jfet, Mosfet, Opamp, Ota, Triode
 from solum.models import Model, ModelLibrary
 
 # Volts: below this, with the collector past the base (Vce < Vbe), a transistor is
@@ -23,6 +23,9 @@ BJT_VCE_FLOOR = 0.1  # volts: below this, bottomed out whatever the base does (D
 # 2N7000's 1 mA at 2.1 V against VTO 2.4 V, D-175), where the square law's VGS - VTO says 0.
 MOSFET_VDS_SAT = 0.2
 CUTOFF_CURRENT = 1e-7  # amps: below this a transistor is effectively off
+# Volts: a triode's grid above its cathode by more than this at rest draws grid current:
+# tens of µA at 0 V on our models, as much as a starved stage's plate current (D-428)
+GRID_CONDUCTS = 0.0
 # Volts: an output this close to a supply rail is stuck there. Classic op-amps (TL072,
 # 4558) can't swing closer than ~1.5 V, so a railed output sits just inside this.
 OPAMP_RAIL_MARGIN = 2.0
@@ -54,11 +57,28 @@ def opamp_output_limits(model: Model, high: float, low: float) -> tuple[float, f
     )
 
 
+# A FET's "ohmic" state: drain-source voltage below its knee (Vds < Vgs - Vp), where it
+# acts as a resistor. JFET texts and datasheets call this the ohmic (or linear) region;
+# MOSFET texts often call it the triode region, a word kept for the tube here (D-427).
 @dataclass(frozen=True)
 class Saturation:
     ref: str
-    state: str  # "saturated", "cut off", "triode", "railed"
+    state: str  # "saturated", "cut off", "ohmic", "railed" (D-427), "grid current" (D-428)
     message: str
+
+
+def bjt_bottomed(vce: float, vbe: float) -> bool:
+    """Saturated: the collector at or past the base (Vce < Vbe) with too little Vce, or
+    bottomed out whatever the base does. Volts with the polarity's sign taken out."""
+    return vce < BJT_VCE_FLOOR or (vce < BJT_VCE_SAT and vce < vbe)
+
+
+def bjt_reversed(vce: float, vbc: float) -> bool:
+    """Reverse-active: the emitter well above the collector (Vce negative, an NPN), so the
+    transistor works backwards, amplifying at its reverse beta, a few. The Fuzz War's
+    stages are wired so (D-432); otherwise its collector and emitter are swapped. Volts
+    with the polarity's sign taken out."""
+    return vce < 0 and not bjt_bottomed(-vce, vbc)
 
 
 def mosfet_vds_sat(vgs: float, vto: float) -> float:
@@ -104,7 +124,9 @@ def saturation(
                     f"{part.ref} is switched off: no collector current flows, so it doesn't "
                     "amplify.",
                 )
-            elif vce < BJT_VCE_FLOOR or (vce < BJT_VCE_SAT and vce < vbe):
+            elif bjt_reversed(vce, sign * (v(part.ref, "B") - v(part.ref, "C"))):
+                continue  # amplifies backwards: `bjt-reversed` says so (D-432)
+            elif bjt_bottomed(vce, vbe):
                 flag(
                     part.ref,
                     "saturated",
@@ -129,7 +151,7 @@ def saturation(
             elif vds < vgs - sign * vto:
                 flag(
                     part.ref,
-                    "triode",
+                    "ohmic",
                     f"{part.ref} is in its ohmic region (Vds = {vds:.2f} V): it acts as a "
                     "resistor, not an amplifier.",
                 )
@@ -150,9 +172,28 @@ def saturation(
             elif vds < mosfet_vds_sat(vgs, vto):
                 flag(
                     part.ref,
-                    "triode",
+                    "ohmic",
                     f"{part.ref} is fully on (ohmic, Vds = {vds:.2f} V): it acts as a "
                     "resistor, not an amplifier.",
+                )
+        elif isinstance(part, Triode):
+            plate = currents.get(f"{part.ref}.ia")
+            if plate is None or parked(circuit, nets, part):
+                continue  # a parked spare draws nothing by design (V4)
+            vgk = v(part.ref, "G") - v(part.ref, "K")
+            if abs(plate) < CUTOFF_CURRENT:
+                flag(
+                    part.ref,
+                    "cut off",
+                    f"{part.ref} is cut off: its grid is too far below its cathode "
+                    f"(Vgk = {vgk:.2f} V), so no plate current flows and it doesn't amplify.",
+                )
+            elif vgk > GRID_CONDUCTS:
+                flag(
+                    part.ref,
+                    "grid current",
+                    f"{part.ref}'s grid sits above its cathode at rest (Vgk = {vgk:+.2f} V): "
+                    "grid current flows, so it clips the signal at once.",
                 )
         elif isinstance(part, Opamp | Ota) and not spare_ota(circuit, nets, part):
             out = v(part.ref, "out")

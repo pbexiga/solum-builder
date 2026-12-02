@@ -2154,6 +2154,33 @@ def test_a_4049_and_an_lm13700_are_placed_and_deleted_as_their_chips(js: Page) -
     assert r["renamed"] == [f"IC5{x}" for x in "ABCDEFG"]
 
 
+def test_a_dual_triode_is_placed_renamed_and_deleted_whole(js: Page) -> None:
+    """D-427: the Dual triode tile places V1A, V1B and the heater V1C beside them; a DC
+    source after it takes V2 (one V numbering); deleting or renaming one unit takes the
+    tube."""
+    r = run(
+        js,
+        """
+        const e = await m('editor/edit.js');
+        const tube = e.addPart({ parts: [] }, 'triode', [0, 0], 0, { triode: ['12AX7'] });
+        const source = e.addPart(tube.circuit, 'vsource', [0, 200]);
+        return {
+          tube: [tube.ref, tube.circuit.parts.map((p) => [p.ref, p.half ?? p.type, p.pos, p.model])],
+          source: source.ref,
+          deletes: e.withChips(source.circuit, ['V1C']).sort(),
+          renamed: e.renameChip(source.circuit, 'V1B', 'V3').parts.slice(0, 3).map((p) => p.ref),
+        };
+        """,
+    )
+    assert r["tube"] == ["V1A", [
+        ["V1A", "a", [0, 0], "12AX7"], ["V1B", "b", [100, 0], "12AX7"],
+        ["V1C", "heater", [200, 0], "12AX7"],
+    ]]  # fmt: skip
+    assert r["source"] == "V2"
+    assert r["deletes"] == ["V1A", "V1B", "V1C"]
+    assert r["renamed"] == ["V3A", "V3B", "V3C"]
+
+
 def test_inspector_fields_for_op_amp_chips(js: Page) -> None:
     """A half's form: its model (duals only), the chip with its datasheet, a row per pin
     with its number, net and handling, and the other half; the power unit's, the chip's V+
@@ -2395,3 +2422,45 @@ def test_a_diode_set_to_a_zener_is_named_z(js: Page) -> None:
         "own": "CLIP1",
         "noCircuit": "D1",
     }
+
+
+def test_inspector_fields_for_a_tube(js: Page) -> None:
+    """D-427: a triode's form names the tube (V1A and V1B, heater V1C) with its socket's
+    pins; the heater's says how it's wired and what it draws; a ref typed on any unit
+    keeps the unit's letter."""
+    r = run(
+        js,
+        """
+        const f = await m('editor/fields.js');
+        const chips = { '12AX7': { type: 'triode', halves: 2, simulated: ['P', 'G', 'K'],
+          package: { name: '9-pin noval', source: 'the sheet', pins: { 'b.P': 1, 'b.G': 2, 'b.K': 3, F1: 4, F2: 5, 'a.P': 6, 'a.G': 7, 'a.K': 8, CT: 9 } },
+          heater: { volts: 6.3, amps: 0.3 } } };
+        const pins = (ref, nets) => ({ ref, pins: Object.entries(nets).map(([name, net]) => ({ name, net })) });
+        const view = { labels: [{ net: 'V+' }, { net: 'GND' }],
+          parts: [pins('V1B', { P: 'p', G: 'g', K: 'k' }), pins('V1C', { F1: 'V+', CT: 'V1C.CT', F2: 'GND' }), pins('R1', { 1: 'p', 2: 'g' }), pins('R2', { 1: 'k', 2: 'GND' })] };
+        const tube = ['A', 'B'].map((x) => ({ ref: `V1${x}`, type: 'triode', model: '12AX7', half: x.toLowerCase() }));
+        const heater = { ref: 'V1C', type: 'heater', model: '12AX7' };
+        const ctx = { circuit: { parts: [...tube, heater] }, models: { triode: ['12AX7'] }, chips, view };
+        const b = f.inspectorFields(tube[1], ctx);
+        const c = f.inspectorFields(heater, ctx);
+        return {
+          b: b.filter((x) => x.name === 'model' || x.name === 'chip' || x.name.startsWith('pin_')).map((x) => [x.name, x.label, x.value]),
+          c: c.filter((x) => x.name === 'wiring' || x.name.startsWith('pin_')).map((x) => [x.name, x.label, x.value, x.hint ?? '']),
+          refs: [f.editFrom(heater, { ref: 'V4' }).ref, f.editFrom(tube[1], { ref: 'V4' }).ref],
+        };
+        """,
+    )
+    assert r["b"] == [
+        ["model", "Model", "12AX7"],
+        ["chip", "Tube", "V1, a dual triode: V1A and V1B, heater V1C"],
+        ["pin_P", "Pin 1 · plate", "p"], ["pin_G", "Pin 2 · grid", "g"], ["pin_K", "Pin 3 · cathode", "k"],
+    ]  # fmt: skip
+    assert r["c"][0] == ["wiring", "Heater",
+        "12.6 V across pins 4 and 5, or 6.3 V with 4 and 5 joined against 9",
+        "It draws 300 mA at 6.3 V, 150 mA at 12.6 V."]  # fmt: skip
+    assert [row[1:3] for row in r["c"][1:]] == [
+        ["Pin 4 · heater", "V+"],
+        ["Pin 5 · heater", "GND"],
+        ["Pin 9 · heater centre tap", "not connected"],
+    ]
+    assert r["refs"] == ["V4C", "V4B"]

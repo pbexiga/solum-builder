@@ -148,7 +148,8 @@ def test_build_checks_group_their_parts_and_say_they_are_build_checks() -> None:
 @pytest.mark.parametrize(
     ("volts", "advice"),
     [(5.0, "6.3 V or more"), (9.0, "16 V or more"), (12.0, "16 V or more"),
-     (12.9, "25 V or more"), (18.0, "25 V or more"), (90.0, "one rated well above 90 V")],
+     (12.9, "25 V or more"), (18.0, "25 V or more"), (90.0, "160 V or more"),
+     (250.0, "350 V or more"), (400.0, "one rated well above 400 V")],
 )  # fmt: skip
 def test_cap_rating_advice_leaves_a_fifth_spare(volts: float, advice: str) -> None:
     assert cap_rating_advice(volts) == advice

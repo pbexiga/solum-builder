@@ -325,6 +325,62 @@ function powerunit(pins) {
   };
 }
 
+// A tube's envelope as KiCad draws a valve (D-427): a capsule, straight sides 20 apart
+// closed by half circles above and below
+const ENVELOPE = { path: "M-20,10 L-20,-10 A20,20 0 0 1 20,-10 L20,10 A20,20 0 0 1 -20,10 Z" };
+/** Each pin's socket number beside its lead: [x, y, anchor] (D-427). */
+const TUBE_NUMBERS = {
+  P: [3, -33, "start"], G: [-25, -3, "middle"], K: [-7, 37, "start"],
+  F1: [-13, 47, "end"], CT: [3, 47, "start"], F2: [13, 47, "start"],
+};
+/** @param {{name: string, number?: number | null}[]} pins */
+const tubeNumbers = (pins) => Object.fromEntries(pins.filter((p) => p.number != null).map((p) => [p.name, { at: TUBE_NUMBERS[p.name], text: String(p.number) }]));
+
+/**
+ * One triode of a dual triode (D-427), as KiCad's ECC83 units A and B: the plate's bar
+ * near the top with its lead up, the grid dashed across the middle from the left, the
+ * cathode's arc under it with its lead down on the left (= parts.py PIN_OFFSETS["triode"]).
+ * @param {{name: string, number?: number | null}[]} pins
+ */
+function triode(pins) {
+  return {
+    shapes: [
+      ENVELOPE,
+      line(0, -40, 0, -20), { path: "M-10,-20 L11,-20" }, // plate
+      line(-30, 0, -7.5, 0), line(-2.5, 0, 2.5, 0), line(7.5, 0, 12.5, 0), // grid
+      { path: "M-10,20 A10.3,10.3 0 0 1 10,20" }, line(-10, 20, -10, 40), // cathode
+    ],
+    leads: { P: [0, -40], G: [-30, 0], K: [-10, 40] },
+    numbers: tubeNumbers(pins),
+    box: [-30, -40, 52, 80],
+    ref: [24, -2],
+    value: [24, 9],
+    anchor: "start",
+  };
+}
+
+/**
+ * A dual triode's heater (D-427), KiCad's ECC83 unit C: the filament's two loops low in
+ * the envelope, F1 (pin 4), CT (pin 9) and F2 (pin 5) out of the bottom
+ * (= parts.py PIN_OFFSETS["heater"]).
+ * @param {{name: string, number?: number | null}[]} pins
+ */
+function heater(pins) {
+  return {
+    shapes: [
+      ENVELOPE,
+      { path: "M-10,25 A5.6,5.6 0 0 1 0,25 A5.6,5.6 0 0 1 10,25" },
+      line(-10, 25, -10, 50), line(0, 25, 0, 50), line(10, 25, 10, 50),
+    ],
+    leads: { F1: [-10, 50], CT: [0, 50], F2: [10, 50] },
+    numbers: tubeNumbers(pins),
+    box: [-20, -30, 40, 80],
+    ref: [24, -2],
+    value: [24, 9],
+    anchor: "start",
+  };
+}
+
 function vsource() {
   return {
     shapes: [
@@ -387,10 +443,11 @@ const REGULATOR_PINS = /** @type {const} */ ([
 /**
  * A fixed regulator (D-227) as KiCad's Regulator_Linear draws one: a box, IN on the left,
  * OUT on the right, GND below, with its datasheet pin numbers when the model has them
- * (= parts.py PIN_OFFSETS["regulator"]).
- * @param {Array<{name: string, number?: number | null}>} pins
+ * (= parts.py PIN_OFFSETS["regulator"]). An adjustable one (an LM317, D-436) names its
+ * lower pin ADJ, as KiCad's LM317_TO-220 does.
+ * @param {Array<{name: string, number?: number | null}>} pins @param {{adjustable?: boolean}} draw
  */
-function regulator(pins) {
+function regulator(pins, draw = {}) {
   /** @type {Shape[]} */
   const shapes = [{ rect: [-30, -15, 60, 35] }];
   /** @type {Record<string, number[]>} */
@@ -399,7 +456,8 @@ function regulator(pins) {
   const numbers = {};
   for (const pin of REGULATOR_PINS) {
     const [x1, y1, x2, y2] = pin.lead;
-    shapes.push(line(x1, y1, x2, y2), { text: pin.text, at: [...pin.at], size: 7, anchor: pin.anchor });
+    const text = pin.name === "gnd" && draw.adjustable ? "ADJ" : pin.text;
+    shapes.push(line(x1, y1, x2, y2), { text, at: [...pin.at], size: 7, anchor: pin.anchor });
     leads[pin.name] = [x2, y2];
     const n = pins.find((p) => p.name === pin.name)?.number;
     if (n != null) numbers[pin.name] = { at: [...pin.number], text: String(n) };
@@ -514,7 +572,7 @@ export function poleDraw(part) {
 }
 
 /** A capacitor's type as schematics write it under the value. */
-const CAP_TYPES = { film: "film", ceramic: "ceramic", c0g: "C0G", electrolytic: "electrolytic", tantalum: "tantalum" };
+const CAP_TYPES = { film: "film", ceramic: "ceramic", c0g: "C0G", electrolytic: "electrolytic", bipolar: "bipolar", tantalum: "tantalum" };
 
 /**
  * The line under a part's ref: the view's text, and a switch with named positions saying
@@ -755,9 +813,11 @@ export function symbol(part, position) {
     case "inverter": return inverter(part.pins ?? []);
     case "ota": return ota(part.pins ?? [], draw);
     case "powerunit": return powerunit(part.pins ?? []);
+    case "triode": return triode(part.pins ?? []);
+    case "heater": return heater(part.pins ?? []);
     case "vsource": return vsource();
     case "chargepump": return chargepump();
-    case "regulator": return regulator(part.pins ?? []);
+    case "regulator": return regulator(part.pins ?? [], draw);
     case "guitar": return guitar(position === undefined ? draw : { ...draw, plug: draw.plugs?.[position] ?? draw.plug });
     case "dcjack": return dcjack(position === undefined ? draw : { plugged: position === 0 });
     case "battery": return battery();

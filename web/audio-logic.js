@@ -638,7 +638,7 @@ export const TRIM_POSITIONS = [0.25, 0.5, 0.75];
 
 /** What a stuck stage does, by its state from the server's saturation check. */
 const STUCK_WORDS = /** @type {Record<string, string>} */ ({
-  saturated: "saturates", "cut off": "switches off", triode: "stops amplifying", railed: "sticks at a rail",
+  saturated: "saturates", "cut off": "switches off", ohmic: "stops amplifying", railed: "sticks at a rail",
 });
 
 /**

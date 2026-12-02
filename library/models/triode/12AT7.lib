@@ -1,0 +1,11 @@
+* 12AT7 triode, one section (our model, D-426: JJ Electronic ECC81 data sheet (2 pages, current production); Merlin Blencowe, Triodes at Low Voltages (valvewizard.co.uk))
+* Dempwolf-Holters-Zolzer cathode laws, low-voltage handed over to high by s = 1/(1+(Va/Vx)^2)
+* G=0.00080348, mu=50.2078, gamma=1.97206, C=0.712159, Gg=0.0056021, xi=2.97961, Cg=2.9384, G_lo=0.00628624, mu_lo=41.3433, gamma_lo=1.83407, C_lo=4.07173, Vx=43.0684
+.subckt 12AT7 P G K
+* pins: plate grid cathode
+Bp P K I = max((1/(1+(max(V(P,K),0)/43.0684)*(max(V(P,K),0)/43.0684)))*0.00628624*pwr(ln(1+exp(4.07173*(V(P,K)/41.3433+V(G,K))))/4.07173,1.83407)+(1-(1/(1+(max(V(P,K),0)/43.0684)*(max(V(P,K),0)/43.0684))))*0.00080348*pwr(ln(1+exp(0.712159*(V(P,K)/50.2078+V(G,K))))/0.712159,1.97206)-0.0056021*pwr(ln(1+exp(2.9384*V(G,K)))/2.9384,2.97961),0)*(1-exp(-max(V(P,K),0)/0.1))
+Bg G K I = 0.0056021*pwr(ln(1+exp(2.9384*V(G,K)))/2.9384,2.97961)
+Cgk G K 2.2e-12
+Cga G P 1.5e-12
+Cak P K 2e-13
+.ends 12AT7

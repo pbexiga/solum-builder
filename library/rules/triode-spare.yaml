@@ -1,0 +1,34 @@
+id: triode-spare
+layer: topology
+severity: warning
+check: triode_spare
+title: Spare triode
+message: "{ref}, half of tube {tube} ({model}), is wired to nothing."
+why: >
+  The tube has both its triodes whether you use them or not, and the heater warms the
+  spare one too. Left with its grid floating, it picks up hum and noise and can draw
+  plate current you didn't plan for. It isn't simulated while unwired.
+fix: >
+  Park {ref} in the build: its grid ({grid}) and cathode ({cathode}) to ground, and its
+  plate ({plate}) left unconnected, so it draws no current. Or put it to work: a second
+  gain stage, or a cathode follower after the first.
+fixtures:
+  bad:
+    - rails: {V+: 12}
+      parts:
+        - {ref: V1A, type: triode, nets: [p, g, k], model: 12AX7, half: a}
+        - {ref: V1B, type: triode, model: 12AX7, half: b}
+        - {ref: V1C, type: heater, nets: [V+, ~, GND], model: 12AX7}
+        - {ref: R1, type: resistor, nets: [V+, p], value: 100k}
+        - {ref: R2, type: resistor, nets: [g, GND], value: 1M}
+        - {ref: R3, type: resistor, nets: [k, GND], value: 1k5}
+      expect: [V1B]
+  good:
+    - rails: {V+: 12}
+      parts:   # parked: grid and cathode to ground, plate open
+        - {ref: V1A, type: triode, nets: [p, g, k], model: 12AX7, half: a}
+        - {ref: V1B, type: triode, nets: [~, GND, GND], model: 12AX7, half: b}
+        - {ref: V1C, type: heater, nets: [V+, ~, GND], model: 12AX7}
+        - {ref: R1, type: resistor, nets: [V+, p], value: 100k}
+        - {ref: R2, type: resistor, nets: [g, GND], value: 1M}
+        - {ref: R3, type: resistor, nets: [k, GND], value: 1k5}

@@ -22,7 +22,8 @@
  *   `showIf`: the field shows only while another field isn't `not` (or, with `is`, only while it is);
  *   `divider`: a line above its row, closing off the rows before (the pickup's boxes from the cable)
  * @typedef {{kind: string, name: string, r: string, l: string, c: string, volume: string}} PickupChoice
- * @typedef {{type: string, halves: number, simulated: string[], package: {name: string, pins: Record<string, number>, source: string} | null}} Chip
+ * @typedef {{type: string, halves: number, simulated: string[], package: {name: string, pins: Record<string, number>, source: string} | null,
+ *   heater?: {volts: number, amps: number}}} Chip (`heater`: a tube's, at 6.3 V, D-427)
  *   a chip model's chip: op-amp, inverter or OTA (`/api/models/chips`, D-140, D-180)
  * @typedef {{state: string, name: string, volts: number, hours: number}} BatteryState
  *   a 9 V battery's state as it drains (`/api/guides/batteries`, D-143)
@@ -37,7 +38,7 @@ import { allSwitchKinds, kindOf, poleDraw } from "../schematic/symbols.js";
 import { COMPARE_MAX } from "../series.js";
 
 const TAPERS = [["A", "A (log)"], ["B", "B (linear)"], ["C", "C (reverse log)"], ["W", "W (centre-tap)"]];
-const CAP_KINDS = [["", "unspecified"], ["film", "film"], ["ceramic", "ceramic"], ["c0g", "C0G"], ["electrolytic", "electrolytic"], ["tantalum", "tantalum"]];
+const CAP_KINDS = [["", "unspecified"], ["film", "film"], ["ceramic", "ceramic"], ["c0g", "C0G"], ["electrolytic", "electrolytic"], ["bipolar", "bipolar electrolytic (NP)"], ["tantalum", "tantalum"]];
 
 /**
  * The Kind dropdown's options, each with its one-line hint from the capacitor guide
@@ -308,6 +309,10 @@ export function inspectorFields(part, ctx) {
     case "powerunit":
       fields.push(...chipFields(part, ctx));
       break;
+    case "triode":
+    case "heater":
+      fields.push(...tubeFields(part, ctx));
+      break;
     case "vsource":
       fields.push(text("value", "Voltage", part.value, { unit: "V", hint: "Drives its own net. V+ and V− come from Power." }));
       break;
@@ -317,7 +322,7 @@ export function inspectorFields(part, ctx) {
       );
       break;
     case "regulator": // D-227
-      fields.push({ ...model(), about: "Holds its output at the model's voltage while its input stays above that plus its dropout (a 78L12: 12 V from 13.7 V or more). Feed it from a charge pump's 18 V for a 12 V supply; its bias current (4.2 mA for a 78L12) flows to ground whatever the load. The datasheet's caps: 0.33 µF on the input, 0.1 µF on the output." });
+      fields.push({ ...model(), about: "Holds its output at the model's voltage while its input stays above that plus its dropout (a 78L12: 12 V from 13.7 V or more). Feed it from a charge pump's 18 V for a 12 V supply; its bias current (4.2 mA for a 78L12) flows to ground whatever the load. The datasheet's caps: 0.33 µF on the input, 0.1 µF on the output. An adjustable one (LM317) holds its output 1.25 V above its ADJ pin: 240 Ω from OUT to ADJ and R2 from ADJ to ground give 1.25 V × (1 + R2 / 240 Ω), and need 1.65 V or more from input to output." });
       break;
     case "guitar":
       fields.push(...guitarFields(part, ctx.pickups ?? [], ctx.view?.parts?.find((/** @type {any} */ p) => p.ref === part.ref)?.draw?.taken));
@@ -474,10 +479,11 @@ const PIN_ROLES = {
   "+": "+ in", "-": "− in", out: "out", "V+": "V+", "V-": "V−", comp1: "comp", comp2: "comp",
   null1: "offset null", null2: "offset null", nc: "NC", in: "in", iabc: "bias current in (Iabc)",
   dbias: "diode bias", bufin: "buffer in", bufout: "buffer out",
+  P: "plate", G: "grid", K: "cathode", F1: "heater", F2: "heater", CT: "heater centre tap",
 };
 // the pins each chip unit has, when its model has no datasheet numbers (= parts.py)
 const UNIT_PINS = /** @type {Record<string, string[]>} */ ({
-  opamp: ["+", "-", "out"], inverter: ["in", "out"], ota: ["+", "-", "out", "iabc"],
+  opamp: ["+", "-", "out"], inverter: ["in", "out"], ota: ["+", "-", "out", "iabc"], triode: ["P", "G", "K"],
 });
 const CHIP_NOUNS = /** @type {Record<string, [string, string]>} */ ({ opamp: ["op-amp", "Op-amps"], inverter: ["inverter", "Inverters"], ota: ["OTA", "OTAs"] });
 const CHIP_SIZES = /** @type {Record<number, string>} */ ({ 2: "dual", 4: "quad", 6: "hex" });
@@ -535,6 +541,30 @@ function chipFields(part, ctx) {
 }
 
 /**
+ * A tube's triode's or heater's form (D-427): its model (one per tube: V1A, V1B and V1C
+ * change together), what tube it is, how its heater is wired and what it draws, and each
+ * pin with its socket number and net.
+ * @param {any} part @param {{circuit: any, models: Record<string, string[]>, chips?: Record<string, Chip>, view?: any}} ctx
+ * @returns {Field[]}
+ */
+function tubeFields(part, ctx) {
+  const chip = ctx.chips?.[part.model];
+  const name = part.ref.slice(0, -1);
+  const refs = [`${name}A`, `${name}B`, `${name}C`];
+  const heat = chip?.heater;
+  const draws = heat ? `It draws ${Math.round(heat.amps * 1000)} mA at ${heat.volts} V, ${Math.round(heat.amps * 500)} mA at ${heat.volts * 2} V.` : "";
+  return [
+    { ...select("model", "Model", part.model, modelOptions(ctx.models.triode ?? [], part.model, ctx.models.yours)),
+      hint: `One model for the tube: changing it changes ${refs.join(", ")}.` },
+    { ...readonly("chip", "Tube", `${name}, a dual triode: ${refs[0]} and ${refs[1]}, heater ${refs[2]}`,
+      chip?.package ? `Pin numbers: its socket's, ${chip.package.name}.` : "No pin numbers: this model's datasheet couldn't be checked."),
+      ...(chip?.package ? { about: `The pin numbers are from ${chip.package.source}.` } : {}) },
+    ...(part.type === "heater" ? [readonly("wiring", "Heater", "12.6 V across pins 4 and 5, or 6.3 V with 4 and 5 joined against 9", draws)] : []),
+    ...chipPins(part, part.type === "heater" ? "heater" : "triode", chip, ctx.view),
+  ];
+}
+
+/**
  * One read-only row per pin of a chip part: `Pin 3 + in`, its net, and how it's handled.
  * A chip's unit lists its own pins, its power unit the chip's V+ and V- (D-179).
  * @param {any} part @param {string} kind the unit's type @param {Chip | undefined} chip @param {any} view
@@ -546,10 +576,11 @@ function chipPins(part, kind, chip, view) {
   const numbered = chip?.package?.pins ?? {};
   const mine = Object.entries(numbered)
     .map(([key, n]) => ({ pin: key.includes(".") ? key.split(".")[1] : key, half: key.includes(".") ? key[0] : null, n }))
-    .filter(({ pin, half }) => (part.type === "powerunit" ? !half && ["V+", "V-"].includes(pin)
-      : half ? half === part.half : !part.half || !["V+", "V-"].includes(pin)))
+    .filter(({ pin, half }) => (part.type === "heater" ? !half && ["F1", "F2", "CT"].includes(pin)
+      : part.type === "powerunit" ? !half && ["V+", "V-"].includes(pin)
+      : half ? half === part.half : !part.half || !["V+", "V-", "F1", "F2", "CT"].includes(pin)))
     .sort((a, b) => a.n - b.n);
-  const fallback = part.type === "powerunit" ? ["V+", "V-"] : [...(UNIT_PINS[kind] ?? []), ...(part.half ? (kind === "ota" ? ["dbias", "bufin", "bufout"] : []) : ["V+", "V-"])];
+  const fallback = part.type === "heater" ? ["F1", "CT", "F2"] : part.type === "powerunit" ? ["V+", "V-"] : [...(UNIT_PINS[kind] ?? []), ...(part.half ? (kind === "ota" ? ["dbias", "bufin", "bufout"] : []) : ["V+", "V-"])];
   const pins = mine.length ? mine : fallback.map((pin) => ({ pin, half: null, n: 0 }));
   // connected: another pin or a label on its net
   const joined = (/** @type {string} */ net, /** @type {string} */ pin) =>
@@ -903,7 +934,7 @@ export function editFrom(part, values, ctx = {}) {
   }
   // a ref left as it was follows a diode's model: D for a plain diode, Z for a zener (D-229)
   const typed = v("ref") && v("ref") !== part.ref ? v("ref") : ctx.circuit ? diodeRef(ctx.circuit, part, /** @type {string | undefined} */ (patch.model ?? undefined), ctx.zeners ?? []) : part.ref;
-  // a chip's half or power unit keeps its letter: IC2 typed on IC1B is IC2B, and IC2A follows (D-140, D-179)
-  const ref = (["opamp", "inverter", "ota"].includes(part.type) && part.half) || part.type === "powerunit" ? `${typed.replace(/[a-h]$/i, "")}${part.ref.slice(-1)}` : typed;
+  // a chip's half or power unit keeps its letter: IC2 typed on IC1B is IC2B, and IC2A follows (D-140, D-179); a tube's too (D-427)
+  const ref = (["opamp", "inverter", "ota", "triode"].includes(part.type) && part.half) || ["powerunit", "heater"].includes(part.type) ? `${typed.replace(/[a-h]$/i, "")}${part.ref.slice(-1)}` : typed;
   return { patch, ref, drain };
 }

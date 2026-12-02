@@ -1,0 +1,45 @@
+id: triode-heater-cathode
+layer: operating_point
+severity: error
+check: triode_heater_cathode
+title: Too much between heater and cathode
+message: "{ref}'s cathode sits {volts} from its heater ({heater}); its sheet allows {limit}."
+why: >
+  The heater runs inside the cathode, insulated by a thin coating. Too much voltage
+  between them breaks the insulation down: hum first, then a short. A cathode follower on
+  a high-voltage supply, its cathode at half the supply and its heater at ground, is where
+  this happens.
+fix: >
+  Raise the heater's supply towards the cathode (lift the heater's ground end to a divider
+  off the high voltage, with a capacitor to ground), or use a tube with a higher limit
+  (a 12AX7 or 12AU7 allows 180 V).
+fixtures:
+  bad:
+    - rails: {V+: 250}
+      parts:   # a 12AT7 cathode follower, its cathode near 125 V (its limit 90 V)
+        - {ref: V1A, type: triode, nets: [V+, g, k], model: 12AT7, half: a}
+        - {ref: V1B, type: triode, nets: [~, GND, GND], model: 12AT7, half: b}
+        - {ref: V1C, type: heater, nets: [h, ~, GND], model: 12AT7}
+        - {ref: V2, type: vsource, nets: [h, GND], value: 12.6}
+        - {ref: R1, type: resistor, nets: [V+, g], value: 1M}
+        - {ref: R2, type: resistor, nets: [g, GND], value: 1M}
+        - {ref: R3, type: resistor, nets: [k, GND], value: 47k}
+      expect: [V1A]
+  good:
+    - rails: {V+: 250}
+      parts:   # the same on a 12AU7: 180 V allowed
+        - {ref: V1A, type: triode, nets: [V+, g, k], model: 12AU7, half: a}
+        - {ref: V1B, type: triode, nets: [~, GND, GND], model: 12AU7, half: b}
+        - {ref: V1C, type: heater, nets: [h, ~, GND], model: 12AU7}
+        - {ref: V2, type: vsource, nets: [h, GND], value: 12.6}
+        - {ref: R1, type: resistor, nets: [V+, g], value: 1M}
+        - {ref: R2, type: resistor, nets: [g, GND], value: 1M}
+        - {ref: R3, type: resistor, nets: [k, GND], value: 47k}
+    - rails: {V+: 250}
+      parts:   # its heater's F1 unwired: its net has no voltage, the other end still counts
+        - {ref: V1A, type: triode, nets: [V+, g, k], model: 12AU7, half: a}
+        - {ref: V1B, type: triode, nets: [~, GND, GND], model: 12AU7, half: b}
+        - {ref: V1C, type: heater, nets: [~, ~, GND], model: 12AU7}
+        - {ref: R1, type: resistor, nets: [V+, g], value: 1M}
+        - {ref: R2, type: resistor, nets: [g, GND], value: 1M}
+        - {ref: R3, type: resistor, nets: [k, GND], value: 47k}

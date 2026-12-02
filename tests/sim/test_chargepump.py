@@ -2,6 +2,7 @@
 frequency, the current it draws from V+, and the live solver measuring it."""
 
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pytest
@@ -37,7 +38,7 @@ def strongest(t: np.ndarray, x: np.ndarray) -> float:
 
 
 def pumped(mode: str = "doubler", load: str = "18k", boost: bool = False,
-           model: str = "TC1044S") -> CircuitBuilder:  # fmt: skip
+           model: str = "TC1044S", **fields: Any) -> CircuitBuilder:  # fmt: skip
     """9 V → the pump, its parts drawn with its sheet's cap (D-226) → `o` with a 10 µF
     reservoir and a resistor load; a guitar into a divider on `o` so the transient and AC
     runs have an input."""
@@ -48,7 +49,8 @@ def pumped(mode: str = "doubler", load: str = "18k", boost: bool = False,
         .part("IN", "guitar", "g")
         .part("R1", "resistor", "g", "o", value="1M")
         .pump("U1", "V+", **{"double" if mode == "doubler" else "invert": "o"}, model=model,
-              boost=boost, cap="100u" if model == "LT1054" else "10u")  # the sheet's cap
+              boost=boost, cap="100u" if model == "LT1054" else "10u",  # the sheet's cap
+              **fields)
     )  # fmt: skip
 
 
@@ -72,6 +74,20 @@ def test_inverter_dc_and_supply_current(sim: Simulator) -> None:
     v = op.voltages["o"]
     assert v == pytest.approx(-(9 - 60 * abs(v) / 9e3), abs=0.01)  # -9 V behind 60 Ω
     assert op.supply["V+"] == pytest.approx(abs(v) / 9e3 + 80e-6, rel=0.02)
+
+
+def test_a_cap_on_an_unmodelled_pin_doesnt_float_it(sim: Simulator) -> None:
+    """madbean's Archibald puts 100n from the LT1054's FB/SHDN (pin 1) to ground: the
+    averaged pump has no use for pins 1, 6 and 7, so a pin with only a cap on it was a
+    node nothing held, and the operating point failed (singular matrix). Held by a leak,
+    the pump inverts as it does with the pins left open."""
+    open_pins = sim.op(pumped("inverter", load="9k", model="LT1054").build()).voltages["o"]
+    c = (
+        pumped("inverter", load="9k", model="LT1054", pins={"1": "fb", "6": "ref"})
+        .part("C9", "capacitor", "fb", "0", value="100n")
+        .part("C10", "capacitor", "ref", "0", value="100n")
+    ).build()
+    assert sim.op(c).voltages["o"] == pytest.approx(open_pins, abs=0.01)
 
 
 def test_ripple_is_at_the_pump_frequency_and_its_average_is_the_dc_level(

@@ -1,0 +1,259 @@
+{
+  "schema": 45,
+  "id": "starved-plate-supply-12v-v1",
+  "name": "Supply · starved plate from 12 V (LT1054)",
+  "version": {
+    "major": 1,
+    "minor": 0
+  },
+  "description": "Takes a 12 V adapter up to about 22 V for a starved-plate tube's plates (on its own net): an LT1054 wired as TI's positive-voltage doubler (LT1054 data sheet SLVS033G, Figure 20: 1N4001 diodes, 10 µF pump, 100 µF reservoir, 2 µF on VCC). Put the plate resistors on it; keep the heaters on V+, 12 V across pins 4 and 5 (12.6 V wiring). Higher plates mean more gain and room than on 9 V, still far below a tube's usual 250 V and the 60 V where high voltage begins. The LT1054 takes up to 15 V in and gives up to 100 mA, plenty for plates that draw a milliamp or two; a TC1044S tops out at 12 V in, too close.",
+  "tags": [
+    "power",
+    "charge pump",
+    "chip",
+    "tube",
+    "starved plate"
+  ],
+  "template": true,
+  "power": {
+    "rails": {
+      "V+": 12.0
+    }
+  },
+  "parts": [
+    {
+      "ref": "U1",
+      "note": "TI's positive-voltage doubler (LT1054 data sheet, Figure 20): CAP+ (pin 2) swings C1's lower end between ground and V+, so C1 lifts the D1/D2 junction to about twice V+; VOUT (pin 5) and GND (pin 3) to ground, pins 1, 4, 6 and 7 open.",
+      "type": "chargepump",
+      "model": "LT1054"
+    },
+    {
+      "ref": "C3",
+      "pos": [
+        100,
+        -10
+      ],
+      "rot": 90,
+      "note": "TI's 2 µF on VCC (2.2 µF is the value sold), close to pin 8: the pump draws its current in pulses.",
+      "type": "capacitor",
+      "value": "2µ2",
+      "kind": "electrolytic",
+      "rating_v": 25.0
+    },
+    {
+      "ref": "D1",
+      "pos": [
+        40,
+        -90
+      ],
+      "rot": 180,
+      "type": "diode",
+      "model": "1N4001"
+    },
+    {
+      "ref": "D2",
+      "pos": [
+        -140,
+        -90
+      ],
+      "rot": 180,
+      "type": "diode",
+      "model": "1N4001"
+    },
+    {
+      "ref": "C1",
+      "pos": [
+        -100,
+        -50
+      ],
+      "rot": 90,
+      "note": "Pump cap: carries the charge up each cycle.",
+      "type": "capacitor",
+      "value": "10µ",
+      "kind": "electrolytic",
+      "rating_v": 25.0
+    },
+    {
+      "ref": "C2",
+      "pos": [
+        -200,
+        -60
+      ],
+      "rot": 90,
+      "note": "Reservoir: holds the plate supply up between the pump's pulses.",
+      "type": "capacitor",
+      "value": "100µ",
+      "kind": "electrolytic",
+      "rating_v": 35.0
+    }
+  ],
+  "wires": [
+    {
+      "from": [
+        20,
+        -90
+      ],
+      "to": [
+        -100,
+        -90
+      ]
+    },
+    {
+      "from": [
+        -100,
+        -90
+      ],
+      "to": [
+        -120,
+        -90
+      ]
+    },
+    {
+      "from": [
+        -100,
+        -90
+      ],
+      "to": [
+        -100,
+        -70
+      ]
+    },
+    {
+      "from": [
+        -100,
+        -30
+      ],
+      "to": [
+        -100,
+        -10
+      ]
+    },
+    {
+      "from": [
+        -100,
+        -10
+      ],
+      "to": [
+        -40,
+        -10
+      ]
+    },
+    {
+      "from": [
+        -160,
+        -90
+      ],
+      "to": [
+        -200,
+        -90
+      ]
+    },
+    {
+      "from": [
+        -200,
+        -90
+      ],
+      "to": [
+        -200,
+        -80
+      ]
+    },
+    {
+      "from": [
+        60,
+        -90
+      ],
+      "to": [
+        100,
+        -90
+      ]
+    },
+    {
+      "from": [
+        100,
+        -90
+      ],
+      "to": [
+        100,
+        -30
+      ]
+    },
+    {
+      "from": [
+        40,
+        -30
+      ],
+      "to": [
+        100,
+        -30
+      ]
+    },
+    {
+      "from": [
+        -40,
+        10
+      ],
+      "to": [
+        -70,
+        10
+      ]
+    },
+    {
+      "from": [
+        40,
+        30
+      ],
+      "to": [
+        40,
+        50
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "net": "V+",
+      "pos": [
+        100,
+        -90
+      ]
+    },
+    {
+      "net": "V22",
+      "pos": [
+        -200,
+        -90
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        -200,
+        -40
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        100,
+        10
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        -70,
+        10
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        40,
+        50
+      ]
+    }
+  ],
+  "ports": {
+    "out": "V22"
+  }
+}

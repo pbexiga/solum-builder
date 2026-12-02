@@ -17,6 +17,7 @@ from pydantic import ValidationError
 from solum.analysis.compare import knob_range
 from solum.analysis.dc import (
     BJT_VCE_SAT,
+    CUTOFF_CURRENT,
     OPAMP_RAIL_MARGIN,
     Saturation,
     mosfet_vds_sat,
@@ -25,12 +26,21 @@ from solum.analysis.dc import (
 )
 from solum.analysis.measures import corner_3db, features, gain_at, peak, readings, to_db
 from solum.analysis.signal import NodeStats, last_cycles
+from solum.analysis.triode import (
+    cutoff_grid,
+    grid_steps,
+    limit_names,
+    plate_axis,
+    triode_room,
+    zero_grid_current,
+)
 from solum.calculators import battery_life
 from solum.circuit.build import CircuitBuilder, guitar_into
 from solum.circuit.chips import supply_nets, unused
-from solum.circuit.connectivity import Nets, connect, loose_net, loose_parts
+from solum.circuit.connectivity import GROUND, Nets, connect, loose_net, loose_parts
 from solum.circuit.pot import pot_resistances
 from solum.circuit.pump import SPARE_PINS
+from solum.circuit.ratings import HEATER_TOLERANCE
 from solum.circuit.schema import (
     POLARISED,
     AmpInput,
@@ -40,6 +50,7 @@ from solum.circuit.schema import (
     Circuit,
     Diode,
     Guitar,
+    Heater,
     Inductor,
     Jfet,
     Led,
@@ -50,9 +61,11 @@ from solum.circuit.schema import (
     Resistor,
     Switch,
     Trimmer,
+    Triode,
 )
 from solum.circuit.supply import drawable, no_power, no_power_refs, supply_volts
-from solum.netlist import Dc, input_part
+from solum.model_checks import triode_point
+from solum.netlist import Dc, heater_ohms, input_part
 from solum.simulate import (
     IMPEDANCE_HZ,
     LEVELS,
@@ -98,6 +111,10 @@ CURVE_POINTS = 200  # steps in a device curve
 DIODE_RANGE = {"diode": (-1.0, 1.0), "led": (-1.0, 3.0)}  # volts across, for the I-V curve
 BJT_VBE_BELOW, BJT_VBE_ABOVE = 0.25, 0.15  # transfer curve span around the operating Vbe
 MOSFET_VGS_ABOVE = 2.0  # transfer curve reaches this far past the gate (or VTO)
+# hertz: a triode's DC load line is read from what its plate and cathode see this slowly:
+# every capacitor open (a 1000 µF reservoir is 160 kΩ), every coil shut (D-428)
+TRIODE_DC_HZ = 1e-6
+TRIODE_GRID_LOW = 8.0  # a triode's cut-off is looked for down to Va / this (and 2 V) below K
 MOSFET_VGS_BELOW = 0.5  # a depletion MOSFET's starts this far below its VTO (or gate)
 SIGNAL_FLOOR = 1e-3  # a stage the tone reaches this much weaker than the guitar isn't on the path
 
@@ -714,6 +731,166 @@ def _opamp(c: _Ctx, p: Opamp) -> dict[str, Any]:
     }
 
 
+def _seen(c: _Ctx, net: str, ref: str, freq: float) -> float:
+    """|Z| looking into `net` at `freq` with triode `ref` left out: what its plate or
+    cathode drives (D-428). Nothing on a supply or ground."""
+    if net in rail_nets(c.circuit, c.nets) or net == GROUND:
+        return 0.0
+    return abs(c.sim.impedance(c.circuit, net, freq, open=ref)[0])
+
+
+def _triode_jig(p: Triode, plate: float, grid: float) -> Circuit:
+    """Triode `p`'s model with its plate on V1 and its grid on V2, its cathode at 0 V."""
+    return (
+        CircuitBuilder(f"{p.ref} plate curves")
+        .part("V1", "vsource", "p", "0", value=plate)
+        .part("V2", "vsource", "g", "0", value=grid)
+        .part("V3A", "triode", "p", "g", "0", model=p.model, half="a")
+        .part("V3B", "triode", model=p.model, half="b")
+        .part("V3C", "heater", model=p.model)
+        .build()
+    )
+
+
+def _plate_curve(c: _Ctx, p: Triode, grid: float, top: float) -> tuple[Array, Array]:
+    """Plate current against plate voltage (0 to `top`) at a grid `grid` volts from the
+    cathode: one of the sheet's plate curves."""
+    sweep = c.sim.sweep(_triode_jig(p, 0.0, grid), Dc("V1", 0.0, top, top / CURVE_POINTS))
+    return sweep.sweep, sweep.currents["V1"]
+
+
+@dataclass(frozen=True)
+class _TriodeStage:
+    """A triode at its operating point on its AC load line (D-428): plate-to-cathode and
+    grid-to-cathode volts, plate current, what its plate and cathode see at the tone, the
+    current where grid current starts, and its room to swing at its output terminal."""
+
+    vak: float
+    vgk: float
+    ia: float
+    plate: float  # ohms the plate sees at the tone (without the triode)
+    cathode: float
+    ia_max: float  # `zero_grid_current` along the AC load line
+    follower: bool
+    terminal: str  # "P", or "K" for a cathode follower
+    up: float
+    down: float
+
+
+def _triode_stage(c: _Ctx, p: Triode) -> _TriodeStage:
+    vak, vgk = c.v(p, "P") - c.v(p, "K"), c.v(p, "G") - c.v(p, "K")
+    ia = c.op.currents.get(f"{p.ref}.ia", 0.0)
+    follower = c.net(p, "P") in rail_nets(c.circuit, c.nets)
+    plate = _seen(c, c.net(p, "P"), p.ref, TONE_HZ)
+    cathode = _seen(c, c.net(p, "K"), p.ref, TONE_HZ)
+    va, zero = _plate_curve(c, p, 0.0, plate_axis(vak))
+    ia_max = zero_grid_current(vak, ia, plate + cathode, va, zero)
+    terminal = "K" if follower else "P"
+    ohms = cathode if follower else plate
+    up, down = triode_room(c.v(p, terminal), ia, ia_max, ohms, follower, c.rails())
+    return _TriodeStage(vak, vgk, ia, plate, cathode, ia_max, follower, terminal, up, down)
+
+
+def _line(vak: float, ia: float, ohms: float, top: float) -> dict[str, Any]:
+    """A load line through the bias point with a slope of -1/`ohms`, from where it meets
+    the current axis to where it meets the voltage axis (upright at the bias point when
+    nothing is in the plate or cathode)."""
+    if ohms <= 0:
+        return {"ohms": 0.0, "va": [vak, vak], "ia": [0.0, ia * 4 or 1e-3]}
+    return {"ohms": ohms, "va": [0.0, vak + ia * ohms], "ia": [ia + vak / ohms, 0.0]}
+
+
+def _triode(c: _Ctx, p: Triode) -> dict[str, Any]:
+    """A triode's view (D-428): its bias, its small-signal figures there (gm, ra, mu, from
+    its model), and its plate curves with the DC and AC load lines and the bias point,
+    as tube builders design with them; its room to swing along the AC load line."""
+    t = _triode_stage(c, p)
+    model = c.sim.models.get(p.model)
+    grid_current = c.op.currents.get(f"{p.ref}.ig")
+    dc = _seen(c, c.net(p, "P"), p.ref, TRIODE_DC_HZ) + _seen(c, c.net(p, "K"), p.ref,
+                                                               TRIODE_DC_HZ)  # fmt: skip
+    supply = t.vak + t.ia * dc  # where the DC load line meets the voltage axis
+    top = plate_axis(1.05 * max(supply, t.vak + t.ia * (t.plate + t.cathode), t.vak))
+    low = -max(supply / TRIODE_GRID_LOW, 2.0)
+    transfer = c.sim.sweep(_triode_jig(p, supply, low), Dc("V2", low, 0.0, -low / CURVE_POINTS))
+    grids = grid_steps(cutoff_grid(transfer.sweep, transfer.currents["V1"]), t.vgk)
+    curves = [_plate_curve(c, p, g, top) for g in grids]
+    bias_va, bias_ia = _plate_curve(c, p, t.vgk, top)
+    gm = ra = mu = None
+    if t.ia > CUTOFF_CURRENT:
+        _ia, gm, ra, mu = triode_point(c.sim.engine, c.sim.models, model, t.vak, t.vgk)
+    return {
+        "vak": t.vak,
+        "vgk": t.vgk,
+        "ia": t.ia,
+        "ig": grid_current,
+        "gm": gm,
+        "ra": ra,
+        "mu": mu,
+        "display": {
+            **_amps(("ia", t.ia), ("ig", grid_current)),
+            "gm": None if gm is None else format_quantity(gm, "S"),
+            "ra": None if ra is None else format_quantity(ra, "\u03a9"),
+            "dc_line": format_quantity(dc, "\u03a9"),
+            "ac_line": format_quantity(t.plate + t.cathode, "\u03a9"),
+        },
+        "plate": {
+            "top": top,
+            "va": floats(curves[0][0]),
+            "grids": grids,
+            "curves": [floats(i) for _v, i in curves],
+            "bias": {"vgk": t.vgk, "va": floats(bias_va), "ia": floats(bias_ia)},
+            "point": [t.vak, t.ia],
+            "dc_line": _line(t.vak, t.ia, dc, top),
+            "ac_line": _line(t.vak, t.ia, t.plate + t.cathode, top),
+            "grid_current": t.ia_max,
+        },
+        "stage": {
+            "terminal": t.terminal,
+            "follower": t.follower,
+            "headroom": {"up": t.up, "down": t.down},
+            "limits": list(limit_names(t.follower)),
+            "swing": _swing(c, c.net(p, t.terminal)),
+        },
+    }
+
+
+def _heater(c: _Ctx, p: Heater) -> dict[str, Any]:
+    """A tube's heater (D-427): what it draws from the supply (the current into its pins),
+    its power, the volts across each half, and the sheet's rating."""
+    model = c.sim.models.get(p.model)
+    ohms = heater_ohms(model)
+    f1, ct, f2 = (c.v(p, pin) for pin in ("F1", "CT", "F2"))
+    first, second = (f1 - ct) / ohms, (ct - f2) / ohms  # each half's current, F1 to F2
+    drawn = sum(i for i in (first, -second, second - first) if i > 0)  # into F1, F2, CT
+    ratings = model.info.ratings
+    volts, amps = ratings["heater_v"], ratings["heater_i"]
+    low = min(abs(f1 - ct), abs(ct - f2))
+    # under-heated past the sheet's tolerance: a design choice (a 12.6 V heater on 9 V), shown
+    # here rather than in Problems; over it, heater-over-voltage (D-429)
+    under = (
+        f"{format_quantity(low, 'V')} a half, {(1 - low / volts):.0%} under its "
+        f"{format_quantity(volts, 'V')}: it runs cooler than the sheet's figures assume (the "
+        "model doesn't follow it)"
+        if 0 < low < volts * (1 - HEATER_TOLERANCE)
+        else None
+    )
+    return {
+        "current": drawn,
+        "power": ohms * (first**2 + second**2),
+        "halves": [f1 - ct, ct - f2],
+        "rated": {"v": volts, "i": amps},
+        "display": {
+            "current": format_quantity(drawn, "A"),
+            "power": format_quantity(ohms * (first**2 + second**2), "W"),
+            "rated": f"{format_quantity(volts, 'V')} at {format_quantity(amps, 'A')}, or "
+            f"{format_quantity(2 * volts, 'V')} at {format_quantity(amps / 2, 'A')} across "
+            "F1 and F2",
+            "under": under,
+        },
+    }
+
+
 def _switch(c: _Ctx, p: Switch) -> dict[str, Any]:
     return {"position": p.position, "positions": list(p.switch_kind.positions)}
 
@@ -731,6 +908,8 @@ _VIEWS: dict[type, Callable[[_Ctx, Any], dict[str, Any]]] = {
     Mosfet: _mosfet,
     Opamp: _opamp,
     Switch: _switch,
+    Triode: _triode,
+    Heater: _heater,
 }
 
 
@@ -784,8 +963,9 @@ def part_view(
 
 def _room(c: _Ctx, stage: Stage) -> tuple[float, float, float, str]:
     """A stage's output DC and its room (up, down) to swing, and where its limits come
-    from: a transistor's from its saturation and the rails, an op-amp's from its output
-    swing (`opamp_output_limits`)."""
+    from: a transistor's from its saturation and the rails ("device"), a triode's from
+    its AC load line ("triode", D-428), an op-amp's from its output swing
+    (`opamp_output_limits`)."""
     p = c.circuit.part(stage.refs[0])
     if isinstance(p, Opamp):
         out = c.v(p, "out")
@@ -793,6 +973,9 @@ def _room(c: _Ctx, stage: Stage) -> tuple[float, float, float, str]:
         high, low = c.op.voltages[pos], c.op.voltages[neg]
         lo, hi, datasheet = opamp_output_limits(c.sim.models.get(p.model), high, low)
         return out, hi - out, out - lo, "datasheet" if datasheet else "rule of thumb"
+    if isinstance(p, Triode):  # along its AC load line (D-428)
+        t = _triode_stage(c, p)
+        return c.op.voltages[stage.net], t.up, t.down, "triode"
     if isinstance(p, Jfet):
         polarity, *_, sat = _jfet_point(c, p)
         pins = ("D", "S")
@@ -1075,7 +1258,7 @@ def _stage_row(
         "position": position,
         "place": place,
         "limits": limits,
-        "text": _bias_text(dc, up, down, place, limits),
+        "text": _bias_text(dc, up, down, place, limits, stage.role == "buffer"),
     }
     limit = _finite(min(up, down))  # the peak it can swing to before it clips
     return {"bias": bias, "levels": levels, "limit": limit}, at
@@ -1119,12 +1302,17 @@ def _volts(x: float) -> str:
     return format_quantity(x, "V") if math.isfinite(x) else "no limit"
 
 
-def _bias_text(dc: float, up: float, down: float, place: str, limits: str) -> str:
+def _bias_text(
+    dc: float, up: float, down: float, place: str, limits: str, follower: bool = False
+) -> str:
     """ "Sits high at 7.1 V: 1.9 V of room up, 6.8 V down, so it clips at the top first." """
     first = "at the top" if up < down else "at the bottom"
     side = "" if place == "centred" else f", so it clips {first} first"
     source = " (op-amp swing: a rule of thumb)" if limits == "rule of thumb" else ""
     room = f"{_volts(up)} of room up, {_volts(down)} down"
+    if limits == "triode":  # what stops it each way, on its AC load line (D-428)
+        names = limit_names(follower)
+        room = f"{_volts(up)} of room up (to {names[0]}), {_volts(down)} down (to {names[1]})"
     return f"{place.capitalize()} at {_volts(dc)}: {room}{side}{source}."
 
 

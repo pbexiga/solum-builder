@@ -1,0 +1,27 @@
+id: high-voltage
+layer: operating_point
+severity: warning
+check: high_voltage
+title: High voltage
+message: "This circuit has {volts} on {net}: dangerous to touch."
+why: >
+  Above {limit} DC a voltage counts as hazardous (IEC 62368-1, the safety standard for
+  audio and electronic equipment): it can drive a shock current through your body. A
+  tube's high-voltage supply is far past it, and its capacitors stay charged after the
+  power is off.
+fix: >
+  Unplug and wait before touching, then measure the big capacitors with a meter until they
+  read near 0 V. Give every capacitor on the high voltage a bleeder resistor (this tool
+  checks), use parts rated for the voltage, insulate the high-voltage wiring, and close
+  the enclosure before playing.
+fixtures:
+  bad:
+    - rails: {V+: 250}
+      parts:
+        - {ref: R1, type: resistor, nets: [V+, a], value: 470k}
+        - {ref: R2, type: resistor, nets: [a, GND], value: 470k}
+  good:
+    - rails: {V+: 24}
+      parts:   # a starved plate supply
+        - {ref: R1, type: resistor, nets: [V+, a], value: 100k}
+        - {ref: R2, type: resistor, nets: [a, GND], value: 100k}

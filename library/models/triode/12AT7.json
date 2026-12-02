@@ -24,14 +24,18 @@
     "pa_max": 2.5,
     "vhk_max": 90.0,
     "heater_v": 6.3,
-    "heater_i": 0.3
+    "heater_i": 0.3,
+    "ik_max": 0.015,
+    "rg_max": 1000000.0
   },
   "rating_sources": {
     "va_max": "JJ Electronic ECC81 data sheet (2 pages, current production): Limiting Values, Ua 300 V",
     "pa_max": "JJ Electronic ECC81 data sheet (2 pages, current production): Limiting Values, Wa 2.5 W",
     "vhk_max": "JJ Electronic ECC81 data sheet (2 pages, current production): Limiting Values, Uk/f 90 V",
     "heater_v": "JJ Electronic ECC81 data sheet (2 pages, current production): Uf 6.3 / 12.6 V (pins 4 and 5 joined against 9, or 4 to 5)",
-    "heater_i": "JJ Electronic ECC81 data sheet (2 pages, current production): If 300 / 150 mA"
+    "heater_i": "JJ Electronic ECC81 data sheet (2 pages, current production): If 300 / 150 mA",
+    "ik_max": "JJ Electronic ECC81 data sheet (2 pages, current production): Limiting Values, Ik 15 mA",
+    "rg_max": "JJ Electronic ECC81 data sheet (2 pages, current production): Limiting Values, Rg 1 MΩ (grid circuit resistance, cathode bias)"
   },
   "channels": 2,
   "package": {

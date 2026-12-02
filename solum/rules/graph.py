@@ -10,14 +10,19 @@
 - A block's (template's) ports count as driven from outside.
 - **signal**: where a signal can travel: through every part but sources, not through
   ground or a supply.
+- **ohms**: the DC resistance between two sets of nets through resistors, pots, trimmers
+  and closed switch contacts alone (a triode's grid circuit, a capacitor's bleeder, D-429).
 """
 
 from collections import defaultdict
 from collections.abc import Iterable
 
+import numpy as np
+
 from solum.circuit.chips import left_out, supply_nets
 from solum.circuit.connectivity import GROUND, Nets
 from solum.circuit.parts import closed_contacts, pin_offsets, switch_contacts
+from solum.circuit.pot import pot_resistances
 from solum.circuit.pump import pump_wiring
 from solum.circuit.schema import (
     AmpInput,
@@ -309,3 +314,60 @@ def quiet_nets(circuit: Circuit, nets: Nets) -> set[str]:
     """Nets a signal can't pass through: supplies (`rail_nets`) and AC-grounded bias nets."""
     supplies = rail_nets(circuit, nets)
     return supplies | ac_grounds(circuit, nets, supplies)
+
+
+CLOSED_OHMS = 1e-3  # a closed switch contact, in `ohms_between`
+
+
+def _resistors(circuit: Circuit, nets: Nets) -> list[tuple[str, str, float]]:
+    """(net, net, ohms) for every resistor, trimmer, pot half and closed switch contact."""
+    found: list[tuple[str, str, float]] = []
+    for p in circuit.parts:
+        match p:
+            case Resistor():
+                found.append((nets.net_of(p.ref, "1"), nets.net_of(p.ref, "2"),
+                              parse_value(p.value)))  # fmt: skip
+            case Pot() | Trimmer():
+                one, two = pot_resistances(parse_value(p.value), p.rotation, p.taper)
+                wiper = nets.net_of(p.ref, "2")
+                found += [(nets.net_of(p.ref, "1"), wiper, one),
+                          (wiper, nets.net_of(p.ref, "3"), two)]  # fmt: skip
+            case Switch():
+                for pair in closed_contacts(p):
+                    a, b = _chain(nets, p, pair)[0]
+                    found.append((a, b, CLOSED_OHMS))
+    return found
+
+
+def ohms_between(circuit: Circuit, nets: Nets, a: Iterable[str], b: Iterable[str]) -> float:
+    """The DC resistance from the nets `a` (joined) to the nets `b` (joined) through
+    resistors, pots, trimmers and closed switch contacts (`_resistors`), or infinity with
+    no such path. Nodal analysis on the nets joined to `a`: 1 A in, `b` at 0 V."""
+    start, end = set(a), set(b)
+    if start & end:
+        return 0.0
+    parts = _resistors(circuit, nets)
+    reached = groups([*start, *end], [(x, y) for x, y, _ in parts] + _chain_sets(start, end))
+    first = next(iter(start))
+    if not end & reached[first]:
+        return float("inf")
+    inside = [n for n in reached[first] if n not in start and n not in end]
+    node = {n: i + 1 for i, n in enumerate(sorted(inside))} | dict.fromkeys(start, 0)
+    g = np.zeros((len(inside) + 1, len(inside) + 1))
+    for x, y, ohms in parts:
+        i, j, cond = node.get(x, -1), node.get(y, -1), 1.0 / max(ohms, CLOSED_OHMS)
+        if x not in reached[first] or i == j:
+            continue
+        for k, other in ((i, j), (j, i)):
+            if k >= 0:
+                g[k, k] += cond
+                if other >= 0:
+                    g[k, other] -= cond
+    current = np.zeros(len(inside) + 1)
+    current[0] = 1.0
+    return float(np.linalg.solve(g, current)[0])
+
+
+def _chain_sets(*sets: set[str]) -> list[Edge]:
+    """Edges joining each set's nets into one group."""
+    return [(first, n) for s in sets for first in [next(iter(s))] for n in s]

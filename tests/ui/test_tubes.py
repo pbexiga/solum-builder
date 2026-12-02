@@ -4,6 +4,7 @@ runs and its probe lists the pins as numbered on the tube. A spare triode is dra
 (D-429)."""
 
 import re
+from typing import Any
 
 import pytest
 from playwright.sync_api import Page, expect
@@ -64,3 +65,19 @@ def test_a_triodes_part_view_draws_its_plate_curves_and_load_lines(
     expect(page.locator('[data-field="ia"]')).to_contain_text("µA")
     click_part(page, "V1C")
     expect(page.locator('[data-field="current"]')).to_contain_text("143 mA")
+
+
+def test_a_high_voltage_circuit_shows_the_safety_banner(page: Page, base_url: str) -> None:
+    """D-429: above IEC 62368-1's 60 V DC the Results column carries the high-voltage
+    rule's words as a banner; at a starved plate's 12 V it's hidden."""
+    open_fixture(page, base_url, "tube-stage")
+    expect(page.locator("#problems-body details.problem").first).to_be_attached()  # checked
+    expect(page.locator("#safety")).to_be_hidden()
+
+    def hv(c: dict[str, Any]) -> None:
+        c["power"]["rails"]["V+"] = 250.0
+
+    open_fixture(page, base_url, "tube-stage", hv)
+    banner = page.locator("#safety")
+    expect(banner).to_be_visible()
+    expect(banner).to_contain_text("250 V on V+: dangerous to touch")

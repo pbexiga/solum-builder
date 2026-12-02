@@ -6,10 +6,11 @@ from collections.abc import Callable
 import pytest
 
 from solum.circuit.build import CircuitBuilder
-from solum.circuit.connectivity import connect
+from solum.circuit.connectivity import GROUND, connect
 from solum.circuit.ratings import (
     cap_rating,
     cap_rating_view,
+    needs_rating,
     rating_fill,
     suggested_cap_rating,
     supply_top,
@@ -85,3 +86,33 @@ def test_use_suggested_ratings_fixes_the_wrong_ones_from_the_dc(circuit: Builder
 def test_nothing_to_fill_with_no_supply(circuit: Builder) -> None:
     c = circuit().part("C1", "capacitor", "a", "0", value="10u", kind="electrolytic").build()
     assert rating_fill(c, connect(c), None) == {}
+
+
+@pytest.mark.parametrize(
+    ("volts", "kind", "rating"),
+    [(30.0, "film", 50.0), (45.0, "film", 63.0), (125.0, "film", 250.0), (300.0, "film", 400.0),
+     (450.0, "film", 630.0), (30.0, "ceramic", 50.0), (150.0, "c0g", 250.0),
+     (201.0, "ceramic", None), (125.0, None, 160.0)],
+)  # fmt: skip
+def test_each_kind_rates_from_its_own_series(volts: float, kind: str | None, rating: float) -> None:
+    """D-429: WIMA MKS 2 film to 630 V, TDK FG ceramics to 250 V; no kind: electrolytics."""
+    assert cap_rating(volts, kind) == (None if rating is None else pytest.approx(rating))
+
+
+def test_a_film_or_ceramic_needs_a_rating_only_past_40_volts(circuit: Builder) -> None:
+    c = (
+        circuit("hv")
+        .rail("V+", 250.0)
+        .part("R1", "resistor", "V+", "a", value="470k")
+        .part("R2", "resistor", "a", "0", value="470k")
+        .part("C1", "capacitor", "a", "0", value="100n", kind="film")
+        .part("C2", "capacitor", "a", "0", value="100n", kind="film", rating_v=100)
+        .part("C3", "capacitor", "b", "0", value="100n", kind="ceramic")
+        .part("R3", "resistor", "V+", "b", value="1M")
+        .part("R4", "resistor", "b", "0", value="150k")
+        .build()
+    )
+    dc = {"V+": 250.0, "a": 125.0, "b": 32.6, GROUND: 0.0}
+    assert needs_rating(c.part("C1"), 125.0) and not needs_rating(c.part("C3"), 32.6)  # type: ignore[arg-type]
+    # C1 unrated and C2 under-rated get film's 250 V; C3 has little across it and stays
+    assert rating_fill(c, connect(c), dc) == {"C1": 250.0, "C2": 250.0}

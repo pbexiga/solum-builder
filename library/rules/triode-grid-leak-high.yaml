@@ -1,0 +1,33 @@
+id: triode-grid-leak-high
+layer: topology
+severity: warning
+check: triode_grid_leak_high
+title: Grid leak too large
+message: "{ref}'s grid sees {ohms} to where its bias is set; its sheet ({model}) allows {limit}."
+why: >
+  A tube's grid draws a little current, more as it warms and ages. Through too large a
+  grid leak that current shifts the grid's voltage, the bias drifts and the tube can run
+  away. The sheet gives the most resistance the grid may see with cathode bias.
+fix: "Use a smaller grid leak for {ref}: {limit} or less (1M is usual)."
+fixtures:
+  bad:
+    - rails: {V+: 24}
+      parts:
+        - {ref: V1A, type: triode, nets: [p, g, k], model: 12AT7, half: a}
+        - {ref: V1B, type: triode, nets: [~, GND, GND], model: 12AT7, half: b}
+        - {ref: V1C, type: heater, nets: [h, ~, GND], model: 12AT7}
+        - {ref: V2, type: vsource, nets: [h, GND], value: 12.6}
+        - {ref: R1, type: resistor, nets: [V+, p], value: 47k}
+        - {ref: R2, type: resistor, nets: [g, GND], value: 2M2}
+        - {ref: R3, type: resistor, nets: [k, GND], value: 1k}
+      expect: [V1A]
+  good:
+    - rails: {V+: 24}
+      parts:
+        - {ref: V1A, type: triode, nets: [p, g, k], model: 12AT7, half: a}
+        - {ref: V1B, type: triode, nets: [~, GND, GND], model: 12AT7, half: b}
+        - {ref: V1C, type: heater, nets: [h, ~, GND], model: 12AT7}
+        - {ref: V2, type: vsource, nets: [h, GND], value: 12.6}
+        - {ref: R1, type: resistor, nets: [V+, p], value: 47k}
+        - {ref: R2, type: resistor, nets: [g, GND], value: 1M}
+        - {ref: R3, type: resistor, nets: [k, GND], value: 1k}

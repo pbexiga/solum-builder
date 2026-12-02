@@ -48,6 +48,7 @@ import {
   capacitorSeries, deviceCurve, frequencySeries, harmonicBars, plateCurves, scopeSeries, snapshotOf, sweepSummary, valueSweepSeries,
 } from "./series.js";
 import { dismissProblem, labelsAt, problemTarget, restoreProblem } from "./problems.js";
+import { showSafety } from "./safety.js";
 import { debounce, focusNet, keptControls, latestOnly, oneAtATime, openingOf, withControls } from "./state.js";
 
 const KNOB_DEBOUNCE_MS = 120;
@@ -1509,6 +1510,7 @@ async function checkProblems() {
 function showProblems() {
   const result = state.problems?.result ?? null;
   const body = $("problems-body");
+  showSafety($("safety"), result);
   if (result?.error) {
     body.replaceChildren(emptyNote(`Couldn't check for problems: ${result.error}`));
     $("problem-count").textContent = "";
@@ -1784,6 +1786,7 @@ function showUnwired() {
   $("problems-body").replaceChildren(emptyNote("Nothing to check yet."));
   $("problem-count").textContent = "";
   state.problems = null;
+  showSafety($("safety"), null);
   schematic.showMarks([]);
   $("ac-invalid").hidden = true;
   renderReadings($("frequency-readings"), [], "");

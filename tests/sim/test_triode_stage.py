@@ -120,3 +120,12 @@ def test_a_heaters_view_reads_what_it_draws(sim: Simulator) -> None:
     assert d["current"] == pytest.approx(12.0 / 84.0, rel=1e-3)
     assert d["power"] == pytest.approx(144.0 / 84.0, rel=1e-3)
     assert d["rated"] == {"v": 6.3, "i": 0.3}
+    assert d["display"]["under"] is None  # 6 V a half: 5 % under, inside the tolerance
+
+
+def test_an_under_heated_heater_is_noted_in_its_view(sim: Simulator) -> None:
+    """D-429: a 12.6 V heater on 9 V, as the Valvecaster's: 4.5 V a half, 29 % under."""
+    c = load_circuit(STAGE)
+    c = c.model_copy(update={"power": c.power.model_copy(update={"rails": {"V+": 9.0}})})
+    under = part_view(sim, c, "V1C", "med")["detail"]["display"]["under"]
+    assert under.startswith("4.5 V a half, 29% under its 6.3 V")

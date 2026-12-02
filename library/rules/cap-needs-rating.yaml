@@ -1,0 +1,30 @@
+id: cap-needs-rating
+layer: operating_point
+severity: warning
+check: cap_needs_rating
+build: true
+title: Capacitor needs a voltage rating
+message: "{ref} has {volts} across it: more than a {kind} capacitor from the drawer may be rated for."
+why: >
+  Film and ceramic capacitors in pedals are usually rated 50 V or 63 V, so their rating
+  is left out of the file. Past about 40 V that's no longer safe to assume: a 50 V part
+  across a tube's plate supply fails, and the parts list has to say what to buy.
+fix: "Give {ref} a rating in its form: {advice}."
+fixtures:
+  bad:
+    - rails: {V+: 250}
+      parts:
+        - {ref: R1, type: resistor, nets: [V+, a], value: 470k}
+        - {ref: R2, type: resistor, nets: [a, GND], value: 470k}
+        - {ref: C1, type: capacitor, nets: [a, GND], value: 100n, kind: film}
+      expect: [C1]
+  good:
+    - rails: {V+: 250}
+      parts:   # rated for it
+        - {ref: R1, type: resistor, nets: [V+, a], value: 470k}
+        - {ref: R2, type: resistor, nets: [a, GND], value: 470k}
+        - {ref: C1, type: capacitor, nets: [a, GND], value: 100n, kind: film, rating_v: 250}
+    - rails: {V+: 18}
+      parts:   # a pedal's voltages: no rating needed
+        - {ref: R1, type: resistor, nets: [V+, a], value: 10k}
+        - {ref: C1, type: capacitor, nets: [a, GND], value: 100n, kind: film}

@@ -40,6 +40,7 @@ from solum.circuit.chips import supply_nets, unused
 from solum.circuit.connectivity import GROUND, Nets, connect, loose_net, loose_parts
 from solum.circuit.pot import pot_resistances
 from solum.circuit.pump import SPARE_PINS
+from solum.circuit.ratings import HEATER_TOLERANCE
 from solum.circuit.schema import (
     POLARISED,
     AmpInput,
@@ -864,6 +865,16 @@ def _heater(c: _Ctx, p: Heater) -> dict[str, Any]:
     drawn = sum(i for i in (first, -second, second - first) if i > 0)  # into F1, F2, CT
     ratings = model.info.ratings
     volts, amps = ratings["heater_v"], ratings["heater_i"]
+    low = min(abs(f1 - ct), abs(ct - f2))
+    # under-heated past the sheet's tolerance: a design choice (a 12.6 V heater on 9 V), shown
+    # here rather than in Problems; over it, heater-over-voltage (D-429)
+    under = (
+        f"{format_quantity(low, 'V')} a half, {(1 - low / volts):.0%} under its "
+        f"{format_quantity(volts, 'V')}: it runs cooler than the sheet's figures assume (the "
+        "model doesn't follow it)"
+        if 0 < low < volts * (1 - HEATER_TOLERANCE)
+        else None
+    )
     return {
         "current": drawn,
         "power": ohms * (first**2 + second**2),
@@ -875,6 +886,7 @@ def _heater(c: _Ctx, p: Heater) -> dict[str, Any]:
             "rated": f"{format_quantity(volts, 'V')} at {format_quantity(amps, 'A')}, or "
             f"{format_quantity(2 * volts, 'V')} at {format_quantity(amps / 2, 'A')} across "
             "F1 and F2",
+            "under": under,
         },
     }
 

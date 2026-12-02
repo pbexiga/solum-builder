@@ -148,13 +148,23 @@ PARTS = {
         caps=(2.2e-12, 1.5e-12, 0.2e-12),
         caps_source=f"{TAD}: direct interelectrode capacitances, grid to cathode 2.2 pF, grid to "
         "plate 1.5 pF, plate to cathode 0.2 pF (JJ's sheet gives none)",
-        ratings={"va_max": 300.0, "pa_max": 2.5, "vhk_max": 90.0, "heater_v": 6.3, "heater_i": 0.3},
+        ratings={
+            "va_max": 300.0,
+            "pa_max": 2.5,
+            "vhk_max": 90.0,
+            "heater_v": 6.3,
+            "heater_i": 0.3,
+            "ik_max": 15e-3,
+            "rg_max": 1e6,
+        },
         rating_sources={
             "va_max": f"{JJ81}: Limiting Values, Ua 300 V",
             "pa_max": f"{JJ81}: Limiting Values, Wa 2.5 W",
             "vhk_max": f"{JJ81}: Limiting Values, Uk/f 90 V",
             "heater_v": f"{JJ81}: Uf 6.3 / 12.6 V (pins 4 and 5 joined against 9, or 4 to 5)",
             "heater_i": f"{JJ81}: If 300 / 150 mA",
+            "ik_max": f"{JJ81}: Limiting Values, Ik 15 mA",
+            "rg_max": f"{JJ81}: Limiting Values, Rg 1 MΩ (grid circuit resistance, cathode bias)",
         },
         checks=typical(JJ81, 250, -2, 10e-3, 5.5e-3, 11e3, 60, "page 1")
         + typical(
@@ -224,6 +234,8 @@ PARTS = {
             "vhk_max": 180.0,
             "heater_v": 6.3,
             "heater_i": 0.3,
+            "ik_max": 20e-3,
+            "rg_max": 1e6,
         },
         rating_sources={
             "va_max": f"{JJ82}: Limiting Values, Ua 300 V",
@@ -231,6 +243,8 @@ PARTS = {
             "vhk_max": f"{JJ82}: Limiting Values, Uk/f 180 V",
             "heater_v": f"{JJ82}: Uf 6.3 / 12.6 V (pins 4 and 5 joined against 9, or 4 to 5)",
             "heater_i": f"{JJ82}: If 300 / 150 mA",
+            "ik_max": f"{JJ82}: Limiting Values, Ik 20 mA",
+            "rg_max": f"{JJ82}: Limiting Values, Rg 1 MΩ (grid circuit resistance, cathode bias)",
         },
         checks=typical(JJ82, 250, -8.5, 10.5e-3, 2.2e-3, 7.7e3, 17, "page 1"),
     ),

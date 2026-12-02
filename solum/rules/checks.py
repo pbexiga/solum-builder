@@ -6,6 +6,7 @@ and nets to highlight and the values its rule's texts fill in (`{ref}`, `{volts}
 Thresholds that are design choices, not datasheet values, are named constants here.
 """
 
+import math
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field
 from functools import cached_property
@@ -33,7 +34,15 @@ from solum.circuit.parts import (
 )
 from solum.circuit.pot import MIN_RESISTANCE
 from solum.circuit.pump import SPARE_PINS, pump_wiring
-from solum.circuit.ratings import CAP_MARGIN, RESISTOR_MAX_V, cap_rating, supply_top
+from solum.circuit.ratings import (
+    CAP_MARGIN,
+    HEATER_TOLERANCE,
+    RESISTOR_MAX_V,
+    SAFE_DC,
+    cap_rating,
+    needs_rating,
+    supply_top,
+)
 from solum.circuit.refs import ref_key
 from solum.circuit.schema import (
     CHIP_UNITS,
@@ -75,7 +84,7 @@ from solum.rules import graph
 from solum.rules.rule import Layer
 from solum.sim.engine import SimError, singular_nodes, stuck_at
 from solum.simulate import OpResult
-from solum.units import format_quantity, parse_value
+from solum.units import format_quantity, parse_value, series_values
 from solum.view import probe_nets, rail_nets
 
 # Design choices (D-077), not datasheet values:
@@ -157,7 +166,17 @@ class Context:
         return supply_nets(self.circuit, self.n, part)
 
     def model(
-        self, part: Diode | Led | Jfet | Bjt | Mosfet | ChipUnit | Triode | ChargePump | Regulator
+        self,
+        part: Diode
+        | Led
+        | Jfet
+        | Bjt
+        | Mosfet
+        | ChipUnit
+        | Triode
+        | Heater
+        | ChargePump
+        | Regulator,
     ) -> Model:
         return self.models.get(part.model)
 
@@ -1082,9 +1101,10 @@ def cap_no_kind(ctx: Context) -> Iterator[Hit]:
         yield Hit(found[0], refs=found[1:], values={"which": which})
 
 
-def cap_rating_advice(volts: float) -> str:
-    """The smallest rating sold with `volts` inside `CAP_MARGIN` of it (`cap_rating`)."""
-    rating = cap_rating(volts)
+def cap_rating_advice(volts: float, kind: str | None = None) -> str:
+    """The smallest rating sold with `volts` inside `CAP_MARGIN` of it (`cap_rating`), of
+    `kind`'s series."""
+    rating = cap_rating(volts, kind)
     if rating is None:
         return f"one rated well above {format_quantity(volts, 'V')}"
     return f"{format_quantity(rating, 'V')} or more"
@@ -1153,7 +1173,7 @@ def cap_rating_close(ctx: Context) -> Iterator[Hit]:
     for p in ctx.parts(Capacitor):
         across = abs(ctx.v(p, "1") - ctx.v(p, "2"))
         if p.rating_v is not None and CAP_MARGIN * p.rating_v < across <= p.rating_v:
-            advice = cap_rating_advice(across)
+            advice = cap_rating_advice(across, p.kind)
             values = {"volts": _v(across), "limit": _v(p.rating_v), "advice": advice}
             yield Hit(p.ref, values=values)
 
@@ -1261,3 +1281,142 @@ def sim_failed(ctx: Context) -> Iterator[Hit]:
     if ctx.error is not None:
         ref = ctx.error.ref if isinstance(ctx.error, NetlistError) else None
         yield Hit(ref, values={"detail": str(ctx.error)})
+
+
+# ---- tubes and high voltage (V4, D-429) ---------------------------------------------
+
+
+@check("operating_point")
+def cap_needs_rating(ctx: Context) -> Iterator[Hit]:
+    """A film or ceramic with no rating and more across it than one from the drawer may
+    take (`needs_rating`): the smallest rating sold for its kind with room."""
+    for p in ctx.parts(Capacitor):
+        across = abs(ctx.v(p, "1") - ctx.v(p, "2"))
+        if needs_rating(p, across):
+            yield Hit(p.ref, values={"volts": _q(across), "kind": _KIND_WORDS[str(p.kind)],
+                                     "advice": cap_rating_advice(across, p.kind)})  # fmt: skip
+
+
+_KIND_WORDS = {"film": "film", "ceramic": "ceramic", "c0g": "C0G ceramic"}
+
+
+@check("operating_point")
+def triode_over_rating(ctx: Context) -> Iterator[Hit]:
+    """A triode past its sheet's limiting values at rest: plate voltage, plate dissipation
+    or cathode current (the model's `va_max`, `pa_max`, `ik_max`)."""
+    for p in ctx.parts(Triode):
+        limits = ctx.model(p).info.ratings
+        va = ctx.v(p, "P") - ctx.v(p, "K")
+        ia = ctx.op.currents.get(f"{p.ref}.ia", 0.0) if ctx.op else 0.0
+        ik = ia + (ctx.op.currents.get(f"{p.ref}.ig", 0.0) if ctx.op else 0.0)
+        over = [
+            f"{what} {format_quantity(value, unit)} (limit {format_quantity(limit, unit)})"
+            for what, value, unit, limit in (
+                ("plate voltage", va, "V", limits.get("va_max")),
+                ("plate dissipation", va * ia, "W", limits.get("pa_max")),
+                ("cathode current", ik, "A", limits.get("ik_max")),
+            )
+            if limit is not None and value > limit
+        ]
+        if over:
+            yield Hit(p.ref, values={"model": p.model, "over": listing(over)})
+
+
+@check("operating_point")
+def triode_heater_cathode(ctx: Context) -> Iterator[Hit]:
+    """More between a triode's cathode and its heater than the sheet allows (`vhk_max`):
+    a cathode follower high on a high-voltage supply, its heater at ground."""
+    heaters = {h.chip: h for h in ctx.circuit.parts if isinstance(h, Heater)}
+    for p in ctx.parts(Triode):
+        limit = ctx.model(p).info.ratings.get("vhk_max")
+        heater = heaters.get(p.chip)
+        if limit is None or heater is None:
+            continue
+        k = ctx.v(p, "K")
+        worst = max((ctx.v(heater, pin) for pin in ("F1", "F2")), key=lambda h: abs(h - k))
+        if abs(worst - k) > limit:
+            yield Hit(p.ref, values={"volts": _q(abs(worst - k)), "limit": _q(limit),
+                                     "heater": heater.ref})  # fmt: skip
+
+
+@check("topology")
+def triode_grid_leak_high(ctx: Context) -> Iterator[Hit]:
+    """A grid circuit's resistance past the sheet's limit (`rg_max`, cathode bias): the
+    resistance from the grid to where its DC is set, through resistors alone."""
+    anchors = graph.bias_anchors(ctx.circuit, ctx.n)
+    for p in ctx.parts(Triode):
+        limit = ctx.model(p).info.ratings.get("rg_max")
+        grid = ctx.net(p, "G")
+        if limit is None or grid not in ctx.biased:
+            continue  # no grid leak at all: triode-grid-unbiased says so
+        ohms = graph.ohms_between(ctx.circuit, ctx.n, [grid], anchors - {grid})
+        if limit < ohms < float("inf"):
+            yield Hit(p.ref, (grid,), {"ohms": format_quantity(ohms, "Ω"),
+                                       "limit": format_quantity(limit, "Ω"),
+                                       "model": p.model})  # fmt: skip
+
+
+@check("operating_point")
+def heater_over_voltage(ctx: Context) -> Iterator[Hit]:
+    """A heater half with more than its sheet's voltage plus `HEATER_TOLERANCE`: wired for
+    6.3 V on a 12 V supply. Under it is a design choice (a 12.6 V heater on 9 V)."""
+    for p in ctx.parts(Heater):
+        rated = ctx.model(p).info.ratings["heater_v"]
+        halves = [ctx.v(p, "F1") - ctx.v(p, "CT"), ctx.v(p, "CT") - ctx.v(p, "F2")]
+        worst = max(abs(h) for h in halves)
+        if worst > rated * (1 + HEATER_TOLERANCE):
+            yield Hit(p.ref, values={"volts": _q(worst), "rated": _q(rated),
+                                     "both": _q(2 * rated), "model": p.model})  # fmt: skip
+
+
+@check("operating_point")
+def high_voltage(ctx: Context) -> Iterator[Hit]:
+    """A net more than `SAFE_DC` from ground at rest: one problem for the circuit, naming
+    the highest. The app shows it as a banner too (D-429)."""
+    assert ctx.op is not None
+    found = {n: v for n, v in ctx.op.voltages.items() if n in ctx.n.members}
+    if not found:
+        return
+    net = max(found, key=lambda n: abs(found[n]))
+    if abs(found[net]) > SAFE_DC:
+        yield Hit(None, (net,), {"net": net, "volts": _q(abs(found[net])),
+                                 "limit": _q(SAFE_DC)})  # fmt: skip
+
+
+BLEED_SECONDS = 60.0  # a high-voltage capacitor should fall below `SAFE_DC` this soon (D-429)
+
+
+@check("operating_point")
+def bleeder_missing(ctx: Context) -> Iterator[Hit]:
+    """A capacitor charged past `SAFE_DC` that its resistors don't drain below it within
+    `BLEED_SECONDS` once the power is off: the time R·C·ln(V / 60 V), R the resistance
+    across it through resistors alone (a bleeder, a divider, a plate resistor's path)."""
+    for p in ctx.parts(Capacitor):
+        across = abs(ctx.v(p, "1") - ctx.v(p, "2"))
+        if across <= SAFE_DC:
+            continue
+        a, b = ctx.net(p, "1"), ctx.net(p, "2")
+        ohms = graph.ohms_between(ctx.circuit, ctx.n, [a], [b])
+        seconds = ohms * parse_value(p.value) * math.log(across / SAFE_DC)
+        if seconds > BLEED_SECONDS:
+            held = "for good" if ohms == float("inf") else f"for {seconds:.0f} s"
+            yield Hit(p.ref, values={"volts": _q(across), "held": held, "limit": _q(SAFE_DC),
+                                     "advice": _bleeder(across, parse_value(p.value))})  # fmt: skip
+
+
+def _bleeder(volts: float, farads: float) -> str:
+    """A bleeder for `farads` charged to `volts`: the largest E6 value that brings it under
+    `SAFE_DC` in half `BLEED_SECONDS` (the least heat), its power, and how many in series
+    keep each under a resistor's working voltage (`RESISTOR_MAX_V`)."""
+    most = BLEED_SECONDS / 2 / (farads * math.log(volts / SAFE_DC))
+    ohms = series_values(1e3, max(most, 1e3), "E6")[-1]
+    watts = format_quantity(volts * volts / ohms, "W")
+    split = math.ceil(volts / RESISTOR_MAX_V)
+    each = (f"; {split} in series adding up to it, so each has under {_q(RESISTOR_MAX_V)}"
+            if split > 1 else "")  # fmt: skip
+    return f"{format_quantity(ohms, 'Ω')} ({watts} at {_q(volts)}{each})"
+
+
+def _q(volts: float) -> str:
+    """`250 V`: volts as the high-voltage rules word them."""
+    return format_quantity(volts, "V")

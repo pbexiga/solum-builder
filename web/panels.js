@@ -236,6 +236,7 @@ function partDetail(part) {
           ["F1 to CT", cell("half-a", volts(d.halves[0]))],
           ["CT to F2", cell("half-b", volts(d.halves[1]))],
           ["Rated", cell("rated", d.display.rated)],
+          ...(d.display.under ? [["Under-heated", cell("under", d.display.under)]] : []),
         ],
         curve: false,
         hint: "The heater draws this from the supply it's wired to; the Power chip's reading and battery life include it.",

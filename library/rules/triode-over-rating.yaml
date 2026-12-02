@@ -1,0 +1,34 @@
+id: triode-over-rating
+layer: operating_point
+severity: error
+check: triode_over_rating
+title: Triode past its ratings
+message: "{ref} ({model}) runs past its sheet's limits: {over}."
+why: >
+  A tube's sheet gives limiting values for each triode: the most plate voltage, plate
+  dissipation (the plate's heat) and cathode current. Past them it runs hot, wears out
+  fast, and its plate can glow red and fail.
+fix: >
+  Bring {ref} back inside its limits: a larger plate resistor or a lower supply drops the
+  plate voltage and current, and a larger cathode resistor biases it colder.
+fixtures:
+  bad:
+    - rails: {V+: 350}
+      parts:   # plate straight on 350 V
+        - {ref: V1A, type: triode, nets: [V+, g, k], model: 12AX7, half: a}
+        - {ref: V1B, type: triode, nets: [~, GND, GND], model: 12AX7, half: b}
+        - {ref: V1C, type: heater, nets: [h, ~, GND], model: 12AX7}
+        - {ref: V2, type: vsource, nets: [h, GND], value: 12.6}
+        - {ref: R2, type: resistor, nets: [g, GND], value: 1M}
+        - {ref: R3, type: resistor, nets: [k, GND], value: 1k5}
+      expect: [V1A]
+  good:
+    - rails: {V+: 250}
+      parts:   # JJ's 100k / 1k5 stage
+        - {ref: V1A, type: triode, nets: [p, g, k], model: 12AX7, half: a}
+        - {ref: V1B, type: triode, nets: [~, GND, GND], model: 12AX7, half: b}
+        - {ref: V1C, type: heater, nets: [h, ~, GND], model: 12AX7}
+        - {ref: V2, type: vsource, nets: [h, GND], value: 12.6}
+        - {ref: R1, type: resistor, nets: [V+, p], value: 100k}
+        - {ref: R2, type: resistor, nets: [g, GND], value: 1M}
+        - {ref: R3, type: resistor, nets: [k, GND], value: 1k5}

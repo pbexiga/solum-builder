@@ -197,6 +197,7 @@ def test_starters_are_listed_and_open(monkeypatch: pytest.MonkeyPatch) -> None:
     c = client(monkeypatch, lambda _s: FakeEngine())
     starters = c.get("/api/starters").json()
     assert {s["id"] for s in starters} == {
+        "archibald2022",
         "big-muff-aion-halo",
         "big-muff-pi-v3",
         "boss-bd2",

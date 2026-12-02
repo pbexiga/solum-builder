@@ -1,0 +1,201 @@
+# Expected values for library/starters/archibald2022.json (D-019, D-437).
+# Refs follow madbean's schematic, except: madbean's V1A (pins 1-3) is our V1B and its V1B
+# (pins 6-8) our V1A (D-427: unit A is pins 6-8, as KiCad's ECC83); REG is IC3, T1 TR1, TC
+# SW1, BUFF SW2; the pots VR1-VR6 in schematic order (DRIVE, BIAS, EQ, HI, LO, LEVEL). Net
+# names: madbean's +12V is our rail V+, its V+ (after L1) V+F, its V- VNEG.
+circuit: archibald2022
+source:
+  title: madbeanpedals, "Archibald2022" build document (2022 update), based on the BK Butler Tube Driver; its schematic (page 14), B.O.M., shopping list and Effect Voltages table
+  url: https://madbeanpedals.com/projects/_folders/Tube/pdf/Archibald2022.pdf
+  snapshot: http://web.archive.org/web/20260616000400/https://madbeanpedals.com/projects/_folders/Tube/pdf/Archibald2022.pdf
+  read: 2026-12-02
+  licence: >-
+    © 2022 madbeanpedals. Drawn from the schematic in our own drawing, credited; nothing of
+    the document is quoted beyond part values, control names and cells of its voltage table.
+    Its terms of use cover madbean's boards (DIY and small commercial builds).
+substitutions:
+  - >-
+    D3, the 15 V zener across the supply after L1 (1N4744A), is left out: there's no 15 V
+    zener model, and on 12 V it never conducts. R19 and the bypass LED are left out too (the
+    footswitch's), as on the other starters.
+  - >-
+    L1 (1 mH, supplied with madbean's board, no resistance given) is an ideal coil.
+  - >-
+    The tube board's sub-mini pads, the SMD Q1B option and the dual header between the boards
+    aren't drawn: one 12AX7 and the through-hole J201.
+  - >-
+    The checks run at 11.95 V on V+, madbean's reading at the LM317's input ("VI 11.95"),
+    which is our V+ net; the 12.11 V supply loses the rest in the DC jack and wiring, not
+    drawn.
+
+# madbean's Effect Voltages table, with a 12.11 V supply, Bias counter-clockwise (the
+# stock setting: the readings fit it, the cathodes at V-- = VNEG + 1k x the tube's current).
+# madbean gives no tolerance: ±0.5 V, the tolerance Aion's prototype tables use on our other
+# build-document checks (D-215).
+checks:
+  - id: v-plus-f
+    kind: dc
+    node: V+F
+    supply: 11.95
+    volts: 11.65
+    tol: 0.5
+    from: text
+    quote: "IC1 TL072 … 8 11.65"
+    note: The same on IC2's pin 8 ("IC2 LT1054 … 8 11.65").
+  - id: lt1054-output
+    kind: dc
+    node: VNEG
+    supply: 11.95
+    volts: -11.37
+    tol: 0.5
+    from: text
+    quote: "IC2 LT1054 … 5 -11.37"
+  - id: tl072-negative-supply
+    kind: dc
+    node: IC1C.V-
+    supply: 11.95
+    volts: -11.36
+    tol: 0.5
+    from: text
+    quote: "IC1 TL072 … 4 -11.36"
+  - id: drive-stage-inverting-input
+    kind: dc
+    node: IC1B.-
+    supply: 11.95
+    volts: 0.016
+    tol: 0.5
+    from: text
+    quote: "IC1 TL072 … 6 16mV"
+  - id: drive-stage-output
+    kind: dc
+    node: IC1B.out
+    supply: 11.95
+    volts: 0.006
+    tol: 0.5
+    from: text
+    quote: "IC1 TL072 … 7 6mV"
+  - id: tube-cathodes
+    kind: dc
+    node: [V1B.K, V1A.K]
+    supply: 11.95
+    volts: -11.12
+    tol: 0.5
+    from: text
+    quote: "V1 12AX7 … 3 -11.12 … 8 -11.12"
+  - id: first-grid
+    kind: dc
+    node: V1B.G
+    supply: 11.95
+    volts: -11.57
+    tol: 0.5
+    from: text
+    quote: "V1 12AX7 … 2 -11.57"
+  - id: second-grid
+    kind: dc
+    node: V1A.G
+    supply: 11.95
+    volts: -11.68
+    tol: 0.5
+    from: text
+    quote: "V1 12AX7 … 7 -11.68"
+  - id: first-plate
+    kind: dc
+    node: V1B.P
+    supply: 11.95
+    volts: 5.52
+    tol: 0.5
+    from: text
+    quote: "V1 12AX7 … 1 5.52"
+    known_gap: &grid-current >-
+      Simulated 0.77 V on pin 1 and 1.93 V on pin 6: our 12AX7 draws 0.23 and 0.21 mA where
+      madbean's draws (11.53 - 5.52) / 47k = 0.128 mA and (11.53 - 5.97) / 47k = 0.118 mA
+      (V++ = 11.65 V less 470 Ω x 0.25 mA). The difference is the grids' bias. madbean's
+      grids read 0.45 V (pin 2) and 0.56 V (pin 7) below the cathodes, which on 10k and 22k
+      grid leaks takes 45 and 25 µA of grid current. Our model, fitted to Blencowe's averaged
+      tubes at 12 V (D-426), gives 12 and 8 µA at 0.12 and 0.18 V below the cathodes, and
+      under 1 µA at madbean's 0.45 V. At madbean's own bias and 16.6 V plate to cathode, the
+      model draws 0.094 and 0.060 mA, so its plate law is near madbean's tube, and it's the
+      grid current that differs: a tube's contact potential varies unit to unit. Not traced
+      further.
+  - id: second-plate
+    kind: dc
+    node: V1A.P
+    supply: 11.95
+    volts: 5.97
+    tol: 0.5
+    from: text
+    quote: "V1 12AX7 … 6 5.97"
+    known_gap: *grid-current
+  - id: jfet-drain
+    kind: dc
+    node: Q1.D
+    supply: 11.95
+    volts: 11.64
+    tol: 0.5
+    from: text
+    quote: "Q1 J201 … D 11.64"
+  - id: jfet-gate-to-source
+    kind: dc
+    node: Q1.G
+    minus: Q1.S
+    supply: 11.95
+    volts: -0.463
+    tol: 0.5
+    from: text
+    quote: "Q1 J201 … S 650mV … G 187mV"
+    note: >-
+      Gate less source, 0.187 - 0.650 V. Both read 0.19 V above where the sim puts them (gate
+      0 V on R17's 1M to ground, source 0.46 V), see omitted; their difference is the J201's
+      own bias.
+  - id: lm317-reference
+    kind: dc
+    node: IC3.out
+    minus: IC3.gnd
+    supply: 11.95
+    volts: 1.25
+    tol: 0.05
+    from: text
+    quote: "REG LM317 … VO 6.33 … ADJ 5.08"
+    note: >-
+      Output less ADJ, 6.33 - 5.08 V: the LM317's reference across R22. Tolerance from TI's
+      sheet (SLVS044Z, Electrical Characteristics: VREF 1.2 to 1.3 V), as in the LM317 card.
+
+omitted:
+  - what: IC1 pins 1, 2 and 3 (480, 480, 440 mV)
+    why: >-
+      The input buffer's pins read 0.44-0.48 V; the sim puts them at 0 V. Pin 3 sits on R3's
+      1M to ground, so 440 mV there takes 0.44 µA into the node, which nothing drawn gives
+      (the TL072's input bias current is picoamps, D1 and D2 leak nanoamps). Not explained;
+      left out.
+  - what: Q1's source and gate on their own (650 and 187 mV)
+    why: >-
+      The gate sits on R17's 1M to ground; 187 mV there takes 0.19 µA, far over a J201's
+      gate leakage, the same kind of unexplained offset as IC1's input. Their difference is
+      checked (jfet-gate-to-source).
+  - what: IC2 pins 1, 2, 4, 6 and 7 (1.52, 6.31, -5.17, 2.57, 1.34 V)
+    why: >-
+      The LT1054's inner pins. The averaged pump (D-093) holds CAP+ and CAP- at half their
+      supplies (5.98 and -5.83 V simulated), not the switching waveform's mean a meter reads,
+      and doesn't model FB, VREF or OSC (a wired one is held at 0 V, D-437).
+  - what: The heater, LM317 VO 6.33 V (pin 9 6.33 V) and VI 11.95 V
+    why: >-
+      VO is set by T1 (TR1's bias target, 6.3 V as madbean's notes say: "Adjust T1 until you
+      read about 6.3v"), so checking it would check the solver; VI is the supply the checks
+      run at. The reference between VO and ADJ is checked (lm317-reference).
+  - what: V1 pins 4 and 5 (~0 V)
+    why: The heater's ends, on ground as drawn.
+  - what: Current draw (345 mA)
+    why: >-
+      No check kind for supply current. The sim draws 314 mA at 11.95 V, 300 mA of it the
+      heater; madbean's is "after 30 seconds or so", the heater warm.
+  - what: Gain, frequency response, clipping
+    why: >-
+      None published. At noon on every knob, EQ mode and stock (no buffer), see D-437 for
+      the simulation's figures.
+
+build:
+  parts:
+    - "Capacitor types from madbean's shopping list: the 47p, 120p and 330p \"Ceramic / MLCC\" drawn C0G (the app's advice for small caps in the signal path), the 10n to 1µ film, the rest electrolytic."
+    - "Electrolytic ratings from the shopping list: one 470µ at 25 V (C16, on the 12 V jack), the other 470µ, the 220µ, the 47µ and 22µ at 16 V (\"16v min.\")."
+    - "Pots as the B.O.M.: Drive 500kA, Bias 10kB, EQ 10kB, Hi 500kA, Lo 100kA, Level 100kA; T1 a 2k trimmer (Bourns 3362P)."
+    - "Enclosure: madbean's drill guide is a 125BB, a box of the 1590BB's shape (the guide's outline); drawn as our 1590BB, the nearest listed size."

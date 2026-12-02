@@ -64,6 +64,11 @@ read, so a test can be checked against the page it came from. Some carry short q
   credited in their descriptions; nothing of the documents is here beyond part values,
   control names and one short note.
 
+- **madbeanpedals** (https://www.madbeanpedals.com), the Archibald2022 build document,
+  © 2022 madbeanpedals: the Archibald2022 starter is our own drawing of its schematic,
+  credited in its description; nothing of the document is here beyond part values, control
+  names, cells of its voltage table and short notes.
+
 The pedals' names belong to their makers and are used only to say which circuit a
 starter follows. Solum Builder is not connected with any of them.
 

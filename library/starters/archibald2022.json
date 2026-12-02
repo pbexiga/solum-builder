@@ -1,0 +1,2806 @@
+{
+  "schema": 45,
+  "id": "archibald2022",
+  "name": "Archibald2022 (Tube Driver)",
+  "version": {
+    "major": 1,
+    "minor": 0
+  },
+  "description": "madbean's Archibald2022, a clone of B.K. Butler's Tube Driver: an op-amp buffer and gain stage (Drive) into a 12AX7's two stages, then an EQ or Hi/Lo tone (TC) and an optional JFET buffer (BUFF) before Level. From 12 V: an LT1054 makes about -11.4 V, so the tube runs on about 17 V from V-- to V++ (starved), and an LM317 gives its heater 6.3 V. Drawn from madbeanpedals' Archibald2022 build document (2022 update). madbean's V1A (pins 1-3) is our V1B, as KiCad numbers a 12AX7's sections. Its 15 V protection zener D3 is left out (no model; it never conducts at 12 V), as are R19 and the LED (the footswitch's).",
+  "tags": [
+    "overdrive",
+    "tube",
+    "starved plate",
+    "op-amp"
+  ],
+  "starter": true,
+  "power": {
+    "rails": {
+      "V+": 12.0
+    }
+  },
+  "parts": [
+    {
+      "ref": "C16",
+      "pos": [
+        40,
+        -520
+      ],
+      "rot": 90,
+      "type": "capacitor",
+      "value": "470µ",
+      "kind": "electrolytic",
+      "rating_v": 25.0
+    },
+    {
+      "ref": "L1",
+      "pos": [
+        100,
+        -560
+      ],
+      "note": "1 mH (included with madbean's board): with C16 and C20, it keeps the LT1054's switching off the 12 V jack.",
+      "type": "inductor",
+      "value": "1m"
+    },
+    {
+      "ref": "C17",
+      "pos": [
+        160,
+        -520
+      ],
+      "rot": 90,
+      "type": "capacitor",
+      "value": "100n",
+      "kind": "film"
+    },
+    {
+      "ref": "IC2",
+      "pos": [
+        360,
+        -460
+      ],
+      "note": "Makes VNEG, about -11.4 V, from V+F: CAP+ (pin 2) to C19's +, CAP- (pin 4) to its -. madbean: don't run it above 15 V.",
+      "type": "chargepump",
+      "model": "LT1054"
+    },
+    {
+      "ref": "C18",
+      "pos": [
+        300,
+        -530
+      ],
+      "rot": 270,
+      "type": "capacitor",
+      "value": "100n",
+      "kind": "film"
+    },
+    {
+      "ref": "C19",
+      "pos": [
+        260,
+        -450
+      ],
+      "rot": 90,
+      "note": "madbean: low ESR.",
+      "type": "capacitor",
+      "value": "47µ",
+      "kind": "electrolytic",
+      "rating_v": 16.0
+    },
+    {
+      "ref": "C20",
+      "pos": [
+        480,
+        -520
+      ],
+      "rot": 90,
+      "type": "capacitor",
+      "value": "220µ",
+      "kind": "electrolytic",
+      "rating_v": 16.0
+    },
+    {
+      "ref": "C22",
+      "pos": [
+        540,
+        -520
+      ],
+      "rot": 90,
+      "type": "capacitor",
+      "value": "100n",
+      "kind": "film"
+    },
+    {
+      "ref": "C21",
+      "pos": [
+        480,
+        -400
+      ],
+      "rot": 90,
+      "type": "capacitor",
+      "value": "220µ",
+      "kind": "electrolytic",
+      "rating_v": 16.0
+    },
+    {
+      "ref": "C23",
+      "pos": [
+        540,
+        -400
+      ],
+      "rot": 90,
+      "type": "capacitor",
+      "value": "100n",
+      "kind": "film"
+    },
+    {
+      "ref": "IC1C",
+      "pos": [
+        620,
+        -460
+      ],
+      "type": "powerunit",
+      "model": "TL072"
+    },
+    {
+      "ref": "R20",
+      "pos": [
+        680,
+        -560
+      ],
+      "type": "resistor",
+      "value": "470"
+    },
+    {
+      "ref": "C24",
+      "pos": [
+        740,
+        -520
+      ],
+      "rot": 90,
+      "type": "capacitor",
+      "value": "470µ",
+      "kind": "electrolytic",
+      "rating_v": 16.0
+    },
+    {
+      "ref": "R21",
+      "pos": [
+        680,
+        -360
+      ],
+      "type": "resistor",
+      "value": "1k"
+    },
+    {
+      "ref": "C25",
+      "pos": [
+        740,
+        -400
+      ],
+      "rot": 90,
+      "type": "capacitor",
+      "value": "470µ",
+      "kind": "electrolytic",
+      "rating_v": 16.0
+    },
+    {
+      "ref": "IC3",
+      "pos": [
+        900,
+        -520
+      ],
+      "note": "madbean's REG: the heater's 6.3 V from the 12 V jack. It runs hot (300 mA and 5.6 V across it: about 1.7 W): madbean suggests a heatsink, the regulator floated a few mm above the board.",
+      "type": "regulator",
+      "model": "LM317"
+    },
+    {
+      "ref": "R22",
+      "pos": [
+        960,
+        -460
+      ],
+      "type": "resistor",
+      "value": "240"
+    },
+    {
+      "ref": "TR1",
+      "pos": [
+        900,
+        -420
+      ],
+      "rot": 90,
+      "note": "madbean's T1: start at half, then set the heater test point to about 6.3 V. The app solves it to 6.3 V.",
+      "type": "trimmer",
+      "value": "2k",
+      "bias_target": {
+        "node": "IC3.out",
+        "volts": 6.3
+      }
+    },
+    {
+      "ref": "C26",
+      "pos": [
+        1060,
+        -500
+      ],
+      "rot": 90,
+      "type": "capacitor",
+      "value": "220µ",
+      "kind": "electrolytic",
+      "rating_v": 16.0
+    },
+    {
+      "ref": "V1C",
+      "pos": [
+        1200,
+        -420
+      ],
+      "rot": 180,
+      "note": "6.3 V wiring: pin 9 on the LM317's 6.3 V, pins 4 and 5 to ground (both halves in parallel, 300 mA).",
+      "type": "heater",
+      "model": "12AX7"
+    },
+    {
+      "ref": "IN",
+      "type": "guitar"
+    },
+    {
+      "ref": "R1",
+      "pos": [
+        40,
+        40
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "1M"
+    },
+    {
+      "ref": "R2",
+      "pos": [
+        100,
+        0
+      ],
+      "type": "resistor",
+      "value": "10k"
+    },
+    {
+      "ref": "C1",
+      "pos": [
+        160,
+        0
+      ],
+      "type": "capacitor",
+      "value": "33n",
+      "kind": "film"
+    },
+    {
+      "ref": "R3",
+      "pos": [
+        220,
+        40
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "1M"
+    },
+    {
+      "ref": "C2",
+      "pos": [
+        280,
+        40
+      ],
+      "rot": 90,
+      "type": "capacitor",
+      "value": "47p",
+      "kind": "c0g"
+    },
+    {
+      "ref": "D1",
+      "pos": [
+        360,
+        -40
+      ],
+      "rot": 270,
+      "type": "diode",
+      "model": "1N914"
+    },
+    {
+      "ref": "D2",
+      "pos": [
+        360,
+        40
+      ],
+      "rot": 270,
+      "note": "D1 and D2 keep the input within the op-amp's supplies.",
+      "type": "diode",
+      "model": "1N914"
+    },
+    {
+      "ref": "IC1A",
+      "pos": [
+        440,
+        -20
+      ],
+      "note": "A buffer: the guitar sees about 1M (R3).",
+      "model": "TL072",
+      "type": "opamp",
+      "half": "a"
+    },
+    {
+      "ref": "C3",
+      "pos": [
+        560,
+        -20
+      ],
+      "type": "capacitor",
+      "value": "1µ",
+      "kind": "film"
+    },
+    {
+      "ref": "R4",
+      "pos": [
+        640,
+        -20
+      ],
+      "type": "resistor",
+      "value": "1k5"
+    },
+    {
+      "ref": "IC1B",
+      "pos": [
+        740,
+        0
+      ],
+      "note": "An inverting gain stage: (R5 + Drive) / R4, from about 7 to 340 times, driving the first tube's grid hard.",
+      "model": "TL072",
+      "type": "opamp",
+      "half": "b"
+    },
+    {
+      "ref": "C4",
+      "pos": [
+        740,
+        -80
+      ],
+      "type": "capacitor",
+      "value": "120p",
+      "kind": "c0g"
+    },
+    {
+      "ref": "R5",
+      "pos": [
+        740,
+        -140
+      ],
+      "type": "resistor",
+      "value": "10k"
+    },
+    {
+      "ref": "VR1",
+      "pos": [
+        820,
+        -140
+      ],
+      "type": "pot",
+      "value": "500k",
+      "taper": "A",
+      "label": "Drive"
+    },
+    {
+      "ref": "C5",
+      "pos": [
+        940,
+        0
+      ],
+      "type": "capacitor",
+      "value": "10n",
+      "kind": "film"
+    },
+    {
+      "ref": "R6",
+      "pos": [
+        1020,
+        0
+      ],
+      "note": "Grid stopper.",
+      "type": "resistor",
+      "value": "10k"
+    },
+    {
+      "ref": "R7",
+      "pos": [
+        1080,
+        40
+      ],
+      "rot": 90,
+      "note": "Grid leak to V--: the grid's own current through it biases the first stage half a volt below its cathode.",
+      "type": "resistor",
+      "value": "10k"
+    },
+    {
+      "ref": "V1B",
+      "pos": [
+        1140,
+        0
+      ],
+      "note": "madbean's V1A (pins 1-3): about 17 V from V-- to V++, so starved, overdriven by IC1B.",
+      "model": "12AX7",
+      "type": "triode",
+      "half": "b"
+    },
+    {
+      "ref": "R8",
+      "pos": [
+        1140,
+        -100
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "47k"
+    },
+    {
+      "ref": "C6",
+      "pos": [
+        1220,
+        -60
+      ],
+      "type": "capacitor",
+      "value": "47n",
+      "kind": "film"
+    },
+    {
+      "ref": "R9",
+      "pos": [
+        1280,
+        -20
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "10k"
+    },
+    {
+      "ref": "R10",
+      "pos": [
+        1280,
+        40
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "22k"
+    },
+    {
+      "ref": "V1A",
+      "pos": [
+        1340,
+        0
+      ],
+      "note": "madbean's V1B (pins 6-8).",
+      "model": "12AX7",
+      "type": "triode",
+      "half": "a"
+    },
+    {
+      "ref": "R12",
+      "pos": [
+        1340,
+        -100
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "47k"
+    },
+    {
+      "ref": "R11",
+      "pos": [
+        1140,
+        160
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "47k"
+    },
+    {
+      "ref": "C7",
+      "pos": [
+        1200,
+        160
+      ],
+      "rot": 90,
+      "type": "capacitor",
+      "value": "22µ",
+      "kind": "electrolytic",
+      "rating_v": 16.0
+    },
+    {
+      "ref": "VR2",
+      "pos": [
+        1340,
+        160
+      ],
+      "rot": 90,
+      "note": "madbean: counter-clockwise is the stock setting (the cathodes straight on V--); turned up it puts up to 10k under them, R11 and C7 with it: more compressed and quieter.",
+      "type": "pot",
+      "value": "10k",
+      "rotation": 0.0,
+      "label": "Bias"
+    },
+    {
+      "ref": "C8",
+      "pos": [
+        1420,
+        -60
+      ],
+      "type": "capacitor",
+      "value": "100n",
+      "kind": "film"
+    },
+    {
+      "ref": "SW1A",
+      "pos": [
+        1500,
+        -60
+      ],
+      "type": "switch",
+      "kind": "dpdt",
+      "pole": "a",
+      "label": "TC",
+      "names": [
+        "EQ",
+        "Hi/Lo"
+      ]
+    },
+    {
+      "ref": "R16",
+      "pos": [
+        1600,
+        -260
+      ],
+      "type": "resistor",
+      "value": "2k2"
+    },
+    {
+      "ref": "VR3",
+      "pos": [
+        1700,
+        -220
+      ],
+      "rot": 270,
+      "type": "pot",
+      "value": "10k",
+      "label": "EQ"
+    },
+    {
+      "ref": "C13",
+      "pos": [
+        1700,
+        -160
+      ],
+      "rot": 90,
+      "type": "capacitor",
+      "value": "47n",
+      "kind": "film"
+    },
+    {
+      "ref": "C9",
+      "pos": [
+        1640,
+        -40
+      ],
+      "type": "capacitor",
+      "value": "330p",
+      "kind": "c0g"
+    },
+    {
+      "ref": "VR4",
+      "pos": [
+        1720,
+        20
+      ],
+      "rot": 270,
+      "type": "pot",
+      "value": "500k",
+      "taper": "A",
+      "label": "Hi"
+    },
+    {
+      "ref": "R14",
+      "pos": [
+        1680,
+        80
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "220k"
+    },
+    {
+      "ref": "R13",
+      "pos": [
+        1560,
+        40
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "22k"
+    },
+    {
+      "ref": "C10",
+      "pos": [
+        1620,
+        120
+      ],
+      "type": "capacitor",
+      "value": "100n",
+      "kind": "film"
+    },
+    {
+      "ref": "VR5",
+      "pos": [
+        1720,
+        180
+      ],
+      "rot": 270,
+      "type": "pot",
+      "value": "100k",
+      "taper": "A",
+      "label": "Lo"
+    },
+    {
+      "ref": "C11",
+      "pos": [
+        1560,
+        180
+      ],
+      "rot": 90,
+      "type": "capacitor",
+      "value": "47n",
+      "kind": "film"
+    },
+    {
+      "ref": "C12",
+      "pos": [
+        1560,
+        280
+      ],
+      "rot": 90,
+      "note": "madbean: one schematic of a Chandler Tube Driver omits C12; madbean fits it.",
+      "type": "capacitor",
+      "value": "47n",
+      "kind": "film"
+    },
+    {
+      "ref": "R15",
+      "pos": [
+        1720,
+        280
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "2k2"
+    },
+    {
+      "ref": "SW1B",
+      "pos": [
+        1940,
+        -160
+      ],
+      "type": "switch",
+      "kind": "dpdt",
+      "pole": "b",
+      "label": "TC",
+      "names": [
+        "EQ",
+        "Hi/Lo"
+      ]
+    },
+    {
+      "ref": "SW2B",
+      "pos": [
+        2080,
+        -40
+      ],
+      "type": "switch",
+      "kind": "dpdt",
+      "pole": "b",
+      "label": "BUFF",
+      "names": [
+        "Stock",
+        "Buffer"
+      ]
+    },
+    {
+      "ref": "C14",
+      "pos": [
+        2160,
+        -20
+      ],
+      "type": "capacitor",
+      "value": "100n",
+      "kind": "film"
+    },
+    {
+      "ref": "R17",
+      "pos": [
+        2220,
+        20
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "1M"
+    },
+    {
+      "ref": "Q1",
+      "pos": [
+        2260,
+        -20
+      ],
+      "note": "An optional source follower after the lossy tone controls (madbean's BUFF).",
+      "type": "jfet",
+      "model": "J201"
+    },
+    {
+      "ref": "R18",
+      "pos": [
+        2280,
+        60
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "10k"
+    },
+    {
+      "ref": "C15",
+      "pos": [
+        2340,
+        20
+      ],
+      "type": "capacitor",
+      "value": "1µ",
+      "kind": "film"
+    },
+    {
+      "ref": "SW2A",
+      "pos": [
+        2440,
+        -20
+      ],
+      "rot": 180,
+      "type": "switch",
+      "kind": "dpdt",
+      "pole": "a",
+      "label": "BUFF",
+      "names": [
+        "Stock",
+        "Buffer"
+      ]
+    },
+    {
+      "ref": "VR6",
+      "pos": [
+        2500,
+        20
+      ],
+      "rot": 270,
+      "type": "pot",
+      "value": "100k",
+      "taper": "A",
+      "label": "Level"
+    },
+    {
+      "ref": "OUT",
+      "pos": [
+        2580,
+        80
+      ],
+      "type": "amp"
+    }
+  ],
+  "wires": [
+    {
+      "from": [
+        0,
+        -560
+      ],
+      "to": [
+        40,
+        -560
+      ]
+    },
+    {
+      "from": [
+        40,
+        -560
+      ],
+      "to": [
+        80,
+        -560
+      ]
+    },
+    {
+      "from": [
+        40,
+        -560
+      ],
+      "to": [
+        40,
+        -540
+      ]
+    },
+    {
+      "from": [
+        120,
+        -560
+      ],
+      "to": [
+        160,
+        -560
+      ]
+    },
+    {
+      "from": [
+        160,
+        -560
+      ],
+      "to": [
+        400,
+        -560
+      ]
+    },
+    {
+      "from": [
+        400,
+        -560
+      ],
+      "to": [
+        480,
+        -560
+      ]
+    },
+    {
+      "from": [
+        480,
+        -560
+      ],
+      "to": [
+        540,
+        -560
+      ]
+    },
+    {
+      "from": [
+        540,
+        -560
+      ],
+      "to": [
+        620,
+        -560
+      ]
+    },
+    {
+      "from": [
+        620,
+        -560
+      ],
+      "to": [
+        660,
+        -560
+      ]
+    },
+    {
+      "from": [
+        160,
+        -560
+      ],
+      "to": [
+        160,
+        -540
+      ]
+    },
+    {
+      "from": [
+        400,
+        -490
+      ],
+      "to": [
+        400,
+        -560
+      ]
+    },
+    {
+      "from": [
+        480,
+        -560
+      ],
+      "to": [
+        480,
+        -540
+      ]
+    },
+    {
+      "from": [
+        540,
+        -560
+      ],
+      "to": [
+        540,
+        -540
+      ]
+    },
+    {
+      "from": [
+        620,
+        -560
+      ],
+      "to": [
+        620,
+        -500
+      ]
+    },
+    {
+      "from": [
+        320,
+        -490
+      ],
+      "to": [
+        300,
+        -490
+      ]
+    },
+    {
+      "from": [
+        300,
+        -490
+      ],
+      "to": [
+        300,
+        -510
+      ]
+    },
+    {
+      "from": [
+        320,
+        -470
+      ],
+      "to": [
+        260,
+        -470
+      ]
+    },
+    {
+      "from": [
+        320,
+        -430
+      ],
+      "to": [
+        260,
+        -430
+      ]
+    },
+    {
+      "from": [
+        320,
+        -450
+      ],
+      "to": [
+        290,
+        -450
+      ]
+    },
+    {
+      "from": [
+        400,
+        -430
+      ],
+      "to": [
+        400,
+        -360
+      ]
+    },
+    {
+      "from": [
+        400,
+        -360
+      ],
+      "to": [
+        480,
+        -360
+      ]
+    },
+    {
+      "from": [
+        480,
+        -360
+      ],
+      "to": [
+        540,
+        -360
+      ]
+    },
+    {
+      "from": [
+        540,
+        -360
+      ],
+      "to": [
+        620,
+        -360
+      ]
+    },
+    {
+      "from": [
+        620,
+        -360
+      ],
+      "to": [
+        660,
+        -360
+      ]
+    },
+    {
+      "from": [
+        480,
+        -360
+      ],
+      "to": [
+        480,
+        -380
+      ]
+    },
+    {
+      "from": [
+        540,
+        -360
+      ],
+      "to": [
+        540,
+        -380
+      ]
+    },
+    {
+      "from": [
+        620,
+        -360
+      ],
+      "to": [
+        620,
+        -420
+      ]
+    },
+    {
+      "from": [
+        700,
+        -560
+      ],
+      "to": [
+        740,
+        -560
+      ]
+    },
+    {
+      "from": [
+        740,
+        -560
+      ],
+      "to": [
+        740,
+        -540
+      ]
+    },
+    {
+      "from": [
+        700,
+        -360
+      ],
+      "to": [
+        740,
+        -360
+      ]
+    },
+    {
+      "from": [
+        740,
+        -360
+      ],
+      "to": [
+        740,
+        -380
+      ]
+    },
+    {
+      "from": [
+        860,
+        -520
+      ],
+      "to": [
+        820,
+        -520
+      ]
+    },
+    {
+      "from": [
+        940,
+        -520
+      ],
+      "to": [
+        980,
+        -520
+      ]
+    },
+    {
+      "from": [
+        980,
+        -520
+      ],
+      "to": [
+        1060,
+        -520
+      ]
+    },
+    {
+      "from": [
+        1060,
+        -520
+      ],
+      "to": [
+        1200,
+        -520
+      ]
+    },
+    {
+      "from": [
+        1200,
+        -520
+      ],
+      "to": [
+        1200,
+        -470
+      ]
+    },
+    {
+      "from": [
+        900,
+        -480
+      ],
+      "to": [
+        900,
+        -460
+      ]
+    },
+    {
+      "from": [
+        900,
+        -460
+      ],
+      "to": [
+        900,
+        -440
+      ]
+    },
+    {
+      "from": [
+        900,
+        -460
+      ],
+      "to": [
+        940,
+        -460
+      ]
+    },
+    {
+      "from": [
+        980,
+        -460
+      ],
+      "to": [
+        980,
+        -520
+      ]
+    },
+    {
+      "from": [
+        920,
+        -420
+      ],
+      "to": [
+        920,
+        -440
+      ]
+    },
+    {
+      "from": [
+        920,
+        -440
+      ],
+      "to": [
+        900,
+        -440
+      ]
+    },
+    {
+      "from": [
+        1210,
+        -470
+      ],
+      "to": [
+        1210,
+        -490
+      ]
+    },
+    {
+      "from": [
+        1210,
+        -490
+      ],
+      "to": [
+        1240,
+        -490
+      ]
+    },
+    {
+      "from": [
+        1190,
+        -470
+      ],
+      "to": [
+        1190,
+        -490
+      ]
+    },
+    {
+      "from": [
+        1190,
+        -490
+      ],
+      "to": [
+        1160,
+        -490
+      ]
+    },
+    {
+      "from": [
+        20,
+        0
+      ],
+      "to": [
+        40,
+        0
+      ]
+    },
+    {
+      "from": [
+        40,
+        0
+      ],
+      "to": [
+        80,
+        0
+      ]
+    },
+    {
+      "from": [
+        40,
+        0
+      ],
+      "to": [
+        40,
+        20
+      ]
+    },
+    {
+      "from": [
+        120,
+        0
+      ],
+      "to": [
+        140,
+        0
+      ]
+    },
+    {
+      "from": [
+        180,
+        0
+      ],
+      "to": [
+        220,
+        0
+      ]
+    },
+    {
+      "from": [
+        220,
+        0
+      ],
+      "to": [
+        280,
+        0
+      ]
+    },
+    {
+      "from": [
+        280,
+        0
+      ],
+      "to": [
+        360,
+        0
+      ]
+    },
+    {
+      "from": [
+        360,
+        0
+      ],
+      "to": [
+        400,
+        0
+      ]
+    },
+    {
+      "from": [
+        220,
+        0
+      ],
+      "to": [
+        220,
+        20
+      ]
+    },
+    {
+      "from": [
+        280,
+        0
+      ],
+      "to": [
+        280,
+        20
+      ]
+    },
+    {
+      "from": [
+        360,
+        0
+      ],
+      "to": [
+        360,
+        -20
+      ]
+    },
+    {
+      "from": [
+        360,
+        0
+      ],
+      "to": [
+        360,
+        20
+      ]
+    },
+    {
+      "from": [
+        480,
+        -20
+      ],
+      "to": [
+        500,
+        -20
+      ]
+    },
+    {
+      "from": [
+        500,
+        -20
+      ],
+      "to": [
+        540,
+        -20
+      ]
+    },
+    {
+      "from": [
+        500,
+        -20
+      ],
+      "to": [
+        500,
+        -80
+      ]
+    },
+    {
+      "from": [
+        500,
+        -80
+      ],
+      "to": [
+        380,
+        -80
+      ]
+    },
+    {
+      "from": [
+        380,
+        -80
+      ],
+      "to": [
+        380,
+        -40
+      ]
+    },
+    {
+      "from": [
+        380,
+        -40
+      ],
+      "to": [
+        400,
+        -40
+      ]
+    },
+    {
+      "from": [
+        580,
+        -20
+      ],
+      "to": [
+        620,
+        -20
+      ]
+    },
+    {
+      "from": [
+        660,
+        -20
+      ],
+      "to": [
+        700,
+        -20
+      ]
+    },
+    {
+      "from": [
+        700,
+        -20
+      ],
+      "to": [
+        700,
+        -80
+      ]
+    },
+    {
+      "from": [
+        700,
+        -80
+      ],
+      "to": [
+        720,
+        -80
+      ]
+    },
+    {
+      "from": [
+        700,
+        -80
+      ],
+      "to": [
+        700,
+        -140
+      ]
+    },
+    {
+      "from": [
+        700,
+        -140
+      ],
+      "to": [
+        720,
+        -140
+      ]
+    },
+    {
+      "from": [
+        760,
+        -140
+      ],
+      "to": [
+        800,
+        -140
+      ]
+    },
+    {
+      "from": [
+        700,
+        20
+      ],
+      "to": [
+        700,
+        40
+      ]
+    },
+    {
+      "from": [
+        760,
+        -80
+      ],
+      "to": [
+        800,
+        -80
+      ]
+    },
+    {
+      "from": [
+        800,
+        -80
+      ],
+      "to": [
+        800,
+        0
+      ]
+    },
+    {
+      "from": [
+        840,
+        -140
+      ],
+      "to": [
+        860,
+        -140
+      ]
+    },
+    {
+      "from": [
+        860,
+        -140
+      ],
+      "to": [
+        860,
+        0
+      ]
+    },
+    {
+      "from": [
+        820,
+        -160
+      ],
+      "to": [
+        860,
+        -160
+      ]
+    },
+    {
+      "from": [
+        860,
+        -160
+      ],
+      "to": [
+        860,
+        -140
+      ]
+    },
+    {
+      "from": [
+        780,
+        0
+      ],
+      "to": [
+        800,
+        0
+      ]
+    },
+    {
+      "from": [
+        800,
+        0
+      ],
+      "to": [
+        860,
+        0
+      ]
+    },
+    {
+      "from": [
+        860,
+        0
+      ],
+      "to": [
+        920,
+        0
+      ]
+    },
+    {
+      "from": [
+        960,
+        0
+      ],
+      "to": [
+        1000,
+        0
+      ]
+    },
+    {
+      "from": [
+        1040,
+        0
+      ],
+      "to": [
+        1080,
+        0
+      ]
+    },
+    {
+      "from": [
+        1080,
+        0
+      ],
+      "to": [
+        1110,
+        0
+      ]
+    },
+    {
+      "from": [
+        1080,
+        0
+      ],
+      "to": [
+        1080,
+        20
+      ]
+    },
+    {
+      "from": [
+        1140,
+        -80
+      ],
+      "to": [
+        1140,
+        -60
+      ]
+    },
+    {
+      "from": [
+        1140,
+        -60
+      ],
+      "to": [
+        1140,
+        -40
+      ]
+    },
+    {
+      "from": [
+        1140,
+        -60
+      ],
+      "to": [
+        1200,
+        -60
+      ]
+    },
+    {
+      "from": [
+        1240,
+        -60
+      ],
+      "to": [
+        1280,
+        -60
+      ]
+    },
+    {
+      "from": [
+        1280,
+        -60
+      ],
+      "to": [
+        1280,
+        -40
+      ]
+    },
+    {
+      "from": [
+        1280,
+        0
+      ],
+      "to": [
+        1280,
+        20
+      ]
+    },
+    {
+      "from": [
+        1280,
+        0
+      ],
+      "to": [
+        1310,
+        0
+      ]
+    },
+    {
+      "from": [
+        1340,
+        -80
+      ],
+      "to": [
+        1340,
+        -60
+      ]
+    },
+    {
+      "from": [
+        1340,
+        -60
+      ],
+      "to": [
+        1340,
+        -40
+      ]
+    },
+    {
+      "from": [
+        1340,
+        -60
+      ],
+      "to": [
+        1400,
+        -60
+      ]
+    },
+    {
+      "from": [
+        1130,
+        40
+      ],
+      "to": [
+        1130,
+        120
+      ]
+    },
+    {
+      "from": [
+        1130,
+        120
+      ],
+      "to": [
+        1140,
+        120
+      ]
+    },
+    {
+      "from": [
+        1140,
+        120
+      ],
+      "to": [
+        1200,
+        120
+      ]
+    },
+    {
+      "from": [
+        1200,
+        120
+      ],
+      "to": [
+        1330,
+        120
+      ]
+    },
+    {
+      "from": [
+        1330,
+        120
+      ],
+      "to": [
+        1340,
+        120
+      ]
+    },
+    {
+      "from": [
+        1340,
+        120
+      ],
+      "to": [
+        1340,
+        140
+      ]
+    },
+    {
+      "from": [
+        1330,
+        120
+      ],
+      "to": [
+        1330,
+        40
+      ]
+    },
+    {
+      "from": [
+        1140,
+        120
+      ],
+      "to": [
+        1140,
+        140
+      ]
+    },
+    {
+      "from": [
+        1200,
+        120
+      ],
+      "to": [
+        1200,
+        140
+      ]
+    },
+    {
+      "from": [
+        1360,
+        160
+      ],
+      "to": [
+        1360,
+        180
+      ]
+    },
+    {
+      "from": [
+        1360,
+        180
+      ],
+      "to": [
+        1340,
+        180
+      ]
+    },
+    {
+      "from": [
+        1140,
+        180
+      ],
+      "to": [
+        1140,
+        200
+      ]
+    },
+    {
+      "from": [
+        1140,
+        200
+      ],
+      "to": [
+        1200,
+        200
+      ]
+    },
+    {
+      "from": [
+        1200,
+        200
+      ],
+      "to": [
+        1340,
+        200
+      ]
+    },
+    {
+      "from": [
+        1340,
+        200
+      ],
+      "to": [
+        1340,
+        180
+      ]
+    },
+    {
+      "from": [
+        1200,
+        200
+      ],
+      "to": [
+        1200,
+        180
+      ]
+    },
+    {
+      "from": [
+        1440,
+        -60
+      ],
+      "to": [
+        1480,
+        -60
+      ]
+    },
+    {
+      "from": [
+        1520,
+        -80
+      ],
+      "to": [
+        1540,
+        -80
+      ]
+    },
+    {
+      "from": [
+        1540,
+        -80
+      ],
+      "to": [
+        1540,
+        -260
+      ]
+    },
+    {
+      "from": [
+        1540,
+        -260
+      ],
+      "to": [
+        1580,
+        -260
+      ]
+    },
+    {
+      "from": [
+        1620,
+        -260
+      ],
+      "to": [
+        1700,
+        -260
+      ]
+    },
+    {
+      "from": [
+        1700,
+        -260
+      ],
+      "to": [
+        1700,
+        -240
+      ]
+    },
+    {
+      "from": [
+        1700,
+        -200
+      ],
+      "to": [
+        1700,
+        -180
+      ]
+    },
+    {
+      "from": [
+        1680,
+        -220
+      ],
+      "to": [
+        1660,
+        -220
+      ]
+    },
+    {
+      "from": [
+        1660,
+        -220
+      ],
+      "to": [
+        1660,
+        -300
+      ]
+    },
+    {
+      "from": [
+        1660,
+        -300
+      ],
+      "to": [
+        1980,
+        -300
+      ]
+    },
+    {
+      "from": [
+        1980,
+        -300
+      ],
+      "to": [
+        1980,
+        -180
+      ]
+    },
+    {
+      "from": [
+        1980,
+        -180
+      ],
+      "to": [
+        1960,
+        -180
+      ]
+    },
+    {
+      "from": [
+        1520,
+        -40
+      ],
+      "to": [
+        1560,
+        -40
+      ]
+    },
+    {
+      "from": [
+        1560,
+        -40
+      ],
+      "to": [
+        1620,
+        -40
+      ]
+    },
+    {
+      "from": [
+        1560,
+        -40
+      ],
+      "to": [
+        1560,
+        20
+      ]
+    },
+    {
+      "from": [
+        1660,
+        -40
+      ],
+      "to": [
+        1720,
+        -40
+      ]
+    },
+    {
+      "from": [
+        1720,
+        -40
+      ],
+      "to": [
+        1720,
+        0
+      ]
+    },
+    {
+      "from": [
+        1700,
+        20
+      ],
+      "to": [
+        1680,
+        20
+      ]
+    },
+    {
+      "from": [
+        1680,
+        20
+      ],
+      "to": [
+        1680,
+        60
+      ]
+    },
+    {
+      "from": [
+        1680,
+        20
+      ],
+      "to": [
+        1680,
+        -100
+      ]
+    },
+    {
+      "from": [
+        1680,
+        -100
+      ],
+      "to": [
+        1980,
+        -100
+      ]
+    },
+    {
+      "from": [
+        1980,
+        -100
+      ],
+      "to": [
+        1980,
+        -140
+      ]
+    },
+    {
+      "from": [
+        1980,
+        -140
+      ],
+      "to": [
+        1960,
+        -140
+      ]
+    },
+    {
+      "from": [
+        1680,
+        100
+      ],
+      "to": [
+        1680,
+        120
+      ]
+    },
+    {
+      "from": [
+        1680,
+        120
+      ],
+      "to": [
+        1720,
+        120
+      ]
+    },
+    {
+      "from": [
+        1720,
+        40
+      ],
+      "to": [
+        1720,
+        120
+      ]
+    },
+    {
+      "from": [
+        1720,
+        120
+      ],
+      "to": [
+        1720,
+        160
+      ]
+    },
+    {
+      "from": [
+        1700,
+        180
+      ],
+      "to": [
+        1680,
+        180
+      ]
+    },
+    {
+      "from": [
+        1680,
+        180
+      ],
+      "to": [
+        1680,
+        120
+      ]
+    },
+    {
+      "from": [
+        1640,
+        120
+      ],
+      "to": [
+        1680,
+        120
+      ]
+    },
+    {
+      "from": [
+        1560,
+        60
+      ],
+      "to": [
+        1560,
+        120
+      ]
+    },
+    {
+      "from": [
+        1560,
+        120
+      ],
+      "to": [
+        1600,
+        120
+      ]
+    },
+    {
+      "from": [
+        1560,
+        120
+      ],
+      "to": [
+        1560,
+        160
+      ]
+    },
+    {
+      "from": [
+        1560,
+        200
+      ],
+      "to": [
+        1560,
+        240
+      ]
+    },
+    {
+      "from": [
+        1560,
+        240
+      ],
+      "to": [
+        1720,
+        240
+      ]
+    },
+    {
+      "from": [
+        1720,
+        240
+      ],
+      "to": [
+        1720,
+        200
+      ]
+    },
+    {
+      "from": [
+        1560,
+        240
+      ],
+      "to": [
+        1560,
+        260
+      ]
+    },
+    {
+      "from": [
+        1720,
+        240
+      ],
+      "to": [
+        1720,
+        260
+      ]
+    },
+    {
+      "from": [
+        1920,
+        -160
+      ],
+      "to": [
+        1900,
+        -160
+      ]
+    },
+    {
+      "from": [
+        1900,
+        -160
+      ],
+      "to": [
+        1900,
+        -40
+      ]
+    },
+    {
+      "from": [
+        1900,
+        -40
+      ],
+      "to": [
+        2060,
+        -40
+      ]
+    },
+    {
+      "from": [
+        2100,
+        -20
+      ],
+      "to": [
+        2140,
+        -20
+      ]
+    },
+    {
+      "from": [
+        2180,
+        -20
+      ],
+      "to": [
+        2220,
+        -20
+      ]
+    },
+    {
+      "from": [
+        2220,
+        -20
+      ],
+      "to": [
+        2240,
+        -20
+      ]
+    },
+    {
+      "from": [
+        2220,
+        -20
+      ],
+      "to": [
+        2220,
+        0
+      ]
+    },
+    {
+      "from": [
+        2280,
+        0
+      ],
+      "to": [
+        2280,
+        20
+      ]
+    },
+    {
+      "from": [
+        2280,
+        20
+      ],
+      "to": [
+        2280,
+        40
+      ]
+    },
+    {
+      "from": [
+        2280,
+        20
+      ],
+      "to": [
+        2320,
+        20
+      ]
+    },
+    {
+      "from": [
+        2360,
+        20
+      ],
+      "to": [
+        2380,
+        20
+      ]
+    },
+    {
+      "from": [
+        2380,
+        20
+      ],
+      "to": [
+        2380,
+        -40
+      ]
+    },
+    {
+      "from": [
+        2380,
+        -40
+      ],
+      "to": [
+        2420,
+        -40
+      ]
+    },
+    {
+      "from": [
+        2100,
+        -60
+      ],
+      "to": [
+        2100,
+        -140
+      ]
+    },
+    {
+      "from": [
+        2100,
+        -140
+      ],
+      "to": [
+        2400,
+        -140
+      ]
+    },
+    {
+      "from": [
+        2400,
+        -140
+      ],
+      "to": [
+        2400,
+        0
+      ]
+    },
+    {
+      "from": [
+        2400,
+        0
+      ],
+      "to": [
+        2420,
+        0
+      ]
+    },
+    {
+      "from": [
+        2460,
+        -20
+      ],
+      "to": [
+        2500,
+        -20
+      ]
+    },
+    {
+      "from": [
+        2500,
+        -20
+      ],
+      "to": [
+        2500,
+        0
+      ]
+    },
+    {
+      "from": [
+        2480,
+        20
+      ],
+      "to": [
+        2480,
+        80
+      ]
+    },
+    {
+      "from": [
+        2480,
+        80
+      ],
+      "to": [
+        2560,
+        80
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "net": "V+",
+      "pos": [
+        0,
+        -560
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        40,
+        -500
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        160,
+        -500
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        480,
+        -500
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        540,
+        -500
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        740,
+        -500
+      ]
+    },
+    {
+      "net": "V+F",
+      "pos": [
+        620,
+        -560
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        300,
+        -550
+      ],
+      "rot": 180
+    },
+    {
+      "net": "GND",
+      "pos": [
+        290,
+        -450
+      ]
+    },
+    {
+      "net": "VNEG",
+      "pos": [
+        620,
+        -360
+      ],
+      "rot": 180
+    },
+    {
+      "net": "GND",
+      "pos": [
+        480,
+        -420
+      ],
+      "rot": 180
+    },
+    {
+      "net": "GND",
+      "pos": [
+        540,
+        -420
+      ],
+      "rot": 180
+    },
+    {
+      "net": "GND",
+      "pos": [
+        740,
+        -420
+      ],
+      "rot": 180
+    },
+    {
+      "net": "V++",
+      "pos": [
+        740,
+        -560
+      ]
+    },
+    {
+      "net": "V--",
+      "pos": [
+        740,
+        -360
+      ],
+      "rot": 180
+    },
+    {
+      "net": "V+",
+      "pos": [
+        820,
+        -520
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        1060,
+        -480
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        900,
+        -400
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        1240,
+        -490
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        1160,
+        -490
+      ]
+    },
+    {
+      "net": "V+F",
+      "pos": [
+        360,
+        -60
+      ]
+    },
+    {
+      "net": "VNEG",
+      "pos": [
+        360,
+        60
+      ],
+      "rot": 180
+    },
+    {
+      "net": "GND",
+      "pos": [
+        40,
+        60
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        220,
+        60
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        280,
+        60
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        700,
+        40
+      ]
+    },
+    {
+      "net": "in",
+      "pos": [
+        20,
+        0
+      ]
+    },
+    {
+      "net": "V--",
+      "pos": [
+        1080,
+        60
+      ],
+      "rot": 180
+    },
+    {
+      "net": "V--",
+      "pos": [
+        1280,
+        60
+      ],
+      "rot": 180
+    },
+    {
+      "net": "V++",
+      "pos": [
+        1140,
+        -120
+      ]
+    },
+    {
+      "net": "V++",
+      "pos": [
+        1340,
+        -120
+      ]
+    },
+    {
+      "net": "V--",
+      "pos": [
+        1140,
+        200
+      ],
+      "rot": 180
+    },
+    {
+      "net": "GND",
+      "pos": [
+        1700,
+        -140
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        1560,
+        300
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        1720,
+        300
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        2220,
+        40
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        2280,
+        80
+      ]
+    },
+    {
+      "net": "V+F",
+      "pos": [
+        2280,
+        -40
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        2500,
+        40
+      ]
+    },
+    {
+      "net": "out",
+      "pos": [
+        2560,
+        80
+      ]
+    }
+  ],
+  "probes": {
+    "in": "in",
+    "out": "out"
+  },
+  "net_notes": {
+    "V+": "The 12 V adapter (madbean's +12V; 345 mA, mostly the heater: use a 500 mA supply).",
+    "V+F": "madbean's V+: the adapter after L1, for the op-amp, the LT1054 and the JFET.",
+    "VNEG": "madbean's V-: about -11.4 V from the LT1054.",
+    "V++": "The tube's plates' supply, V+F through R20 and C24.",
+    "V--": "Its cathodes' and grids' supply, VNEG through R21 and C25."
+  },
+  "enclosure": {
+    "size": "1590BB"
+  }
+}

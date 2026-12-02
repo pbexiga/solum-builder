@@ -8,6 +8,7 @@ File → **New from starter**. Every starter is a real pedal drawn from a publis
 
 | Starter | What it is |
 |---|---|
+| Archibald2022 (Tube Driver) | madbean's clone of B.K. Butler's Tube Driver: an op-amp buffer and Drive stage into a 12AX7's two starved stages, an EQ or Hi/Lo tone (TC), an optional JFET buffer (BUFF) and Level, with Bias on the cathodes. On 12 V, an LT1054 makes the negative supply and an LM317 the heater's 6.3 V. |
 | Big Muff Pi (V3) | Electro-Harmonix's American V3 fuzz (1976-77), from ElectroSmash's schematic: a booster, two clipping stages, the passive tone control and an output stage. |
 | Big Muff Pi (Aion Halo) | Aion FX's Halo, with the Gilmour '73 Ram's Head values and a Midrange switch (scoop, flat, hump). Text beside the drawing lists the parts to change for the other versions. |
 | Boss BD-2 Blues Driver | Drawn from Boss's service schematic, with Boss's parts: two discrete op-amps sharing the Drive pot, diodes clipping between them, Tone, Volume, and an op-amp stage that lifts the bass. |

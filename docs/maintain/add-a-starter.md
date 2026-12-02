@@ -39,7 +39,7 @@ Each needs a source with figures before it can go in. Chosen to ship (D-213): Ai
 | Aion Halo Big Muff (in, D-214) | Aion's Halo document | In as `big-muff-aion-halo`, with no checks (D-214). |
 | Marshall Bluesbreaker (in, D-237, D-257) | GGG's replica schematic; Aion's Cerulean documents | The original in as `marshall-bluesbreaker`, drawn from General Guitar Gadgets' replica schematic with no checks (no figures published, D-257). Aion's version in as `marshall-bluesbreaker-aion`, checked against the kit document's prototype voltages (D-237). ElectroSmash has no analysis of it. |
 | Valvecaster (in, D-431) | Beavis Audio's schematic | In as `valvecaster`, matsumin's 12AU7 starved-plate boost and overdrive, with no checks (none published). |
-| madbean Archibald2022 (Tube Driver) | madbean's build document, its *Effect Voltages* table | Next (V5): needs the LM317. |
+| madbean Archibald2022 (Tube Driver) (in, D-437) | madbean's build document, its *Effect Voltages* table | In as `archibald2022`, checked against the table (the plates a known gap: the 12AX7's grid current). |
 | Death By Audio Fuzz War (in, D-432) | PedalPCB's Bellum MKI (original) and MKII (current) | In as `fuzz-war-bellum-mk1` (seven transistors, every one reversed as PedalPCB draws it) and `fuzz-war-bellum-mk2` (four), with no checks (none published). |
 | MXR MicroAmp | ElectroSmash's MicroAmp analysis | Not on the earlier list; a clean op-amp boost. |
 | Marshall Guv'nor | ElectroSmash's Guv'nor analysis | Not on the earlier list. |

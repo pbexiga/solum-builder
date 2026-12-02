@@ -1307,3 +1307,105 @@
 - circuit: valvecaster
   mutation: lift-pin VR2.1
   reason: "Tone is wired as a variable resistor, its wiper tied to lug 1 (Beavis): with lug 1 open the wiper still joins it, the same circuit."
+- circuit: archibald2022
+  mutation: lift-pin SW1B.B3
+  reason: "The Hi/Lo tone's return to TC: with TC at EQ, as saved, B3 is the open throw, so lifting it changes nothing at this setting; in Hi/Lo the tone's output would be cut."
+- circuit: archibald2022
+  mutation: lift-pin VR1.3
+  reason: "Drive's lug 3 and wiper both go to IC1B's output: with lug 3 open the wiper still joins it, the same circuit."
+- circuit: archibald2022
+  mutation: lift-pin VR4.1
+  reason: "The pot then works as a variable resistor, a legitimate wiring (pot ends may be left open, so unconnected-pin skips them); only the knob's range changes. With TC at EQ, as saved, the Hi/Lo network is switched out anyway."
+- circuit: archibald2022
+  mutation: lift-pin VR5.3
+  reason: "Lo's lug 3 and wiper are joined: with lug 3 open the wiper still joins it, the same circuit."
+- circuit: archibald2022
+  mutation: lift-pin VR6.1
+  reason: "The pot then works as a variable resistor, a legitimate wiring (pot ends may be left open, so unconnected-pin skips them); only the knob's range changes."
+- circuit: archibald2022
+  mutation: remove-part C10
+  reason: "Part of a filter or tone network: leaving it out changes the frequency response, not whether the circuit works. No rule can know the response you intended With TC at EQ, as saved, the Hi/Lo network is switched out anyway."
+- circuit: archibald2022
+  mutation: remove-part C11
+  reason: "Part of a filter or tone network: leaving it out changes the frequency response, not whether the circuit works. No rule can know the response you intended With TC at EQ, as saved, the Hi/Lo network is switched out anyway."
+- circuit: archibald2022
+  mutation: remove-part C12
+  reason: "Part of a filter or tone network: leaving it out changes the frequency response, not whether the circuit works. No rule can know the response you intended With TC at EQ, as saved, the Hi/Lo network is switched out anyway."
+- circuit: archibald2022
+  mutation: remove-part C13
+  reason: "Part of a filter or tone network: leaving it out changes the frequency response, not whether the circuit works. No rule can know the response you intended."
+- circuit: archibald2022
+  mutation: remove-part C14
+  reason: "Part of the JFET buffer, which BUFF at Stock (as saved) switches out: leaving it out changes nothing at this setting; with the buffer switched in, the signal would stop there."
+- circuit: archibald2022
+  mutation: remove-part C15
+  reason: "Part of the JFET buffer, which BUFF at Stock (as saved) switches out: leaving it out changes nothing at this setting; with the buffer switched in, the signal would stop there."
+- circuit: archibald2022
+  mutation: remove-part C16
+  reason: "Supply filter: the simulation's supply is ideal, so leaving it out changes nothing it can see; in a real build the rail picks up more ripple and noise."
+- circuit: archibald2022
+  mutation: remove-part C17
+  reason: "Supply filter: the simulation's supply is ideal, so leaving it out changes nothing it can see; in a real build the rail picks up more ripple and noise."
+- circuit: archibald2022
+  mutation: remove-part C18
+  reason: "On the LT1054's FB/SHDN pin, which the averaged pump doesn't model (it's held by a leak, D-437): leaving it out changes nothing the simulation sees."
+- circuit: archibald2022
+  mutation: remove-part C2
+  reason: "Part of a filter or tone network: leaving it out changes the frequency response, not whether the circuit works. No rule can know the response you intended."
+- circuit: archibald2022
+  mutation: remove-part C22
+  reason: "Supply filter: the simulation's supply is ideal, so leaving it out changes nothing it can see; in a real build the rail picks up more ripple and noise."
+- circuit: archibald2022
+  mutation: remove-part C23
+  reason: "Supply filter: the simulation's supply is ideal, so leaving it out changes nothing it can see; in a real build the rail picks up more ripple and noise."
+- circuit: archibald2022
+  mutation: remove-part C24
+  reason: "Supply filter: the simulation's supply is ideal, so leaving it out changes nothing it can see; in a real build the rail picks up more ripple and noise."
+- circuit: archibald2022
+  mutation: remove-part C25
+  reason: "Supply filter: the simulation's supply is ideal, so leaving it out changes nothing it can see; in a real build the rail picks up more ripple and noise."
+- circuit: archibald2022
+  mutation: remove-part C26
+  reason: "Supply filter: the simulation's supply is ideal, so leaving it out changes nothing it can see; in a real build the rail picks up more ripple and noise."
+- circuit: archibald2022
+  mutation: remove-part C4
+  reason: "Feedback cap across the Drive stage: without it the stage keeps more highs, a change of the frequency response rather than a fault."
+- circuit: archibald2022
+  mutation: remove-part C7
+  reason: "Cathode bypass: with Bias counter-clockwise (the stock setting, as saved) VR2 puts the cathodes straight on V--, shorting C7 and R11, so leaving it out changes nothing at this setting; turned up, the stages lose gain."
+- circuit: archibald2022
+  mutation: remove-part C9
+  reason: "Part of a filter or tone network: leaving it out changes the frequency response, not whether the circuit works. No rule can know the response you intended With TC at EQ, as saved, the Hi/Lo network is switched out anyway."
+- circuit: archibald2022
+  mutation: remove-part D1
+  reason: "Input protection: it conducts only on an input beyond the op-amp's supplies, so leaving it out changes nothing in normal use."
+- circuit: archibald2022
+  mutation: remove-part D2
+  reason: "Input protection: it conducts only on an input beyond the op-amp's supplies, so leaving it out changes nothing in normal use."
+- circuit: archibald2022
+  mutation: remove-part Q1
+  reason: "Part of the JFET buffer, which BUFF at Stock (as saved) switches out: leaving it out changes nothing at this setting; with the buffer switched in, the signal would stop there."
+- circuit: archibald2022
+  mutation: remove-part R1
+  reason: "Pull-down on the input before C1: R3 still biases IC1A's input; R1 only keeps C1's input side from popping when a footswitch switches it, but no footswitch is drawn here, so switch-pulldown-missing can't see it."
+- circuit: archibald2022
+  mutation: remove-part R11
+  reason: "With Bias counter-clockwise (the stock setting, as saved) VR2 puts the cathodes straight on V--, shorting R11 and C7, so leaving it out changes nothing at this setting; turned up, the cathodes sit on VR2 alone."
+- circuit: archibald2022
+  mutation: remove-part R14
+  reason: "Part of a filter or tone network: leaving it out changes the frequency response, not whether the circuit works. No rule can know the response you intended With TC at EQ, as saved, the Hi/Lo network is switched out anyway."
+- circuit: archibald2022
+  mutation: remove-part R15
+  reason: "Part of a filter or tone network: leaving it out changes the frequency response, not whether the circuit works. No rule can know the response you intended With TC at EQ, as saved, the Hi/Lo network is switched out anyway."
+- circuit: archibald2022
+  mutation: remove-part V1C
+  reason: "A tube without its heater: a file can't hold one (the loader refuses a tube missing a unit, D-427), and the mutation skips the loader. The triode model doesn't depend on the filament's heat, so the run goes on; only the supply's current changes."
+- circuit: archibald2022
+  mutation: remove-part VR2
+  reason: "The Bias pot: without it the cathodes sit on R11 and C7 alone (47k), colder than the knob's range; the tubes still conduct, a change of sound rather than a fault."
+- circuit: archibald2022
+  mutation: remove-part VR5
+  reason: "Part of a filter or tone network: leaving it out changes the frequency response, not whether the circuit works. No rule can know the response you intended With TC at EQ, as saved, the Hi/Lo network is switched out anyway."
+- circuit: archibald2022
+  mutation: reverse C7
+  reason: "With Bias counter-clockwise (the stock setting, as saved) C7 has no voltage across it, so reversed it sees nothing; turned up, at most about a volt."

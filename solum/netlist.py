@@ -256,6 +256,8 @@ class _Emitter:
                 ) from None
         if self.sense:
             pins = self.sense_pins(part, pins)
+        if model.statement is not None and model.statement.type.upper() in ("NMOS", "PMOS"):
+            pins = {**pins, "B": pins["S"]}  # a four-pin MOSFET's body on its source (D-441)
         if model.info.kind == "subckt":
             self.add(element_name("X", part.ref), *pins.values(), model.info.spice_name)
             return
@@ -384,9 +386,28 @@ def _jfet(e: _Emitter, p: Jfet) -> None:
 
 
 def _mosfet(e: _Emitter, p: Mosfet) -> None:
-    """ngspice's VDMOS: three pins, the body diode inside (D-175)."""
+    """ngspice's VDMOS (three pins, the body diode inside, D-175); a four-pin NMOS or PMOS
+    card with its body on the source; or a user's subcircuit in its wrapper, its drain
+    current read through a 0 V source (D-441)."""
     model = e.model(p, "mosfet")
-    e.device(p, "M", model, {k: e.pin(p, k) for k in ("D", "G", "S")})
+    pins = {k: e.pin(p, k) for k in ("D", "G", "S")}
+    if model.info.kind == "subckt" and e.meter:
+        pins["D"] = _meter(e, p, "D", pins["D"], "id")
+    e.device(p, "M", model, pins)
+
+
+def _meter(e: _Emitter, p: Part, pin: str, node: str, key: str) -> str:
+    """A 0 V source from `node` to a new inner node for `pin`, whose branch current (into
+    the pin) is `meters["<ref>.<key>"]`; returns the inner node. For a current ngspice
+    can't read inside a subcircuit."""
+    used = set(e.nodes.values())
+    inner, i = f"m_{p.ref.lower()}_{pin.lower()}", 2
+    while inner in used:
+        inner, i = f"m_{p.ref.lower()}_{pin.lower()}_{i}", i + 1
+    source = element_name("V", f"M{p.ref}", pin)
+    e.add(source, node, inner, "DC", "0")
+    e.meters[f"{p.ref}.{key}"] = source
+    return inner
 
 
 def _bjt(e: _Emitter, p: Bjt) -> None:
@@ -430,15 +451,8 @@ def _triode(e: _Emitter, p: Triode) -> None:
             leak = element_name("R", f"L{p.ref}", pin)
             e.add(leak, pins[pin], pins["K"], spice_number(TRIODE_LEAK))
     if e.meter:  # its plate and grid currents, which ngspice can't read inside the card
-        used = set(e.nodes.values())
         for pin, key in (("P", "ia"), ("G", "ig")):
-            inner, i = f"m_{p.ref.lower()}_{pin.lower()}", 2
-            while inner in used:
-                inner, i = f"m_{p.ref.lower()}_{pin.lower()}_{i}", i + 1
-            source = element_name("V", f"M{p.ref}", pin)
-            e.add(source, pins[pin], inner, "DC", "0")
-            e.meters[f"{p.ref}.{key}"] = source
-            pins[pin] = inner
+            pins[pin] = _meter(e, p, pin, pins[pin], key)
     e.device(p, "X", model, pins)
 
 

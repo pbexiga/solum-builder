@@ -40,6 +40,9 @@ Quantity = Literal[
     "vp",
     "vgs_th",
     "vds_on",
+    "rds_on",
+    "id_off",
+    "ig_off",
     "aol_db",
     "gbw",
     "swing_pos",
@@ -56,12 +59,17 @@ Quantity = Literal[
     "mu",
 ]
 
+# the `.model` types a MOSFET part runs: ngspice's VDMOS (three pins, its body diode inside,
+# D-175) and its four-pin MOSFETs, the body tied to the source by the netlist (D-441)
+MOSFET_CARDS = ("VDMOS", "NMOS", "PMOS")
+
 # Each quantity in plain words, as a datasheet names it (the parts list, 9c).
 QUANTITY_NAMES: dict[str, str] = {
     "vf": "Forward voltage", "vz": "Zener voltage", "ir": "Reverse leakage", "hfe": "hFE",
     "vbe": "VBE(on)", "vce_sat": "VCE(sat)", "vbe_sat": "VBE(sat)", "icbo": "ICBO",
     "iceo": "Leakage (ICEO)", "tester_hfe": "Gain on the tester", "idss": "IDSS",
     "vp": "Pinch-off (VP)", "vgs_th": "Gate threshold", "vds_on": "On-voltage",
+    "rds_on": "On-resistance", "id_off": "Drain current, off", "ig_off": "Gate current",
     "aol_db": "Open-loop gain", "gbw": "Gain-bandwidth", "swing_pos": "Output swing (+)",
     "swing_neg": "Output swing (-)", "buffer_out": "Output as a buffer",
     "vout": "Output voltage", "gm": "Transconductance",
@@ -175,6 +183,9 @@ class ModelInfo(_Strict):
     channels: Literal[1, 2, 4, 6] = 1
     package: Package | None = None  # pin numbers from the datasheet (D-140, D-149)
     fit: Fit | None = None  # our own fit to a datasheet, not a maker's card (D-156)
+    # a subcircuit transistor's channel, which no card of ours says: a MOSFET `.subckt` the
+    # user added (D-441); a `.model` card's own type says it (`Model.polarity`)
+    polarity: Literal["n", "p"] | None = None
 
 
 @dataclass(frozen=True)
@@ -221,10 +232,12 @@ class Model:
     @property
     def polarity(self) -> Literal["n", "p"] | None:
         """n for NPN / N-channel, p for PNP / P-channel, None otherwise."""
+        if self.info.polarity is not None:
+            return self.info.polarity
         kind = self.statement.type.upper() if self.statement else ""
-        if kind in ("NPN", "NJF") or (kind == "VDMOS" and "pchan" not in self.card.lower()):
+        if kind in ("NPN", "NJF", "NMOS") or (kind == "VDMOS" and "pchan" not in self.card.lower()):
             return "n"
-        if kind in ("PNP", "PJF", "VDMOS"):
+        if kind in ("PNP", "PJF", "PMOS", "VDMOS"):
             return "p"
         return None
 
@@ -255,10 +268,19 @@ class Model:
         """A MOSFET that's on at VGS = 0 (D-178): its threshold VTO on the far side of zero
         (below it for N-channel, above for P-channel). False for anything else."""
         card = self.statement
-        if card is None or card.type.upper() != "VDMOS":
+        if card is None or card.type.upper() not in MOSFET_CARDS:
             return False
         vto = self.param("vto") or 0.0
         return vto < 0 if self.polarity == "n" else vto > 0
+
+    @property
+    def threshold(self) -> float:
+        """A MOSFET's gate threshold (V), where the app reckons its saturation from
+        (`mosfet_vds_sat`): its card's VTO, else (a user's wrapped `.subckt`, which has no
+        card to read) the gate threshold measured when it was added (D-441), else 0."""
+        if (vto := self.param("vto")) is not None:
+            return vto
+        return next((v.simulated for v in self.info.validation if v.quantity == "vgs_th"), 0.0)
 
     def jfet_spec(self) -> dict[str, float] | None:
         """A level-1 JFET's Idss (A) and pinch-off Vp (V), from its BETA and VTO

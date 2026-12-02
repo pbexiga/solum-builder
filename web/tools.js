@@ -504,21 +504,30 @@ export async function partsSheet() {
 
 /** Part types a card can be added as, in words. */
 const ADD_AS = /** @type {Record<string, string>} */ ({ diode: "Diode", led: "LED", bjt: "Transistor (BJT)", jfet: "JFET", mosfet: "MOSFET", opamp: "Op-amp" });
-/** An op-amp's pins, as the server names them, and in words. */
-const OPAMP_PINS = [["+", "+ (non-inverting in)"], ["-", "− (inverting in)"], ["V+", "V+ (positive supply)"], ["V-", "V− (negative supply)"], ["out", "out"], ["", "not connected"]];
+/** A subcircuit part's pins, as the server names them, and in words (op-amps D-195, MOSFETs D-441). */
+const SUBCKT_PINS = /** @type {Record<string, string[][]>} */ ({
+  opamp: [["+", "+ (non-inverting in)"], ["-", "− (inverting in)"], ["V+", "V+ (positive supply)"], ["V-", "V− (negative supply)"], ["out", "out"], ["", "not connected"]],
+  mosfet: [["D", "D (drain)"], ["G", "G (gate)"], ["S", "S (source)"], ["", "not connected"]],
+});
+/** What the pin rows say about each part's check. */
+const PIN_HINT = /** @type {Record<string, string>} */ ({
+  opamp: "They start in the usual order (+, −, V+, V−, out); makers' comments often say otherwise. The check wires it as a buffer and tells you if the order looks wrong.",
+  mosfet: "They start from the nodes' names or the maker's comment, else drain, gate, source. A node left not connected (a thermal node) is held at 0 V: if the file has a plain three-pin version of the part, pick that one. The check holds it off and tells you if the order looks wrong.",
+});
 
 /**
- * An op-amp card's pin dropdowns, one per node of its `.subckt`, pre-filled with the
- * server's guess (the usual order), and the maker's comment above the line, which often
+ * A subcircuit card's pin dropdowns as part `type`, one per node of its `.subckt`,
+ * pre-filled with the server's guess, and the maker's comment above the line, which often
  * names them.
- * @param {{name: string, nodes: string[], comment: string, guess: string[]}} found
+ * @param {{name: string, nodes: string[], comment: string, guesses: Record<string, string[]>}} found
+ * @param {string} type
  * @param {() => void} changed
  */
-function pinRows(found, changed) {
+function pinRows(found, type, changed) {
   const selects = found.nodes.map((node, i) => {
     const select = /** @type {HTMLSelectElement} */ (h("select", { id: `model-pin-${i}`, "data-node": node }));
-    select.replaceChildren(...OPAMP_PINS.map(([value, text]) => new Option(text, value)));
-    select.value = found.guess[i] ?? "";
+    select.replaceChildren(...(SUBCKT_PINS[type] ?? []).map(([value, text]) => new Option(text, value)));
+    select.value = found.guesses[type]?.[i] ?? "";
     select.addEventListener("change", changed);
     return select;
   });
@@ -527,7 +536,7 @@ function pinRows(found, changed) {
   return {
     pins: () => selects.map((s) => s.value),
     el: h("div", { id: "model-pins" }, [
-      h("p", {}, [`Which pin is on each of ${found.name}'s nodes, in the order its .subckt line gives them. They start in the usual order (+, −, V+, V−, out); makers' comments often say otherwise. The check wires it as a buffer and tells you if the order looks wrong.`]),
+      h("p", {}, [`Which pin is on each of ${found.name}'s nodes, in the order its .subckt line gives them. ${PIN_HINT[type] ?? ""}`]),
       ...said,
       ...rows,
     ]),
@@ -547,6 +556,9 @@ export async function addModelSheet(onAdded) {
   const channels = /** @type {HTMLSelectElement} */ (h("select", { id: "model-channels" }));
   channels.replaceChildren(new Option("one (a single)", "1"), new Option("two (a dual)", "2"), new Option("four (a quad)", "4"));
   const channelRow = h("div", { class: "form-row", hidden: "" }, [h("label", { for: "model-channels" }, ["In a package"]), channels, h("span", { class: "unit" }, [])]);
+  const polarity = /** @type {HTMLSelectElement} */ (h("select", { id: "model-polarity" }));
+  polarity.replaceChildren(new Option("N-channel", "n"), new Option("P-channel", "p"));
+  const polarityRow = h("div", { class: "form-row", hidden: "" }, [h("label", { for: "model-polarity" }, ["Channel"]), polarity, h("span", { class: "unit" }, [])]);
   const pinsAt = h("div", {});
   /** @type {(() => string[]) | null} */
   let pins = null;
@@ -558,11 +570,12 @@ export async function addModelSheet(onAdded) {
     h("div", { class: "form-row" }, [h("label", { for: "model-card" }, ["Card"]), card, h("span", { class: "unit" }, [])]),
     h("div", { class: "form-row" }, [h("label", { for: "model-as" }, ["It's a"]), as, h("span", { class: "unit" }, [])]),
     channelRow,
+    polarityRow,
     pinsAt,
     name.row,
     h("div", { class: "button-row" }, [check, add]),
   ]);
-  /** @type {{text: string, filename: string, cards: Array<{name: string, spice_type: string, part_types: string[], nodes: string[], comment: string, guess: string[], suggested: string}>}} */
+  /** @type {{text: string, filename: string, cards: Array<{name: string, spice_type: string, part_types: string[], nodes: string[], comment: string, guesses: Record<string, string[]>, polarity: string, suggested: string}>}} */
   let upload = { text: "", filename: "", cards: [] };
   const fail = (/** @type {unknown} */ err) => {
     error.hidden = false;
@@ -573,17 +586,25 @@ export async function addModelSheet(onAdded) {
     result.replaceChildren();
     error.hidden = true;
   };
-  const pickCard = () => {
-    const found = upload.cards.find((c) => c.name === card.value);
-    as.replaceChildren(...(found?.part_types ?? []).map((t) => new Option(ADD_AS[t] ?? t, t)));
-    const subckt = found?.spice_type === "SUBCKT";
-    const rows = subckt && found ? pinRows(found, changed) : null;
+  const found = () => upload.cards.find((c) => c.name === card.value);
+  /** A subcircuit's rows for the part it's being added as: its pins, and a package or a channel. */
+  const pickType = () => {
+    const f = found();
+    const subckt = f?.spice_type === "SUBCKT";
+    const rows = subckt && f ? pinRows(f, as.value, changed) : null;
     pins = rows?.pins ?? null;
     pinsAt.replaceChildren(...(rows ? [rows.el] : []));
-    channelRow.hidden = !subckt;
-    channels.value = "1";
-    name.input.value = found?.suggested ?? card.value; // `<card>-mine` when the name's taken
+    channelRow.hidden = !subckt || as.value !== "opamp";
+    polarityRow.hidden = !subckt || as.value !== "mosfet";
     changed();
+  };
+  const pickCard = () => {
+    const f = found();
+    as.replaceChildren(...(f?.part_types ?? []).map((t) => new Option(ADD_AS[t] ?? t, t)));
+    channels.value = "1";
+    polarity.value = f?.polarity ?? "n";
+    name.input.value = f?.suggested ?? card.value; // `<card>-mine` when the name's taken
+    pickType();
   };
   file.addEventListener("change", async () => {
     const f = file.files?.[0];
@@ -602,10 +623,11 @@ export async function addModelSheet(onAdded) {
     }
   });
   card.addEventListener("change", pickCard);
-  as.addEventListener("change", changed);
+  as.addEventListener("change", pickType);
   channels.addEventListener("change", changed);
+  polarity.addEventListener("change", changed);
   name.input.addEventListener("input", changed);
-  const ask = (/** @type {boolean} */ save) => postJson("api/models/import", { text: upload.text, filename: upload.filename, card: card.value, part_type: as.value, id: name.input.value, save, ...(pins ? { pins: pins(), channels: Number(channels.value) } : {}) });
+  const ask = (/** @type {boolean} */ save) => postJson("api/models/import", { text: upload.text, filename: upload.filename, card: card.value, part_type: as.value, id: name.input.value, save, ...(pins ? { pins: pins(), ...(as.value === "mosfet" ? { polarity: polarity.value } : { channels: Number(channels.value) }) } : {}) });
   check.addEventListener("click", async () => {
     changed();
     check.setAttribute("aria-busy", "true");
@@ -639,7 +661,7 @@ export async function addModelSheet(onAdded) {
     title: "Add a model",
     id: "new-model",
     body: [
-      h("p", {}, ["Add a part from a maker's SPICE file (.lib, .mod): a diode, LED, transistor, JFET or MOSFET .model card, or an op-amp .subckt. Solum Builder cleans it for the simulator and measures it, so you can see it behaves like the part. It's saved with your circuits and stays on this machine."]),
+      h("p", {}, ["Add a part from a maker's SPICE file (.lib, .mod): a diode, LED, transistor, JFET or MOSFET .model card, or a MOSFET or op-amp .subckt. Solum Builder cleans it for the simulator and measures it, so you can see it behaves like the part. It's saved with your circuits and stays on this machine."]),
       h("div", { class: "form-row" }, [h("label", { for: "model-file" }, ["File"]), file, h("span", { class: "unit" }, [])]),
       error,
       choose,

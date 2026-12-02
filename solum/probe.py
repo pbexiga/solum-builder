@@ -668,7 +668,7 @@ def _jfet(c: _Ctx, p: Jfet) -> dict[str, Any]:
 
 
 def _vto(c: _Ctx, p: Mosfet) -> float:
-    return c.sim.models.get(p.model).param("vto") or 0.0
+    return c.sim.models.get(p.model).threshold
 
 
 def _mosfet(c: _Ctx, p: Mosfet) -> dict[str, Any]:

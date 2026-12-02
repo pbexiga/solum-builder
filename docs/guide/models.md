@@ -30,12 +30,13 @@ A model is one typical part. Real ones vary: a J201's Idss runs from 0.2 to 1 mA
 
 ## Adding a model
 
-Tools → **Add a model…** adds a part from a maker's SPICE file (`.lib`, `.mod`): a diode, LED, transistor, JFET or MOSFET `.model` card, or an op-amp `.subckt`.
+Tools → **Add a model…** adds a part from a maker's SPICE file (`.lib`, `.mod`): a diode, LED, transistor, JFET or MOSFET `.model` card, or a MOSFET or op-amp `.subckt`.
 
 1. Choose the **File**. If it holds several models, pick one.
 2. Say what it is (diode, LED, transistor, JFET, MOSFET or op-amp) and give it a **Name in Solum Builder** (*2N3904-mine*).
 3. For an op-amp, say which pin is on each of its nodes, in the order its `.subckt` line gives them. They start in the usual order (+, −, V+, V−, out); the maker's comment above the line is shown, since makers often say otherwise. The check wires it as a buffer and tells you if the order looks wrong.
-4. The app cleans the card for the simulator (it says what it changed) and measures it: a transistor's gain, a diode's forward voltage, and so on. A reading that looks wrong for that kind of part is flagged: check the card is the part you meant.
+   For a MOSFET `.subckt`, the same for drain, gate and source, and say whether it's **N-channel** or **P-channel** (it starts as the file's inner card says). The pins start from the nodes' names or the maker's comment, else drain, gate, source. The check holds the MOSFET off: one that conducts there has its nodes in the wrong order (or is the other channel), and is refused. A node left *not connected*, such as a thermal model's temperature node, is held at 0 V: if the file has a plain three-pin version of the part, pick that.
+4. The app cleans the card for the simulator (it says what it changed) and measures it: a transistor's gain, a diode's forward voltage, a MOSFET's gate threshold and on-resistance, and so on. A reading that looks wrong for that kind of part is flagged: check the card is the part you meant.
 5. **Add to my models**. It's in the model lists at once, and in Parts and datasheets as *Yours*.
 
 Your models are kept in the data folder with your circuits, on this machine. A model you add has no package or pin numbers, so the parts list can't say which leg is which (Problems notes it under *Before you build*).

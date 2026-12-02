@@ -201,6 +201,9 @@ Every model in `library/models/`, written from the records by `python3 scripts/m
 | 12AT7 | 12AT7_TAD_RT002.pdf | https://r2.gear4music.com/media/12/125746/download_125746.pdf (Tube Amp Doctor RT002, 12AT7/ECC81 technical data, Version 1.0, 2011, 1 page, a seller's copy: interelectrode capacitances and a resistance-coupled table at 200-400 V; V2's 12AT7 capacitances and checks) | 2026-12-01 |
 | 12AT7 | 12AT7WC_EH.pdf | https://partsconnexion.com/product_images/downloads/TUBEEH-75981.pdf (Electro-Harmonix 12AT7WCEH, 3 pages, OCR of a scan, current production: min/max plate current, slope and µ at 250 V, -2 V; plate curves raster; V2's 12AT7 checks) | 2026-12-01 |
 | 12AT7 | ECC81_Ei-RC.pdf | https://frank.yueksel.org/sheets/084/e/ECC81.pdf (Ei-RC, Nis, ECC81/12AT7, 4 pages, text: typical characteristics at 100, 170, 200 and 250 V; V2's 12AT7 check at 100 V) | 2026-12-01 |
+| MC34063A | MC34063A_TI.pdf | https://www.ti.com/lit/ds/symlink/mc34063a.pdf (TI MC3x063A, SLLS636N, rev. January 2015, 32 pages: the boost controller's thresholds and design equations; V6's HV supply) | 2026-12-02 |
+| MAX1771 | MAX1771_ADI.pdf | https://www.analog.com/media/en/technical-documentation/data-sheets/MAX1771.pdf (Maxim/Analog Devices MAX1771, 16 pages; the site timed out for a script, the user downloaded it: pins, 1.5 V reference, 100 mV current limit, 16 µs / 2.3 µs on/off times; V6 looked at it, no block for now) | 2026-12-02 |
+| NCH6300HV (HV boost module) | NCH6300HV_Omnixie.pdf | https://media-cdn.elecrow.com/media/qb/tmp/common/file/2023/09/NCH6300HV_Datasheet_EN_v1.0-final_28dece39a6d0c7161d5fbe3bf464494f.pdf (Omnixie NCH6300HV datasheet v1.0, 2020-12-03, 6 pages: 3.7-15 V in, 100-230 V out, output current by input, 70 kHz, efficiency curves at 5, 12, 15 V; the user downloaded it; V6's module) | 2026-12-02 |
 
 ## Supplied by the user
 

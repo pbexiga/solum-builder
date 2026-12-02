@@ -331,7 +331,8 @@ def test_add_an_op_amp(page: Page, base_url: str, browser_errors: list[str]) -> 
         {"name": "tl072.lib", "mimeType": "text/plain", "buffer": lib.read_bytes()}
     )
     expect(page.locator("#model-card option")).to_have_text(["TL072 (.subckt, 5 nodes)"])
-    expect(page.locator("#model-as option")).to_have_text(["Op-amp"])
+    expect(page.locator("#model-as option")).to_have_text(["Op-amp", "MOSFET"])  # D-441
+    expect(page.locator("#model-polarity")).to_be_hidden()
     expect(page.locator(".model-comment")).to_contain_text("NON-INVERTING INPUT")
     expect(page.locator("#model-pin-0")).to_have_value("+")
     expect(page.locator("#model-pin-4")).to_have_value("out")
@@ -348,6 +349,48 @@ def test_add_an_op_amp(page: Page, base_url: str, browser_errors: list[str]) -> 
     expect(page.locator("#model-result")).to_contain_text("Output as a buffer")
     page.locator("#model-add").click()
     expect(page.locator("#model-added")).to_contain_text("Added TL072-ui")
+
+
+def test_add_a_mosfet_subcircuit(page: Page, base_url: str, browser_errors: list[str]) -> None:
+    """D-441: a MOSFET .subckt: its pins guessed from the maker's comment, its channel from
+    its inner card; a wrong order refused; put right, it's added. A thermal five-node one
+    starts as a P-channel MOSFET with its extra nodes not connected."""
+    lib = Path(__file__).parents[1] / "fixtures" / "models" / "mosfets_own.lib"
+    open_circuit(page, base_url)
+    menu(page, "tools-menu", "menu-add-model")
+    page.locator("#model-file").set_input_files(
+        {"name": "m.lib", "mimeType": "text/plain", "buffer": lib.read_bytes()}
+    )
+    expect(page.locator("#model-card option")).to_have_text(
+        [
+            "NFET1 (NMOS)",
+            "PFET1 (PMOS)",
+            "ACME7000 (.subckt, 3 nodes)",
+            "ACME250 (.subckt, 5 nodes)",
+        ]
+    )
+    page.locator("#model-card").select_option("ACME250")
+    expect(page.locator("#model-as option")).to_have_text(["MOSFET", "Op-amp"])
+    expect(page.locator("#model-polarity")).to_have_value("p")
+    expect(page.locator("#model-channels")).to_be_hidden()
+    expect(page.locator("#model-pin-3")).to_have_value("")
+    page.locator("#model-as").select_option("opamp")  # the rows follow the part
+    expect(page.locator("#model-pin-4")).to_have_value("out")
+    expect(page.locator("#model-polarity")).to_be_hidden()
+    page.locator("#model-card").select_option("ACME7000")
+    expect(page.locator("#model-pin-0")).to_have_value("D")
+    expect(page.locator("#model-polarity")).to_have_value("n")
+    page.locator("#model-pin-0").select_option("S")
+    page.locator("#model-pin-2").select_option("D")
+    page.locator("#model-check").click()
+    expect(page.locator("#new-model .error")).to_contain_text("pin order is probably wrong")
+    browser_errors[:] = [e for e in browser_errors if "status of 422" not in e]  # the refusal
+    page.locator("#model-pin-0").select_option("D")
+    page.locator("#model-pin-2").select_option("S")
+    page.locator("#model-check").click()
+    expect(page.locator("#model-result")).to_contain_text("On-resistance")
+    page.locator("#model-add").click()
+    expect(page.locator("#model-added")).to_contain_text("Added ACME7000")
 
 
 def test_guide_pages_change_without_reloading(page: Page, base_url: str) -> None:

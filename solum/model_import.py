@@ -2,7 +2,7 @@
 (`clean_card`, D-029), given a quick check through the real pipeline (`model_checks`) and
 saved with its record to `DATA_DIR/models/<type>/<ID>.json`. The file stays on the user's
 machine. Discrete parts (diodes and LEDs, BJTs, JFETs, MOSFETs) from a `.model` card; op-amps
-from a `.subckt`, with the user's say on which node is which pin.
+and MOSFETs from a `.subckt`, with the user's say on which node is which pin (D-195, D-441).
 """
 
 import json
@@ -41,11 +41,18 @@ SUBCKT = "SUBCKT"  # a found card's type when it's a subcircuit
 # a card's SPICE type → the part types it can be
 PART_TYPES: dict[str, tuple[ModelType, ...]] = {
     "D": ("diode", "led"), "NPN": ("bjt",), "PNP": ("bjt",), "NJF": ("jfet",),
-    "PJF": ("jfet",), "VDMOS": ("mosfet",), SUBCKT: ("opamp",),
+    "PJF": ("jfet",), "VDMOS": ("mosfet",), "NMOS": ("mosfet",), "PMOS": ("mosfet",),
 }  # fmt: skip
 # an op-amp's pins in the order its usual model gives them, and the wrapper's nodes for them
 OPAMP_PINS = ("+", "-", "V+", "V-", "out")
-_WRAPPER_NODES = ("inp", "inm", "vpos", "vneg", "out")
+# a MOSFET's, D-441 (makers' cards mostly run drain, gate, source; thermal nodes after)
+MOSFET_PINS = ("D", "G", "S")
+# a subcircuit part's pins, in the order its usual model gives them, and its wrapper's nodes
+_SUBCKT_PINS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
+    "opamp": (OPAMP_PINS, ("inp", "inm", "vpos", "vneg", "out")),
+    "mosfet": (MOSFET_PINS, ("d", "g", "s")),
+}
+_PIN_WORDS = {"drain": "D", "gate": "G", "source": "S"}  # a MOSFET node's name or comment
 _ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,39}$")
 # what the quick check measures per part type: (quantity, conditions, plausible range)
 _TESTER = {"vcc": tester.VCC, "rc": tester.RC, "rb": tester.RB}
@@ -60,7 +67,12 @@ CHECKS: dict[str, list[tuple[Quantity, dict[str, float], tuple[float, float]]]] 
     "jfet": [
         ("idss", {"vds": 10.0}, (1e-6, 1.0)), ("vp", {"vds": 10.0, "id": 1e-8}, (-15.0, 15.0)),
     ],
-    "mosfet": [("vgs_th", {"id": 1e-3}, (-10.0, 10.0))],
+    # held off first: a subcircuit with its nodes in the wrong order conducts there (D-441)
+    "mosfet": [
+        ("id_off", {"vgs": -10.0, "vds": 10.0}, (0.0, 1e-4)),
+        ("ig_off", {"vgs": -10.0, "vds": 10.0}, (0.0, 1e-4)),
+        ("vgs_th", {"id": 1e-3}, (-10.0, 10.0)), ("rds_on", {"vgs": 10.0, "vds": 0.1}, (1e-3, 1e4)),
+    ],
     # on a 9 V pedal's ±4.5 V; the buffer and the swing first: a wrong pin order shows there
     "opamp": [
         ("buffer_out", {"supply": 4.5, "vin": 0.5}, (0.45, 0.55)),
@@ -77,34 +89,45 @@ Measure = Callable[[Model, ModelLibrary, Quantity, dict[str, float]], float]
 
 @dataclass(frozen=True)
 class Found:
-    """A `.model` card or `.subckt` in an uploaded file, and the part types it can be. A
-    subcircuit's `nodes` are in its order, with `comment`, the comment lines just above it
-    (where makers name the pins), and `guess`, the pin on each node in the usual order
-    (+, -, V+, V-, out; "" not connected)."""
+    """A `.model` card or `.subckt` in an uploaded file, and the part types it can be (the
+    likeliest first). A subcircuit's `nodes` are in its order, with `comment`, the comment
+    lines just above it (where makers name the pins), `guesses`, per part type the pin on
+    each node ("" not connected: an op-amp's in the usual order, a MOSFET's from its nodes'
+    names or the comment, else D, G, S), and `polarity`, a MOSFET's channel as its inner
+    cards say ("n" when they don't)."""
 
     name: str
     spice_type: str
     part_types: tuple[ModelType, ...]
     nodes: tuple[str, ...] = ()
     comment: str = ""
-    guess: tuple[str, ...] = ()
+    guesses: dict[str, tuple[str, ...]] | None = None
+    polarity: Literal["n", "p"] = "n"
 
 
 def cards_in(text: str) -> list[Found]:
     """The cards in a file that can be added: its top-level `.model` cards of a discrete
-    part, and its top-level `.subckt`s with five nodes or more (an op-amp). Raises
-    `ModelError` in plain words when there are none."""
+    part, and its top-level `.subckt`s with three nodes or more (a MOSFET; with five or
+    more, an op-amp too, D-441). Raises `ModelError` in plain words when there are none."""
+    lines = logical_lines(text)
+    types = {  # every card's type by name, wherever it is: a MOSFET's inner card says its channel
+        (card := parse_model_line(ln.strip())).name.lower(): (card.type.upper(), ln.lower())
+        for ln in lines if ln.strip().lower().startswith(".model ")
+    }  # fmt: skip
     found = []
     depth = 0
     comment: list[str] = []
-    for line in logical_lines(text):
+    said, head, body = "", "", list[str]()
+    for line in lines:
         word = line.strip().split(maxsplit=1)[0].lower() if line.strip() else ""
-        if word == ".subckt" and depth == 0 and len(nodes := _nodes(line)) >= len(OPAMP_PINS):
-            guess = OPAMP_PINS + ("",) * (len(nodes) - len(OPAMP_PINS))
-            found.append(Found(line.split()[1], SUBCKT, PART_TYPES[SUBCKT], nodes,
-                               "\n".join(comment[-12:]), guess))  # fmt: skip
+        if word == ".subckt" and depth == 0:
+            said, head, body = "\n".join(comment[-12:]), line, []
+        elif depth > 0 and word != ".ends":
+            body.append(line)
         depth += word == ".subckt"
         depth -= word == ".ends"
+        if word == ".ends" and depth == 0 and len(_nodes(head)) >= len(MOSFET_PINS):
+            found.append(_subckt(head, said, body, types))
         comment = [*comment, line.strip()] if line.strip().startswith("*") else []
         if word == ".model" and depth == 0:
             card = parse_model_line(line.strip())
@@ -112,10 +135,49 @@ def cards_in(text: str) -> list[Found]:
                 found.append(Found(card.name, card.type.upper(), PART_TYPES[card.type.upper()]))
     if not found:
         raise ModelError(
-            "No diode, transistor, JFET or MOSFET .model card, and no op-amp .subckt (one "
-            "with five pins or more), in that file."
+            "No diode, transistor, JFET or MOSFET .model card, and no MOSFET or op-amp "
+            ".subckt (one with three pins or more), in that file."
         )
     return found
+
+
+def _subckt(head: str, comment: str, body: list[str], types: dict[str, tuple[str, str]]) -> Found:
+    """A top-level `.subckt` (its line `head`, the `comment` above it and its `body`) as a
+    part to add: a MOSFET, or with five nodes or more an op-amp too, the likelier first (a
+    MOSFET when it holds an M element), each with its guess at the pins."""
+    nodes = _nodes(head)
+    # the MOSFET cards its M elements use (or any it defines): their type says the channel
+    mos = [
+        types[w.lower()] for ln in body if ln.strip()[:1].lower() == "m"
+        for w in ln.split()[1:] if w.lower() in types
+    ] or [types[c.lower()] for ln in body if ln.strip().lower().startswith(".model ")
+          for c in ln.split()[1:2] if c.lower() in types]  # fmt: skip
+    mos = [(kind, ln) for kind, ln in mos if kind in ("NMOS", "PMOS", "VDMOS")]
+    pchan = bool(mos) and (mos[0][0] == "PMOS" or (mos[0][0] == "VDMOS" and "pchan" in mos[0][1]))
+    kinds: tuple[ModelType, ...] = ("mosfet",)
+    if len(nodes) >= len(OPAMP_PINS):
+        kinds = ("mosfet", "opamp") if mos else ("opamp", "mosfet")
+    guesses = {
+        "opamp": OPAMP_PINS + ("",) * (len(nodes) - len(OPAMP_PINS)),
+        "mosfet": _mosfet_guess(nodes, comment),
+    }
+    return Found(head.split()[1], SUBCKT, kinds, nodes, comment,
+                 {k: guesses[k] for k in kinds}, "p" if pchan else "n")  # fmt: skip
+
+
+def _mosfet_guess(nodes: tuple[str, ...], comment: str) -> tuple[str, ...]:
+    """Which MOSFET pin each node is likely on: by the nodes' own names (D, drain, G, …),
+    else by the order the comment names drain, gate and source in, else D, G, S on the
+    first three. Any other node is "" (a thermal node, say)."""
+    first = {n: _PIN_WORDS.get(n.lower(), n.upper() if n.upper() in MOSFET_PINS else "")
+             for n in nodes}  # fmt: skip
+    if sorted(p for p in first.values() if p) == sorted(MOSFET_PINS):
+        return tuple(first[n] for n in nodes)
+    said = comment.lower()
+    if all(w in said for w in _PIN_WORDS):
+        order = sorted(_PIN_WORDS, key=said.index)
+        return tuple(_PIN_WORDS[w] for w in order) + ("",) * (len(nodes) - len(MOSFET_PINS))
+    return MOSFET_PINS + ("",) * (len(nodes) - len(MOSFET_PINS))
 
 
 def _taken(models: ModelLibrary) -> dict[str, str]:
@@ -161,11 +223,13 @@ class Added:
 def make_model(
     text: str, name: str, part_type: ModelType, model_id: str, filename: str,
     models: ModelLibrary, measure: Measure, pins: list[str] | None = None, channels: int = 1,
+    polarity: Literal["n", "p"] | None = None,
 ) -> Added:  # fmt: skip
     """The model for card `name` of `text` as part `part_type`, called `model_id`, checked
     with `measure`. Its card is renamed to the id, so it can't clash with another model's
-    in a netlist. An op-amp takes `pins`, the pin on each of its nodes ("" none), and
-    `channels`, how many are in the package. Raises `ModelError` in plain words."""
+    in a netlist. A subcircuit takes `pins`, the pin on each of its nodes ("" none); an
+    op-amp `channels`, how many are in the package; a MOSFET subcircuit `polarity`, its
+    channel (else as its inner cards say, D-441). Raises `ModelError` in plain words."""
     model_id = model_id.strip()
     if not _ID.match(model_id):
         raise ModelError(
@@ -187,10 +251,12 @@ def make_model(
         raise ModelError("An op-amp comes one, two or four to a package; other parts one.")
     header = f"* {name} from {filename}, added by the user {date.today().isoformat()}\n"
     kind: Literal["model", "subckt"] = "subckt" if found_card.spice_type == SUBCKT else "model"
+    channel = None
     if kind == "subckt":
-        wired = _pin_nodes(found_card, pins)
+        wired = _pin_nodes(found_card, part_type, pins)
         cleaned = clean_card(_definitions(text))
-        card_text = header + _wrapper(model_id, found_card, wired, cleaned.text)
+        card_text = header + _wrapper(model_id, found_card, part_type, wired, cleaned.text)
+        channel = (polarity or found_card.polarity) if part_type == "mosfet" else None
     else:
         line = next(ln.strip() for ln in logical_lines(text) if _names(ln, name))
         cleaned = clean_card(line)
@@ -202,7 +268,7 @@ def make_model(
         source=Source(url=filename, retrieved=date.today().isoformat(), original=USER,
                       licence="Your own file; it stays on this machine", card=name),
         fixes=cleaned.fixes, ratings=cleaned.ratings, channels=channels,
-        pins=list(OPAMP_PINS) if kind == "subckt" else [],
+        pins=list(_SUBCKT_PINS[part_type][0]) if kind == "subckt" else [], polarity=channel,
     )  # fmt: skip
     model = Model(info=info, card=card_text)
     trial = ModelLibrary({**{i: models.get(i) for i in models.ids()}, model_id: model})
@@ -216,14 +282,17 @@ def make_model(
                 f"The simulator couldn't run {name} as a {part_type}, so it can't be added."
                 f"{pins_hint} Check the card is complete and is the right type."
             ) from err
-        if why := _wrong_pins(quantity, value, conditions, (lo, hi)):
+        if kind == "subckt" and (why := _wrong_pins(quantity, value, conditions, (lo, hi))):
             raise ModelError(
                 f"{why.format(name=name)}: the pin order is probably wrong. Check the "
                 "comments above its .subckt line for which node is which."
-            )
+                + (" Or it's a P-channel part: say so." if part_type == "mosfet"
+                   and model.polarity == "n" else "")
+            )  # fmt: skip
         checks.append({"quantity": quantity, "name": QUANTITY_NAMES[quantity], "value": value,
                        "text": format_quantity(value, _UNITS[quantity]).strip(),
-                       "at": _at(conditions), "plausible": lo <= value <= hi})  # fmt: skip
+                       "at": _at(_turned(conditions, model)),
+                       "plausible": lo <= value <= hi})  # fmt: skip
         records.append(Validation(quantity=quantity, conditions=conditions, simulated=value,
                                   note=f"Measured when it was added ({ADDED})"))  # fmt: skip
     info = info.model_copy(update={"validation": records})
@@ -243,17 +312,31 @@ def _wrong_pins(
     if quantity in ("swing_pos", "swing_neg") and value > conditions["supply"]:
         side = "above" if quantity == "swing_pos" else "below"
         return f"With + {side} −, {{name}}'s output goes the other way"
+    if quantity in ("id_off", "ig_off") and value > plausible[1]:  # a MOSFET held off, D-441
+        where = "drain" if quantity == "id_off" else "gate"
+        return (f"Held off, {{name}} passes {format_quantity(value, 'A').strip()} at its "
+                f"{where}")  # fmt: skip
     return ""
 
 
-def _pin_nodes(found: Found, pins: list[str] | None) -> dict[str, str]:
-    """Which of a subcircuit's nodes each op-amp pin is on, from `pins` (the pin on each
-    node in order, "" for none; the usual order if not given). Each pin must be on exactly
+def _turned(conditions: dict[str, float], model: Model) -> dict[str, float]:
+    """A check's conditions as applied: written for N-channel, a P-channel MOSFET's gate
+    and drain voltages are turned round (`model_checks`)."""
+    if model.info.type != "mosfet" or model.polarity != "p":
+        return conditions
+    return {k: -v if k in ("vgs", "vds") else v for k, v in conditions.items()}
+
+
+def _pin_nodes(found: Found, part_type: str, pins: list[str] | None) -> dict[str, str]:
+    """Which of a subcircuit's nodes each of the part's pins is on, from `pins` (the pin on
+    each node in order, "" for none; the guess if not given). Each pin must be on exactly
     one node."""
-    pins = list(found.guess) if pins is None else pins
-    if len(pins) != len(found.nodes) or sorted(p for p in pins if p) != sorted(OPAMP_PINS):
+    usual = _SUBCKT_PINS[part_type][0]
+    pins = list((found.guesses or {}).get(part_type, ())) if pins is None else pins
+    if len(pins) != len(found.nodes) or sorted(p for p in pins if p) != sorted(usual):
+        said = ", ".join(p.replace("-", "−") for p in usual[:-1])
         raise ModelError(
-            f"Put each of +, −, V+, V− and out on one of {found.name}'s nodes, once each."
+            f"Put each of {said} and {usual[-1]} on one of {found.name}'s nodes, once each."
         )
     return {pin: node for pin, node in zip(pins, found.nodes, strict=True) if pin}
 
@@ -271,21 +354,22 @@ def _definitions(text: str) -> str:
     return "\n".join(kept) + "\n"
 
 
-def _wrapper(model_id: str, found: Found, wired: dict[str, str], body: str) -> str:
-    """An op-amp `.subckt` called `model_id` with the usual pins (+, -, V+, V-, out) around
-    the user's `found` subcircuit, wired as they said, with the file's definitions inside it
-    so none of its names can clash with another model's. A node with no pin is held to
-    ground through 1 TΩ, so it never floats."""
+def _wrapper(model_id: str, found: Found, part_type: str, wired: dict[str, str], body: str) -> str:
+    """A `.subckt` called `model_id` with the part's usual pins (an op-amp's +, -, V+, V-,
+    out; a MOSFET's D, G, S) around the user's `found` subcircuit, wired as they said, with
+    the file's definitions inside it so none of its names can clash with another model's.
+    A node with no pin is held to ground through 1 TΩ, so it never floats."""
+    usual, outer = _SUBCKT_PINS[part_type]
     pin_of = {node: pin for pin, node in wired.items()}
     free = [n for n in found.nodes if n not in pin_of]
     inner = [
-        _WRAPPER_NODES[OPAMP_PINS.index(pin_of[n])] if n in pin_of else f"nc{free.index(n) + 1}"
+        outer[usual.index(pin_of[n])] if n in pin_of else f"nc{free.index(n) + 1}"
         for n in found.nodes
     ]
     pins_said = ", ".join(f"{n} {pin_of.get(n, 'none')}" for n in found.nodes)
     return (
         f"* pins as the user set them (node pin): {pins_said}\n"
-        f".subckt {model_id} {' '.join(_WRAPPER_NODES)}\n"
+        f".subckt {model_id} {' '.join(outer)}\n"
         f"X1 {' '.join(inner)} {found.name}\n"
         + "".join(f"R_nc{i} nc{i} 0 1e12\n" for i in range(1, len(free) + 1))
         + body
@@ -295,11 +379,13 @@ def _wrapper(model_id: str, found: Found, wired: dict[str, str], body: str) -> s
 
 _UNITS: dict[str, str] = {
     "vf": "V", "vbe": "V", "vp": "V", "vgs_th": "V", "iceo": "A", "idss": "A",
+    "rds_on": "Ω", "id_off": "A", "ig_off": "A",
     "hfe": "", "tester_hfe": "", "buffer_out": "V", "aol_db": "dB", "gbw": "Hz",
     "swing_pos": "V", "swing_neg": "V",
 }  # fmt: skip
 _COND_UNITS = {"if": ("IF", "A"), "ic": ("IC", "A"), "id": ("ID", "A"), "vce": ("VCE", "V"),
-               "vds": ("VDS", "V"), "vin": ("in", "V"), "load": ("into", "Ω")}  # fmt: skip
+               "vds": ("VDS", "V"), "vgs": ("VGS", "V"), "vin": ("in", "V"),
+               "load": ("into", "Ω")}  # fmt: skip
 
 
 def _at(conditions: dict[str, float]) -> str:
@@ -326,6 +412,7 @@ def check_apart(
     text: str, name: str, part_type: ModelType, model_id: str, filename: str,
     models: ModelLibrary, pins: list[str] | None = None, channels: int = 1,
     library: str | None = None, timeout: float = CHECK_TIMEOUT,
+    polarity: Literal["n", "p"] | None = None,
 ) -> Added:  # fmt: skip
     """`make_model`, its quick check run by an ngspice of its own in a fresh process
     (`library`: libngspice's path, as in the settings), stopped when it's late. Some cards
@@ -334,7 +421,8 @@ def check_apart(
     ctx = mp.get_context("spawn")  # no inherited ngspice state
     receive, send = ctx.Pipe(duplex=False)
     snapshot = {i: models.get(i) for i in models.ids()}
-    args = (send, library, text, name, part_type, model_id, filename, snapshot, pins, channels)
+    args = (send, library, text, name, part_type, model_id, filename, snapshot, pins, channels,
+            polarity)  # fmt: skip
     worker = ctx.Process(target=_check_in_worker, args=args, daemon=True)
     worker.start()
     send.close()
@@ -342,7 +430,7 @@ def check_apart(
         if not receive.poll(timeout):
             hint = (
                 "the pin order is probably wrong. Check the comments above its .subckt line "
-                "for which node is which." if part_type == "opamp"
+                "for which node is which." if pins is not None or part_type == "opamp"
                 else "check the card is complete and is the right type."
             )  # fmt: skip
             raise ModelError(
@@ -367,7 +455,7 @@ def check_apart(
 def _check_in_worker(
     send: Connection, library: str | None, text: str, name: str, part_type: ModelType,
     model_id: str, filename: str, snapshot: dict[str, Model], pins: list[str] | None,
-    channels: int,
+    channels: int, polarity: Literal["n", "p"] | None,
 ) -> None:  # fmt: skip
     """`check_apart`'s worker: the check, its `Added` (or the `ModelError`'s words) sent back."""
     from solum.sim.native import native_engine
@@ -375,7 +463,7 @@ def _check_in_worker(
     try:
         measure = engine_measure(native_engine(library))
         added = make_model(text, name, part_type, model_id, filename, ModelLibrary(snapshot),
-                           measure, pins, channels)  # fmt: skip
+                           measure, pins, channels, polarity)  # fmt: skip
         send.send((True, added))
     except ModelError as err:
         send.send((False, str(err)))

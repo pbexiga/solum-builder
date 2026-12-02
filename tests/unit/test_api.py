@@ -1,7 +1,7 @@
 import json
 import math
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import pytest
 from fastapi.testclient import TestClient
@@ -14,7 +14,7 @@ from solum.model_import import Added, make_model
 from solum.models import ModelLibrary, ModelType
 from solum.sim.engine import EngineUnavailable, SimError, SimResult
 from solum.yamlio import load_yaml
-from tests.unit.test_model_import import FILE, fake_measure
+from tests.unit.test_model_import import FILE, MOSFETS, fake_measure
 
 
 class FakeEngine:
@@ -824,8 +824,9 @@ def test_adding_a_model_lists_checks_and_saves(
 
     def in_process(text: str, card: str, part: ModelType, mid: str, filename: str,
                    models: ModelLibrary, pins: list[str] | None, channels: int,
-                   _library: str | None) -> Added:  # fmt: skip
-        return make_model(text, card, part, mid, filename, models, fake_measure, pins, channels)
+                   _library: str | None, polarity: Literal["n", "p"] | None) -> Added:  # fmt: skip
+        return make_model(text, card, part, mid, filename, models, fake_measure, pins, channels,
+                          polarity)  # fmt: skip
 
     monkeypatch.setattr("solum.api.app.check_apart", in_process)
     c = client(monkeypatch, lambda _s: FakeEngine())
@@ -852,6 +853,16 @@ def test_adding_a_model_lists_checks_and_saves(
              "save": True}  # fmt: skip
     assert c.post("/api/models/import", json=opamp).json()["saved"] is True
     assert c.get("/api/models/chips").json()["OPAX-mine"]["halves"] == 2
+    # a MOSFET .subckt (D-441): its guesses per part and its channel, then added as P-channel
+    mos = c.post("/api/models/import", json={"text": MOSFETS, "filename": "m.lib"}).json()
+    thermal = next(x for x in mos["cards"] if x["name"] == "ACME250")
+    assert thermal["part_types"] == ["mosfet", "opamp"] and thermal["polarity"] == "p"
+    assert thermal["guesses"]["mosfet"] == ["D", "G", "S", "", ""]
+    ask = {"text": MOSFETS, "filename": "m.lib", "card": "ACME250", "part_type": "mosfet",
+           "id": "ACME250-mine", "pins": thermal["guesses"]["mosfet"], "polarity": "p",
+           "save": True}  # fmt: skip
+    assert c.post("/api/models/import", json=ask).json()["saved"] is True
+    assert "ACME250-mine" in c.get("/api/models").json()["mosfet"]
 
 
 def test_the_parts_list_has_every_model_by_type(monkeypatch: pytest.MonkeyPatch) -> None:

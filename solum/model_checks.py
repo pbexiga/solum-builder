@@ -28,6 +28,8 @@ def _op(engine: SimEngine, models: ModelLibrary, b: CircuitBuilder) -> dict[str,
             vec = f"@{name.lower()}[{key}]"
             if vec in vectors:
                 out[f"{ref}.{key}"] = float(vectors[vec][0].real)
+    for key, name in netlist.meters.items():  # a subcircuit's pin current through 0 V
+        out[key] = float(vectors[f"{name.lower()}#branch"][0].real)
     for vec in vectors:  # a source's current, into its + terminal: "V1.i"
         if vec.endswith("#branch"):
             out[f"{vec.removesuffix('#branch').upper()}.i"] = float(vectors[vec][0].real)
@@ -197,17 +199,44 @@ def jfet_vp(engine: SimEngine, models: ModelLibrary, model: Model, vds: float, i
     return (on + off) / 2
 
 
-def _mosfet_id(
+def _mosfet_op(
     engine: SimEngine, models: ModelLibrary, model: Model, vgs: float, vds: float | None
-) -> float:
-    """Drain current at `vgs`, the drain at `vds` (None: tied to the gate)."""
+) -> dict[str, float]:
+    """A MOSFET's operating point with its gate at `vgs` and its drain at `vds` (None: tied
+    to the gate), the source grounded: `Q1.id` its drain current, `V2.i` the gate source's."""
     b = CircuitBuilder("mosfet").part("V2", "vsource", "VG", "0", value=vgs)
     drain = "VG"
     if vds is not None:
         b.part("V1", "vsource", "VD", "0", value=vds)
         drain = "VD"
     b.part("Q1", "mosfet", drain, "VG", "0", model=model.id)
-    return abs(_op(engine, models, b)["Q1.id"])
+    return _op(engine, models, b)
+
+
+def _mosfet_id(
+    engine: SimEngine, models: ModelLibrary, model: Model, vgs: float, vds: float | None
+) -> float:
+    """Drain current at `vgs`, the drain at `vds` (None: tied to the gate)."""
+    return abs(_mosfet_op(engine, models, model, vgs, vds)["Q1.id"])
+
+
+def _sign(model: Model) -> float:
+    """1 for an N-channel (or NPN) part, -1 for a P-channel one: a condition written for
+    N-channel, times this, is the same test of a P-channel part."""
+    return -1.0 if model.polarity == "p" else 1.0
+
+
+def mosfet_off(
+    engine: SimEngine, models: ModelLibrary, model: Model, vgs: float, vds: float
+) -> tuple[float, float]:
+    """A MOSFET held off (D-441): its drain current and its gate current (both A, as
+    magnitudes) with the gate at `vgs` and the drain at `vds`, given for N-channel (a
+    P-channel part's are turned round). A real part passes next to nothing at either; a
+    subcircuit with its nodes in the wrong order conducts through its body diode or its
+    channel at one of them (every wrong order of three was tried)."""
+    s = _sign(model)
+    point = _mosfet_op(engine, models, model, s * vgs, s * vds)
+    return abs(point["Q1.id"]), abs(point["V2.i"])
 
 
 def _bisect(f: Callable[[float], float], lo: float, hi: float, target: float) -> float:
@@ -219,8 +248,10 @@ def _bisect(f: Callable[[float], float], lo: float, hi: float, target: float) ->
 
 
 def mosfet_vgs_th(engine: SimEngine, models: ModelLibrary, model: Model, id: float) -> float:
-    """Gate threshold as sheets test it: drain tied to gate (VDS = VGS), at `id` amps."""
-    return _bisect(lambda v: _mosfet_id(engine, models, model, v, None), 0.0, 10.0, id)
+    """Gate threshold as sheets test it: drain tied to gate (VDS = VGS), at `id` amps;
+    negative for a P-channel part."""
+    s = _sign(model)
+    return s * _bisect(lambda v: _mosfet_id(engine, models, model, s * v, None), 0.0, 10.0, id)
 
 
 def mosfet_vds_on(
@@ -228,6 +259,16 @@ def mosfet_vds_on(
 ) -> float:
     """Drain-source on-voltage at `vgs`, where the drain current reaches `id` amps."""
     return _bisect(lambda v: _mosfet_id(engine, models, model, vgs, v), 0.0, 20.0, id)
+
+
+def mosfet_rds_on(
+    engine: SimEngine, models: ModelLibrary, model: Model, vgs: float, vds: float
+) -> float:
+    """On-resistance (ohms, D-441): `vds` over the drain current with the gate at `vgs`,
+    both given for N-channel. A small `vds` keeps it in the ohmic region, where a sheet's
+    RDS(on) is measured."""
+    s = _sign(model)
+    return vds / _mosfet_id(engine, models, model, s * vgs, s * vds)
 
 
 def opamp_open_loop(
@@ -493,6 +534,12 @@ def measure(engine: SimEngine, models: ModelLibrary, model: Model, quantity: str
             return mosfet_vgs_th(engine, models, model, c["id"])
         case "vds_on":
             return mosfet_vds_on(engine, models, model, c["vgs"], c["id"])
+        case "rds_on":
+            return mosfet_rds_on(engine, models, model, c["vgs"], c["vds"])
+        case "id_off":
+            return mosfet_off(engine, models, model, c["vgs"], c["vds"])[0]
+        case "ig_off":
+            return mosfet_off(engine, models, model, c["vgs"], c["vds"])[1]
         case "aol_db":
             return opamp_open_loop(engine, models, model, c["supply"], c.get("comp", 0.0))[0]
         case "gbw":

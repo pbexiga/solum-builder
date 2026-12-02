@@ -32,7 +32,7 @@ PREFIXES: dict[str, tuple[str, ...]] = {
     "chargepump": ("IC", "U"),
     "regulator": ("IC", "U"),
     "boost": ("IC", "U"),
-    "hvmodule": ("M", "PS"),  # a module: KiCad's PS (power supply) or M
+    "hvmodule": ("PS", "M"),  # a module: KiCad's PS (power supply), or M
     "triode": ("V",),  # a tube's two triodes, V1A and V1B, as KiCad's valves (D-427)
     "heater": ("V",),  # its heater, V1C
     "vsource": ("V",),

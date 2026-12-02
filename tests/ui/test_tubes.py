@@ -71,7 +71,8 @@ def test_a_high_voltage_circuit_shows_the_safety_banner(page: Page, base_url: st
     """D-429: above IEC 62368-1's 60 V DC the Results column carries the high-voltage
     rule's words as a banner; at a starved plate's 12 V it's hidden."""
     open_fixture(page, base_url, "tube-stage")
-    expect(page.locator("#problems-body details.problem").first).to_be_attached()  # checked
+    # checked: the stage has no problems since the enclosure note went (D-439)
+    expect(page.locator("#problems-body > p.empty")).to_have_text("No problems found.")
     expect(page.locator("#safety")).to_be_hidden()
 
     def hv(c: dict[str, Any]) -> None:

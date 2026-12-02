@@ -27,6 +27,7 @@ File → **New from starter**. Every starter is a real pedal drawn from a publis
 | Tone Bender MkII (germanium) | The 1966 Sola Sound fuzz as Fuzz Central traced an original: three germanium PNPs, positive ground, fixed bias, Level and Attack. |
 | Tone Bender MkII (Aion Deimos, Mode switch) | Aion FX's Deimos: bias trimmers, and a Mode switch between the MkII and the earlier two-transistor "1.5", much like a Fuzz Face. |
 | Ibanez TS808 Tube Screamer | The true-bypass TS808 from ElectroSmash's schematic: a buffer, the soft-clipping op-amp stage, Tone and Level. |
+| Valvecaster | matsumin's tube boost and overdrive, from Beavis Audio's schematic: a 12AU7's two triodes at 9 V (starved plate), Gain on the first cathode, then Tone and Volume; its heater runs under-heated on the 9 V, as the pedal is built. |
 
 ## Core blocks
 

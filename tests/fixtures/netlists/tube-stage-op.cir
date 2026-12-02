@@ -7,9 +7,12 @@ R2 v_ p 100000
 R3 k 0 1500
 C2 p o 1e-07
 R4 o 0 1000000
+R_LV1A_P p k 1e+12
+R_LV1A_G g k 1e+12
 V_MV1A_P p m_v1a_p DC 0
 V_MV1A_G g m_v1a_g DC 0
 X_V1A m_v1a_p m_v1a_g k 12AX7
+R_LV1B_P v_ 0 1e+12
 V_MV1B_P v_ m_v1b_p DC 0
 V_MV1B_G 0 m_v1b_g DC 0
 X_V1B m_v1b_p m_v1b_g 0 12AX7

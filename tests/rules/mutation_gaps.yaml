@@ -1193,3 +1193,9 @@
 - circuit: marshall-bluesbreaker
   mutation: remove-part R13
   reason: "Pull-down on the output after C10: without it the output's free side floats and pops when a footswitch switches it, but no footswitch is drawn here, so switch-pulldown-missing can't see it."
+- circuit: valvecaster
+  mutation: lift-pin VR3.1
+  reason: "The pot then works as a variable resistor, a legitimate wiring (pot ends may be left open, so unconnected-pin skips them); only the knob's range changes."
+- circuit: valvecaster
+  mutation: remove-part V1C
+  reason: "A tube without its heater: a file can't hold one (the loader refuses a tube missing a unit, D-427), and the mutation skips the loader. The triode model doesn't depend on the filament's heat, so the run goes on; only the supply's current changes."

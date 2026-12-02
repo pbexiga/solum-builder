@@ -1,0 +1,55 @@
+# Expected values for library/starters/valvecaster.json (D-019, D-214, D-431).
+# Refs follow Beavis Audio's schematic, except the tube's units: Beavis letters the first
+# stage V1A on pins 1-3, ours is V1B there (unit A is pins 6-8, as KiCad and GE number a
+# 12AU7's sections, D-427), so their V1A is our V1B and their V1B our V1A. The heater is V1C.
+circuit: valvecaster
+source:
+  title: Beavis Audio Research, "ValveCaster Overdrive" (matsumin's Valve Caster), its schematic and pcb-less wiring diagram, drawn by dano
+  url: https://beavisaudio.com/projects/valvecaster
+  # its schematic: https://web.archive.org/web/20261202094804/https://beavisaudio.com/projects/valvecaster/img/MatsuminValveCaster.gif
+  # its wiring diagram: https://web.archive.org/web/20261202094811/https://beavisaudio.com/projects/valvecaster/img/MatsuminValveCasterWiring.gif
+  snapshot: https://web.archive.org/web/20261202094751/https://beavisaudio.com/projects/valvecaster/
+  read: 2026-12-02
+  licence: >-
+    "This work is licensed under a Creative Commons Attribution-NonCommercial-ShareAlike 4.0
+    International License" (the page's footer). Drawn from the schematic in our own drawing,
+    credited; nothing of the page is quoted beyond its part values.
+substitutions:
+  - >-
+    The tube's units lettered as ours (D-427): Beavis's V1A (pins 1-3) is V1B, its V1B (pins
+    6-8) is V1A; every pin number is as Beavis draws it.
+  - >-
+    Gain (VR1) and Tone (VR2) are drawn as Beavis's schematic draws them, a variable resistor
+    with its wiper tied to one end, the ends chosen as the wiring diagram's lugs: Gain's
+    cathode on the wiper and ground on lug 3, Tone's signal on lug 3 and C4 on the wiper. So
+    clockwise is less resistance on both: more gain, and a darker tone.
+  - >-
+    Tone: the schematic draws C4 from the signal to VR2 and VR2 to ground; the wiring diagram
+    has VR2 first and C4 to ground. The same pair in series, so the same response: the
+    schematic's order is drawn.
+  - >-
+    The heater as drawn: pin 4 to ground, pin 5 to the 9 V, pin 9 open (a 12.6 V heater on
+    9 V, under-heated, as the pedal is built).
+  - The supply is an ideal 9 V with no filter, as Beavis draws it; no bypass switch or LED.
+
+# Beavis's page, the wiring diagram and every other write-up found give no voltages, gains or
+# frequencies (D-214): the starter ships with no checks (the user agreed, 2026-12-02).
+checks: []
+
+omitted:
+  - what: Bias voltages, gain, frequency response
+    why: >-
+      None published. Looked at, 2026-12-02: Beavis's page (values only in its two
+      drawings); trisweb.com's "Matsumin Valvecaster: Regulated 6.3V Heater Version"
+      (estimates only, a modified heater supply); Tagboard Effects' layout (no schematic, no
+      readings); the Instructables "Valve Caster 2.0" (not readable); matsumin's own site has
+      moved. At 9 V the simulation reads the first plate 4.06 V and its cathode 0.56 V (Gain
+      at noon), the second plate 3.13 V with its grid at -0.43 V (biased by its own grid
+      current), and about unity gain at noon on every knob (-1.2 dB at 1 kHz, -3 dB at 13 Hz
+      and 96.5 kHz).
+
+build:
+  parts:
+    - "The capacitors' types aren't given: film for all four (C1, C2 47n, C3 1µ, C4 10n), the app's advice for coupling and tone caps; none needs a rating on 9 V."
+    - "Pots as the schematic: Gain B50k, Tone A100k, Volume A100k."
+    - "Enclosure 125B: the app's advice; Beavis gives none (the tube stands out of the lid on a socket)."

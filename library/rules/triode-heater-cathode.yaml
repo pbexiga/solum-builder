@@ -35,3 +35,11 @@ fixtures:
         - {ref: R1, type: resistor, nets: [V+, g], value: 1M}
         - {ref: R2, type: resistor, nets: [g, GND], value: 1M}
         - {ref: R3, type: resistor, nets: [k, GND], value: 47k}
+    - rails: {V+: 250}
+      parts:   # its heater's F1 unwired: its net has no voltage, the other end still counts
+        - {ref: V1A, type: triode, nets: [V+, g, k], model: 12AU7, half: a}
+        - {ref: V1B, type: triode, nets: [~, GND, GND], model: 12AU7, half: b}
+        - {ref: V1C, type: heater, nets: [~, ~, GND], model: 12AU7}
+        - {ref: R1, type: resistor, nets: [V+, g], value: 1M}
+        - {ref: R2, type: resistor, nets: [g, GND], value: 1M}
+        - {ref: R3, type: resistor, nets: [k, GND], value: 47k}

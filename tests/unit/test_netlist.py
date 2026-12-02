@@ -124,13 +124,18 @@ def test_tube_stage_snapshot(models: ModelLibrary) -> None:
     """A 12AX7 stage (D-427): V1A's subcircuit on plate, grid and cathode; V1B's on its
     grounded pins; the heater V1C as two 42 ohm halves (12.6 V across F1 and F2). At the
     operating point each plate and grid goes through a 0 V source, its current read as
-    "V1A.ia" and "V1A.ig" (D-428); not in an AC run."""
+    "V1A.ia" and "V1A.ig" (D-428); not in an AC run. A 1 TΩ leak from plate and grid to
+    cathode (D-431)."""
     c = load_circuit(TESTS / "fixtures" / "circuits" / "tube-stage.json")
     op = generate_netlist(c, models, Op())
     check_snapshot("tube-stage-op", op.text)
     lines = op.text.splitlines()
     assert {"V_MV1A_P p m_v1a_p DC 0", "X_V1A m_v1a_p m_v1a_g k 12AX7"} <= set(lines)
     assert {"R_V1C_1 v_ v1c_ct 42", "R_V1C_2 v1c_ct 0 42"} <= set(lines)
+    # ngspice's gmin across the plate and grid, as it gives a junction (D-431); none where
+    # a pin is on its cathode's node (V1B's grid)
+    assert {"R_LV1A_P p k 1e+12", "R_LV1A_G g k 1e+12", "R_LV1B_P v_ 0 1e+12"} <= set(lines)
+    assert not any(line.startswith("R_LV1B_G") for line in lines)
     assert op.meters == {"V1A.ia": "V_MV1A_P", "V1A.ig": "V_MV1A_G", "V1B.ia": "V_MV1B_P",
                          "V1B.ig": "V_MV1B_G"}  # fmt: skip
     assert "X_V1A p g k 12AX7" in generate_netlist(c, models, Ac()).text.splitlines()

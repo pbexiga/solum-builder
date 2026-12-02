@@ -1332,8 +1332,13 @@ def triode_heater_cathode(ctx: Context) -> Iterator[Hit]:
         heater = heaters.get(p.chip)
         if limit is None or heater is None:
             continue
+        assert ctx.op is not None
+        ends = [v for pin in ("F1", "F2") if (v := ctx.op.voltages.get(ctx.net(heater, pin)))
+                is not None]  # an unwired end's net isn't simulated  # fmt: skip
+        if not ends:
+            continue
         k = ctx.v(p, "K")
-        worst = max((ctx.v(heater, pin) for pin in ("F1", "F2")), key=lambda h: abs(h - k))
+        worst = max(ends, key=lambda h: abs(h - k))
         if abs(worst - k) > limit:
             yield Hit(p.ref, values={"volts": _q(abs(worst - k)), "limit": _q(limit),
                                      "heater": heater.ref})  # fmt: skip

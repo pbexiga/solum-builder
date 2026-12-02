@@ -216,6 +216,7 @@ def test_starters_are_listed_and_open(monkeypatch: pytest.MonkeyPatch) -> None:
         "tone-bender-mk2",
         "tone-bender-mk2-mode",
         "ts808",
+        "valvecaster",
     }
     view = c.get("/api/starters/ts808").json()
     assert view["circuit"]["name"] == "Ibanez TS808 Tube Screamer"

@@ -136,34 +136,41 @@ function jfet(polarity) {
 }
 
 /**
- * An N-channel MOSFET (D-175): the gate plate apart from the channel, broken for
- * enhancement (off until driven), solid for depletion (on at VGS = 0, D-178), the body tied
- * to the source, its arrow pointing in;
- * the body diode beside it, source to drain (D-176: inherent, no pin of its own; it's
- * why a MOSFET can guard against a reversed supply). Pins as a JFET's
- * (= parts.py PIN_OFFSETS["mosfet"]).
+ * A MOSFET as KiCad 9 draws it (`Device:Q_NMOS`, `Q_PMOS`, `Q_NMOS_Depletion`; D-175,
+ * D-442): the gate plate apart from the channel, broken for enhancement (off until driven),
+ * solid for depletion (on at VGS = 0, D-178); the body tied to the source, its arrow
+ * pointing in for N-channel, out for P-channel; the body diode inside the circle on a rail
+ * beside the drain and source, joined at two dots, an open triangle pointing from source to
+ * drain (N) or drain to source (P) (D-177: inherent, no pin of its own; it's why a MOSFET
+ * can guard against a reversed supply). Pins as a JFET's (= parts.py PIN_OFFSETS["mosfet"]):
+ * KiCad's are closer together, so its shapes are spread to fit ours.
+ * @param {boolean} depletion
+ * @param {string | null} polarity
  */
-function mosfet(depletion = false) {
+function mosfet(depletion = false, polarity = "n") {
   const channel = depletion ? [line(1, -12, 1, 12)] : [line(1, -12, 1, -6), line(1, -3, 1, 3), line(1, 6, 1, 12)];
+  const p = polarity === "p";
+  const [bar, base] = p ? [2, -1.5] : [-2, 1.5]; // the diode's bar toward its cathode: drain (N), source (P)
   return {
     shapes: [
-      { circle: [8, 0, 15] },
+      { circle: [12, 0, 18] },
       line(-20, 0, -5, 0),
       line(-5, -10, -5, 10),
       ...channel,
       { path: "M1,-9 L20,-9 L20,-20" },
       { path: "M1,9 L20,9 L20,20" },
       { path: "M1,0 L20,0 L20,9" },
-      arrow(2, 0, -1, 0),
-      { path: "M20,-14 L30,-14 L30,-3" },
-      { path: "M20,14 L30,14 L30,4" },
-      { path: "M26,4 L34,4 L30,-3 Z", fill: true },
-      line(26, -3, 34, -3),
+      p ? arrow(13, 0, 1, 0) : arrow(2, 0, -1, 0),
+      { path: "M20,-9 L26,-9 L26,9 L20,9" },
+      { circle: [20, -9, 1.5], fill: true },
+      { circle: [20, 9, 1.5], fill: true },
+      { path: `M23.5,${base} L28.5,${base} L26,${bar} Z` },
+      line(23.5, bar, 28.5, bar),
     ],
     leads: { D: [20, -20], G: [-20, 0], S: [20, 20] },
-    box: [-20, -20, 56, 40],
-    ref: [40, -2],
-    value: [40, 11],
+    box: [-20, -20, 50, 40],
+    ref: [34, -2],
+    value: [34, 11],
     anchor: "start",
   };
 }
@@ -808,7 +815,7 @@ export function symbol(part, position) {
     case "led": return diode(true);
     case "bjt": return bjt(part.polarity ?? "n");
     case "jfet": return jfet(part.polarity ?? "n");
-    case "mosfet": return mosfet(Boolean(draw.depletion));
+    case "mosfet": return mosfet(Boolean(draw.depletion), part.polarity ?? "n");
     case "opamp": return opamp(part.pins, draw);
     case "inverter": return inverter(part.pins ?? []);
     case "ota": return ota(part.pins ?? [], draw);

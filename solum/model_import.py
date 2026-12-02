@@ -19,6 +19,7 @@ from typing import Any, Literal
 from solum import model_checks, tester
 from solum.model_origin import USER
 from solum.models import (
+    MOSFET_CARDS,
     QUANTITY_NAMES,
     Model,
     ModelCard,
@@ -26,6 +27,7 @@ from solum.models import (
     ModelInfo,
     ModelLibrary,
     ModelType,
+    Package,
     Quantity,
     Source,
     Validation,
@@ -53,6 +55,16 @@ _SUBCKT_PINS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "mosfet": (MOSFET_PINS, ("d", "g", "s")),
 }
 _PIN_WORDS = {"drain": "D", "gate": "G", "source": "S"}  # a MOSFET node's name or comment
+# the packages an added MOSFET may say it comes in, with their legs (D-442): TO-92 parts put
+# the gate in the middle and differ in which end is the drain; TO-220 power MOSFETs are
+# G-D-S, the drain in the middle and on the tab
+MOSFET_PACKAGES: dict[str, dict[str, int]] = {
+    "TO-92 (DGS)": {"D": 1, "G": 2, "S": 3},
+    "TO-92 (SGD)": {"S": 1, "G": 2, "D": 3},
+    "TO-220 (GDS)": {"G": 1, "D": 2, "S": 3},
+}
+_PACKAGE_WORD = re.compile(r"\bTO-?(92|220)", re.IGNORECASE)
+_LEGS = re.compile(r"(?<![A-Za-z])([DGS])[\s,/-]*([DGS])[\s,/-]*([DGS])(?![A-Za-z])")
 _ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,39}$")
 # what the quick check measures per part type: (quantity, conditions, plausible range)
 _TESTER = {"vcc": tester.VCC, "rc": tester.RC, "rb": tester.RB}
@@ -103,6 +115,10 @@ class Found:
     comment: str = ""
     guesses: dict[str, tuple[str, ...]] | None = None
     polarity: Literal["n", "p"] = "n"
+    # a MOSFET's package as the comment above it gives it (`MOSFET_PACKAGES`, D-442), and
+    # the line it was read from; "" when it doesn't say (then the user is asked)
+    package: str = ""
+    package_said: str = ""
 
 
 def cards_in(text: str) -> list[Found]:
@@ -120,8 +136,9 @@ def cards_in(text: str) -> list[Found]:
     said, head, body = "", "", list[str]()
     for line in lines:
         word = line.strip().split(maxsplit=1)[0].lower() if line.strip() else ""
+        above = "\n".join(comment[-12:])  # the comment lines just above this one
         if word == ".subckt" and depth == 0:
-            said, head, body = "\n".join(comment[-12:]), line, []
+            said, head, body = above, line, []
         elif depth > 0 and word != ".ends":
             body.append(line)
         depth += word == ".subckt"
@@ -132,7 +149,12 @@ def cards_in(text: str) -> list[Found]:
         if word == ".model" and depth == 0:
             card = parse_model_line(line.strip())
             if card.type.upper() in PART_TYPES:
-                found.append(Found(card.name, card.type.upper(), PART_TYPES[card.type.upper()]))
+                package, line_said = (
+                    package_in(above) if card.type.upper() in MOSFET_CARDS else ("", "")
+                )  # fmt: skip
+                kind = card.type.upper()
+                found.append(Found(card.name, kind, PART_TYPES[kind], comment=above,
+                                   package=package, package_said=line_said))  # fmt: skip
     if not found:
         raise ModelError(
             "No diode, transistor, JFET or MOSFET .model card, and no MOSFET or op-amp "
@@ -161,8 +183,28 @@ def _subckt(head: str, comment: str, body: list[str], types: dict[str, tuple[str
         "opamp": OPAMP_PINS + ("",) * (len(nodes) - len(OPAMP_PINS)),
         "mosfet": _mosfet_guess(nodes, comment),
     }
+    package, said = package_in(comment)
     return Found(head.split()[1], SUBCKT, kinds, nodes, comment,
-                 {k: guesses[k] for k in kinds}, "p" if pchan else "n")  # fmt: skip
+                 {k: guesses[k] for k in kinds}, "p" if pchan else "n", package, said)  # fmt: skip
+
+
+def package_in(comment: str) -> tuple[str, str]:
+    """A MOSFET's package as a maker's comment gives it (D-442), one of `MOSFET_PACKAGES`,
+    and the line that says so; ("", "") when it doesn't. A TO-92 needs its leg order on the
+    same line ("TO-92 (SGD)", "TO-92 pinout: D G S"), since a line elsewhere naming D, G
+    and S is usually the subcircuit's node order; a TO-220 is G-D-S unless the line says
+    otherwise."""
+    for line in comment.splitlines():
+        if (word := _PACKAGE_WORD.search(line)) is None:
+            continue
+        legs = next((m.groups() for m in _LEGS.finditer(line[word.end():].upper())
+                     if len(set(m.groups())) == 3), None)  # fmt: skip
+        name = f"TO-{word.group(1)} ({''.join(legs)})" if legs else ""
+        if not legs and word.group(1) == "220":
+            name = "TO-220 (GDS)"
+        if name in MOSFET_PACKAGES:
+            return name, line.strip().lstrip("*").strip()
+    return "", ""
 
 
 def _mosfet_guess(nodes: tuple[str, ...], comment: str) -> tuple[str, ...]:
@@ -223,13 +265,15 @@ class Added:
 def make_model(
     text: str, name: str, part_type: ModelType, model_id: str, filename: str,
     models: ModelLibrary, measure: Measure, pins: list[str] | None = None, channels: int = 1,
-    polarity: Literal["n", "p"] | None = None,
+    polarity: Literal["n", "p"] | None = None, package: str = "",
 ) -> Added:  # fmt: skip
     """The model for card `name` of `text` as part `part_type`, called `model_id`, checked
     with `measure`. Its card is renamed to the id, so it can't clash with another model's
     in a netlist. A subcircuit takes `pins`, the pin on each of its nodes ("" none); an
     op-amp `channels`, how many are in the package; a MOSFET subcircuit `polarity`, its
-    channel (else as its inner cards say, D-441). Raises `ModelError` in plain words."""
+    channel (else as its inner cards say, D-441); a MOSFET `package`, one of
+    `MOSFET_PACKAGES` ("" none: it can't go on a board, D-442). Raises `ModelError` in
+    plain words."""
     model_id = model_id.strip()
     if not _ID.match(model_id):
         raise ModelError(
@@ -249,6 +293,8 @@ def make_model(
         raise ModelError(f"{name} is a {kind_said}; it can't be a {part_type}.")
     if channels not in (1, 2, 4) or (channels != 1 and part_type != "opamp"):
         raise ModelError("An op-amp comes one, two or four to a package; other parts one.")
+    if package and (part_type != "mosfet" or package not in MOSFET_PACKAGES):
+        raise ModelError(f"A MOSFET's package is one of {', '.join(MOSFET_PACKAGES)}.")
     header = f"* {name} from {filename}, added by the user {date.today().isoformat()}\n"
     kind: Literal["model", "subckt"] = "subckt" if found_card.spice_type == SUBCKT else "model"
     channel = None
@@ -269,6 +315,7 @@ def make_model(
                       licence="Your own file; it stays on this machine", card=name),
         fixes=cleaned.fixes, ratings=cleaned.ratings, channels=channels,
         pins=list(_SUBCKT_PINS[part_type][0]) if kind == "subckt" else [], polarity=channel,
+        package=_package(package, found_card, filename),
     )  # fmt: skip
     model = Model(info=info, card=card_text)
     trial = ModelLibrary({**{i: models.get(i) for i in models.ids()}, model_id: model})
@@ -317,6 +364,18 @@ def _wrong_pins(
         return (f"Held off, {{name}} passes {format_quantity(value, 'A').strip()} at its "
                 f"{where}")  # fmt: skip
     return ""
+
+
+def _package(name: str, found: Found, filename: str) -> Package | None:
+    """An added MOSFET's package record (D-442): read from its file's comment, or chosen
+    by the user from the datasheet; None when not given."""
+    if not name:
+        return None
+    if name == found.package:
+        source = f"Read from {filename}'s comment: {found.package_said}"
+    else:
+        source = f"Chosen from its datasheet when it was added ({ADDED})"
+    return Package(name=name, pins=MOSFET_PACKAGES[name], source=source)
 
 
 def _turned(conditions: dict[str, float], model: Model) -> dict[str, float]:
@@ -412,7 +471,7 @@ def check_apart(
     text: str, name: str, part_type: ModelType, model_id: str, filename: str,
     models: ModelLibrary, pins: list[str] | None = None, channels: int = 1,
     library: str | None = None, timeout: float = CHECK_TIMEOUT,
-    polarity: Literal["n", "p"] | None = None,
+    polarity: Literal["n", "p"] | None = None, package: str = "",
 ) -> Added:  # fmt: skip
     """`make_model`, its quick check run by an ngspice of its own in a fresh process
     (`library`: libngspice's path, as in the settings), stopped when it's late. Some cards
@@ -422,7 +481,7 @@ def check_apart(
     receive, send = ctx.Pipe(duplex=False)
     snapshot = {i: models.get(i) for i in models.ids()}
     args = (send, library, text, name, part_type, model_id, filename, snapshot, pins, channels,
-            polarity)  # fmt: skip
+            polarity, package)  # fmt: skip
     worker = ctx.Process(target=_check_in_worker, args=args, daemon=True)
     worker.start()
     send.close()
@@ -455,7 +514,7 @@ def check_apart(
 def _check_in_worker(
     send: Connection, library: str | None, text: str, name: str, part_type: ModelType,
     model_id: str, filename: str, snapshot: dict[str, Model], pins: list[str] | None,
-    channels: int, polarity: Literal["n", "p"] | None,
+    channels: int, polarity: Literal["n", "p"] | None, package: str,
 ) -> None:  # fmt: skip
     """`check_apart`'s worker: the check, its `Added` (or the `ModelError`'s words) sent back."""
     from solum.sim.native import native_engine
@@ -463,7 +522,7 @@ def _check_in_worker(
     try:
         measure = engine_measure(native_engine(library))
         added = make_model(text, name, part_type, model_id, filename, ModelLibrary(snapshot),
-                           measure, pins, channels, polarity)  # fmt: skip
+                           measure, pins, channels, polarity, package)  # fmt: skip
         send.send((True, added))
     except ModelError as err:
         send.send((False, str(err)))

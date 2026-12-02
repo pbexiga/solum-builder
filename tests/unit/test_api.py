@@ -824,9 +824,10 @@ def test_adding_a_model_lists_checks_and_saves(
 
     def in_process(text: str, card: str, part: ModelType, mid: str, filename: str,
                    models: ModelLibrary, pins: list[str] | None, channels: int,
-                   _library: str | None, polarity: Literal["n", "p"] | None) -> Added:  # fmt: skip
+                   _library: str | None, polarity: Literal["n", "p"] | None,
+                   package: str = "") -> Added:  # fmt: skip
         return make_model(text, card, part, mid, filename, models, fake_measure, pins, channels,
-                          polarity)  # fmt: skip
+                          polarity, package)  # fmt: skip
 
     monkeypatch.setattr("solum.api.app.check_apart", in_process)
     c = client(monkeypatch, lambda _s: FakeEngine())
@@ -860,9 +861,11 @@ def test_adding_a_model_lists_checks_and_saves(
     assert thermal["guesses"]["mosfet"] == ["D", "G", "S", "", ""]
     ask = {"text": MOSFETS, "filename": "m.lib", "card": "ACME250", "part_type": "mosfet",
            "id": "ACME250-mine", "pins": thermal["guesses"]["mosfet"], "polarity": "p",
-           "save": True}  # fmt: skip
+           "package": "TO-92 (DGS)", "save": True}  # fmt: skip
     assert c.post("/api/models/import", json=ask).json()["saved"] is True
     assert "ACME250-mine" in c.get("/api/models").json()["mosfet"]
+    acme = next(x for x in mos["cards"] if x["name"] == "ACME7000")
+    assert acme["package"] == "TO-92 (SGD)" and acme["package_said"].endswith("TO-92 (SGD)")
 
 
 def test_the_parts_list_has_every_model_by_type(monkeypatch: pytest.MonkeyPatch) -> None:

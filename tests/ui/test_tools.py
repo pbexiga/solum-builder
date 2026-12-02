@@ -352,9 +352,11 @@ def test_add_an_op_amp(page: Page, base_url: str, browser_errors: list[str]) -> 
 
 
 def test_add_a_mosfet_subcircuit(page: Page, base_url: str, browser_errors: list[str]) -> None:
-    """D-441: a MOSFET .subckt: its pins guessed from the maker's comment, its channel from
-    its inner card; a wrong order refused; put right, it's added. A thermal five-node one
-    starts as a P-channel MOSFET with its extra nodes not connected."""
+    """D-441, D-442: a MOSFET .subckt: its nodes folded under a line (drain, gate, source
+    from the maker's comment), its channel from its inner card, its package read from the
+    comment; a wrong order refused and the rows opened; put right, it's added. A thermal
+    five-node one starts as a P-channel MOSFET with its extra nodes not connected, and with
+    no package said, Add asks for one."""
     lib = Path(__file__).parents[1] / "fixtures" / "models" / "mosfets_own.lib"
     open_circuit(page, base_url)
     menu(page, "tools-menu", "menu-add-model")
@@ -369,21 +371,34 @@ def test_add_a_mosfet_subcircuit(page: Page, base_url: str, browser_errors: list
             "ACME250 (.subckt, 5 nodes)",
         ]
     )
+    expect(page.locator("#model-package")).to_have_value("")  # NFET1's file doesn't say
     page.locator("#model-card").select_option("ACME250")
     expect(page.locator("#model-as option")).to_have_text(["MOSFET", "Op-amp"])
     expect(page.locator("#model-polarity")).to_have_value("p")
     expect(page.locator("#model-channels")).to_be_hidden()
-    expect(page.locator("#model-pin-3")).to_have_value("")
-    page.locator("#model-as").select_option("opamp")  # the rows follow the part
+    expect(page.locator("#model-pins summary")).to_have_text(
+        "Nodes: d D, g G, s S, tj not connected, tcase not connected (change)"
+    )
+    page.locator("#model-check").click()
+    expect(page.locator("#model-result")).to_contain_text("On-resistance")
+    page.locator("#model-add").click()  # no package said: asked for one
+    expect(page.locator("#new-model .error")).to_contain_text("Choose its package")
+    page.locator("#model-as").select_option("opamp")  # the rows follow the part, unfolded
     expect(page.locator("#model-pin-4")).to_have_value("out")
     expect(page.locator("#model-polarity")).to_be_hidden()
+    expect(page.locator("#model-package")).to_be_hidden()
     page.locator("#model-card").select_option("ACME7000")
-    expect(page.locator("#model-pin-0")).to_have_value("D")
     expect(page.locator("#model-polarity")).to_have_value("n")
+    expect(page.locator("#model-package")).to_have_value("TO-92 (SGD)")
+    expect(page.locator("#model-package-said")).to_contain_text("TO-92 (SGD)")
+    page.locator("#model-pins summary").click()
+    expect(page.locator("#model-pin-0")).to_have_value("D")
     page.locator("#model-pin-0").select_option("S")
     page.locator("#model-pin-2").select_option("D")
+    page.locator("#model-pins summary").click()  # folded again: a refusal opens it
     page.locator("#model-check").click()
     expect(page.locator("#new-model .error")).to_contain_text("pin order is probably wrong")
+    expect(page.locator("#model-pin-0")).to_be_visible()
     browser_errors[:] = [e for e in browser_errors if "status of 422" not in e]  # the refusal
     page.locator("#model-pin-0").select_option("D")
     page.locator("#model-pin-2").select_option("S")

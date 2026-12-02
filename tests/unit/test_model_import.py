@@ -7,11 +7,15 @@ from pathlib import Path
 import pytest
 
 from solum.circuit.build import CircuitBuilder
-from solum.model_import import cards_in, make_model, save_model, suggested_id
+from solum.circuit.schema import Mosfet
+from solum.guides import footprint_table
+from solum.model_import import cards_in, make_model, package_in, save_model, suggested_id
 from solum.models import Model, ModelError, ModelLibrary, load_model, load_models
 from solum.netlist import Ac, Op, generate_netlist
+from solum.stripboard.footprints import one_board_part
 
 LIBRARY = load_models([Path(__file__).parents[2] / "library" / "models"])
+TABLE = footprint_table(Path(__file__).parents[2] / "library")
 
 # LTspice's style: mfg and vceo are LTspice-only, ngspice rejects them (D-029)
 FILE = """* a maker's library
@@ -281,3 +285,47 @@ def test_an_added_mosfet_netlists_with_its_body_or_its_drain_meter() -> None:
     # no meter but at the operating point
     ac = generate_netlist(b.build(), lib, Ac(inject="vd")).text.splitlines()
     assert f"X_Q2 {op.node('vd')} {op.node('vd')} 0 A7" in ac
+
+
+def test_a_mosfets_package_is_read_only_beside_its_leg_order() -> None:
+    """D-442: a model doesn't carry its legs; a maker's comment sometimes names them. A
+    TO-92 needs its order on the same line (a D G S line elsewhere is the node order); a
+    TO-220 is G-D-S unless its line says otherwise."""
+    assert package_in("* ACME, TO-92 (SGD)") == ("TO-92 (SGD)", "ACME, TO-92 (SGD)")
+    assert package_in("* package TO92, pinout: d-g-s")[0] == "TO-92 (DGS)"
+    assert package_in("* nodes: D G S\n* TO-92")[0] == ""  # the order isn't the legs'
+    assert package_in("* IRF-ish, TO-220AB")[0] == "TO-220 (GDS)"
+    assert package_in("* TO-220 G S D")[0] == ""  # not one we have: asked
+    assert package_in("* Connections: drain gate source") == ("", "")
+    found = {f.name: f for f in cards_in(MOSFETS)}
+    assert found["ACME7000"].package == "TO-92 (SGD)" and found["ACME250"].package == ""
+    assert cards_in("* BS-ish TO-92 DGS\n.model Q9 VDMOS(VTO=2)\n")[0].package == "TO-92 (DGS)"
+
+
+def test_an_added_mosfets_package_goes_on_its_record_and_the_board() -> None:
+    """D-442: read from the file it says so; chosen, it says that; none, no board."""
+    read = make_model(MOSFETS, "ACME7000", "mosfet", "A7", "m.lib", LIBRARY, fake_measure,
+                      package="TO-92 (SGD)").model  # fmt: skip
+    assert read.info.package is not None
+    assert read.info.package.pins == {"S": 1, "G": 2, "D": 3}
+    assert (
+        read.info.package.source
+        == "Read from m.lib's comment: ACME7000 N-channel MOSFET, 60 V 0.2 A, TO-92 (SGD)"
+    )
+    chosen = make_model(MOSFETS, "NFET1", "mosfet", "N1", "m.lib", LIBRARY, fake_measure,
+                        package="TO-220 (GDS)").model  # fmt: skip
+    assert (
+        chosen.info.package is not None
+        and "Chosen from its datasheet" in chosen.info.package.source
+    )
+    none = make_model(MOSFETS, "NFET1", "mosfet", "N2", "m.lib", LIBRARY, fake_measure).model
+    assert none.info.package is None
+    with pytest.raises(ModelError, match="package is one of"):
+        make_model(MOSFETS, "NFET1", "mosfet", "N3", "m.lib", LIBRARY, fake_measure,
+                   package="SOT-23")  # fmt: skip
+    lib = ModelLibrary({"A7": read, "N1": chosen})
+    part = Mosfet(ref="Q1", pos=(0, 0), type="mosfet", model="A7")
+    legs = one_board_part(part, lib, TABLE).footprint
+    assert legs.package == "TO-92" and legs.order == ("S", "G", "D")
+    power = one_board_part(part.model_copy(update={"model": "N1"}), lib, TABLE).footprint
+    assert power.package == "TO-220" and power.order == ("G", "D", "S")

@@ -6,7 +6,7 @@
 * Its P-channel twin
 .model PFET1 PMOS(LEVEL=1 VTO=-2.1 KP=0.05 LAMBDA=0.01)
 *
-* ACME7000 N-channel MOSFET, 60 V 0.2 A
+* ACME7000 N-channel MOSFET, 60 V 0.2 A, TO-92 (SGD)
 * Connections: drain gate source
 .SUBCKT ACME7000 10 20 30
 M1 1 2 3 3 MMAIN L=1u W=1u

@@ -21,6 +21,7 @@ from solum.circuit.schema import (
     ChipUnit,
     Circuit,
     Diode,
+    Inductor,
     Jfet,
     Led,
     Mosfet,
@@ -139,7 +140,7 @@ def _pin_order(model: Model) -> tuple[str, ...]:
 
 
 def two_leg_footprint(part: Part, models: ModelLibrary, table: FootprintTable) -> Footprint:
-    """A resistor's, capacitor's, diode's or on-board LED's footprint."""
+    """A resistor's, inductor's, capacitor's, diode's or on-board LED's footprint."""
     ref = part.ref
     if isinstance(part, Resistor):
         watts = part.rating_w or DEFAULT_RATING_W
@@ -148,6 +149,10 @@ def two_leg_footprint(part: Part, models: ModelLibrary, table: FootprintTable) -
             raise NoFootprint(f"There's no board size for a {watts:g} W resistor ({ref}) yet.")
         return Footprint("axial", flat=size.flat, stand=size.stand, length=size.length,
                          width=size.diameter)  # fmt: skip
+    if isinstance(part, Inductor):  # one size for now (D-437)
+        coil = table.axial["inductor"][0]
+        return Footprint("axial", flat=coil.flat, stand=coil.stand, length=coil.length,
+                         width=coil.diameter)  # fmt: skip
     if isinstance(part, Diode):
         package = _package(models.get(part.model), ref)
         axial = next((s for s in table.axial["diode"] if package.startswith(s.package or "-")),

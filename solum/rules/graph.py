@@ -98,6 +98,8 @@ def spice_edges(circuit: Circuit, nets: Nets) -> list[Edge]:
                 edges += [(out, s) for out in outs for s in supply_nets(circuit, nets, p)]
             case Guitar():
                 edges += _guitar_edges(nets, p)
+            case Regulator():  # out held above gnd; the input only draws current (D-437)
+                edges.append((nets.net_of(p.ref, "out"), nets.net_of(p.ref, "gnd")))
             case AmpInput():
                 edges.append((nets.net_of(p.ref, "in"), GROUND))
             case Battery():

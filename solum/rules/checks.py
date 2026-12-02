@@ -634,9 +634,13 @@ def supply_no_bulk(ctx: Context) -> Iterator[Hit]:
             yield Hit(ref, (net,), {"net": net})
 
 
-def _supply_path(ctx: Context, net: str) -> Iterator[tuple[Diode | Inductor | Resistor, str]]:
+def _supply_path(
+    ctx: Context, net: str, backwards: bool
+) -> Iterator[tuple[Diode | Inductor | Resistor, str]]:
     """The parts a supply passes through from `net` (diodes, inductors, resistors under
-    `SUPPLY_PATH_OHMS`) and the net at each one's other end."""
+    `SUPPLY_PATH_OHMS`) and the net at each one's other end. A diode is passed from its
+    cathode only when `backwards` (a protection diode on the rail itself, fitted the wrong
+    way): further in, a diode met at its cathode is a clamp (the Archibald's D1), D-437."""
     path: list[Diode | Inductor | Resistor] = [
         *ctx.parts(Diode), *ctx.parts(Inductor), *ctx.parts(Resistor)
     ]  # fmt: skip
@@ -644,8 +648,11 @@ def _supply_path(ctx: Context, net: str) -> Iterator[tuple[Diode | Inductor | Re
         if isinstance(p, Resistor) and parse_value(p.value) > SUPPLY_PATH_OHMS:
             continue
         ends = [ctx.net(p, pin) for pin in (("A", "K") if isinstance(p, Diode) else ("1", "2"))]
-        if net in ends and ends[0] != ends[1]:
-            yield p, ends[1] if ends[0] == net else ends[0]
+        if net not in ends or ends[0] == ends[1]:
+            continue
+        if isinstance(p, Diode) and ends[1] == net and not backwards:
+            continue
+        yield p, ends[1] if ends[0] == net else ends[0]
 
 
 @check("operating_point")
@@ -660,7 +667,7 @@ def supply_sags(ctx: Context) -> Iterator[Hit]:
         queue = [rail]
         while queue:
             net = queue.pop(0)
-            for p, other in _supply_path(ctx, net):
+            for p, other in _supply_path(ctx, net, backwards=net == rail):
                 if other in paths or other == GROUND or other in rails:
                     continue
                 paths[other] = (*paths[net], p.ref)

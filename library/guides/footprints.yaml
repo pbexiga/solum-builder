@@ -75,6 +75,16 @@ axial:
         2.16-2.71 mm across (the largest taken; highered.mheducation.com 1N34A.pdf); its
         spans as DO-15's, the same length
 
+  inductor:  # every inductor, whatever its value: the one size for now (D-437)
+    - length: 7.11
+      diameter: 2.79
+      flat: 4
+      stand: 1
+      source: >
+        Bourns 78F102J-RC, 1 mH axial (DigiKey 78F102J-RC-ND: 0.110" dia x 0.280" L),
+        the Archibald's L1 (madbean's board lays it flat). Flat over 4 holes, the least
+        that hold the body with the leads bent at its ends; standing, half the diameter and
+        1 mm of lead (D-411)
   electrolytic:  # axial (a capacitor's `axial`, D-411), by value at 25 V, the first whose `max_value` holds it
     - max_value: 47µ
       length: 10

@@ -165,6 +165,18 @@ def test_an_axial_electrolytic_lies_flat_or_stands_as_a_resistor(
     assert leg_problem(board["C1"], {"1": (2, 5), "2": (2, 3)}, True) is None
 
 
+def test_an_inductor_lies_flat_as_an_axial_1mh_choke(
+    circuit: Callable[..., CircuitBuilder],
+) -> None:
+    """D-437: the Archibald's L1, from Bourns' 1 mH 78F102J-RC (7.11 x 2.79 mm): flat over
+    4 holes (3 would leave 0.25 mm of lead each end), standing in 1."""
+    c = circuit().part("L1", "inductor", "a", "0", value="1m").build()
+    board, problems = board_parts(c, MODELS, TABLE)
+    assert problems == []
+    l1 = board["L1"].footprint
+    assert (l1.shape, l1.flat, l1.stand, l1.length, l1.width) == ("axial", 4, 1, 7.11, 2.79)
+
+
 def test_a_bipolar_electrolytic_takes_nichicon_ues_sizes(
     circuit: Callable[..., CircuitBuilder],
 ) -> None:

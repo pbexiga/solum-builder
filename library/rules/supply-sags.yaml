@@ -29,6 +29,14 @@ fixtures:
         - {ref: R1, type: resistor, nets: [va, vb], value: 100R}
         - {ref: C1, type: capacitor, nets: [vb, GND], value: 100u}
         - {ref: R2, type: resistor, nets: [vb, GND], value: 10k}
+    - rails: {V+: 9}   # clamp diodes from an input to the filtered rail (the Archibald's D1)
+      parts:
+        - {ref: R1, type: resistor, nets: [V+, vb], value: 100R}
+        - {ref: C1, type: capacitor, nets: [vb, GND], value: 100u}
+        - {ref: R2, type: resistor, nets: [vb, GND], value: 10k}
+        - {ref: R3, type: resistor, nets: [sig, GND], value: 1M}
+        - {ref: D1, type: diode, nets: [sig, vb], model: 1N914}
+        - {ref: D2, type: diode, nets: [GND, sig], model: 1N914}
     - starter: mxr-dyna-comp-aion
     - starter: marshall-bluesbreaker-aion
     - starter: klon-centaur-aion

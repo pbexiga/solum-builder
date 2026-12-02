@@ -55,7 +55,7 @@ TRIODE_LEAK = 1e12  # ohms from a triode's plate and grid to its cathode: ngspic
 CABLE_FARADS_PER_METRE = 100e-12
 PUMP_STEPS = 20  # transient steps per pump cycle: within 0.2 dB of 100 steps (D-093)
 PUMP_EDGE = 8  # sharpness of its on/off switching (tanh of this x a sine; D-093)
-PUMP_LEAK = 1e9  # ohms holding a pump's inner node and CAP+/CAP- pins (keeps them from floating)
+PUMP_LEAK = 1e9  # ohms holding a pump's inner node and pins, a regulator's gnd (D-437)
 
 
 class NetlistError(ValueError):
@@ -550,7 +550,8 @@ def _chargepump(e: _Emitter, p: ChargePump) -> None:
     .op and .ac) the pulses sit at their average, so DC and small-signal results are the
     pump's steady state. The input draws the output current times the ratio, plus the
     chip's quiescent current. CAP+ and CAP- sit at their averages, half V+ and half VOUT,
-    as a meter reads them (Aion's Klon: 5.02 and -4.66 V)."""
+    as a meter reads them (Aion's Klon: 5.02 and -4.66 V); a wired pin 1, 6 or 7 is held
+    to ground by a leak (D-437)."""
     wiring = pump_wiring(e.circuit, e.nets, p)
     if wiring.problems:
         raise NetlistError(wiring.problems[0], p.ref)
@@ -587,6 +588,11 @@ def _chargepump(e: _Emitter, p: ChargePump) -> None:
         for i, end in enumerate(ends, 1):
             leak = spice_number(2 * PUMP_LEAK)
             e.add(element_name("R", p.ref, f"{name}{i}"), pins[pin], end, leak)
+    # pins 1, 6 and 7 (boost or FB, LV or VREF, OSC) aren't modelled: one wired to no more
+    # than a cap (the Archibald's 100n on the LT1054's FB) would float, so a leak holds it
+    for pin in ("1", "6", "7"):
+        if e.connected(p, pin) and (node := e.pin(p, pin)) not in (vin, gnd):
+            e.add(element_name("R", p.ref, f"p{pin}"), node, gnd, spice_number(PUMP_LEAK))
 
 
 def _doubler_diode(e: _Emitter, p: ChargePump, low: Diode, node: str, junction: str,
@@ -651,6 +657,9 @@ def _regulator(e: _Emitter, p: Regulator) -> None:
     e.add(element_name("R", p.ref, "out"), inner, out, r_out)
     draw = f"(v({inner},{gnd})-v({out},{gnd}))/{r_out}+{spice_number(k['i_bias'])}"
     e.add(element_name("B", p.ref, "in"), vin, gnd, f"I={{{draw}}}")
+    # a leak from gnd to out: in dropout the output no longer depends on gnd, so a gnd
+    # (an LM317's ADJ) with nothing else on it would leave the matrix singular (D-437)
+    e.add(element_name("R", p.ref, "lk"), gnd, out, spice_number(PUMP_LEAK))
 
 
 def _emit(e: _Emitter, part: Part, analysis: Analysis) -> None:

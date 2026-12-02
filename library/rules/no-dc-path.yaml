@@ -17,6 +17,11 @@ fixtures:
     - parts:
         - {ref: C1, type: capacitor, nets: [GND, a], value: 100n}
         - {ref: C2, type: capacitor, nets: [a, GND], value: 100n}
+    - rails: {V+: 9}   # a regulator's input only draws current: on a cap alone it floats
+      parts:
+        - {ref: U1, type: regulator, nets: [a, o, GND], model: 78L12}
+        - {ref: C1, type: capacitor, nets: [a, GND], value: 100n}
+        - {ref: R1, type: resistor, nets: [o, GND], value: 1k}
   good:
     - parts:
         - {ref: C1, type: capacitor, nets: [GND, a], value: 100n}

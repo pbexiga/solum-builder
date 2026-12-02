@@ -38,7 +38,7 @@ from solum.circuit.switches import (
 from solum.stripboard.board import Layout, layout_from_data
 from solum.units import format_quantity, format_value, parse_value
 
-SCHEMA_VERSION: Final = 46
+SCHEMA_VERSION: Final = 47
 
 Point = tuple[int, int]
 Rotation = Literal[0, 90, 180, 270]
@@ -499,6 +499,27 @@ class Regulator(_Part):
     model: str
 
 
+class Boost(_Part):
+    """A boost converter chip (v47, D-444), an MC34063A, drawn with its real pins: swc (1,
+    switch collector), swe (2, switch emitter), ct (3, timing cap), gnd (4), fb (5, the
+    comparator's input), vcc (6), ipk (7, current sense) and drc (8, driver collector).
+    Its sense resistor, timing cap, inductor, diode and switch are drawn parts, and the
+    chip finds them as a charge pump finds its caps (`circuit.boost`)."""
+
+    type: Literal["boost"]
+    model: str
+
+
+class HvModule(_Part):
+    """A ready-made high-voltage boost module (v47, D-444), an Omnixie NCH6300HV: vin, gnd,
+    out (HVOUT) and shdn, wired off the board like a pot. `volts`: what its trimmer is set
+    to (its model's range: 100-230 V for the NCH6300HV)."""
+
+    type: Literal["hvmodule"]
+    model: str
+    volts: PositiveValue = 170.0
+
+
 class Pickup(_Model):
     """Pickup coil as a series R-L with its own winding capacitance across the output.
     `kind`: the pickup guide's entry it was filled from (`library/guides/pickups.yaml`);
@@ -615,7 +636,7 @@ class AmpInput(_Part):
 Part = Annotated[
     Resistor | Capacitor | Inductor | Pot | Trimmer | Switch | Diode | Led | Jfet | Bjt | Mosfet
     | Opamp | Inverter | Ota | Triode | PowerUnit | Heater | VSource | ChargePump | Regulator
-    | Guitar | AmpInput | DcJack | Battery | Jack,
+    | Boost | HvModule | Guitar | AmpInput | DcJack | Battery | Jack,
     Field(discriminator="type"),
 ]  # fmt: skip
 
@@ -789,7 +810,7 @@ class Stripboard(_Model):
 
 
 class Circuit(_Model):
-    schema_: Literal[46] = Field(alias="schema")
+    schema_: Literal[47] = Field(alias="schema")
     id: str = Field(pattern=ID_PATTERN)
     name: str
     description: str = ""

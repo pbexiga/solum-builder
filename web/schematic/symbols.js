@@ -418,19 +418,31 @@ const PUMP_PINS = [
 ];
 
 /**
- * A charge-pump chip (D-226): the datasheets' numbered 8-pin box. Its caps and diodes are
- * drawn parts; pins 1, 6 and 7 (boost or FB, LV or VREF, OSC: their names differ by chip,
- * so only their numbers show) may be wired or left open; pin 1 on V+ is boost (D-234)
- * (= parts.py PIN_OFFSETS["chargepump"]).
+ * A boost chip's pins (an MC34063A, D-444) as its datasheet draws the 8-pin box
+ * (= parts.py PIN_OFFSETS["boost"], boost.py PIN_NUMBERS).
+ * @type {{n: number, x: number, y: number, name: string | null, text?: string}[]}
  */
-function chargepump() {
+const BOOST_PINS = [
+  { n: 1, x: -40, y: -30, name: "swc", text: "SWC" }, { n: 2, x: -40, y: -10, name: "swe", text: "SWE" },
+  { n: 3, x: -40, y: 10, name: "ct", text: "CT" }, { n: 4, x: -40, y: 30, name: "gnd", text: "GND" },
+  { n: 8, x: 40, y: -30, name: "drc", text: "DRC" }, { n: 7, x: 40, y: -10, name: "ipk", text: "Ipk" },
+  { n: 6, x: 40, y: 10, name: "vcc", text: "VCC" }, { n: 5, x: 40, y: 30, name: "fb", text: "FB" },
+];
+
+/**
+ * An 8-pin chip as the datasheets draw it: a numbered box, 1-4 down the left, 8-5 up the
+ * right, each pin's name inside when it has one.
+ * @param {typeof PUMP_PINS} pins
+ */
+function dip8(pins) {
   /** @type {Shape[]} */
   const shapes = [{ rect: [-30, -40, 60, 80] }];
   /** @type {Record<string, number[]>} */
   const leads = {};
   /** @type {Record<string, {at: (number | string)[], text: string}>} */
   const numbers = {};
-  for (const { n, x, y, name, text } of PUMP_PINS) {
+  for (const { n, x, y, name, text } of pins) {
+    if (name === null) continue;
     const side = Math.sign(x);
     shapes.push(line(side * 30, y, x, y));
     numbers[name] = { at: [side * 35, y - 3, "middle"], text: String(n) };
@@ -440,12 +452,48 @@ function chargepump() {
   return { shapes, leads, numbers, box: [-40, -42, 80, 84], ref: [20, -54], value: [20, -45], anchor: "end" };
 }
 
+/**
+ * A charge-pump chip (D-226): the datasheets' numbered 8-pin box. Its caps and diodes are
+ * drawn parts; pins 1, 6 and 7 (boost or FB, LV or VREF, OSC: their names differ by chip,
+ * so only their numbers show) may be wired or left open; pin 1 on V+ is boost (D-234)
+ * (= parts.py PIN_OFFSETS["chargepump"]).
+ */
+const chargepump = () => dip8(PUMP_PINS);
+
+/**
+ * A boost chip (D-444): the MC34063A's numbered 8-pin box; its timing cap, sense resistor,
+ * inductor, diode, switch and divider are drawn parts.
+ */
+const boost = () => dip8(BOOST_PINS);
+
 /** Where a regulator's pins and their names sit: in left, out right, ground below. */
 const REGULATOR_PINS = /** @type {const} */ ([
   { name: "in", lead: [-30, 0, -40, 0], text: "IN", at: [-27, 3], anchor: "start", number: [-35, -3, "middle"] },
   { name: "out", lead: [30, 0, 40, 0], text: "OUT", at: [27, 3], anchor: "end", number: [35, -3, "middle"] },
   { name: "gnd", lead: [0, 20, 0, 40], text: "GND", at: [0, 17], anchor: "middle", number: [3, 31, "start"] },
 ]);
+
+/**
+ * A box with its pins' leads, names and datasheet numbers (when the model has them).
+ * @param {ReadonlyArray<{name: string, lead: readonly number[], text: string, at: readonly number[], anchor: string, number: readonly (number | string)[]}>} table
+ * @param {Array<{name: string, number?: number | null}>} pins @param {number[]} rect @param {number[]} box
+ */
+function pinBox(table, pins, rect, box) {
+  /** @type {Shape[]} */
+  const shapes = [{ rect }];
+  /** @type {Record<string, number[]>} */
+  const leads = {};
+  /** @type {Record<string, {at: (number | string)[], text: string}>} */
+  const numbers = {};
+  for (const pin of table) {
+    const [x1, y1, x2, y2] = pin.lead;
+    shapes.push(line(x1, y1, x2, y2), { text: pin.text, at: [...pin.at], size: 7, anchor: pin.anchor });
+    leads[pin.name] = [x2, y2];
+    const n = pins.find((p) => p.name === pin.name)?.number;
+    if (n != null) numbers[pin.name] = { at: [...pin.number], text: String(n) };
+  }
+  return { shapes, leads, numbers, box, ref: [0, box[1] - 12], value: [0, box[1] - 3], anchor: "middle" };
+}
 
 /**
  * A fixed regulator (D-227) as KiCad's Regulator_Linear draws one: a box, IN on the left,
@@ -455,22 +503,24 @@ const REGULATOR_PINS = /** @type {const} */ ([
  * @param {Array<{name: string, number?: number | null}>} pins @param {{adjustable?: boolean}} draw
  */
 function regulator(pins, draw = {}) {
-  /** @type {Shape[]} */
-  const shapes = [{ rect: [-30, -15, 60, 35] }];
-  /** @type {Record<string, number[]>} */
-  const leads = {};
-  /** @type {Record<string, {at: (number | string)[], text: string}>} */
-  const numbers = {};
-  for (const pin of REGULATOR_PINS) {
-    const [x1, y1, x2, y2] = pin.lead;
-    const text = pin.name === "gnd" && draw.adjustable ? "ADJ" : pin.text;
-    shapes.push(line(x1, y1, x2, y2), { text, at: [...pin.at], size: 7, anchor: pin.anchor });
-    leads[pin.name] = [x2, y2];
-    const n = pins.find((p) => p.name === pin.name)?.number;
-    if (n != null) numbers[pin.name] = { at: [...pin.number], text: String(n) };
-  }
-  return { shapes, leads, numbers, box: [-40, -17, 80, 59], ref: [0, -29], value: [0, -20], anchor: "middle" };
+  const table = REGULATOR_PINS.map((p) => (p.name === "gnd" && draw.adjustable ? { ...p, text: "ADJ" } : p));
+  return pinBox(table, pins, [-30, -15, 60, 35], [-40, -17, 80, 59]);
 }
+
+/** Where a high-voltage module's pins sit (D-444): VIN and SHDN left, HVOUT right, GND below. */
+const MODULE_PINS = /** @type {const} */ ([
+  { name: "vin", lead: [-30, -10, -40, -10], text: "VIN", at: [-27, -7], anchor: "start", number: [-35, -13, "middle"] },
+  { name: "shdn", lead: [-30, 10, -40, 10], text: "SHDN", at: [-27, 13], anchor: "start", number: [-35, 7, "middle"] },
+  { name: "out", lead: [30, -10, 40, -10], text: "HVOUT", at: [27, -7], anchor: "end", number: [35, -13, "middle"] },
+  { name: "gnd", lead: [0, 20, 0, 30], text: "GND", at: [0, 17], anchor: "middle", number: [3, 27, "start"] },
+]);
+
+/**
+ * A high-voltage module (D-444): a box, VIN and SHDN on the left, HVOUT on the right, GND
+ * below, numbered as its header (= parts.py PIN_OFFSETS["hvmodule"]).
+ * @param {Array<{name: string, number?: number | null}>} pins
+ */
+const hvmodule = (pins) => pinBox(MODULE_PINS, pins, [-30, -25, 60, 45], [-40, -27, 80, 59]);
 
 /** What a TRS jack (the guitar input's too) says is in it, by `plug` (D-355, D-365). */
 const CABLE_TEXT = /** @type {Record<string, string>} */ ({ ts: "TS cable", trs: "TRS cable", none: "cable out" });
@@ -825,6 +875,8 @@ export function symbol(part, position) {
     case "vsource": return vsource();
     case "chargepump": return chargepump();
     case "regulator": return regulator(part.pins ?? [], draw);
+    case "boost": return boost();
+    case "hvmodule": return hvmodule(part.pins ?? []);
     case "guitar": return guitar(position === undefined ? draw : { ...draw, plug: draw.plugs?.[position] ?? draw.plug });
     case "dcjack": return dcjack(position === undefined ? draw : { plugged: position === 0 });
     case "battery": return battery();

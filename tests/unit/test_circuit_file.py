@@ -233,10 +233,10 @@ def test_schema_v1_file_loads_as_current(repo: Path) -> None:
     (and dropped provenance), v6 text blocks (and dropped the power mode); a v1 file
     loads unchanged and saves as v6 at v1.0."""
     c = load_circuit(repo / "tests/fixtures/circuits/old/schema-v1.json")
-    assert c.schema_ == SCHEMA_VERSION == 46
+    assert c.schema_ == SCHEMA_VERSION
     assert c.tags == [] and c.texts == []
     assert [p.ref for p in c.parts] == ["R1", "R2"]
-    assert circuit_to_dict(c)["schema"] == 46
+    assert circuit_to_dict(c)["schema"] == SCHEMA_VERSION
     assert (str(c.version), c.final) == ("v1.0", False)
 
 
@@ -852,6 +852,14 @@ def test_a_v45_files_enclosure_is_dropped(repo: Path) -> None:
     """v46 (D-439) took the enclosure away: a v45 file with a custom box loads without it,
     the rest unchanged, and saves without it."""
     c = load_circuit(repo / "tests/fixtures/circuits/old/schema-v45.json")
-    assert c.schema_ == SCHEMA_VERSION == 46
+    assert c.schema_ == SCHEMA_VERSION
     assert {"V1A", "V1B", "V1C"} <= {p.ref for p in c.parts}
     assert "enclosure" not in circuit_to_dict(c)
+
+
+def test_a_v46_file_reads_as_v47_unchanged(repo: Path) -> None:
+    """v47 (D-444) added the boost converter and the high-voltage module: a v46 file has
+    neither and loads unchanged."""
+    c = load_circuit(repo / "tests/fixtures/circuits/old/schema-v46.json")
+    assert c.schema_ == SCHEMA_VERSION == 47
+    assert [p.ref for p in c.parts] == ["IN", "C1", "V1", "OUT"]

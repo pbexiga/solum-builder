@@ -35,6 +35,7 @@ from solum.analysis.triode import (
     zero_grid_current,
 )
 from solum.calculators import battery_life
+from solum.circuit.boost import boost_divider, boost_wiring
 from solum.circuit.build import CircuitBuilder, guitar_into
 from solum.circuit.chips import supply_nets, unused
 from solum.circuit.connectivity import GROUND, Nets, connect, loose_net, loose_parts
@@ -45,12 +46,14 @@ from solum.circuit.schema import (
     POLARISED,
     AmpInput,
     Bjt,
+    Boost,
     Capacitor,
     ChargePump,
     Circuit,
     Diode,
     Guitar,
     Heater,
+    HvModule,
     Inductor,
     Jfet,
     Led,
@@ -65,7 +68,15 @@ from solum.circuit.schema import (
 )
 from solum.circuit.supply import drawable, no_power, no_power_refs, supply_volts
 from solum.model_checks import triode_point
-from solum.netlist import Dc, heater_ohms, input_part
+from solum.netlist import (
+    Dc,
+    boost_currents,
+    boost_power,
+    heater_ohms,
+    input_part,
+    module_currents,
+    module_power,
+)
 from solum.simulate import (
     IMPEDANCE_HZ,
     LEVELS,
@@ -896,6 +907,89 @@ def _heater(c: _Ctx, p: Heater) -> dict[str, Any]:
     }
 
 
+def _ripple_text(ratios: Sequence[float] | None, volts: float, freqs: Sequence[float]) -> str:
+    """At the pedal's output: the dB and the volts of a `volts` ripple at `freqs`."""
+    if ratios is None:
+        return "— (draw the amp to measure it)"
+    parts = []
+    for r, f in zip(ratios, freqs, strict=True):
+        db = signed_db(20 * math.log10(max(r, 1e-15)))
+        parts.append(f"{db} ({format_quantity(r * volts, 'V')}) at {format_quantity(f, 'Hz')}")
+    return ", ".join(parts)
+
+
+def _boost(c: _Ctx, p: Boost) -> dict[str, Any]:
+    """A boost converter (D-444): its output now and as set, the load and the most it holds
+    at this input, what it draws, and its ripple: the bursts the averaged model doesn't
+    simulate, and how much of them reaches the pedal's output."""
+    models = c.sim.models
+    wiring = boost_wiring(c.circuit, c.nets, p)
+    if wiring.problems:
+        return {"problem": wiring.problems[0]}
+    k = models.get(p.model).info.params
+    gnd = c.v(p, "gnd")
+    vin = c.op.voltages[wiring.supply] - gnd
+    vout = c.op.voltages[wiring.out] - gnd
+    load, draws = boost_currents(p, wiring, models, vin, vout, c.v(p, "fb") - gnd)
+    divider = boost_divider(c.circuit, c.nets, p, wiring)
+    setting = k["v_ref"] * (1 + divider[0] / divider[1]) if divider else None
+    most = boost_power(p, wiring, models, vin) / (setting or max(vout, 1.0))
+    freqs = (k["burst_f_lo"], k["burst_f_hi"])
+    ratios = c.sim.supply_ripple(c.circuit, wiring.out, freqs)
+    return {
+        "out": vout,
+        "set": setting,
+        "load": load,
+        "most": most,
+        "input": draws,
+        "holds": setting is None or vout > 0.98 * setting,
+        "display": {
+            "out": format_quantity(vout, "V"),
+            "set": format_quantity(setting, "V")
+            if setting
+            else "— (no divider from the output to pin 5 and pin 5 to GND)",
+            "load": format_quantity(load, "A"),
+            "most": f"{format_quantity(most, 'A')} at {format_quantity(setting or vout, 'V')} "
+            f"from {format_quantity(vin, 'V')}",
+            "input": format_quantity(draws, "A"),
+            "bursts": f"hunts in bursts: about {format_quantity(k['burst_pp'], 'V')} at "
+            f"{format_quantity(freqs[0], 'Hz')} to {format_quantity(freqs[1], 'Hz')} (measured "
+            "on the block as drawn; not simulated)",
+            "ripple": _ripple_text(ratios, k["burst_pp"], freqs),
+        },
+    }
+
+
+def _hvmodule(c: _Ctx, p: HvModule) -> dict[str, Any]:
+    """A high-voltage module (D-444): its output now and as set, the load and the most it
+    gives at this input, what it draws, and whether SHDN turns it on."""
+    models = c.sim.models
+    gnd = c.v(p, "gnd")
+    vin, vout = c.v(p, "vin") - gnd, c.v(p, "out") - gnd
+    on = c.net(p, "shdn") == c.net(p, "vin")
+    load, draws = module_currents(p, models, vin, vout, on)
+    setting = parse_value(p.volts)
+    most = module_power(p, models, vin) / setting
+    return {
+        "out": vout,
+        "set": setting,
+        "load": load,
+        "most": most,
+        "input": draws,
+        "on": on,
+        "holds": on and vout > 0.98 * setting,
+        "display": {
+            "out": format_quantity(vout, "V"),
+            "set": format_quantity(setting, "V"),
+            "load": format_quantity(load, "A"),
+            "most": f"{format_quantity(most, 'A')} at {format_quantity(setting, 'V')} from "
+            f"{format_quantity(vin, 'V')}",
+            "input": format_quantity(draws, "A"),
+            "shdn": "tied to VIN: on" if on else "not tied to VIN: off (tie SHDN to VIN)",
+        },
+    }
+
+
 def _switch(c: _Ctx, p: Switch) -> dict[str, Any]:
     return {"position": p.position, "positions": list(p.switch_kind.positions)}
 
@@ -915,6 +1009,8 @@ _VIEWS: dict[type, Callable[[_Ctx, Any], dict[str, Any]]] = {
     Switch: _switch,
     Triode: _triode,
     Heater: _heater,
+    Boost: _boost,
+    HvModule: _hvmodule,
 }
 
 

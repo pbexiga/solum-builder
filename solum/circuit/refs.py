@@ -31,6 +31,8 @@ PREFIXES: dict[str, tuple[str, ...]] = {
     "powerunit": ("IC", "U"),  # a chip's power unit: IC1C on a dual (D-179)
     "chargepump": ("IC", "U"),
     "regulator": ("IC", "U"),
+    "boost": ("IC", "U"),
+    "hvmodule": ("M", "PS"),  # a module: KiCad's PS (power supply) or M
     "triode": ("V",),  # a tube's two triodes, V1A and V1B, as KiCad's valves (D-427)
     "heater": ("V",),  # its heater, V1C
     "vsource": ("V",),
@@ -59,6 +61,8 @@ _WHAT = {
     "powerunit": "A chip's power unit",
     "chargepump": "A charge pump",
     "regulator": "A regulator",
+    "boost": "A boost converter",
+    "hvmodule": "A high-voltage module",
     "triode": "A triode",
     "heater": "A tube's heater",
     "vsource": "A DC source",

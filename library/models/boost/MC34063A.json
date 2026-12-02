@@ -1,0 +1,105 @@
+{
+  "id": "MC34063A",
+  "type": "boost",
+  "description": "MC34063A boost converter chip (1.5 A switch, up to 100 kHz): with an outside MOSFET and a fast diode, a tube's high-voltage supply from 9-12 V",
+  "kind": "behavioural",
+  "manufacturer": "Texas Instruments",
+  "source": {
+    "url": "https://www.ti.com/lit/ds/symlink/mc34063a.pdf",
+    "retrieved": "2026-12-02",
+    "licence": "values read from the manufacturer's data sheet",
+    "original": "Texas Instruments"
+  },
+  "datasheet": "https://www.ti.com/lit/ds/symlink/mc34063a.pdf",
+  "package": {
+    "name": "8-pin DIP",
+    "pins": {
+      "swc": 1,
+      "swe": 2,
+      "ct": 3,
+      "gnd": 4,
+      "fb": 5,
+      "vcc": 6,
+      "ipk": 7,
+      "drc": 8
+    },
+    "source": "Texas Instruments MC3x063A data sheet, SLLS636N (rev. January 2015), Pin Functions (D or P package): switch collector 1, switch emitter 2, timing capacitor 3, GND 4, comparator inverting input 5, VCC 6, Ipk sense 7, driver collector 8. Its sense resistor, timing cap, inductor, diode and switch are drawn parts (D-444)."
+  },
+  "note": "A behavioural model, not the chip's circuit: averaged over its switching (D-444). It finds its drawn parts (the timing cap on pin 3, the sense resistor from pin 6 to pin 7, the inductor from pin 7's net, the diode after it) and holds pin 5 at its threshold by a current into the diode's cathode, up to the most the inductor can carry each cycle: Ipk = the lower of 0.3 V over the sense resistor and Vin x ton / L; ton and toff from the timing cap; P = efficiency x L x Ipk^2 / 2 per cycle (it runs discontinuous, as a switch-level reference of a-wai/boost_psu does). The input draws the output's power over the efficiency, plus the chip's own 2.5 mA. The switch never switches: a drawn MOSFET stays off. Not modelled: the switching ripple and the bursts it fires in (about 1 V at 0.5-1.2 kHz on a-wai's block: the part view says so), the switch's saturation, start-up.",
+  "ratings": {
+    "vs_max": 40.0
+  },
+  "rating_sources": {
+    "vs_max": "Texas Instruments MC3x063A data sheet, SLLS636N (rev. January 2015): Absolute Maximum Ratings, supply voltage VCC 40 V (the switch collector, driver collector and comparator input are 40 V too)"
+  },
+  "params": {
+    "v_ref": 1.25,
+    "i_chg": 3.5e-05,
+    "i_dischg": 0.00022,
+    "v_osc": 0.915,
+    "v_ipk": 0.3,
+    "i_sw": 1.5,
+    "i_q": 0.0025,
+    "eta": 0.93,
+    "burst_pp": 1.2,
+    "burst_f_lo": 450.0,
+    "burst_f_hi": 1150.0
+  },
+  "param_sources": {
+    "v_ref": "Texas Instruments MC3x063A data sheet, SLLS636N (rev. January 2015), 7.7 Electrical Characteristics—Comparator: threshold voltage 1.25 V typ (1.225-1.275 V at 25 C)",
+    "i_chg": "Texas Instruments MC3x063A data sheet, SLLS636N (rev. January 2015), 7.5 Electrical Characteristics—Oscillator: charge current 35 uA typ",
+    "i_dischg": "Texas Instruments MC3x063A data sheet, SLLS636N (rev. January 2015), 7.5: discharge current 220 uA typ",
+    "v_osc": "Texas Instruments MC3x063A data sheet, SLLS636N (rev. January 2015), 7.5: the oscillator's swing on CT, from its typical frequency, 33 kHz with CT = 1 nF: 1 / (33 kHz x 1 nF x (1/35 uA + 1/220 uA)) = 0.915 V (ton = 26 us, matching Figure 1)",
+    "v_ipk": "Texas Instruments MC3x063A data sheet, SLLS636N (rev. January 2015), 7.5: current-limit sense voltage 300 mV typ (from VCC, pin 6, to Ipk, pin 7)",
+    "i_sw": "Texas Instruments MC3x063A data sheet, SLLS636N (rev. January 2015), Absolute Maximum Ratings: switch current 1.5 A: the peak current with no sense resistor",
+    "i_q": "Texas Instruments MC3x063A data sheet, SLLS636N (rev. January 2015), Figure 4, Standby Supply Current vs Supply Voltage (CT = 1 nF, 25 C): about 2.5 mA from 6 to 15 V (4 mA max in 7.8)",
+    "eta": "Fitted (D-444) to a switch-level ngspice reference of a-wai/boost_psu as drawn (TI's Figure 8 block diagram from switches, generic IRF740 and BYV26 cards; .claude/skills/fit-model/worked/boost/ref.py): with 0.93 the averaged output matches it within about 1 % wherever it holds its setting (9 and 12 V in, 230 and 300 V out, 2-25 mA) and the input current within 1-6 %; overloaded, the averaged output sags 4-8 % further than the reference's. Losses in the drawn parts (the divider, the sense resistor) are drawn, so not in it",
+    "burst_pp": "Measured on the switch-level reference of a-wai/boost_psu as drawn (.claude/skills/fit-model/worked/boost/ref.py and burst.py; D-444): the chip fires in bursts, as the 100 nF across the divider's lower resistor delays its comparator: about 1.1 to 1.3 V peak to peak on HT from 12 V at 2 to 25 mA (2 V and more when overloaded)",
+    "burst_f_lo": "Measured on the switch-level reference of a-wai/boost_psu as drawn (.claude/skills/fit-model/worked/boost/ref.py and burst.py; D-444): the chip fires in bursts, as the 100 nF across the divider's lower resistor delays its comparator: 0.45 kHz at a 2 mA load (12 V in, 230 V)",
+    "burst_f_hi": "Measured on the switch-level reference of a-wai/boost_psu as drawn (.claude/skills/fit-model/worked/boost/ref.py and burst.py; D-444): the chip fires in bursts, as the 100 nF across the divider's lower resistor delays its comparator: 1.15 kHz at a 10 mA load (12 V in, 230 V)"
+  },
+  "validation": [
+    {
+      "quantity": "vout",
+      "conditions": {
+        "supply": 12.0,
+        "load": 0.01,
+        "r_top": 330000.0
+      },
+      "simulated": 230.529,
+      "datasheet": {
+        "typ": 230.5,
+        "tol": 2.5,
+        "source": "230.5 V at 10 mA from 12 V, 330k over 1.8k: the switch-level ngspice reference of a-wai/boost_psu as drawn (.claude/skills/fit-model/worked/boost/ref.py, D-444): no published measurement exists (a-wai's table is TI's design calculation, AN920's continuous-mode sums)"
+      }
+    },
+    {
+      "quantity": "vout",
+      "conditions": {
+        "supply": 9.0,
+        "load": 0.01,
+        "r_top": 430000.0
+      },
+      "simulated": 299.415,
+      "datasheet": {
+        "typ": 298.7,
+        "tol": 3.0,
+        "source": "298.7 V at 10 mA from 9 V, 430k over 1.8k: the switch-level ngspice reference of a-wai/boost_psu as drawn (.claude/skills/fit-model/worked/boost/ref.py, D-444): no published measurement exists (a-wai's table is TI's design calculation, AN920's continuous-mode sums)"
+      }
+    },
+    {
+      "quantity": "vout",
+      "conditions": {
+        "supply": 12.0,
+        "load": 0.025,
+        "r_top": 430000.0
+      },
+      "simulated": 273.988,
+      "datasheet": {
+        "typ": 284.6,
+        "tol": 14.0,
+        "source": "284.6 V at 25 mA from 12 V, 430k over 1.8k, past what it holds: the switch-level ngspice reference of a-wai/boost_psu as drawn (.claude/skills/fit-model/worked/boost/ref.py, D-444): no published measurement exists (a-wai's table is TI's design calculation, AN920's continuous-mode sums). Overloaded, the averaged form sags 4-8 % further than the reference (here 274 V): within 5 %"
+      }
+    }
+  ]
+}

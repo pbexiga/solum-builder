@@ -13,6 +13,7 @@ from functools import cached_property
 
 from solum.analysis.dc import Saturation, bjt_reversed, opamp_input_limits, saturation
 from solum.bias import BiasError
+from solum.circuit.boost import boost_wiring
 from solum.circuit.cables import battery_cutter, plug_said
 from solum.circuit.chips import halves, left_out, parked, spare_ota, supply_nets, unused_halves
 from solum.circuit.connectivity import (
@@ -51,6 +52,7 @@ from solum.circuit.schema import (
     AmpInput,
     Battery,
     Bjt,
+    Boost,
     Capacitor,
     ChargePump,
     ChipUnit,
@@ -84,7 +86,7 @@ from solum.netlist import NetlistError, pump_frequency
 from solum.rules import graph
 from solum.rules.rule import Layer
 from solum.sim.engine import SimError, singular_nodes, stuck_at
-from solum.simulate import OpResult
+from solum.simulate import OpResult, Simulator
 from solum.units import format_quantity, parse_value, series_values
 from solum.view import probe_nets, rail_nets
 
@@ -102,6 +104,7 @@ C0G_TOP = 10e-9  # farads: C0G ceramics are sold up to about this (capacitor gui
 POWER_MARGIN = 0.5  # a resistor dissipating more than this share of its rating runs hot
 SUPPLY_PATH_OHMS = 1e3  # a supply filter resistor is under this (10-100 Ω); more biases (D-238)
 SAG_SHARE = 0.5  # a supply-path net under this share of its rail has lost the supply (D-238)
+RIPPLE_HEARD = 100e-6  # volts: a boost's bursts reaching the output above this are heard (D-444)
 
 
 @dataclass(frozen=True)
@@ -127,6 +130,7 @@ class Context:
     error: Exception | None = None  # a failed run (sim_error layer)
     nodes: Mapping[str, str] = field(default_factory=dict)  # SPICE node → net, for errors
     elements: Mapping[str, str] = field(default_factory=dict)  # SPICE element → ref, for errors
+    sim: Simulator | None = None  # for a check that needs more than the `.op` (D-444)
 
     @property
     def n(self) -> Nets:
@@ -1056,6 +1060,30 @@ def pump_supply_over_max(ctx: Context) -> Iterator[Hit]:
         limit = ctx.model(p).info.ratings.get("vs_max")
         if limit is not None and across > limit:
             yield Hit(p.ref, values={"volts": _v(across), "limit": _v(limit), "model": p.model})
+
+
+@check("operating_point")
+def boost_ripple_heard(ctx: Context) -> Iterator[Hit]:
+    """A boost's bursts (its model's measured size and frequencies, not simulated) reach
+    the pedal's output above `RIPPLE_HEARD`, by an AC measure from its output (D-444)."""
+    if ctx.sim is None:
+        return
+    for p in ctx.parts(Boost):
+        wiring = boost_wiring(ctx.circuit, ctx.n, p)
+        if wiring.problems or not wiring.out:
+            continue
+        k = ctx.models.get(p.model).info.params
+        freqs = (k["burst_f_lo"], k["burst_f_hi"])
+        ratios = ctx.sim.supply_ripple(ctx.circuit, wiring.out, freqs)
+        if ratios is None:
+            continue
+        worst = max(ratios) * k["burst_pp"]
+        if worst > RIPPLE_HEARD:
+            yield Hit(p.ref, (wiring.out,), {
+                "volts": format_quantity(worst, "V"), "net": wiring.out,
+                "bursts": format_quantity(k["burst_pp"], "V"),
+                "lo": format_quantity(freqs[0], "Hz"), "hi": format_quantity(freqs[1], "Hz"),
+            })  # fmt: skip
 
 
 _ON_INPUT, _IN_TO_OUT = "on its input", "from its input to its output"

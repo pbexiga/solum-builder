@@ -607,3 +607,16 @@ def test_an_led_resistor_named_ledr_is_still_a_resistor_to_spice() -> None:
 
     assert element_name("R", "LEDR1") == "R_LEDR1"
     assert element_name("R", "RPD1") == "RPD1"
+
+
+def test_boost_snapshot(models: ModelLibrary) -> None:
+    """The averaged boost (D-444) on a-wai/boost_psu as drawn: its current into a copy of
+    D2 (BYV26) toward HT while pin 5 is under 1.25 V, the input drawing its power over the
+    efficiency from pin 7's side, the chip's own current on VCC; the drawn MOSFET and its
+    driver stay as drawn (held off), and the pins the model doesn't use leak to GND."""
+    from solum.model_checks import boost_jig
+
+    text = generate_netlist(boost_jig("MC34063A", 12.0, 330e3, 0.01).build(), models, Op()).text
+    check_snapshot("boost-op", text)
+    lines = set(text.splitlines())
+    assert {"D_U1_1 u1_bst ht BYV26", "R_U1_leak u1_bst 0 1000000000"} <= lines

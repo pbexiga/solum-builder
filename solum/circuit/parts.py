@@ -87,6 +87,20 @@ PIN_OFFSETS: dict[str, dict[str, Point]] = {
         "7": (40, -10),
         "6": (40, 10),
     },
+    # a boost chip's 8-pin box as its datasheet draws it (D-444): 1-4 down the left, 8-5 up
+    # the right
+    "boost": {
+        "swc": (-40, -30),
+        "swe": (-40, -10),
+        "ct": (-40, 10),
+        "gnd": (-40, 30),
+        "drc": (40, -30),
+        "ipk": (40, -10),
+        "vcc": (40, 10),
+        "fb": (40, 30),
+    },
+    # a high-voltage module (D-444): VIN and SHDN on the left, HVOUT on the right, GND below
+    "hvmodule": {"vin": (-40, -10), "shdn": (-40, 10), "out": (40, -10), "gnd": (0, 30)},
     # a fixed regulator as KiCad's Regulator_Linear draws it (D-227): in left, out right,
     # ground below
     "regulator": {"in": (-40, 0), "out": (40, 0), "gnd": (0, 40)},

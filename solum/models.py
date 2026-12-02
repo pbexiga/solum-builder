@@ -21,7 +21,7 @@ from solum.units import parse_spice_number
 
 ModelType = Literal[
     "diode", "led", "jfet", "bjt", "mosfet", "opamp", "inverter", "ota", "chargepump",
-    "regulator", "triode",
+    "regulator", "triode", "boost", "hvmodule",
 ]  # fmt: skip
 # drawn as a chip's units (D-180); a dual triode's two and its heater too (D-427)
 CHIP_TYPES: tuple[ModelType, ...] = ("opamp", "inverter", "ota", "triode")

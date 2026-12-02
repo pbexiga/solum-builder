@@ -384,6 +384,68 @@
       "title": "BoardWire",
       "type": "object"
     },
+    "Boost": {
+      "additionalProperties": false,
+      "description": "A boost converter chip (v47, D-444), an MC34063A, drawn with its real pins: swc (1,\nswitch collector), swe (2, switch emitter), ct (3, timing cap), gnd (4), fb (5, the\ncomparator's input), vcc (6), ipk (7, current sense) and drc (8, driver collector).\nIts sense resistor, timing cap, inductor, diode and switch are drawn parts, and the\nchip finds them as a charge pump finds its caps (`circuit.boost`).",
+      "properties": {
+        "ref": {
+          "pattern": "^[A-Za-z][A-Za-z0-9]*$",
+          "title": "Ref",
+          "type": "string"
+        },
+        "pos": {
+          "default": [
+            0,
+            0
+          ],
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "Pos",
+          "type": "array"
+        },
+        "rot": {
+          "default": 0,
+          "enum": [
+            0,
+            90,
+            180,
+            270
+          ],
+          "title": "Rot",
+          "type": "integer"
+        },
+        "note": {
+          "default": "",
+          "maxLength": 5000,
+          "title": "Note",
+          "type": "string"
+        },
+        "type": {
+          "const": "boost",
+          "title": "Type",
+          "type": "string"
+        },
+        "model": {
+          "title": "Model",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ref",
+        "type",
+        "model"
+      ],
+      "title": "Boost",
+      "type": "object"
+    },
     "Capacitor": {
       "additionalProperties": false,
       "description": "For polarised kinds, pin 1 is +.",
@@ -981,6 +1043,80 @@
         "model"
       ],
       "title": "Heater",
+      "type": "object"
+    },
+    "HvModule": {
+      "additionalProperties": false,
+      "description": "A ready-made high-voltage boost module (v47, D-444), an Omnixie NCH6300HV: vin, gnd,\nout (HVOUT) and shdn, wired off the board like a pot. `volts`: what its trimmer is set\nto (its model's range: 100-230 V for the NCH6300HV).",
+      "properties": {
+        "ref": {
+          "pattern": "^[A-Za-z][A-Za-z0-9]*$",
+          "title": "Ref",
+          "type": "string"
+        },
+        "pos": {
+          "default": [
+            0,
+            0
+          ],
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "Pos",
+          "type": "array"
+        },
+        "rot": {
+          "default": 0,
+          "enum": [
+            0,
+            90,
+            180,
+            270
+          ],
+          "title": "Rot",
+          "type": "integer"
+        },
+        "note": {
+          "default": "",
+          "maxLength": 5000,
+          "title": "Note",
+          "type": "string"
+        },
+        "type": {
+          "const": "hvmodule",
+          "title": "Type",
+          "type": "string"
+        },
+        "model": {
+          "title": "Model",
+          "type": "string"
+        },
+        "volts": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "default": 170.0,
+          "title": "Volts"
+        }
+      },
+      "required": [
+        "ref",
+        "type",
+        "model"
+      ],
+      "title": "HvModule",
       "type": "object"
     },
     "Inductor": {
@@ -2801,7 +2937,7 @@
   "additionalProperties": false,
   "properties": {
     "schema": {
-      "const": 46,
+      "const": 47,
       "title": "Schema",
       "type": "integer"
     },
@@ -2854,12 +2990,14 @@
             "amp": "#/$defs/AmpInput",
             "battery": "#/$defs/Battery",
             "bjt": "#/$defs/Bjt",
+            "boost": "#/$defs/Boost",
             "capacitor": "#/$defs/Capacitor",
             "chargepump": "#/$defs/ChargePump",
             "dcjack": "#/$defs/DcJack",
             "diode": "#/$defs/Diode",
             "guitar": "#/$defs/Guitar",
             "heater": "#/$defs/Heater",
+            "hvmodule": "#/$defs/HvModule",
             "inductor": "#/$defs/Inductor",
             "inverter": "#/$defs/Inverter",
             "jack": "#/$defs/Jack",
@@ -2939,6 +3077,12 @@
           },
           {
             "$ref": "#/$defs/Regulator"
+          },
+          {
+            "$ref": "#/$defs/Boost"
+          },
+          {
+            "$ref": "#/$defs/HvModule"
           },
           {
             "$ref": "#/$defs/Guitar"
@@ -3035,7 +3179,7 @@
     "name",
     "parts"
   ],
-  "title": "Solum Builder circuit, schema v46",
+  "title": "Solum Builder circuit, schema v47",
   "type": "object",
   "$schema": "https://json-schema.org/draft/2020-12/schema"
 }

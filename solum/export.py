@@ -26,6 +26,7 @@ from solum.circuit.schema import (
     AmpInput,
     Battery,
     Bjt,
+    Boost,
     Capacitor,
     ChargePump,
     ChipUnit,
@@ -34,6 +35,7 @@ from solum.circuit.schema import (
     Diode,
     Guitar,
     Heater,
+    HvModule,
     Inductor,
     Jack,
     Jfet,
@@ -66,8 +68,9 @@ SECTIONS: tuple[tuple[Where, str], ...] = (
 STATUS_LED = "status"  # an LED with this label (any case) is the bypass LED: off-board
 OFF_BOARD = (Pot, Jack, DcJack, Battery)
 TUBE = (Triode, Heater)  # a tube in its socket, off the board (D-427)
+MODULE = (HvModule,)  # a ready-made module, off the board, wired like a pot (D-444)
 ON_BOARD = (Resistor, Capacitor, Inductor, Trimmer, Diode, Bjt, Jfet, Mosfet, ChargePump,
-            Regulator, PowerUnit, *CHIP_UNITS)  # fmt: skip
+            Regulator, Boost, PowerUnit, *CHIP_UNITS)  # fmt: skip
 
 
 def is_status_led(part: Part) -> bool:
@@ -76,7 +79,7 @@ def is_status_led(part: Part) -> bool:
 
 
 def _usual_where(part: Part) -> Where | None:
-    if isinstance(part, (*OFF_BOARD, *TUBE)):
+    if isinstance(part, (*OFF_BOARD, *TUBE, *MODULE)):
         return "off-board"
     if isinstance(part, Switch):
         return "board" if part.switch_kind.group == "DIP" else "off-board"
@@ -108,6 +111,8 @@ def why_not_moved(part: Part) -> str | None:
         return "A chip stays on the board."
     if isinstance(part, TUBE):
         return "A tube sits in its socket, off the board, wired like a pot."
+    if isinstance(part, MODULE):
+        return "A module is its own board, off this one, wired like a pot."
     if isinstance(part, Switch) and part.switch_kind.group == "DIP":
         return "A DIP switch stays on the board."  # its poles are one part (D-397)
     if isinstance(part, Switch):
@@ -168,14 +173,15 @@ class BomLine:
 
 ORDER = (  # parts-list order: passives, then semiconductors, then chips, then off-board
     "resistor", "trimmer", "capacitor", "inductor", "diode", "led", "bjt", "jfet", "mosfet",
-    "opamp", "inverter", "ota", "chargepump", "regulator", "triode", "pot", "switch", "jack",
-    "dcjack", "battery",
+    "opamp", "inverter", "ota", "chargepump", "regulator", "boost", "triode", "hvmodule", "pot",
+    "switch", "jack", "dcjack", "battery",
 )  # fmt: skip
 _PART_NAMES = {
     "resistor": "Resistor", "trimmer": "Trimmer", "capacitor": "Capacitor",
     "inductor": "Inductor", "diode": "Diode", "led": "LED", "bjt": "Transistor",
     "jfet": "JFET", "mosfet": "MOSFET", "opamp": "Op-amp", "inverter": "Inverter chip",
     "ota": "OTA", "chargepump": "Charge pump", "regulator": "Regulator", "triode": "Tube",
+    "boost": "Boost converter", "hvmodule": "High-voltage module",
     "pot": "Pot", "switch": "Switch",
     "jack": "Jack", "dcjack": "DC jack", "battery": "Battery",
 }  # fmt: skip
@@ -311,8 +317,10 @@ def _item(part: Part, models: ModelLibrary, chosen: Mapping[str, Where]) -> _Ite
         if part.half != "a":
             return None  # one tube, two triodes (D-427)
         return _Item(part.type, where, part.model, "dual triode", part.chip, part.chip)
-    if isinstance(part, ChargePump | Regulator):
+    if isinstance(part, ChargePump | Regulator | Boost):
         return make(part.model, _package(models, part.model, pinout=False))
+    if isinstance(part, HvModule):
+        return make(part.model, f"set to {format_quantity(parse_value(part.volts), 'V')}")
     if isinstance(part, Jack):
         what = "TRS" if part.trs else "TS"
         return make('¼" jack', what, part.label)

@@ -154,6 +154,7 @@ class Checker:
         if stopped or sim is None or circuit.template:  # a block's DC depends on its host
             return _order(found), False
         ctx = self.context(circuit)
+        ctx.sim = sim
         try:
             ctx.op = sim.op(circuit)
         except RUN_ERRORS as err:

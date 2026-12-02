@@ -1,0 +1,97 @@
+# Study: how the supplies are modelled
+
+How Solum Builder simulates the parts that make a pedal's own supplies: the **boost converter** that makes a tube's high voltage, the ready-made **high-voltage module**, and the **charge pumps** that make 18 V or −9 V. They all switch tens of thousands of times a second, and none of them is simulated switching. This page gives the equations each one runs instead, what they were checked against, and what they leave out. The decisions are D-444 (the boost and the module), D-093, D-222 and D-226 (the charge pumps).
+
+## In plain words
+
+A switching supply moves charge in short pulses: a chip turns a switch on and off, and an inductor or a capacitor carries the charge across. Simulating every pulse means steps of a fraction of a microsecond, across the second or more a pedal takes to settle. Every pane would take minutes.
+
+So each supply runs as its **average**: the current it delivers each cycle, spread evenly over the cycle. The output then sits steady and every pane works as quickly as on any other part. The ripple that averaging removes is given separately: a charge pump's can be switched back on for a render, and a boost converter's is measured once on a switch-level model and shown on the part.
+
+## The boost converter (MC34063A)
+
+The **boost** part is TI's MC34063A, as drawn in **a-wai/boost_psu** (Arnaud Ferraris / LEMON Amps, 2019, CERN OHL 1.2): 230 or 300 V for a tube's plates from a 12 V adapter. Like a charge pump, the chip does what the parts drawn around it make it do:
+
+| Drawn part | Where | Sets |
+|---|---|---|
+| Timing cap CT | pin 3 to GND | the on and off times |
+| Sense resistor Rsc | pin 6 to pin 7 (tie them for none) | the peak current: 0.3 V / Rsc (else the switch's own 1.5 A) |
+| Inductor L | pin 7's side to the switch node | how much charge each cycle carries |
+| Diode | switch node (anode) to the output | where that charge goes |
+| Switch | pin 1, or a MOSFET's drain, on the node | (it is never switched: see below) |
+| Divider | output to pin 5 to GND | the output: 1.25 V × (1 + top / bottom) |
+
+A part missing stops the run with a message saying what to draw.
+
+### The averaged equations
+
+The chip's oscillator charges CT at 35 µA and discharges it at 220 µA across a 0.915 V swing (the sheet's typical 33 kHz at 1 nF), so
+
+    ton  = 0.915 V · CT / 35 µA          toff = 0.915 V · CT / 220 µA
+
+With a-wai's 470 pF that is 12.3 µs on and 1.95 µs off. While the switch is on, the inductor's current rises at Vin / L, until the cycle ends or the sense resistor's 0.3 V cuts it short:
+
+    Ipk = min(0.3 V / Rsc, Vin · ton / L)
+
+At the high output the inductor empties quickly into the diode, well before the next cycle (it runs *discontinuous*), so each cycle hands over the energy ½ · L · Ipk², and the cycle lasts as long as the rise plus the off time. The most it can deliver, with η its efficiency, is
+
+    Pmax = η · ½ · L · Ipk² / (L · Ipk / Vin + toff)
+
+From 12 V with a-wai's parts, Ipk is the sense limit, 1.36 A, and Pmax is **6.5 W**: about 28 mA at 230 V. From 9 V, 3.9 W.
+
+In the netlist this is a current into a copy of the drawn diode, to the output: Pmax over the output's volts (and never more than Ipk / 2, each cycle's average), while pin 5 is below 1.25 V, falling to nothing just above it (`tanh`, 400 per volt). That is how the real chip holds its output: it stops firing when pin 5 reaches its threshold. The input on pin 7's side draws the output's power over η, and VCC the chip's own 2.5 mA (Figure 4). The drawn MOSFET stays off, its gate held down by its drawn resistor, and the drawn diode sits reverse-biased beside its copy, as a charge pump's D1 does.
+
+### What it was checked against
+
+No measurements of this board are published. a-wai's own table (230 V at 35 mA, 300 V at 25 mA from 12 V) is TI's design sums for a converter running *continuous* (AN920), not a measurement. So the averaged model was checked against a **switch-level reference**: the same board in ngspice, switch by switch, the chip built from its datasheet's block diagram (`.claude/skills/fit-model/worked/boost/ref.py`). η = 0.93 was fitted to it.
+
+| Input | Divider | Load | Reference | Averaged |
+|---|---|---|---|---|
+| 12 V | 330k / 1.8k | 2 mA | 230.7 V | 230.9 V |
+| 12 V | 330k / 1.8k | 10 mA | 230.5 V | 230.5 V |
+| 12 V | 330k / 1.8k | 25 mA | 230.1 V | 229.9 V |
+| 12 V | 330k / 1.8k | 35 mA | 212.9 V | 205.0 V |
+| 12 V | 430k / 1.8k | 10 mA | 299.9 V | 299.9 V |
+| 12 V | 430k / 1.8k | 25 mA | 284.6 V | 275.6 V |
+| 9 V | 330k / 1.8k | 10 mA | 230.3 V | 230.3 V |
+| 9 V | 330k / 1.8k | 25 mA | 202.8 V | 187.7 V |
+| 9 V | 430k / 1.8k | 10 mA | 298.7 V | 299.4 V |
+
+Wherever the board holds its setting the two agree within about 1 %, and the input current within 1–6 %. Past what it holds, the average sags 4–8 % further than the reference. Either way, the board holds about 25 mA at 230 V from 12 V, not the table's 35.
+
+From its operating point, a 5 mA load step settles within a few milliseconds, without hunting.
+
+### Bursts: the ripple averaging removes
+
+On the reference the chip doesn't fire every cycle. The 100 nF across the divider's lower resistor delays what pin 5 sees, so the chip fires a burst of cycles, overshoots, stops, and waits for the output to sag: about **1.1–1.3 V on HT at 0.45–1.15 kHz** from 12 V at 2–25 mA (more when overloaded; `burst.py`). That is in the audio band.
+
+The simulation can't show it, so the part view says it: *hunts in bursts: about 1.2 V at 450 Hz to 1.15 kHz (measured on the block as drawn; not simulated)*. On the next line, *at your output*, the app measures how much of a ripple on HT reaches the amp: 1 A AC driven into HT, the amp's input read over HT, at both frequencies, in dB and in volts for a 1.2 V burst. Problems warns (*Boost converter's bursts reach the output*) above **100 µV**, about a quiet pedal's own hiss. A resistor and a big cap between HT and the stages it feeds (10k and 47 µF is about −70 dB at 1 kHz) usually silence it.
+
+## The high-voltage module (NCH6300HV)
+
+The **high-voltage module** part is Omnixie's NCH6300HV, for a builder who'd rather buy the high voltage ready made: 3.7–15 V in, 100–230 V out set by its trimmer, built off the board like a pot. Its sheet gives its typical output power at three inputs, 5.1 W at 3.7 V, 6.8 W at 5 V and 10.2 W at 12 V (60 mA at 170 V); between them the app joins them with straight lines, and holds 10.2 W above 12 V.
+
+It runs as a current into HVOUT holding the part's *Set to* voltage (20 per volt, `tanh`), up to that power over the output's volts, its current bounded as if the output were at least 100 V (its lowest setting). It is on only while SHDN is tied to VIN; its input draws the output's power over its sheet's 86 %. Its sheet gives no ripple, so none is shown. A setting outside 100–230 V is refused.
+
+## The charge pumps
+
+A **charge pump** chip (ICL7660, LT1054, MAX1044, TC1044S) moves charge with capacitors alone: a flying cap from pin 2 to pin 4 makes −V+ on pin 5; a cap from pin 2 to two diodes makes 2 × V+. As with the boost, the drawn caps and diodes decide what it does (D-226).
+
+It runs as a current into its output of
+
+    g(t) · (target − Vout) / Rout,     g(t) = 1 + tanh(8 · sin(2π · f · t))
+
+with target 2 · Vin − Vdrop for a doubler, −Vin + Vdrop for an inverter, f the chip's pumping rate and Rout its sheet's output resistance, corrected for the cap drawn: Rout − 1/(f · Csheet) + 1/(f · Cdrawn). At the start, g is 1, so the operating point and the frequency response see the average (D-093). A doubler's charge goes in through a copy of the drawn D1, so the drawn one sits reverse-biased. The input draws the output current times the ratio, plus the chip's own current.
+
+**Checked against** a switch-level reference of the datasheet's doubler: ripple 88 mV against 94 mV at 5 kHz, 22 mV against 21 mV at 22.5 kHz; the ICL7660 sheet's own formula gives 94 and 21.
+
+**The ripple**: g(t) switches the current, so the Scope shows the pump's ripple, with the time step capped at 1/20 of a pump cycle. Renders are about ten times slower with it, so a render leaves it off unless *Charge pump switching* is ticked in the Audio pane's Pedal drawer (D-222). Problems warns when a pump switches inside the audio band (a TC1044S at 5 kHz without pin 1, *boost*, wired to V+).
+
+## Limits
+
+- **Neither the boost nor the module switches.** Their output is steady in every pane; the boost's bursts are a measured figure, the same whatever the load, not a simulation of your circuit.
+- The boost's equations assume it runs **discontinuous**, as it does at a tube's voltages. At a low output (a few times its input) it would run continuous and deliver more than they say.
+- The boost's efficiency is **fitted to a simulation**, not a measured board; real losses (the switch's charge, the inductor's core) vary with the parts bought.
+- A boost drawn with its **own switch** (pin 1 on the node, no MOSFET) runs the same equations: the chip's switch limit, 1.5 A, is its only check, and its 40 V rating is the input's, not the output's.
+- The module's current at a setting comes from its sheet's **typical** power; a unit may hold less.
+- A charge pump's drawn D1 is reversed by about V+ all the time (a real one half of each cycle), so a leaky Schottky's reverse current shows; a doubler's pump cap reads about 1.5 × V+ across (D-226).

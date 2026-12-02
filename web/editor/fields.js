@@ -324,6 +324,15 @@ export function inspectorFields(part, ctx) {
     case "regulator": // D-227
       fields.push({ ...model(), about: "Holds its output at the model's voltage while its input stays above that plus its dropout (a 78L12: 12 V from 13.7 V or more). Feed it from a charge pump's 18 V for a 12 V supply; its bias current (4.2 mA for a 78L12) flows to ground whatever the load. The datasheet's caps: 0.33 µF on the input, 0.1 µF on the output. An adjustable one (LM317) holds its output 1.25 V above its ADJ pin: 240 Ω from OUT to ADJ and R2 from ADJ to ground give 1.25 V × (1 + R2 / 240 Ω), and need 1.65 V or more from input to output." });
       break;
+    case "boost": // D-444: what it does comes from the parts wired to it
+      fields.push({ ...model(), about: "Draw its parts as the high-voltage boost block has them: the timing cap from pin 3 to GND (470 pF), the sense resistor from pin 6 to pin 7 (0.22 Ω: 0.3 V over it is the peak current), the inductor from pin 7's side to the switch, a fast diode from there to the output, and the divider from the output to pin 5 (1.25 V × (1 + top / bottom)). The switch is pin 1, or a MOSFET driven from pin 2. The simulation runs its average, so the output is steady; its part view gives the bursts a real board makes." });
+      break;
+    case "hvmodule": // D-444
+      fields.push(
+        { ...model(), about: "A ready-made high-voltage module, wired off the board like a pot: VIN and GND from the supply, SHDN tied to VIN to turn it on, HVOUT to the tube's supply. It holds its setting up to its sheet's power at this input (the NCH6300HV: 60 mA at 170 V from 12 V)." },
+        text("volts", "Set to", String(part.volts ?? 170), { unit: "V", hint: "The module's output, set by its trimmer: 100 to 230 V on the NCH6300HV." }),
+      );
+      break;
     case "guitar":
       fields.push(...guitarFields(part, ctx.pickups ?? [], ctx.view?.parts?.find((/** @type {any} */ p) => p.ref === part.ref)?.draw?.taken));
       break;

@@ -67,6 +67,20 @@ class Saturation:
     message: str
 
 
+def bjt_bottomed(vce: float, vbe: float) -> bool:
+    """Saturated: the collector at or past the base (Vce < Vbe) with too little Vce, or
+    bottomed out whatever the base does. Volts with the polarity's sign taken out."""
+    return vce < BJT_VCE_FLOOR or (vce < BJT_VCE_SAT and vce < vbe)
+
+
+def bjt_reversed(vce: float, vbc: float) -> bool:
+    """Reverse-active: the emitter well above the collector (Vce negative, an NPN), so the
+    transistor works backwards, amplifying at its reverse beta, a few. The Fuzz War's
+    stages are wired so (D-432); otherwise its collector and emitter are swapped. Volts
+    with the polarity's sign taken out."""
+    return vce < 0 and not bjt_bottomed(-vce, vbc)
+
+
 def mosfet_vds_sat(vgs: float, vto: float) -> float:
     """The drain-source voltage below which an N-channel MOSFET leaves saturation (the
     amplifying region): its gate's overdrive VGS - VTO, at least `MOSFET_VDS_SAT`."""
@@ -110,7 +124,9 @@ def saturation(
                     f"{part.ref} is switched off: no collector current flows, so it doesn't "
                     "amplify.",
                 )
-            elif vce < BJT_VCE_FLOOR or (vce < BJT_VCE_SAT and vce < vbe):
+            elif bjt_reversed(vce, sign * (v(part.ref, "B") - v(part.ref, "C"))):
+                continue  # amplifies backwards: `bjt-reversed` says so (D-432)
+            elif bjt_bottomed(vce, vbe):
                 flag(
                     part.ref,
                     "saturated",

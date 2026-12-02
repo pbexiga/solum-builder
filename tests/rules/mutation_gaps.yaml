@@ -1199,3 +1199,111 @@
 - circuit: valvecaster
   mutation: remove-part V1C
   reason: "A tube without its heater: a file can't hold one (the loader refuses a tube missing a unit, D-427), and the mutation skips the loader. The triode model doesn't depend on the filament's heat, so the run goes on; only the supply's current changes."
+- circuit: fuzz-war-bellum-mk1
+  mutation: lift-pin VR1.1
+  reason: "Drive's lug 1 and wiper both go to ground: with lug 1 open the wiper still grounds it, the same circuit."
+- circuit: fuzz-war-bellum-mk1
+  mutation: lift-pin VR3.1
+  reason: "The pot then works as a variable resistor, a legitimate wiring (pot ends may be left open, so unconnected-pin skips them); only the knob's range changes."
+- circuit: fuzz-war-bellum-mk1
+  mutation: remove-part C100
+  reason: "Supply filter: the simulation's supply is ideal, so leaving it out changes nothing it can see; in a real build the rail picks up more ripple and noise."
+- circuit: fuzz-war-bellum-mk1
+  mutation: remove-part C7
+  reason: "Part of a filter or tone network: leaving it out changes the frequency response, not whether the circuit works. No rule can know the response you intended."
+- circuit: fuzz-war-bellum-mk1
+  mutation: remove-part C8
+  reason: "Part of a filter or tone network: leaving it out changes the frequency response, not whether the circuit works. No rule can know the response you intended."
+- circuit: fuzz-war-bellum-mk1
+  mutation: remove-part C9
+  reason: "Part of a filter or tone network: leaving it out changes the frequency response, not whether the circuit works. No rule can know the response you intended."
+- circuit: fuzz-war-bellum-mk1
+  mutation: remove-part D1
+  reason: "Clipping diode: without it (or turned round, so the pair clips one side only) the stage clips less or asymmetrically, a change of sound rather than a fault."
+- circuit: fuzz-war-bellum-mk1
+  mutation: remove-part D2
+  reason: "Clipping diode: without it (or turned round, so the pair clips one side only) the stage clips less or asymmetrically, a change of sound rather than a fault."
+- circuit: fuzz-war-bellum-mk1
+  mutation: remove-part D3
+  reason: "Clipping diode: without it (or turned round, so the pair clips one side only) the stage clips less or asymmetrically, a change of sound rather than a fault."
+- circuit: fuzz-war-bellum-mk1
+  mutation: remove-part D4
+  reason: "Clipping diode: without it (or turned round, so the pair clips one side only) the stage clips less or asymmetrically, a change of sound rather than a fault."
+- circuit: fuzz-war-bellum-mk1
+  mutation: remove-part R16
+  reason: "Part of a filter or tone network: leaving it out changes the frequency response, not whether the circuit works. No rule can know the response you intended."
+- circuit: fuzz-war-bellum-mk1
+  mutation: remove-part R17
+  reason: "Part of a filter or tone network: leaving it out changes the frequency response, not whether the circuit works. No rule can know the response you intended."
+- circuit: fuzz-war-bellum-mk1
+  mutation: remove-part R24
+  reason: "With D3 and D4, left out of some units (PedalPCB's parts list): without it the diodes are out of circuit and Q7 clips on its own, a change of sound rather than a fault."
+- circuit: fuzz-war-bellum-mk1
+  mutation: remove-part R25
+  reason: "Pull-down resistor on the input: without it the input's free side floats and pops when a footswitch switches it, but no footswitch is drawn here, so switch-pulldown-missing can't see it."
+- circuit: fuzz-war-bellum-mk1
+  mutation: reverse D1
+  reason: "Clipping diode: without it (or turned round, so the pair clips one side only) the stage clips less or asymmetrically, a change of sound rather than a fault."
+- circuit: fuzz-war-bellum-mk1
+  mutation: reverse D2
+  reason: "Clipping diode: without it (or turned round, so the pair clips one side only) the stage clips less or asymmetrically, a change of sound rather than a fault."
+- circuit: fuzz-war-bellum-mk1
+  mutation: reverse D3
+  reason: "Clipping diode: without it (or turned round, so the pair clips one side only) the stage clips less or asymmetrically, a change of sound rather than a fault."
+- circuit: fuzz-war-bellum-mk1
+  mutation: reverse D4
+  reason: "Clipping diode: without it (or turned round, so the pair clips one side only) the stage clips less or asymmetrically, a change of sound rather than a fault."
+- circuit: fuzz-war-bellum-mk2
+  mutation: lift-pin VR3.1
+  reason: "The pot then works as a variable resistor, a legitimate wiring (pot ends may be left open, so unconnected-pin skips them); only the knob's range changes."
+- circuit: fuzz-war-bellum-mk2
+  mutation: remove-part C10
+  reason: "Part of a filter or tone network: leaving it out changes the frequency response, not whether the circuit works. No rule can know the response you intended."
+- circuit: fuzz-war-bellum-mk2
+  mutation: remove-part C100
+  reason: "Supply filter: the simulation's supply is ideal, so leaving it out changes nothing it can see; in a real build the rail picks up more ripple and noise."
+- circuit: fuzz-war-bellum-mk2
+  mutation: remove-part C11
+  reason: "Part of a filter or tone network: leaving it out changes the frequency response, not whether the circuit works. No rule can know the response you intended."
+- circuit: fuzz-war-bellum-mk2
+  mutation: remove-part C2
+  reason: "Miller cap: without it the stage keeps more highs, a change of the frequency response rather than a fault."
+- circuit: fuzz-war-bellum-mk2
+  mutation: remove-part C5
+  reason: "Miller cap: without it the stage keeps more highs, a change of the frequency response rather than a fault."
+- circuit: fuzz-war-bellum-mk2
+  mutation: remove-part C7
+  reason: "In series with Q3's clipping diodes: without it the diodes are out of circuit and the stage clips on its transistor alone, a change of sound rather than a fault."
+- circuit: fuzz-war-bellum-mk2
+  mutation: remove-part C8
+  reason: "Part of a filter or tone network: leaving it out changes the frequency response, not whether the circuit works. No rule can know the response you intended."
+- circuit: fuzz-war-bellum-mk2
+  mutation: remove-part D1
+  reason: "Clipping diode: without it (or turned round, so the pair clips one side only) the stage clips less or asymmetrically, a change of sound rather than a fault."
+- circuit: fuzz-war-bellum-mk2
+  mutation: remove-part D2
+  reason: "Clipping diode: without it (or turned round, so the pair clips one side only) the stage clips less or asymmetrically, a change of sound rather than a fault."
+- circuit: fuzz-war-bellum-mk2
+  mutation: remove-part R1
+  reason: "Pull-down resistor on the input: without it the input's free side floats and pops when a footswitch switches it, but no footswitch is drawn here, so switch-pulldown-missing can't see it."
+- circuit: fuzz-war-bellum-mk2
+  mutation: remove-part R15
+  reason: "Base resistor to ground: without it the transistor still biases through its collector-base resistor, its collector a little lower; a change of operating point no rule can call wrong."
+- circuit: fuzz-war-bellum-mk2
+  mutation: remove-part R3
+  reason: "Base resistor to ground: without it the transistor still biases through its collector-base resistor, its collector a little lower; a change of operating point no rule can call wrong."
+- circuit: fuzz-war-bellum-mk2
+  mutation: remove-part R9
+  reason: "Base resistor to ground: without it the transistor still biases through its collector-base resistor, its collector a little lower; a change of operating point no rule can call wrong."
+- circuit: fuzz-war-bellum-mk2
+  mutation: reverse D1
+  reason: "Clipping diode: without it (or turned round, so the pair clips one side only) the stage clips less or asymmetrically, a change of sound rather than a fault."
+- circuit: fuzz-war-bellum-mk2
+  mutation: reverse D2
+  reason: "Clipping diode: without it (or turned round, so the pair clips one side only) the stage clips less or asymmetrically, a change of sound rather than a fault."
+- circuit: valvecaster
+  mutation: lift-pin VR1.1
+  reason: "Gain is wired as a variable resistor, its wiper tied to lug 1 (Beavis): with lug 1 open the wiper still joins it, the same circuit."
+- circuit: valvecaster
+  mutation: lift-pin VR2.1
+  reason: "Tone is wired as a variable resistor, its wiper tied to lug 1 (Beavis): with lug 1 open the wiper still joins it, the same circuit."

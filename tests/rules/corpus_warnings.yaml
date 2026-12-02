@@ -12,3 +12,6 @@
 - circuit: mxr-dyna-comp-aion
   rule: switch-pulldown-missing
   reason: "Aion's Aurora has no pull-downs on its Treble switch: the capacitor it leaves out (C11 or C12, both in the middle position) floats on its switch side and can click when switched. 1M from each to VB would stop it."
+- circuit: fuzz-war-bellum-mk1
+  rule: bjt-reversed
+  reason: "PedalPCB's Bellum MKI draws every 2N5088 reversed (its arrow on pin 1, the TO-92's emitter, to the load and VCC; the collector to the 390R), as builders say the original Fuzz War is: the reverse beta, a few, is what lets 820k from VCC bias each stage. Fitted the right way round, all seven saturate and the pedal is silent (-99 dB in the simulation)."

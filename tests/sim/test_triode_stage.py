@@ -10,6 +10,7 @@ import pytest
 from solum.circuit.build import CircuitBuilder
 from solum.circuit.io import load_circuit
 from solum.models import load_models
+from solum.netlist import TRIODE_LEAK
 from solum.probe import part_view, stages_view
 from solum.sim.native import NativeNgspice
 from solum.simulate import Simulator
@@ -43,8 +44,10 @@ def stage_250(grid_leak: str = "1M") -> CircuitBuilder:
 def test_the_plate_and_grid_currents_are_read_at_the_operating_point(sim: Simulator) -> None:
     op = sim.op(stage_250().build())
     assert op.currents["V1A.ia"] == pytest.approx((250.0 - op.voltages["p"]) / 100e3, rel=1e-6)
-    # the grid's current comes up through its 1M leak, so the grid sits below ground
-    assert op.currents["V1A.ig"] == pytest.approx(-op.voltages["g"] / 1e6, rel=1e-3)
+    # the grid's current comes up through its 1M leak, so the grid sits below ground; the
+    # netlist's 1 TΩ gmin from grid to cathode (D-431) takes its share too
+    vg, vk = op.voltages["g"], op.voltages["k"]
+    assert op.currents["V1A.ig"] == pytest.approx(-vg / 1e6 + (vk - vg) / TRIODE_LEAK, rel=1e-4)
     assert op.currents["V1A.ia"] == pytest.approx(0.86e-3, rel=0.10)  # JJ's table
 
 

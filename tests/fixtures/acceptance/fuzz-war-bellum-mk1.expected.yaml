@@ -1,0 +1,52 @@
+# Expected values for library/starters/fuzz-war-bellum-mk1.json (D-019, D-214, D-432).
+# Refs follow PedalPCB's schematic; its pots DRIVE, TONE and VOLUME are VR1, VR2 and VR3.
+# PedalPCB's power refs (D100, C100) are kept. Q6 is the output stage and Q7 the clipping
+# stage before it, as PedalPCB numbers them.
+circuit: fuzz-war-bellum-mk1
+source:
+  title: PedalPCB, "Bellum Fuzz MKI" build document (revised 7/6/21), its schematic (page 4) and parts list (pages 2-3), based on Death By Audio's original Fuzz War
+  url: https://docs.pedalpcb.com/project/BellumMKI-PedalPCB.pdf
+  snapshot: http://web.archive.org/web/20251216034232/https://docs.pedalpcb.com/project/BellumMKI-PedalPCB.pdf
+  read: 2026-12-02
+  licence: >-
+    © 2021 PedalPCB.com. Drawn from the schematic in our own drawing, credited; nothing of
+    the document is quoted beyond its part values, control names and one note ("Omitted in
+    some units").
+substitutions:
+  - >-
+    Every transistor reversed, as the schematic draws it: its arrow on pin 1, which on the
+    2N5088's TO-92 (E, B, C) is the emitter, so the emitter goes to the load and VCC and the
+    collector (pin 3) to the 390R. Read that way each stage biases near the middle of the
+    supply; the right way round all seven saturate and nothing passes. Builders on
+    PedalPCB's forum argue over whether the original's transistors are "flipped"; this
+    follows PedalPCB's drawing. The stages' gain rests on the 2N5088's reverse beta, which
+    no datasheet gives: our model's (2.8) is fitted from the sheet's saturation curve (D-163).
+  - R24, D3 and D4, "Omitted in some units" (the parts list), are fitted, as drawn.
+  - The germanium diodes ("GE", no part number given) are 1N34A, the germanium diode the MKII's parts list names.
+  - The 680p (C7), "Ceramic capacitor" in the parts list, is drawn C0G, the app's advice for a small cap in the signal path.
+  - The supply is an ideal 9 V into D100, as the other starters'; without the LED and its R100 (the footswitch's).
+
+# PedalPCB's document gives no voltages, gains or frequencies, and no other source found gives
+# figures for these values (D-214): the starter ships with no checks (the user agreed,
+# 2026-12-02).
+checks: []
+
+omitted:
+  - what: Bias voltages, gain, frequency response
+    why: >-
+      None published: PedalPCB's document has values only, and forum threads on the Fuzz War
+      disagree on the original's values and transistors (forum.pedalpcb.com, "Bellum Fuzz
+      MKI parts values" and "Fuzz War V1 Question", looked at 2026-12-02). At 9 V the
+      simulation reads VCC 8.91 V; the emitters (pin 1) of Q1 6.15 V, Q2 and Q5 3.81 V, Q3
+      and Q4 5.51 V, Q6 4.31 V; Q7's 0.74 V, held near its base by D3, D4 and R24, which
+      pass DC. Every knob at noon: -7.5 dB at 200 Hz for a 0.3 V peak input, clipped (THD
+      10 %); its small-signal response +16.1 dB at 100 Hz, +0.9 dB at 1 kHz, +22.1 dB at
+      10 kHz (Tone's bass path, R16 into C8 and C9, turns over near 34 Hz, its treble path,
+      C7 into R17, near 7 kHz: a deep scoop at noon).
+
+build:
+  parts:
+    - "Every capacitor's type from the parts list: film for the 680n, 20n and 120n (\"Film capacitor\"), C100 electrolytic; C7 drawn C0G (see substitutions)."
+    - "C100's rating isn't given: 16 V, the app's advice on a 9 V pedal."
+    - "Pots as the parts list: Drive B100K, Tone B100K, Volume B1M."
+    - "Enclosure 125B, the document's drill template."

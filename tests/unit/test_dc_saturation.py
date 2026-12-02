@@ -8,7 +8,7 @@ ohmic region is Vds = Vgs - Vto = 0.37 V.
 from collections.abc import Callable
 from pathlib import Path
 
-from solum.analysis.dc import Saturation, saturation
+from solum.analysis.dc import Saturation, bjt_bottomed, bjt_reversed, saturation
 from solum.circuit.build import CircuitBuilder
 from solum.circuit.connectivity import connect
 from solum.models import load_models
@@ -45,6 +45,25 @@ def test_bjt_with_no_collector_current_is_cut_off(circuit: Callable[..., Circuit
         )
     ]
     assert states(bjt(circuit), {**v, "c": 4.5, "b": 0.6}, {"Q1.ic": 1e-3}) == []
+
+
+def test_bjt_regions_by_hand() -> None:
+    assert bjt_bottomed(0.05, 0.6)  # under the 0.1 V floor whatever the base
+    assert bjt_bottomed(0.25, 0.6)  # under 0.3 V with the collector past the base
+    assert not bjt_bottomed(0.25, 0.2)  # germanium at low current still amplifies (D-133)
+    assert not bjt_bottomed(4.5, 0.6)
+    # backwards (D-432): the emitter 4.57 V over the collector, the base 0.55 V over it
+    assert bjt_reversed(-4.57, 0.55)
+    assert not bjt_reversed(-0.05, 0.55)  # bottomed out backwards: saturated
+    assert not bjt_reversed(4.5, -4.0)  # the right way round
+
+
+def test_a_bjt_working_backwards_is_not_saturated(circuit: Callable[..., CircuitBuilder]) -> None:
+    """The Fuzz War MKI's stage (D-432): emitter on the load at 6.15 V, collector 1.58 V."""
+    c = circuit("rev").rail("V+", 9.0).part("Q1", "bjt", "c", "b", "e", model="2N5088")
+    v = {"c": 1.58, "b": 2.11, "e": 6.15, "V+": 9.0}
+    assert states(c, v, {"Q1.ic": -2.4e-5}) == []
+    assert states(c, {**v, "e": 1.6}, {"Q1.ic": -2.4e-5})[0].state == "saturated"
 
 
 def test_jfet_pinched_off_and_ohmic(circuit: Callable[..., CircuitBuilder]) -> None:

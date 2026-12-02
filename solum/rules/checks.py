@@ -11,10 +11,10 @@ from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field
 from functools import cached_property
 
-from solum.analysis.dc import Saturation, opamp_input_limits, saturation
+from solum.analysis.dc import Saturation, bjt_reversed, opamp_input_limits, saturation
 from solum.bias import BiasError
 from solum.circuit.cables import battery_cutter, plug_said
-from solum.circuit.chips import halves, parked, spare_ota, supply_nets, unused_halves
+from solum.circuit.chips import halves, left_out, parked, spare_ota, supply_nets, unused_halves
 from solum.circuit.connectivity import (
     GROUND,
     ConnectivityError,
@@ -840,6 +840,22 @@ def bjt_saturated(ctx: Context) -> Iterator[Hit]:
         sign = 1.0 if ctx.model(part).polarity == "n" else -1.0  # type: ignore[arg-type]
         vce = sign * (ctx.v(part, "C") - ctx.v(part, "E"))
         yield Hit(hit.ref, values={"vce": _v(vce)})
+
+
+@check("operating_point")
+def bjt_reversed_bias(ctx: Context) -> Iterator[Hit]:
+    """A transistor working backwards, its emitter above its collector (D-432)."""
+    left = left_out(ctx.circuit, ctx.n)
+    for part in ctx.circuit.parts:
+        if not isinstance(part, Bjt) or part.ref in left:
+            continue
+        polarity = ctx.model(part).polarity
+        if polarity is None:
+            continue
+        sign = 1.0 if polarity == "n" else -1.0
+        vce = sign * (ctx.v(part, "C") - ctx.v(part, "E"))
+        if bjt_reversed(vce, sign * (ctx.v(part, "B") - ctx.v(part, "C"))):
+            yield Hit(part.ref, values={"vec": _v(-vce)})
 
 
 @check("operating_point")

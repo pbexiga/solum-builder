@@ -1,0 +1,29 @@
+id: bjt-reversed
+layer: operating_point
+severity: warning
+check: bjt_reversed_bias
+title: Transistor working backwards
+message: "{ref} works backwards: its emitter sits {vec} above its collector."
+why: >
+  With its collector and emitter the other way round, a transistor still amplifies, but
+  with its reverse gain, a few instead of hundreds, so the stage has far less gain than the
+  drawing suggests. A few fuzzes do it on purpose (the original Fuzz War); usually it's a
+  transistor fitted the wrong way round, or its pins swapped in the drawing.
+fix: >
+  If it isn't on purpose, swap {ref}'s collector and emitter: check the pinout of the part
+  you have (its datasheet's lead order) against the drawing.
+fixtures:
+  bad:
+    - rails: {V+: 9}   # emitter to the load, collector to ground
+      parts:
+        - {ref: Q1, type: bjt, nets: [GND, b, e], model: 2N5088}
+        - {ref: R1, type: resistor, nets: [V+, e], value: 120k}
+        - {ref: R2, type: resistor, nets: [V+, b], value: 820k}
+      expect: [Q1]
+  good:
+    - rails: {V+: 9}   # the same, the right way round: saturated, not backwards
+      parts:
+        - {ref: Q1, type: bjt, nets: [e, b, GND], model: 2N5088}
+        - {ref: R1, type: resistor, nets: [V+, e], value: 120k}
+        - {ref: R2, type: resistor, nets: [V+, b], value: 820k}
+    - starter: fuzz-war-bellum-mk2

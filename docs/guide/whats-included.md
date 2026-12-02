@@ -16,6 +16,8 @@ File → **New from starter**. Every starter is a real pedal drawn from a publis
 | Boss DS-1 (Aion Comet) | Aion FX's Comet, with the pre-1994 values and a Mode switch for the clipping (the stock diodes, red LEDs, or two diodes each way). |
 | Dallas Rangemaster (OC44) | The 1965 treble booster: one germanium PNP on a positive-ground supply, from ElectroSmash's analysis. |
 | Fuzz Face (AC128) | The Arbiter Fuzz Face with two AC128 germanium PNPs, positive ground, from ElectroSmash's schematic, at the gains it measured. |
+| Fuzz War (Bellum MKI) | Death By Audio's original seven-transistor fuzz, from PedalPCB's Bellum MKI: five gain stages, germanium diodes, a scooped Tone, a clipping stage and an output stage, every transistor reversed as PedalPCB draws it. |
+| Fuzz War (Bellum MKII) | Today's four-transistor Fuzz War, from PedalPCB's Bellum MKII: two gain stages with Sustain between them, a clipping stage with germanium diodes in its feedback, a Big Muff-style Tone and an output stage. |
 | Klon Centaur | The 1994 overdrive as ElectroSmash draws it: a dual Gain pot that turns up a clipping stage while it turns down a clean copy, a summing amp, Treble and Level, with a charge pump making the higher rails. |
 | Klon Centaur (Aion Refractor) | Aion FX's Refractor: the same idea with Aion's parts (BAT41 Schottkys for the germanium diodes); the effect and its power only. |
 | Klon Centaur (Aion Refractor, with footswitch) | The Refractor drawn whole, its true or buffered bypass board and footswitch included. |

@@ -59,6 +59,10 @@ read, so a test can be checked against the page it came from. Some carry short q
 - **Beavis Audio Research** (https://beavisaudio.com), "ValveCaster Overdrive", matsumin's
   Valve Caster as drawn by dano, under CC BY-NC-SA 4.0: the Valvecaster starter is our own
   drawing of its schematic, credited in its description; no text of the page is here.
+- **PedalPCB** (https://www.pedalpcb.com), the Bellum MKI and Bellum MKII build documents,
+  © PedalPCB.com: the two Fuzz War starters are our own drawings of their schematics,
+  credited in their descriptions; nothing of the documents is here beyond part values,
+  control names and one short note.
 
 The pedals' names belong to their makers and are used only to say which circuit a
 starter follows. Solum Builder is not connected with any of them.

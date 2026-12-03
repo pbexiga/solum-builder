@@ -21,9 +21,12 @@ substitutions:
     the voltages these values give (the user's rule for high voltage: the published values,
     parts rated for the job): C101 (their C1, HT's reservoir) 350 V for 250 V, as HT settles
     near 265 V; C2 63 V for 25 V, on a supply labelled 27.4 V that sits near 41 V; C103
-    (their C3, the snubber) 500 V for 50 V, as the drain swings to HT each cycle; R1 and R102
-    (their R2) 0207 metal films rated 350 V and 0.6 W for 1/4 W, with 225 V and 260 V across
-    them. R4 and R5 are given 200 V (92 V and 147 V across them). Each part's note says so.
+    (their C3, the snubber) 500 V for 50 V, as the drain swings to HT each cycle; R102 (their
+    R2) a 0207 metal film rated 350 V and 0.6 W for 1/4 W, with 260 V and 0.3 W in it. Each
+    part's note says so, and a note on the sheet lists them. R1 (225 V, 0.15 W) keeps the
+    parts list's 1/4 W, given the 250 V of a normal-size one (Yageo CFR-25; a miniature is
+    200 V), the user, 2026-12-03: uprate only what the document's own figures break. R4 and
+    R5 are given 200 V (92 V and 147 V across them).
   - >-
     L101 (their L1, "100uH 2A", no resistance given) is given 0.3 Ω, the most for a radial
     100 µH power coil (Würth WE-TI 744743101), as the block HV supply · boost (NE555).
@@ -95,6 +98,6 @@ build:
       licence: Their kit's parts list; only part types and ratings taken, not quoted.
   parts:
     - "Capacitor types and ratings from the build document's parts list: 100p ceramic; 1n, 1n5, 2n2, 4n7, 22n and 150n film at 50 V (MKT in Musikding's kit); 2n2 and 22n film at 630 V (polypropylene in the kit); 1u and 4u7 electrolytic at 25 V, 10u at 250 V, 100u at 25 V. C2, C101 and C103 drawn with higher ratings (substitutions)."
-    - "Resistors 1/4 W in the parts list; R1 and R102 drawn as 0.6 W, 350 V metal films (substitutions)."
+    - "Resistors 1/4 W in the parts list; R102 drawn as a 0.6 W, 350 V metal film, R1 a normal-size 1/4 W rated 250 V (substitutions)."
     - "Pots as the parts list: Gain A500k, Tone B100k, Volume A25k. Toggles: Lows a three-position SPDT (on/off/on), Mode a three-position DPDT (on/on/on)."
     - "Inductor 100 µH 2 A; IRF740, NE555, 2N3904, J201, UF4007, 1N5817; one 12AX7 (ECC83 in the kit) with a 9-pin socket."

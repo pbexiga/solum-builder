@@ -19,10 +19,12 @@ substitutions:
     Parts rated for what they carry, where the parts list's would be over their ratings at
     the voltages these values give (the user's rule for high voltage: the published values,
     parts rated for the job): C1 350 V for 250 V, as HT settles near 265 V; C3 (the snubber)
-    500 V for 50 V, as the drain swings to HT each cycle; C5 and C6, across the last two
-    plate resistors, 630 V film for 50 V; R5 a 0207 metal film rated 350 V and 0.6 W for
+    500 V for 50 V, as the drain swings to HT each cycle; C5, across the last plate resistor
+    (76 V at rest), 630 V film for 50 V; R5 a 0207 metal film rated 350 V and 0.6 W for
     1/4 W, with 260 V across it. R11 to R14 are given 200 V (at most 138 V across them).
-    Each part's note says so.
+    Each part's note says so, and a note on the sheet lists them. C6, across the cold
+    stage's plate resistor (about 9 V at rest), keeps the parts list's 50 V (the user,
+    2026-12-03: uprate only what the document's own figures break).
   - >-
     L1 ("100uH", no current or resistance given) is given the King Nothing's 2 A for the
     same supply and 0.3 Ω, the most for a radial 100 µH power coil (Würth WE-TI 744743101),

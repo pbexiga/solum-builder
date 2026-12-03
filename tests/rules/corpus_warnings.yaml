@@ -23,7 +23,7 @@
   reason: "The King Nothing's tube runs from about 265 V made inside by its 555 boost (the drawing labels it 250 VDC): true of the pedal, and what the warning is for."
 - circuit: king-nothing
   rule: resistor-power-close
-  reason: "R102 (the drawing's R2, 220k from HT into the feedback divider) has about 260 V across it, 0.3 W: half of the 0.6 W metal film drawn (the parts list says 1/4 W, which it would overheat). A 1 W part, or two 110k in series, would quiet it; drawn with the 0207 film the other high-voltage resistors use."
+  reason: "R102 (the drawing's R2, 220k from HT into the feedback divider) has about 260 V across it, 0.3 W: half of the 0.6 W metal film drawn (the parts list says 1/4 W, which it would overheat). A 1 W part, or two 110k in series, would quiet it; drawn with the 0207 film the other high-voltage resistors use. R1 (330k from HT to the J201's supply) has 0.15 W in the 1/4 W the parts list gives, over half: drawn as published (D-457)."
 - circuit: king-nothing
   rule: switch-pulldown-missing
   reason: "The build document has no pull-downs on the Lows switch: LOWS-2 (between C3 and C4) has no DC path at all, and LOWS-1 (C1's free side) floats when the switch leaves it, so switching can pop. 1M from each to ground would stop it. Drawn as published."

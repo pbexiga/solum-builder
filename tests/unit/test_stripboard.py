@@ -259,6 +259,29 @@ def test_a_capacitor_is_sized_by_its_rated_voltage_column(
     assert fp["C6"].width == 2.5
 
 
+def test_a_small_electrolytic_at_35_to_63_v_takes_nrws_case(
+    circuit: Callable[..., CircuitBuilder],
+) -> None:
+    """D-447: UVR's 35-63 V columns start at 100-470 µF, so a small value there is sized by
+    NIC NRWS's case size table: 4.7µ at 63 V (the King Nothing's C2) is 5 x 11, 47µ at 50 V
+    6.3 mm, 100µ at 63 V 8 mm; 220µ at 63 V is UVR's 10 mm can, as before."""
+    c = (
+        circuit()
+        .part("C1", "capacitor", "a", "0", value="4.7µ", kind="electrolytic", rating_v=63)
+        .part("C2", "capacitor", "a", "0", value="47µ", kind="electrolytic", rating_v=50)
+        .part("C3", "capacitor", "a", "0", value="100µ", kind="electrolytic", rating_v=63)
+        .part("C4", "capacitor", "a", "0", value="220µ", kind="electrolytic", rating_v=63)
+        .build()
+    )
+    board, problems = board_parts(c, MODELS, TABLE)
+    assert problems == []
+    fp = {ref: board[ref].footprint for ref in ("C1", "C2", "C3", "C4")}
+    assert (fp["C1"].diameter, fp["C1"].steps) == (5, (1, 2, 3))
+    assert fp["C2"].diameter == 6.3
+    assert fp["C3"].diameter == 8
+    assert fp["C4"].diameter == 10
+
+
 def test_a_0_6_w_resistor_is_an_mrs25_0207(circuit: Callable[..., CircuitBuilder]) -> None:
     """D-447: the boost's R4, 0.6 W (Vishay MRS25: 6.5 × 2.5 mm), laid as a ¼ W 0207."""
     c = circuit().part("R4", "resistor", "a", "0", value="430k", rating_w=0.6).build()

@@ -260,11 +260,11 @@
         -60
       ],
       "rot": 90,
-      "note": "Across R13: it rolls the stage's top end off (1 / (2π x 100k x 1n) = 1.6 kHz into its plate resistor). It has the plate's drop across it: little at rest (this stage is cold), up to most of HT when it conducts hard, so 630 V where the parts list says 50 V.",
+      "note": "Across R13: it rolls the stage's top end off (1 / (2π x 100k x 1n) = 1.6 kHz into its plate resistor). It has the plate's drop across it, about 9 V at rest (this stage is cold): 50 V as the parts list says.",
       "type": "capacitor",
       "value": "1n",
       "kind": "film",
-      "rating_v": 630.0
+      "rating_v": 50.0
     },
     {
       "ref": "R25",
@@ -1905,6 +1905,14 @@
       "pos": [
         1160,
         700
+      ]
+    },
+    {
+      "title": "Parts rated above the parts list",
+      "text": "The build document's parts list would run four parts past their\nratings at the voltages it labels: C1 (250 V, on HT), C3 (50 V,\nthe snubber the drain swings to HT through), C5 (50 V, with 76 V\nacross it) and R5 (1/4 W, with 0.28 W in it). They are drawn rated\nfor the job, each part's note says what the original had; every\nvalue is as published.",
+      "pos": [
+        1160,
+        960
       ]
     }
   ],

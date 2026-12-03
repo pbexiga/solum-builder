@@ -132,11 +132,10 @@
         -180
       ],
       "rot": 90,
-      "note": "With R2, the J201's supply from HT. About 225 V and 0.15 W across it: over a small resistor's 200 V, so a 0207 metal film rated 350 V and 0.6 W (Vishay MRS25) where the parts list says 1/4 W.",
+      "note": "With R2, the J201's supply from HT: about 225 V and 0.15 W across it. A normal-size 1/4 W resistor as the parts list says, rated 250 V (Yageo CFR-25); not a miniature one, rated 200 V.",
       "type": "resistor",
       "value": "330k",
-      "rating_w": 0.6,
-      "rating_v": 350.0
+      "rating_v": 250.0
     },
     {
       "ref": "R2",
@@ -2007,6 +2006,14 @@
       "pos": [
         1160,
         700
+      ]
+    },
+    {
+      "title": "Parts rated above the parts list",
+      "text": "The build document's parts list would run four parts past their\nratings at the voltages it labels: C2 (25 V, on a supply it labels\n27.4 V), C101 (250 V, on HT), C103 (50 V, the snubber the drain\nswings to HT through) and R102 (1/4 W, with 0.28 W in it).\nThey are drawn rated for the job, each part's note says what the\noriginal had; every value is as published.",
+      "pos": [
+        1160,
+        960
       ]
     }
   ],

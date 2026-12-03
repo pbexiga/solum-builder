@@ -163,7 +163,9 @@ axial:
 radial:
   electrolytic:  # by rated-voltage column (`max_v`: the lowest at or above the part's rating;
     # none set: 25 V) then value, the first whose `max_value` holds it; under a column's
-    # smallest value, its case (D-447). 25 V from NRWS; 35 V and up from Nichicon UVR
+    # smallest value, its case (D-447). Up to 63 V the small values from NRWS (its 35-63 V
+    # columns, as in its case size table); the rest from Nichicon UVR, whose 35-63 V
+    # columns start at 100-470 µF
     - max_v: 25
       max_value: 47µ
       diameter: 5
@@ -192,6 +194,24 @@ radial:
       holes: [2, 3]
       source: *nrws
     - max_v: 35
+      max_value: 47µ
+      diameter: 5
+      pitch: 2.0
+      holes: [1, 2, 3]
+      source: *nrws
+    - max_v: 35
+      max_value: 100µ
+      diameter: 6.3
+      pitch: 2.5
+      holes: [1, 2, 3]
+      source: *nrws
+    - max_v: 35
+      max_value: 220µ
+      diameter: 8
+      pitch: 3.5
+      holes: [1, 2, 3]
+      source: *nrws
+    - max_v: 35
       max_value: 470µ
       diameter: 10
       pitch: 5.0
@@ -207,6 +227,18 @@ radial:
       pitch: 5.0
       holes: [2, 3]
       source: *uvr
+    - max_v: 50
+      max_value: 22µ
+      diameter: 5
+      pitch: 2.0
+      holes: [1, 2, 3]
+      source: *nrws
+    - max_v: 50
+      max_value: 47µ
+      diameter: 6.3
+      pitch: 2.5
+      holes: [1, 2, 3]
+      source: *nrws
     - max_v: 50
       max_value: 100µ
       diameter: 8
@@ -225,6 +257,24 @@ radial:
       pitch: 5.0
       holes: [2, 3]
       source: *uvr
+    - max_v: 63
+      max_value: 22µ
+      diameter: 5
+      pitch: 2.0
+      holes: [1, 2, 3]
+      source: *nrws
+    - max_v: 63
+      max_value: 47µ
+      diameter: 6.3
+      pitch: 2.5
+      holes: [1, 2, 3]
+      source: *nrws
+    - max_v: 63
+      max_value: 100µ
+      diameter: 8
+      pitch: 3.5
+      holes: [1, 2, 3]
+      source: *nrws
     - max_v: 63
       max_value: 330µ
       diameter: 10

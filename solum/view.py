@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from solum.circuit.boost import boost_wiring
 from solum.circuit.cables import Socket, cable_key, jacks_into, plug_names, plugs, switching_jacks
 from solum.circuit.chips import supply_nets, unused_halves
 from solum.circuit.connectivity import GROUND, ConnectivityError, Nets, connect, on_segment
@@ -20,6 +21,7 @@ from solum.circuit.schema import (
     AmpInput,
     Battery,
     Bjt,
+    Boost,
     Capacitor,
     ChargePump,
     Circuit,
@@ -27,6 +29,7 @@ from solum.circuit.schema import (
     Diode,
     Guitar,
     Heater,
+    HvModule,
     Inverter,
     Jack,
     Jfet,
@@ -80,7 +83,8 @@ def probe_nets(circuit: Circuit, nets: Nets) -> ProbeNets:
 def rail_nets(circuit: Circuit, nets: Nets) -> set[str]:
     """Supply nets: the power rails, every chip's supply nets (its V+ and V- pins'),
     each charge pump's outputs (D-093) and its own nets (CAP+, CAP-, a doubler's diode
-    junction: D-226), each regulator's input and output (D-227), and GND."""
+    junction: D-226), each regulator's input and output (D-227), a boost's supply, output
+    and switch node and a high-voltage module's input and output (D-444), and GND."""
     rails = {*circuit.power.rails, GROUND}
     for p in circuit.parts:
         if isinstance(p, CHIP_UNITS):
@@ -90,6 +94,11 @@ def rail_nets(circuit: Circuit, nets: Nets) -> set[str]:
             rails |= {*wiring.driven, nets.net_of(p.ref, "cap+"), nets.net_of(p.ref, "cap-")}
         elif isinstance(p, Regulator):  # what it takes and what it makes (D-227)
             rails |= {nets.net_of(p.ref, "in"), nets.net_of(p.ref, "out")}
+        elif isinstance(p, Boost):  # its supply, output and switch node (D-444)
+            bw = boost_wiring(circuit, nets, p)
+            rails |= {nets.net_of(p.ref, "vcc"), bw.supply, bw.node, bw.out} - {""}
+        elif isinstance(p, HvModule):
+            rails |= {nets.net_of(p.ref, "vin"), nets.net_of(p.ref, "out")}
     return rails
 
 
@@ -289,8 +298,9 @@ def _model_pins(part: Part, models: ModelLibrary | None) -> set[str]:
 
 def pin_number(part: Part, pin: str, models: ModelLibrary | None) -> int | None:
     """A chip unit's pin's datasheet number (D-140, D-180), a power unit's (D-179), a
-    regulator's (D-227) or a tube's socket pin (D-427), when its model's record has them."""
-    chips = (*CHIP_UNITS, Triode, PowerUnit, Heater, Regulator)
+    regulator's (D-227), a tube's socket pin (D-427), or a boost's or a module's (D-444),
+    when its model's record has them."""
+    chips = (*CHIP_UNITS, Triode, PowerUnit, Heater, Regulator, Boost, HvModule)
     if not isinstance(part, chips) or models is None or part.model not in models:
         return None
     half = part.half if isinstance(part, (*CHIP_UNITS, Triode)) else None

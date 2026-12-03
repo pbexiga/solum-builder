@@ -1,0 +1,13 @@
+{
+  "schema": 46,
+  "id": "v46",
+  "name": "v46",
+  "parts": [
+    {"ref": "IN", "pos": [0, 0], "type": "guitar"},
+    {"ref": "C1", "pos": [100, 0], "type": "capacitor", "value": "22n", "kind": "film"},
+    {"ref": "V1", "pos": [150, 100], "type": "vsource", "value": "9"},
+    {"ref": "OUT", "pos": [300, 0], "type": "amp"}
+  ],
+  "wires": [],
+  "labels": []
+}

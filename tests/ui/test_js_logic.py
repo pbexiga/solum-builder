@@ -2004,3 +2004,30 @@ def test_box_view_words_and_drawing(js: Page) -> None:
         {"x": 3.525, "y": 12.725, "w": 100, "h": 30, "turned": True}
     )
     assert got["bare"] == {"floor": {"w": 107.05, "h": 55.45}, "board": None}
+
+
+def test_a_mosfet_draws_as_kicad_9s_n_or_p_channel(js: Page) -> None:
+    """D-442: KiCad 9's Q_NMOS / Q_PMOS: the body diode inside the circle joined at two
+    dots, the arrow in for N-channel and out for P-channel, the diode's bar at the drain
+    (N) or the source (P); the leads where they always were, so no wire moves."""
+    got = run(
+        js,
+        """
+        const s = await m('schematic/symbols.js');
+        const one = (polarity) => s.symbol({ type: 'mosfet', polarity, draw: {}, pins: [] });
+        return [one('n'), one('p'), one(null)];
+    """,
+    )
+    n, p, unknown = got
+    for sym in (n, p):
+        assert sym["leads"] == {"D": [20, -20], "G": [-20, 0], "S": [20, 20]}
+        dots = [sh["circle"] for sh in sym["shapes"] if "circle" in sh and sh.get("fill")]
+        assert dots == [[20, -9, 1.5], [20, 9, 1.5]]
+        cx, _, r = next(sh["circle"] for sh in sym["shapes"] if "circle" in sh)
+        assert cx + r > 28.5  # the diode inside the circle
+    arrows = [next(sh["path"] for sh in sym["shapes"] if sh.get("fill") and "path" in sh)
+              for sym in (n, p)]  # fmt: skip
+    assert arrows[0].startswith("M2,0") and arrows[1].startswith("M13,0")  # tip in, tip out
+    bars = [[sh["line"] for sh in sym["shapes"] if "line" in sh][-1] for sym in (n, p)]
+    assert bars == [[23.5, -2, 28.5, -2], [23.5, 2, 28.5, 2]]  # toward D (N), S (P)
+    assert unknown["shapes"] == n["shapes"]

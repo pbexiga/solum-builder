@@ -1,0 +1,16 @@
+Vin 12.0  R4 330k  load  2.0 mA  Vout  230.7  ripple 1138.5 mV  Iin   31.0 mA  eff 124.3 %  
+Vin 12.0  R4 330k  load 10.0 mA  Vout  230.5  ripple 1319.1 mV  Iin  209.2 mA  eff  91.9 %  
+Vin 12.0  R4 330k  load 25.0 mA  Vout  230.1  ripple 1206.7 mV  Iin  526.2 mA  eff  91.0 %  
+Vin 12.0  R4 330k  load 35.0 mA  Vout  212.9  ripple 2022.3 mV  Iin  593.6 mA  eff  96.7 %  
+Vin 12.0  R4 430k  load  2.0 mA  Vout  300.1  ripple 1137.0 mV  Iin   84.5 mA  eff  59.3 %  
+Vin 12.0  R4 430k  load 10.0 mA  Vout  299.9  ripple 1232.6 mV  Iin  307.8 mA  eff  81.2 %  
+Vin 12.0  R4 430k  load 25.0 mA  Vout  284.6  ripple 2331.2 mV  Iin  566.8 mA  eff  99.3 %  
+Vin 12.0  R4 430k  load 35.0 mA  Vout  259.5  ripple 5660.9 mV  Iin  576.2 mA  eff 113.7 %  
+Vin  9.0  R4 330k  load  2.0 mA  Vout  230.6  ripple  878.1 mV  Iin   70.1 mA  eff  73.2 %  
+Vin  9.0  R4 330k  load 10.0 mA  Vout  230.3  ripple  938.3 mV  Iin  298.0 mA  eff  85.8 %  
+Vin  9.0  R4 330k  load 25.0 mA  Vout  202.8  ripple 3927.7 mV  Iin  444.9 mA  eff 111.5 %  
+Vin  9.0  R4 330k  load 35.0 mA  Vout  181.0  ripple 6169.5 mV  Iin  457.3 mA  eff 120.9 %  
+Vin  9.0  R4 430k  load  2.0 mA  Vout  299.9  ripple  879.8 mV  Iin  101.9 mA  eff  65.5 %  
+Vin  9.0  R4 430k  load 10.0 mA  Vout  298.7  ripple  139.2 mV  Iin  387.0 mA  eff  85.4 %  
+Vin  9.0  R4 430k  load 25.0 mA  Vout  255.1  ripple 7308.4 mV  Iin  413.0 mA  eff 145.9 %  
+Vin  9.0  R4 430k  load 35.0 mA  Vout  230.5  ripple 10363.7 mV  Iin  428.7 mA  eff 160.7 %  

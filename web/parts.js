@@ -24,6 +24,8 @@ export const TYPE_NAMES = /** @type {Record<string, string>} */ ({
   inverter: "CMOS inverters",
   chargepump: "Charge pumps",
   regulator: "Regulators",
+  boost: "Boost converters",
+  hvmodule: "High-voltage modules",
 });
 
 /** A short tag for where the card came from. */

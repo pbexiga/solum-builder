@@ -55,6 +55,8 @@ export const PALETTE = [
   { key: "y", type: "battery", name: "Battery", group: "Signal & power", prefix: "BAT", fields: { volts: 9, state: "fresh" } },
   { key: "k", type: "chargepump", name: "Charge pump", group: "Signal & power", prefix: "IC", model: "TC1044S" },
   { type: "regulator", name: "Regulator", group: "Signal & power", prefix: "IC", fields: {}, model: "78L12" },
+  { type: "boost", name: "Boost converter", group: "Signal & power", prefix: "IC", fields: {}, model: "MC34063A" },
+  { type: "hvmodule", name: "High-voltage module", group: "Signal & power", prefix: "PS", fields: { volts: 170 }, model: "NCH6300HV" },
   // a dual triode as its two triodes and its heater, V1A to V1C, as KiCad's valves (D-427)
   { type: "triode", name: "Dual triode", group: "Tubes", prefix: "V", fields: {}, model: "12AX7", halves: 2,
     offsets: [[0, 0], [100, 0]], power: [200, 0], unit: "heater" },

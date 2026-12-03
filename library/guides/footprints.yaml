@@ -56,6 +56,14 @@ axial:
       source: >
         KiCad D_DO-41_SOD81 (P7.62mm Horizontal, P5.08mm Vertical), after Diodes Inc.'s
         DO-41 outline (diodes.com Package-Files/DO-41-Plastic.pdf)
+    - package: SOD-57
+      length: 4.0
+      diameter: 3.6
+      flat: 2  # 5.08 mm: legs bent at the body, as published boards lay it (D-410)
+      stand: 1
+      source: >
+        Vishay BYV26A-E data sheet, Rev. 1.8 (doc 86040), Package dimensions SOD-57: body
+        4.0 mm long and 3.6 mm across at most, leads 0.82 mm (D-443)
     - package: DO-15
       length: 7.6
       diameter: 3.6

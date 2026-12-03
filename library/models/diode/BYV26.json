@@ -1,0 +1,129 @@
+{
+  "id": "BYV26",
+  "type": "diode",
+  "description": "BYV26E ultra-fast avalanche diode, 1000 V 1 A: a high-voltage boost's rectifier (our fit to Vishay's sheet)",
+  "spice_name": "BYV26",
+  "kind": "model",
+  "pins": [],
+  "card": "BYV26.lib",
+  "manufacturer": "Vishay",
+  "source": {
+    "url": "https://www.vishay.com/docs/86040/byv26.pdf",
+    "retrieved": "2026-12-02",
+    "licence": "Our own fit to the maker's datasheet curve (D-156): the values are Solum Builder's",
+    "original": "Solum Builder fit"
+  },
+  "datasheet": "https://www.vishay.com/docs/86040/byv26.pdf",
+  "fixes": [],
+  "ratings": {
+    "if_avg": 1.0,
+    "vr_max": 1000.0
+  },
+  "rating_sources": {
+    "if_avg": "Vishay BYV26A-E data sheet, Rev. 1.8, 21-Feb-18 (doc 86040), Absolute maximum ratings: average forward current 1 A",
+    "vr_max": "Vishay BYV26A-E data sheet, Rev. 1.8, 21-Feb-18 (doc 86040), Absolute maximum ratings: VRRM 1000 V (BYV26E)"
+  },
+  "package": {
+    "name": "SOD-57",
+    "pins": {
+      "K": 1,
+      "A": 2
+    },
+    "source": "Vishay BYV26A-E data sheet, Rev. 1.8, 21-Feb-18 (doc 86040): SOD-57 (Package dimensions, page 3; Mechanical data: 'color band denotes cathode end'); pins numbered by KiCad's convention, 1 cathode, 2 anode: the sheet doesn't number the leads (D-159)"
+  },
+  "fit": {
+    "sheet": "Vishay BYV26A-E data sheet, Rev. 1.8, 21-Feb-18 (doc 86040)",
+    "figure": "Fig. 4 - Forward Current vs. Forward Voltage (captioned 'Max. Reverse Current vs. Junction Temperature' on the sheet, a slip: its axes are IF and VF), the Tj = 25 °C curve, read from the PDF's vector drawing",
+    "points": [
+      [
+        0.8397,
+        0.0009619
+      ],
+      [
+        1.075,
+        0.01115
+      ],
+      [
+        1.406,
+        0.07947
+      ],
+      [
+        1.829,
+        0.3449
+      ],
+      [
+        2.343,
+        0.9032
+      ],
+      [
+        2.779,
+        1.458
+      ]
+    ],
+    "method": "IS, N and RS by least squares on V = N·Vt·ln(I/IS) + RS·I (scripts/fit_models.py fit_diode, Vt at 27 °C) over every curve point up to the stop; IS held under the sheet's 5 µA reverse-current limit at VRRM; CJO 37.1 pF, VJ 0.39 V and M 0.351 fitted to Fig. 6 (BYV26E diode capacitance, 1 MHz, 0.1-30 V); TT 108 ns from the table's trr, 75 ns max for the BYV26E (IF 0.5 A, IR 1 A, to 0.25 A: trr = TT·ln 2), so a slow unit's; BV 1100 V at 100 µA, the BYV26E's minimum breakdown",
+    "note": "The BYV26E, the grade a-wai/boost_psu's parts list buys (BYV26E-TAP), for a 300 V output. Fig. 4 runs to 10 A, ten times its 1 A rating: the fit stops at 1.5 A (one diode with a series resistance can't follow it further: fitted to 10 A it missed by 0.26 V at 0.08 A). The curve is drawn as six straight segments up to there, so all six points were fitted. Within 50 mV from 1 mA to 1.5 A; past 2 A the card runs above the curve. A soft curve (N 4.8): 2.3 V at 0.9 A against the table's 2.5 V maximum at 1 A"
+  },
+  "validation": [
+    {
+      "quantity": "vf",
+      "conditions": {
+        "if": 1.0
+      },
+      "simulated": 2.40987,
+      "datasheet": {
+        "max": 2.5,
+        "source": "Vishay BYV26A-E data sheet, Rev. 1.8, 21-Feb-18 (doc 86040), Electrical characteristics: VF at IF = 1 A"
+      }
+    },
+    {
+      "quantity": "ir",
+      "conditions": {
+        "vr": 1000.0
+      },
+      "simulated": 1.483e-06,
+      "datasheet": {
+        "max": 5e-06,
+        "source": "Vishay BYV26A-E data sheet, Rev. 1.8, 21-Feb-18 (doc 86040), Electrical characteristics: IR at VR = VRRM (1000 V, BYV26E)"
+      }
+    },
+    {
+      "quantity": "vf",
+      "conditions": {
+        "if": 0.01115
+      },
+      "simulated": 1.12329,
+      "datasheet": {
+        "source": "Vishay BYV26A-E data sheet, Rev. 1.8, 21-Feb-18 (doc 86040), Fig. 4 - Forward Current vs. Forward Voltage (captioned 'Max. Reverse Current vs. Junction Temperature' on the sheet, a slip: its axes are IF and VF), the Tj = 25 °C curve, read from the PDF's vector drawing",
+        "typ": 1.075,
+        "tol": 0.05,
+        "note": "A point of the typical curve the fit was given (the curve has only six drawn points up to 1.5 A, so none was held out); ±50 mV, as for the 1N4148's curve points"
+      }
+    },
+    {
+      "quantity": "vf",
+      "conditions": {
+        "if": 0.3449
+      },
+      "simulated": 1.79708,
+      "datasheet": {
+        "source": "Vishay BYV26A-E data sheet, Rev. 1.8, 21-Feb-18 (doc 86040), Fig. 4 - Forward Current vs. Forward Voltage (captioned 'Max. Reverse Current vs. Junction Temperature' on the sheet, a slip: its axes are IF and VF), the Tj = 25 °C curve, read from the PDF's vector drawing",
+        "typ": 1.829,
+        "tol": 0.05,
+        "note": "A point of the typical curve the fit was given (the curve has only six drawn points up to 1.5 A, so none was held out); ±50 mV, as for the 1N4148's curve points"
+      }
+    },
+    {
+      "quantity": "vf",
+      "conditions": {
+        "if": 1.458
+      },
+      "simulated": 2.79012,
+      "datasheet": {
+        "source": "Vishay BYV26A-E data sheet, Rev. 1.8, 21-Feb-18 (doc 86040), Fig. 4 - Forward Current vs. Forward Voltage (captioned 'Max. Reverse Current vs. Junction Temperature' on the sheet, a slip: its axes are IF and VF), the Tj = 25 °C curve, read from the PDF's vector drawing",
+        "typ": 2.779,
+        "tol": 0.05,
+        "note": "A point of the typical curve the fit was given (the curve has only six drawn points up to 1.5 A, so none was held out); ±50 mV, as for the 1N4148's curve points"
+      }
+    }
+  ]
+}

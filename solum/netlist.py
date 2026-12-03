@@ -4,11 +4,14 @@ One netlist holds one analysis (D-028). Nets map to SPICE nodes (`GND` is node 0
 `Netlist.nodes` keeps that map so results can be read back by net name.
 """
 
+import itertools
 import math
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
+from solum.circuit.boost import PIN_NUMBERS as BOOST_PINS
+from solum.circuit.boost import BoostWiring, boost_wiring
 from solum.circuit.cables import battery_cut_off
 from solum.circuit.chips import left_out, supply_nets
 from solum.circuit.connectivity import GROUND, Nets, connect, loose_net, loose_parts
@@ -19,6 +22,7 @@ from solum.circuit.schema import (
     AmpInput,
     Battery,
     Bjt,
+    Boost,
     Capacitor,
     ChargePump,
     ChipUnit,
@@ -27,6 +31,7 @@ from solum.circuit.schema import (
     Diode,
     Guitar,
     Heater,
+    HvModule,
     Inductor,
     Inverter,
     Jack,
@@ -46,7 +51,7 @@ from solum.circuit.schema import (
 )
 from solum.circuit.supply import battery_of, live_rails, on_battery
 from solum.models import FitError, Model, ModelCard, ModelLibrary, model_cards_text
-from solum.units import parse_value
+from solum.units import format_quantity, parse_value
 
 SWITCH_ON = 0.01  # ohms across a closed contact
 SWITCH_OFF = 1e12  # ohms across an open one (keeps unused throws from floating)
@@ -256,6 +261,8 @@ class _Emitter:
                 ) from None
         if self.sense:
             pins = self.sense_pins(part, pins)
+        if model.statement is not None and model.statement.type.upper() in ("NMOS", "PMOS"):
+            pins = {**pins, "B": pins["S"]}  # a four-pin MOSFET's body on its source (D-441)
         if model.info.kind == "subckt":
             self.add(element_name("X", part.ref), *pins.values(), model.info.spice_name)
             return
@@ -384,9 +391,28 @@ def _jfet(e: _Emitter, p: Jfet) -> None:
 
 
 def _mosfet(e: _Emitter, p: Mosfet) -> None:
-    """ngspice's VDMOS: three pins, the body diode inside (D-175)."""
+    """ngspice's VDMOS (three pins, the body diode inside, D-175); a four-pin NMOS or PMOS
+    card with its body on the source; or a user's subcircuit in its wrapper, its drain
+    current read through a 0 V source (D-441)."""
     model = e.model(p, "mosfet")
-    e.device(p, "M", model, {k: e.pin(p, k) for k in ("D", "G", "S")})
+    pins = {k: e.pin(p, k) for k in ("D", "G", "S")}
+    if model.info.kind == "subckt" and e.meter:
+        pins["D"] = _meter(e, p, "D", pins["D"], "id")
+    e.device(p, "M", model, pins)
+
+
+def _meter(e: _Emitter, p: Part, pin: str, node: str, key: str) -> str:
+    """A 0 V source from `node` to a new inner node for `pin`, whose branch current (into
+    the pin) is `meters["<ref>.<key>"]`; returns the inner node. For a current ngspice
+    can't read inside a subcircuit."""
+    used = set(e.nodes.values())
+    inner, i = f"m_{p.ref.lower()}_{pin.lower()}", 2
+    while inner in used:
+        inner, i = f"m_{p.ref.lower()}_{pin.lower()}_{i}", i + 1
+    source = element_name("V", f"M{p.ref}", pin)
+    e.add(source, node, inner, "DC", "0")
+    e.meters[f"{p.ref}.{key}"] = source
+    return inner
 
 
 def _bjt(e: _Emitter, p: Bjt) -> None:
@@ -430,15 +456,8 @@ def _triode(e: _Emitter, p: Triode) -> None:
             leak = element_name("R", f"L{p.ref}", pin)
             e.add(leak, pins[pin], pins["K"], spice_number(TRIODE_LEAK))
     if e.meter:  # its plate and grid currents, which ngspice can't read inside the card
-        used = set(e.nodes.values())
         for pin, key in (("P", "ia"), ("G", "ig")):
-            inner, i = f"m_{p.ref.lower()}_{pin.lower()}", 2
-            while inner in used:
-                inner, i = f"m_{p.ref.lower()}_{pin.lower()}_{i}", i + 1
-            source = element_name("V", f"M{p.ref}", pin)
-            e.add(source, pins[pin], inner, "DC", "0")
-            e.meters[f"{p.ref}.{key}"] = source
-            pins[pin] = inner
+            pins[pin] = _meter(e, p, pin, pins[pin], key)
     e.device(p, "X", model, pins)
 
 
@@ -662,6 +681,195 @@ def _regulator(e: _Emitter, p: Regulator) -> None:
     e.add(element_name("R", p.ref, "lk"), gnd, out, spice_number(PUMP_LEAK))
 
 
+BOOST_GAIN = 400.0  # per volt at FB: how sharply the averaged boost holds its threshold
+MODULE_GAIN = 20.0  # per volt at HVOUT: the module's own hold on its set voltage
+
+
+def boost_limits(p: Boost, wiring: BoostWiring, models: ModelLibrary) -> tuple[float, float, float]:
+    """The averaged boost's per-cycle figures from its drawn parts (D-444): the on and off
+    times (s, from the timing cap) and its peak-current limit (A: 0.3 V over the sense
+    resistor, or the switch's own with none). NetlistError when a part has no value."""
+    k = models.get(p.model).info.params
+    assert wiring.timing is not None and wiring.inductor is not None
+    ct = parse_value(wiring.timing.value)
+    if ct <= 0 or parse_value(wiring.inductor.value) <= 0:
+        bad = wiring.timing if ct <= 0 else wiring.inductor
+        raise NetlistError(f"{bad.ref} has no value, so {p.ref} can't run. Give it one.", bad.ref)
+    sense = parse_value(wiring.sense.value) if wiring.sense else 0.0
+    limit = min(k["v_ipk"] / sense, k["i_sw"]) if sense > 0 else k["i_sw"]
+    return k["v_osc"] * ct / k["i_chg"], k["v_osc"] * ct / k["i_dischg"], limit
+
+
+def boost_power(p: Boost, wiring: BoostWiring, models: ModelLibrary, vin: float) -> float:
+    """The most the averaged boost delivers (W) from `vin` (D-444): each cycle the inductor
+    takes Ipk = the lower of the peak limit and vin·ton/L and gives L·Ipk²/2 (it runs
+    discontinuous), times the efficiency, at f = 1 / (L·Ipk/vin + toff)."""
+    ton, toff, limit = boost_limits(p, wiring, models)
+    assert wiring.inductor is not None
+    induct = parse_value(wiring.inductor.value)
+    eta = models.get(p.model).info.params["eta"]
+    if vin <= 0:
+        return 0.0
+    ipk = min(limit, vin * ton / induct)
+    return eta * induct * ipk**2 / 2 / (induct * ipk / vin + toff)
+
+
+def boost_currents(
+    p: Boost, wiring: BoostWiring, models: ModelLibrary, vin: float, vout: float, vfb: float
+) -> tuple[float, float]:
+    """What the averaged boost delivers and draws (A) at these volts (its input, output and
+    pin 5, from GND), as `_boost` writes it for ngspice: the output current, and the input's
+    (pin 7's side) plus the chip's own on VCC."""
+    k = models.get(p.model).info.params
+    ton, _, limit = boost_limits(p, wiring, models)
+    assert wiring.inductor is not None
+    ipk = min(limit, max(vin, 1e-3) * ton / parse_value(wiring.inductor.value))
+    most = min(boost_power(p, wiring, models, vin) / max(vout, 1.0), ipk / 2)
+    out = most * 0.5 * (1 + math.tanh(BOOST_GAIN * (k["v_ref"] - vfb)))
+    return out, vout * out / (k["eta"] * max(vin, 1e-3)) + k["i_q"]
+
+
+def _boost(e: _Emitter, p: Boost) -> None:
+    """The averaged boost (D-444), fed by its drawn parts (`circuit.boost`): a current into
+    the diode's cathode through a copy of the drawn diode, the most the inductor carries per
+    cycle (`boost_power` over the output's volts, at most half the peak current) while pin
+    5 sits below the chip's
+    threshold, falling to nothing just above it. The input (pin 7's side) draws the output's
+    power over the efficiency; VCC the chip's own current. The switch never switches: a
+    drawn MOSFET stays off, its gate pulled down as drawn. Pins the model doesn't use are
+    held to GND by a leak, as a pump's (D-437)."""
+    model = e.models.get(p.model)
+    if model.info.type != "boost":
+        raise NetlistError(
+            f"{p.ref} uses {p.model}, which is a {model.info.type} model, not a boost "
+            "converter. Pick a boost chip.",
+            p.ref,
+        )
+    wiring = boost_wiring(e.circuit, e.nets, p)
+    if wiring.problems:
+        raise NetlistError(wiring.problems[0], p.ref)
+    assert wiring.diode is not None and wiring.inductor is not None
+    k = model.info.params
+    ton, toff, limit = boost_limits(p, wiring, e.models)
+    induct = parse_value(wiring.inductor.value)
+    pins = {name: e.pin(p, name) for name in BOOST_PINS}
+    pins["supply"], pins["out"] = e.rail(wiring.supply), e.rail(wiring.out)
+    if e.sense:
+        pins = e.sense_pins(p, pins)
+    gnd, supply, out = pins["gnd"], pins["supply"], pins["out"]
+    vin = f"max(v({supply},{gnd}),1e-3)"
+    ipk = f"min({spice_number(limit)},{vin}*{spice_number(ton / induct)})"
+    power = (
+        f"{spice_number(k['eta'] * induct / 2)}*({ipk})^2"
+        f"/({spice_number(induct)}*({ipk})/{vin}+{spice_number(toff)})"
+    )
+    vref, fb = spice_number(k["v_ref"]), pins["fb"]
+    # never more than Ipk/2 on average (each cycle's current falls from Ipk to nothing): it
+    # bounds the current while the output is low, as at start-up
+    most = f"min(({power})/max(v({out},{gnd}),1),({ipk})/2)"
+    drive = f"{most}*0.5*(1+tanh({spice_number(BOOST_GAIN)}*({vref}-v({fb},{gnd}))))"
+    node = f"{p.ref.lower()}_bst"
+    e.add(element_name("B", p.ref, "out"), gnd, node, f"I={{{drive}}}")
+    e.add(element_name("R", p.ref, "leak"), node, gnd, spice_number(PUMP_LEAK))
+    _rectifier_copy(e, p, wiring.diode, node, out)
+    draw = f"v({out},{gnd})*({drive})/({spice_number(k['eta'])}*{vin})"
+    e.add(element_name("B", p.ref, "in"), supply, gnd, f"I={{{draw}}}")
+    e.add(element_name("B", p.ref, "q"), pins["vcc"], gnd, f"I={{{spice_number(k['i_q'])}}}")
+    for name in ("swc", "swe", "ct", "fb", "drc"):  # unmodelled, or only sensed: held
+        if e.connected(p, name) and (net := pins[name]) != gnd:
+            e.add(element_name("R", p.ref, f"p{name}"), net, gnd, spice_number(PUMP_LEAK))
+
+
+def _rectifier_copy(e: _Emitter, p: Boost, diode: Diode, node: str, out: str) -> None:
+    """The boost's current reaches its output through a copy of its drawn diode, as a
+    doubler's through a copy of D1 (D-226): the drawn one then sits reverse-biased."""
+    model = e.models.get(diode.model)
+    if model.info.type != "diode" or model.info.kind == "subckt":
+        raise NetlistError(
+            f"{diode.ref} ({diode.model}) can't be {p.ref}'s rectifier: pick a plain fast "
+            "diode rated for the output's voltage, such as the BYV26.",
+            diode.ref,
+        )
+    e.used_models.append(model)
+    e.add(element_name("D", p.ref, "1"), node, out, model.info.spice_name)
+
+
+def module_power(p: HvModule, models: ModelLibrary, vin: float) -> float:
+    """The most a high-voltage module gives (W) from `vin` (D-444): its sheet's typical
+    output power at 3.7, 5 and 12 V, joined by straight lines, held past 12 V, none below
+    its least input."""
+    k = models.get(p.model).info.params
+    points = [(k["vin_min"], k["p_37"]), (5.0, k["p_5"]), (12.0, k["p_12"])]
+    if vin < points[0][0]:
+        return 0.0
+    for (v0, p0), (v1, p1) in itertools.pairwise(points):
+        if vin <= v1:
+            return p0 + (p1 - p0) * (vin - v0) / (v1 - v0)
+    return points[-1][1]
+
+
+def _module_power_expr(p: HvModule, models: ModelLibrary, vin: str) -> str:
+    """`module_power` as an ngspice expression of `vin` (a node voltage)."""
+    k = models.get(p.model).info.params
+    lo, p37, p5, p12 = (spice_number(k[n]) for n in ("vin_min", "p_37", "p_5", "p_12"))
+    first = f"({p37}+({p5}-{p37})*({vin}-{lo})/(5-{lo}))"
+    second = f"({p5}+({p12}-{p5})*({vin}-5)/7)"
+    ramp = f"({vin}<5?{first}:({vin}<12?{second}:{p12}))"
+    return f"({vin}<{lo}?0:{ramp})"
+
+
+def module_currents(p: HvModule, models: ModelLibrary, vin: float, vout: float,
+                    on: bool) -> tuple[float, float]:  # fmt: skip
+    """What a high-voltage module delivers and draws (A) at these volts, as `_hvmodule`
+    writes it for ngspice; nothing while SHDN isn't tied to VIN (`on`)."""
+    k = models.get(p.model).info.params
+    if not on:
+        return 0.0, 0.0
+    most = module_power(p, models, max(vin, 1e-3)) / max(vout, k["v_min"])
+    out = most * 0.5 * (1 + math.tanh(MODULE_GAIN * (parse_value(p.volts) - vout)))
+    return out, vout * out / (k["eta"] * max(vin, 1e-3))
+
+
+def _hvmodule(e: _Emitter, p: HvModule) -> None:
+    """A ready-made high-voltage module (D-444): a current into HVOUT holding it at its set
+    voltage, up to its sheet's power at this input (`module_power`) over the volts, while
+    SHDN is tied to VIN; the input draws the output's power over the efficiency."""
+    model = e.models.get(p.model)
+    if model.info.type != "hvmodule":
+        raise NetlistError(
+            f"{p.ref} uses {p.model}, which is a {model.info.type} model, not a high-voltage "
+            "module. Pick a module.",
+            p.ref,
+        )
+    k = model.info.params
+    volts = parse_value(p.volts)
+    if not k["v_min"] <= volts <= k["v_max"]:
+        raise NetlistError(
+            f"{p.ref} is set to {format_quantity(volts, 'V')}: the {p.model} sets "
+            f"{k['v_min']:g} to {k['v_max']:g} V. Set it in that range.",
+            p.ref,
+        )
+    pins = {name: e.pin(p, name) for name in ("vin", "gnd", "out", "shdn")}
+    if e.sense:
+        pins = e.sense_pins(p, pins)
+    vin_net, gnd, out = pins["vin"], pins["gnd"], pins["out"]
+    on = e.nets.net_of(p.ref, "shdn") == e.nets.net_of(p.ref, "vin")
+    vin = f"max(v({vin_net},{gnd}),1e-3)"
+    power = _module_power_expr(p, e.models, vin) if on else "0"
+    # its power over the output's volts, but never as if they were below its lowest
+    # setting: about the sheet's most current (100 mA), and bounded while the output is low
+    most = f"({power})/max(v({out},{gnd}),{spice_number(k['v_min'])})"
+    drive = (
+        f"{most}*0.5*(1+tanh({spice_number(MODULE_GAIN)}*({spice_number(volts)}-v({out},{gnd}))))"
+    )
+    e.add(element_name("B", p.ref, "out"), gnd, out, f"I={{{drive}}}")
+    e.add(element_name("R", p.ref, "leak"), out, gnd, spice_number(PUMP_LEAK))
+    draw = f"v({out},{gnd})*({drive})/({spice_number(k['eta'])}*{vin})"
+    e.add(element_name("B", p.ref, "in"), vin_net, gnd, f"I={{{draw}}}")
+    if e.connected(p, "shdn") and pins["shdn"] not in (vin_net, gnd):
+        e.add(element_name("R", p.ref, "shdn"), pins["shdn"], gnd, spice_number(PUMP_LEAK))
+
+
 def _emit(e: _Emitter, part: Part, analysis: Analysis) -> None:
     e.current = part.ref
     match part:
@@ -695,6 +903,10 @@ def _emit(e: _Emitter, part: Part, analysis: Analysis) -> None:
             _chargepump(e, part)
         case Regulator():
             _regulator(e, part)
+        case Boost():
+            _boost(e, part)
+        case HvModule():
+            _hvmodule(e, part)
         case AmpInput():
             _amp(e, part)
         case Battery():

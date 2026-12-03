@@ -16,6 +16,7 @@ from solum.circuit.schema import (
     CHIP_UNITS,
     POLARISED,
     Bjt,
+    Boost,
     Capacitor,
     ChargePump,
     ChipUnit,
@@ -43,7 +44,9 @@ from solum.units import parse_value
 
 Shape = Literal["axial", "radial", "inline", "triangle", "dip", "sil"]
 PinRef = tuple[str, str]
-SURFACE_MOUNT = ("SMD", "SC-59", "SC-70", "SOT-", "SOD-")  # in a package's name
+# in a package's name; SOD- only for the surface-mount outlines (SOD-57 is an axial glass
+# body, the BYV26's, D-443)
+SURFACE_MOUNT = ("SMD", "SC-59", "SC-70", "SOT-", "SOD-123", "SOD-323", "SOD-523", "SOD-923")
 
 
 @dataclass(frozen=True)
@@ -270,7 +273,7 @@ def board_refs(circuit: Circuit) -> set[str]:
 def one_board_part(part: Part, models: ModelLibrary, table: FootprintTable) -> BoardPart:
     """A part that isn't a chip's unit as it goes on the board; `NoFootprint` or
     `ModelError` saying why when it can't."""
-    if isinstance(part, ChargePump):
+    if isinstance(part, ChargePump | Boost):
         return _chip(part.ref, [part], models.get(part.model), table)
     if isinstance(part, Switch):
         if part.switch_kind.group != "DIP":

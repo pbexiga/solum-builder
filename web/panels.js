@@ -256,6 +256,30 @@ function partDetail(part) {
         ],
         curve: false,
       };
+    case "boost": // D-444
+      if (d.problem) return { rows: [["Wiring", cell("problem", d.problem)]], curve: false };
+      return {
+        rows: [
+          ["Output", cell("out", `${d.display.out} (set to ${d.display.set})`)],
+          ["Load", h("td", { class: d.holds ? "flag-ok" : "flag-warn", "data-field": "load" }, [`${d.display.load}; holds up to ${d.display.most}`])],
+          ["Input current", cell("input", d.display.input)],
+          ["Ripple", cell("bursts", d.display.bursts)],
+          ["At your output", cell("ripple", d.display.ripple)],
+        ],
+        curve: false,
+        hint: "The simulation runs the chip's average, not its switching: the output is steady here. Real boards fire in bursts; the ripple line gives their size, measured on the high-voltage boost block, and how much of them reaches the pedal's output.",
+      };
+    case "hvmodule": // D-444
+      return {
+        rows: [
+          ["Output", cell("out", `${d.display.out} (set to ${d.display.set})`)],
+          ["Load", h("td", { class: d.holds ? "flag-ok" : "flag-warn", "data-field": "load" }, [`${d.display.load}; gives up to ${d.display.most}`])],
+          ["Input current", cell("input", d.display.input)],
+          ["SHDN", cell("shdn", d.display.shdn)],
+        ],
+        curve: false,
+        hint: "A ready-made module: its sheet's power at this input, at 86 % efficiency. Its own switching ripple isn't given on its sheet, so it isn't shown.",
+      };
     case "switch":
       return { rows: [["Position", cell("position", `${d.positions[d.position]} (${d.position + 1} of ${d.positions.length})`)]], curve: false };
     default:

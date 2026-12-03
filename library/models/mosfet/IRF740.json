@@ -1,0 +1,321 @@
+{
+  "id": "IRF740",
+  "type": "mosfet",
+  "description": "IRF740 N-channel power MOSFET, 400 V 10 A (TO-220; a high-voltage boost's switch), our model from Vishay's sheet",
+  "spice_name": "IRF740",
+  "kind": "model",
+  "pins": [],
+  "card": "IRF740.lib",
+  "manufacturer": "Vishay",
+  "source": {
+    "url": "https://www.vishay.com/docs/91054/irf740.pdf",
+    "retrieved": "2026-12-02",
+    "licence": "Our own model built from the maker's data sheet (D-159, D-161): the values are Solum Builder's",
+    "original": "Solum Builder fit"
+  },
+  "datasheet": "https://www.vishay.com/docs/91054/irf740.pdf",
+  "fixes": [],
+  "ratings": {
+    "vds_max": 400.0,
+    "id_max": 10.0
+  },
+  "rating_sources": {
+    "vds_max": "Vishay IRF740 data sheet, S21-0853-Rev. D (16-Aug-2021, document 91054), Absolute Maximum Ratings: drain-source voltage VDS 400 V",
+    "id_max": "Vishay IRF740 data sheet, S21-0853-Rev. D (16-Aug-2021, document 91054), Absolute Maximum Ratings: continuous drain current 10 A at VGS 10 V, TC = 25 °C (6.3 A at 100 °C)"
+  },
+  "package": {
+    "name": "TO-220AB (GDS)",
+    "pins": {
+      "G": 1,
+      "D": 2,
+      "S": 3
+    },
+    "source": "Vishay IRF740 data sheet, S21-0853-Rev. D (16-Aug-2021, document 91054), page 1: TO-220AB drawing, G D S left to right, the tab the drain"
+  },
+  "fit": {
+    "sheet": "Vishay IRF740 data sheet, S21-0853-Rev. D (16-Aug-2021, document 91054)",
+    "figure": "Fig. 3 Typical Transfer Characteristics (25 °C, VDS = 50 V); Fig. 1 Typical Output Characteristics (TC = 25 °C: VGS 4.5, 5.0 and the 5.5 V curve's flat part); Fig. 5 Typical Capacitance vs. Drain-to-Source Voltage; Fig. 7 Typical Source-Drain Diode Forward Voltage (25 °C)",
+    "points": [
+      [
+        4.016,
+        0.1007
+      ],
+      [
+        4.213,
+        0.2445
+      ],
+      [
+        4.482,
+        0.7124
+      ],
+      [
+        4.648,
+        1.164
+      ],
+      [
+        4.922,
+        2.432
+      ],
+      [
+        5.203,
+        4.228
+      ],
+      [
+        5.571,
+        7.252
+      ],
+      [
+        6.009,
+        11.84
+      ],
+      [
+        6.551,
+        18.52
+      ],
+      [
+        6.98,
+        24.05
+      ],
+      [
+        7.471,
+        30.65
+      ],
+      [
+        8.058,
+        37.4
+      ]
+    ],
+    "method": "ngspice VDMOS fitted through ngspice itself with the project's Levenberg-Marquardt (scripts/fit_models.py): VTO, KP, KSUBTHRES, MTRIODE, LAMBDA, RS, RD to Fig. 1 (half weight), Fig. 3 and the middle of the table's VGS(th) range, 3.0 V at 250 µA (the sheet gives 2.0-4.0 V and no typical, D-161); then, with those held, CGS, CGDMAX, CGDMIN, A, CJO, M, VJ to Fig. 5 (Ciss, Coss, Crss at VGS 0, 1 MHz) and IS, N, RB to Fig. 7. Scripts and data: .claude/skills/fit-model/worked/mosfet/ (spec_irf740.py, fit_vdmos.py, fit_ac.py, write_irf740.py); points read off the sheet's vector drawing",
+    "note": "Output and transfer curves within 8 %, the body diode within 8 %. Fig. 1's curves above 5.5 V are drawn thick and overlapping, so they weren't read. Ciss within 4 % and Coss within 15 % of Fig. 5; Crss falls steeply near 20 V on the sheet, which VDMOS's gate-drain capacitance can't follow (the card's runs 28 % low at 10 V and 51 % high at 25 V). The table's typicals at 25 V (Ciss 1400, Coss 330, Crss 120 pF) are higher than Fig. 5 reads there (1164, 212, 44 pF); the figure was fitted, as it is the curve the card must follow, and the card gives 1214, 244 and 67 pF. In V6's boost block the averaged chip never switches it (D-443).",
+    "curves": {
+      "output_vgs_4_5": [
+        [
+          0.1028,
+          0.1657
+        ],
+        [
+          0.1509,
+          0.235
+        ],
+        [
+          0.2308,
+          0.3405
+        ],
+        [
+          0.3649,
+          0.479
+        ],
+        [
+          0.5517,
+          0.5979
+        ],
+        [
+          0.8904,
+          0.6684
+        ],
+        [
+          1.1,
+          0.6895
+        ]
+      ],
+      "output_vgs_5_0": [
+        [
+          0.1015,
+          0.2064
+        ],
+        [
+          0.1847,
+          0.3783
+        ],
+        [
+          0.3373,
+          0.669
+        ],
+        [
+          0.6158,
+          1.196
+        ],
+        [
+          1.073,
+          1.916
+        ],
+        [
+          1.447,
+          2.352
+        ],
+        [
+          2.003,
+          2.638
+        ],
+        [
+          2.236,
+          2.657
+        ]
+      ],
+      "output_vgs_5_5": [
+        [
+          4.054,
+          6.181
+        ],
+        [
+          4.954,
+          6.387
+        ],
+        [
+          51.07,
+          6.529
+        ]
+      ],
+      "ciss": [
+        [
+          1.001,
+          2.142e-09
+        ],
+        [
+          2,
+          1.8154e-09
+        ],
+        [
+          5,
+          1.5139000000000001e-09
+        ],
+        [
+          10,
+          1.3448e-09
+        ],
+        [
+          25,
+          1.1635e-09
+        ],
+        [
+          49,
+          1.1553e-09
+        ]
+      ],
+      "coss": [
+        [
+          1.001,
+          1.905e-09
+        ],
+        [
+          2,
+          1.3862999999999999e-09
+        ],
+        [
+          5,
+          8.842999999999999e-10
+        ],
+        [
+          10,
+          5.912e-10
+        ],
+        [
+          25,
+          2.1169999999999998e-10
+        ],
+        [
+          49,
+          1.403e-10
+        ]
+      ],
+      "crss": [
+        [
+          1.001,
+          1.002e-09
+        ],
+        [
+          2,
+          6.974e-10
+        ],
+        [
+          5,
+          4.0019999999999997e-10
+        ],
+        [
+          10,
+          2.307e-10
+        ],
+        [
+          25,
+          4.43e-11
+        ],
+        [
+          49,
+          2.6100000000000002e-11
+        ]
+      ],
+      "body_diode": [
+        [
+          0.6372,
+          0.09946
+        ],
+        [
+          0.6634,
+          0.1864
+        ],
+        [
+          0.701,
+          0.556
+        ],
+        [
+          0.7538,
+          1.589
+        ],
+        [
+          0.8096,
+          3.9
+        ],
+        [
+          0.9137,
+          9.974
+        ],
+        [
+          1.04,
+          20.43
+        ],
+        [
+          1.186,
+          34.18
+        ]
+      ]
+    }
+  },
+  "validation": [
+    {
+      "quantity": "vgs_th",
+      "conditions": {
+        "id": 0.00025
+      },
+      "simulated": 2.9904,
+      "datasheet": {
+        "min": 2.0,
+        "max": 4.0,
+        "source": "Vishay IRF740 data sheet, S21-0853-Rev. D (16-Aug-2021, document 91054), Specifications: gate-source threshold voltage VGS(th) at VDS = VGS, ID = 250 µA"
+      }
+    },
+    {
+      "quantity": "vds_on",
+      "conditions": {
+        "vgs": 10.0,
+        "id": 6.0
+      },
+      "simulated": 2.22355,
+      "datasheet": {
+        "max": 3.3,
+        "source": "Vishay IRF740 data sheet, S21-0853-Rev. D (16-Aug-2021, document 91054), Specifications: drain-source on-state resistance RDS(on) 0.55 Ω max at VGS = 10 V, ID = 6.0 A, so VDS(on) 3.3 V max"
+      }
+    },
+    {
+      "quantity": "id_off",
+      "conditions": {
+        "vgs": 0.0,
+        "vds": 400.0
+      },
+      "simulated": 6.82734e-12,
+      "datasheet": {
+        "max": 2.5e-05,
+        "source": "Vishay IRF740 data sheet, S21-0853-Rev. D (16-Aug-2021, document 91054), Specifications: zero gate voltage drain current IDSS 25 µA max at VDS = 400 V, VGS = 0 V"
+      }
+    }
+  ]
+}

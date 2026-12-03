@@ -6,10 +6,16 @@ from pathlib import Path
 
 import pytest
 
-from solum.model_import import cards_in, make_model, save_model, suggested_id
+from solum.circuit.build import CircuitBuilder
+from solum.circuit.schema import Mosfet
+from solum.guides import footprint_table
+from solum.model_import import cards_in, make_model, package_in, save_model, suggested_id
 from solum.models import Model, ModelError, ModelLibrary, load_model, load_models
+from solum.netlist import Ac, Op, generate_netlist
+from solum.stripboard.footprints import one_board_part
 
 LIBRARY = load_models([Path(__file__).parents[2] / "library" / "models"])
+TABLE = footprint_table(Path(__file__).parents[2] / "library")
 
 # LTspice's style: mfg and vceo are LTspice-only, ngspice rejects them (D-029)
 FILE = """* a maker's library
@@ -34,20 +40,22 @@ def fake_measure(model: Model, models: ModelLibrary, quantity: str, c: dict[str,
     if quantity == "buffer_out":
         return c["vin"] - 1e-4
     return {"vf": 0.62, "tester_hfe": 250.0, "iceo": 0.0, "hfe": 280.0, "vbe": 0.66,
-            "aol_db": 100.0, "gbw": 3e6, "swing_pos": 1.5, "swing_neg": 1.4}[quantity]  # fmt: skip
+            "aol_db": 100.0, "gbw": 3e6, "swing_pos": 1.5, "swing_neg": 1.4,
+            "id_off": 1e-9, "ig_off": 0.0, "vgs_th": 2.2, "rds_on": 1.3}[quantity]  # fmt: skip
 
 
 def test_a_files_cards_are_its_discrete_cards_and_op_amp_subcircuits() -> None:
     found = cards_in(FILE)
     assert [(f.name, f.spice_type, f.part_types) for f in found] == [
         ("Q2N3904X", "NPN", ("bjt",)), ("D1N4148X", "D", ("diode", "led")),
-        ("OPAX", "SUBCKT", ("opamp",)),
+        ("OPAX", "SUBCKT", ("opamp", "mosfet")),  # no M element in it: an op-amp first
     ]  # fmt: skip
-    opax = found[2]  # HELPER has two nodes: no op-amp; the parameters aren't nodes
+    opax = found[2]  # HELPER has two nodes: no part; the parameters aren't nodes
     assert opax.nodes == ("1", "2", "3", "4", "5", "6")
-    assert opax.guess == ("+", "-", "V+", "V-", "out", "")  # the usual order, then none
+    assert opax.guesses is not None  # the usual order, then none
+    assert opax.guesses["opamp"] == ("+", "-", "V+", "V-", "out", "")
     assert opax.comment == "* OPAX op-amp. Connections: out, in-, in+, V-, V+, offset null"
-    with pytest.raises(ModelError, match=r"op-amp \.subckt"):
+    with pytest.raises(ModelError, match=r"MOSFET or op-amp \.subckt"):
         cards_in(".subckt X 1 2\n.ends\n")
 
 
@@ -181,3 +189,143 @@ def test_a_cards_name_starts_as_its_own_or_mine_when_taken() -> None:
 def test_a_user_model_is_yours() -> None:
     added = make_model(FILE, "D1N4148X", "diode", "1N4148-acme", "acme.lib", LIBRARY, fake_measure)
     assert added.model.yours and not LIBRARY.get("1N4148").yours
+
+
+# D-441: MOSFETs from a .model card of any MOSFET type, or a maker's .subckt
+MOSFETS = (Path(__file__).parents[1] / "fixtures" / "models" / "mosfets_own.lib").read_text()
+
+
+def test_a_files_mosfets_are_its_nmos_pmos_cards_and_subcircuits() -> None:
+    found = {f.name: f for f in cards_in(MOSFETS)}
+    assert [(f.name, f.spice_type, f.part_types) for f in found.values()] == [
+        ("NFET1", "NMOS", ("mosfet",)), ("PFET1", "PMOS", ("mosfet",)),
+        ("ACME7000", "SUBCKT", ("mosfet",)),  # three nodes: only a MOSFET
+        ("ACME250", "SUBCKT", ("mosfet", "opamp")),  # five, with an M element: a MOSFET first
+    ]  # fmt: skip
+    acme = found["ACME7000"]  # numbered nodes: the comment names them, drain gate source
+    assert acme.guesses == {"mosfet": ("D", "G", "S")} and acme.polarity == "n"
+    thermal = found["ACME250"]  # named nodes; its inner card is a PMOS
+    assert thermal.guesses is not None and thermal.polarity == "p"
+    assert thermal.guesses["mosfet"] == ("D", "G", "S", "", "")
+
+
+def test_a_mosfets_guess_reads_its_nodes_then_its_comment() -> None:
+    def guess(head: str, comment: str = "") -> tuple[str, ...] | None:
+        found = cards_in(f"{comment}\n{head}\nM1 1 2 3 3 MM\n.model MM NMOS\n.ends\n")
+        return (found[0].guesses or {})["mosfet"]
+
+    assert guess(".subckt F gate source drain") == ("G", "S", "D")
+    assert guess(".subckt F 1 2 3", "* pins: Gate, Drain, Source") == ("G", "D", "S")
+    assert guess(".subckt F 1 2 3 4") == ("D", "G", "S", "")  # no word for it: D, G, S
+
+
+def test_a_mosfet_subcircuit_is_wrapped_in_drain_gate_source() -> None:
+    added = make_model(MOSFETS, "ACME250", "mosfet", "ACME250-mine", "acme.lib", LIBRARY,
+                       fake_measure, ["S", "G", "D", "", ""])  # fmt: skip
+    m = added.model
+    assert m.info.kind == "subckt" and m.info.pins == ["D", "G", "S"]
+    assert m.polarity == "p" and m.info.polarity == "p"  # as its inner card says
+    lines = m.card.splitlines()
+    wrapper = lines.index(".subckt ACME250-mine d g s")
+    assert lines[wrapper + 1 : wrapper + 4] == [
+        "X1 s g d nc1 nc2 ACME250", "R_nc1 nc1 0 1e12", "R_nc2 nc2 0 1e12",
+    ]  # fmt: skip
+    assert [(c["quantity"], c["at"]) for c in added.checks] == [
+        ("id_off", "VGS 10 V, VDS -10 V"), ("ig_off", "VGS 10 V, VDS -10 V"),
+        ("vgs_th", "ID 1 mA"), ("rds_on", "VGS -10 V, VDS -100 mV"),
+    ]  # P-channel: the gate and drain voltages turned round  # fmt: skip
+    assert m.threshold == 2.2  # no card to read VTO from: the threshold measured when added
+    said = make_model(MOSFETS, "ACME250", "mosfet", "A", "acme.lib", LIBRARY, fake_measure,
+                      ["D", "G", "S", "", ""], polarity="n")  # fmt: skip
+    assert said.model.polarity == "n"  # the user's say wins
+    with pytest.raises(ModelError, match="Put each of D, G and S on one of ACME250's nodes"):
+        make_model(MOSFETS, "ACME250", "mosfet", "A", "acme.lib", LIBRARY, fake_measure,
+                   ["D", "G", "", "", ""])  # fmt: skip
+
+
+def test_a_mosfet_that_conducts_held_off_has_its_pins_wrong() -> None:
+    def leaky(model: Model, models: ModelLibrary, quantity: str, c: dict[str, float]) -> float:
+        return 0.4 if quantity == "id_off" else fake_measure(model, models, quantity, c)
+
+    with pytest.raises(ModelError, match=r"Held off, ACME7000 passes 400 mA at its drain: the "
+                       r"pin order is probably wrong.* Or it's a P-channel part"):  # fmt: skip
+        make_model(MOSFETS, "ACME7000", "mosfet", "A", "acme.lib", LIBRARY, leaky)
+    # a .model card's pins can't be wrong: an odd reading only warns
+    added = make_model(MOSFETS, "NFET1", "mosfet", "NFET1-mine", "acme.lib", LIBRARY, leaky)
+    assert [c["plausible"] for c in added.checks] == [False, True, True, True]
+
+
+def test_an_nmos_card_is_a_mosfet_on_four_pins() -> None:
+    added = make_model(MOSFETS, "NFET1", "mosfet", "NFET1-mine", "acme.lib", LIBRARY, fake_measure)
+    m = added.model
+    assert m.statement is not None and m.statement.type == "NMOS" and m.polarity == "n"
+    assert not m.depletion and m.info.manufacturer == "Acme"
+    assert m.threshold == 2.1  # its card's VTO
+    p = make_model(MOSFETS, "PFET1", "mosfet", "PFET1-mine", "acme.lib", LIBRARY, fake_measure)
+    assert p.model.polarity == "p"
+
+
+def test_an_added_mosfet_netlists_with_its_body_or_its_drain_meter() -> None:
+    """D-441: an NMOS card's body goes on its source; a subcircuit's drain current is read
+    at the operating point through a 0 V source (`meters`), as a triode's plate is."""
+    nmos = make_model(MOSFETS, "NFET1", "mosfet", "N1", "m.lib", LIBRARY, fake_measure).model
+    sub = make_model(MOSFETS, "ACME7000", "mosfet", "A7", "m.lib", LIBRARY, fake_measure).model
+    lib = ModelLibrary({"N1": nmos, "A7": sub})
+    b = (
+        CircuitBuilder("fets").part("V1", "vsource", "vd", "0", value=9)
+        .part("Q1", "mosfet", "vd", "vd", "0", model="N1")
+        .part("Q2", "mosfet", "vd", "vd", "0", model="A7")
+    )  # fmt: skip
+    op = generate_netlist(b.build(), lib, Op())
+    lines = op.text.splitlines()
+    assert f"M_Q1 {op.node('vd')} {op.node('vd')} 0 0 N1" in lines
+    assert f"V_MQ2_D {op.node('vd')} m_q2_d DC 0" in lines
+    assert f"X_Q2 m_q2_d {op.node('vd')} 0 A7" in lines
+    assert op.meters == {"Q2.id": "V_MQ2_D"} and op.devices == {"Q1": "M_Q1"}
+    # no meter but at the operating point
+    ac = generate_netlist(b.build(), lib, Ac(inject="vd")).text.splitlines()
+    assert f"X_Q2 {op.node('vd')} {op.node('vd')} 0 A7" in ac
+
+
+def test_a_mosfets_package_is_read_only_beside_its_leg_order() -> None:
+    """D-442: a model doesn't carry its legs; a maker's comment sometimes names them. A
+    TO-92 needs its order on the same line (a D G S line elsewhere is the node order); a
+    TO-220 is G-D-S unless its line says otherwise."""
+    assert package_in("* ACME, TO-92 (SGD)") == ("TO-92 (SGD)", "ACME, TO-92 (SGD)")
+    assert package_in("* package TO92, pinout: d-g-s")[0] == "TO-92 (DGS)"
+    assert package_in("* nodes: D G S\n* TO-92")[0] == ""  # the order isn't the legs'
+    assert package_in("* IRF-ish, TO-220AB")[0] == "TO-220 (GDS)"
+    assert package_in("* TO-220 G S D")[0] == ""  # not one we have: asked
+    assert package_in("* Connections: drain gate source") == ("", "")
+    found = {f.name: f for f in cards_in(MOSFETS)}
+    assert found["ACME7000"].package == "TO-92 (SGD)" and found["ACME250"].package == ""
+    assert cards_in("* BS-ish TO-92 DGS\n.model Q9 VDMOS(VTO=2)\n")[0].package == "TO-92 (DGS)"
+
+
+def test_an_added_mosfets_package_goes_on_its_record_and_the_board() -> None:
+    """D-442: read from the file it says so; chosen, it says that; none, no board."""
+    read = make_model(MOSFETS, "ACME7000", "mosfet", "A7", "m.lib", LIBRARY, fake_measure,
+                      package="TO-92 (SGD)").model  # fmt: skip
+    assert read.info.package is not None
+    assert read.info.package.pins == {"S": 1, "G": 2, "D": 3}
+    assert (
+        read.info.package.source
+        == "Read from m.lib's comment: ACME7000 N-channel MOSFET, 60 V 0.2 A, TO-92 (SGD)"
+    )
+    chosen = make_model(MOSFETS, "NFET1", "mosfet", "N1", "m.lib", LIBRARY, fake_measure,
+                        package="TO-220 (GDS)").model  # fmt: skip
+    assert (
+        chosen.info.package is not None
+        and "Chosen from its datasheet" in chosen.info.package.source
+    )
+    none = make_model(MOSFETS, "NFET1", "mosfet", "N2", "m.lib", LIBRARY, fake_measure).model
+    assert none.info.package is None
+    with pytest.raises(ModelError, match="package is one of"):
+        make_model(MOSFETS, "NFET1", "mosfet", "N3", "m.lib", LIBRARY, fake_measure,
+                   package="SOT-23")  # fmt: skip
+    lib = ModelLibrary({"A7": read, "N1": chosen})
+    part = Mosfet(ref="Q1", pos=(0, 0), type="mosfet", model="A7")
+    legs = one_board_part(part, lib, TABLE).footprint
+    assert legs.package == "TO-92" and legs.order == ("S", "G", "D")
+    power = one_board_part(part.model_copy(update={"model": "N1"}), lib, TABLE).footprint
+    assert power.package == "TO-220" and power.order == ("G", "D", "S")

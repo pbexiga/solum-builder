@@ -1,0 +1,46 @@
+* boost
+V1 in 0 DC 12
+R1 in peak 0.22
+C1 peak 0 0.00047
+C2 peak 0 1e-07
+C7 in 0 1e-07
+C3 ct 0 4.7e-10
+B_U1_out 0 u1_bst I={min((4.65e-05*(min(1.36363636364,max(v(peak,0),1e-3)*0.122871428571))^2/(0.0001*(min(1.36363636364,max(v(peak,0),1e-3)*0.122871428571))/max(v(peak,0),1e-3)+1.95477272727e-06))/max(v(ht,0),1),(min(1.36363636364,max(v(peak,0),1e-3)*0.122871428571))/2)*0.5*(1+tanh(400*(1.25-v(fb,0))))}
+R_U1_leak u1_bst 0 1000000000
+D_U1_1 u1_bst ht BYV26
+B_U1_in peak 0 I={v(ht,0)*(min((4.65e-05*(min(1.36363636364,max(v(peak,0),1e-3)*0.122871428571))^2/(0.0001*(min(1.36363636364,max(v(peak,0),1e-3)*0.122871428571))/max(v(peak,0),1e-3)+1.95477272727e-06))/max(v(ht,0),1),(min(1.36363636364,max(v(peak,0),1e-3)*0.122871428571))/2)*0.5*(1+tanh(400*(1.25-v(fb,0)))))/(0.93*max(v(peak,0),1e-3))}
+B_U1_q in 0 I={0.0025}
+R_U1_pswc peak 0 1000000000
+R_U1_pswe swe 0 1000000000
+R_U1_pct ct 0 1000000000
+R_U1_pfb fb 0 1000000000
+R_U1_pdrc peak 0 1000000000
+L1 peak ht1 0.0001
+D1 swe gate 1N4148
+Q1 0 swe gate MPS751
+R3 swe 0 1000
+M_Q2 ht1 gate 0 IRF740
+D2 ht1 ht BYV26
+C5 ht 0 1e-08
+C6 ht 0 4.7e-06
+R4 ht fb 330000
+R2 fb 0 1800
+C4 fb 0 1e-07
+R9 ht 0 23041.7
+* 1N4148 small-signal silicon diode (our fit to Diotec's and onsemi's sheets)
+* Fitted by Solum Builder to Diotec 1N4148, 1N4150, 1N4151, 1N4448 data sheet, Version 2023-08-17, Forward characteristics (typical values), Tj = 25 °C, from 2.4 mA (read from the PDF's vector drawing, centre of the drawn line) (D-156)
+.model 1N4148 D(is=2.32e-09 n=1.797 rs=0.2449 cjo=4e-12 bv=100 ibv=0.0001)
+* BYV26E ultra-fast avalanche diode, 1000 V 1 A: a high-voltage boost's rectifier (our fit to Vishay's sheet)
+* Fitted by Solum Builder to Vishay BYV26A-E data sheet, Rev. 1.8, 21-Feb-18 (doc 86040), Fig. 4 - Forward Current vs. Forward Voltage (captioned 'Max. Reverse Current vs. Junction Temperature' on the sheet, a slip: its axes are IF and VF), the Tj = 25 °C curve, read from the PDF's vector drawing (D-156)
+.model BYV26 D(is=1.482e-06 n=4.83 rs=0.7346 cjo=3.711e-11 vj=0.3895 m=0.3508 tt=1.082e-07 bv=1100 ibv=0.0001)
+* IRF740 N-channel power MOSFET, 400 V 10 A (TO-220; a high-voltage boost's switch), our model from Vishay's sheet
+* Built by Solum Builder from Vishay IRF740 data sheet, S21-0853-Rev. D (16-Aug-2021, document 91054) (D-443)
+.model IRF740 VDMOS(vto=4.2612 kp=10.63 ksubthres=0.32888 mtriode=0.89385 lambda=0.0028292
++ rs=0.030822 rd=0.32065 cgs=1.1467e-09 cgdmax=2.238e-09 cgdmin=1e-14 a=0.51919
++ cjo=1.3166e-09 m=0.82736 vj=2.4272 is=2.1022e-09 n=1.3927 rb=0.010388)
+* MPS751 PNP, 60 V 2 A (low saturation voltage; a switch's driver or turn-off), our fit to onsemi's sheet
+* Fitted by Solum Builder to onsemi MPS650/MPS651/MPS750/MPS751 data sheet, Rev. 4 (September 2013, MPS650/D), its typical curves (D-163)
+.model MPS751 PNP(is=1e-11 nf=1.193 bf=180 ise=2.521e-12 ne=1.591 ikf=2.247 br=100 isc=2.966e-10 nc=1.518 re=0.005628 rc=0.04599 vje=0.75 mje=0.33 vjc=0.75 mjc=0.33 tf=2.122e-09 nkf=0.5396 nr=1.193)
+.save all @d1[id] @d2[id] @q1[ic] @q1[ib] @m_q2[id]
+.op
+.end

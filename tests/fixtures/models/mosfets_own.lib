@@ -1,0 +1,30 @@
+* MOSFET cards for Tools -> Add a model's tests (D-441), written for these tests in the
+* styles makers' files use. Not real parts: the values are round numbers near a 2N7000's.
+*
+* A level-1 N-channel card (four pins in ngspice: the netlist puts the body on the source)
+.model NFET1 NMOS(LEVEL=1 VTO=2.1 KP=0.1 LAMBDA=0.01 mfg=Acme)
+* Its P-channel twin
+.model PFET1 PMOS(LEVEL=1 VTO=-2.1 KP=0.05 LAMBDA=0.01)
+*
+* ACME7000 N-channel MOSFET, 60 V 0.2 A, TO-92 (SGD)
+* Connections: drain gate source
+.SUBCKT ACME7000 10 20 30
+M1 1 2 3 3 MMAIN L=1u W=1u
+RD 10 1 0.5
+RS 30 3 0.05
+RG 20 2 10
+DBODY 3 10 DBODY
+CGS 2 3 20p
+CGD 1 2 5p
+.MODEL MMAIN NMOS(LEVEL=3 VTO=2.1 KP=0.2 THETA=0.1 ETA=0.001)
+.MODEL DBODY D(IS=1e-12 RS=0.1 N=1.2 BV=70)
+.ENDS ACME7000
+*
+* ACME250 P-channel, thermal version: nodes drain gate source Tj Tcase
+.subckt ACME250 d g s tj tcase
+M1 d g s s MP
+DBODY d s DP
+RTH tj tcase 100
+.model MP PMOS(LEVEL=1 VTO=-2.0 KP=0.05)
+.model DP D(IS=1e-12 N=1.2)
+.ends ACME250

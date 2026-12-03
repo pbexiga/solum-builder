@@ -19,6 +19,7 @@ from collections.abc import Iterable
 
 import numpy as np
 
+from solum.circuit.boost import boost_wiring
 from solum.circuit.chips import left_out, supply_nets
 from solum.circuit.connectivity import GROUND, Nets
 from solum.circuit.parts import closed_contacts, pin_offsets, switch_contacts
@@ -28,12 +29,14 @@ from solum.circuit.schema import (
     AmpInput,
     Battery,
     Bjt,
+    Boost,
     Capacitor,
     ChargePump,
     Circuit,
     DcJack,
     Diode,
     Guitar,
+    HvModule,
     Inductor,
     Inverter,
     Jack,
@@ -100,6 +103,16 @@ def spice_edges(circuit: Circuit, nets: Nets) -> list[Edge]:
                 edges += _guitar_edges(nets, p)
             case Regulator():  # out held above gnd; the input only draws current (D-437)
                 edges.append((nets.net_of(p.ref, "out"), nets.net_of(p.ref, "gnd")))
+            case Boost():  # pins leaked to gnd, its output fed through a diode (D-444)
+                gnd = nets.net_of(p.ref, "gnd")
+                edges += [
+                    (nets.net_of(p.ref, pin), gnd) for pin in ("swc", "swe", "ct", "fb", "drc")
+                ]
+                if out := boost_wiring(circuit, nets, p).out:
+                    edges.append((out, gnd))
+            case HvModule():  # its output fed from nothing but a current; SHDN leaked
+                gnd = nets.net_of(p.ref, "gnd")
+                edges += [(nets.net_of(p.ref, "out"), gnd), (nets.net_of(p.ref, "shdn"), gnd)]
             case AmpInput():
                 edges.append((nets.net_of(p.ref, "in"), GROUND))
             case Battery():
@@ -133,8 +146,12 @@ def bias_edges(circuit: Circuit, nets: Nets) -> list[Edge]:
             case ChargePump():  # its pins, and the nets it drives through its parts (D-226)
                 pins = [nets.net_of(p.ref, pin) for pin in pin_offsets(p)]
                 edges += [(pins[0], n) for n in [*pins[1:], *pump_wiring(circuit, nets, p).driven]]
-            case Regulator():  # its pins: the output is driven from the input (D-227)
+            case Regulator() | HvModule():  # its pins: the output driven from the input
                 edges += _all_pins(nets, p)
+            case Boost():  # its pins, and the output it drives through its parts (D-444)
+                pins = [nets.net_of(p.ref, pin) for pin in pin_offsets(p)]
+                out = boost_wiring(circuit, nets, p).out
+                edges += [(pins[0], n) for n in [*pins[1:], *([out] if out else [])]]
             case Battery():
                 edges += _battery_edges(circuit, nets, p)
             case DcJack() if not p.plugged:
@@ -174,6 +191,7 @@ def bias_anchors(circuit: Circuit, nets: Nets) -> set[str]:
         "mosfet": ("D", "S"),
         "triode": ("P", "K"),  # a tube's plate and cathode, as a JFET's drain and source
         "regulator": ("out",),
+        "hvmodule": ("out",),
     }
     for p in circuit.parts:
         for pin in driven.get(p.type, ()):
@@ -181,6 +199,8 @@ def bias_anchors(circuit: Circuit, nets: Nets) -> set[str]:
                 found.add(nets.net_of(p.ref, pin))
         if isinstance(p, ChargePump):
             found |= set(pump_wiring(circuit, nets, p).driven)
+        if isinstance(p, Boost) and (out := boost_wiring(circuit, nets, p).out):
+            found.add(out)
         if isinstance(p, VSource) or (isinstance(p, Battery) and battery_of(circuit, nets) is p):
             found |= {nets.net_of(p.ref, "+"), nets.net_of(p.ref, "-")}
     return found

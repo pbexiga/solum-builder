@@ -28,6 +28,8 @@ def _op(engine: SimEngine, models: ModelLibrary, b: CircuitBuilder) -> dict[str,
             vec = f"@{name.lower()}[{key}]"
             if vec in vectors:
                 out[f"{ref}.{key}"] = float(vectors[vec][0].real)
+    for key, name in netlist.meters.items():  # a subcircuit's pin current through 0 V
+        out[key] = float(vectors[f"{name.lower()}#branch"][0].real)
     for vec in vectors:  # a source's current, into its + terminal: "V1.i"
         if vec.endswith("#branch"):
             out[f"{vec.removesuffix('#branch').upper()}.i"] = float(vectors[vec][0].real)
@@ -197,17 +199,44 @@ def jfet_vp(engine: SimEngine, models: ModelLibrary, model: Model, vds: float, i
     return (on + off) / 2
 
 
-def _mosfet_id(
+def _mosfet_op(
     engine: SimEngine, models: ModelLibrary, model: Model, vgs: float, vds: float | None
-) -> float:
-    """Drain current at `vgs`, the drain at `vds` (None: tied to the gate)."""
+) -> dict[str, float]:
+    """A MOSFET's operating point with its gate at `vgs` and its drain at `vds` (None: tied
+    to the gate), the source grounded: `Q1.id` its drain current, `V2.i` the gate source's."""
     b = CircuitBuilder("mosfet").part("V2", "vsource", "VG", "0", value=vgs)
     drain = "VG"
     if vds is not None:
         b.part("V1", "vsource", "VD", "0", value=vds)
         drain = "VD"
     b.part("Q1", "mosfet", drain, "VG", "0", model=model.id)
-    return abs(_op(engine, models, b)["Q1.id"])
+    return _op(engine, models, b)
+
+
+def _mosfet_id(
+    engine: SimEngine, models: ModelLibrary, model: Model, vgs: float, vds: float | None
+) -> float:
+    """Drain current at `vgs`, the drain at `vds` (None: tied to the gate)."""
+    return abs(_mosfet_op(engine, models, model, vgs, vds)["Q1.id"])
+
+
+def _sign(model: Model) -> float:
+    """1 for an N-channel (or NPN) part, -1 for a P-channel one: a condition written for
+    N-channel, times this, is the same test of a P-channel part."""
+    return -1.0 if model.polarity == "p" else 1.0
+
+
+def mosfet_off(
+    engine: SimEngine, models: ModelLibrary, model: Model, vgs: float, vds: float
+) -> tuple[float, float]:
+    """A MOSFET held off (D-441): its drain current and its gate current (both A, as
+    magnitudes) with the gate at `vgs` and the drain at `vds`, given for N-channel (a
+    P-channel part's are turned round). A real part passes next to nothing at either; a
+    subcircuit with its nodes in the wrong order conducts through its body diode or its
+    channel at one of them (every wrong order of three was tried)."""
+    s = _sign(model)
+    point = _mosfet_op(engine, models, model, s * vgs, s * vds)
+    return abs(point["Q1.id"]), abs(point["V2.i"])
 
 
 def _bisect(f: Callable[[float], float], lo: float, hi: float, target: float) -> float:
@@ -219,8 +248,10 @@ def _bisect(f: Callable[[float], float], lo: float, hi: float, target: float) ->
 
 
 def mosfet_vgs_th(engine: SimEngine, models: ModelLibrary, model: Model, id: float) -> float:
-    """Gate threshold as sheets test it: drain tied to gate (VDS = VGS), at `id` amps."""
-    return _bisect(lambda v: _mosfet_id(engine, models, model, v, None), 0.0, 10.0, id)
+    """Gate threshold as sheets test it: drain tied to gate (VDS = VGS), at `id` amps;
+    negative for a P-channel part."""
+    s = _sign(model)
+    return s * _bisect(lambda v: _mosfet_id(engine, models, model, s * v, None), 0.0, 10.0, id)
 
 
 def mosfet_vds_on(
@@ -228,6 +259,16 @@ def mosfet_vds_on(
 ) -> float:
     """Drain-source on-voltage at `vgs`, where the drain current reaches `id` amps."""
     return _bisect(lambda v: _mosfet_id(engine, models, model, vgs, v), 0.0, 20.0, id)
+
+
+def mosfet_rds_on(
+    engine: SimEngine, models: ModelLibrary, model: Model, vgs: float, vds: float
+) -> float:
+    """On-resistance (ohms, D-441): `vds` over the drain current with the gate at `vgs`,
+    both given for N-channel. A small `vds` keeps it in the ohmic region, where a sheet's
+    RDS(on) is measured."""
+    s = _sign(model)
+    return vds / _mosfet_id(engine, models, model, s * vgs, s * vds)
 
 
 def opamp_open_loop(
@@ -412,6 +453,57 @@ def regulator_vout(
     return _op(engine, models, b)["o"]
 
 
+def boost_jig(model_id: str, supply: float, r_top: float, load: float | None) -> CircuitBuilder:
+    """a-wai/boost_psu as drawn (D-443) around the boost chip `model_id`, from `supply`
+    volts, FB's divider `r_top` over 1.8k, and a resistor drawing `load` amps at the output
+    it sets (None: no load). The output net is "ht"."""
+    b = (
+        CircuitBuilder("boost").part("V1", "vsource", "in", "0", value=supply)
+        .part("R1", "resistor", "in", "peak", value="0.22")
+        .part("C1", "capacitor", "peak", "0", value="470u", kind="electrolytic")
+        .part("C2", "capacitor", "peak", "0", value="100n", kind="film")
+        .part("C7", "capacitor", "in", "0", value="100n", kind="film")
+        .part("C3", "capacitor", "ct", "0", value="470p", kind="c0g")
+        .part("U1", "boost", model=model_id, pins={
+            "swc": "peak", "swe": "swe", "ct": "ct", "gnd": "0", "fb": "fb", "vcc": "in",
+            "ipk": "peak", "drc": "peak"})
+        .part("L1", "inductor", "peak", "ht1", value="100u")
+        .part("D1", "diode", "swe", "gate", model="1N4148")
+        .part("Q1", "bjt", "0", "swe", "gate", model="MPS751")
+        .part("R3", "resistor", "swe", "0", value="1k")
+        .part("Q2", "mosfet", "ht1", "gate", "0", model="IRF740")
+        .part("D2", "diode", "ht1", "ht", model="BYV26")
+        .part("C5", "capacitor", "ht", "0", value="10n", kind="film")
+        .part("C6", "capacitor", "ht", "0", value="4.7u", kind="electrolytic")
+        .part("R4", "resistor", "ht", "fb", value=format_value(r_top, 6))
+        .part("R2", "resistor", "fb", "0", value="1.8k")
+        .part("C4", "capacitor", "fb", "0", value="100n", kind="film")
+    )  # fmt: skip
+    if load:
+        vset = 1.25 * (1 + r_top / 1.8e3)
+        b.part("R9", "resistor", "ht", "0", value=format_value(vset / load, 6))
+    return b
+
+
+def boost_vout(engine: SimEngine, models: ModelLibrary, model: Model, supply: float,
+               load: float, r_top: float) -> float:  # fmt: skip
+    """A boost chip's output (V) in `boost_jig`."""
+    return _op(engine, models, boost_jig(model.id, supply, r_top, load))["ht"]
+
+
+def module_vout(engine: SimEngine, models: ModelLibrary, model: Model, supply: float,
+                load: float, set_to: float) -> float:  # fmt: skip
+    """A high-voltage module's output (V) set to `set_to` from `supply`, SHDN tied to VIN,
+    with a resistor drawing `load` amps at that voltage."""
+    b = (
+        CircuitBuilder("module").part("V1", "vsource", "in", "0", value=supply)
+        .part("M1", "hvmodule", model=model.id, volts=set_to,
+              pins={"vin": "in", "shdn": "in", "gnd": "0", "out": "o"})
+        .part("R1", "resistor", "o", "0", value=format_value(set_to / load, 6))
+    )  # fmt: skip
+    return _op(engine, models, b)["o"]
+
+
 def triode_ia(engine: SimEngine, models: ModelLibrary, model: Model, b_plus: float, ra: float,
               rk: float) -> float:  # fmt: skip
     """A triode's plate current in a common-cathode stage with cathode bias, as a sheet's
@@ -493,6 +585,12 @@ def measure(engine: SimEngine, models: ModelLibrary, model: Model, quantity: str
             return mosfet_vgs_th(engine, models, model, c["id"])
         case "vds_on":
             return mosfet_vds_on(engine, models, model, c["vgs"], c["id"])
+        case "rds_on":
+            return mosfet_rds_on(engine, models, model, c["vgs"], c["vds"])
+        case "id_off":
+            return mosfet_off(engine, models, model, c["vgs"], c["vds"])[0]
+        case "ig_off":
+            return mosfet_off(engine, models, model, c["vgs"], c["vds"])[1]
         case "aol_db":
             return opamp_open_loop(engine, models, model, c["supply"], c.get("comp", 0.0))[0]
         case "gbw":
@@ -523,6 +621,10 @@ def measure(engine: SimEngine, models: ModelLibrary, model: Model, quantity: str
             return triode_point(engine, models, model, c["va"], c["vgk"])[2]
         case "mu":
             return triode_point(engine, models, model, c["va"], c["vgk"])[3]
+        case "vout" if model.info.type == "boost":
+            return boost_vout(engine, models, model, c["supply"], c["load"], c["r_top"])
+        case "vout" if model.info.type == "hvmodule":
+            return module_vout(engine, models, model, c["supply"], c["load"], c["set_to"])
         case "vout" if model.info.type == "regulator":
             return regulator_vout(engine, models, model, c["supply"], c["load"])
         case "vout":

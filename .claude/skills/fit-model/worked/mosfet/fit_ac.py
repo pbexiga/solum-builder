@@ -5,11 +5,13 @@ held. Run: python .claude/skills/fit-model/worked/mosfet/fit_ac.py 2N7000
 
 import importlib
 import math
+import os
 import sys
 
 import numpy as np
 
-from scratch.fit.mosfet.fit_vdmos import ENGINE, card
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from fit_vdmos import ENGINE, card  # noqa: E402
 from scripts.fit_models import least_squares
 
 CAP = ("cgs", "cgdmax", "cgdmin", "a", "cjo", "m", "vj")
@@ -18,19 +20,32 @@ LINEAR = {"m"}
 F = 1e6
 
 
-def caps(dc: dict[str, float], p: dict[str, float], vds: list[float], vgs: float = 0.0) -> np.ndarray:
+def caps(
+    dc: dict[str, float], p: dict[str, float], vds: list[float], vgs: float = 0.0
+) -> np.ndarray:
     """Rows of (Ciss, Coss, Crss) in farads at each VDS, at `vgs`."""
     lines = []
     for k, v in enumerate(vds):
-        lines += [f"Vga{k} ga{k} 0 dc {vgs} ac 1", f"Vda{k} da{k} 0 dc {v}", f"Ma{k} da{k} ga{k} 0 MT",
-                  f"Vgb{k} gb{k} 0 dc {vgs}", f"Vdb{k} db{k} 0 dc {v} ac 1", f"Mb{k} db{k} gb{k} 0 MT"]
+        lines += [
+            f"Vga{k} ga{k} 0 dc {vgs} ac 1",
+            f"Vda{k} da{k} 0 dc {v}",
+            f"Ma{k} da{k} ga{k} 0 MT",
+            f"Vgb{k} gb{k} 0 dc {vgs}",
+            f"Vdb{k} db{k} 0 dc {v} ac 1",
+            f"Mb{k} db{k} gb{k} 0 MT",
+        ]
     net = "caps\n" + "\n".join(lines) + f"\n.ac lin 1 {F} {F}\n{card('MT', {**dc, **p})}\n.end\n"
     vec = ENGINE.run(net).plot("ac").vectors
     w = 2 * math.pi * F
     out = []
     for k in range(len(vds)):
-        out.append((abs(vec[f"vga{k}#branch"][0]) / w, abs(vec[f"vdb{k}#branch"][0]) / w,
-                    abs(vec[f"vda{k}#branch"][0]) / w))
+        out.append(
+            (
+                abs(vec[f"vga{k}#branch"][0]) / w,
+                abs(vec[f"vdb{k}#branch"][0]) / w,
+                abs(vec[f"vda{k}#branch"][0]) / w,
+            )
+        )
     return np.asarray(out)
 
 
@@ -58,8 +73,11 @@ def fit_caps(spec: dict, dc: dict[str, float]) -> dict[str, float]:
             got = caps(dc, _p(x, names), vds, spec.get("cap_vgs", 0.0))
         except Exception:  # noqa: BLE001
             return [10.0] * (3 * len(vds))
-        return [math.log(g / (s * 1e-12)) for row, (_, *sheet) in zip(got, cs)
-                for g, s in zip(row, sheet)]
+        return [
+            math.log(g / (s * 1e-12))
+            for row, (_, *sheet) in zip(got, cs)
+            for g, s in zip(row, sheet)
+        ]
 
     start = spec["cap_start"]
     lo = [0.2 if k == "m" else math.log(1e-14) for k in names]
@@ -91,14 +109,26 @@ def fit_body(spec: dict, dc: dict[str, float]) -> dict[str, float]:
 
 
 if __name__ == "__main__":
-    spec = importlib.import_module(f"scratch.fit.mosfet.spec_{sys.argv[1].lower()}").SPEC
+    spec = importlib.import_module(f"spec_{sys.argv[1].lower()}").SPEC
     dc = spec["dc"]
     cp = fit_caps(spec, dc)
     bp = fit_body(spec, dc)
     full = {**dc, **cp, **bp}
     print(card(sys.argv[1], full))
-    for (v, *sheet), row in zip(spec["caps"], caps(dc, {**cp, **bp}, [v for v, *_ in spec["caps"]])):
-        print(f"  VDS {v:g}: " + ", ".join(f"{n} {g * 1e12:.2f}p ({g / (s * 1e-12) - 1:+.0%})"
-                                         for n, g, s in zip(("Ciss", "Coss", "Crss"), row, sheet)))
+    for (v, *sheet), row in zip(
+        spec["caps"], caps(dc, {**cp, **bp}, [v for v, *_ in spec["caps"]])
+    ):
+        print(
+            f"  VDS {v:g}: "
+            + ", ".join(
+                f"{n} {g * 1e12:.2f}p ({g / (s * 1e-12) - 1:+.0%})"
+                for n, g, s in zip(("Ciss", "Coss", "Crss"), row, sheet)
+            )
+        )
     v, i = body(dc, {**cp, **bp})
-    print("  body: " + ", ".join(f"{vs:g}V {float(np.interp(vs, v, i)) / ia - 1:+.0%}" for vs, ia in spec["body"]))
+    print(
+        "  body: "
+        + ", ".join(
+            f"{vs:g}V {float(np.interp(vs, v, i)) / ia - 1:+.0%}" for vs, ia in spec["body"]
+        )
+    )

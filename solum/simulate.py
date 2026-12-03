@@ -25,7 +25,7 @@ from solum.bias import (
 )
 from solum.cache import CachedEngine, SimCache, cache_from_settings
 from solum.circuit.connectivity import Nets, connect
-from solum.circuit.schema import Circuit, VSource
+from solum.circuit.schema import AmpInput, Circuit, VSource
 from solum.config import Settings
 from solum.linear import Ports, held_nodes, port_admittance, port_nodes
 from solum.models import ModelLibrary, load_models
@@ -303,6 +303,22 @@ class Simulator:
         netlist = generate_netlist(biased, self.models, sweep)
         _, responses = _ac_vectors(self._run(netlist, "ac"), netlist)
         return complex(responses[net][0]), self._saturated(biased)
+
+    def supply_ripple(
+        self, circuit: Circuit, net: str, freqs: Sequence[float]
+    ) -> list[float] | None:
+        """How much of a ripple on supply `net` reaches the pedal's output (the amp's input),
+        at each of `freqs`, as a ratio of volts: 1 A AC driven into `net`, the guitar silent,
+        the output read over `net` (D-444). None with no amp drawn."""
+        amp = next((p for p in circuit.parts if isinstance(p, AmpInput)), None)
+        if amp is None:
+            return None
+        out = connect(circuit).net_of(amp.ref, "in")
+        sweep = Ac(start=min(freqs), stop=max(freqs), per_decade=20, inject=net)
+        result = self.ac(circuit, sweep)
+        seen = np.abs(result.responses[out]) / np.maximum(np.abs(result.responses[net]), 1e-30)
+        logs = np.log10(result.freq)
+        return [float(np.interp(math.log10(f), logs, seen)) for f in freqs]
 
     def linearise(self, circuit: Circuit, sweep: Ac | None = None) -> Linearised:
         """The AC response, and every semiconductor as an N-port admittance at the

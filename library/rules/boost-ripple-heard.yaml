@@ -1,0 +1,61 @@
+id: boost-ripple-heard
+layer: operating_point
+severity: warning
+check: boost_ripple_heard
+title: Boost converter's bursts reach the output
+message: "{ref}'s bursts on {net} (about {bursts} at {lo} to {hi}) reach the output at {volts} peak to peak: a whine you'll hear."
+why: >
+  A boost chip run lightly fires in bursts: its output steps up and sags back hundreds of
+  times a second, about 1 V on a 230 V supply (measured on the high-voltage boost block,
+  D-444; the simulation runs its average and doesn't show them). Whatever part of that
+  reaches the pedal's output is a tone in the audio band. Above about 30 µV peak to peak
+  (about −100 dBV) it can be heard: a quiet pedal hisses at −90 to −100 dBV, but the ear
+  hears a tone against only the hiss near its own frequency, about 20 dB less, and a
+  high-gain amp makes it louder still with nothing playing.
+fix: "Filter {net} before the stages it feeds: a resistor and a big cap (10k and 47 µF, 400 V, is about −70 dB at 1 kHz), or a second RC; or feed the stage's plate from a filtered node."
+fixtures:
+  bad:
+    # the supply straight into a 1M/10k divider to the output: −40 dB, about 12 mV
+    - rails: {V+: 9}
+      parts:
+        - {ref: V1, type: vsource, nets: [VIN, GND], value: 12}
+        - {ref: R1, type: resistor, nets: [VIN, PEAK], value: "0.22"}
+        - {ref: C1, type: capacitor, nets: [PEAK, GND], value: 470u, kind: electrolytic}
+        - {ref: C3, type: capacitor, nets: [CT, GND], value: 470p, kind: c0g}
+        - {ref: U1, type: boost, model: MC34063A, pins: {swc: PEAK, swe: SWE, ct: CT, gnd: GND, fb: FB, vcc: VIN, ipk: PEAK, drc: PEAK}}
+        - {ref: L1, type: inductor, nets: [PEAK, SW], value: 100u}
+        - {ref: D1, type: diode, nets: [SWE, GATE], model: 1N4148}
+        - {ref: R3, type: resistor, nets: [SWE, GND], value: 1k}
+        - {ref: Q2, type: mosfet, nets: [SW, GATE, GND], model: IRF740}
+        - {ref: D2, type: diode, nets: [SW, HT], model: BYV26}
+        - {ref: C6, type: capacitor, nets: [HT, GND], value: 4.7u, kind: electrolytic}
+        - {ref: R4, type: resistor, nets: [HT, FB], value: 330k}
+        - {ref: R2, type: resistor, nets: [FB, GND], value: 1.8k}
+        - {ref: C4, type: capacitor, nets: [FB, GND], value: 100n, kind: film}
+        - {ref: R5, type: resistor, nets: [HT, OUT], value: 1M}
+        - {ref: R6, type: resistor, nets: [OUT, GND], value: 10k}
+        - {ref: OUT, type: amp, nets: [OUT]}
+      expect: [U1]
+  good:
+    # through 100k and 100 µF first: under a microvolt
+    - rails: {V+: 9}
+      parts:
+        - {ref: V1, type: vsource, nets: [VIN, GND], value: 12}
+        - {ref: R1, type: resistor, nets: [VIN, PEAK], value: "0.22"}
+        - {ref: C1, type: capacitor, nets: [PEAK, GND], value: 470u, kind: electrolytic}
+        - {ref: C3, type: capacitor, nets: [CT, GND], value: 470p, kind: c0g}
+        - {ref: U1, type: boost, model: MC34063A, pins: {swc: PEAK, swe: SWE, ct: CT, gnd: GND, fb: FB, vcc: VIN, ipk: PEAK, drc: PEAK}}
+        - {ref: L1, type: inductor, nets: [PEAK, SW], value: 100u}
+        - {ref: D1, type: diode, nets: [SWE, GATE], model: 1N4148}
+        - {ref: R3, type: resistor, nets: [SWE, GND], value: 1k}
+        - {ref: Q2, type: mosfet, nets: [SW, GATE, GND], model: IRF740}
+        - {ref: D2, type: diode, nets: [SW, HT], model: BYV26}
+        - {ref: C6, type: capacitor, nets: [HT, GND], value: 4.7u, kind: electrolytic}
+        - {ref: R4, type: resistor, nets: [HT, FB], value: 330k}
+        - {ref: R2, type: resistor, nets: [FB, GND], value: 1.8k}
+        - {ref: C4, type: capacitor, nets: [FB, GND], value: 100n, kind: film}
+        - {ref: R7, type: resistor, nets: [HT, F], value: 100k}
+        - {ref: C7, type: capacitor, nets: [F, GND], value: 100u, kind: electrolytic}
+        - {ref: R5, type: resistor, nets: [F, OUT], value: 1M}
+        - {ref: R6, type: resistor, nets: [OUT, GND], value: 10k}
+        - {ref: OUT, type: amp, nets: [OUT]}

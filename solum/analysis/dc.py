@@ -156,7 +156,7 @@ def saturation(
                     "resistor, not an amplifier.",
                 )
         elif isinstance(part, Mosfet):
-            vto = models.get(part.model).param("vto") or 0.0
+            vto = models.get(part.model).threshold
             drain = currents.get(f"{part.ref}.id")
             if drain is None:
                 continue

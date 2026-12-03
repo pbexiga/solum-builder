@@ -448,8 +448,10 @@ class ModelImportRequest(BaseModel):
     card: str = ""
     part_type: ModelType = "bjt"
     id: str = ""
-    pins: list[str] | None = None  # an op-amp's: the pin on each node of its .subckt
+    pins: list[str] | None = None  # a .subckt's: the pin on each of its nodes
     channels: int = 1  # an op-amp's: how many to a package
+    polarity: Literal["n", "p"] | None = None  # a MOSFET .subckt's channel (D-441)
+    package: str = ""  # a MOSFET's, one of `MOSFET_PACKAGES` ("" none, D-442)
     save: bool = False
 
 
@@ -811,20 +813,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.post("/api/models/import")
     def import_model(req: ModelImportRequest) -> dict[str, Any]:
-        """The cards in an uploaded file (an op-amp `.subckt` with its nodes); or, for one of
-        them, its quick check, and with `save` it joins the user's models (`DATA_DIR/models`)
-        and this library."""
+        """The cards in an uploaded file (a `.subckt` with its nodes and guesses, D-441); or,
+        for one of them, its quick check, and with `save` it joins the user's models
+        (`DATA_DIR/models`) and this library."""
         if not req.card:
             found = cards_in(req.text)
             return {"cards": [{"name": f.name, "spice_type": f.spice_type,
                                "part_types": list(f.part_types), "nodes": list(f.nodes),
-                               "comment": f.comment, "guess": list(f.guess),
+                               "comment": f.comment, "polarity": f.polarity,
+                               "package": f.package, "package_said": f.package_said,
+                               "guesses": {k: list(v) for k, v in (f.guesses or {}).items()},
                                "suggested": suggested_id(f.name, models)}
                               for f in found]}  # fmt: skip
         require_sim()
         added = check_apart(req.text, req.card, req.part_type, req.id or req.card,
                             req.filename, models, req.pins, req.channels,
-                            settings.ngspice_library)  # fmt: skip
+                            settings.ngspice_library, polarity=req.polarity,
+                            package=req.package)  # fmt: skip
         if req.save:
             save_model(added.model, settings.data_dir)
             models.add(added.model)

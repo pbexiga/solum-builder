@@ -1,0 +1,79 @@
+{
+  "id": "NCH6300HV",
+  "type": "hvmodule",
+  "description": "Omnixie NCH6300HV high-voltage boost module: 3.7-15 V in, 100-230 V out set by its trimmer, 60 mA at 170 V from 12 V",
+  "kind": "behavioural",
+  "manufacturer": "Omnixie",
+  "source": {
+    "url": "https://media-cdn.elecrow.com/media/qb/tmp/common/file/2023/09/NCH6300HV_Datasheet_EN_v1.0-final_28dece39a6d0c7161d5fbe3bf464494f.pdf",
+    "retrieved": "2026-12-02",
+    "licence": "values read from the maker's data sheet",
+    "original": "Omnixie"
+  },
+  "datasheet": "https://media-cdn.elecrow.com/media/qb/tmp/common/file/2023/09/NCH6300HV_Datasheet_EN_v1.0-final_28dece39a6d0c7161d5fbe3bf464494f.pdf",
+  "package": {
+    "name": "module (0.1\" pins)",
+    "pins": {
+      "vin": 1,
+      "gnd": 2,
+      "out": 3,
+      "shdn": 4
+    },
+    "source": "Omnixie NCH6300HV datasheet v1.0 (2020-12-03): pins VIN, GND, HVOUT and SHDN on a 0.1\" pitch (page 1; their order on the board as its Physical Dimensions drawing, page 4); numbered here in that order"
+  },
+  "note": "A behavioural model, not the module's circuit (D-444): it holds HVOUT at the voltage its trimmer is set to (the part's Set to), up to the power the sheet says it gives at this input (its typical output current at 170 V: 30 mA from 3.7 V, 40 mA from 5 V, 60 mA from 12 V, in between by a straight line, and 60 mA from 12 to 15 V), sagging past it. The input draws the output's power over 86 % (the sheet's typical efficiency). SHDN must be tied to VIN to turn it on (the sheet: 'MUST be pulled HIGH or VIN'); left open it's off. No reverse-polarity protection (the sheet). Not modelled: its 70 kHz ripple, start-up.",
+  "ratings": {
+    "vs_max": 15.0
+  },
+  "rating_sources": {
+    "vs_max": "Omnixie NCH6300HV datasheet v1.0 (2020-12-03), Technical Specifications: input voltage 15 V max (3.7 V min)"
+  },
+  "params": {
+    "v_min": 100.0,
+    "v_max": 230.0,
+    "vin_min": 3.7,
+    "p_37": 5.1,
+    "p_5": 6.8,
+    "p_12": 10.2,
+    "eta": 0.86
+  },
+  "param_sources": {
+    "v_min": "Omnixie NCH6300HV datasheet v1.0 (2020-12-03), Technical Specifications: output voltage 100 V min (Io = 10 mA)",
+    "v_max": "Omnixie NCH6300HV datasheet v1.0 (2020-12-03), Technical Specifications: output voltage 230 V max (Io = 10 mA)",
+    "vin_min": "Omnixie NCH6300HV datasheet v1.0 (2020-12-03), Technical Specifications: input voltage 3.7 V min",
+    "p_37": "Omnixie NCH6300HV datasheet v1.0 (2020-12-03), Technical Specifications: output current 30 mA typ at VIN = 3.7 V, VOUT = 170 V: 5.1 W",
+    "p_5": "Omnixie NCH6300HV datasheet v1.0 (2020-12-03), Technical Specifications: output current 40 mA typ at VIN = 5.0 V, VOUT = 170 V: 6.8 W",
+    "p_12": "Omnixie NCH6300HV datasheet v1.0 (2020-12-03), Technical Specifications: output current 60 mA typ at VIN = 12 V, VOUT = 170 V: 10.2 W (100 mA max)",
+    "eta": "Omnixie NCH6300HV datasheet v1.0 (2020-12-03), Technical Specifications: efficiency 86 % typ (VIN = 3.7-15 V, 60-80 % of rated load)"
+  },
+  "validation": [
+    {
+      "quantity": "vout",
+      "conditions": {
+        "supply": 12.0,
+        "load": 0.06,
+        "set_to": 170.0
+      },
+      "simulated": 169.843,
+      "datasheet": {
+        "typ": 170.0,
+        "tol": 1.0,
+        "source": "Omnixie NCH6300HV datasheet v1.0 (2020-12-03), Technical Specifications: output current 60 mA typ at VIN = 12 V, VOUT = 170 V (it holds 170 V there)"
+      }
+    },
+    {
+      "quantity": "vout",
+      "conditions": {
+        "supply": 5.0,
+        "load": 0.04,
+        "set_to": 170.0
+      },
+      "simulated": 169.843,
+      "datasheet": {
+        "typ": 170.0,
+        "tol": 1.0,
+        "source": "Omnixie NCH6300HV datasheet v1.0 (2020-12-03), Technical Specifications: output current 40 mA typ at VIN = 5.0 V, VOUT = 170 V"
+      }
+    }
+  ]
+}

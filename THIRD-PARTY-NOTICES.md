@@ -28,7 +28,9 @@ Every model's record (`<type>/<id>.json`) names its source, and
 - **Solum Builder's own** (most of them): fitted to, or estimated from, the makers'
   published data sheets. The values are ours; each record names the sheet.
 - **Values read from the maker's data sheet:** ICL7660 (Renesas), LT1054 (Texas
-  Instruments), MAX1044 (Analog Devices), TC1044S (Microchip), 78L12 (onsemi).
+  Instruments), MAX1044 (Analog Devices), TC1044S (Microchip), 78L12 (onsemi), MC34063A
+  (Texas Instruments; its efficiency and bursts are ours, from a simulation of
+  a-wai/boost_psu, Arnaud Ferraris / LEMON Amps, CERN OHL 1.2), NCH6300HV (Omnixie).
 - **Makers' own model files**, published by the maker with no licence notice and copied
   unchanged, each with its source line: Texas Instruments' op-amp macromodels (LF353,
   LM308, LM358, LM741, MC1458, OP07, RC4558, TL061, TL062; and `TL072_TI_1989.lib` in

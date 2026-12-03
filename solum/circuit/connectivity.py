@@ -16,12 +16,14 @@ from solum.circuit.schema import (
     SUPPLY_SIGNS,
     AmpInput,
     Bjt,
+    Boost,
     Capacitor,
     ChargePump,
     Circuit,
     Diode,
     Guitar,
     Heater,
+    HvModule,
     Inductor,
     Inverter,
     Jack,
@@ -107,7 +109,7 @@ def on_segment(p: Point, a: Point, b: Point) -> bool:
 
 
 # Parts whose pins name an unlabelled net first: "Q4.B" says where you are, "C10.2" doesn't
-ACTIVE_PARTS = (Bjt, Jfet, Mosfet, Opamp, Inverter, Ota, ChargePump, Regulator)
+ACTIVE_PARTS = (Bjt, Jfet, Mosfet, Opamp, Inverter, Ota, ChargePump, Regulator, Boost, HvModule)
 
 
 def _fallback_name(refs: list[PinRef], active: frozenset[str]) -> str:

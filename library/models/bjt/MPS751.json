@@ -1,0 +1,319 @@
+{
+  "id": "MPS751",
+  "type": "bjt",
+  "description": "MPS751 PNP, 60 V 2 A (low saturation voltage; a switch's driver or turn-off), our fit to onsemi's sheet",
+  "spice_name": "MPS751",
+  "kind": "model",
+  "pins": [],
+  "card": "MPS751.lib",
+  "manufacturer": "onsemi",
+  "source": {
+    "url": "https://www.onsemi.com/pdf/datasheet/mps650-d.pdf",
+    "retrieved": "2026-12-02",
+    "licence": "Our own model fitted to the maker's data sheet (D-163): the values are Solum Builder's",
+    "original": "Solum Builder fit"
+  },
+  "datasheet": "https://www.onsemi.com/pdf/datasheet/mps650-d.pdf",
+  "fixes": [],
+  "ratings": {
+    "vceo": 60.0,
+    "ic": 2.0
+  },
+  "rating_sources": {
+    "vceo": "onsemi MPS650/MPS651/MPS750/MPS751 data sheet, Rev. 4 (September 2013, MPS650/D), Maximum Ratings: VCE 60 Vdc (MPS751)",
+    "ic": "onsemi MPS650/MPS651/MPS750/MPS751 data sheet, Rev. 4 (September 2013, MPS650/D), Maximum Ratings: collector current continuous 2.0 Adc"
+  },
+  "package": {
+    "name": "TO-92 (EBC)",
+    "pins": {
+      "E": 1,
+      "B": 2,
+      "C": 3
+    },
+    "source": "onsemi MPS650/MPS651/MPS750/MPS751 data sheet, Rev. 4 (September 2013, MPS650/D), page 1: TO-92 case 29 style 1, 1 emitter, 2 base, 3 collector"
+  },
+  "fit": {
+    "sheet": "onsemi MPS650/MPS651/MPS750/MPS751 data sheet, Rev. 4 (September 2013, MPS650/D)",
+    "figure": "Figure 2. MPS750, MPS751 Typical DC Current Gain (the 25 °C curve, VCE = -2.0 V); Figure 4. MPS750, MPS751 On Voltages (VBE(on) at VCE = -2.0 V); Figure 4. MPS750, MPS751 On Voltages (VCE(sat) at IC/IB = 10); the Electrical Characteristics table: fT 75 MHz minimum at IC = 50 mA, VCE = 5.0 V (the sheet draws no fT figure, so its minimum is used)",
+    "points": [
+      [
+        0.05,
+        150.3
+      ],
+      [
+        0.1,
+        150.3
+      ],
+      [
+        0.2,
+        146.54132012837613
+      ],
+      [
+        0.5,
+        132.32117202167814
+      ],
+      [
+        1.0,
+        110.92466249453943
+      ]
+    ],
+    "curves": {
+      "vbe_on": [
+        [
+          0.05,
+          0.6896696465646556
+        ],
+        [
+          0.1,
+          0.7133474456019407
+        ],
+        [
+          0.2,
+          0.7352606232859226
+        ],
+        [
+          0.5,
+          0.7711035170600535
+        ],
+        [
+          1.0,
+          0.799706449994061
+        ]
+      ],
+      "vce_sat": [
+        [
+          0.05,
+          0.05324033658772907
+        ],
+        [
+          0.1,
+          0.05535748740128628
+        ],
+        [
+          0.2,
+          0.057123793751055946
+        ],
+        [
+          0.5,
+          0.06294608607185438
+        ],
+        [
+          1.0,
+          0.10170360160538636
+        ]
+      ]
+    },
+    "method": "Gummel-Poon (scripts/fit_models.py). IS, NF, BF, ISE, NE, IKF, NKF and RE by least squares on the hFE and VBE(on) curves at VCE = 2 V together (points: the curves read at 1-2-5 steps); no Early voltage (VAF left out): none: the sheet gives no output admittance or output curves (Figure 6's saturation region doesn't show the slope), so the Early effect is left out. BR, ISC, NC and RC by least squares on the VCE(sat) curve, the hFE points held, NR = NF, at IC/IB = 10. CJC from Cobo (one point: VJC, MJC ngspice's defaults); no Cibo on the sheet, so CJE is left out. TF from fT 75 MHz at 50 mA (the Electrical Characteristics table: fT 75 MHz minimum at IC = 50 mA, VCE = 5.0 V (the sheet draws no fT figure, so its minimum is used)), less the junctions' charging time. Fitted curves are matched within 0.1 % (hFE), 1.1 mV (VBE) and 7.3 mV (VCE(sat)). RB, VAR, TR and the temperature terms are ngspice's defaults: the sheet doesn't pin them",
+    "note": "Fitted at 50 mA to 1 A. Below 40 mA the card follows the Gummel-Poon equations, not the sheet. VCE(sat) on the sheet bends up past 0.5 A (0.0746 V at 0.7 A, 0.1055 V at 1 A, 0.22 V at 2 A); the card's is nearly straight (0.081, 0.099, 0.157 V): Gummel-Poon has no quasi-saturation (as the 2N3906's), so the held-out checks stop at 300 mA. Every limit in the table holds. No Early voltage (none on the sheet) and no capacitance curves: fT is the table's minimum. In V6's boost block it only turns the MOSFET's gate off, which the averaged chip never switches (D-443)."
+  },
+  "validation": [
+    {
+      "quantity": "hfe",
+      "conditions": {
+        "ic": 0.05,
+        "vce": 2.0
+      },
+      "simulated": 150.349,
+      "datasheet": {
+        "min": 75.0,
+        "source": "onsemi MPS650/MPS651/MPS750/MPS751 data sheet, Rev. 4 (September 2013, MPS650/D), Electrical Characteristics: hFE at IC = 50 mA, VCE = 2.0 V"
+      }
+    },
+    {
+      "quantity": "hfe",
+      "conditions": {
+        "ic": 0.5,
+        "vce": 2.0
+      },
+      "simulated": 132.238,
+      "datasheet": {
+        "min": 75.0,
+        "source": "onsemi MPS650/MPS651/MPS750/MPS751 data sheet, Rev. 4 (September 2013, MPS650/D), Electrical Characteristics: hFE at IC = 500 mA, VCE = 2.0 V"
+      }
+    },
+    {
+      "quantity": "hfe",
+      "conditions": {
+        "ic": 1.0,
+        "vce": 2.0
+      },
+      "simulated": 111.035,
+      "datasheet": {
+        "min": 75.0,
+        "source": "onsemi MPS650/MPS651/MPS750/MPS751 data sheet, Rev. 4 (September 2013, MPS650/D), Electrical Characteristics: hFE at IC = 1.0 A, VCE = 2.0 V"
+      }
+    },
+    {
+      "quantity": "hfe",
+      "conditions": {
+        "ic": 2.0,
+        "vce": 2.0
+      },
+      "simulated": 82.1049,
+      "datasheet": {
+        "min": 40.0,
+        "source": "onsemi MPS650/MPS651/MPS750/MPS751 data sheet, Rev. 4 (September 2013, MPS650/D), Electrical Characteristics: hFE at IC = 2.0 A, VCE = 2.0 V"
+      }
+    },
+    {
+      "quantity": "vce_sat",
+      "conditions": {
+        "ic": 1.0,
+        "ib": 0.1
+      },
+      "simulated": 0.098564,
+      "datasheet": {
+        "max": 0.3,
+        "source": "onsemi MPS650/MPS651/MPS750/MPS751 data sheet, Rev. 4 (September 2013, MPS650/D), Electrical Characteristics: VCE(sat) at IC = 1.0 A, IB = 100 mA"
+      }
+    },
+    {
+      "quantity": "vce_sat",
+      "conditions": {
+        "ic": 2.0,
+        "ib": 0.2
+      },
+      "simulated": 0.15681,
+      "datasheet": {
+        "max": 0.5,
+        "source": "onsemi MPS650/MPS651/MPS750/MPS751 data sheet, Rev. 4 (September 2013, MPS650/D), Electrical Characteristics: VCE(sat) at IC = 2.0 A, IB = 200 mA"
+      }
+    },
+    {
+      "quantity": "hfe",
+      "conditions": {
+        "ic": 0.07,
+        "vce": 2.0
+      },
+      "simulated": 150.747,
+      "datasheet": {
+        "typ": 150.3,
+        "tol": 7.5,
+        "source": "onsemi MPS650/MPS651/MPS750/MPS751 data sheet, Rev. 4 (September 2013, MPS650/D), Figure 2. MPS750, MPS751 Typical DC Current Gain (the 25 °C curve, VCE = -2.0 V)",
+        "note": "A point of the sheet's typical curve the fit was not given (it was fitted at 1-2-5 steps per decade, this sits between them); within 5 %"
+      }
+    },
+    {
+      "quantity": "vbe",
+      "conditions": {
+        "ic": 0.07,
+        "vce": 2.0
+      },
+      "simulated": 0.700921,
+      "datasheet": {
+        "typ": 0.7026,
+        "tol": 0.01,
+        "source": "onsemi MPS650/MPS651/MPS750/MPS751 data sheet, Rev. 4 (September 2013, MPS650/D), Figure 4. MPS750, MPS751 On Voltages (VBE(on) at VCE = -2.0 V)",
+        "note": "A point of the sheet's typical curve the fit was not given (it was fitted at 1-2-5 steps per decade, this sits between them)"
+      }
+    },
+    {
+      "quantity": "vce_sat",
+      "conditions": {
+        "ic": 0.07,
+        "ib": 0.007
+      },
+      "simulated": 0.0527376,
+      "datasheet": {
+        "typ": 0.0543,
+        "tol": 0.005,
+        "source": "onsemi MPS650/MPS651/MPS750/MPS751 data sheet, Rev. 4 (September 2013, MPS650/D), Figure 4. MPS750, MPS751 On Voltages (VCE(sat) at IC/IB = 10)",
+        "note": "A point of the sheet's typical curve the fit was not given (it was fitted at 1-2-5 steps per decade, this sits between them)"
+      }
+    },
+    {
+      "quantity": "hfe",
+      "conditions": {
+        "ic": 0.15,
+        "vce": 2.0
+      },
+      "simulated": 148.887,
+      "datasheet": {
+        "typ": 148.8,
+        "tol": 7.4,
+        "source": "onsemi MPS650/MPS651/MPS750/MPS751 data sheet, Rev. 4 (September 2013, MPS650/D), Figure 2. MPS750, MPS751 Typical DC Current Gain (the 25 °C curve, VCE = -2.0 V)",
+        "note": "A point of the sheet's typical curve the fit was not given (it was fitted at 1-2-5 steps per decade, this sits between them); within 5 %"
+      }
+    },
+    {
+      "quantity": "vbe",
+      "conditions": {
+        "ic": 0.15,
+        "vce": 2.0
+      },
+      "simulated": 0.726035,
+      "datasheet": {
+        "typ": 0.7265,
+        "tol": 0.01,
+        "source": "onsemi MPS650/MPS651/MPS750/MPS751 data sheet, Rev. 4 (September 2013, MPS650/D), Figure 4. MPS750, MPS751 On Voltages (VBE(on) at VCE = -2.0 V)",
+        "note": "A point of the sheet's typical curve the fit was not given (it was fitted at 1-2-5 steps per decade, this sits between them)"
+      }
+    },
+    {
+      "quantity": "vce_sat",
+      "conditions": {
+        "ic": 0.15,
+        "ib": 0.015
+      },
+      "simulated": 0.0535601,
+      "datasheet": {
+        "typ": 0.0565,
+        "tol": 0.005,
+        "source": "onsemi MPS650/MPS651/MPS750/MPS751 data sheet, Rev. 4 (September 2013, MPS650/D), Figure 4. MPS750, MPS751 On Voltages (VCE(sat) at IC/IB = 10)",
+        "note": "A point of the sheet's typical curve the fit was not given (it was fitted at 1-2-5 steps per decade, this sits between them)"
+      }
+    },
+    {
+      "quantity": "hfe",
+      "conditions": {
+        "ic": 0.3,
+        "vce": 2.0
+      },
+      "simulated": 142.016,
+      "datasheet": {
+        "typ": 141.9,
+        "tol": 7.1,
+        "source": "onsemi MPS650/MPS651/MPS750/MPS751 data sheet, Rev. 4 (September 2013, MPS650/D), Figure 2. MPS750, MPS751 Typical DC Current Gain (the 25 °C curve, VCE = -2.0 V)",
+        "note": "A point of the sheet's typical curve the fit was not given (it was fitted at 1-2-5 steps per decade, this sits between them); within 5 %"
+      }
+    },
+    {
+      "quantity": "vbe",
+      "conditions": {
+        "ic": 0.3,
+        "vce": 2.0
+      },
+      "simulated": 0.750339,
+      "datasheet": {
+        "typ": 0.7531,
+        "tol": 0.01,
+        "source": "onsemi MPS650/MPS651/MPS750/MPS751 data sheet, Rev. 4 (September 2013, MPS650/D), Figure 4. MPS750, MPS751 On Voltages (VBE(on) at VCE = -2.0 V)",
+        "note": "A point of the sheet's typical curve the fit was not given (it was fitted at 1-2-5 steps per decade, this sits between them)"
+      }
+    },
+    {
+      "quantity": "vce_sat",
+      "conditions": {
+        "ic": 0.3,
+        "ib": 0.03
+      },
+      "simulated": 0.0596855,
+      "datasheet": {
+        "typ": 0.0629,
+        "tol": 0.005,
+        "source": "onsemi MPS650/MPS651/MPS750/MPS751 data sheet, Rev. 4 (September 2013, MPS650/D), Figure 4. MPS750, MPS751 On Voltages (VCE(sat) at IC/IB = 10)",
+        "note": "A point of the sheet's typical curve the fit was not given (it was fitted at 1-2-5 steps per decade, this sits between them)"
+      }
+    },
+    {
+      "quantity": "tester_hfe",
+      "conditions": {
+        "vcc": 9.0,
+        "rc": 2400.0,
+        "rb": 2200000.0
+      },
+      "simulated": 115.816,
+      "note": "Gain on the Geofex tester (D-130, D-153): 9 V, collector through 2.4 kΩ, 2.2 MΩ from base to supply; collector current less the leakage, over the base current. Where a measured transistor's form starts."
+    }
+  ]
+}

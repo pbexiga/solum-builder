@@ -83,12 +83,14 @@ from solum.circuit.schema import (
 )
 from solum.circuit.supply import battery_of, live_rails, on_battery, powered_off
 from solum.circuit.switches import CUSTOM
-from solum.models import Model, ModelLibrary
+from solum.guides import FootprintTable
+from solum.models import Model, ModelError, ModelLibrary
 from solum.netlist import NetlistError, boost_peak, pump_frequency
 from solum.rules import graph
 from solum.rules.rule import Layer
 from solum.sim.engine import SimError, singular_nodes, stuck_at
 from solum.simulate import OpResult, Simulator
+from solum.stripboard.board import BoardError, hole_name
 from solum.units import format_quantity, parse_value, series_values
 from solum.view import probe_nets, rail_nets
 
@@ -133,6 +135,7 @@ class Context:
     nodes: Mapping[str, str] = field(default_factory=dict)  # SPICE node → net, for errors
     elements: Mapping[str, str] = field(default_factory=dict)  # SPICE element → ref, for errors
     sim: Simulator | None = None  # for a check that needs more than the `.op` (D-444)
+    table: FootprintTable | None = None  # the board's sizes, for a check on the board (D-449)
 
     @property
     def n(self) -> Nets:
@@ -1524,6 +1527,46 @@ def high_voltage(ctx: Context) -> Iterator[Hit]:
     if abs(found[net]) > SAFE_DC:
         yield Hit(None, (net,), {"net": net, "volts": _q(abs(found[net])),
                                  "limit": _q(SAFE_DC)})  # fmt: skip
+
+
+# IPC-2221B Table 6-1, B2 (bare outer copper, sea level to 3050 m), peak volts → mm: the
+# rows past 150 V, then 0.005 mm a volt past 500 (D-449)
+STRIP_CLEARANCE = ((300.0, 1.25), (500.0, 2.5))
+CLEARANCE_FROM = 150.0  # the row where B2 first rises past 0.6 mm
+
+
+def clearance_mm(volts: float) -> float:
+    """IPC-2221B's B2 clearance for `volts` (over `CLEARANCE_FROM`) between bare copper."""
+    for top, mm in STRIP_CLEARANCE:
+        if volts <= top:
+            return mm
+    return STRIP_CLEARANCE[-1][1] + 0.005 * (volts - STRIP_CLEARANCE[-1][0])
+
+
+@check("operating_point")
+def strips_too_close(ctx: Context) -> Iterator[Hit]:
+    """Two nets more than `CLEARANCE_FROM` apart at rest on neighbouring strips of the
+    board (`strip_neighbours`): only the gap between strips parts them (D-449)."""
+    assert ctx.op is not None
+    board = ctx.circuit.stripboard
+    if board is None or ctx.table is None:
+        return
+    # imported here: the board check imports export, which imports this module
+    from solum.stripboard.check import read_layout, strip_neighbours
+
+    try:
+        r = read_layout(board.layout(), ctx.circuit, ctx.models, ctx.table)
+    except (BoardError, ModelError, ValueError):
+        return  # a board the board view refuses: its own faults say why
+    volts = ctx.op.voltages
+    for (a, b), (top, bottom) in strip_neighbours(r).items():
+        if a not in volts or b not in volts:
+            continue
+        apart = abs(volts[a] - volts[b])
+        if apart > CLEARANCE_FROM:
+            where = f"{hole_name(top)} and {hole_name(bottom)}"
+            yield Hit(None, (a, b), {"a": a, "b": b, "volts": _q(apart), "where": where,
+                                     "mm": f"{clearance_mm(apart):g} mm"})  # fmt: skip
 
 
 BLEED_SECONDS = 60.0  # a high-voltage capacitor should fall below `SAFE_DC` this soon (D-429)

@@ -35,6 +35,8 @@ from solum.stripboard.check import (
     joined_groups,
     outline_overlaps,
     placement_warnings,
+    read_layout,
+    strip_neighbours,
     stripboard_nets,
 )
 from solum.stripboard.footprints import (
@@ -864,3 +866,18 @@ def test_start_lays_the_12rs_coil_with_its_spare_legs_on_its_coil_s_strips() -> 
     assert check_layout(laid, circuit, MODELS, TABLE).ok
     l1 = dict(next(p for p in laid.parts if p.ref == "L1").legs)
     assert set(l1) == {"1", "2", "3", "4"} and l1["1"][1] == l1["4"][1] and l1["2"][1] == l1["3"][1]
+
+
+def test_strip_neighbours_names_nets_side_by_side_on_the_next_strip() -> None:
+    """D-449: V+ on strip 1 and ground on strip 2 are neighbours at A1/A2; with an empty
+    strip between them they aren't, and neither is a net beside an empty strip."""
+
+    def board(r2: dict[str, str]) -> dict[tuple[str, str], tuple[tuple[int, int], ...]]:
+        circuit = (CircuitBuilder().rail("V+", 250).part("R1", "resistor", "V+", "a", value="470k")
+                   .part("R2", "resistor", "a", "GND", value="470k").build())  # fmt: skip
+        data = {"size": [5, 6], "parts": {"R1": {"1": "A1", "2": "A5"}, "R2": r2}}
+        laid = layout_from_data(data)
+        return dict(strip_neighbours(read_layout(laid, circuit, MODELS, TABLE)))
+
+    assert board({"1": "C5", "2": "C2"}) == {("GND", "V+"): ((0, 0), (0, 1))}
+    assert board({"1": "C5", "2": "C3"}) == {}

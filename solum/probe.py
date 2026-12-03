@@ -914,7 +914,9 @@ def _ripple_text(ratios: Sequence[float] | None, volts: float, freqs: Sequence[f
     parts = []
     for r, f in zip(ratios, freqs, strict=True):
         db = signed_db(20 * math.log10(max(r, 1e-15)))
-        parts.append(f"{db} ({format_quantity(r * volts, 'V')}) at {format_quantity(f, 'Hz')}")
+        parts.append(
+            f"{db} ({format_quantity(r * volts, 'V')} peak to peak) at {format_quantity(f, 'Hz')}"
+        )
     return ", ".join(parts)
 
 

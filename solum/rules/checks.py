@@ -104,7 +104,7 @@ C0G_TOP = 10e-9  # farads: C0G ceramics are sold up to about this (capacitor gui
 POWER_MARGIN = 0.5  # a resistor dissipating more than this share of its rating runs hot
 SUPPLY_PATH_OHMS = 1e3  # a supply filter resistor is under this (10-100 Ω); more biases (D-238)
 SAG_SHARE = 0.5  # a supply-path net under this share of its rail has lost the supply (D-238)
-RIPPLE_HEARD = 100e-6  # volts: a boost's bursts reaching the output above this are heard (D-444)
+RIPPLE_HEARD = 30e-6  # volts peak to peak: a boost's bursts at the output heard above this (D-444)
 
 
 @dataclass(frozen=True)

@@ -3,13 +3,15 @@ layer: operating_point
 severity: warning
 check: boost_ripple_heard
 title: Boost converter's bursts reach the output
-message: "{ref}'s bursts on {net} (about {bursts} at {lo} to {hi}) reach the output at {volts}: a whine you'll hear."
+message: "{ref}'s bursts on {net} (about {bursts} at {lo} to {hi}) reach the output at {volts} peak to peak: a whine you'll hear."
 why: >
   A boost chip run lightly fires in bursts: its output steps up and sags back hundreds of
   times a second, about 1 V on a 230 V supply (measured on the high-voltage boost block,
   D-444; the simulation runs its average and doesn't show them). Whatever part of that
-  reaches the pedal's output is a tone in the audio band. Above about 100 µV it is heard
-  over a quiet pedal's own hiss.
+  reaches the pedal's output is a tone in the audio band. Above about 30 µV peak to peak
+  (about −100 dBV) it can be heard: a quiet pedal hisses at −90 to −100 dBV, but the ear
+  hears a tone against only the hiss near its own frequency, about 20 dB less, and a
+  high-gain amp makes it louder still with nothing playing.
 fix: "Filter {net} before the stages it feeds: a resistor and a big cap (10k and 47 µF, 400 V, is about −70 dB at 1 kHz), or a second RC; or feed the stage's plate from a filtered node."
 fixtures:
   bad:

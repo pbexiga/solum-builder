@@ -107,7 +107,7 @@ def test_the_peak_and_what_it_gives() -> None:
     taken = 50e-6 * peak**2 * freq * 250 / 238
     lost = 110e-12 * 250**2 * freq
     assert out == pytest.approx((0.95 * taken - lost) / 250)
-    assert draws == pytest.approx(taken)  # what reaches the output and what's lost, over η
+    assert draws == pytest.approx(taken / 12)  # the coil's power from the 12 V, in amps
 
 
 def test_the_chips_own_current() -> None:

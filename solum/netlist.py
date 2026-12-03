@@ -846,7 +846,8 @@ def timer_currents(
     writes it for ngspice: the output current, the input's (the inductor's supply) and the
     switching frequency (Hz). Each cycle the coil takes L·Ipk²/2, and while it empties into
     the output the supply gives more: Vout/(Vout − Vin) times as much; the drain node's
-    charge, C·Vout², is lost each cycle; the efficiency takes the rest."""
+    charge, C·Vout², is lost each cycle; the efficiency takes the rest. The input's current
+    is that power over Vin."""
     k = models.get(p.model).info.params
     parts = timer_parts(p, wiring, models)
     ton = timer_on_time(parts, vcc, vcont)
@@ -855,7 +856,7 @@ def timer_currents(
     taken = parts.induct / 2 * ipk**2 * freq * max(vout, vin + 1) / max(vout - vin, 1)
     lost = min(parts.c_node * vout**2 * freq, k["eta"] * taken)
     out = min((k["eta"] * taken - lost) / max(vout, 1), ipk / 2)
-    return out, (vout * out + lost) / k["eta"], freq
+    return out, (vout * out + lost) / (k["eta"] * max(vin, 1e-3)), freq
 
 
 def timer_quiescent(p: Timer, models: ModelLibrary, vcc: float) -> float:

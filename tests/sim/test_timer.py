@@ -75,6 +75,12 @@ def test_the_part_view(sim: Simulator) -> None:
     assert view["holds"] and view["most"] > view["load"]
     assert view["frequency"] == pytest.approx(48e3, rel=0.05)
     assert view["chip"] == pytest.approx(2.5e-3 + 7e-4 * 6.7, rel=0.02)
+    # what the view says it draws is what ngspice draws from the supply (the 1N5817's drop
+    # aside: the timer sees VIN after it)
+    text = generate_netlist(c, MODELS, Op()).text
+    vec = sim.engine.run(text).plot("op").vectors
+    drawn = -float(next(v for k, v in vec.items() if k.lower().endswith("v1#branch"))[0].real)
+    assert view["input"] + view["chip"] == pytest.approx(drawn, rel=0.01)
     assert "feedback is holding" in view["display"]["cont"]
     assert "no bursts" in view["display"]["ripple"]
 

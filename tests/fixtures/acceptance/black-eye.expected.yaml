@@ -47,6 +47,7 @@ checks:
     tol: 10.0
     from: image
     image: https://docs.google.com/document/d/1ZTpkY3v0xVH2RI0cYtCn_U2xmYts5peq/export?format=pdf#page=4
+    confirmed: 2026-12-03
     quote: "200VDC"
     note: The label on D2's cathode (page 4) and on the plate resistors' line (page 5).
     known_gap: >-

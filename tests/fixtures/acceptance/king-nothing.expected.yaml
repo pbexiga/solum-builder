@@ -52,6 +52,7 @@ checks:
     tol: 12.5
     from: image
     image: https://web.archive.org/web/20261203175237/https://www.musikding.de/docs/sushibox/kingnothing_BOM_en.pdf#page=4
+    confirmed: 2026-12-03
     quote: "250VDC"
     note: The label on D2's cathode (page 4) and on the plate resistors' line (page 5).
     known_gap: >-
@@ -67,6 +68,7 @@ checks:
     tol: 1.4
     from: image
     image: https://web.archive.org/web/20261203175237/https://www.musikding.de/docs/sushibox/kingnothing_BOM_en.pdf#page=5
+    confirmed: 2026-12-03
     quote: "27.4VDC"
     note: The label on the J201's supply, between R1 330k from HT and R2 68k to ground.
     known_gap: >-

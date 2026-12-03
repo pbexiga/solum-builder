@@ -229,7 +229,7 @@ def test_two_links_of_a_net_may_meet_in_a_hole_one_from_above_one_from_below() -
     board check takes two link ends alone in a hole); net 2 may not, nor another link of
     net 1 also from above (they'd share the column). Once tapped, A3 is full; A5, the
     second link's end, may be tapped in turn. A link passing, a leg or a cut still
-    refuse an end."""
+    refuse an end; a link may pass over a cut (D-452)."""
     links = _Links(stops={(1, 4)}, mids=set(), cuts={(2, 2)})
     links.lay(1, 0, 0, 2)
     assert links.clear(1, 0, 2, 4)
@@ -240,3 +240,4 @@ def test_two_links_of_a_net_may_meet_in_a_hole_one_from_above_one_from_below() -
     assert sorted(links.joins[1]) == [(0, 0, 2), (0, 2, 4)]
     assert not links.clear(1, 0, 1, 3)  # its ends on links passing
     assert not links.clear(1, 1, 2, 4) and not links.clear(1, 2, 0, 2)  # a leg, a cut
+    assert links.clear(1, 2, 1, 3)  # over the cut at C3: fine (D-452)

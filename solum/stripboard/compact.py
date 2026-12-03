@@ -6,11 +6,12 @@ taken out while nothing gets worse), then anneals: a fixed number of steps per s
 temperature by step, never by clock. The state is each board part's shape and spot;
 everything else is derived from it: a cut in the middle of each gap between two nets'
 legs on a strip, the links joining each net's pieces (shortest first, down a column clear
-of legs, cuts and other links; under a body is fine, D-410; two of a net may meet end to
-end in one hole, one from above and one from below: a tap, D-451), a bus on a free strip for a
-net still in pieces, free copper for each off-board wire's pad. The cost is the board's
-area first, then cuts and links, their length and how deep the pads sit; problems (no
-room for a cut, a piece left unjoined, a pad with no hole) cost a forbidding penalty.
+of legs and other links; over a cut is fine, D-452, and under a body, D-410; two of a net
+may meet end to end in one hole, one from above and one from below: a tap, D-451), a bus
+on a free strip for a net still in pieces, free copper for each off-board wire's pad. The
+cost is the board's area first, then cuts and links, their length and how deep the pads
+sit; problems (no room for a cut, a piece left unjoined, a pad with no hole) cost a
+forbidding penalty.
 High voltage is kept a hole apart (D-450): where two nets more than `CLEARANCE_FROM`
 apart at rest (one operating point, taken before the search) would lie on neighbouring
 strips, once the links are laid the high-voltage piece is cut short beside what it uses
@@ -350,7 +351,8 @@ class Derived:
 
 class _Links:
     """The links laid in one `derive`, down columns: each end clear of `stops` (legs and
-    bodies), cuts and links passing; each passing over no leg (`mids`), cut or link's end.
+    bodies), cuts and links passing; each passing over no leg (`mids`) or link's end, but
+    over a cut if need be (D-452).
     Two of a net may end in one hole, one from above and one from below: a tap (D-451)."""
 
     def __init__(self, stops: set[Hole], mids: set[Hole], cuts: set[Hole]) -> None:
@@ -367,9 +369,9 @@ class _Links:
                 return False
             if h in self.ends and self.lone.get(h) != (n, -down):
                 return False
-        for q in range(top + 1, bot):
+        for q in range(top + 1, bot):  # over a cut is fine: the cut is on the copper (D-452)
             h = (c, q)
-            if h in self.mids or h in self.cuts or h in self.ends:
+            if h in self.mids or h in self.ends:
                 return False
         return True
 
@@ -643,7 +645,7 @@ class State:
         if self.pb.apart:  # high voltage kept apart (D-450), after the links
             copper = {n: [*ps, *([(buses[n], x0, x1)] if n in buses else [])]
                       for n, ps in pieces.items()}  # fmt: skip
-            hot = self._apart(copper, joins, cuts, ends | over)
+            hot = self._apart(copper, joins, cuts, ends)
         # pads: free copper on the net, the shallowest holes
         padless = 0
         depth = 0
@@ -690,8 +692,9 @@ class State:
         """High voltage kept a hole apart (D-450): each high-voltage piece of `copper`
         (strip, first column, last; by net) cut short beside what it uses (`_trim`), then
         each piece beside one cut off along its run (`_clear_beside`), at free holes (no
-        leg, cut, or link's end or crossing in `taken`); `copper` and `cuts` changed to
-        match. Returns the holes of copper still beside a net far from its own."""
+        leg, cut, or link's end in `taken`; under a link passing is fine, D-452). `copper`
+        and `cuts` changed to match. Returns the holes of copper still beside a net far
+        from its own."""
         pb, legs = self.pb, self.legs
         used: dict[tuple[int, int], list[int]] = defaultdict(list)  # (net, strip) → columns
         for (x, y), n in legs.items():

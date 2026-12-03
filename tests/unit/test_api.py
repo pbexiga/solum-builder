@@ -200,6 +200,7 @@ def test_starters_are_listed_and_open(monkeypatch: pytest.MonkeyPatch) -> None:
         "archibald2022",
         "big-muff-aion-halo",
         "big-muff-pi-v3",
+        "black-eye",
         "boss-bd2",
         "boss-bd2-aion",
         "boss-ds1",
@@ -208,6 +209,7 @@ def test_starters_are_listed_and_open(monkeypatch: pytest.MonkeyPatch) -> None:
         "fuzz-face",
         "fuzz-war-bellum-mk1",
         "fuzz-war-bellum-mk2",
+        "king-nothing",
         "klon-centaur",
         "klon-centaur-aion",
         "klon-centaur-aion-built",
@@ -289,7 +291,7 @@ def test_models_by_type(monkeypatch: pytest.MonkeyPatch) -> None:
     assert "TL072" in models["opamp"]
     assert models["diode"] == [
         "1N34A", "1N4001", "1N4148", "1N4738A", "1N4739A", "1N4742A", "1N5817", "1N60", "1N914",
-        "1SS133", "BAT41", "BAT42", "BAT46", "BAT48", "BYV26"
+        "1SS133", "BAT41", "BAT42", "BAT46", "BAT48", "BYV26", "UF4007"
     ]  # fmt: skip
     assert models["led"] == [
         "APT1608SURCK", "WP710A10SURDK", "WP7113GD", "WP7113QBC-D", "WP7113QWC-D", "WP7113SURDK"
@@ -298,10 +300,11 @@ def test_models_by_type(monkeypatch: pytest.MonkeyPatch) -> None:
     assert models["mosfet"] == ["2N7000", "BS170", "IRF740", "LND150"]
     assert models["regulator"] == ["78L12", "LM317"]
     assert models["boost"] == ["MC34063A"]
+    assert models["timer"] == ["NE555"]
     assert models["hvmodule"] == ["NCH6300HV"]
     assert set(models) == {
         "diode", "led", "jfet", "bjt", "mosfet", "opamp", "inverter", "ota", "chargepump",
-        "regulator", "triode", "boost", "hvmodule",
+        "regulator", "triode", "boost", "timer", "hvmodule",
         "yours", "zeners", "smd",
     }  # fmt: skip
     assert models["yours"] == []  # the user's own models' ids (9c), none in a fresh DATA_DIR
@@ -498,7 +501,8 @@ def test_blocks_are_listed_opened_and_saved(monkeypatch: pytest.MonkeyPatch) -> 
     assert (tmb["layer"], tmb["ports"], tmb["current"]) == ("core", ["in", "out"], True)
     assert (tmb["version"], tmb["final"]) == ("v1.3", False)  # no Thick switch; cap kinds; name
     found = [e["id"] for e in c.get("/api/blocks", params={"q": "tone stack"}).json()]
-    assert found == [
+    assert found == [  # a match in the name first
+        "triode-hv-follower-v1",
         "baxandall-3-band-v1",
         "baxandall-bass-treble-v1",
         "big-muff-tone-v1",

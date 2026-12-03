@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 from solum.analysis.measures import gain_at
+from solum.circuit.build import JIG_HT
 from solum.circuit.schema import Circuit
 from solum.models import ModelLibrary, load_models
 from solum.probe import part_view
@@ -205,6 +206,35 @@ def test_starved_triode_blocks(sim: Simulator) -> None:
     assert stage.currents["V1A.ia"] == pytest.approx(0.0, abs=1e-9)
 
 
+def test_the_high_voltage_triode_stage(sim: Simulator) -> None:
+    """D-456: the King Nothing's second stage on the jig's 250 V HT: 0.63 mA through R5's
+    220k (the plate at 111 V, the cathode 0.95 V over 1k5), about 48 times from the grid,
+    halved by R6 and R12: 27.7 dB in to out at 1 kHz, 16 dB at 10 kHz (R10's roll-off)."""
+    c = jigged("triode-hv-stage")
+    op = sim.op(c).voltages
+    assert op["C6.1"] == pytest.approx(111.0, abs=1.5)
+    assert op["C12.1"] == pytest.approx(0.95, abs=0.05)
+    assert gain_1k(sim, c) == pytest.approx(27.7, abs=0.5)
+
+
+def test_the_fender_cathode_follower(sim: Simulator) -> None:
+    """D-460: the Bassman 5F6-A's V2 and tone stack. Fender print, at 325 V, +180 V on
+    V2A's plate, +1.2 V on its cathode and +180 V on V2B's cathode, "values shown + or -
+    20 %" (the drawing's notice): the tolerance is theirs. Simulated 181.8, 1.17, 182.4 V.
+    On the jig's 250 V the follower's cathode sits half a volt over its grid (139 V), and
+    the stack with its knobs at noon loses about 6 dB at 1 kHz."""
+    bassman = sim.op(jig(core_block("triode-hv-follower")).with_part(JIG_HT, value=325.0))
+    v = bassman.voltages
+    assert v["R2.2"] == pytest.approx(180.0, rel=0.20)  # V2A's plate
+    assert v["R3.1"] == pytest.approx(1.2, rel=0.20)  # V2A's cathode
+    assert v["C2.1"] == pytest.approx(180.0, rel=0.20)  # V2B's cathode
+    c = jigged("triode-hv-follower")
+    op = sim.op(c).voltages
+    assert op["R2.2"] == pytest.approx(139.0, abs=1.5)
+    assert op["C2.1"] - op["R2.2"] == pytest.approx(0.5, abs=0.2)
+    assert gain_1k(sim, c) == pytest.approx(-6.0, abs=0.5)
+
+
 def _from(name: str, vin: float, load: float | None) -> Circuit:
     """A supply block from a `vin` adapter (the block's own is 12 V), `load` ohms on HT."""
     block = core_block(name)
@@ -254,6 +284,22 @@ def test_hv_supply_boost_with_wurth_s_coil(sim: Simulator, vin: float, load: flo
     if most is not None:
         view = part_view(sim, circuit, "U1", "med")["detail"]
         assert view["most"] == pytest.approx(most, rel=0.02)
+
+
+@pytest.mark.parametrize(
+    ("vin", "load", "ht", "holds"),
+    [(12.0, None, 269.2, True), (12.0, 133e3, 265.6, True), (12.0, 31.6e3, 252.8, True),
+     (9.0, 128e3, 255.2, True), (9.0, 47.8e3, 237.5, False)],
+)  # fmt: skip
+def test_hv_supply_555(sim: Simulator, vin: float, load: float | None, ht: float,
+                       holds: bool) -> None:  # fmt: skip
+    """D-455: Sushi Box FX's NE555 boost, held by its 2N3904 near 260 V (the drawing's
+    labels say 200 V): the description's figures, 2 mA (133k) and 8 mA (31.6k) from 12 V,
+    2 mA from 9 V; 5 mA (47.8k) from 9 V is past what it holds, pin 5 at its highest."""
+    circuit = _from("hv-supply-555", vin, load)
+    view = part_view(sim, circuit, "U1", "med")["detail"]
+    assert view["out"] == pytest.approx(ht, abs=1.0)
+    assert view["holds"] is holds
 
 
 @pytest.mark.parametrize(

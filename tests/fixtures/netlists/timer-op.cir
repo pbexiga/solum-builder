@@ -1,0 +1,51 @@
+* timer
+V1 raw 0 DC 12
+D1 raw vin 1N5817
+C2 vin 0 0.0001
+R7 vin dis 1000
+R8 dis cap 10000
+C4 cap 0 1.5e-09
+R_U1_d1 vin con 5000
+R_U1_d2 con u1_lo 5000
+R_U1_d3 u1_lo 0 5000
+B_U1_ton u1_ton 0 V={16.5*ln((max(v(vin,0),0.1)-max(min(v(con,0),max(v(vin,0),0.1)-0.05),0.01)/2)/(max(v(vin,0),0.1)-max(min(v(con,0),max(v(vin,0),0.1)-0.05),0.01)))}
+B_U1_ipk u1_ipk 0 V={max(v(vin,0),1e-3)/0.651472*(1-exp(-0.00651472*v(u1_ton,0)))}
+B_U1_khz u1_khz 0 V={1e3/(v(u1_ton,0)+10.8972077084)}
+B_U1_out 0 u1_bst I={min((0.95*(0.05*v(u1_ipk,0)^2*v(u1_khz,0)*max(v(hv,0),max(v(vin,0),1e-3)+1)/max(v(hv,0)-max(v(vin,0),1e-3),1))-min(1.1e-07*v(hv,0)^2*v(u1_khz,0),0.95*(0.05*v(u1_ipk,0)^2*v(u1_khz,0)*max(v(hv,0),max(v(vin,0),1e-3)+1)/max(v(hv,0)-max(v(vin,0),1e-3),1))))/max(v(hv,0),1),v(u1_ipk,0)/2)}
+R_U1_leak u1_bst 0 1000000000
+D_U1_1 u1_bst hv UF4007
+B_U1_in vin 0 I={(v(hv,0)*min((0.95*(0.05*v(u1_ipk,0)^2*v(u1_khz,0)*max(v(hv,0),max(v(vin,0),1e-3)+1)/max(v(hv,0)-max(v(vin,0),1e-3),1))-min(1.1e-07*v(hv,0)^2*v(u1_khz,0),0.95*(0.05*v(u1_ipk,0)^2*v(u1_khz,0)*max(v(hv,0),max(v(vin,0),1e-3)+1)/max(v(hv,0)-max(v(vin,0),1e-3),1))))/max(v(hv,0),1),v(u1_ipk,0)/2)+min(1.1e-07*v(hv,0)^2*v(u1_khz,0),0.95*(0.05*v(u1_ipk,0)^2*v(u1_khz,0)*max(v(hv,0),max(v(vin,0),1e-3)+1)/max(v(hv,0)-max(v(vin,0),1e-3),1))))/(0.95*max(v(vin,0),1e-3))}
+B_U1_q vin 0 I={max(0.0025+(0.0095-0.0025)*(v(vin,0)-5)/10,0)}
+R_U1_ptrig cap 0 1000000000
+R_U1_pout gate 0 1000000000
+R_U1_pthres cap 0 1000000000
+R_U1_pdisch dis 0 1000000000
+R_L1_wire vin l1_wire 0.3
+L1 l1_wire drain 0.0001
+M_Q2 drain gate 0 IRF740
+R4 drain sn 2200
+C3 sn 0 1e-10
+D2 drain hv UF4007
+C1 hv 0 1e-05
+R5 hv a 220000
+R9 a b 4700
+R10 b 0 560
+Q1 con b 0 2N3904
+R11 hv 0 33300
+* 1N5817 Schottky rectifier (20 V, 1 A): low forward drop, the usual charge-pump doubler diode (our fit to Diotec's sheet)
+* Fitted by Solum Builder to Diotec 1N5817 ... 1N5819 data sheet (Version 2026-03-20), Forward characteristics (typical values), Tj = 25 °C (read from the PDF's vector drawing, centre of the drawn line), up to about 3 A (D-156)
+.model 1N5817 D(is=8.823e-05 n=2.334 rs=0.01307 cjo=8e-11)
+* 2N3904 general-purpose NPN (switching and small-signal; pairs with the 2N3906), our fit to onsemi's sheet
+* Fitted by Solum Builder to onsemi 2N3904 data sheet, Rev. 2 (July 2021, 2N3904/D), its typical curves (D-163)
+.model 2N3904 NPN(is=6.048e-15 nf=1 bf=221.5 ikf=0.4559 vaf=105.1 br=5.326 isc=1.708e-11 nc=1.582 re=0.01413 rc=0.8693 cje=4.445e-12 vje=0.9068 mje=0.2546 cjc=3.782e-12 vjc=0.3383 mjc=0.2286 tf=2.435e-10 nkf=0.8007)
+* IRF740 N-channel power MOSFET, 400 V 10 A (TO-220; a high-voltage boost's switch), our model from Vishay's sheet
+* Built by Solum Builder from Vishay IRF740 data sheet, S21-0853-Rev. D (16-Aug-2021, document 91054) (D-443)
+.model IRF740 VDMOS(vto=4.2612 kp=10.63 ksubthres=0.32888 mtriode=0.89385 lambda=0.0028292
++ rs=0.030822 rd=0.32065 cgs=1.1467e-09 cgdmax=2.238e-09 cgdmin=1e-14 a=0.51919
++ cjo=1.3166e-09 m=0.82736 vj=2.4272 is=2.1022e-09 n=1.3927 rb=0.010388)
+* UF4007 ultrafast rectifier, 1000 V 1 A: a high-voltage boost's rectifier (our fit to Vishay's sheet)
+* Fitted by Solum Builder to Vishay UF4001-UF4007 data sheet, Revision 06-Apr-2020 (doc 88755), Fig. 4 - Typical Instantaneous Forward Characteristics (UF4005 thru UF4007), the TJ = 25 °C curve, read from the PDF's vector drawing (D-156)
+.model UF4007 D(is=5e-06 n=3.185 rs=0.3844 cjo=2.965e-11 vj=0.8499 m=0.335 tt=1.082e-07)
+.save all @d1[id] @d2[id] @q1[ic] @q1[ib] @m_q2[id]
+.op
+.end

@@ -18,6 +18,7 @@ from solum.circuit.io import load_circuit
 from solum.circuit.schema import Capacitor, ChargePump
 from solum.models import ModelLibrary, load_models
 from solum.netlist import (
+    GMIN_LEAK,
     Ac,
     Dc,
     NetlistError,
@@ -28,6 +29,7 @@ from solum.netlist import (
     node_names,
     part_elements,
     pump_resistance,
+    spice_number,
 )
 
 TESTS = Path(__file__).parents[1]
@@ -178,6 +180,20 @@ def test_a_mosfet_is_a_vdmos(models: ModelLibrary, circuit: Builder) -> None:
     assert "M_Q3 sw vref 0 2N7000" in text.splitlines()
     assert ".model 2N7000 VDMOS(" in text
     assert "@m_q3[id]" in text  # its drain current is read at the operating point
+
+
+def test_a_lone_mosfet_gate_leaks_to_its_source(models: ModelLibrary, circuit: Builder) -> None:
+    """A gate joined to nothing (its driver deleted) gets ngspice's gmin to the source, as a
+    triode's open grid does (D-431): the run solves with the MOSFET off, and the rules say
+    the pin is unconnected; a wired gate gets none."""
+    b = circuit("lone").rail("V+", 9.0).part("IN", "guitar", "in")
+    b.part("R1", "resistor", "V+", "d", value="10k").part("OUT", "amp", "d")
+    b.part("Q1", "mosfet", "d", None, "0", model="2N7000")
+    lines = generate_netlist(b.build(), models, Op()).text.splitlines()
+    gate = next(line for line in lines if line.startswith("M_Q1")).split()[2]
+    assert f"R_LQ1_G {gate} 0 {spice_number(GMIN_LEAK)}" in lines
+    wired = generate_netlist(every_part(circuit).build(), models, Op()).text
+    assert "R_LQ3_G" not in wired
 
 
 def chips(circuit: Builder) -> CircuitBuilder:
@@ -620,3 +636,17 @@ def test_boost_snapshot(models: ModelLibrary) -> None:
     check_snapshot("boost-op", text)
     lines = set(text.splitlines())
     assert {"D_U1_1 u1_bst ht BYV26", "R_U1_leak u1_bst 0 1000000000"} <= lines
+
+
+def test_timer_snapshot(models: ModelLibrary) -> None:
+    """The averaged 555 boost (D-455) on Sushi Box FX's as drawn: the chip's 5k divider on
+    CONT, a current into a copy of D2 (UF4007) toward HV from CONT's and the input's volts,
+    the input drawing it over the efficiency, the chip's own current on VCC; the drawn
+    MOSFET and feedback stay as drawn, and the pins the model doesn't use leak to GND."""
+    from solum.model_checks import timer_jig
+
+    text = generate_netlist(timer_jig("NE555", 12.0, 33.3e3).build(), models, Op()).text
+    check_snapshot("timer-op", text)
+    lines = set(text.splitlines())
+    assert {"R_U1_d1 vin con 5000", "R_U1_d2 con u1_lo 5000", "R_U1_d3 u1_lo 0 5000",
+            "D_U1_1 u1_bst hv UF4007"} <= lines  # fmt: skip

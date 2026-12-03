@@ -1,0 +1,1931 @@
+{
+  "schema": 50,
+  "id": "black-eye",
+  "name": "Black Eye",
+  "version": {
+    "major": 1,
+    "minor": 0
+  },
+  "description": "Sushi Box FX's Black Eye, a high-gain tube distortion inspired by the Soldano Supercharger GTO: two 12AX7s in four common-cathode stages at high voltage, Gain between the first two, a cold third stage that clips, then Output and Tone. Drawn from Sushi Box FX's build document, values from its parts list. The plates run from HT made inside by an NE555 boost converter (the block HV supply · boost (NE555)); the drawing labels it 200 VDC. The tubes' units are lettered as this tool's (unit A on pins 6-8): the drawing's V1A is V1B here, its V2A V2B, and so on; every pin number is as drawn. Dangerous: high voltage inside, which can stop a heart. Run it from a 12 V adapter: the heaters are across the input (12.6 V wiring); the note on the sheet says what 9 V gives.",
+  "tags": [
+    "distortion",
+    "tube",
+    "high voltage"
+  ],
+  "starter": true,
+  "power": {
+    "rails": {
+      "V+": 12.0
+    }
+  },
+  "parts": [
+    {
+      "ref": "IN",
+      "pos": [
+        0,
+        40
+      ],
+      "type": "guitar"
+    },
+    {
+      "ref": "R21",
+      "pos": [
+        60,
+        100
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "100k"
+    },
+    {
+      "ref": "R17",
+      "pos": [
+        120,
+        40
+      ],
+      "type": "resistor",
+      "value": "68k"
+    },
+    {
+      "ref": "R11",
+      "pos": [
+        220,
+        -60
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "220k",
+      "rating_v": 200.0
+    },
+    {
+      "ref": "R27",
+      "pos": [
+        190,
+        160
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "1k8"
+    },
+    {
+      "ref": "C13",
+      "pos": [
+        250,
+        160
+      ],
+      "rot": 90,
+      "type": "capacitor",
+      "value": "1µ",
+      "kind": "electrolytic",
+      "rating_v": 25.0
+    },
+    {
+      "ref": "V1B",
+      "pos": [
+        220,
+        40
+      ],
+      "note": "The drawing's V1A: pins 1-3.",
+      "model": "12AX7",
+      "type": "triode",
+      "half": "b"
+    },
+    {
+      "ref": "C7",
+      "pos": [
+        280,
+        -20
+      ],
+      "type": "capacitor",
+      "value": "22n",
+      "kind": "film",
+      "rating_v": 630.0
+    },
+    {
+      "ref": "C11",
+      "pos": [
+        340,
+        20
+      ],
+      "rot": 90,
+      "type": "capacitor",
+      "value": "1n",
+      "kind": "film",
+      "rating_v": 50.0
+    },
+    {
+      "ref": "R16",
+      "pos": [
+        400,
+        20
+      ],
+      "rot": 90,
+      "note": "With C11, the treble into Gain: R16 passes the lows, C11 the highs, so the stage after hears more treble than bass.",
+      "type": "resistor",
+      "value": "1M"
+    },
+    {
+      "ref": "C12",
+      "pos": [
+        480,
+        40
+      ],
+      "note": "Bright cap across the top of Gain: turned down, it keeps the treble.",
+      "type": "capacitor",
+      "value": "470p",
+      "kind": "film",
+      "rating_v": 50.0
+    },
+    {
+      "ref": "VR1",
+      "pos": [
+        440,
+        100
+      ],
+      "rot": 270,
+      "type": "pot",
+      "value": "1M",
+      "taper": "A",
+      "label": "Gain"
+    },
+    {
+      "ref": "R28",
+      "pos": [
+        440,
+        160
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "10k"
+    },
+    {
+      "ref": "R18",
+      "pos": [
+        580,
+        40
+      ],
+      "type": "resistor",
+      "value": "470k"
+    },
+    {
+      "ref": "R12",
+      "pos": [
+        680,
+        -60
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "100k",
+      "rating_v": 200.0
+    },
+    {
+      "ref": "R29",
+      "pos": [
+        650,
+        160
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "1k8"
+    },
+    {
+      "ref": "C14",
+      "pos": [
+        710,
+        160
+      ],
+      "rot": 90,
+      "type": "capacitor",
+      "value": "1µ",
+      "kind": "electrolytic",
+      "rating_v": 25.0
+    },
+    {
+      "ref": "V1A",
+      "pos": [
+        680,
+        40
+      ],
+      "note": "The drawing's V1B: pins 6-8.",
+      "model": "12AX7",
+      "type": "triode",
+      "half": "a"
+    },
+    {
+      "ref": "C8",
+      "pos": [
+        740,
+        -20
+      ],
+      "type": "capacitor",
+      "value": "22n",
+      "kind": "film",
+      "rating_v": 630.0
+    },
+    {
+      "ref": "R15",
+      "pos": [
+        780,
+        20
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "470k"
+    },
+    {
+      "ref": "R22",
+      "pos": [
+        780,
+        100
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "1M"
+    },
+    {
+      "ref": "R13",
+      "pos": [
+        880,
+        -60
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "100k",
+      "rating_v": 200.0
+    },
+    {
+      "ref": "C6",
+      "pos": [
+        940,
+        -60
+      ],
+      "rot": 90,
+      "note": "Across R13: it rolls the stage's top end off (1 / (2π x 100k x 1n) = 1.6 kHz into its plate resistor). It has the plate's drop across it, about 9 V at rest (this stage is cold): 50 V as the parts list says.",
+      "type": "capacitor",
+      "value": "1n",
+      "kind": "film",
+      "rating_v": 50.0
+    },
+    {
+      "ref": "R25",
+      "pos": [
+        870,
+        140
+      ],
+      "rot": 90,
+      "note": "A cold stage: 39k unbypassed on the cathode biases it near cut-off, so it clips one side hard, the GTO's trick.",
+      "type": "resistor",
+      "value": "39k"
+    },
+    {
+      "ref": "V2A",
+      "pos": [
+        880,
+        40
+      ],
+      "note": "The drawing's V2B: pins 6-8.",
+      "model": "12AX7",
+      "type": "triode",
+      "half": "a"
+    },
+    {
+      "ref": "C9",
+      "pos": [
+        1000,
+        -20
+      ],
+      "type": "capacitor",
+      "value": "22n",
+      "kind": "film",
+      "rating_v": 630.0
+    },
+    {
+      "ref": "R24",
+      "pos": [
+        1040,
+        100
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "330k"
+    },
+    {
+      "ref": "R19",
+      "pos": [
+        1100,
+        40
+      ],
+      "type": "resistor",
+      "value": "220k"
+    },
+    {
+      "ref": "R14",
+      "pos": [
+        1200,
+        -60
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "100k",
+      "rating_v": 200.0
+    },
+    {
+      "ref": "C5",
+      "pos": [
+        1260,
+        -60
+      ],
+      "rot": 90,
+      "note": "Across R14: rolls the last stage's top end off above about 3.4 kHz (1 / (2π x 100k x 470p)). It has the plate's drop across it, about 76 V at rest and more as the stage swings: 630 V where the parts list says 50 V.",
+      "type": "capacitor",
+      "value": "470p",
+      "kind": "film",
+      "rating_v": 630.0
+    },
+    {
+      "ref": "R30",
+      "pos": [
+        1190,
+        140
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "2k2"
+    },
+    {
+      "ref": "V2B",
+      "pos": [
+        1200,
+        40
+      ],
+      "note": "The drawing's V2A: pins 1-3.",
+      "model": "12AX7",
+      "type": "triode",
+      "half": "b"
+    },
+    {
+      "ref": "C10",
+      "pos": [
+        1320,
+        -20
+      ],
+      "type": "capacitor",
+      "value": "22n",
+      "kind": "film",
+      "rating_v": 630.0
+    },
+    {
+      "ref": "VR2",
+      "pos": [
+        1400,
+        -20
+      ],
+      "rot": 180,
+      "type": "pot",
+      "value": "1M",
+      "taper": "A",
+      "label": "Output"
+    },
+    {
+      "ref": "R26",
+      "pos": [
+        1520,
+        20
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "10k"
+    },
+    {
+      "ref": "R20",
+      "pos": [
+        1480,
+        80
+      ],
+      "type": "resistor",
+      "value": "220k"
+    },
+    {
+      "ref": "R23",
+      "pos": [
+        1560,
+        140
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "10k"
+    },
+    {
+      "ref": "VR3",
+      "pos": [
+        1660,
+        120
+      ],
+      "rot": 270,
+      "note": "Drawn as published: the output on the wiper, lug 1 to C15, lug 3 open, so Tone is a variable resistor over C15. Turned up, more resistance: less treble cut.",
+      "type": "pot",
+      "value": "25k",
+      "label": "Tone"
+    },
+    {
+      "ref": "C15",
+      "pos": [
+        1660,
+        180
+      ],
+      "rot": 90,
+      "type": "capacitor",
+      "value": "22n",
+      "kind": "film",
+      "rating_v": 50.0
+    },
+    {
+      "ref": "OUT",
+      "pos": [
+        1740,
+        80
+      ],
+      "type": "amp"
+    },
+    {
+      "ref": "V1C",
+      "pos": [
+        300,
+        360
+      ],
+      "note": "Pins 4 and 5 across VIN, pin 9 open: the 12.6 V wiring, from the 12 V adapter through D1 (about 11.7 V). On a 9 V adapter it's under-heated.",
+      "type": "heater",
+      "model": "12AX7"
+    },
+    {
+      "ref": "V2C",
+      "pos": [
+        420,
+        360
+      ],
+      "note": "Pins 4 and 5 across VIN, pin 9 open: the 12.6 V wiring, from the 12 V adapter through D1 (about 11.7 V). On a 9 V adapter it's under-heated.",
+      "type": "heater",
+      "model": "12AX7"
+    },
+    {
+      "ref": "D1",
+      "pos": [
+        60,
+        680
+      ],
+      "note": "Reverse-polarity protection: a Schottky drops only about 0.3 V.",
+      "type": "diode",
+      "model": "1N5817"
+    },
+    {
+      "ref": "C2",
+      "pos": [
+        120,
+        700
+      ],
+      "rot": 90,
+      "type": "capacitor",
+      "value": "100µ",
+      "kind": "electrolytic",
+      "rating_v": 25.0
+    },
+    {
+      "ref": "U1",
+      "pos": [
+        400,
+        860
+      ],
+      "note": "An astable, 45-60 kHz: R7, R8 and C4 set its on time; Q1 pulls pin 5 down as HT rises, shortening it, which holds HT.",
+      "type": "timer",
+      "model": "NE555"
+    },
+    {
+      "ref": "R7",
+      "pos": [
+        500,
+        800
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "1k"
+    },
+    {
+      "ref": "R8",
+      "pos": [
+        500,
+        880
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "10k"
+    },
+    {
+      "ref": "C4",
+      "pos": [
+        500,
+        940
+      ],
+      "rot": 90,
+      "type": "capacitor",
+      "value": "1n5",
+      "kind": "film",
+      "rating_v": 50.0
+    },
+    {
+      "ref": "L1",
+      "pos": [
+        560,
+        680
+      ],
+      "note": "100 µH (the parts list gives no current; the King Nothing's, the same supply, says 2 A). Its resistance is taken as 0.3 Ω, the most for a radial 100 µH power coil (Würth WE-TI 744743101).",
+      "type": "inductor",
+      "value": "100µ",
+      "resistance": 0.3,
+      "rating_a": 2.0
+    },
+    {
+      "ref": "Q2",
+      "pos": [
+        600,
+        780
+      ],
+      "note": "M1 on the drawing: the switch, 400 V on a TO-220.",
+      "type": "mosfet",
+      "model": "IRF740",
+      "off_by_design": true
+    },
+    {
+      "ref": "R4",
+      "pos": [
+        680,
+        720
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "2k2"
+    },
+    {
+      "ref": "C3",
+      "pos": [
+        680,
+        780
+      ],
+      "rot": 90,
+      "note": "With R4, a snubber on the drain. The drain swings to HT each cycle and C3 follows it through R4, so 500 V where the parts list says 50 V.",
+      "type": "capacitor",
+      "value": "100p",
+      "kind": "c0g",
+      "rating_v": 500.0
+    },
+    {
+      "ref": "D2",
+      "pos": [
+        740,
+        680
+      ],
+      "note": "Ultra-fast, 1000 V.",
+      "type": "diode",
+      "model": "UF4007"
+    },
+    {
+      "ref": "C1",
+      "pos": [
+        800,
+        700
+      ],
+      "rot": 90,
+      "note": "HT's reservoir: 350 V where the parts list says 250 V, as HT settles above 250 V with these parts.",
+      "type": "capacitor",
+      "value": "10µ",
+      "kind": "electrolytic",
+      "rating_v": 350.0
+    },
+    {
+      "ref": "R5",
+      "pos": [
+        860,
+        720
+      ],
+      "rot": 90,
+      "note": "HT across it, about 0.3 W: a 0207 metal film rated 350 V and 0.6 W (Vishay MRS25) where the parts list says 1/4 W.",
+      "type": "resistor",
+      "value": "220k",
+      "rating_w": 0.6,
+      "rating_v": 350.0
+    },
+    {
+      "ref": "R9",
+      "pos": [
+        860,
+        780
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "4k7"
+    },
+    {
+      "ref": "R10",
+      "pos": [
+        860,
+        840
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "560"
+    },
+    {
+      "ref": "Q1",
+      "pos": [
+        780,
+        880
+      ],
+      "note": "The feedback: HT sits near 0.65 V x (R5 + R9 + R10) / R10, so it moves by about 10 V from one 2N3904 to the next.",
+      "type": "bjt",
+      "model": "2N3904"
+    }
+  ],
+  "wires": [
+    {
+      "from": [
+        20,
+        40
+      ],
+      "to": [
+        100,
+        40
+      ]
+    },
+    {
+      "from": [
+        60,
+        40
+      ],
+      "to": [
+        60,
+        80
+      ]
+    },
+    {
+      "from": [
+        140,
+        40
+      ],
+      "to": [
+        190,
+        40
+      ]
+    },
+    {
+      "from": [
+        220,
+        0
+      ],
+      "to": [
+        220,
+        -40
+      ]
+    },
+    {
+      "from": [
+        210,
+        80
+      ],
+      "to": [
+        210,
+        120
+      ]
+    },
+    {
+      "from": [
+        190,
+        140
+      ],
+      "to": [
+        190,
+        120
+      ]
+    },
+    {
+      "from": [
+        190,
+        120
+      ],
+      "to": [
+        250,
+        120
+      ]
+    },
+    {
+      "from": [
+        250,
+        120
+      ],
+      "to": [
+        250,
+        140
+      ]
+    },
+    {
+      "from": [
+        220,
+        -20
+      ],
+      "to": [
+        260,
+        -20
+      ]
+    },
+    {
+      "from": [
+        300,
+        -20
+      ],
+      "to": [
+        400,
+        -20
+      ]
+    },
+    {
+      "from": [
+        400,
+        -20
+      ],
+      "to": [
+        400,
+        0
+      ]
+    },
+    {
+      "from": [
+        340,
+        -20
+      ],
+      "to": [
+        340,
+        0
+      ]
+    },
+    {
+      "from": [
+        340,
+        40
+      ],
+      "to": [
+        460,
+        40
+      ]
+    },
+    {
+      "from": [
+        440,
+        40
+      ],
+      "to": [
+        440,
+        80
+      ]
+    },
+    {
+      "from": [
+        440,
+        120
+      ],
+      "to": [
+        440,
+        140
+      ]
+    },
+    {
+      "from": [
+        420,
+        100
+      ],
+      "to": [
+        400,
+        100
+      ]
+    },
+    {
+      "from": [
+        400,
+        100
+      ],
+      "to": [
+        400,
+        240
+      ]
+    },
+    {
+      "from": [
+        400,
+        240
+      ],
+      "to": [
+        520,
+        240
+      ]
+    },
+    {
+      "from": [
+        520,
+        240
+      ],
+      "to": [
+        520,
+        40
+      ]
+    },
+    {
+      "from": [
+        500,
+        40
+      ],
+      "to": [
+        560,
+        40
+      ]
+    },
+    {
+      "from": [
+        600,
+        40
+      ],
+      "to": [
+        650,
+        40
+      ]
+    },
+    {
+      "from": [
+        680,
+        0
+      ],
+      "to": [
+        680,
+        -40
+      ]
+    },
+    {
+      "from": [
+        670,
+        80
+      ],
+      "to": [
+        670,
+        120
+      ]
+    },
+    {
+      "from": [
+        650,
+        140
+      ],
+      "to": [
+        650,
+        120
+      ]
+    },
+    {
+      "from": [
+        650,
+        120
+      ],
+      "to": [
+        710,
+        120
+      ]
+    },
+    {
+      "from": [
+        710,
+        120
+      ],
+      "to": [
+        710,
+        140
+      ]
+    },
+    {
+      "from": [
+        680,
+        -20
+      ],
+      "to": [
+        720,
+        -20
+      ]
+    },
+    {
+      "from": [
+        760,
+        -20
+      ],
+      "to": [
+        780,
+        -20
+      ]
+    },
+    {
+      "from": [
+        780,
+        -20
+      ],
+      "to": [
+        780,
+        0
+      ]
+    },
+    {
+      "from": [
+        780,
+        40
+      ],
+      "to": [
+        780,
+        80
+      ]
+    },
+    {
+      "from": [
+        780,
+        40
+      ],
+      "to": [
+        850,
+        40
+      ]
+    },
+    {
+      "from": [
+        880,
+        0
+      ],
+      "to": [
+        880,
+        -40
+      ]
+    },
+    {
+      "from": [
+        870,
+        80
+      ],
+      "to": [
+        870,
+        120
+      ]
+    },
+    {
+      "from": [
+        940,
+        -40
+      ],
+      "to": [
+        940,
+        -20
+      ]
+    },
+    {
+      "from": [
+        940,
+        -20
+      ],
+      "to": [
+        880,
+        -20
+      ]
+    },
+    {
+      "from": [
+        940,
+        -20
+      ],
+      "to": [
+        980,
+        -20
+      ]
+    },
+    {
+      "from": [
+        1020,
+        -20
+      ],
+      "to": [
+        1040,
+        -20
+      ]
+    },
+    {
+      "from": [
+        1040,
+        -20
+      ],
+      "to": [
+        1040,
+        80
+      ]
+    },
+    {
+      "from": [
+        1040,
+        40
+      ],
+      "to": [
+        1080,
+        40
+      ]
+    },
+    {
+      "from": [
+        1120,
+        40
+      ],
+      "to": [
+        1170,
+        40
+      ]
+    },
+    {
+      "from": [
+        1200,
+        0
+      ],
+      "to": [
+        1200,
+        -40
+      ]
+    },
+    {
+      "from": [
+        1190,
+        80
+      ],
+      "to": [
+        1190,
+        120
+      ]
+    },
+    {
+      "from": [
+        1260,
+        -40
+      ],
+      "to": [
+        1260,
+        -20
+      ]
+    },
+    {
+      "from": [
+        1260,
+        -20
+      ],
+      "to": [
+        1200,
+        -20
+      ]
+    },
+    {
+      "from": [
+        1260,
+        -20
+      ],
+      "to": [
+        1300,
+        -20
+      ]
+    },
+    {
+      "from": [
+        1340,
+        -20
+      ],
+      "to": [
+        1380,
+        -20
+      ]
+    },
+    {
+      "from": [
+        1420,
+        -20
+      ],
+      "to": [
+        1520,
+        -20
+      ]
+    },
+    {
+      "from": [
+        1520,
+        -20
+      ],
+      "to": [
+        1520,
+        0
+      ]
+    },
+    {
+      "from": [
+        1400,
+        0
+      ],
+      "to": [
+        1400,
+        80
+      ]
+    },
+    {
+      "from": [
+        1400,
+        80
+      ],
+      "to": [
+        1460,
+        80
+      ]
+    },
+    {
+      "from": [
+        1500,
+        80
+      ],
+      "to": [
+        1560,
+        80
+      ]
+    },
+    {
+      "from": [
+        1560,
+        80
+      ],
+      "to": [
+        1560,
+        120
+      ]
+    },
+    {
+      "from": [
+        1560,
+        80
+      ],
+      "to": [
+        1640,
+        80
+      ]
+    },
+    {
+      "from": [
+        1640,
+        80
+      ],
+      "to": [
+        1640,
+        120
+      ]
+    },
+    {
+      "from": [
+        1640,
+        80
+      ],
+      "to": [
+        1720,
+        80
+      ]
+    },
+    {
+      "from": [
+        1660,
+        140
+      ],
+      "to": [
+        1660,
+        160
+      ]
+    },
+    {
+      "from": [
+        290,
+        410
+      ],
+      "to": [
+        290,
+        440
+      ]
+    },
+    {
+      "from": [
+        310,
+        410
+      ],
+      "to": [
+        310,
+        430
+      ]
+    },
+    {
+      "from": [
+        310,
+        430
+      ],
+      "to": [
+        350,
+        430
+      ]
+    },
+    {
+      "from": [
+        410,
+        410
+      ],
+      "to": [
+        410,
+        440
+      ]
+    },
+    {
+      "from": [
+        430,
+        410
+      ],
+      "to": [
+        430,
+        430
+      ]
+    },
+    {
+      "from": [
+        430,
+        430
+      ],
+      "to": [
+        470,
+        430
+      ]
+    },
+    {
+      "from": [
+        0,
+        680
+      ],
+      "to": [
+        40,
+        680
+      ]
+    },
+    {
+      "from": [
+        80,
+        680
+      ],
+      "to": [
+        540,
+        680
+      ]
+    },
+    {
+      "from": [
+        500,
+        680
+      ],
+      "to": [
+        500,
+        780
+      ]
+    },
+    {
+      "from": [
+        500,
+        820
+      ],
+      "to": [
+        500,
+        860
+      ]
+    },
+    {
+      "from": [
+        440,
+        850
+      ],
+      "to": [
+        500,
+        850
+      ]
+    },
+    {
+      "from": [
+        500,
+        900
+      ],
+      "to": [
+        500,
+        920
+      ]
+    },
+    {
+      "from": [
+        360,
+        850
+      ],
+      "to": [
+        340,
+        850
+      ]
+    },
+    {
+      "from": [
+        340,
+        850
+      ],
+      "to": [
+        340,
+        920
+      ]
+    },
+    {
+      "from": [
+        340,
+        920
+      ],
+      "to": [
+        500,
+        920
+      ]
+    },
+    {
+      "from": [
+        440,
+        870
+      ],
+      "to": [
+        470,
+        870
+      ]
+    },
+    {
+      "from": [
+        470,
+        870
+      ],
+      "to": [
+        470,
+        920
+      ]
+    },
+    {
+      "from": [
+        440,
+        830
+      ],
+      "to": [
+        460,
+        830
+      ]
+    },
+    {
+      "from": [
+        460,
+        830
+      ],
+      "to": [
+        460,
+        680
+      ]
+    },
+    {
+      "from": [
+        360,
+        890
+      ],
+      "to": [
+        320,
+        890
+      ]
+    },
+    {
+      "from": [
+        360,
+        830
+      ],
+      "to": [
+        320,
+        830
+      ]
+    },
+    {
+      "from": [
+        580,
+        680
+      ],
+      "to": [
+        720,
+        680
+      ]
+    },
+    {
+      "from": [
+        620,
+        680
+      ],
+      "to": [
+        620,
+        760
+      ]
+    },
+    {
+      "from": [
+        360,
+        870
+      ],
+      "to": [
+        300,
+        870
+      ]
+    },
+    {
+      "from": [
+        300,
+        870
+      ],
+      "to": [
+        300,
+        740
+      ]
+    },
+    {
+      "from": [
+        300,
+        740
+      ],
+      "to": [
+        560,
+        740
+      ]
+    },
+    {
+      "from": [
+        560,
+        740
+      ],
+      "to": [
+        560,
+        780
+      ]
+    },
+    {
+      "from": [
+        560,
+        780
+      ],
+      "to": [
+        580,
+        780
+      ]
+    },
+    {
+      "from": [
+        680,
+        680
+      ],
+      "to": [
+        680,
+        700
+      ]
+    },
+    {
+      "from": [
+        680,
+        740
+      ],
+      "to": [
+        680,
+        760
+      ]
+    },
+    {
+      "from": [
+        760,
+        680
+      ],
+      "to": [
+        900,
+        680
+      ]
+    },
+    {
+      "from": [
+        860,
+        680
+      ],
+      "to": [
+        860,
+        700
+      ]
+    },
+    {
+      "from": [
+        860,
+        740
+      ],
+      "to": [
+        860,
+        760
+      ]
+    },
+    {
+      "from": [
+        860,
+        800
+      ],
+      "to": [
+        860,
+        820
+      ]
+    },
+    {
+      "from": [
+        760,
+        880
+      ],
+      "to": [
+        740,
+        880
+      ]
+    },
+    {
+      "from": [
+        740,
+        880
+      ],
+      "to": [
+        740,
+        810
+      ]
+    },
+    {
+      "from": [
+        740,
+        810
+      ],
+      "to": [
+        860,
+        810
+      ]
+    },
+    {
+      "from": [
+        440,
+        890
+      ],
+      "to": [
+        450,
+        890
+      ]
+    },
+    {
+      "from": [
+        450,
+        890
+      ],
+      "to": [
+        450,
+        1000
+      ]
+    },
+    {
+      "from": [
+        450,
+        1000
+      ],
+      "to": [
+        720,
+        1000
+      ]
+    },
+    {
+      "from": [
+        720,
+        1000
+      ],
+      "to": [
+        720,
+        840
+      ]
+    },
+    {
+      "from": [
+        720,
+        840
+      ],
+      "to": [
+        800,
+        840
+      ]
+    },
+    {
+      "from": [
+        800,
+        840
+      ],
+      "to": [
+        800,
+        860
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "net": "in",
+      "pos": [
+        20,
+        40
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        60,
+        120
+      ]
+    },
+    {
+      "net": "HT",
+      "pos": [
+        220,
+        -80
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        190,
+        180
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        250,
+        180
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        440,
+        180
+      ]
+    },
+    {
+      "net": "HT",
+      "pos": [
+        680,
+        -80
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        650,
+        180
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        710,
+        180
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        780,
+        120
+      ]
+    },
+    {
+      "net": "HT",
+      "pos": [
+        880,
+        -80
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        870,
+        160
+      ]
+    },
+    {
+      "net": "HT",
+      "pos": [
+        940,
+        -80
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        1040,
+        120
+      ]
+    },
+    {
+      "net": "HT",
+      "pos": [
+        1200,
+        -80
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        1190,
+        160
+      ]
+    },
+    {
+      "net": "HT",
+      "pos": [
+        1260,
+        -80
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        1520,
+        40
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        1560,
+        160
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        1660,
+        200
+      ]
+    },
+    {
+      "net": "out",
+      "pos": [
+        1720,
+        80
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        290,
+        440
+      ]
+    },
+    {
+      "net": "VIN",
+      "pos": [
+        350,
+        430
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        410,
+        440
+      ]
+    },
+    {
+      "net": "VIN",
+      "pos": [
+        470,
+        430
+      ]
+    },
+    {
+      "net": "V+",
+      "pos": [
+        0,
+        680
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        120,
+        720
+      ]
+    },
+    {
+      "net": "VIN",
+      "pos": [
+        320,
+        890
+      ],
+      "rot": 180
+    },
+    {
+      "net": "VIN",
+      "pos": [
+        180,
+        680
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        320,
+        830
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        500,
+        960
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        620,
+        800
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        680,
+        800
+      ]
+    },
+    {
+      "net": "HT",
+      "pos": [
+        900,
+        680
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        800,
+        720
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        860,
+        860
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        800,
+        900
+      ]
+    }
+  ],
+  "texts": [
+    {
+      "title": "Power: 12 V, or 9 V",
+      "text": "Drawn at 12 V: the two 12AX7s' heaters are across the input (pins 4\nand 5, the 12.6 V wiring) and take about 140 mA each, the pedal\nabout 410 mA in all: use an adapter of 1 A. HT settles near 265 V.\nFrom a 9 V adapter it still works: HT near 254 V, about 360 mA in all.\nBut the heaters then get a third less than their rating, so the tubes\nrun cooler than the model assumes: less gain and headroom than\nshown here, and a shorter life.",
+      "pos": [
+        1160,
+        700
+      ]
+    },
+    {
+      "title": "Parts rated above the parts list",
+      "text": "The build document's parts list would run four parts past their\nratings at the voltages it labels: C1 (250 V, on HT), C3 (50 V,\nthe snubber the drain swings to HT through), C5 (50 V, with 76 V\nacross it) and R5 (1/4 W, with 0.28 W in it). They are drawn rated\nfor the job, each part's note says what the original had; every\nvalue is as published.",
+      "pos": [
+        1160,
+        960
+      ]
+    },
+    {
+      "title": "The drawing's label and ours",
+      "text": "The drawing labels HT 200 V; here it settles near 265 V. HT sits\nwhere Q1 starts to turn on: HT = Vbe x (R5 + R9 + R10) / R10, and\nour 2N3904's 0.66 V gives 265 V. 200 V would need 0.50 V, further\nthan 2N3904s vary: the label reads as a target.\nTo set HT to it, either change R10 (750 gives about 201 V with our\n2N3904; yours may differ), or wire it as Sushi Box FX's HV Daughter\nBoard does: a 5k trimmer in place of R9 and R10, its wiper to Q1's\nbase, set with a meter on HT.",
+      "pos": [
+        1160,
+        1080
+      ]
+    }
+  ],
+  "probes": {
+    "in": "in",
+    "out": "out"
+  }
+}

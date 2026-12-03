@@ -430,6 +430,18 @@ const BOOST_PINS = [
 ];
 
 /**
+ * A 555 timer's pins (an NE555, D-455) as its datasheet numbers them
+ * (= parts.py PIN_OFFSETS["timer"], timer.py PIN_NUMBERS).
+ * @type {{n: number, x: number, y: number, name: string | null, text?: string}[]}
+ */
+const TIMER_PINS = [
+  { n: 1, x: -40, y: -30, name: "gnd", text: "GND" }, { n: 2, x: -40, y: -10, name: "trig", text: "TRIG" },
+  { n: 3, x: -40, y: 10, name: "out", text: "OUT" }, { n: 4, x: -40, y: 30, name: "reset", text: "RST" },
+  { n: 8, x: 40, y: -30, name: "vcc", text: "VCC" }, { n: 7, x: 40, y: -10, name: "disch", text: "DIS" },
+  { n: 6, x: 40, y: 10, name: "thres", text: "THR" }, { n: 5, x: 40, y: 30, name: "cont", text: "CV" },
+];
+
+/**
  * An 8-pin chip as the datasheets draw it: a numbered box, 1-4 down the left, 8-5 up the
  * right, each pin's name inside when it has one.
  * @param {typeof PUMP_PINS} pins
@@ -465,6 +477,9 @@ const chargepump = () => dip8(PUMP_PINS);
  * inductor, diode, switch and divider are drawn parts.
  */
 const boost = () => dip8(BOOST_PINS);
+
+/** A 555 timer (D-455): the NE555's numbered 8-pin box; its timing parts and the boost it drives are drawn parts. */
+const timer = () => dip8(TIMER_PINS);
 
 /** Where a regulator's pins and their names sit: in left, out right, ground below. */
 const REGULATOR_PINS = /** @type {const} */ ([
@@ -877,6 +892,7 @@ export function symbol(part, position) {
     case "chargepump": return chargepump();
     case "regulator": return regulator(part.pins ?? [], draw);
     case "boost": return boost();
+    case "timer": return timer();
     case "hvmodule": return hvmodule(part.pins ?? []);
     case "guitar": return guitar(position === undefined ? draw : { ...draw, plug: draw.plugs?.[position] ?? draw.plug });
     case "dcjack": return dcjack(position === undefined ? draw : { plugged: position === 0 });

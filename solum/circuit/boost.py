@@ -41,16 +41,17 @@ class BoostWiring:
     problems: tuple[str, ...]
 
 
-def _two(nets: Nets, ref: str, a: str, b: str) -> tuple[str, str]:
+def ends(nets: Nets, ref: str, a: str, b: str) -> tuple[str, str]:
+    """The nets on part `ref`'s pins `a` and `b`."""
     return nets.net_of(ref, a), nets.net_of(ref, b)
 
 
-def _across[P: (Capacitor, Resistor)](
+def across[P: (Capacitor, Resistor)](
     circuit: Circuit, nets: Nets, kind: type[P], one: str, two: str
 ) -> P | None:
     """The first part of `kind` between nets `one` and `two`, either way round."""
     return next((p for p in circuit.parts if isinstance(p, kind)
-                 and set(_two(nets, p.ref, "1", "2")) == {one, two}), None)  # fmt: skip
+                 and set(ends(nets, p.ref, "1", "2")) == {one, two}), None)  # fmt: skip
 
 
 def boost_wiring(circuit: Circuit, nets: Nets, boost: Boost) -> BoostWiring:
@@ -58,7 +59,7 @@ def boost_wiring(circuit: Circuit, nets: Nets, boost: Boost) -> BoostWiring:
     pin = {name: nets.net_of(boost.ref, name) for name in PIN_NUMBERS}
     ref = boost.ref
     problems: list[str] = []
-    timing = _across(circuit, nets, Capacitor, pin["ct"], pin["gnd"])
+    timing = across(circuit, nets, Capacitor, pin["ct"], pin["gnd"])
     if timing is None:
         problems.append(
             f"{ref} needs its timing cap from pin 3 (CT) to pin 4 (GND): it sets how long "
@@ -66,7 +67,7 @@ def boost_wiring(circuit: Circuit, nets: Nets, boost: Boost) -> BoostWiring:
         )
     sense = None
     if pin["vcc"] != pin["ipk"]:
-        sense = _across(circuit, nets, Resistor, pin["vcc"], pin["ipk"])
+        sense = across(circuit, nets, Resistor, pin["vcc"], pin["ipk"])
         if sense is None:
             problems.append(
                 f"{ref} needs its sense resistor from pin 6 (VCC) to pin 7 (Ipk): the peak "
@@ -77,10 +78,10 @@ def boost_wiring(circuit: Circuit, nets: Nets, boost: Boost) -> BoostWiring:
     inductor = diode = switch = None
     node = out = ""
     for coil in (p for p in circuit.parts if isinstance(p, Inductor)):
-        ends = _two(nets, coil.ref, "1", "2")
-        if supply not in ends:
+        coil_ends = ends(nets, coil.ref, "1", "2")
+        if supply not in coil_ends:
             continue
-        other = ends[1] if ends[0] == supply else ends[0]
+        other = coil_ends[1] if coil_ends[0] == supply else coil_ends[0]
         rect = next((d for d in circuit.parts if isinstance(d, Diode)
                      and nets.net_of(d.ref, "A") == other), None)  # fmt: skip
         if rect is not None:
@@ -122,14 +123,14 @@ def _chain(circuit: Circuit, nets: Nets, one: str, two: str) -> float | None:
     resistors = [p for p in circuit.parts if isinstance(p, Resistor)]
 
     def far(r: Resistor, net: str) -> str:
-        a, b = _two(nets, r.ref, "1", "2")
+        a, b = ends(nets, r.ref, "1", "2")
         return b if a == net else a
 
-    for first in (r for r in resistors if one in _two(nets, r.ref, "1", "2")):
+    for first in (r for r in resistors if one in ends(nets, r.ref, "1", "2")):
         ohms, net, last = parse_value(first.value), far(first, one), first
         while net != two:
             following = [r for r in resistors
-                         if r is not last and net in _two(nets, r.ref, "1", "2")]  # fmt: skip
+                         if r is not last and net in ends(nets, r.ref, "1", "2")]  # fmt: skip
             if net == one or len(nets.members[net]) != 2 or len(following) != 1:
                 break
             last = following[0]

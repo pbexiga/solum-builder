@@ -45,17 +45,22 @@ from solum.circuit.schema import (
     Regulator,
     Resistor,
     Switch,
+    Timer,
     Trimmer,
     Triode,
     VSource,
 )
 from solum.circuit.supply import battery_of, live_rails, on_battery
+from solum.circuit.timer import PIN_NUMBERS as TIMER_PINS
+from solum.circuit.timer import TimerWiring, timer_wiring
 from solum.models import FitError, Model, ModelCard, ModelLibrary, model_cards_text
 from solum.units import format_quantity, parse_value
 
 SWITCH_ON = 0.01  # ohms across a closed contact
 SWITCH_OFF = 1e12  # ohms across an open one (keeps unused throws from floating)
-TRIODE_LEAK = 1e12  # ohms from a triode's plate and grid to its cathode: ngspice's gmin (D-431)
+# ngspice's gmin as a resistor: a triode's plate and grid to its cathode (D-431), a lone
+# MOSFET gate to its source, so an open pin solves rather than leaving a singular matrix
+GMIN_LEAK = 1e12
 # Typical guitar cable (Sound On Sound, "Choosing guitar cables"; library/guides/pickups.yaml)
 CABLE_FARADS_PER_METRE = 100e-12
 PUMP_STEPS = 20  # transient steps per pump cycle: within 0.2 dB of 100 steps (D-093)
@@ -396,6 +401,8 @@ def _mosfet(e: _Emitter, p: Mosfet) -> None:
     current read through a 0 V source (D-441)."""
     model = e.model(p, "mosfet")
     pins = {k: e.pin(p, k) for k in ("D", "G", "S")}
+    if not e.connected(p, "G"):  # its driver gone: off, not a singular matrix (D-456)
+        e.add(element_name("R", f"L{p.ref}", "G"), pins["G"], pins["S"], spice_number(GMIN_LEAK))
     if model.info.kind == "subckt" and e.meter:
         pins["D"] = _meter(e, p, "D", pins["D"], "id")
     e.device(p, "M", model, pins)
@@ -454,7 +461,7 @@ def _triode(e: _Emitter, p: Triode) -> None:
         # of current sources lacks: an open plate (a parked spare) solves, no singular matrix
         if pins[pin] != pins["K"]:
             leak = element_name("R", f"L{p.ref}", pin)
-            e.add(leak, pins[pin], pins["K"], spice_number(TRIODE_LEAK))
+            e.add(leak, pins[pin], pins["K"], spice_number(GMIN_LEAK))
     if e.meter:  # its plate and grid currents, which ngspice can't read inside the card
         for pin, key in (("P", "ia"), ("G", "ig")):
             pins[pin] = _meter(e, p, pin, pins[pin], key)
@@ -787,8 +794,149 @@ def _boost(e: _Emitter, p: Boost) -> None:
             e.add(element_name("R", p.ref, f"p{name}"), net, gnd, spice_number(PUMP_LEAK))
 
 
-def _rectifier_copy(e: _Emitter, p: Boost, diode: Diode, node: str, out: str) -> None:
-    """The boost's current reaches its output through a copy of its drawn diode, as a
+@dataclass(frozen=True)
+class TimerParts:
+    """A 555 boost's figures from its drawn parts (D-455): the timing resistors `ra`, `rb`
+    (ohms) and cap `c` (F), the inductor (H), the loop's resistance (the coil's and the
+    switch's on-resistance, ohms) and the drain node's capacitance (F: the snubber's caps
+    and the switch's own share), each charged and dumped every cycle."""
+
+    ra: float
+    rb: float
+    c: float
+    induct: float
+    r_loop: float
+    c_node: float
+
+
+def timer_parts(p: Timer, wiring: TimerWiring, models: ModelLibrary) -> TimerParts:
+    """`TimerParts` from `wiring` (drawn whole)."""
+    k = models.get(p.model).info.params
+    assert wiring.ra and wiring.rb and wiring.timing and wiring.inductor and wiring.switch
+    named = (wiring.ra, wiring.rb, wiring.timing, wiring.inductor)
+    ra, rb, c, induct = (parse_value(x.value) for x in named)
+    fet = models.get(wiring.switch.model)
+    r_fet = (fet.param("rd") or 0.0) + (fet.param("rs") or 0.0)
+    c_node = sum(parse_value(x.value) for x in wiring.snubber) + k["c_fet"]
+    return TimerParts(ra, rb, c, induct, max(wiring.inductor.resistance + r_fet, 1e-3), c_node)
+
+
+def timer_on_time(parts: TimerParts, vcc: float, vcont: float) -> float:
+    """How long the output stays high each cycle (s, D-455): the cap charges through RA and
+    RB from CONT/2 to CONT (TI SLFS022K 6.3.2, with CONT where the drawn parts hold it)."""
+    vc = min(max(vcont, 0.01), vcc - 0.05)
+    return (parts.ra + parts.rb) * parts.c * math.log((vcc - vc / 2) / (vcc - vc))
+
+
+def timer_peak(parts: TimerParts, vin: float, ton: float) -> float:
+    """The inductor's peak current (A) after `ton` from `vin` through the loop's
+    resistance: it starts each cycle from nothing (discontinuous)."""
+    return max(vin, 1e-3) / parts.r_loop * (1 - math.exp(-parts.r_loop * ton / parts.induct))
+
+
+def timer_most_peak(p: Timer, wiring: TimerWiring, models: ModelLibrary, vin: float,
+                    vcc: float) -> float:  # fmt: skip
+    """The highest peak the inductor sees (A): CONT can't rise past the chip's own divider
+    (2/3 VCC), so the on time stops there. What its rated current is held to (D-448)."""
+    parts = timer_parts(p, wiring, models)
+    return timer_peak(parts, vin, timer_on_time(parts, vcc, vcc * 2 / 3))
+
+
+def timer_currents(
+    p: Timer, wiring: TimerWiring, models: ModelLibrary, vin: float, vcc: float,
+    vcont: float, vout: float,
+) -> tuple[float, float, float]:  # fmt: skip
+    """What the averaged 555 boost delivers and draws (A) at these volts, as `_timer`
+    writes it for ngspice: the output current, the input's (the inductor's supply) and the
+    switching frequency (Hz). Each cycle the coil takes L·Ipk²/2, and while it empties into
+    the output the supply gives more: Vout/(Vout − Vin) times as much; the drain node's
+    charge, C·Vout², is lost each cycle; the efficiency takes the rest. The input's current
+    is that power over Vin."""
+    k = models.get(p.model).info.params
+    parts = timer_parts(p, wiring, models)
+    ton = timer_on_time(parts, vcc, vcont)
+    freq = 1 / (ton + parts.rb * parts.c * math.log(2) + k["t_dis"])
+    ipk = timer_peak(parts, vin, ton)
+    taken = parts.induct / 2 * ipk**2 * freq * max(vout, vin + 1) / max(vout - vin, 1)
+    lost = min(parts.c_node * vout**2 * freq, k["eta"] * taken)
+    out = min((k["eta"] * taken - lost) / max(vout, 1), ipk / 2)
+    return out, (vout * out + lost) / (k["eta"] * max(vin, 1e-3)), freq
+
+
+def timer_quiescent(p: Timer, models: ModelLibrary, vcc: float) -> float:
+    """The chip's own supply current (A) at `vcc`: its sheet's 5 V and 15 V figures (output
+    high and low averaged) joined by a line."""
+    k = models.get(p.model).info.params
+    return max(k["i_q_5"] + (k["i_q_15"] - k["i_q_5"]) * (vcc - 5) / 10, 0.0)
+
+
+def _timer(e: _Emitter, p: Timer) -> None:
+    """The averaged 555 boost (D-455), fed by its drawn parts (`circuit.timer`): the chip's
+    5k-5k-5k divider on CONT is drawn into the netlist, so the drawn transistor that pulls
+    CONT down holds the output, as on the board; a current into the output through a copy
+    of the drawn diode, what `timer_currents` gives for CONT's and the input's volts. The
+    input (the inductor's supply) draws it over the efficiency, VCC the chip's own current.
+    The switch never switches: a drawn MOSFET stays off, its gate held down. Pins the model
+    doesn't use are held to GND by a leak, as a pump's (D-437)."""
+    model = e.models.get(p.model)
+    if model.info.type != "timer":
+        raise NetlistError(
+            f"{p.ref} uses {p.model}, which is a {model.info.type} model, not a 555 timer. "
+            "Pick a timer.",
+            p.ref,
+        )
+    wiring = timer_wiring(e.circuit, e.nets, p)
+    if wiring.problems:
+        raise NetlistError(wiring.problems[0], p.ref)
+    assert wiring.diode is not None
+    k = model.info.params
+    parts = timer_parts(p, wiring, e.models)
+    pins = {name: e.pin(p, name) for name in TIMER_PINS}
+    pins["supply"], pins["hv"] = e.rail(wiring.supply), e.rail(wiring.out)
+    if e.sense:
+        pins = e.sense_pins(p, pins)
+    gnd, vcc_pin, cont = pins["gnd"], pins["vcc"], pins["cont"]
+    low = f"{p.ref.lower()}_lo"
+    r_div = spice_number(k["r_div"])
+    e.add(element_name("R", p.ref, "d1"), vcc_pin, cont, r_div)
+    e.add(element_name("R", p.ref, "d2"), cont, low, r_div)
+    e.add(element_name("R", p.ref, "d3"), low, gnd, r_div)
+    n = spice_number
+    # helper nodes, each a B source's voltage: the on time in µs, the coil's peak in A, the
+    # frequency in kHz (scaled so ngspice's voltage tolerance stays far under them)
+    us, ipk, khz = (f"{p.ref.lower()}_{name}" for name in ("ton", "ipk", "khz"))
+    vcc = f"max(v({vcc_pin},{gnd}),0.1)"
+    vc = f"max(min(v({cont},{gnd}),{vcc}-0.05),0.01)"
+    on = f"{n((parts.ra + parts.rb) * parts.c * 1e6)}*ln(({vcc}-{vc}/2)/({vcc}-{vc}))"
+    e.add(element_name("B", p.ref, "ton"), us, gnd, f"V={{{on}}}")
+    vin, vout = f"max(v({pins['supply']},{gnd}),1e-3)", f"v({pins['hv']},{gnd})"
+    peak = (
+        f"{vin}/{n(parts.r_loop)}*(1-exp(-{n(parts.r_loop / parts.induct * 1e-6)}*v({us},{gnd})))"
+    )
+    e.add(element_name("B", p.ref, "ipk"), ipk, gnd, f"V={{{peak}}}")
+    off_us = n((parts.rb * parts.c * math.log(2) + k["t_dis"]) * 1e6)
+    e.add(element_name("B", p.ref, "khz"), khz, gnd, f"V={{1e3/(v({us},{gnd})+{off_us})}}")
+    taken = (f"({n(parts.induct / 2 * 1e3)}*v({ipk},{gnd})^2*v({khz},{gnd})"
+             f"*max({vout},{vin}+1)/max({vout}-{vin},1))")  # fmt: skip
+    eta = n(k["eta"])
+    lost = f"min({n(parts.c_node * 1e3)}*{vout}^2*v({khz},{gnd}),{eta}*{taken})"
+    drive = f"min(({eta}*{taken}-{lost})/max({vout},1),v({ipk},{gnd})/2)"
+    node = f"{p.ref.lower()}_bst"
+    e.add(element_name("B", p.ref, "out"), gnd, node, f"I={{{drive}}}")
+    e.add(element_name("R", p.ref, "leak"), node, gnd, spice_number(PUMP_LEAK))
+    _rectifier_copy(e, p, wiring.diode, node, pins["hv"])
+    draw = f"({vout}*{drive}+{lost})/({eta}*{vin})"
+    e.add(element_name("B", p.ref, "in"), pins["supply"], gnd, f"I={{{draw}}}")
+    i5, i15 = n(k["i_q_5"]), n(k["i_q_15"])
+    quiet = f"max({i5}+({i15}-{i5})*(v({vcc_pin},{gnd})-5)/10,0)"
+    e.add(element_name("B", p.ref, "q"), vcc_pin, gnd, f"I={{{quiet}}}")
+    for name in ("trig", "out", "thres", "disch"):  # unmodelled: held
+        if e.connected(p, name) and (net := pins[name]) != gnd:
+            e.add(element_name("R", p.ref, f"p{name}"), net, gnd, spice_number(PUMP_LEAK))
+
+
+def _rectifier_copy(e: _Emitter, p: Boost | Timer, diode: Diode, node: str, out: str) -> None:
+    """A boost's current reaches its output through a copy of its drawn diode, as a
     doubler's through a copy of D1 (D-226): the drawn one then sits reverse-biased."""
     model = e.models.get(diode.model)
     if model.info.type != "diode" or model.info.kind == "subckt":
@@ -912,6 +1060,8 @@ def _emit(e: _Emitter, part: Part, analysis: Analysis) -> None:
             _regulator(e, part)
         case Boost():
             _boost(e, part)
+        case Timer():
+            _timer(e, part)
         case HvModule():
             _hvmodule(e, part)
         case AmpInput():

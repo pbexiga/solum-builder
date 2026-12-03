@@ -1,0 +1,105 @@
+# Expected values for library/starters/king-nothing.json (D-019, D-214, D-457).
+# Refs follow the build document's drawings. Its two pages both number from 1, so the power
+# supply's parts are numbered from 101 (its R1 is R101, C1 C101, D1 D101, U1 U101, L1 L101,
+# Q1 Q101, M1 Q102: a MOSFET's ref is Q); the audio page's keep theirs. The pots, unnumbered,
+# are VR1 Gain, VR2 Tone, VR3 Volume; S1 (Mode) is SW1, S2 (Lows) SW2. The tube's units keep
+# the drawing's letters: V1A the first stage (pins 6-8, D-427), V1B the second (pins 1-3);
+# the drawing's own pin numbers (1-10) are its symbol's, not the socket's.
+circuit: king-nothing
+source:
+  title: Conspiracy to Commit Electronics, "King Nothing Build Instructions" (Nathan Slade, 2024), as Musikding serve it with their King Nothing kit; its bill of materials (pages 2-3), power supply schematic (page 4) and audio schematic (page 5)
+  url: https://www.musikding.de/docs/sushibox/kingnothing_BOM_en.pdf
+  snapshot: https://web.archive.org/web/20261203175237/https://www.musikding.de/docs/sushibox/kingnothing_BOM_en.pdf
+  read: 2026-12-03
+  licence: >-
+    No terms given in the document or on Musikding's kit page. Drawn from the schematics in
+    our own drawing, credited; nothing of the document is quoted beyond part values, control
+    names and the two voltage labels below.
+substitutions:
+  - >-
+    Parts rated for what they carry, where the parts list's would be over their ratings at
+    the voltages these values give (the user's rule for high voltage: the published values,
+    parts rated for the job): C101 (their C1, HT's reservoir) 350 V for 250 V, as HT settles
+    near 265 V; C2 63 V for 25 V, on a supply labelled 27.4 V that sits near 41 V; C103
+    (their C3, the snubber) 500 V for 50 V, as the drain swings to HT each cycle; R102 (their
+    R2) a 0207 metal film rated 350 V and 0.6 W for 1/4 W, with 260 V and 0.3 W in it. Each
+    part's note says so, and a note on the sheet lists them. R1 (225 V, 0.15 W) keeps the
+    parts list's 1/4 W, given the 250 V of a normal-size one (Yageo CFR-25; a miniature is
+    200 V), the user, 2026-12-03: uprate only what the document's own figures break. R4 and
+    R5 are given 200 V (92 V and 147 V across them).
+  - >-
+    L101 (their L1, "100uH 2A", no resistance given) is given 0.3 Ω, the most for a radial
+    100 µH power coil (Würth WE-TI 744743101), as the block HV supply · boost (NE555).
+  - >-
+    Tone (VR2) is drawn as published, a variable resistor: C8 on the wiper, one end to
+    ground, the other open. The drawing doesn't say which end; ground on lug 1, so turning
+    it up adds resistance under C8 (less treble cut).
+  - >-
+    Mode (SW1) is a three-position DPDT ("ON/ON/ON" in the parts list); its middle position
+    differs between makers' switches, so it's the app's on-on-on (Honeywell's 2NT1-12). The
+    drawing's lugs 1-3 are pole A, 4-6 pole B.
+  - >-
+    The supply is an ideal 12 V into D101 (RAW_VIN); no DC jack, footswitch or LED.
+
+# The drawings carry two voltage labels and no readings, so these are the design's own
+# figures, read off the schematic (an image in the PDF). Neither is what these values give:
+# both are known gaps, worked below. ±5 %: a label's precision, chosen before simulating.
+checks:
+  - id: ht
+    kind: dc
+    node: HT
+    volts: 250.0
+    tol: 12.5
+    from: image
+    image: https://web.archive.org/web/20261203175237/https://www.musikding.de/docs/sushibox/kingnothing_BOM_en.pdf#page=4
+    confirmed: 2026-12-03
+    quote: "250VDC"
+    note: The label on D2's cathode (page 4) and on the plate resistors' line (page 5).
+    known_gap: >-
+      Simulated 265 V. The feedback holds HT where Q101's base reaches its turn-on voltage:
+      HT = Vbe x (R102 + R105 + R106) / R106 = 0.66 V x 225.26k / 560 = 265 V, the 2N3904's
+      0.66 V at the 0.1 mA it passes. 250 V would need a Vbe of 0.62 V there, 40 mV under
+      our 2N3904's: within what units vary by, or the label is a target. Sushi Box FX label
+      the same supply 200 VDC on their Black Eye.
+  - id: j201-supply
+    kind: dc
+    node: C2.1
+    volts: 27.4
+    tol: 1.4
+    from: image
+    image: https://web.archive.org/web/20261203175237/https://www.musikding.de/docs/sushibox/kingnothing_BOM_en.pdf#page=5
+    confirmed: 2026-12-03
+    quote: "27.4VDC"
+    note: The label on the J201's supply, between R1 330k from HT and R2 68k to ground.
+    known_gap: >-
+      Simulated 41.5 V. Worked by hand: R1 and R2 make 265 V x 68k / 398k = 45.3 V behind
+      330k ∥ 68k = 56.4k. For 27.4 V the J201 would draw (45.3 − 27.4) / 56.4k = 0.32 mA,
+      putting 1.97 V across R15 (6k2), its gate 1.97 V below its source: past the J201's
+      cut-off (−0.3 to −1.5 V on Fairchild's sheet), where it can't conduct at all. The
+      strongest J201 the sheet allows (1 mA, −1.5 V) draws 0.15 mA here, about 37 V (34 V
+      from 250 V). So these values can't give 27.4 V from HT with any J201 in its
+      datasheet's range. Our J201 (the sheet's middle: 0.45 mA, −0.67 V) draws 68 µA.
+
+omitted:
+  - what: Plate and cathode voltages, gain, frequency response
+    why: >-
+      None published: the build document gives values only, beyond the two labels above;
+      Musikding's kit page and parts list give none. The simulation reads, at 12 V with
+      every knob at noon, Lows in the middle and Mode at its first position: V1A's plate
+      172.8 V and cathode 1.38 V, V1B's plate 118.4 V and cathode 1.00 V, the J201's drain
+      35.9 V and source 0.42 V; +11.4 dB at 1 kHz, the response peaking at 1.13 kHz
+      (+11.5 dB) with its -3 dB points at 325 Hz and 2.38 kHz. At 9 V, HT 254 V and the
+      plates 165.6 V and 113.2 V.
+
+build:
+  sources:
+    - title: Musikding, "King Nothing" kit parts list (kingnothing_BOM, 2024)
+      url: https://www.musikding.de/King-Nothing-kit
+      snapshot: http://web.archive.org/web/20260810234510/https://www.musikding.de/King-Nothing-kit
+      read: 2026-12-03
+      licence: Their kit's parts list; only part types and ratings taken, not quoted.
+  parts:
+    - "Capacitor types and ratings from the build document's parts list: 100p ceramic; 1n, 1n5, 2n2, 4n7, 22n and 150n film at 50 V (MKT in Musikding's kit); 2n2 and 22n film at 630 V (polypropylene in the kit); 1u and 4u7 electrolytic at 25 V, 10u at 250 V, 100u at 25 V. C2, C101 and C103 drawn with higher ratings (substitutions)."
+    - "Resistors 1/4 W in the parts list; R102 drawn as a 0.6 W, 350 V metal film, R1 a normal-size 1/4 W rated 250 V (substitutions)."
+    - "Pots as the parts list: Gain A500k, Tone B100k, Volume A25k. Toggles: Lows a three-position SPDT (on/off/on), Mode a three-position DPDT (on/on/on)."
+    - "Inductor 100 µH 2 A; IRF740, NE555, 2N3904, J201, UF4007, 1N5817; one 12AX7 (ECC83 in the kit) with a 9-pin socket."

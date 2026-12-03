@@ -66,6 +66,17 @@ read, so a test can be checked against the page it came from. Some carry short q
   credited in their descriptions; nothing of the documents is here beyond part values,
   control names and one short note.
 
+- **Conspiracy to Commit Electronics**, the King Nothing build instructions (Nathan Slade,
+  2024), as Musikding (https://www.musikding.de) serve them with their kit; no terms
+  given: the King Nothing starter is our own drawing of its schematics, credited in its
+  description; nothing of the document is here beyond part values, control names and two
+  voltage labels. Its second stage is the block Gain stage · triode (high voltage).
+- **Sushi Box FX** (https://www.sushiboxfx.com), the Black Eye build document; no terms
+  given: the Black Eye starter is our own drawing of its schematics, credited in its
+  description; nothing of the document is here beyond part values, control names and one
+  voltage label. Its power supply (the King Nothing's too) is the block HV supply · boost
+  (NE555).
+
 - **madbeanpedals** (https://www.madbeanpedals.com), the Archibald2022 build document,
   © 2022 madbeanpedals: the Archibald2022 starter is our own drawing of its schematic,
   credited in its description; nothing of the document is here beyond part values, control

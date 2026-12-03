@@ -13,7 +13,7 @@ from functools import cached_property
 
 from solum.analysis.dc import Saturation, bjt_reversed, opamp_input_limits, saturation
 from solum.bias import BiasError
-from solum.circuit.boost import BoostWiring, boost_wiring
+from solum.circuit.boost import boost_wiring
 from solum.circuit.cables import battery_cutter, plug_said
 from solum.circuit.chips import halves, left_out, parked, spare_ota, supply_nets, unused_halves
 from solum.circuit.connectivity import (
@@ -77,15 +77,17 @@ from solum.circuit.schema import (
     Regulator,
     Resistor,
     Switch,
+    Timer,
     Trimmer,
     Triode,
     VSource,
 )
 from solum.circuit.supply import battery_of, live_rails, on_battery, powered_off
 from solum.circuit.switches import CUSTOM
+from solum.circuit.timer import timer_wiring
 from solum.guides import FootprintTable
 from solum.models import Model, ModelError, ModelLibrary
-from solum.netlist import NetlistError, boost_peak, pump_frequency
+from solum.netlist import NetlistError, boost_peak, pump_frequency, timer_most_peak
 from solum.rules import graph
 from solum.rules.rule import Layer
 from solum.sim.engine import SimError, singular_nodes, stuck_at
@@ -1091,37 +1093,43 @@ def boost_ripple_heard(ctx: Context) -> Iterator[Hit]:
             })  # fmt: skip
 
 
-def _boost_coils(ctx: Context) -> Iterator[tuple[Boost, BoostWiring, float, float]]:
-    """Each boost drawn whole, with its inductor (D-448): the part, its wiring, its input
-    (pin 7's side) and its output, from its GND."""
+def _boost_coils(ctx: Context) -> Iterator[tuple[str, Inductor, float, float, float]]:
+    """Each boost converter drawn whole, a boost chip's (D-448) or a 555's (D-455): the
+    chip's ref, its inductor, the inductor's peak each cycle (`boost_peak`, or
+    `timer_most_peak` with CONT at its highest), and its input and output from its GND."""
     for p in ctx.parts(Boost):
         wiring = boost_wiring(ctx.circuit, ctx.n, p)
         if wiring.problems or wiring.inductor is None or not wiring.out:
             continue
         gnd = ctx.v(p, "gnd")
-        yield p, wiring, ctx.volts(wiring.supply) - gnd, ctx.volts(wiring.out) - gnd
+        vin = ctx.volts(wiring.supply) - gnd
+        peak = boost_peak(p, wiring, ctx.models, vin)
+        yield p.ref, wiring.inductor, peak, vin, ctx.volts(wiring.out) - gnd
+    for t in ctx.parts(Timer):
+        tw = timer_wiring(ctx.circuit, ctx.n, t)
+        if tw.problems or tw.inductor is None or not tw.out:
+            continue
+        gnd = ctx.v(t, "gnd")
+        vin = ctx.volts(tw.supply) - gnd
+        peak = timer_most_peak(t, tw, ctx.models, vin, ctx.v(t, "vcc") - gnd)
+        yield t.ref, tw.inductor, peak, vin, ctx.volts(tw.out) - gnd
 
 
 @check("operating_point")
 def boost_inductor_needs_rating(ctx: Context) -> Iterator[Hit]:
     """A boost's inductor with no rated current (D-448): it takes the input current in
-    pulses up to `boost_peak`, which it has to be bought for."""
-    for p, wiring, vin, _ in _boost_coils(ctx):
-        coil = wiring.inductor
-        if coil is not None and coil.rating_a is None:
-            peak = boost_peak(p, wiring, ctx.models, vin)
-            yield Hit(coil.ref, values={"boost": p.ref, "peak": format_quantity(peak, "A")})
+    pulses up to its peak, which it has to be bought for."""
+    for ref, coil, peak, _, _ in _boost_coils(ctx):
+        if coil.rating_a is None:
+            yield Hit(coil.ref, values={"boost": ref, "peak": format_quantity(peak, "A")})
 
 
 @check("operating_point")
 def boost_inductor_over_current(ctx: Context) -> Iterator[Hit]:
-    """A boost's inductor whose peak each cycle (`boost_peak`) is over its rated current
-    (D-448)."""
-    for p, wiring, vin, _ in _boost_coils(ctx):
-        coil = wiring.inductor
-        peak = boost_peak(p, wiring, ctx.models, vin)
-        if coil is not None and coil.rating_a is not None and peak > coil.rating_a:
-            yield Hit(coil.ref, values={"boost": p.ref, "peak": format_quantity(peak, "A"),
+    """A boost's inductor whose peak each cycle is over its rated current (D-448)."""
+    for ref, coil, peak, _, _ in _boost_coils(ctx):
+        if coil.rating_a is not None and peak > coil.rating_a:
+            yield Hit(coil.ref, values={"boost": ref, "peak": format_quantity(peak, "A"),
                                         "rating": format_quantity(coil.rating_a, "A")})  # fmt: skip
 
 
@@ -1130,11 +1138,10 @@ def boost_inductor_over_voltage(ctx: Context) -> Iterator[Hit]:
     """A boost's inductor with more across it while the switch is off (the output less
     the input, its switch end flying up to the output) than its working voltage, when its
     maker gives one (D-448)."""
-    for p, wiring, vin, vout in _boost_coils(ctx):
-        coil = wiring.inductor
+    for ref, coil, _, vin, vout in _boost_coils(ctx):
         across = vout - vin
-        if coil is not None and coil.rating_v is not None and across > coil.rating_v:
-            yield Hit(coil.ref, values={"boost": p.ref, "volts": _q(across),
+        if coil.rating_v is not None and across > coil.rating_v:
+            yield Hit(coil.ref, values={"boost": ref, "volts": _q(across),
                                         "rating": _q(coil.rating_v)})  # fmt: skip
 
 

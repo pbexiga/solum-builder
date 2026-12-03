@@ -2653,6 +2653,68 @@
       "title": "TextBlock",
       "type": "object"
     },
+    "Timer": {
+      "additionalProperties": false,
+      "description": "A 555 timer (v50, D-455), an NE555, drawn with its real pins: gnd (1), trig (2), out\n(3), reset (4), cont (5, control voltage), thres (6), disch (7) and vcc (8). It runs only\nas a boost converter's driver for now: its timing resistors and cap, the MOSFET its\noutput drives and that MOSFET's inductor and diode are drawn parts, found as a boost\nchip finds its (`circuit.timer`).",
+      "properties": {
+        "ref": {
+          "pattern": "^[A-Za-z][A-Za-z0-9]*$",
+          "title": "Ref",
+          "type": "string"
+        },
+        "pos": {
+          "default": [
+            0,
+            0
+          ],
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "Pos",
+          "type": "array"
+        },
+        "rot": {
+          "default": 0,
+          "enum": [
+            0,
+            90,
+            180,
+            270
+          ],
+          "title": "Rot",
+          "type": "integer"
+        },
+        "note": {
+          "default": "",
+          "maxLength": 5000,
+          "title": "Note",
+          "type": "string"
+        },
+        "type": {
+          "const": "timer",
+          "title": "Type",
+          "type": "string"
+        },
+        "model": {
+          "title": "Model",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ref",
+        "type",
+        "model"
+      ],
+      "title": "Timer",
+      "type": "object"
+    },
     "Trimmer": {
       "additionalProperties": false,
       "description": "Same pins as a pot. With `bias_target`, rotation is solved before every run.",
@@ -2975,7 +3037,7 @@
   "additionalProperties": false,
   "properties": {
     "schema": {
-      "const": 49,
+      "const": 50,
       "title": "Schema",
       "type": "integer"
     },
@@ -3049,6 +3111,7 @@
             "regulator": "#/$defs/Regulator",
             "resistor": "#/$defs/Resistor",
             "switch": "#/$defs/Switch",
+            "timer": "#/$defs/Timer",
             "trimmer": "#/$defs/Trimmer",
             "triode": "#/$defs/Triode",
             "vsource": "#/$defs/VSource"
@@ -3118,6 +3181,9 @@
           },
           {
             "$ref": "#/$defs/Boost"
+          },
+          {
+            "$ref": "#/$defs/Timer"
           },
           {
             "$ref": "#/$defs/HvModule"
@@ -3217,7 +3283,7 @@
     "name",
     "parts"
   ],
-  "title": "Solum Builder circuit, schema v49",
+  "title": "Solum Builder circuit, schema v50",
   "type": "object",
   "$schema": "https://json-schema.org/draft/2020-12/schema"
 }

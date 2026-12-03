@@ -63,10 +63,12 @@ from solum.circuit.schema import (
     Pot,
     Resistor,
     Switch,
+    Timer,
     Trimmer,
     Triode,
 )
 from solum.circuit.supply import drawable, no_power, no_power_refs, supply_volts
+from solum.circuit.timer import timer_wiring
 from solum.model_checks import triode_point
 from solum.netlist import (
     Dc,
@@ -76,6 +78,11 @@ from solum.netlist import (
     input_part,
     module_currents,
     module_power,
+    timer_currents,
+    timer_on_time,
+    timer_parts,
+    timer_peak,
+    timer_quiescent,
 )
 from solum.simulate import (
     IMPEDANCE_HZ,
@@ -962,6 +969,59 @@ def _boost(c: _Ctx, p: Boost) -> dict[str, Any]:
     }
 
 
+HELD_BELOW = 0.95  # of pin 5's highest: past it a 555 boost's output falls fast (D-455)
+
+
+def _timer(c: _Ctx, p: Timer) -> dict[str, Any]:
+    """A 555 boost (D-455): its output now, the load and the most it gives at this output
+    (CONT at its highest, the chip's own 2/3 VCC), what it and the chip draw, whether the
+    drawn feedback is holding it (CONT pulled below its highest), its switching (on time,
+    frequency, the coil's peak) and why there's no ripple warning."""
+    models = c.sim.models
+    wiring = timer_wiring(c.circuit, c.nets, p)
+    if wiring.problems:
+        return {"problem": wiring.problems[0]}
+    gnd = c.v(p, "gnd")
+    vin = c.op.voltages[wiring.supply] - gnd
+    vout = c.op.voltages[wiring.out] - gnd
+    vcc, vcont = c.v(p, "vcc") - gnd, c.v(p, "cont") - gnd
+    load, draws, freq = timer_currents(p, wiring, models, vin, vcc, vcont, vout)
+    most = timer_currents(p, wiring, models, vin, vcc, vcc * 2 / 3, vout)[0]
+    parts = timer_parts(p, wiring, models)
+    ton = timer_on_time(parts, vcc, vcont)
+    held = vcont < HELD_BELOW * vcc * 2 / 3
+    chip = timer_quiescent(p, models, vcc)
+    return {
+        "out": vout,
+        "load": load,
+        "most": most,
+        "input": draws,
+        "chip": chip,
+        "frequency": freq,
+        "holds": held,
+        "display": {
+            "out": format_quantity(vout, "V"),
+            "load": format_quantity(load, "A"),
+            "most": f"{format_quantity(most, 'A')} at {format_quantity(vout, 'V')} from "
+            f"{format_quantity(vin, 'V')}",
+            "input": f"{format_quantity(draws, 'A')}, and {format_quantity(chip, 'A')} for the "
+            "chip itself",
+            "cont": f"{format_quantity(vcont, 'V')}, pulled below its own "
+            f"{format_quantity(vcc * 2 / 3, 'V')} (2/3 VCC): the feedback is holding the output"
+            if held
+            else f"{format_quantity(vcont, 'V')}, at or near its highest "
+            f"({format_quantity(vcc * 2 / 3, 'V')}, 2/3 VCC): the load takes about all it gives, "
+            "so the output sags",
+            "switching": f"on {format_quantity(ton, 's')} each cycle at "
+            f"{format_quantity(freq, 'Hz')}; the coil peaks at "
+            f"{format_quantity(timer_peak(parts, vin, ton), 'A')}",
+            "ripple": f"steady at {format_quantity(freq, 'Hz')}, above hearing, with no "
+            "bursts (an MC34063A's come in audible bursts; this doesn't, so no ripple "
+            "warning)",
+        },
+    }
+
+
 def _hvmodule(c: _Ctx, p: HvModule) -> dict[str, Any]:
     """A high-voltage module (D-444): its output now and as set, the load and the most it
     gives at this input, what it draws, and whether SHDN turns it on."""
@@ -1012,6 +1072,7 @@ _VIEWS: dict[type, Callable[[_Ctx, Any], dict[str, Any]]] = {
     Triode: _triode,
     Heater: _heater,
     Boost: _boost,
+    Timer: _timer,
     HvModule: _hvmodule,
 }
 

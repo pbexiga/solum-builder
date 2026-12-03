@@ -491,6 +491,45 @@ def boost_vout(engine: SimEngine, models: ModelLibrary, model: Model, supply: fl
     return _op(engine, models, boost_jig(model.id, supply, r_top, load))["ht"]
 
 
+def timer_jig(model_id: str, supply: float, load: float | None, **moved: str) -> CircuitBuilder:
+    """Sushi Box FX's NE555 boost as drawn (the Black Eye's HV daughter board, D-455) around
+    the timer `model_id`, from `supply` volts through its 1N5817, with a `load` ohm
+    resistor on the output (None: none); `moved`: timer pins put on other nets. The output
+    net is "hv"."""
+    pins: dict[str, str | None] = {
+        "gnd": "0", "trig": "cap", "out": "gate", "reset": "vin", "cont": "con",
+        "thres": "cap", "disch": "dis", "vcc": "vin",
+    }  # fmt: skip
+    b = (
+        CircuitBuilder("timer").part("V1", "vsource", "raw", "0", value=supply)
+        .part("D1", "diode", "raw", "vin", model="1N5817")
+        .part("C2", "capacitor", "vin", "0", value="100u", kind="electrolytic")
+        .part("R7", "resistor", "vin", "dis", value="1k")
+        .part("R8", "resistor", "dis", "cap", value="10k")
+        .part("C4", "capacitor", "cap", "0", value="1.5n", kind="film")
+        .part("U1", "timer", model=model_id, pins={**pins, **moved})
+        .part("L1", "inductor", "vin", "drain", value="100u", resistance=0.3)
+        .part("Q2", "mosfet", "drain", "gate", "0", model="IRF740")
+        .part("R4", "resistor", "drain", "sn", value="2.2k")
+        .part("C3", "capacitor", "sn", "0", value="100p", kind="ceramic")
+        .part("D2", "diode", "drain", "hv", model="UF4007")
+        .part("C1", "capacitor", "hv", "0", value="10u", kind="electrolytic")
+        .part("R5", "resistor", "hv", "a", value="220k")
+        .part("R9", "resistor", "a", "b", value="4.7k")
+        .part("R10", "resistor", "b", "0", value="560")
+        .part("Q1", "bjt", "con", "b", "0", model="2N3904")
+    )  # fmt: skip
+    if load:
+        b.part("R11", "resistor", "hv", "0", value=format_value(load, 6))
+    return b
+
+
+def timer_vout(engine: SimEngine, models: ModelLibrary, model: Model, supply: float,
+               load: float) -> float:  # fmt: skip
+    """A timer's output (V) in `timer_jig`, `load` ohms on it."""
+    return _op(engine, models, timer_jig(model.id, supply, load))["hv"]
+
+
 def module_vout(engine: SimEngine, models: ModelLibrary, model: Model, supply: float,
                 load: float, set_to: float) -> float:  # fmt: skip
     """A high-voltage module's output (V) set to `set_to` from `supply`, SHDN tied to VIN,
@@ -623,6 +662,8 @@ def measure(engine: SimEngine, models: ModelLibrary, model: Model, quantity: str
             return triode_point(engine, models, model, c["va"], c["vgk"])[3]
         case "vout" if model.info.type == "boost":
             return boost_vout(engine, models, model, c["supply"], c["load"], c["r_top"])
+        case "vout" if model.info.type == "timer":
+            return timer_vout(engine, models, model, c["supply"], c["load"])
         case "vout" if model.info.type == "hvmodule":
             return module_vout(engine, models, model, c["supply"], c["load"], c["set_to"])
         case "vout" if model.info.type == "regulator":

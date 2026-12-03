@@ -11,6 +11,7 @@ File → **New from starter**. Every starter is a real pedal drawn from a publis
 | Archibald2022 (Tube Driver) | madbean's clone of B.K. Butler's Tube Driver: an op-amp buffer and Drive stage into a 12AX7's two starved stages, an EQ or Hi/Lo tone (TC), an optional JFET buffer (BUFF) and Level, with Bias on the cathodes. On 12 V, an LT1054 makes the negative supply and an LM317 the heater's 6.3 V. |
 | Big Muff Pi (V3) | Electro-Harmonix's American V3 fuzz (1976-77), from ElectroSmash's schematic: a booster, two clipping stages, the passive tone control and an output stage. |
 | Big Muff Pi (Aion Halo) | Aion FX's Halo, with the Gilmour '73 Ram's Head values and a Midrange switch (scoop, flat, hump). Text beside the drawing lists the parts to change for the other versions. |
+| Black Eye | Sushi Box FX's high-gain tube distortion after the Soldano Supercharger GTO: two 12AX7s in four stages at about 265 V, made inside by an NE555 boost from a 12 V adapter; Gain, Output and Tone. Dangerous to touch: high voltage. |
 | Boss BD-2 Blues Driver | Drawn from Boss's service schematic, with Boss's parts: two discrete op-amps sharing the Drive pot, diodes clipping between them, Tone, Volume, and an op-amp stage that lifts the bass. |
 | Boss BD-2 (Aion Sapphire) | Aion FX's Sapphire, the stock circuit with true bypass, plus Aion's Bass knob (drawn at 0, the stock BD-2). |
 | Boss DS-1 Distortion | The post-1994 DS-1 as ElectroSmash draws it: a transistor booster, an op-amp gain stage, two diodes clipping, a Big Muff-style Tone and Level. |
@@ -19,6 +20,7 @@ File → **New from starter**. Every starter is a real pedal drawn from a publis
 | Fuzz Face (AC128) | The Arbiter Fuzz Face with two AC128 germanium PNPs, positive ground, from ElectroSmash's schematic, at the gains it measured. |
 | Fuzz War (Bellum MKI) | Death By Audio's original seven-transistor fuzz, from PedalPCB's Bellum MKI: five gain stages, germanium diodes, a scooped Tone, a clipping stage and an output stage, every transistor reversed as PedalPCB draws it. |
 | Fuzz War (Bellum MKII) | Today's four-transistor Fuzz War, from PedalPCB's Bellum MKII: two gain stages with Sustain between them, a clipping stage with germanium diodes in its feedback, a Big Muff-style Tone and an output stage. |
+| King Nothing | Conspiracy to Commit Electronics' tube overdrive after the Kingsley Harlot: a J201 boost with Lows and Mode toggles into one 12AX7's two triodes at about 265 V, made inside by an NE555 boost from a 12 V adapter; Gain, Tone and Volume. Dangerous to touch: high voltage. |
 | Klon Centaur | The 1994 overdrive as ElectroSmash draws it: a dual Gain pot that turns up a clipping stage while it turns down a clean copy, a summing amp, Treble and Level, with a charge pump making the higher rails. |
 | Klon Centaur (Aion Refractor) | Aion FX's Refractor: the same idea with Aion's parts (BAT41 Schottkys for the germanium diodes); the effect and its power only. |
 | Klon Centaur (Aion Refractor, with footswitch) | The Refractor drawn whole, its true or buffered bypass board and footswitch included. |
@@ -47,6 +49,8 @@ Blocks that bias from a mid-supply voltage have a **vref** port: wire it to the 
 | Gain stage · Big Muff (BJT, soft clipping) | One of the Big Muff's clipping stages: a transistor with diodes in its feedback. Delete the diodes for the input booster. |
 | Gain stage · triode, starved plate (Valvecaster) | The Valvecaster's first stage: a 12AU7 triode on 9 V with Gain on its cathode, its other triode parked. Starved, so a little gain and soft clipping. |
 | Gain stage and cathode follower · triode, starved plate (Blencowe) | Merlin Blencowe's 12 V line stage: one 12AU7 as a starved gain stage into a cathode follower, a trimmer the app sets for the plate, and Volume. Put a buffer before it. |
+| Gain stage · triode (high voltage) | The King Nothing's second stage: a 12AX7 triode on 250 V from an HT supply block, about 24 times gain at 1 kHz, its top end rolled off by a grid stopper and its other triode parked. Dangerous to touch. |
+| Gain stage, cathode follower and tone stack · triode (Fender 5F6-A) | The Bassman 5F6-A's second tube: a 12AX7 stage straight into a cathode follower driving Fender's treble, bass and middle tone stack, on HT from a supply block, with one channel's Volume in front. Dangerous to touch. |
 | Treble booster · Rangemaster (germanium) | The Rangemaster's single germanium PNP on a negative supply. Put it first: it needs the guitar's pickup driving it. |
 | Clipper · diodes to ground (Rat) | The Rat's clipper: a resistor and two diodes back to back to ground. Swap the diodes to change where it clips. |
 | Clipper and tone · Tube Screamer (TS808) | The Tube Screamer's heart: the soft-clipping stage with Drive, then the low-pass and active Tone control. |
@@ -87,6 +91,7 @@ Blocks that bias from a mid-supply voltage have a **vref** port: wire it to the 
 | Supply · starved plate from 12 V (LT1054) | An LT1054 doubling a 12 V adapter to about 22 V for tube plates; the heaters stay on the 12 V. |
 | HV supply · boost (MC34063A) | a-wai's boost converter, with a-wai's parts, taking a 9–12 V adapter up to 300 V for tube plates: about 21 mA from 12 V, 12 mA from 9 V. Its R4 needs a resistor rated for 350 V; its note says how to set it lower. Its inductor is a-wai's Murata 12RS104C: four legs, listed to be discontinued. Dangerous to touch. |
 | HV supply · boost (MC34063A, Würth coil) | The same boost with Würth's WE-TI HV inductor in place of a-wai's: two legs, rated 2 A and 400 V, in production. 120 µH rather than 100, so it holds a little less: about 19 mA from 12 V, 10 mA from 9 V. Dangerous to touch. |
+| HV supply · boost (NE555) | Sushi Box FX's supply from the Black Eye and King Nothing tube pedals: an NE555 switching a MOSFET, held near 260 V by a transistor on its pin 5 (the drawing says 200 V). From 12 V it holds about 8 mA, from 9 V about 4 mA. C1, C3 and R5 are drawn rated higher than the parts list's, for what they carry: their notes say so. Dangerous to touch. |
 | HV supply · module (NCH6300HV) | A ready-made Omnixie module, off the board, taking a 9–12 V adapter up to 170 V (100–230 V on its trimmer): 60 mA from 12 V. Dangerous to touch. |
 
 ## Models

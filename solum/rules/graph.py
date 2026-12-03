@@ -51,11 +51,13 @@ from solum.circuit.schema import (
     Regulator,
     Resistor,
     Switch,
+    Timer,
     Trimmer,
     Triode,
     VSource,
 )
 from solum.circuit.supply import battery_of, live_rails
+from solum.circuit.timer import timer_wiring
 from solum.units import parse_value
 from solum.view import rail_nets
 
@@ -110,6 +112,14 @@ def spice_edges(circuit: Circuit, nets: Nets) -> list[Edge]:
                 ]
                 if out := boost_wiring(circuit, nets, p).out:
                     edges.append((out, gnd))
+            case Timer():  # its divider on CONT, pins leaked to gnd, its output fed (D-455)
+                gnd, vcc = nets.net_of(p.ref, "gnd"), nets.net_of(p.ref, "vcc")
+                edges += [(vcc, nets.net_of(p.ref, "cont")), (nets.net_of(p.ref, "cont"), gnd)]
+                edges += [
+                    (nets.net_of(p.ref, pin), gnd) for pin in ("trig", "out", "thres", "disch")
+                ]
+                if out := timer_wiring(circuit, nets, p).out:
+                    edges.append((out, gnd))
             case HvModule():  # its output fed from nothing but a current; SHDN leaked
                 gnd = nets.net_of(p.ref, "gnd")
                 edges += [(nets.net_of(p.ref, "out"), gnd), (nets.net_of(p.ref, "shdn"), gnd)]
@@ -151,6 +161,10 @@ def bias_edges(circuit: Circuit, nets: Nets) -> list[Edge]:
             case Boost():  # its pins, and the output it drives through its parts (D-444)
                 pins = [nets.net_of(p.ref, pin) for pin in pin_offsets(p)]
                 out = boost_wiring(circuit, nets, p).out
+                edges += [(pins[0], n) for n in [*pins[1:], *([out] if out else [])]]
+            case Timer():  # its pins, and the output it drives through its parts (D-455)
+                pins = [nets.net_of(p.ref, pin) for pin in pin_offsets(p)]
+                out = timer_wiring(circuit, nets, p).out
                 edges += [(pins[0], n) for n in [*pins[1:], *([out] if out else [])]]
             case Battery():
                 edges += _battery_edges(circuit, nets, p)
@@ -200,6 +214,8 @@ def bias_anchors(circuit: Circuit, nets: Nets) -> set[str]:
         if isinstance(p, ChargePump):
             found |= set(pump_wiring(circuit, nets, p).driven)
         if isinstance(p, Boost) and (out := boost_wiring(circuit, nets, p).out):
+            found.add(out)
+        if isinstance(p, Timer) and (out := timer_wiring(circuit, nets, p).out):
             found.add(out)
         if isinstance(p, VSource) or (isinstance(p, Battery) and battery_of(circuit, nets) is p):
             found |= {nets.net_of(p.ref, "+"), nets.net_of(p.ref, "-")}

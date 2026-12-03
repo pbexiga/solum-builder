@@ -379,7 +379,7 @@ export function placedRows(progress, circuit, board) {
 const KIND_GROUPS = /** @type {Array<[string, string[]]>} */ ([
   ["Resistors", ["resistor"]], ["Trimmers", ["trimmer"]], ["Capacitors", ["capacitor"]],
   ["Inductors", ["inductor"]], ["Diodes and LEDs", ["diode", "led"]],
-  ["Transistors", ["bjt", "jfet", "mosfet"]], ["Chips", ["chip", "chargepump", "regulator", "boost"]],
+  ["Transistors", ["bjt", "jfet", "mosfet"]], ["Chips", ["chip", "chargepump", "regulator", "boost", "timer"]],
 ]);
 
 /**

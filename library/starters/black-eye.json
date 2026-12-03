@@ -1917,7 +1917,7 @@
     },
     {
       "title": "The drawing's label and ours",
-      "text": "The drawing labels HT 200 V; here it settles near 265 V. HT sits\nwhere Q1 starts to turn on: HT = Vbe x (R5 + R9 + R10) / R10, and\nour 2N3904's 0.66 V gives 265 V. 200 V would need 0.50 V, further\nthan 2N3904s vary. Sushi Box FX's HV Daughter Board, the same\nsupply, has a 5k trimmer in place of R9 and R10, set by hand: the\nlabel reads as that board's target. Measure your own.",
+      "text": "The drawing labels HT 200 V; here it settles near 265 V. HT sits\nwhere Q1 starts to turn on: HT = Vbe x (R5 + R9 + R10) / R10, and\nour 2N3904's 0.66 V gives 265 V. 200 V would need 0.50 V, further\nthan 2N3904s vary: the label reads as a target.\nTo set HT to it, either change R10 (750 gives about 201 V with our\n2N3904; yours may differ), or wire it as Sushi Box FX's HV Daughter\nBoard does: a 5k trimmer in place of R9 and R10, its wiper to Q1's\nbase, set with a meter on HT.",
       "pos": [
         1160,
         1080

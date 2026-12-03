@@ -58,7 +58,9 @@ from solum.units import format_quantity, parse_value
 
 SWITCH_ON = 0.01  # ohms across a closed contact
 SWITCH_OFF = 1e12  # ohms across an open one (keeps unused throws from floating)
-TRIODE_LEAK = 1e12  # ohms from a triode's plate and grid to its cathode: ngspice's gmin (D-431)
+# ngspice's gmin as a resistor: a triode's plate and grid to its cathode (D-431), a lone
+# MOSFET gate to its source, so an open pin solves rather than leaving a singular matrix
+GMIN_LEAK = 1e12
 # Typical guitar cable (Sound On Sound, "Choosing guitar cables"; library/guides/pickups.yaml)
 CABLE_FARADS_PER_METRE = 100e-12
 PUMP_STEPS = 20  # transient steps per pump cycle: within 0.2 dB of 100 steps (D-093)
@@ -399,6 +401,8 @@ def _mosfet(e: _Emitter, p: Mosfet) -> None:
     current read through a 0 V source (D-441)."""
     model = e.model(p, "mosfet")
     pins = {k: e.pin(p, k) for k in ("D", "G", "S")}
+    if not e.connected(p, "G"):  # its driver gone: off, not a singular matrix (D-456)
+        e.add(element_name("R", f"L{p.ref}", "G"), pins["G"], pins["S"], spice_number(GMIN_LEAK))
     if model.info.kind == "subckt" and e.meter:
         pins["D"] = _meter(e, p, "D", pins["D"], "id")
     e.device(p, "M", model, pins)
@@ -457,7 +461,7 @@ def _triode(e: _Emitter, p: Triode) -> None:
         # of current sources lacks: an open plate (a parked spare) solves, no singular matrix
         if pins[pin] != pins["K"]:
             leak = element_name("R", f"L{p.ref}", pin)
-            e.add(leak, pins[pin], pins["K"], spice_number(TRIODE_LEAK))
+            e.add(leak, pins[pin], pins["K"], spice_number(GMIN_LEAK))
     if e.meter:  # its plate and grid currents, which ngspice can't read inside the card
         for pin, key in (("P", "ia"), ("G", "ig")):
             pins[pin] = _meter(e, p, pin, pins[pin], key)

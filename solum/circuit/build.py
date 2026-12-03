@@ -23,6 +23,7 @@ _PART = TypeAdapter[Part](Part)
 FAR = -100_000  # the jig's parts are drawn far from the block
 # the block jig's own resistors: numbered past any block's, refs being R and a number (D-141)
 JIG_RS, JIG_LOAD, JIG_VREF = "R901", "R902", ("R903", "R904")
+JIG_HT, JIG_HT_VOLTS = "V901", 250.0  # a stage block's HT port fed by an ideal source (D-456)
 
 
 @dataclass
@@ -208,10 +209,11 @@ def jig(
 ) -> Circuit:
     """`block` with an ideal guitar behind `source_ohms` (0: none) on its `in` port and an
     amp of `load_ohms` on `out` (when it has both, and `out` isn't a supply), and a
-    100k/100k divider from V+ on a `vref` port; joined to the block by labels, drawn
-    `far` away (nearer for a sheet a UI test looks at). A power block (an `out`, no `in`)
-    gets a `supply_load` resistor on `out`, when given, and a guitar through 1M so
-    transient runs have an input."""
+    100k/100k divider from V+ on a `vref` port, an ideal `JIG_HT_VOLTS` source on an `HT`
+    port that isn't the block's output (a tube stage's plate supply); joined to the block
+    by labels, drawn `far` away (nearer for a sheet a UI test looks at). A power block (an
+    `out`, no `in`) gets a `supply_load` resistor on `out`, when given, and a guitar
+    through 1M so transient runs have an input."""
     ports = block.ports
     b = CircuitBuilder("jig")
     probes = None
@@ -228,6 +230,8 @@ def jig(
         b.part("IN", "guitar", "jig_src")
         b.part(JIG_RS, "resistor", "jig_src", ports["out"], value="1M")
         b.part(JIG_LOAD, "resistor", ports["out"], "0", value=format_value(supply_load, 6))
+    if "HT" in ports and ports.get("out") != ports["HT"]:  # a stage's plate supply (D-456)
+        b.part(JIG_HT, "vsource", ports["HT"], "0", value=JIG_HT_VOLTS)
     if "vref" in ports:
         b.part(JIG_VREF[0], "resistor", "V+", ports["vref"], value="100k")
         b.part(JIG_VREF[1], "resistor", ports["vref"], "0", value="100k")

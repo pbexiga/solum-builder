@@ -1,0 +1,414 @@
+{
+  "schema": 50,
+  "id": "triode-hv-stage-v1",
+  "name": "Gain stage · triode (high voltage)",
+  "version": {
+    "major": 1,
+    "minor": 0
+  },
+  "description": "A 12AX7 common-cathode stage with its plate on a high-voltage supply (port HT, 250 V): the second stage of Conspiracy to Commit Electronics' King Nothing as they draw it, its refs and values: C5 2n2 in, R6 and R12 470k halving the signal, R10 470k grid stopper, R5 220k plate, R18 1k5 and C12 150n on the cathode, C6 22n out. R1 1M holds the output at ground, as what follows would. On 250 V: about 24 times gain from in to out at 1 kHz (28 dB, R6 and R12 halving it), 23 dB at 100 Hz and 16 dB at 10 kHz; the plate at 111 V, clipping first by grid current. Feed HT from a high-voltage supply block (HV supply · boost (NE555) is the King Nothing's own); the coupling caps are 630 V. The tube's other triode is parked; use it for a second stage rather than pasting this block twice (two tubes). The heater is across V+ (pins 4 and 5, 12.6 V wiring): run it from a 12 V adapter. Dangerous: HT can stop a heart.",
+  "tags": [
+    "tube",
+    "triode",
+    "gain stage",
+    "high voltage"
+  ],
+  "template": true,
+  "power": {
+    "rails": {
+      "V+": 12.0
+    }
+  },
+  "parts": [
+    {
+      "ref": "C5",
+      "pos": [
+        60,
+        0
+      ],
+      "note": "In from the stage before: 630 V, as the King Nothing's, since that stage's plate sits at more than 100 V. Small: into R6 and R12 it cuts the bass below about 80 Hz (1 / (2π x 940k x 2n2)), keeping the stage tight.",
+      "type": "capacitor",
+      "value": "2n2",
+      "kind": "film",
+      "rating_v": 630.0
+    },
+    {
+      "ref": "R6",
+      "pos": [
+        120,
+        0
+      ],
+      "type": "resistor",
+      "value": "470k"
+    },
+    {
+      "ref": "R12",
+      "pos": [
+        160,
+        60
+      ],
+      "rot": 90,
+      "note": "With R6, halves what reaches the grid; R12 is the grid leak, holding the grid at ground for DC.",
+      "type": "resistor",
+      "value": "470k"
+    },
+    {
+      "ref": "R10",
+      "pos": [
+        220,
+        0
+      ],
+      "note": "Grid stopper: with the tube's input capacitance (its Miller capacitance, about 85 pF here) it rolls the top end off above about 3 kHz.",
+      "type": "resistor",
+      "value": "470k"
+    },
+    {
+      "ref": "V1B",
+      "pos": [
+        320,
+        0
+      ],
+      "note": "Pins 1-3 (the King Nothing's V1B). A 12AX7 at full voltage: on 250 V its plate sits at 111 V (0.63 mA), about 48 times gain at 1 kHz from its grid; it swings 64 V down before grid current and 97 V up before cut-off.",
+      "model": "12AX7",
+      "type": "triode",
+      "half": "b"
+    },
+    {
+      "ref": "R5",
+      "pos": [
+        320,
+        -100
+      ],
+      "rot": 90,
+      "note": "Plate resistor: with HT it sets the load line; 220k is more gain and less current than the usual 100k.",
+      "type": "resistor",
+      "value": "220k"
+    },
+    {
+      "ref": "R18",
+      "pos": [
+        280,
+        120
+      ],
+      "rot": 90,
+      "note": "Cathode resistor: sets the bias, about 1 V on the cathode.",
+      "type": "resistor",
+      "value": "1k5"
+    },
+    {
+      "ref": "C12",
+      "pos": [
+        340,
+        120
+      ],
+      "rot": 90,
+      "note": "Cathode bypass: the stage's full gain above about 700 Hz (1 / (2π x 1k5 x 150n)), less below: a bright, tight stage.",
+      "type": "capacitor",
+      "value": "150n",
+      "kind": "film"
+    },
+    {
+      "ref": "C6",
+      "pos": [
+        420,
+        -60
+      ],
+      "type": "capacitor",
+      "value": "22n",
+      "kind": "film",
+      "rating_v": 630.0
+    },
+    {
+      "ref": "R1",
+      "pos": [
+        480,
+        0
+      ],
+      "rot": 90,
+      "note": "Holds the output at ground for DC here, as what follows would (the King Nothing's tone and volume pots). Leave it out when the next stage has its own grid leak.",
+      "type": "resistor",
+      "value": "1M"
+    },
+    {
+      "ref": "V1A",
+      "pos": [
+        600,
+        0
+      ],
+      "note": "The tube's other triode, not used: parked, its grid and cathode to ground and its plate left open (grid pin 7 and cathode pin 8 to ground, plate pin 6 open), so it draws nothing and its grid can't hum. Put it to work in another stage if you need one.",
+      "model": "12AX7",
+      "type": "triode",
+      "half": "a"
+    },
+    {
+      "ref": "V1C",
+      "pos": [
+        700,
+        0
+      ],
+      "note": "Pins 4 and 5 across V+, pin 9 open: the 12.6 V wiring, as the King Nothing runs it from its 12 V adapter. On 9 V it's under-heated: less gain and headroom, and a shorter life.",
+      "type": "heater",
+      "model": "12AX7"
+    }
+  ],
+  "wires": [
+    {
+      "from": [
+        80,
+        0
+      ],
+      "to": [
+        100,
+        0
+      ]
+    },
+    {
+      "from": [
+        140,
+        0
+      ],
+      "to": [
+        200,
+        0
+      ]
+    },
+    {
+      "from": [
+        160,
+        0
+      ],
+      "to": [
+        160,
+        40
+      ]
+    },
+    {
+      "from": [
+        240,
+        0
+      ],
+      "to": [
+        290,
+        0
+      ]
+    },
+    {
+      "from": [
+        320,
+        -40
+      ],
+      "to": [
+        320,
+        -80
+      ]
+    },
+    {
+      "from": [
+        310,
+        40
+      ],
+      "to": [
+        310,
+        80
+      ]
+    },
+    {
+      "from": [
+        280,
+        100
+      ],
+      "to": [
+        280,
+        80
+      ]
+    },
+    {
+      "from": [
+        280,
+        80
+      ],
+      "to": [
+        340,
+        80
+      ]
+    },
+    {
+      "from": [
+        340,
+        80
+      ],
+      "to": [
+        340,
+        100
+      ]
+    },
+    {
+      "from": [
+        320,
+        -60
+      ],
+      "to": [
+        400,
+        -60
+      ]
+    },
+    {
+      "from": [
+        440,
+        -60
+      ],
+      "to": [
+        480,
+        -60
+      ]
+    },
+    {
+      "from": [
+        480,
+        -60
+      ],
+      "to": [
+        480,
+        -20
+      ]
+    },
+    {
+      "from": [
+        570,
+        0
+      ],
+      "to": [
+        570,
+        60
+      ]
+    },
+    {
+      "from": [
+        570,
+        60
+      ],
+      "to": [
+        590,
+        60
+      ]
+    },
+    {
+      "from": [
+        590,
+        60
+      ],
+      "to": [
+        590,
+        40
+      ]
+    },
+    {
+      "from": [
+        690,
+        50
+      ],
+      "to": [
+        690,
+        80
+      ]
+    },
+    {
+      "from": [
+        710,
+        50
+      ],
+      "to": [
+        710,
+        70
+      ]
+    },
+    {
+      "from": [
+        710,
+        70
+      ],
+      "to": [
+        750,
+        70
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "net": "in",
+      "pos": [
+        40,
+        0
+      ]
+    },
+    {
+      "net": "out",
+      "pos": [
+        480,
+        -60
+      ]
+    },
+    {
+      "net": "HT",
+      "pos": [
+        320,
+        -120
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        160,
+        80
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        280,
+        140
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        340,
+        140
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        480,
+        20
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        590,
+        60
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        690,
+        80
+      ]
+    },
+    {
+      "net": "V+",
+      "pos": [
+        750,
+        70
+      ]
+    }
+  ],
+  "ports": {
+    "in": "in",
+    "out": "out",
+    "HT": "HT",
+    "V+": "V+"
+  }
+}

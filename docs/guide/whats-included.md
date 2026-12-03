@@ -47,6 +47,7 @@ Blocks that bias from a mid-supply voltage have a **vref** port: wire it to the 
 | Gain stage · Big Muff (BJT, soft clipping) | One of the Big Muff's clipping stages: a transistor with diodes in its feedback. Delete the diodes for the input booster. |
 | Gain stage · triode, starved plate (Valvecaster) | The Valvecaster's first stage: a 12AU7 triode on 9 V with Gain on its cathode, its other triode parked. Starved, so a little gain and soft clipping. |
 | Gain stage and cathode follower · triode, starved plate (Blencowe) | Merlin Blencowe's 12 V line stage: one 12AU7 as a starved gain stage into a cathode follower, a trimmer the app sets for the plate, and Volume. Put a buffer before it. |
+| Gain stage · triode (high voltage) | The King Nothing's second stage: a 12AX7 triode on 250 V from an HT supply block, about 24 times gain at 1 kHz, its top end rolled off by a grid stopper and its other triode parked. Dangerous to touch. |
 | Treble booster · Rangemaster (germanium) | The Rangemaster's single germanium PNP on a negative supply. Put it first: it needs the guitar's pickup driving it. |
 | Clipper · diodes to ground (Rat) | The Rat's clipper: a resistor and two diodes back to back to ground. Swap the diodes to change where it clips. |
 | Clipper and tone · Tube Screamer (TS808) | The Tube Screamer's heart: the soft-clipping stage with Drive, then the low-pass and active Tone control. |

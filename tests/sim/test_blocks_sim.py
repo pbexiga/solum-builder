@@ -205,6 +205,17 @@ def test_starved_triode_blocks(sim: Simulator) -> None:
     assert stage.currents["V1A.ia"] == pytest.approx(0.0, abs=1e-9)
 
 
+def test_the_high_voltage_triode_stage(sim: Simulator) -> None:
+    """D-456: the King Nothing's second stage on the jig's 250 V HT: 0.63 mA through R5's
+    220k (the plate at 111 V, the cathode 0.95 V over 1k5), about 48 times from the grid,
+    halved by R6 and R12: 27.7 dB in to out at 1 kHz, 16 dB at 10 kHz (R10's roll-off)."""
+    c = jigged("triode-hv-stage")
+    op = sim.op(c).voltages
+    assert op["C6.1"] == pytest.approx(111.0, abs=1.5)
+    assert op["C12.1"] == pytest.approx(0.95, abs=0.05)
+    assert gain_1k(sim, c) == pytest.approx(27.7, abs=0.5)
+
+
 def _from(name: str, vin: float, load: float | None) -> Circuit:
     """A supply block from a `vin` adapter (the block's own is 12 V), `load` ohms on HT."""
     block = core_block(name)

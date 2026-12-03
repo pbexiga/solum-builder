@@ -2311,6 +2311,18 @@
           ],
           "default": null,
           "title": "Rating W"
+        },
+        "rating_v": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rating V"
         }
       },
       "required": [
@@ -2937,7 +2949,7 @@
   "additionalProperties": false,
   "properties": {
     "schema": {
-      "const": 47,
+      "const": 48,
       "title": "Schema",
       "type": "integer"
     },
@@ -3179,7 +3191,7 @@
     "name",
     "parts"
   ],
-  "title": "Solum Builder circuit, schema v47",
+  "title": "Solum Builder circuit, schema v48",
   "type": "object",
   "$schema": "https://json-schema.org/draft/2020-12/schema"
 }

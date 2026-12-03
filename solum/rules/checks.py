@@ -1242,12 +1242,15 @@ def cap_rating_close(ctx: Context) -> Iterator[Hit]:
 
 @check("operating_point")
 def resistor_over_voltage(ctx: Context) -> Iterator[Hit]:
-    """More across a resistor than its working voltage (D-429): it can arc or break down
-    however little power it takes. Below it, the power rules cover √(P·R)."""
+    """More across a resistor than its working voltage (D-429): its own when the file gives
+    one (D-446), else the usual `RESISTOR_MAX_V`. Past it, it can arc or break down however
+    little power it takes. Below it, the power rules cover √(P·R)."""
     for p in ctx.parts(Resistor):
         across = abs(ctx.v(p, "1") - ctx.v(p, "2"))
-        if across > RESISTOR_MAX_V:
-            yield Hit(p.ref, values={"volts": _v(across), "limit": _v(RESISTOR_MAX_V)})
+        limit = p.rating_v or RESISTOR_MAX_V
+        if across > limit:
+            given = "its" if p.rating_v else "a resistor's usual"
+            yield Hit(p.ref, values={"volts": _v(across), "limit": _v(limit), "given": given})
 
 
 @check("operating_point")

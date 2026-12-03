@@ -1,12 +1,12 @@
 {
-  "schema": 47,
+  "schema": 48,
   "id": "hv-supply-boost-v1",
   "name": "HV supply · boost (MC34063A)",
   "version": {
     "major": 1,
     "minor": 0
   },
-  "description": "Takes a 9-12 V adapter up to 230 V for a tube's plates (on net HT): a-wai/boost_psu (Arnaud Ferraris / LEMON Amps, 2019, CERN OHL 1.2) as drawn, an MC34063A switching an IRF740 into a BYV26, set to 230 V with a-wai's 330k split into 150k + 180k so each resistor has under 200 V. What it holds at 230 V, by this tool's model: about 27 mA from 12 V and 16 mA from 9 V (a preamp stage takes about 1 mA; a-wai's table, worked from the chip's design sums, says 35 mA from 12 V). The adapter feeds it too: about 0.3 A from 9 V at 10 mA. Dangerous: 230 V across the body can stop a heart, and C6 holds it for seconds after unplugging. It switches near 75 kHz in bursts heard at 0.5-1.2 kHz, and draws V+ in pulses: filter HT after it and V+ before it. Averaged (Help → Documentation → Study: how the supplies are modelled): the part view says how much of the bursts reaches your output, but not the noise on V+.",
+  "description": "Takes a 9-12 V adapter up to 300 V for a tube's plates (on net HT): a-wai/boost_psu (Arnaud Ferraris / LEMON Amps, 2019, CERN OHL 1.2) as drawn, with its parts list's values: an MC34063A switching an IRF740 into a BYV26, R4 430k setting 300 V. High voltage needs parts rated for it: R4 has 298 V across it, more than a small resistor takes, so use one rated 350 V or more (its note says which, and how to set it lower for 200 V resistors). What it holds at 300 V, by this tool's model: about 21 mA from 12 V and 12 mA from 9 V (a preamp stage takes about 1 mA; a-wai's table, worked from the chip's design sums, says 25 mA from 12 V). The adapter feeds it too: about 0.3 A from 12 V and 0.4 A from 9 V at 10 mA. Dangerous: 300 V across the body can stop a heart, and C6 holds it for seconds after unplugging. It switches near 75 kHz in bursts heard at 0.5-1.2 kHz, and draws V+ in pulses: filter HT after it and V+ before it. Averaged (Help → Documentation → Study: how the supplies are modelled): the part view says how much of the bursts reaches your output, but not the noise on V+.",
   "tags": [
     "power",
     "boost",
@@ -167,7 +167,7 @@
         -120
       ],
       "rot": 90,
-      "note": "The reservoir at HT. It holds a charge after the power is off: R4, R5 and R2 drain it in a few seconds.",
+      "note": "The reservoir at HT, a-wai's 350 V (Nichicon UBT2V4R7MPD8). At 300 V that's 86 % of its rating: a 400 V one leaves the usual 20 % spare. It holds a charge after the power is off: R4 and R2 drain it in a few seconds.",
       "type": "capacitor",
       "value": "4µ7",
       "kind": "electrolytic",
@@ -177,22 +177,14 @@
       "ref": "R4",
       "pos": [
         440,
-        -120
+        -100
       ],
       "rot": 90,
+      "note": "Sets HT with R2: 1.25 V x (1 + R4 / R2). It has 298 V across it: use one rated for it, such as a 0207 metal film (Vishay MRS25: 0.6 W, 350 V). a-wai's TE YR1 is listed at 250 V. With 200 V resistors: 330k gives 230 V, as 150k + 180k in series (about 105 V and 125 V each); one 270k gives about 190 V.",
       "type": "resistor",
-      "value": "150k"
-    },
-    {
-      "ref": "R5",
-      "pos": [
-        440,
-        -60
-      ],
-      "rot": 90,
-      "note": "R4 and R5 are a-wai's 330k in two, so each has under the 200 V a resistor takes (about 105 V and 125 V). 430k for 300 V: a-wai's own value.",
-      "type": "resistor",
-      "value": "180k"
+      "value": "430k",
+      "rating_w": 0.6,
+      "rating_v": 350.0
     },
     {
       "ref": "R2",
@@ -440,17 +432,17 @@
     {
       "from": [
         440,
-        -100
+        -140
       ],
       "to": [
         440,
-        -80
+        -120
       ]
     },
     {
       "from": [
         440,
-        -40
+        -80
       ],
       "to": [
         440,

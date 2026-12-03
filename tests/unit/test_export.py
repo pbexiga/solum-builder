@@ -312,3 +312,16 @@ def test_a_schematic_fills_one_sheet(
     name, _, _, scale = schematic_sheet(width, height)
     assert name == sheet
     assert scale * 9 == pytest.approx(text_mm, abs=0.01)
+
+
+def test_a_resistors_working_voltage_is_in_its_line() -> None:
+    """A resistor given its own working voltage (D-446) is bought by it: the line says so,
+    and it isn't merged with a plain one of the same value."""
+    lines = lines_of(
+        CircuitBuilder()
+        .rail("V+", 300)
+        .part("R1", "resistor", "V+", "a", value="430k", rating_w=0.6, rating_v=350.0)
+        .part("R2", "resistor", "a", "GND", value="430k")
+    )
+    rows = sorted((x.details, x.refs) for x in lines if x.part == "Resistor")
+    assert rows == [("600 mW, 350 V", ("R1",)), ("¼ W", ("R2",))]

@@ -215,23 +215,23 @@ def _from(name: str, vin: float, load: float | None) -> Circuit:
 
 @pytest.mark.parametrize(
     ("vin", "load", "low", "high"),
-    [(12.0, None, 229.5, 231.5), (12.0, 9.2e3, 229.0, 231.5), (9.0, 15.3e3, 229.0, 231.5),
-     (9.0, 9.2e3, 150.0, 215.0)],
+    [(12.0, None, 299.0, 301.5), (12.0, 15e3, 298.0, 301.5), (9.0, 30e3, 298.0, 301.5),
+     (9.0, 15e3, 200.0, 280.0)],
 )  # fmt: skip
 def test_hv_supply_boost(sim: Simulator, vin: float, load: float | None, low: float,
                          high: float) -> None:  # fmt: skip
-    """a-wai/boost_psu at 1.25 V x (1 + (150k + 180k) / 1.8k) = 230.4 V (D-445): it holds
-    25 mA (9.2k) from 12 V and 15 mA (15.3k) from 9 V, and sags at 25 mA from 9 V, past
-    the most it holds there (about 17 mA, the divider's 0.7 mA in it)."""
+    """a-wai/boost_psu at 1.25 V x (1 + 430k / 1.8k) = 299.9 V (D-446): it holds 20 mA
+    (15k) from 12 V and 10 mA (30k) from 9 V, and sags at 20 mA from 9 V, past the most it
+    holds there (about 13 mA, the divider's 0.7 mA in it)."""
     assert low < sim.op(_from("hv-supply-boost", vin, load)).voltages["HT"] < high
 
 
-@pytest.mark.parametrize(("vin", "most"), [(12.0, 28.1e-3), (9.0, 17.1e-3)])
+@pytest.mark.parametrize(("vin", "most"), [(12.0, 21.55e-3), (9.0, 13.06e-3)])
 def test_hv_supply_boost_part_view(sim: Simulator, vin: float, most: float) -> None:
-    """The part view reads R4 + R5 as the divider's top, so it shows the 230 V setting and
-    what it holds at it: the figures the block's description gives, less the divider."""
-    view = part_view(sim, _from("hv-supply-boost", vin, 23e3), "U1", "med")["detail"]
-    assert view["set"] == pytest.approx(1.25 * (1 + 330 / 1.8))
+    """The part view shows the 300 V setting and what it holds at it: the figures the
+    block's description gives, less the divider."""
+    view = part_view(sim, _from("hv-supply-boost", vin, 30e3), "U1", "med")["detail"]
+    assert view["set"] == pytest.approx(1.25 * (1 + 430 / 1.8))
     assert view["holds"]
     assert view["most"] == pytest.approx(most, rel=0.02)
 

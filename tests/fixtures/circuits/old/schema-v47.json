@@ -1,0 +1,14 @@
+{
+  "schema": 47,
+  "id": "v47",
+  "name": "v47",
+  "parts": [
+    {"ref": "IN", "pos": [0, 0], "type": "guitar"},
+    {"ref": "C1", "pos": [100, 0], "type": "capacitor", "value": "22n", "kind": "film"},
+    {"ref": "R1", "pos": [200, 0], "type": "resistor", "value": "100k"},
+    {"ref": "V1", "pos": [150, 100], "type": "vsource", "value": "9"},
+    {"ref": "OUT", "pos": [300, 0], "type": "amp"}
+  ],
+  "wires": [],
+  "labels": []
+}

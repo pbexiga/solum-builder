@@ -270,6 +270,8 @@ def _item(part: Part, models: ModelLibrary, chosen: Mapping[str, Where]) -> _Ite
 
     if isinstance(part, Resistor):
         rating = watts_text(part.rating_w or DEFAULT_RATING_W)
+        if part.rating_v is not None:  # its own working voltage (D-446)
+            rating += f", {format_quantity(part.rating_v, 'V')}"
         return make(format_value(parse_value(part.value)), rating)
     if isinstance(part, Capacitor):
         kind = _CAP_KINDS[part.kind] if part.kind else "type not set"

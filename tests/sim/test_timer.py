@@ -83,7 +83,7 @@ def test_overloaded_cont_sits_at_its_highest(sim: Simulator) -> None:
     c = timer_jig("NE555", 9.0, 10e3).part("OUT", "amp", "hv").build()
     view = part_view(sim, c, "U1", "med")["detail"]
     assert not view["holds"]
-    assert "at its highest" in view["display"]["cont"]
+    assert "at or near its highest" in view["display"]["cont"]
 
 
 def test_the_wiring_problem_shows_in_the_view(sim: Simulator) -> None:

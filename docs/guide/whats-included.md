@@ -87,6 +87,7 @@ Blocks that bias from a mid-supply voltage have a **vref** port: wire it to the 
 | Supply · starved plate from 12 V (LT1054) | An LT1054 doubling a 12 V adapter to about 22 V for tube plates; the heaters stay on the 12 V. |
 | HV supply · boost (MC34063A) | a-wai's boost converter, with a-wai's parts, taking a 9–12 V adapter up to 300 V for tube plates: about 21 mA from 12 V, 12 mA from 9 V. Its R4 needs a resistor rated for 350 V; its note says how to set it lower. Its inductor is a-wai's Murata 12RS104C: four legs, listed to be discontinued. Dangerous to touch. |
 | HV supply · boost (MC34063A, Würth coil) | The same boost with Würth's WE-TI HV inductor in place of a-wai's: two legs, rated 2 A and 400 V, in production. 120 µH rather than 100, so it holds a little less: about 19 mA from 12 V, 10 mA from 9 V. Dangerous to touch. |
+| HV supply · boost (NE555) | Sushi Box FX's supply from the Black Eye and King Nothing tube pedals: an NE555 switching a MOSFET, held near 260 V by a transistor on its pin 5 (the drawing says 200 V). From 12 V it holds about 8 mA, from 9 V about 4 mA. Its C1 runs at its 250 V rating and C3 needs a higher-rated one: their notes say which. Dangerous to touch. |
 | HV supply · module (NCH6300HV) | A ready-made Omnixie module, off the board, taking a 9–12 V adapter up to 170 V (100–230 V on its trimmer): 60 mA from 12 V. Dangerous to touch. |
 
 ## Models

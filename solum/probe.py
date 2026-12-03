@@ -969,6 +969,9 @@ def _boost(c: _Ctx, p: Boost) -> dict[str, Any]:
     }
 
 
+HELD_BELOW = 0.95  # of pin 5's highest: past it a 555 boost's output falls fast (D-455)
+
+
 def _timer(c: _Ctx, p: Timer) -> dict[str, Any]:
     """A 555 boost (D-455): its output now, the load and the most it gives at this output
     (CONT at its highest, the chip's own 2/3 VCC), what it and the chip draw, whether the
@@ -986,7 +989,7 @@ def _timer(c: _Ctx, p: Timer) -> dict[str, Any]:
     most = timer_currents(p, wiring, models, vin, vcc, vcc * 2 / 3, vout)[0]
     parts = timer_parts(p, wiring, models)
     ton = timer_on_time(parts, vcc, vcont)
-    held = vcont < 0.98 * vcc * 2 / 3
+    held = vcont < HELD_BELOW * vcc * 2 / 3
     chip = timer_quiescent(p, models, vcc)
     return {
         "out": vout,
@@ -1006,8 +1009,9 @@ def _timer(c: _Ctx, p: Timer) -> dict[str, Any]:
             "cont": f"{format_quantity(vcont, 'V')}, pulled below its own "
             f"{format_quantity(vcc * 2 / 3, 'V')} (2/3 VCC): the feedback is holding the output"
             if held
-            else f"{format_quantity(vcont, 'V')}, at its highest (2/3 VCC): the load takes "
-            "all it gives, so the output sags",
+            else f"{format_quantity(vcont, 'V')}, at or near its highest "
+            f"({format_quantity(vcc * 2 / 3, 'V')}, 2/3 VCC): the load takes about all it gives, "
+            "so the output sags",
             "switching": f"on {format_quantity(ton, 's')} each cycle at "
             f"{format_quantity(freq, 'Hz')}; the coil peaks at "
             f"{format_quantity(timer_peak(parts, vin, ton), 'A')}",

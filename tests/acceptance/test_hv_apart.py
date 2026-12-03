@@ -18,7 +18,7 @@ from solum.stripboard.check import check_layout
 from solum.stripboard.compact import close, finish, problem
 
 LIBRARY = Path(__file__).resolve().parents[2] / "library"
-BLOCKS = ["hv-supply-boost-v1", "hv-supply-boost-wurth-v1"]
+BLOCKS = ["hv-supply-boost-v1", "hv-supply-boost-wurth-v1", "hv-supply-555-v1"]
 
 pytestmark = [pytest.mark.acceptance, pytest.mark.layout]
 

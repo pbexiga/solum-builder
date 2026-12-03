@@ -257,6 +257,22 @@ def test_hv_supply_boost_with_wurth_s_coil(sim: Simulator, vin: float, load: flo
 
 
 @pytest.mark.parametrize(
+    ("vin", "load", "ht", "holds"),
+    [(12.0, None, 269.2, True), (12.0, 133e3, 265.6, True), (12.0, 31.6e3, 252.8, True),
+     (9.0, 128e3, 255.2, True), (9.0, 47.8e3, 237.5, False)],
+)  # fmt: skip
+def test_hv_supply_555(sim: Simulator, vin: float, load: float | None, ht: float,
+                       holds: bool) -> None:  # fmt: skip
+    """D-455: Sushi Box FX's NE555 boost, held by its 2N3904 near 260 V (the drawing's
+    labels say 200 V): the description's figures, 2 mA (133k) and 8 mA (31.6k) from 12 V,
+    2 mA from 9 V; 5 mA (47.8k) from 9 V is past what it holds, pin 5 at its highest."""
+    circuit = _from("hv-supply-555", vin, load)
+    view = part_view(sim, circuit, "U1", "med")["detail"]
+    assert view["out"] == pytest.approx(ht, abs=1.0)
+    assert view["holds"] is holds
+
+
+@pytest.mark.parametrize(
     ("vin", "load", "low", "high", "draws"),
     [(12.0, 17e3, 169.5, 170.5, 0.168), (12.0, 2.83e3, 169.0, 170.5, 0.988),
      (9.0, 17e3, 169.5, 170.5, 0.223), (9.0, 2.83e3, 140.0, 165.0, 1.13)],

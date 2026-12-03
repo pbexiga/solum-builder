@@ -325,3 +325,21 @@ def test_a_resistors_working_voltage_is_in_its_line() -> None:
     )
     rows = sorted((x.details, x.refs) for x in lines if x.part == "Resistor")
     assert rows == [("600 mW, 350 V", ("R1",)), ("¼ W", ("R2",))]
+
+
+def test_an_unrated_resistor_on_the_high_voltage_side_says_so() -> None:
+    """With the DC, a resistor on the high-voltage side with no working voltage says it's
+    not set and what it has across it (D-446); without the DC, or rated, it doesn't."""
+    built = (
+        CircuitBuilder()
+        .rail("V+", 300)
+        .part("R1", "resistor", "V+", "a", value="100k")
+        .part("R2", "resistor", "a", "GND", value="100k", rating_v=350.0)
+        .build()
+    )
+    dc = {"V+": 300.0, "a": 150.0, "0": 0.0}
+    rows = {x.refs: x.details for x in parts(bom(built, MODELS, dc)) if x.part == "Resistor"}
+    assert rows == {("R1",): "¼ W, working voltage not set (150 V across it)",
+                    ("R2",): "¼ W, 350 V"}  # fmt: skip
+    plain = {x.refs: x.details for x in parts(bom(built, MODELS)) if x.part == "Resistor"}
+    assert plain[("R1",)] == "¼ W"

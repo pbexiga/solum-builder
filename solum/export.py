@@ -19,6 +19,7 @@ from typing import Any, Literal, cast
 
 from solum import __version__
 from solum.circuit.connectivity import ConnectivityError, connect
+from solum.circuit.ratings import resistor_voltages
 from solum.circuit.refs import ref_key
 from solum.circuit.schema import (
     CHIP_UNITS,
@@ -256,7 +257,12 @@ def _semi_details(part: Diode | Led | Bjt | Jfet | Mosfet, models: ModelLibrary)
     return "; ".join(details)
 
 
-def _item(part: Part, models: ModelLibrary, chosen: Mapping[str, Where]) -> _Item | None:
+def _item(
+    part: Part,
+    models: ModelLibrary,
+    chosen: Mapping[str, Where],
+    unrated: Mapping[str, float] | None = None,
+) -> _Item | None:
     """What buying `part` takes, or None for what isn't bought (the guitar, the amp, a test
     source, a chip's power unit: the chip's first unit stands for it)."""
     ref = part.ref
@@ -272,6 +278,9 @@ def _item(part: Part, models: ModelLibrary, chosen: Mapping[str, Where]) -> _Ite
         rating = watts_text(part.rating_w or DEFAULT_RATING_W)
         if part.rating_v is not None:  # its own working voltage (D-446)
             rating += f", {format_quantity(part.rating_v, 'V')}"
+        elif unrated and ref in unrated:  # on the high-voltage side with none (D-446)
+            across = format_quantity(unrated[ref], "V")
+            rating += f", working voltage not set ({across} across it)"
         return make(format_value(parse_value(part.value)), rating)
     if isinstance(part, Capacitor):
         kind = _CAP_KINDS[part.kind] if part.kind else "type not set"
@@ -422,11 +431,15 @@ def hardware(circuit: Circuit, models: ModelLibrary) -> list[BomLine]:
     return lines
 
 
-def bom(circuit: Circuit, models: ModelLibrary) -> list[BomLine]:
+def bom(
+    circuit: Circuit, models: ModelLibrary, voltages: Mapping[str, float] | None = None
+) -> list[BomLine]:
     """The parts list: on the board, then off it, by part type (`ORDER`) then value, each
-    line's refs in order; then the hardware."""
+    line's refs in order; then the hardware. With the DC (`voltages`, by net), a resistor on
+    the high-voltage side with no working voltage says so (`resistor_voltages`, D-446)."""
     chosen = chosen_where(circuit)
-    items = [i for p in circuit.parts if (i := _item(p, models, chosen)) is not None]
+    unrated = resistor_voltages(circuit, connect(circuit), voltages) if voltages else None
+    items = [i for p in circuit.parts if (i := _item(p, models, chosen, unrated)) is not None]
     items += _input_output_jacks(circuit)
     groups: dict[tuple[Where, str, str, str], list[_Item]] = {}
     for i in items:

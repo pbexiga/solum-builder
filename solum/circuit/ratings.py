@@ -5,7 +5,7 @@ where a voltage stops being safe to touch."""
 from collections.abc import Mapping
 
 from solum.circuit.connectivity import Nets
-from solum.circuit.schema import RATED, Battery, Capacitor, Circuit
+from solum.circuit.schema import RATED, Battery, Capacitor, Circuit, Resistor
 from solum.units import parse_value
 
 CAP_MARGIN = 0.8  # a capacitor with more than this share of its rating across it is too close
@@ -32,8 +32,17 @@ HEATER_TOLERANCE = 0.1
 # volts: the most across a resistor: the user's own, a 0.4 W 0204 metal film (musikding.de,
 # "Maximum voltage 200V"); its power rating limits it below √(P·R) (D-429)
 RESISTOR_MAX_V = 200.0
+# volts: resistor working voltages to suggest, with what gives each (D-446): the 0204's
+# (above), the 0207 metal film's (Yageo MF0207, Vishay MRS25, TE LR1, D-429), and a
+# high-voltage metal glaze's (Vishay VR25: 1600 V DC, 100k to 22M, its sheet's Table)
+RESISTOR_RATINGS = (
+    (RESISTOR_MAX_V, "a small (0204) metal film"),
+    (350.0, "a 0207 metal film (Vishay MRS25, Yageo MF0207)"),
+    (1600.0, "a high-voltage resistor (Vishay VR25, 100k and up)"),
+)
 # the problems whose rows offer *Use suggested ratings* (D-360)
-RATING_RULES = ("cap-no-rating", "cap-over-voltage", "cap-rating-close", "cap-needs-rating")
+RATING_RULES = ("cap-no-rating", "cap-over-voltage", "cap-rating-close", "cap-needs-rating",
+                "resistor-needs-rating", "resistor-over-voltage")  # fmt: skip
 
 
 def cap_rating(volts: float, kind: str | None = None) -> float | None:
@@ -42,6 +51,24 @@ def cap_rating(volts: float, kind: str | None = None) -> float | None:
     largest."""
     series = _SERIES.get(kind or "", CAP_RATINGS)
     return next((r for r in series if volts <= CAP_MARGIN * r), None)
+
+
+def resistor_rating(across: float) -> tuple[float, str] | None:
+    """The smallest working voltage in `RESISTOR_RATINGS` with `across` inside `CAP_MARGIN`
+    of it, and what gives it (D-446); None past the largest."""
+    return next(((v, what) for v, what in RESISTOR_RATINGS if across <= CAP_MARGIN * v), None)
+
+
+def on_high_voltage(ends: tuple[float, float]) -> bool:
+    """A part with either end past `SAFE_DC` from ground: on a high-voltage supply's side
+    (D-446)."""
+    return max(abs(ends[0]), abs(ends[1])) > SAFE_DC
+
+
+def resistor_needs_rating(part: Resistor, ends: tuple[float, float]) -> bool:
+    """A resistor with no working voltage on the high-voltage side (D-446): what to buy for
+    it has to be said, whatever is across it now."""
+    return part.rating_v is None and on_high_voltage(ends)
 
 
 def needs_rating(part: Capacitor, across: float) -> bool:
@@ -84,6 +111,12 @@ def rating_fill(
     fill: dict[str, float] = {}
     supply = suggested_cap_rating(circuit)
     for p in circuit.parts:
+        if isinstance(p, Resistor) and (ends := _ends(nets, p, voltages)) is not None:
+            dc = abs(ends[0] - ends[1])
+            over = dc > (p.rating_v or RESISTOR_MAX_V)
+            if (resistor_needs_rating(p, ends) or over) and (r := resistor_rating(dc)):
+                fill[p.ref] = r[0]
+            continue
         if not isinstance(p, Capacitor) or p.kind is None:
             continue
         across = _across(nets, p, voltages)
@@ -100,9 +133,30 @@ def rating_fill(
     return fill
 
 
-def _across(nets: Nets, part: Capacitor, voltages: Mapping[str, float] | None) -> float | None:
-    """The DC across a capacitor, or None without the DC."""
+def _ends(
+    nets: Nets, part: Capacitor | Resistor, voltages: Mapping[str, float] | None
+) -> tuple[float, float] | None:
+    """The DC at a two-pin part's pins 1 and 2, or None without the DC."""
     if voltages is None:
         return None
     a, b = (voltages.get(nets.net_of(part.ref, pin)) for pin in ("1", "2"))
-    return None if a is None or b is None else abs(a - b)
+    return None if a is None or b is None else (a, b)
+
+
+def _across(nets: Nets, part: Capacitor, voltages: Mapping[str, float] | None) -> float | None:
+    """The DC across a capacitor, or None without the DC."""
+    ends = _ends(nets, part, voltages)
+    return None if ends is None else abs(ends[0] - ends[1])
+
+
+def resistor_voltages(
+    circuit: Circuit, nets: Nets, voltages: Mapping[str, float]
+) -> dict[str, float]:
+    """The DC across each resistor with no working voltage on the high-voltage side
+    (`resistor_needs_rating`), by ref: what the parts list says it has to take (D-446)."""
+    found: dict[str, float] = {}
+    for p in circuit.parts:
+        ends = _ends(nets, p, voltages) if isinstance(p, Resistor) else None
+        if isinstance(p, Resistor) and ends is not None and resistor_needs_rating(p, ends):
+            found[p.ref] = abs(ends[0] - ends[1])
+    return found

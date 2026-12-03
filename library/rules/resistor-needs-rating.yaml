@@ -1,0 +1,30 @@
+id: resistor-needs-rating
+layer: operating_point
+severity: warning
+check: resistor_needs_working_voltage
+build: true
+title: Resistor needs a working voltage
+message: "{ref} is on the high-voltage side ({top} at one end, {across} across it) with no working voltage set."
+why: >
+  Pedal resistors are left without a working voltage: a pedal's few volts are far under
+  any resistor's limit. On a tube's high-voltage supply they aren't. Each resistor there
+  has to be bought for the voltage it takes, so the parts list has to say it; and a fault
+  (a capacitor shorting, a tube pulled) can put much more across one than it has now.
+  Without one, the usual 200 V of a small metal film is assumed.
+fix: "Give {ref} a working voltage in its form, from its datasheet: {advice}."
+fixtures:
+  bad:
+    - rails: {V+: 250}
+      parts:   # 125 V each, nothing said
+        - {ref: R1, type: resistor, nets: [V+, a], value: 470k}
+        - {ref: R2, type: resistor, nets: [a, GND], value: 470k, rating_v: 350}
+      expect: [R1]
+  good:
+    - rails: {V+: 250}
+      parts:   # rated
+        - {ref: R1, type: resistor, nets: [V+, a], value: 470k, rating_v: 350}
+        - {ref: R2, type: resistor, nets: [a, GND], value: 470k, rating_v: 350}
+    - rails: {V+: 18}
+      parts:   # a pedal's voltages: no rating needed
+        - {ref: R1, type: resistor, nets: [V+, a], value: 10k}
+        - {ref: R2, type: resistor, nets: [a, GND], value: 10k}

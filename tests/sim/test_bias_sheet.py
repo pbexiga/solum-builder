@@ -104,3 +104,24 @@ def test_the_bias_sheet_opens_and_downloads(
     got = client.get("/api/export/starter/tone-bender-mk2-mode/bias.pdf")
     assert got.status_code == 200 and got.content.startswith(b"%PDF")
     assert "bias sheet.pdf" in got.headers["content-disposition"]
+
+
+def test_the_parts_list_says_which_high_voltage_resistors_have_no_working_voltage(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, circuit: Builder
+) -> None:
+    """D-446: the exported parts list runs the DC, so a resistor on a 250 V supply with no
+    working voltage says so and what's across it; the rated one gives its rating."""
+    monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("CACHE_DIR", str(tmp_path / "cache"))
+    client = TestClient(create_app(load_settings()))
+    drawn = (
+        circuit("hv")
+        .rail("V+", 250.0)
+        .part("R1", "resistor", "V+", "a", value="470k")
+        .part("R2", "resistor", "a", "0", value="470k", rating_v=350.0)
+        .data()
+    )
+    saved = client.post("/api/circuits", json={"circuit": drawn, "name": "HV"}).json()
+    got = client.get(f"/api/export/circuit/{saved['circuit']['id']}/bom.csv")
+    assert got.status_code == 200
+    assert "working voltage not set (125 V across it)" in got.text and "350 V" in got.text

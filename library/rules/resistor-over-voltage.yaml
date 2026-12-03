@@ -11,8 +11,8 @@ why: >
   is rated for 200 V, a larger one (0207) usually 350 V, and high-voltage types for more:
   its datasheet says. Only a high-voltage tube supply gets near it.
 fix: >
-  Use a resistor rated for more than {volts} and put its rating in {ref}'s Working voltage,
-  or split {ref} into two or more resistors in series that add up to its value, so each has
+  Use a resistor rated for it and put its rating in {ref}'s Working voltage: {advice}. Or
+  split {ref} into two or more resistors in series that add up to its value, so each has
   under its rating across it.
 fixtures:
   bad:

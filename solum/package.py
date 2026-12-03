@@ -8,6 +8,7 @@ none; everything else is made here.
 """
 
 import html
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -37,6 +38,7 @@ class Simulated:
     bias: BiasSheet | None
     netlists: list[OutFile]  # the netlists, models.txt and models/*.lib, as named in the zip
     why_not: str = ""  # plain English, when there's no bias sheet
+    voltages: Mapping[str, float] | None = None  # the DC by net, for the parts list (D-446)
 
 
 # each file of the package, in the index's order: (name, what it is)
@@ -69,7 +71,7 @@ def package_files(
     """Every file but the index: the circuit file, the PDFs, the CSV, the SVG, the netlists;
     `stripboard.pdf` from `board_page` when the kept board goes in (D-386). Raises
     ValueError for a drawing that isn't one (`schematic_page`)."""
-    lines = bom(circuit, models)
+    lines = bom(circuit, models, simulated.voltages)
     files: list[OutFile | tuple[str, bytes]] = [
         OutFile("circuit.json", circuit_to_json(circuit)),
         ("parts-list.pdf", pdf(bom_page(circuit, lines), web_dir)),

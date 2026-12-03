@@ -42,6 +42,8 @@ from solum.circuit.ratings import (
     SAFE_DC,
     cap_rating,
     needs_rating,
+    resistor_needs_rating,
+    resistor_rating,
     supply_top,
 )
 from solum.circuit.refs import ref_key
@@ -1250,7 +1252,31 @@ def resistor_over_voltage(ctx: Context) -> Iterator[Hit]:
         limit = p.rating_v or RESISTOR_MAX_V
         if across > limit:
             given = "its" if p.rating_v else "a resistor's usual"
-            yield Hit(p.ref, values={"volts": _v(across), "limit": _v(limit), "given": given})
+            yield Hit(p.ref, values={"volts": _v(across), "limit": _v(limit), "given": given,
+                                     "advice": resistor_rating_advice(across)})  # fmt: skip
+
+
+def resistor_rating_advice(volts: float) -> str:
+    """The working voltage to give a resistor with `volts` across it (`resistor_rating`),
+    and what gives it (D-446)."""
+    found = resistor_rating(volts)
+    if found is None:
+        return f"one rated well above {_q(volts)}, or several in series sharing it"
+    rating, what = found
+    return f"{_q(rating)} or more, {what}"
+
+
+@check("operating_point")
+def resistor_needs_working_voltage(ctx: Context) -> Iterator[Hit]:
+    """A resistor on the high-voltage side with no working voltage (`resistor_needs_rating`,
+    D-446). Over the usual one, `resistor_over_voltage` says so instead."""
+    for p in ctx.parts(Resistor):
+        ends = (ctx.v(p, "1"), ctx.v(p, "2"))
+        across = abs(ends[0] - ends[1])
+        if resistor_needs_rating(p, ends) and across <= RESISTOR_MAX_V:
+            yield Hit(p.ref, values={"top": _q(max(abs(ends[0]), abs(ends[1]))),
+                                     "across": _q(across),
+                                     "advice": resistor_rating_advice(across)})  # fmt: skip
 
 
 @check("operating_point")

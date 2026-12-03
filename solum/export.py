@@ -293,7 +293,9 @@ def _item(
         return make(format_value(parse_value(part.value)), kind)
     if isinstance(part, Inductor):
         wire = f"{format_quantity(part.resistance, 'Ω')} wire" if part.resistance else ""
-        details = ", ".join(x for x in (part.kind, wire) if x)
+        ratings = ((part.rating_a, "A"), (part.rating_v, "V"))  # its maker's (D-448)
+        rated = [format_quantity(r, unit) for r, unit in ratings if r is not None]
+        details = ", ".join(x for x in (part.kind, wire, *rated) if x)
         return make(format_quantity(parse_value(part.value), "H"), details)
     if isinstance(part, Pot) and part.gang:
         if part.gang != "a":

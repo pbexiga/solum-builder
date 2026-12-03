@@ -27,8 +27,8 @@
  *   a chip model's chip: op-amp, inverter or OTA (`/api/models/chips`, D-140, D-180)
  * @typedef {{state: string, name: string, volts: number, hours: number}} BatteryState
  *   a 9 V battery's state as it drains (`/api/guides/batteries`, D-143)
- * @typedef {{kind: string, name: string, measured: string, l: string, r: string}} InductorPreset
- *   a measured wah inductor (`/api/guides/inductors`, D-173)
+ * @typedef {{kind: string, name: string, measured?: string, sheet?: string, l: string, r: string, rating_a?: number, rating_v?: number, note?: string}} InductorPreset
+ *   a measured wah inductor (`/api/guides/inductors`, D-173) or a maker's power inductor, its ratings from its sheet (D-448)
  * @typedef {{patch: Record<string, unknown>, ref: string,
  *   drain: {trimmer: string | null, volts: number | null} | null}} Edit
  */
@@ -420,21 +420,28 @@ const BATTERY_WIRING = {
 };
 
 /**
- * An inductor's form (D-173): a measured wah inductor, which fills its inductance and wire
- * resistance, or your own values.
+ * An inductor's form: a measured wah inductor (D-173) or a maker's power inductor (D-448),
+ * which fills its inductance, wire resistance and ratings, or your own values. A chosen
+ * power inductor's note shows under the choice.
  * @param {any} part @param {InductorPreset[]} presets
  * @returns {Field[]}
  */
 function inductorFields(part, presets) {
-  const fills = Object.fromEntries(presets.map((p) => [p.kind, { value: p.l, resistance: p.r }]));
+  const rating = (/** @type {number | undefined} */ x) => (x == null ? "" : String(x));
+  const fills = Object.fromEntries(presets.map((p) => [p.kind, { value: p.l, resistance: p.r, rating_a: rating(p.rating_a), rating_v: rating(p.rating_v) }]));
   const options = [...presets.map((p) => /** @type {[string, string]} */ ([p.kind, `${p.name} (${p.l}H, ${p.r} Ω)`])), ["own", "Your own values"]];
+  const chosen = presets.find((p) => p.kind === part.kind);
   return [
     { ...select("kind", "Inductor", part.kind ?? "own", options), fills,
-      hint: "Wah inductors as one builder measured them.",
-      about: "Measured at 1 kHz with an LCR meter (PedalPCB forum, 2024). Units of a type differ by 10 % or more: measure yours if you can." },
+      hint: chosen?.note ?? "Wah inductors as one builder measured them, or power inductors from their makers' sheets.",
+      about: "Wah inductors measured at 1 kHz with an LCR meter (PedalPCB forum, 2024): units of a type differ by 10 % or more, measure yours if you can. Power inductors for a boost converter from their makers' data sheets, with their board size." },
     text("value", "Inductance", part.value, { unit: "H", hint: "At 1 kHz.", about: "At 1 kHz, if your meter lets you pick: a wah inductor reads up to 30 % higher at 100 Hz." }),
     text("resistance", "Wire resistance", part.resistance ?? "", { unit: "Ω", hint: "DC resistance. Empty: an ideal coil.",
       about: "From a multimeter across it. It lowers the wah's peak." }),
+    num("rating_a", "Current rating", part.rating_a, { unit: "A", hint: "Its maker's rated current. A boost converter's coil needs one.",
+      about: "From its data sheet (rated or DC current). A boost converter's coil takes current pulses up to the chip's peak each cycle; Problems checks them against it." }),
+    num("rating_v", "Working voltage", part.rating_v, { unit: "V", hint: "Its maker's, when the sheet gives one.",
+      about: "The voltage its winding is rated for. A boost converter puts nearly its whole output across its coil each cycle; Problems checks it when this is given." }),
   ];
 }
 
@@ -871,8 +878,9 @@ export function editFrom(part, values, ctx = {}) {
   for (const k of ["value", "label", "model", "taper", "kind"]) {
     if (k in values) patch[k] = v(k) === "" ? null : v(k);
   }
-  for (const [k, what] of [["rating_w", "Rating"], ["rating_v", part.type === "resistor" ? "Working voltage" : "Rating"]]) {
+  for (const [k, what] of [["rating_w", "Rating"], ["rating_v", ["resistor", "inductor"].includes(part.type) ? "Working voltage" : "Rating"], ["rating_a", "Current rating"]]) {
     if (k in values) patch[k] = optionalNumber(v(k), what);
+    if (part.type === "inductor" && patch[k] != null && Number(patch[k]) <= 0) throw new Error(`${what} must be above zero, or empty when its sheet gives none.`);
   }
   // choosing an electrolytic or tantalum with no rating fills the supply's (the server's, D-360)
   const rated = ctx.capRating;
@@ -910,7 +918,9 @@ export function editFrom(part, values, ctx = {}) {
     if (patch.resistance !== null && Number(patch.resistance) < 0) throw new Error("Wire resistance can't be below zero.");
     // values typed over a preset's are your own inductor
     const preset = (ctx.inductors ?? []).find((p) => p.kind === v("kind"));
-    patch.kind = preset && preset.l === v("value") && Number(preset.r) === patch.resistance ? preset.kind : null;
+    const same = (/** @type {unknown} */ typed, /** @type {number | undefined} */ its) => (typed ?? null) === (its ?? null);
+    const ratings = !("rating_a" in values) || (same(patch.rating_a, preset?.rating_a) && same(patch.rating_v, preset?.rating_v));
+    patch.kind = preset && preset.l === v("value") && Number(preset.r) === patch.resistance && ratings ? preset.kind : null;
   }
   if ("trs" in values) patch.trs = v("trs") === "trs" ? true : null;
   if ("jfet_spec" in values) {

@@ -1,4 +1,4 @@
-# Wah inductors (D-173): the one source for the inductor form's presets. Each is one
+# Inductors the form fills from: the one source for its presets. Wah inductors (D-173): Each is one
 # measured inductor (or the measurer's average of several), not a maker's figure: the
 # inductance at 1 kHz, the frequency Dunlop states its own ME-6's (570 mH ±10 % at 1 kHz,
 # 0.3 V; DCR 40 Ω max), and the wire's DC resistance. A wah's inductor reads up to 30 %
@@ -46,3 +46,33 @@ inductors:
     measured: Dunlop 535Q 18 V, 1999, shielded metal can
     l: 626m
     r: "17.8"
+# Power inductors (D-448), for a boost converter: each from its maker's data sheet (not
+# measured): L, the most DC resistance, the rated current and, where the sheet gives one,
+# the working voltage. The board size is the footprint table's, by `kind`.
+  - kind: 12RS104C
+    name: Murata 12RS104C (power, 1.4 A)
+    sheet: >
+      Murata Power Solutions 1200RS Series, KMP_1200RSC_D01: selection guide (100 µH ±15 %,
+      1.4 A DC max., 190 mΩ max.) and mechanical dimensions (Ø10.5 × 10.5 mm, four leads on
+      4.0 × 5.0 mm; the coil from 1 to 3)
+    l: 100µ
+    r: "0.19"
+    rating_a: 1.4
+    note: >
+      Four legs: the coil runs from leg 1 to leg 3 (across the corners); legs 2 and 4 only
+      hold it down and connect to nothing. Murata lists it to be discontinued and give no
+      working voltage for it.
+  - kind: "7687480121"
+    name: Würth WE-TI HV 7687480121 (power, 2 A, 400 V)
+    sheet: >
+      Würth Elektronik WE-TI HV 7687480121, revision 004.000 (2023-12-14): 120 µH ±10 %, rated
+      current 2 A (ΔT 40 K), saturation 2.7 A, 0.18 Ω max., operating voltage 400 V DC max.,
+      Ø10.5 × 14.5 mm, two leads 5.0 mm apart
+    l: 120µ
+    r: "0.18"
+    rating_a: 2
+    rating_v: 400
+    note: >
+      A high-voltage coil: rated 400 V across it. The plain WE-TI 100 µH (744743101) is rated
+      120 V, under what a 300 V boost puts across its coil.
+

@@ -3,7 +3,7 @@ so the Help pages, the inspector's hints and the rules' advice share one text.""
 
 from pathlib import Path
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from solum.yamlio import load_yaml
 
@@ -62,16 +62,29 @@ class PickupGuide(BaseModel):
 
 
 class InductorPreset(BaseModel):
-    """One measured wah inductor (D-173): L at 1 kHz and its wire's DC resistance, as SI
-    strings, as in circuit files."""
+    """One inductor the form fills from: a measured wah inductor (D-173: L at 1 kHz and its
+    wire's DC resistance, as SI strings, as in circuit files), or a maker's power inductor
+    (D-448: its sheet's L, most DC resistance, rated current `rating_a` and working voltage
+    `rating_v` when the sheet gives one; its board size is the footprint table's by `kind`,
+    `note` what a builder should know). One of `measured` and `sheet` says where from."""
 
     model_config = ConfigDict(extra="forbid")
 
     kind: str
     name: str
-    measured: str  # which inductor was measured
+    measured: str | None = None  # which inductor was measured
+    sheet: str | None = None  # the maker's data sheet the figures come from
     l: str  # noqa: E741  (inductance; the domain's own letter)
     r: str
+    rating_a: float | None = None
+    rating_v: float | None = None
+    note: str | None = None
+
+    @model_validator(mode="after")
+    def _one_source(self) -> "InductorPreset":
+        if (self.measured is None) == (self.sheet is None):
+            raise ValueError(f"{self.kind}: give where its figures come from, measured or sheet")
+        return self
 
 
 class InductorGuide(BaseModel):
@@ -158,10 +171,12 @@ class AxialSize(BaseModel):
 
 
 class RadialSize(BaseModel):
-    """A two-leg part standing, its legs `holes` apart; body round or a box (mm)."""
+    """A two-leg part standing, its legs `holes` apart; body round or a box (mm). A
+    capacitor's by its rated-voltage column `max_v` (none: any rating) and value."""
 
     model_config = ConfigDict(extra="forbid")
 
+    max_v: float | None = None
     max_value: str | None = None
     package: str | None = None
     diameter: float = 0.0
@@ -183,6 +198,24 @@ class InlineSize(BaseModel):
     length: float = 0.0
     width: float = 0.0
     holes: list[int] = Field(min_length=1)
+    source: str
+
+
+class PatternSize(BaseModel):
+    """A part whose legs sit at fixed holes (D-448): `offsets` (leg, column, strip) its own
+    way, `pins` the legs the part's pins 1 and 2 are on (any other leg connects to
+    nothing), `arrangement` how they go, in words; body round or a box (mm). By the
+    part's `kind` in `package`."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    package: str
+    offsets: list[tuple[str, int, int]] = Field(min_length=2)
+    pins: list[str] = Field(min_length=2, max_length=2)
+    arrangement: str
+    diameter: float = 0.0
+    length: float = 0.0
+    width: float = 0.0
     source: str
 
 
@@ -208,6 +241,7 @@ class FootprintTable(BaseModel):
     inline: list[InlineSize]
     trimmer: InlineSize
     trimmer_triangle: InlineSize
+    pattern: list[PatternSize] = []
     dip: DipSize
     dip_switch: DipSize
     sil: DipSize

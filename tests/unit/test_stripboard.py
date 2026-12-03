@@ -35,9 +35,12 @@ from solum.stripboard.check import (
     joined_groups,
     outline_overlaps,
     placement_warnings,
+    read_layout,
+    strip_neighbours,
     stripboard_nets,
 )
 from solum.stripboard.footprints import (
+    TRIANGLE,
     board_parts,
     body_holes,
     dip_legs,
@@ -45,7 +48,7 @@ from solum.stripboard.footprints import (
     leg_problem,
     look,
     one_board_part,
-    triangle_legs,
+    pattern_legs,
 )
 from solum.stripboard.offboard import (
     default_spots,
@@ -177,6 +180,36 @@ def test_an_inductor_lies_flat_as_an_axial_1mh_choke(
     assert (l1.shape, l1.flat, l1.stand, l1.length, l1.width) == ("axial", 4, 1, 7.11, 2.79)
 
 
+def test_a_listed_power_inductor_takes_its_maker_s_size(
+    circuit: Callable[..., CircuitBuilder],
+) -> None:
+    """D-448: by its kind. Würth's WE-TI HV 7687480121 stands on two legs 2 holes apart,
+    Ø10.5 mm. Murata's 12RS104C has four legs on a square two holes a side, turned any way
+    but never mirrored: its pins on legs 1 and 3 (across the corners), 2 and 4 connected to
+    nothing. An inductor of no listed kind keeps the 1 mH axial size."""
+    c = (
+        circuit()
+        .part("L1", "inductor", "a", "b", value="120µ", kind="7687480121", rating_a=2)
+        .part("L2", "inductor", "a", "b", value="100µ", kind="12RS104C", rating_a=1.4)
+        .part("L3", "inductor", "a", "b", value="100µ", rating_a=1.4)
+        .build()
+    )
+    board, problems = board_parts(c, MODELS, TABLE)
+    assert problems == []
+    l1, l2 = board["L1"], board["L2"]
+    fp1, fp2 = l1.footprint, l2.footprint
+    assert (fp1.shape, fp1.diameter, fp1.steps) == ("radial", 10.5, (2, 3))
+    assert (fp2.shape, l2.legs, fp2.diameter) == ("pattern", ("1", "2", "3", "4"), 10.5)
+    assert l2.pins == {"1": ("L2", "1"), "3": ("L2", "2")}
+    own = pattern_legs(l2.footprint.offsets, 0, (3, 3))
+    assert own == {"1": (5, 3), "2": (5, 5), "3": (3, 5), "4": (3, 3)}
+    assert all(leg_problem(l2, pattern_legs(l2.footprint.offsets, t, (3, 3)), False) is None
+               for t in range(4))  # fmt: skip
+    mirrored = pattern_legs(l2.footprint.offsets, 0, (3, 3), mirrored=True)
+    assert (leg_problem(l2, mirrored, False) or "").startswith("L2's legs: four legs on a square")
+    assert board["L3"].footprint.shape == "axial"
+
+
 def test_a_bipolar_electrolytic_takes_nichicon_ues_sizes(
     circuit: Callable[..., CircuitBuilder],
 ) -> None:
@@ -194,6 +227,45 @@ def test_a_bipolar_electrolytic_takes_nichicon_ues_sizes(
     assert (c1.shape, c1.diameter, c1.steps) == ("radial", 8, (1, 2, 3))
     assert (c2.diameter, c2.steps) == (12.5, (2, 3))
     assert look(board["C1"], c.part("C1")) == {}
+
+
+def test_a_capacitor_is_sized_by_its_rated_voltage_column(
+    circuit: Callable[..., CircuitBuilder],
+) -> None:
+    """D-447: an electrolytic by the lowest column at or above its rating (none: 25 V,
+    NRWS): 4.7µ at 350 V is Nichicon UVR's 10 mm can (5.0 mm leads), not the 5 mm of 25 V;
+    1µ at 350 V takes the column's smallest case (2.2µ, 8 mm); 300 V reads the 315 V
+    column. A film by WIMA MKS 2's: 100n at 400 V is 7.2 mm thick, 2.5 at 63 V. Past
+    450 V, no size: it says so."""
+    c = (
+        circuit()
+        .part("C1", "capacitor", "a", "0", value="4.7µ", kind="electrolytic", rating_v=350)
+        .part("C2", "capacitor", "a", "0", value="4.7µ", kind="electrolytic")
+        .part("C3", "capacitor", "a", "0", value="1µ", kind="electrolytic", rating_v=350)
+        .part("C4", "capacitor", "a", "0", value="33µ", kind="electrolytic", rating_v=300)
+        .part("C5", "capacitor", "a", "0", value="100n", kind="film", rating_v=400)
+        .part("C6", "capacitor", "a", "0", value="100n", kind="film")
+        .part("C7", "capacitor", "a", "0", value="10µ", kind="electrolytic", rating_v=500)
+        .build()
+    )
+    board, problems = board_parts(c, MODELS, TABLE)
+    assert problems == ["There's no board size for an electrolytic rated 500 V (C7) yet."]
+    fp = {ref: board[ref].footprint for ref in ("C1", "C2", "C3", "C4", "C5", "C6")}
+    assert (fp["C1"].diameter, fp["C1"].steps) == (10, (2, 3))
+    assert fp["C2"].diameter == 5
+    assert (fp["C3"].diameter, fp["C3"].steps) == (8, (1, 2, 3))
+    assert fp["C4"].diameter == 16
+    assert (fp["C5"].length, fp["C5"].width) == (7.2, 7.2)
+    assert fp["C6"].width == 2.5
+
+
+def test_a_0_6_w_resistor_is_an_mrs25_0207(circuit: Callable[..., CircuitBuilder]) -> None:
+    """D-447: the boost's R4, 0.6 W (Vishay MRS25: 6.5 × 2.5 mm), laid as a ¼ W 0207."""
+    c = circuit().part("R4", "resistor", "a", "0", value="430k", rating_w=0.6).build()
+    board, problems = board_parts(c, MODELS, TABLE)
+    assert problems == []
+    r4 = board["R4"].footprint
+    assert (r4.flat, r4.stand, r4.length, r4.width) == (3, 1, 6.5, 2.5)
 
 
 def test_an_lm317_stands_in_a_to220_adj_out_in(circuit: Callable[..., CircuitBuilder]) -> None:
@@ -223,7 +295,7 @@ def test_a_capacitor_without_a_type_or_size_gets_no_footprint(
         "C1 has no type, so its size isn't known: set its type (film, electrolytic...) in "
         "its properties.",
         "There's no board size for tantalum capacitors (C2) yet.",
-        "There's no board size for a electrolytic as big as C3 yet.",
+        "There's no board size for an electrolytic as big as C3 yet.",
     ]
 
 
@@ -641,13 +713,15 @@ def test_a_trimmer_is_a_triangle_unless_set_in_line() -> None:
     and the two beside the wiper. Set `inline` it's the 3296W, three legs in a row."""
     tr = Trimmer(ref="TR1", pos=(0, 0), type="trimmer", value=10e3)
     triangle = one_board_part(tr, MODELS, TABLE)
-    assert triangle.footprint.shape == "triangle" and triangle.legs == ("1", "2", "3")
-    own = triangle_legs(0, (4, 2))
+    assert triangle.footprint.shape == "pattern" and triangle.legs == ("1", "2", "3")
+    own = pattern_legs(TRIANGLE, 0, (4, 2))
     assert own == {"1": (5, 2), "2": (4, 3), "3": (5, 4)}
-    assert triangle_legs(1) == {"1": (2, 1), "2": (1, 0), "3": (0, 1)}  # a quarter clockwise
-    assert triangle_legs(0, (4, 2), swapped=True) == {"1": (5, 4), "2": (4, 3), "3": (5, 2)}
+    quarter = {"1": (2, 1), "2": (1, 0), "3": (0, 1)}  # a quarter clockwise
+    assert pattern_legs(TRIANGLE, 1) == quarter
+    swapped = {"1": (5, 4), "2": (4, 3), "3": (5, 2)}
+    assert pattern_legs(TRIANGLE, 0, (4, 2), mirrored=True) == swapped
     assert all(
-        leg_problem(triangle, triangle_legs(t, (3, 3), m), False) is None
+        leg_problem(triangle, pattern_legs(TRIANGLE, t, (3, 3), m), False) is None
         for t in range(4)
         for m in (False, True)
     )
@@ -670,7 +744,7 @@ def test_bodies_touching_between_holes_or_hanging_off_the_edge_are_warned() -> N
     cap = Capacitor(ref="C1", pos=(0, 0), type="capacitor", value=100e-6, kind="electrolytic")
     c1 = one_board_part(cap, MODELS, TABLE)
     board = {"TR1": tr, "C1": c1}
-    trimmer = Placed("TR1", tuple(triangle_legs(0, (0, 0)).items()))
+    trimmer = Placed("TR1", tuple(pattern_legs(TRIANGLE, 0, (0, 0)).items()))
 
     def at(column: int, columns: int) -> list[str]:
         cap_at = Placed("C1", (("1", (column, 0)), ("2", (column, 1))))
@@ -781,3 +855,29 @@ def test_drawing_data_carries_each_part_s_markings() -> None:
     # a capacitor's kind, for the two-click words on a film cap's short legs
     assert drawn["C1"]["capacitor"] == "film" and drawn["C3"]["capacitor"] == "electrolytic"
     assert "capacitor" not in drawn["R1"]
+
+
+def test_start_lays_the_12rs_coil_with_its_spare_legs_on_its_coil_s_strips() -> None:
+    """D-448: the boost block's Murata 12RS104C has two legs on each of its strips, one
+    connected to nothing: Start places only the coil's legs on strips (the spare ones sit
+    on whatever is under them) and the board checks."""
+    circuit = load_circuit(LIBRARY / "blocks" / "hv-supply-boost-v1.json")
+    laid = start_for_me(None, circuit, MODELS, TABLE).layout
+    assert check_layout(laid, circuit, MODELS, TABLE).ok
+    l1 = dict(next(p for p in laid.parts if p.ref == "L1").legs)
+    assert set(l1) == {"1", "2", "3", "4"} and l1["1"][1] == l1["4"][1] and l1["2"][1] == l1["3"][1]
+
+
+def test_strip_neighbours_names_nets_side_by_side_on_the_next_strip() -> None:
+    """D-449: V+ on strip 1 and ground on strip 2 are neighbours at A1/A2; with an empty
+    strip between them they aren't, and neither is a net beside an empty strip."""
+
+    def board(r2: dict[str, str]) -> dict[tuple[str, str], tuple[tuple[int, int], ...]]:
+        circuit = (CircuitBuilder().rail("V+", 250).part("R1", "resistor", "V+", "a", value="470k")
+                   .part("R2", "resistor", "a", "GND", value="470k").build())  # fmt: skip
+        data = {"size": [5, 6], "parts": {"R1": {"1": "A1", "2": "A5"}, "R2": r2}}
+        laid = layout_from_data(data)
+        return dict(strip_neighbours(read_layout(laid, circuit, MODELS, TABLE)))
+
+    assert board({"1": "C5", "2": "C2"}) == {("GND", "V+"): ((0, 0), (0, 1))}
+    assert board({"1": "C5", "2": "C3"}) == {}

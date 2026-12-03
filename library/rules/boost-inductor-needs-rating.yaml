@@ -1,0 +1,52 @@
+id: boost-inductor-needs-rating
+layer: operating_point
+severity: warning
+check: boost_inductor_needs_rating
+build: true
+title: Boost converter's inductor needs a current rating
+message: "{ref} carries {boost}'s current pulses, up to {peak} each cycle, with no current rating set."
+why: >
+  A boost converter's inductor takes the whole input current in pulses, each up to the
+  peak the chip allows (0.3 V over its sense resistor, or less when the cycle ends first).
+  Past its rated current a coil runs hot; near its saturation current its inductance
+  collapses, and the current through it and the switch climbs fast. It has to be bought
+  for that current, so the parts list has to say it.
+fix: "Give {ref} its rated current from its datasheet, more than {peak}; or pick one of the listed power inductors in its form, which fills it."
+fixtures:
+  bad:
+    # no current rating: up to 1.36 A each cycle (0.3 V over 0.22 Ω)
+    - rails: {V+: 9}
+      parts:
+        - {ref: V1, type: vsource, nets: [VIN, GND], value: 12}
+        - {ref: R1, type: resistor, nets: [VIN, PEAK], value: "0.22"}
+        - {ref: C1, type: capacitor, nets: [PEAK, GND], value: 470u, kind: electrolytic}
+        - {ref: C3, type: capacitor, nets: [CT, GND], value: 470p, kind: c0g}
+        - {ref: U1, type: boost, model: MC34063A, pins: {swc: PEAK, swe: SWE, ct: CT, gnd: GND, fb: FB, vcc: VIN, ipk: PEAK, drc: PEAK}}
+        - {ref: L1, type: inductor, nets: [PEAK, SW], value: 100u}
+        - {ref: D1, type: diode, nets: [SWE, GATE], model: 1N4148}
+        - {ref: R3, type: resistor, nets: [SWE, GND], value: 1k}
+        - {ref: Q2, type: mosfet, nets: [SW, GATE, GND], model: IRF740}
+        - {ref: D2, type: diode, nets: [SW, HT], model: BYV26}
+        - {ref: C6, type: capacitor, nets: [HT, GND], value: 4.7u, kind: electrolytic}
+        - {ref: R4, type: resistor, nets: [HT, FB], value: 330k}
+        - {ref: R2, type: resistor, nets: [FB, GND], value: 1.8k}
+        - {ref: C4, type: capacitor, nets: [FB, GND], value: 100n, kind: film}
+      expect: [L1]
+  good:
+    # rated 1.4 A (Murata 12RS104C)
+    - rails: {V+: 9}
+      parts:
+        - {ref: V1, type: vsource, nets: [VIN, GND], value: 12}
+        - {ref: R1, type: resistor, nets: [VIN, PEAK], value: "0.22"}
+        - {ref: C1, type: capacitor, nets: [PEAK, GND], value: 470u, kind: electrolytic}
+        - {ref: C3, type: capacitor, nets: [CT, GND], value: 470p, kind: c0g}
+        - {ref: U1, type: boost, model: MC34063A, pins: {swc: PEAK, swe: SWE, ct: CT, gnd: GND, fb: FB, vcc: VIN, ipk: PEAK, drc: PEAK}}
+        - {ref: L1, type: inductor, nets: [PEAK, SW], value: 100u, rating_a: 1.4}
+        - {ref: D1, type: diode, nets: [SWE, GATE], model: 1N4148}
+        - {ref: R3, type: resistor, nets: [SWE, GND], value: 1k}
+        - {ref: Q2, type: mosfet, nets: [SW, GATE, GND], model: IRF740}
+        - {ref: D2, type: diode, nets: [SW, HT], model: BYV26}
+        - {ref: C6, type: capacitor, nets: [HT, GND], value: 4.7u, kind: electrolytic}
+        - {ref: R4, type: resistor, nets: [HT, FB], value: 330k}
+        - {ref: R2, type: resistor, nets: [FB, GND], value: 1.8k}
+        - {ref: C4, type: capacitor, nets: [FB, GND], value: 100n, kind: film}

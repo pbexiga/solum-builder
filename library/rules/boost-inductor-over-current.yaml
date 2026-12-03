@@ -1,0 +1,50 @@
+id: boost-inductor-over-current
+layer: operating_point
+severity: error
+check: boost_inductor_over_current
+title: Boost converter's inductor over its rated current
+message: "{ref} takes up to {peak} each cycle of {boost}, over its rated {rating}."
+why: >
+  Each cycle the boost lets its inductor's current climb to its peak before it lets go.
+  A coil past its rated current overheats, and near saturation its inductance falls away:
+  the current then rises much faster than the chip expects, through the coil and the
+  switch, and the converter can fail.
+fix: "Use an inductor rated for more than {peak}, or a larger sense resistor so the chip ends each cycle sooner (it ends at 0.3 V across it)."
+fixtures:
+  bad:
+    # rated 1 A, takes 1.36 A
+    - rails: {V+: 9}
+      parts:
+        - {ref: V1, type: vsource, nets: [VIN, GND], value: 12}
+        - {ref: R1, type: resistor, nets: [VIN, PEAK], value: "0.22"}
+        - {ref: C1, type: capacitor, nets: [PEAK, GND], value: 470u, kind: electrolytic}
+        - {ref: C3, type: capacitor, nets: [CT, GND], value: 470p, kind: c0g}
+        - {ref: U1, type: boost, model: MC34063A, pins: {swc: PEAK, swe: SWE, ct: CT, gnd: GND, fb: FB, vcc: VIN, ipk: PEAK, drc: PEAK}}
+        - {ref: L1, type: inductor, nets: [PEAK, SW], value: 100u, rating_a: 1}
+        - {ref: D1, type: diode, nets: [SWE, GATE], model: 1N4148}
+        - {ref: R3, type: resistor, nets: [SWE, GND], value: 1k}
+        - {ref: Q2, type: mosfet, nets: [SW, GATE, GND], model: IRF740}
+        - {ref: D2, type: diode, nets: [SW, HT], model: BYV26}
+        - {ref: C6, type: capacitor, nets: [HT, GND], value: 4.7u, kind: electrolytic}
+        - {ref: R4, type: resistor, nets: [HT, FB], value: 330k}
+        - {ref: R2, type: resistor, nets: [FB, GND], value: 1.8k}
+        - {ref: C4, type: capacitor, nets: [FB, GND], value: 100n, kind: film}
+      expect: [L1]
+  good:
+    # rated 1.4 A
+    - rails: {V+: 9}
+      parts:
+        - {ref: V1, type: vsource, nets: [VIN, GND], value: 12}
+        - {ref: R1, type: resistor, nets: [VIN, PEAK], value: "0.22"}
+        - {ref: C1, type: capacitor, nets: [PEAK, GND], value: 470u, kind: electrolytic}
+        - {ref: C3, type: capacitor, nets: [CT, GND], value: 470p, kind: c0g}
+        - {ref: U1, type: boost, model: MC34063A, pins: {swc: PEAK, swe: SWE, ct: CT, gnd: GND, fb: FB, vcc: VIN, ipk: PEAK, drc: PEAK}}
+        - {ref: L1, type: inductor, nets: [PEAK, SW], value: 100u, rating_a: 1.4}
+        - {ref: D1, type: diode, nets: [SWE, GATE], model: 1N4148}
+        - {ref: R3, type: resistor, nets: [SWE, GND], value: 1k}
+        - {ref: Q2, type: mosfet, nets: [SW, GATE, GND], model: IRF740}
+        - {ref: D2, type: diode, nets: [SW, HT], model: BYV26}
+        - {ref: C6, type: capacitor, nets: [HT, GND], value: 4.7u, kind: electrolytic}
+        - {ref: R4, type: resistor, nets: [HT, FB], value: 330k}
+        - {ref: R2, type: resistor, nets: [FB, GND], value: 1.8k}
+        - {ref: C4, type: capacitor, nets: [FB, GND], value: 100n, kind: film}

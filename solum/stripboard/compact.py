@@ -770,6 +770,8 @@ def _move(rng: random.Random, st: State, cur: Derived, refs: list[str],
         nx, ny = next((dx, dy) for lg, dx, dy in vs[wi].legs if lg == leg)
         return {ref: (wi, x + ox - nx, y + oy - ny)}
     if kind < 0.80:  # swap two parts' spots
+        if len(refs) < 2:  # a board of one part (the HV module block)
+            return {}
         a, b = rng.sample(refs, 2)
         (va, xa, ya), (vb, xb, yb) = st.pos[a], st.pos[b]
         return {a: (va, xb, yb), b: (vb, xa, ya)}

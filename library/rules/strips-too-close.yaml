@@ -1,0 +1,39 @@
+id: strips-too-close
+layer: operating_point
+severity: warning
+check: strips_too_close
+build: true
+title: High voltage on the next strip
+message: "{a} and {b} are on neighbouring strips of the board (at {where}) with {volts} between them."
+why: >
+  On bare copper, IPC-2221B (Table 6-1, the clearance table circuit boards are designed
+  to) asks for at least {mm} between conductors {volts} apart; across too small a gap,
+  dust and damp let the voltage track or arc from one strip to the other. Stripboard
+  makers give the hole pitch (2.54 mm) and the hole (1 mm) but not the gap between strips,
+  so this tool can't tell whether your board's gap is wide enough.
+fix: >
+  Move the parts so a strip with nothing on it runs between the two, and cut its copper
+  away along their run (a knife, or a spot-face cutter at every hole) so bare board lies
+  between them. Or measure the gap between your board's strips: if it's at least {mm},
+  you can leave them where they are.
+fixtures:
+  bad:
+    - rails: {V+: 250}
+      parts:
+        - {ref: R1, type: resistor, nets: [V+, a], value: 470k}
+        - {ref: R2, type: resistor, nets: [a, GND], value: 470k}
+      stripboard:   # V+ on strip 1, ground on strip 2: 250 V across one gap
+        size: [5, 6]
+        parts: {R1: {"1": A1, "2": A5}, R2: {"1": C5, "2": C2}}
+  good:
+    - rails: {V+: 250}
+      parts:
+        - {ref: R1, type: resistor, nets: [V+, a], value: 470k}
+        - {ref: R2, type: resistor, nets: [a, GND], value: 470k}
+      stripboard:   # an empty strip between V+ and ground; V+ next to a is 125 V
+        size: [5, 6]
+        parts: {R1: {"1": A1, "2": A5}, R2: {"1": C5, "2": C3}}
+    - rails: {V+: 250}   # no board drawn: nothing to check
+      parts:
+        - {ref: R1, type: resistor, nets: [V+, a], value: 470k}
+        - {ref: R2, type: resistor, nets: [a, GND], value: 470k}

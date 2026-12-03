@@ -24,6 +24,7 @@ from solum.circuit.schema import (
     Bjt,
     Capacitor,
     Guitar,
+    Inductor,
     Jfet,
     Resistor,
     Stripboard,
@@ -870,9 +871,22 @@ def test_a_v47_file_reads_as_v48_unchanged(repo: Path) -> None:
     """v48 (D-446) added a resistor's working voltage: a v47 file has none and loads
     unchanged, its resistor on the usual limit; one given keeps it through a save."""
     c = load_circuit(repo / "tests/fixtures/circuits/old/schema-v47.json")
-    assert c.schema_ == SCHEMA_VERSION == 48
+    assert c.schema_ == SCHEMA_VERSION
     r1 = next(p for p in c.parts if p.ref == "R1")
     assert isinstance(r1, Resistor) and r1.rating_v is None
     data = circuit_to_dict(c)
     data["parts"][1]["rating_v"] = 350.0
     assert circuit_to_dict(parse_circuit(data))["parts"][1]["rating_v"] == 350.0
+
+
+def test_a_v48_file_reads_as_v49_unchanged(repo: Path) -> None:
+    """v49 (D-448) added an inductor's current rating and working voltage: a v48 file has
+    neither and loads unchanged; given, they keep through a save."""
+    c = load_circuit(repo / "tests/fixtures/circuits/old/schema-v48.json")
+    assert c.schema_ == SCHEMA_VERSION == 49
+    l1 = next(p for p in c.parts if p.ref == "L1")
+    assert isinstance(l1, Inductor) and (l1.rating_a, l1.rating_v) == (None, None)
+    data = circuit_to_dict(c)
+    data["parts"][3] |= {"rating_a": 1.4, "rating_v": 400.0}
+    kept = circuit_to_dict(parse_circuit(data))["parts"][3]
+    assert (kept["rating_a"], kept["rating_v"]) == (1.4, 400.0)

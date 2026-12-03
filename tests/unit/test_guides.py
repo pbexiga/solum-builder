@@ -8,7 +8,13 @@ from typing import get_args
 import pytest
 
 from solum.circuit.schema import Capacitor, Inductor
-from solum.guides import GuideError, capacitor_guide, inductor_guide, pickup_guide
+from solum.guides import (
+    GuideError,
+    capacitor_guide,
+    footprint_table,
+    inductor_guide,
+    pickup_guide,
+)
 from solum.rules.checks import cap_advice
 from solum.units import parse_value
 
@@ -53,9 +59,11 @@ def test_wah_inductors_are_measured_ones_an_inductor_takes() -> None:
     )
     for i in guide.inductors:
         part = Inductor(
-            ref="L1", type="inductor", value=i.l, resistance=parse_value(i.r), kind=i.kind
-        )
-        assert 0.4 < parse_value(part.value) < 0.8 and 10 < part.resistance < 40, i.kind
+            ref="L1", type="inductor", value=i.l, resistance=parse_value(i.r), kind=i.kind,
+            rating_a=i.rating_a, rating_v=i.rating_v,
+        )  # fmt: skip
+        if i.measured:
+            assert 0.4 < parse_value(part.value) < 0.8 and 10 < part.resistance < 40, i.kind
     assert "\n" not in guide.intro and "pedalpcb" in guide.source
 
 
@@ -77,3 +85,27 @@ def test_a_bad_guide_says_so(tmp_path: Path) -> None:
 )
 def test_cap_advice_by_value(farads: float, advice: str) -> None:
     assert cap_advice(farads) == advice
+
+
+def test_power_inductors_come_from_their_makers_sheets() -> None:
+    """D-448: Murata's 12RS104C (100 µH, 1.4 A, 190 mΩ max, no voltage given) and Würth's
+    WE-TI HV 7687480121 (120 µH, 2 A, 0.18 Ω max, 400 V), each with a note, each with a
+    board size by its kind."""
+    guide = inductor_guide(REPO / "library")
+    by = {i.kind: i for i in guide.inductors if i.sheet}
+    murata, wurth = by["12RS104C"], by["7687480121"]
+    assert (parse_value(murata.l), murata.rating_a, murata.rating_v) == (
+        pytest.approx(100e-6),
+        1.4,
+        None,
+    )
+    assert (parse_value(wurth.l), parse_value(wurth.r), wurth.rating_a, wurth.rating_v) == (
+        pytest.approx(120e-6),
+        pytest.approx(0.18),
+        2,
+        400,
+    )
+    assert "discontinued" in (murata.note or "") and "\n" not in (murata.note or "").strip()
+    table = footprint_table(REPO / "library")
+    assert [s.package for s in table.pattern] == ["12RS104C"]
+    assert [s.package for s in table.radial["inductor"]] == ["7687480121"]

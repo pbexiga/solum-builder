@@ -153,3 +153,14 @@ def test_build_checks_group_their_parts_and_say_they_are_build_checks() -> None:
 )  # fmt: skip
 def test_cap_rating_advice_leaves_a_fifth_spare(volts: float, advice: str) -> None:
     assert cap_rating_advice(volts) == advice
+
+
+def test_clearance_follows_ipc_2221b_b2() -> None:
+    """D-449: bare outer copper, IPC-2221B Table 6-1 column B2: 1.25 mm to 300 V, 2.5 mm
+    to 500 V, then 0.005 mm a volt (1000 V: 5 mm)."""
+    from solum.rules.checks import clearance_mm
+
+    assert clearance_mm(151.0) == pytest.approx(1.25)
+    assert clearance_mm(300.0) == pytest.approx(1.25)
+    assert clearance_mm(301.0) == pytest.approx(2.5)
+    assert clearance_mm(1000.0) == pytest.approx(5.0)

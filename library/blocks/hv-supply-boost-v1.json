@@ -1,12 +1,12 @@
 {
-  "schema": 48,
+  "schema": 49,
   "id": "hv-supply-boost-v1",
   "name": "HV supply · boost (MC34063A)",
   "version": {
     "major": 1,
     "minor": 0
   },
-  "description": "Takes a 9-12 V adapter up to 300 V for a tube's plates (on net HT): a-wai/boost_psu (Arnaud Ferraris / LEMON Amps, 2019, CERN OHL 1.2) as drawn, with its parts list's values: an MC34063A switching an IRF740 into a BYV26, R4 430k setting 300 V. High voltage needs parts rated for it: R4 has 298 V across it, more than a small resistor takes, so use one rated 350 V or more (its note says which, and how to set it lower for 200 V resistors). What it holds at 300 V, by this tool's model: about 21 mA from 12 V and 12 mA from 9 V (a preamp stage takes about 1 mA; a-wai's table, worked from the chip's design sums, says 25 mA from 12 V). The adapter feeds it too: about 0.3 A from 12 V and 0.4 A from 9 V at 10 mA. Dangerous: 300 V across the body can stop a heart, and C6 holds it for seconds after unplugging. It switches near 75 kHz in bursts heard at 0.5-1.2 kHz, and draws V+ in pulses: filter HT after it and V+ before it. Averaged (Help → Documentation → Study: how the supplies are modelled): the part view says how much of the bursts reaches your output, but not the noise on V+.",
+  "description": "Takes a 9-12 V adapter up to 300 V for a tube's plates (on net HT): a-wai/boost_psu (Arnaud Ferraris / LEMON Amps, 2019, CERN OHL 1.2) as drawn, with its parts list's values: an MC34063A switching an IRF740 into a BYV26, R4 430k setting 300 V, its inductor a-wai's Murata 12RS104C (four legs; listed to be discontinued, no voltage rating given: HV supply · boost (MC34063A, Würth coil) is the same with a stocked two-legged one rated 400 V). High voltage needs parts rated for it: R4 has 298 V across it, more than a small resistor takes, so use one rated 350 V or more (its note says which, and how to set it lower for 200 V resistors). What it holds at 300 V, by this tool's model: about 21 mA from 12 V and 12 mA from 9 V (a preamp stage takes about 1 mA; a-wai's table, worked from the chip's design sums, says 25 mA from 12 V). The adapter feeds it too: about 0.3 A from 12 V and 0.4 A from 9 V at 10 mA. Dangerous: 300 V across the body can stop a heart, and C6 holds it for seconds after unplugging. It switches near 75 kHz in bursts heard at 0.5-1.2 kHz, and draws V+ in pulses: filter HT after it and V+ before it. Averaged (Help → Documentation → Study: how the supplies are modelled): the part view says how much of the bursts reaches your output, but not the noise on V+.",
   "tags": [
     "power",
     "boost",
@@ -81,9 +81,12 @@
         140,
         -140
       ],
-      "note": "100 µH, 1.5 A (a-wai: Murata 12RS104C): rated past R1's 1.36 A peak.",
+      "note": "a-wai's Murata 12RS104C: 100 µH, rated 1.4 A by Murata's sheet (a-wai's list says 1.5 A), over R1's 1.36 A peak. Four legs: the coil runs from leg 1 to leg 3, across the corners; legs 2 and 4 only hold it down and connect to nothing. Murata list it to be discontinued and give no working voltage for it (about 288 V is across it each time the switch turns off): the block HV supply · boost (MC34063A, Würth coil) uses a stocked two-legged one rated 400 V.",
       "type": "inductor",
-      "value": "100µ"
+      "value": "100µ",
+      "resistance": 0.19,
+      "kind": "12RS104C",
+      "rating_a": 1.4
     },
     {
       "ref": "C3",

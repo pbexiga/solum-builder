@@ -613,6 +613,28 @@ def groups_by_net(r: Reading) -> dict[int, dict[str, list[Terminal]]]:
     return found
 
 
+def strip_neighbours(r: Reading) -> dict[tuple[str, str], tuple[Hole, Hole]]:
+    """Each two nets whose copper lies side by side on neighbouring strips (a hole of one
+    straight above a hole of the other, neither cut) → the first such pair of holes, top
+    left first: where the gap between strips is all that parts them (D-449). A strip of
+    nothing, or one shorted to two nets, parts nothing."""
+    copper, _ = joined_groups(r.layout)
+    named: dict[int, set[str]] = defaultdict(set)
+    for t, g in r.groups.items():
+        if t in r.expected:
+            named[g].add(r.expected[t])
+    net = {g: next(iter(n)) for g, n in named.items() if len(n) == 1}
+    found: dict[tuple[str, str], tuple[Hole, Hole]] = {}
+    for (c, y), g in sorted(copper.items(), key=lambda kv: (kv[0][1], kv[0][0])):
+        below = copper.get((c, y + 1))
+        if below is None or g not in net or below not in net or net[g] == net[below]:
+            continue
+        a, b = net[g], net[below]
+        key = (a, b) if a < b else (b, a)
+        found.setdefault(key, ((c, y), (c, y + 1)))
+    return found
+
+
 def check_layout(layout: Layout, circuit: Circuit, models: ModelLibrary,
                  table: FootprintTable) -> Checked:  # fmt: skip
     """Check `layout` against `circuit`: every fault in plain English (D-367)."""

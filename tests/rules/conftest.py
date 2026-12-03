@@ -9,6 +9,7 @@ import pytest
 from solum.circuit.build import CircuitBuilder
 from solum.circuit.io import load_circuit
 from solum.circuit.schema import Circuit
+from solum.guides import footprint_table
 from solum.models import ModelLibrary, load_models
 from solum.rules.rule import RuleBook
 from solum.rules.run import Checker, Problem, rule_book
@@ -33,7 +34,7 @@ def book() -> RuleBook:
 
 @pytest.fixture(scope="session")
 def checker(book: RuleBook, models: ModelLibrary) -> Checker:
-    return Checker(book, models)
+    return Checker(book, models, footprint_table(LIBRARY))
 
 
 @pytest.fixture(scope="session")

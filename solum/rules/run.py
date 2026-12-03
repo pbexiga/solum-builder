@@ -9,6 +9,7 @@ from solum.bias import BiasError
 from solum.circuit.connectivity import ConnectivityError, connect
 from solum.circuit.schema import SCHEMA_VERSION, Circuit
 from solum.circuit.supply import powered_off
+from solum.guides import FootprintTable
 from solum.models import ModelError, ModelLibrary
 from solum.netlist import NetlistError
 from solum.rules.checks import CHECKS, Context, Hit
@@ -88,9 +89,11 @@ def _order(problems: Iterable[Problem]) -> list[Problem]:
 class Checker:
     """Runs a rule book over circuits."""
 
-    def __init__(self, book: RuleBook, models: ModelLibrary) -> None:
+    def __init__(self, book: RuleBook, models: ModelLibrary,
+                 table: FootprintTable | None = None) -> None:  # fmt: skip
         self.book = book
         self.models = models
+        self.table = table  # the board's sizes: without them the board isn't checked (D-449)
 
     def _run(self, layer: Layer, ctx: Context) -> list[Problem]:
         found = []
@@ -102,9 +105,9 @@ class Checker:
 
     def context(self, circuit: Circuit) -> Context:
         try:
-            return Context(circuit, self.models, connect(circuit))
+            return Context(circuit, self.models, connect(circuit), table=self.table)
         except ConnectivityError as err:
-            return Context(circuit, self.models, None, wiring_error=err)
+            return Context(circuit, self.models, None, wiring_error=err, table=self.table)
 
     def topology(self, circuit: Circuit) -> list[Problem]:
         """Problems visible in the drawing alone (no simulation)."""

@@ -1192,7 +1192,8 @@ def test_a_carried_part_turns_flips_stands_and_lands_by_its_middle(js: Page) -> 
         const r = { shape: 'axial', legs: ['1', '2'], steps: [], flat: 4, stand: 1, refs: ['R1'] };
         const q = { shape: 'inline', legs: ['E', 'B', 'C'], steps: [1, 2], flat: 0, stand: 0, refs: ['Q1'] };
         const ic = { shape: 'dip', legs: ['1','2','3','4','5','6','7','8'], steps: [], flat: 0, stand: 0, row_holes: 3, refs: ['IC1A'] };
-        const tr = { shape: 'triangle', legs: ['1', '2', '3'], steps: [1], flat: 0, stand: 0, length: 6.6, width: 6.99, diameter: 0, refs: ['TR1'] };
+        const tr = { shape: 'pattern', legs: ['1', '2', '3'], steps: [1], flat: 0, stand: 0, length: 6.6, width: 6.99, diameter: 0, offsets: [['1', 1, 0], ['2', 0, 1], ['3', 1, 2]], mirrors: true, refs: ['TR1'] };
+        const coil = { shape: 'pattern', legs: ['1', '2', '3', '4'], steps: [1], flat: 0, stand: 0, length: 0, width: 0, diameter: 10.5, offsets: [['1', 2, 0], ['2', 2, 2], ['3', 0, 2], ['4', 0, 0]], mirrors: false, refs: ['L1'] };
         const c = { shape: 'radial', legs: ['1', '2'], steps: [2, 3, 4], flat: 0, stand: 0, refs: ['C1'] };
         const first = b.firstPose(r);
         const turned = b.posed(r, first, 'turn');
@@ -1223,6 +1224,10 @@ def test_a_carried_part_turns_flips_stands_and_lands_by_its_middle(js: Page) -> 
           triTurned: b.legsAt(tr, b.posed(tr, b.firstPose(tr), 'turn'), [5, 5]),
           triFlip: b.legsAt(tr, b.posed(tr, b.firstPose(tr), 'flip'), [5, 5]),
           triPose: b.poseOf(tr, b.legsAt(tr, { turns: 3, flipped: false, standing: false, span: 1 }, [2, 2]), false),
+          coil: b.legsAt(coil, b.firstPose(coil), [5, 5]),
+          coilTurned: b.legsAt(coil, b.posed(coil, b.firstPose(coil), 'turn'), [5, 5]),
+          coilFlip: b.posed(coil, b.firstPose(coil), 'flip'),
+          coilPose: b.poseOf(coil, b.legsAt(coil, { turns: 1, flipped: false, standing: false, span: 1 }, [5, 5]), false),
           triBody: b.partShapes(tr, b.legsAt(tr, b.firstPose(tr), [5, 5]), false).find((s) => s.kind === 'rect'),
           link: b.linkFrom([3, 1], [6, 5]),
           tapMid: b.linkTap([[3, 8], [3, 1]], [3, 5]),
@@ -1264,12 +1269,16 @@ def test_a_carried_part_turns_flips_stands_and_lands_by_its_middle(js: Page) -> 
     assert got["capFirst"] == 2 and got["capPastSteps"] == 5 and got["capShorter"] is None
     assert got["chip"][:2] == [["1", [2, 2]], ["2", [2, 3]]] and got["chip"][7] == ["8", [5, 2]]
     assert got["chipTurn"] == 2 and got["chipFlip"] is None
-    # D-393: a triangle trimmer as footprints.triangle_legs, turned a quarter clockwise, or
+    # D-393: a triangle trimmer as footprints.pattern_legs, turned a quarter clockwise, or
     # flipped (its ends 1 and 3 swapped); its body over its legs' box (column 4.5)
     assert got["tri"] == [["1", [5, 4]], ["2", [4, 5]], ["3", [5, 6]]]
     assert got["triTurned"] == [["1", [6, 5]], ["2", [5, 4]], ["3", [4, 5]]]
     assert got["triFlip"] == [["3", [5, 4]], ["2", [4, 5]], ["1", [5, 6]]]
     assert got["triPose"]["turns"] == 3
+    # D-448: a four-legged inductor (Murata 12RS) at its offsets, turned; never mirrored
+    assert got["coil"] == [["1", [6, 4]], ["2", [6, 6]], ["3", [4, 6]], ["4", [4, 4]]]
+    assert got["coilTurned"] == [["1", [6, 6]], ["2", [4, 6]], ["3", [4, 4]], ["4", [6, 4]]]
+    assert got["coilFlip"] is None and got["coilPose"]["turns"] == 1
     assert (got["triBody"]["cx"], got["triBody"]["cy"]) == (4.5 * 10, 5 * 10)
     assert got["link"] == [[3, 1], [3, 5]] and got["noLink"] is None
     # D-416: Lift the tap only where one link ends above the hole and one below it

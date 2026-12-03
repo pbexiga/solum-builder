@@ -528,7 +528,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     store = CircuitStore(settings.data_dir, settings.cache_dir)
     store.sync()  # files edited while the app was off are re-indexed now
     library = BlockLibrary(settings.library_dir / "blocks", settings.data_dir, settings.cache_dir)
-    checker = Checker(rule_book(settings.library_dir), models)
+    checker = Checker(rule_book(settings.library_dir), models,
+                      footprint_table(settings.library_dir))  # fmt: skip
     audio = AudioLibrary(settings.library_dir / "audio", settings.data_dir)
     jobs = RenderJobs(settings, renders)
 
@@ -908,7 +909,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/api/guides/inductors")
     def inductors() -> dict[str, Any]:
         """The inductor form's presets: measured wah inductors (D-173)."""
-        return inductor_guide(settings.library_dir).model_dump()
+        return inductor_guide(settings.library_dir).model_dump(exclude_none=True)
 
     @app.get("/api/guides/batteries")
     def batteries() -> dict[str, Any]:

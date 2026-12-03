@@ -6,7 +6,7 @@
     "major": 1,
     "minor": 0
   },
-  "description": "Takes a 9-12 V adapter up to about 260 V for a tube's plates (on net HT): Sushi Box FX's Black Eye power supply as drawn (the King Nothing has the same one), with its parts list's values: an NE555 astable switching an IRF740 at about 45 kHz into a UF4007, a 2N3904 on pin 5 holding HT near 0.65 V x (R5 + R9 + R10) / R10. The drawing labels it 200 VDC; with these parts it settles near 260 V by this tool's model, give or take 10 V from one 2N3904 to the next. High voltage needs parts rated for it: C1, C3 and R5 are drawn rated for what they carry, above the parts list's 250 V, 50 V and 1/4 W (their notes say so). What it holds, by the model: from 12 V, 265 V at 2 mA and 253 V at 8 mA, the adapter giving about 130 and 250 mA; from 9 V, 255 V at 2 mA, sagging past about 4 mA (240 V at 5 mA). A tube preamp stage takes about 1 mA. Dangerous: 260 V across the body can stop a heart, and C1 holds it for seconds after unplugging. It switches steadily near 45 kHz, above hearing (no bursts), and draws V+ in pulses: filter V+ before it. Averaged (Help → Documentation → Study: how the supplies are modelled).",
+  "description": "Takes a 9-12 V adapter up to about 265 V for a tube's plates (on net HT): Sushi Box FX's Black Eye power supply as drawn (the King Nothing has the same one), with its parts list's values: an NE555 astable switching an IRF740 at about 45 kHz into a UF4007, a 2N3904 on pin 5 holding HT near 0.65 V x (R5 + R9 + R10) / R10. The drawing labels it 200 VDC; with these parts it settles near 265 V by this tool's model, give or take 10 V from one 2N3904 to the next. High voltage needs parts rated for it: C1, C3 and R5 are drawn rated for what they carry, above the parts list's 250 V, 50 V and 1/4 W (their notes say so). What it holds, by the model: from 12 V, 265 V at 2 mA and 253 V at 8 mA, the adapter giving about 130 and 250 mA; from 9 V, 255 V at 2 mA, sagging past about 4 mA (240 V at 5 mA). A tube preamp stage takes about 1 mA. Dangerous: 265 V across the body can stop a heart, and C1 holds it for seconds after unplugging. It switches steadily at 45-60 kHz, above hearing (no bursts), and draws V+ in pulses: filter V+ before it. Averaged (Help → Documentation → Study: how the supplies are modelled).",
   "tags": [
     "power",
     "boost",
@@ -49,7 +49,7 @@
         100,
         40
       ],
-      "note": "An astable at about 45 kHz: on for 0.693 x (R7 + R8) x C4 = 11 µs, off for 0.693 x R8 x C4. Q1 pulls pin 5 down as HT rises, shortening each on time: that's what holds HT.",
+      "note": "An astable: on for 0.693 x (R7 + R8) x C4 = 11 µs, off for 0.693 x R8 x C4, about 45 kHz with pin 5 at its highest. Q1 pulls pin 5 down as HT rises, shortening each on time: that's what holds HT, so it runs nearer 60 kHz at a light load.",
       "type": "timer",
       "model": "NE555"
     },
@@ -137,7 +137,7 @@
         440,
         -140
       ],
-      "note": "Ultra-fast, 1000 V: a 1N4007 is too slow at 45 kHz.",
+      "note": "Ultra-fast, 1000 V: a 1N4007 is too slow at 45-60 kHz.",
       "type": "diode",
       "model": "UF4007"
     },

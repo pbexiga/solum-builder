@@ -501,7 +501,7 @@
         400,
         860
       ],
-      "note": "U1 on the drawing. An astable at about 45 kHz: R103, R104 and C104 set its on time; Q101 pulls pin 5 down as HT rises, which holds HT.",
+      "note": "U1 on the drawing. An astable, 45-60 kHz: R103, R104 and C104 set its on time; Q101 pulls pin 5 down as HT rises, shortening it, which holds HT.",
       "type": "timer",
       "model": "NE555"
     },

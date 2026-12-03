@@ -73,7 +73,7 @@ The **555 timer** part is an NE555 driving a MOSFET, as in Sushi Box FX's high-v
 
 | Drawn part | Where | Sets |
 |---|---|---|
-| RA, RB, timing cap C | pin 8 to pin 7, pin 7 to pins 6 and 2 (tied), pins 6 and 2 to GND | the on and off times (1k, 10k, 1.5 nF: about 45 kHz) |
+| RA, RB, timing cap C | pin 8 to pin 7, pin 7 to pins 6 and 2 (tied), pins 6 and 2 to GND | the on and off times (1k, 10k, 1.5 nF: about 45 kHz with pin 5 at its highest, nearer 60 kHz as the feedback shortens the on time) |
 | RESET | pin 4 on VCC | on (held low it stays off) |
 | MOSFET | its gate on pin 3, its source on GND | (it is never switched: see below) |
 | Inductor L | the supply to the drain | how much charge each cycle carries |

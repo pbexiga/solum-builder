@@ -495,7 +495,7 @@
         400,
         860
       ],
-      "note": "An astable at about 45 kHz: R7, R8 and C4 set its on time; Q1 pulls pin 5 down as HT rises, which holds HT.",
+      "note": "An astable, 45-60 kHz: R7, R8 and C4 set its on time; Q1 pulls pin 5 down as HT rises, shortening it, which holds HT.",
       "type": "timer",
       "model": "NE555"
     },

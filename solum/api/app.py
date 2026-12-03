@@ -1348,15 +1348,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def compact_problem(circuit: Circuit, stand_up: StandUp | None = None
                         ) -> tuple[Any, Layout | None]:  # fmt: skip
         """The search's reading of the circuit (its starting board, D-399) and the board
-        it keeps the choices of (`stand_up` replacing its own, D-403); a circuit with
-        nothing for a board is a 422 saying why."""
+        it keeps the choices of (`stand_up` replacing its own, D-403), with its DC for high
+        voltage to be kept apart (D-450); a circuit with nothing for a board is a 422
+        saying why."""
         table = footprint_table(settings.library_dir)
         kept = circuit.stripboard
         layout = kept.layout() if kept else None
         if stand_up in STAND_UP:
             layout = replace(layout or Layout(0, 0, ()), stand_up=stand_up)
         try:
-            return compact_reading(layout, circuit, models, table), layout
+            return compact_reading(layout, circuit, models, table, volts=dc_of(circuit)), layout
         except StartError as err:
             raise HTTPException(422, str(err)) from None
 
@@ -1417,7 +1418,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         kept = circuit.stripboard
         try:
             found = compact_job.estimate(kept.layout() if kept else None, circuit, models,
-                                         footprint_table(settings.library_dir))  # fmt: skip
+                                         footprint_table(settings.library_dir),
+                                         dc_of(circuit))  # fmt: skip
         except StartError as err:
             raise HTTPException(422, str(err)) from None
         return asdict(found)

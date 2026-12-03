@@ -62,10 +62,11 @@ def test_the_search_ranks_standing_parts_before_size() -> None:
     """When needed, a board's key counts its standing parts first, so a smaller board with a
     part standing loses to a flat one: room isn't a reason to stand a part."""
 
-    def d(stood: int, area: int) -> SimpleNamespace:
-        return SimpleNamespace(stood=stood, area=area, cuts=(), count=0, length=0)
+    def d(stood: int, area: int, hot: int = 0) -> SimpleNamespace:
+        return SimpleNamespace(hot=hot, stood=stood, area=area, cuts=(), count=0, length=0)
 
     assert compact.key(d(0, 120)) < compact.key(d(1, 100))
+    assert compact.key(d(1, 120)) < compact.key(d(0, 100, hot=1))  # high voltage first (D-450)
 
 
 def test_build_a_full_layout_follows_the_choice_the_same_board_each_time() -> None:

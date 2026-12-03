@@ -83,10 +83,10 @@ def _init_worker(settings: Settings, reports: "mp.Queue[Any]", stop: MpEvent) ->
 
 
 def _attempt(layout: Layout | None, circuit: Circuit, steps: int, seed: int, tag: int,
-             flat: bool) -> Found | None:  # fmt: skip
-    """One seed's search (`flat`: no standing shape), its progress reported every
-    `PROGRESS_EVERY` seconds under `tag`."""
-    pb = problem(layout, circuit, _worker["models"], _worker["table"])
+             flat: bool, volts: dict[str, float]) -> Found | None:  # fmt: skip
+    """One seed's search (`flat`: no standing shape; `volts`: the server's, D-450), its
+    progress reported every `PROGRESS_EVERY` seconds under `tag`."""
+    pb = problem(layout, circuit, _worker["models"], _worker["table"], volts=volts)
     reports, stop = _worker["reports"], _worker["stop"]
     last = 0.0
 
@@ -131,7 +131,7 @@ def run(pb: Problem, layout: Layout | None, circuit: Circuit, attempt: int,
     """Try `attempt`'s seeds on up to `WORKERS` processes, telling `report` the steps done
     and each new best; `stop` set ends every worker at its next check, with its best so
     far. `pb` is the server's own reading of the same circuit (the workers read it again:
-    the same base)."""
+    the same base, with its voltages, D-450)."""
     steps = steps_for(len(pb.refs))
     seeds = seeds_for(attempt)
     jobs = [(s, s, False) for s in seeds]  # (tag, seed, flat)
@@ -163,7 +163,7 @@ def run(pb: Problem, layout: Layout | None, circuit: Circuit, attempt: int,
         with ProcessPoolExecutor(min(WORKERS, len(jobs)), mp_context=ctx,
                                  initializer=_init_worker,
                                  initargs=(settings, reports, halt)) as pool:  # fmt: skip
-            futures = [pool.submit(_attempt, layout, circuit, steps, seed, tag, fl)
+            futures = [pool.submit(_attempt, layout, circuit, steps, seed, tag, fl, pb.volts)
                        for tag, seed, fl in jobs]  # fmt: skip
             while not {tag for tag, _, _ in jobs} <= ended:
                 if stop.is_set():
@@ -197,12 +197,13 @@ class Estimate:
 
 
 def estimate(layout: Layout | None, circuit: Circuit, models: ModelLibrary,
-             table: FootprintTable) -> Estimate:  # fmt: skip
+             table: FootprintTable, volts: dict[str, float] | None = None) -> Estimate:  # fmt: skip
     """Time `SAMPLE` seconds of real steps on this circuit, here, and scale them to a
     run's steps, attempts and workers, corrected for the run speeding up as the board
-    shrinks (`RAMP`); plus what every worker does first (the base)."""
+    shrinks (`RAMP`); plus what every worker does first (the base). `volts`: as the run's
+    (D-450)."""
     started = time.monotonic()
-    pb = problem(layout, circuit, models, table)
+    pb = problem(layout, circuit, models, table, volts=volts)
     base = time.monotonic() - started
     timing: list[float] = []
     counted = 0

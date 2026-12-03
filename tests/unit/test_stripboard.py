@@ -196,6 +196,45 @@ def test_a_bipolar_electrolytic_takes_nichicon_ues_sizes(
     assert look(board["C1"], c.part("C1")) == {}
 
 
+def test_a_capacitor_is_sized_by_its_rated_voltage_column(
+    circuit: Callable[..., CircuitBuilder],
+) -> None:
+    """D-447: an electrolytic by the lowest column at or above its rating (none: 25 V,
+    NRWS): 4.7µ at 350 V is Nichicon UVR's 10 mm can (5.0 mm leads), not the 5 mm of 25 V;
+    1µ at 350 V takes the column's smallest case (2.2µ, 8 mm); 300 V reads the 315 V
+    column. A film by WIMA MKS 2's: 100n at 400 V is 7.2 mm thick, 2.5 at 63 V. Past
+    450 V, no size: it says so."""
+    c = (
+        circuit()
+        .part("C1", "capacitor", "a", "0", value="4.7µ", kind="electrolytic", rating_v=350)
+        .part("C2", "capacitor", "a", "0", value="4.7µ", kind="electrolytic")
+        .part("C3", "capacitor", "a", "0", value="1µ", kind="electrolytic", rating_v=350)
+        .part("C4", "capacitor", "a", "0", value="33µ", kind="electrolytic", rating_v=300)
+        .part("C5", "capacitor", "a", "0", value="100n", kind="film", rating_v=400)
+        .part("C6", "capacitor", "a", "0", value="100n", kind="film")
+        .part("C7", "capacitor", "a", "0", value="10µ", kind="electrolytic", rating_v=500)
+        .build()
+    )
+    board, problems = board_parts(c, MODELS, TABLE)
+    assert problems == ["There's no board size for an electrolytic rated 500 V (C7) yet."]
+    fp = {ref: board[ref].footprint for ref in ("C1", "C2", "C3", "C4", "C5", "C6")}
+    assert (fp["C1"].diameter, fp["C1"].steps) == (10, (2, 3))
+    assert fp["C2"].diameter == 5
+    assert (fp["C3"].diameter, fp["C3"].steps) == (8, (1, 2, 3))
+    assert fp["C4"].diameter == 16
+    assert (fp["C5"].length, fp["C5"].width) == (7.2, 7.2)
+    assert fp["C6"].width == 2.5
+
+
+def test_a_0_6_w_resistor_is_an_mrs25_0207(circuit: Callable[..., CircuitBuilder]) -> None:
+    """D-447: the boost's R4, 0.6 W (Vishay MRS25: 6.5 × 2.5 mm), laid as a ¼ W 0207."""
+    c = circuit().part("R4", "resistor", "a", "0", value="430k", rating_w=0.6).build()
+    board, problems = board_parts(c, MODELS, TABLE)
+    assert problems == []
+    r4 = board["R4"].footprint
+    assert (r4.flat, r4.stand, r4.length, r4.width) == (3, 1, 6.5, 2.5)
+
+
 def test_an_lm317_stands_in_a_to220_adj_out_in(circuit: Callable[..., CircuitBuilder]) -> None:
     """D-436: ST's TO-220 (10.2 × 4.5 mm, legs 2.54 mm apart), legs in pin order: ADJ (the
     part's gnd pin), OUT, IN."""
@@ -223,7 +262,7 @@ def test_a_capacitor_without_a_type_or_size_gets_no_footprint(
         "C1 has no type, so its size isn't known: set its type (film, electrolytic...) in "
         "its properties.",
         "There's no board size for tantalum capacitors (C2) yet.",
-        "There's no board size for a electrolytic as big as C3 yet.",
+        "There's no board size for an electrolytic as big as C3 yet.",
     ]
 
 

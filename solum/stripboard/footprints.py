@@ -41,6 +41,7 @@ from solum.models import Model, ModelError, ModelLibrary
 from solum.rules.checks import DEFAULT_RATING_W
 from solum.stripboard.board import PITCH, Hole
 from solum.units import parse_value
+from solum.words import with_article
 
 Shape = Literal["axial", "radial", "inline", "triangle", "dip", "sil"]
 PinRef = tuple[str, str]
@@ -142,6 +143,18 @@ def _pin_order(model: Model) -> tuple[str, ...]:
     return tuple(sorted(pins, key=lambda p: pins[p]))
 
 
+def column_rows(sizes: Sequence[RadialSize], rating_v: float | None) -> list[RadialSize] | None:
+    """The rows a capacitor rated `rating_v` is sized by (D-447): its rated-voltage column,
+    the lowest at or above its rating (no rating: the lowest); every row when the table
+    has no columns (any rating); None when every column is under its rating. A part takes
+    the first row that holds its value: under the column's smallest value, its case."""
+    columns = sorted({s.max_v for s in sizes if s.max_v is not None})
+    if not columns:
+        return list(sizes)
+    column = next((v for v in columns if rating_v is None or v >= rating_v * 0.999), None)
+    return None if column is None else [s for s in sizes if s.max_v == column]
+
+
 def two_leg_footprint(part: Part, models: ModelLibrary, table: FootprintTable) -> Footprint:
     """A resistor's, inductor's, capacitor's, diode's or on-board LED's footprint."""
     ref = part.ref
@@ -192,9 +205,17 @@ def two_leg_footprint(part: Part, models: ModelLibrary, table: FootprintTable) -
         sizes = table.radial.get(part.kind)
         if sizes is None:
             raise NoFootprint(f"There's no board size for {part.kind} capacitors ({ref}) yet.")
-        cap = next((s for s in sizes if holds(s)), None)
+        rows = column_rows(sizes, part.rating_v)
+        if rows is None:
+            raise NoFootprint(
+                f"There's no board size for {with_article(part.kind)} rated {part.rating_v:g} V "
+                f"({ref}) yet."
+            )
+        cap = next((s for s in rows if holds(s)), None)
         if cap is None:
-            raise NoFootprint(f"There's no board size for a {part.kind} as big as {ref} yet.")
+            raise NoFootprint(
+                f"There's no board size for {with_article(part.kind)} as big as {ref} yet."
+            )
         return _radial(cap)
     raise NoFootprint(f"There's no board size for {part.type}s ({ref}) yet.")
 

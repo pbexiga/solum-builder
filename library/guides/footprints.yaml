@@ -33,6 +33,16 @@ axial:
       source: >
         KiCad R_Axial_DIN0309_L9.0mm_D3.2mm (P12.70mm Horizontal, P5.08mm Vertical),
         after the same Yageo sheet
+    - max_watts: 0.6
+      length: 6.5
+      diameter: 2.5
+      flat: 3
+      stand: 1
+      source: >
+        Vishay MRS25 (DIN 0207, 0.6 W at 70 °C, 350 V), "MRS16, MRS25" document 28724, rev
+        07-Mar-16, technical specifications and dimensions (D max. 2.5, L max. 6.5 mm;
+        vishay.com/docs/28724/mrs16m25.pdf): the high-voltage boost's R4 (D-445). Laid as
+        the ¼ W 0207 above. A 0.6 W from another series may be larger (D-447)
   diode:  # by the model's package (its name starts with `package`)
     - package: DO-35
       length: 4.0
@@ -151,8 +161,11 @@ axial:
 
 # Two legs standing, `holes` apart (the maker's `pitch` bent to the nearest 0.1" step).
 radial:
-  electrolytic:  # by value at 25 V, the first whose `max_value` holds it
-    - max_value: 47µ
+  electrolytic:  # by rated-voltage column (`max_v`: the lowest at or above the part's rating;
+    # none set: 25 V) then value, the first whose `max_value` holds it; under a column's
+    # smallest value, its case (D-447). 25 V from NRWS; 35 V and up from Nichicon UVR
+    - max_v: 25
+      max_value: 47µ
       diameter: 5
       pitch: 2.0
       holes: [1, 2, 3]
@@ -160,21 +173,304 @@ radial:
         NIC Components NRWS (miniature radial electrolytics), case size table, 25 V column,
         and lead spacing by case diameter (niccomp.com; read from
         wts-electronic.de/download/nic-nrws-elko.pdf)
-    - max_value: 100µ
+    - max_v: 25
+      max_value: 100µ
       diameter: 6.3
       pitch: 2.5
       holes: [1, 2, 3]
       source: *nrws
-    - max_value: 330µ
+    - max_v: 25
+      max_value: 330µ
       diameter: 8
       pitch: 3.5
       holes: [1, 2, 3]
       source: *nrws
-    - max_value: 1m
+    - max_v: 25
+      max_value: 1m
       diameter: 10
       pitch: 5.0
       holes: [2, 3]
       source: *nrws
+    - max_v: 35
+      max_value: 470µ
+      diameter: 10
+      pitch: 5.0
+      holes: [2, 3]
+      source: &uvr >
+        Nichicon UVR (miniature sized, 6.3 to 450 V), CAT.8100M: dimension table, each rated
+        voltage's column (φD), and lead spacing P by φD (6.3: 2.5, 8: 3.5, 10 and 12.5: 5.0,
+        16 and 18: 7.5) (nichicon.co.jp/english/series_items/catalog_pdf/e-uvr.pdf, read
+        2026-12-03). a-wai's C6, Nichicon UBT 4.7 µF 350 V, is the same 10 mm can
+    - max_v: 35
+      max_value: 1m
+      diameter: 12.5
+      pitch: 5.0
+      holes: [2, 3]
+      source: *uvr
+    - max_v: 50
+      max_value: 100µ
+      diameter: 8
+      pitch: 3.5
+      holes: [1, 2, 3]
+      source: *uvr
+    - max_v: 50
+      max_value: 330µ
+      diameter: 10
+      pitch: 5.0
+      holes: [2, 3]
+      source: *uvr
+    - max_v: 50
+      max_value: 1m
+      diameter: 12.5
+      pitch: 5.0
+      holes: [2, 3]
+      source: *uvr
+    - max_v: 63
+      max_value: 330µ
+      diameter: 10
+      pitch: 5.0
+      holes: [2, 3]
+      source: *uvr
+    - max_v: 63
+      max_value: 470µ
+      diameter: 12.5
+      pitch: 5.0
+      holes: [2, 3]
+      source: *uvr
+    - max_v: 63
+      max_value: 1m
+      diameter: 16
+      pitch: 7.5
+      holes: [3, 4]
+      source: *uvr
+    - max_v: 100
+      max_value: 33µ
+      diameter: 8
+      pitch: 3.5
+      holes: [1, 2, 3]
+      source: *uvr
+    - max_v: 100
+      max_value: 100µ
+      diameter: 10
+      pitch: 5.0
+      holes: [2, 3]
+      source: *uvr
+    - max_v: 100
+      max_value: 330µ
+      diameter: 12.5
+      pitch: 5.0
+      holes: [2, 3]
+      source: *uvr
+    - max_v: 100
+      max_value: 470µ
+      diameter: 16
+      pitch: 7.5
+      holes: [3, 4]
+      source: *uvr
+    - max_v: 100
+      max_value: 1m
+      diameter: 18
+      pitch: 7.5
+      holes: [3, 4]
+      source: *uvr
+    - max_v: 160
+      max_value: 10µ
+      diameter: 8
+      pitch: 3.5
+      holes: [1, 2, 3]
+      source: *uvr
+    - max_v: 160
+      max_value: 33µ
+      diameter: 10
+      pitch: 5.0
+      holes: [2, 3]
+      source: *uvr
+    - max_v: 160
+      max_value: 100µ
+      diameter: 12.5
+      pitch: 5.0
+      holes: [2, 3]
+      source: *uvr
+    - max_v: 160
+      max_value: 220µ
+      diameter: 16
+      pitch: 7.5
+      holes: [3, 4]
+      source: *uvr
+    - max_v: 160
+      max_value: 330µ
+      diameter: 18
+      pitch: 7.5
+      holes: [3, 4]
+      source: *uvr
+    - max_v: 200
+      max_value: 4.7µ
+      diameter: 8
+      pitch: 3.5
+      holes: [1, 2, 3]
+      source: *uvr
+    - max_v: 200
+      max_value: 22µ
+      diameter: 10
+      pitch: 5.0
+      holes: [2, 3]
+      source: *uvr
+    - max_v: 200
+      max_value: 47µ
+      diameter: 12.5
+      pitch: 5.0
+      holes: [2, 3]
+      source: *uvr
+    - max_v: 200
+      max_value: 100µ
+      diameter: 16
+      pitch: 7.5
+      holes: [3, 4]
+      source: *uvr
+    - max_v: 200
+      max_value: 220µ
+      diameter: 18
+      pitch: 7.5
+      holes: [3, 4]
+      source: *uvr
+    - max_v: 250
+      max_value: 4.7µ
+      diameter: 8
+      pitch: 3.5
+      holes: [1, 2, 3]
+      source: *uvr
+    - max_v: 250
+      max_value: 10µ
+      diameter: 10
+      pitch: 5.0
+      holes: [2, 3]
+      source: *uvr
+    - max_v: 250
+      max_value: 47µ
+      diameter: 12.5
+      pitch: 5.0
+      holes: [2, 3]
+      source: *uvr
+    - max_v: 250
+      max_value: 100µ
+      diameter: 16
+      pitch: 7.5
+      holes: [3, 4]
+      source: *uvr
+    - max_v: 315
+      max_value: 2.2µ
+      diameter: 8
+      pitch: 3.5
+      holes: [1, 2, 3]
+      source: *uvr
+    - max_v: 315
+      max_value: 10µ
+      diameter: 10
+      pitch: 5.0
+      holes: [2, 3]
+      source: *uvr
+    - max_v: 315
+      max_value: 22µ
+      diameter: 12.5
+      pitch: 5.0
+      holes: [2, 3]
+      source: *uvr
+    - max_v: 315
+      max_value: 47µ
+      diameter: 16
+      pitch: 7.5
+      holes: [3, 4]
+      source: *uvr
+    - max_v: 315
+      max_value: 100µ
+      diameter: 18
+      pitch: 7.5
+      holes: [3, 4]
+      source: *uvr
+    - max_v: 350
+      max_value: 2.2µ
+      diameter: 8
+      pitch: 3.5
+      holes: [1, 2, 3]
+      source: *uvr
+    - max_v: 350
+      max_value: 10µ
+      diameter: 10
+      pitch: 5.0
+      holes: [2, 3]
+      source: *uvr
+    - max_v: 350
+      max_value: 22µ
+      diameter: 12.5
+      pitch: 5.0
+      holes: [2, 3]
+      source: *uvr
+    - max_v: 350
+      max_value: 47µ
+      diameter: 16
+      pitch: 7.5
+      holes: [3, 4]
+      source: *uvr
+    - max_v: 350
+      max_value: 100µ
+      diameter: 18
+      pitch: 7.5
+      holes: [3, 4]
+      source: *uvr
+    - max_v: 400
+      max_value: 1µ
+      diameter: 8
+      pitch: 3.5
+      holes: [1, 2, 3]
+      source: *uvr
+    - max_v: 400
+      max_value: 4.7µ
+      diameter: 10
+      pitch: 5.0
+      holes: [2, 3]
+      source: *uvr
+    - max_v: 400
+      max_value: 10µ
+      diameter: 12.5
+      pitch: 5.0
+      holes: [2, 3]
+      source: *uvr
+    - max_v: 400
+      max_value: 47µ
+      diameter: 16
+      pitch: 7.5
+      holes: [3, 4]
+      source: *uvr
+    - max_v: 450
+      max_value: 1µ
+      diameter: 8
+      pitch: 3.5
+      holes: [1, 2, 3]
+      source: *uvr
+    - max_v: 450
+      max_value: 4.7µ
+      diameter: 10
+      pitch: 5.0
+      holes: [2, 3]
+      source: *uvr
+    - max_v: 450
+      max_value: 10µ
+      diameter: 12.5
+      pitch: 5.0
+      holes: [2, 3]
+      source: *uvr
+    - max_v: 450
+      max_value: 33µ
+      diameter: 16
+      pitch: 7.5
+      holes: [3, 4]
+      source: *uvr
+    - max_v: 450
+      max_value: 47µ
+      diameter: 18
+      pitch: 7.5
+      holes: [3, 4]
+      source: *uvr
   bipolar:  # bipolar electrolytic, by value at 25 V; under the column's smallest (33µ) its case (D-435)
     - max_value: 33µ
       diameter: 8
@@ -198,8 +494,9 @@ radial:
       pitch: 7.5
       holes: [3, 4]
       source: *ues
-  film:  # box film, by value at 63 V
-    - max_value: 150n
+  film:  # box film, by rated-voltage column (`max_v`, as the electrolytics: none set, 63 V) then value (D-447)
+    - max_v: 63
+      max_value: 150n
       length: 7.2
       width: 2.5
       pitch: 5
@@ -208,49 +505,253 @@ radial:
         WIMA MKS 2 (polyester, PCM 5 mm), general data table, 63 VDC column, W × H × L
         (page 2; wima.de/wp-content/uploads/media/e_WIMA_MKS_2.pdf, read 2026-11-24: W
         across the legs; 2.2 µF and up corrected to that column, D-398)
-    - max_value: 220n
+    - max_v: 63
+      max_value: 220n
       length: 7.2
       width: 3
       pitch: 5
       holes: [2, 3, 4]
       source: *mks2
-    - max_value: 470n
+    - max_v: 63
+      max_value: 470n
       length: 7.2
       width: 3.5
       pitch: 5
       holes: [2, 3, 4]
       source: *mks2
-    - max_value: 680n
+    - max_v: 63
+      max_value: 680n
       length: 7.2
       width: 4.5
       pitch: 5
       holes: [2, 3, 4]
       source: *mks2
-    - max_value: 1µ
+    - max_v: 63
+      max_value: 1µ
       length: 7.2
       width: 5
       pitch: 5
       holes: [2, 3, 4]
       source: *mks2
-    - max_value: 1.5µ
+    - max_v: 63
+      max_value: 1.5µ
       length: 7.2
       width: 5.5
       pitch: 5
       holes: [2, 3, 4]
       source: *mks2
-    - max_value: 2.2µ
+    - max_v: 63
+      max_value: 2.2µ
       length: 7.2
       width: 7.2
       pitch: 5
       holes: [2, 3, 4]
       source: *mks2
-    - max_value: 3.3µ
+    - max_v: 63
+      max_value: 3.3µ
       length: 7.2
       width: 11
       pitch: 5
       holes: [2, 3, 4]
       source: *mks2
-    - max_value: 4.7µ
+    - max_v: 63
+      max_value: 4.7µ
+      length: 7.2
+      width: 11
+      pitch: 5
+      holes: [2, 3, 4]
+      source: *mks2
+    - max_v: 100
+      max_value: 100n
+      length: 7.2
+      width: 2.5
+      pitch: 5
+      holes: [2, 3, 4]
+      source: *mks2
+    - max_v: 100
+      max_value: 220n
+      length: 7.2
+      width: 3.5
+      pitch: 5
+      holes: [2, 3, 4]
+      source: *mks2
+    - max_v: 100
+      max_value: 470n
+      length: 7.2
+      width: 4.5
+      pitch: 5
+      holes: [2, 3, 4]
+      source: *mks2
+    - max_v: 100
+      max_value: 680n
+      length: 7.2
+      width: 5
+      pitch: 5
+      holes: [2, 3, 4]
+      source: *mks2
+    - max_v: 100
+      max_value: 1µ
+      length: 7.2
+      width: 7.2
+      pitch: 5
+      holes: [2, 3, 4]
+      source: *mks2
+    - max_v: 100
+      max_value: 1.5µ
+      length: 7.2
+      width: 8.5
+      pitch: 5
+      holes: [2, 3, 4]
+      source: *mks2
+    - max_v: 100
+      max_value: 4.7µ
+      length: 7.2
+      width: 11
+      pitch: 5
+      holes: [2, 3, 4]
+      source: *mks2
+    - max_v: 250
+      max_value: 22n
+      length: 7.2
+      width: 2.5
+      pitch: 5
+      holes: [2, 3, 4]
+      source: *mks2
+    - max_v: 250
+      max_value: 68n
+      length: 7.2
+      width: 3.5
+      pitch: 5
+      holes: [2, 3, 4]
+      source: *mks2
+    - max_v: 250
+      max_value: 100n
+      length: 7.2
+      width: 4.5
+      pitch: 5
+      holes: [2, 3, 4]
+      source: *mks2
+    - max_v: 250
+      max_value: 150n
+      length: 7.2
+      width: 5
+      pitch: 5
+      holes: [2, 3, 4]
+      source: *mks2
+    - max_v: 250
+      max_value: 220n
+      length: 7.2
+      width: 5.5
+      pitch: 5
+      holes: [2, 3, 4]
+      source: *mks2
+    - max_v: 250
+      max_value: 330n
+      length: 7.2
+      width: 7.2
+      pitch: 5
+      holes: [2, 3, 4]
+      source: *mks2
+    - max_v: 250
+      max_value: 470n
+      length: 7.2
+      width: 8.5
+      pitch: 5
+      holes: [2, 3, 4]
+      source: *mks2
+    - max_v: 250
+      max_value: 1µ
+      length: 7.2
+      width: 11
+      pitch: 5
+      holes: [2, 3, 4]
+      source: *mks2
+    - max_v: 400
+      max_value: 15n
+      length: 7.2
+      width: 2.5
+      pitch: 5
+      holes: [2, 3, 4]
+      source: *mks2
+    - max_v: 400
+      max_value: 22n
+      length: 7.2
+      width: 3.5
+      pitch: 5
+      holes: [2, 3, 4]
+      source: *mks2
+    - max_v: 400
+      max_value: 47n
+      length: 7.2
+      width: 4.5
+      pitch: 5
+      holes: [2, 3, 4]
+      source: *mks2
+    - max_v: 400
+      max_value: 68n
+      length: 7.2
+      width: 5.5
+      pitch: 5
+      holes: [2, 3, 4]
+      source: *mks2
+    - max_v: 400
+      max_value: 100n
+      length: 7.2
+      width: 7.2
+      pitch: 5
+      holes: [2, 3, 4]
+      source: *mks2
+    - max_v: 400
+      max_value: 150n
+      length: 7.2
+      width: 8.5
+      pitch: 5
+      holes: [2, 3, 4]
+      source: *mks2
+    - max_v: 400
+      max_value: 470n
+      length: 7.2
+      width: 11
+      pitch: 5
+      holes: [2, 3, 4]
+      source: *mks2
+    - max_v: 630
+      max_value: 10n
+      length: 7.2
+      width: 4.5
+      pitch: 5
+      holes: [2, 3, 4]
+      source: *mks2
+    - max_v: 630
+      max_value: 15n
+      length: 7.2
+      width: 5
+      pitch: 5
+      holes: [2, 3, 4]
+      source: *mks2
+    - max_v: 630
+      max_value: 22n
+      length: 7.2
+      width: 5.5
+      pitch: 5
+      holes: [2, 3, 4]
+      source: *mks2
+    - max_v: 630
+      max_value: 33n
+      length: 7.2
+      width: 7.2
+      pitch: 5
+      holes: [2, 3, 4]
+      source: *mks2
+    - max_v: 630
+      max_value: 47n
+      length: 7.2
+      width: 8.5
+      pitch: 5
+      holes: [2, 3, 4]
+      source: *mks2
+    - max_v: 630
+      max_value: 100n
       length: 7.2
       width: 11
       pitch: 5

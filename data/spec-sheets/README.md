@@ -214,6 +214,12 @@ Every model in `library/models/`, written from the records by `python3 scripts/m
 | BYV26 (BYV26A-E) | BYV26_Vishay.pdf | https://www.vishay.com/docs/86040/byv26.pdf (Vishay BYV26A-E, Rev. 1.8, 21-Feb-18, doc 86040, 4 pages: Fig. 4 forward curve, Figs. 5-6 capacitance, vector; V6's fit, D-443) | 2026-12-02 |
 | IRF740 | IRF740_Vishay.pdf | https://www.vishay.com/docs/91054/irf740.pdf (Vishay IRF740, S21-0853-Rev. D, 16-Aug-2021, doc 91054, 7 pages: Figs. 1, 3, 5, 7 vector; the site serves HTML to a script at that address, the PDF from https://www.vishay.com/doc?91054; V6's fit, D-443) | 2026-12-02 |
 | HV boost (block) | boost_psu_a-wai (folder) | https://github.com/a-wai/boost_psu (Arnaud Ferraris / LEMON Amps, CERN OHL 1.2, 2019: the KiCad netlist and parts list read for V6's MC34063A boost, D-443; fetched with `gh api`) | 2026-12-02 |
+| Electrolytics, 35-450 V (board sizes) | UVR_Nichicon.pdf | https://www.nichicon.co.jp/english/series_items/catalog_pdf/e-uvr.pdf (Nichicon UVR, CAT.8100M: case size by rated voltage and value, lead spacing by diameter; V7's high-voltage footprints, D-447) | 2026-12-03 |
+| Electrolytics, 125 °C (a-wai's C6) | UBT_Nichicon.pdf | https://www.nichicon.co.jp/english/series_items/catalog_pdf/e-ubt.pdf (Nichicon UBT, CAT.8100M: UBT2V4R7MPD8, 4.7 µF 350 V, 10 × 20 mm; checked against UVR's 10 mm, D-447) | 2026-12-03 |
+| Film, 63-630 V (board sizes) | MKS2_WIMA.pdf | https://www.wima.de/wp-content/uploads/media/e_WIMA_MKS_2.pdf (WIMA MKS 2, PCM 5 mm, edition 03.26: W × H × L by rated voltage; the 100-630 V columns added in V7, D-447) | 2026-12-03 |
+| Film, PCM 7.5 mm and up | MKS4_WIMA.pdf | https://www.wima.de/wp-content/uploads/media/e_WIMA_MKS_4.pdf (WIMA MKS 4: for film too big for MKS 2's PCM 5 mm; read, not used yet) | 2026-12-03 |
+| 0.6 W resistor (board size) | MRS25_Vishay.pdf | https://www.vishay.com/docs/28724/mrs16m25.pdf (Vishay MRS16, MRS25, document 28724, rev. 07-Mar-16: MRS25 0207, 0.6 W, 350 V, D 2.5 × L 6.5 mm max; the boost's R4, D-447) | 2026-12-03 |
+| 12RS104C (a-wai's L1) | 1200RS_Murata.pdf | https://pim.murata.com/asset/pim4/inductor/KMP_1200RS_PDF_INDUCTOR (Murata 1200RS, KMP_1200RSC_D01: 100 µH 1.4 A 190 mΩ, Ø10.5 × 10.5 mm, four leads on 4.0 × 5.0 mm; marked to be discontinued) | 2026-12-03 |
 
 ## Supplied by the user
 

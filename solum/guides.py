@@ -158,10 +158,12 @@ class AxialSize(BaseModel):
 
 
 class RadialSize(BaseModel):
-    """A two-leg part standing, its legs `holes` apart; body round or a box (mm)."""
+    """A two-leg part standing, its legs `holes` apart; body round or a box (mm). A
+    capacitor's by its rated-voltage column `max_v` (none: any rating) and value."""
 
     model_config = ConfigDict(extra="forbid")
 
+    max_v: float | None = None
     max_value: str | None = None
     package: str | None = None
     diameter: float = 0.0

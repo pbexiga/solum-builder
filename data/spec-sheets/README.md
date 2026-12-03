@@ -220,6 +220,8 @@ Every model in `library/models/`, written from the records by `python3 scripts/m
 | Film, PCM 7.5 mm and up | MKS4_WIMA.pdf | https://www.wima.de/wp-content/uploads/media/e_WIMA_MKS_4.pdf (WIMA MKS 4: for film too big for MKS 2's PCM 5 mm; read, not used yet) | 2026-12-03 |
 | 0.6 W resistor (board size) | MRS25_Vishay.pdf | https://www.vishay.com/docs/28724/mrs16m25.pdf (Vishay MRS16, MRS25, document 28724, rev. 07-Mar-16: MRS25 0207, 0.6 W, 350 V, D 2.5 × L 6.5 mm max; the boost's R4, D-447) | 2026-12-03 |
 | 12RS104C (a-wai's L1) | 1200RS_Murata.pdf | https://pim.murata.com/asset/pim4/inductor/KMP_1200RS_PDF_INDUCTOR (Murata 1200RS, KMP_1200RSC_D01: 100 µH 1.4 A 190 mΩ, Ø10.5 × 10.5 mm, four leads on 4.0 × 5.0 mm; marked to be discontinued) | 2026-12-03 |
+| WE-TI HV 7687480121 (the Würth boost's L1) | 7687480121_Wurth.pdf | https://www.we-online.com/components/products/datasheet/7687480121.pdf (Würth WE-TI HV, revision 004.000, 2023-12-14: 120 µH ±10 %, 2 A, ISAT 2.7 A, 0.18 Ω max., 400 V DC, Ø10.5 × 14.5 mm, leads 5.0 mm apart; D-448) | 2026-12-03 |
+| WE-TI 744743101 (not used: 120 V) | 744743101_Wurth.pdf | https://www.we-online.com/components/products/datasheet/744743101.pdf (Würth WE-TI, revision 006.000, 2023-12-14: 100 µH, 1.5 A, 0.3 Ω max., operating voltage 120 V DC max., Ø8 × 12.5 mm, leads 5 mm apart; turned down for a 300 V boost, D-448) | 2026-12-03 |
 
 ## Supplied by the user
 

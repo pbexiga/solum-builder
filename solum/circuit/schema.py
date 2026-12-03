@@ -38,7 +38,7 @@ from solum.circuit.switches import (
 from solum.stripboard.board import Layout, layout_from_data
 from solum.units import format_quantity, format_value, parse_value
 
-SCHEMA_VERSION: Final = 48
+SCHEMA_VERSION: Final = 49
 
 Point = tuple[int, int]
 Rotation = Literal[0, 90, 180, 270]
@@ -158,6 +158,9 @@ class Inductor(_Part):
     value: Henries
     resistance: float = Field(default=0.0, ge=0.0, le=1e4)
     kind: str | None = None
+    # its maker's rated current (A) and working voltage (V), when given (v49, D-448)
+    rating_a: float | None = Field(default=None, gt=0.0)
+    rating_v: float | None = Field(default=None, gt=0.0)
 
 
 class Pot(_Part):
@@ -811,7 +814,7 @@ class Stripboard(_Model):
 
 
 class Circuit(_Model):
-    schema_: Literal[48] = Field(alias="schema")
+    schema_: Literal[49] = Field(alias="schema")
     id: str = Field(pattern=ID_PATTERN)
     name: str
     description: str = ""

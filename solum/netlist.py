@@ -700,17 +700,26 @@ def boost_limits(p: Boost, wiring: BoostWiring, models: ModelLibrary) -> tuple[f
     return k["v_osc"] * ct / k["i_chg"], k["v_osc"] * ct / k["i_dischg"], limit
 
 
+def boost_peak(p: Boost, wiring: BoostWiring, models: ModelLibrary, vin: float) -> float:
+    """The inductor's peak current each cycle (A, D-444): the lower of the peak-current
+    limit and vin·ton/L (it starts each cycle from nothing: discontinuous). What its rated
+    current is held to (D-448)."""
+    ton, _, limit = boost_limits(p, wiring, models)
+    assert wiring.inductor is not None
+    return min(limit, max(vin, 1e-3) * ton / parse_value(wiring.inductor.value))
+
+
 def boost_power(p: Boost, wiring: BoostWiring, models: ModelLibrary, vin: float) -> float:
     """The most the averaged boost delivers (W) from `vin` (D-444): each cycle the inductor
     takes Ipk = the lower of the peak limit and vin·ton/L and gives L·Ipk²/2 (it runs
     discontinuous), times the efficiency, at f = 1 / (L·Ipk/vin + toff)."""
-    ton, toff, limit = boost_limits(p, wiring, models)
+    _, toff, _ = boost_limits(p, wiring, models)
     assert wiring.inductor is not None
     induct = parse_value(wiring.inductor.value)
     eta = models.get(p.model).info.params["eta"]
     if vin <= 0:
         return 0.0
-    ipk = min(limit, vin * ton / induct)
+    ipk = boost_peak(p, wiring, models, vin)
     return eta * induct * ipk**2 / 2 / (induct * ipk / vin + toff)
 
 
@@ -721,9 +730,7 @@ def boost_currents(
     pin 5, from GND), as `_boost` writes it for ngspice: the output current, and the input's
     (pin 7's side) plus the chip's own on VCC."""
     k = models.get(p.model).info.params
-    ton, _, limit = boost_limits(p, wiring, models)
-    assert wiring.inductor is not None
-    ipk = min(limit, max(vin, 1e-3) * ton / parse_value(wiring.inductor.value))
+    ipk = boost_peak(p, wiring, models, vin)
     most = min(boost_power(p, wiring, models, vin) / max(vout, 1.0), ipk / 2)
     out = most * 0.5 * (1 + math.tanh(BOOST_GAIN * (k["v_ref"] - vfb)))
     return out, vout * out / (k["eta"] * max(vin, 1e-3)) + k["i_q"]

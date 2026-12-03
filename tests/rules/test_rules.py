@@ -43,5 +43,5 @@ def test_every_check_has_a_rule(book: RuleBook) -> None:
 def test_target_size_of_the_rule_book(book: RuleBook) -> None:
     # SPEC §4: about 35-40 for v1; Phase 8 power rules (D-093); part-not-simulated (D-165);
     # the build checks (D-203); model-missing (D-288); a triode cut off or drawing grid
-    # current (D-428); the tube's rules and ratings (V4)
-    assert 35 <= len(book.rules) <= 80
+    # current (D-428); the tube's rules and ratings (V4); a boost's inductor (D-448)
+    assert 35 <= len(book.rules) <= 90

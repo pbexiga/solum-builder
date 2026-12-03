@@ -41,7 +41,7 @@ from solum.stripboard.footprints import (
     Footprint,
     body_holes,
     dip_legs,
-    triangle_legs,
+    pattern_legs,
 )
 from solum.stripboard.guidance import signal_order
 from solum.stripboard.wiring import WiringError, wire_for_me
@@ -156,10 +156,11 @@ def _shapes(fp: Footprint, names: tuple[str, ...], every: bool,
         return tuple(
             _shaped(part, dip_legs(len(fp.order), (0, 0), t, fp.row_holes)) for t in (False, True)
         )
-    if fp.shape == "triangle":  # 1 and 3 across the strips, either way up (D-393)
+    if fp.shape == "pattern":  # a trimmer's 1 and 3 across the strips, either way up (D-393)
         turns = range(4) if every else (0, 2)
+        mirrors = (False, True) if fp.mirrors else (False,)
         return tuple(
-            _shaped(part, triangle_legs(t, swapped=m)) for t in turns for m in (False, True)
+            _shaped(part, pattern_legs(fp.offsets, t, mirrored=m)) for t in turns for m in mirrors
         )
     spans = [(step, False) for step in fp.steps]
     if fp.shape == "axial":
@@ -191,6 +192,15 @@ def _leg_net(r: Reading, part: BoardPart, leg: str) -> str:
     if pin is None or leg in part.free:
         return f"{part.ref}#{leg}"
     return r.nets.net_of(*pin)
+
+
+def _wired_legs(part: BoardPart, shape: _Shape) -> dict[str, Hole]:
+    """`shape`'s legs Start places on strips: a pattern's no-connect legs aren't, they sit
+    on whatever strip is under them (a 12RS inductor's 2 and 4 share their strips with its
+    coil's legs, D-448). Every other part's legs, as they always were."""
+    if part.footprint.shape != "pattern":
+        return shape.legs
+    return {leg: h for leg, h in shape.legs.items() if leg in part.pins or leg in part.free}
 
 
 def _order(circuit: Circuit, r: Reading, refs: Iterable[str]) -> list[str]:
@@ -228,7 +238,7 @@ class _Choice:
 def _carry(r: Reading, choice: _Choice, carried: list[str | None], left: dict[str, int]) -> None:
     """The nets `choice`'s legs carry on along their rows, and its legs no longer to come."""
     part = r.board[choice.ref]
-    for leg, (_, y) in sorted(choice.shape.legs.items(), key=lambda kv: kv[1][0]):
+    for leg, (_, y) in sorted(_wired_legs(part, choice.shape).items(), key=lambda kv: kv[1][0]):
         net = _leg_net(r, part, leg)  # a chip's second column last: it carries on
         carried[choice.row + y] = net
         left[net] = left.get(net, 1) - 1
@@ -271,11 +281,12 @@ def _try(r: Reading, part: BoardPart, shape: _Shape, row: int, carried: list[str
     starts, cuts, twins = set(), set(), []
     cost = 0.0
     anchors: dict[tuple[str, bool], str] = {}  # (net, in a chip's first column) → its leg
-    nets = {leg: _leg_net(r, part, leg) for leg in shape.legs}
-    for leg, (x, y) in shape.legs.items():  # the legs joining a strip of their net first
+    legs = _wired_legs(part, shape)
+    nets = {leg: _leg_net(r, part, leg) for leg in legs}
+    for leg, (x, y) in legs.items():  # the legs joining a strip of their net first
         if not (shape.left and x > 0) and carried[row + y] == nets[leg]:
             anchors.setdefault((nets[leg], leg in shape.left), leg)
-    for leg, (x, y) in shape.legs.items():
+    for leg, (x, y) in legs.items():
         net = nets[leg]
         here = carried[row + y]
         behind = bool(shape.left) and x > 0  # behind a chip's middle cut: a piece of its own

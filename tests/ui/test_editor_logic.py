@@ -916,14 +916,44 @@ def test_an_inductors_form_fills_from_a_measured_one(js: Page) -> None:
         """,
     )
     assert r["fields"] == [["ref", "L1"], ["kind", "fasel-red"], ["value", "666m"],
-                           ["resistance", "15.65"]]  # fmt: skip
+                           ["resistance", "15.65"], ["rating_a", ""], ["rating_v", ""]]  # fmt: skip
     assert r["options"] == [["fasel-red", "Fasel red (toroid) (666mH, 15.65 Ω)"],
                             ["own", "Your own values"]]  # fmt: skip
-    assert r["fills"] == {"fasel-red": {"value": "666m", "resistance": "15.65"}}
+    assert r["fills"] == {"fasel-red": {"value": "666m", "resistance": "15.65", "rating_a": "",
+                                        "rating_v": ""}}  # fmt: skip
     assert r["kept"] == {"value": "666m", "kind": "fasel-red", "resistance": 15.65}
     assert r["typed"]["kind"] is None
     assert r["own"] == {"value": "1", "kind": None, "resistance": None}
     assert r["sweep"] == "e.g. 400m, 500m, 660m"
+
+
+def test_a_power_inductor_fills_its_ratings_and_shows_its_note(js: Page) -> None:
+    """D-448: a maker's power inductor fills L, wire and ratings; its note shows under the
+    choice; a rating typed over it makes it your own; a rating of zero is refused."""
+    r = run(
+        js,
+        """
+        const f = await m('editor/fields.js');
+        const inductors = [{ kind: '12RS104C', name: 'Murata 12RS104C (power, 1.4 A)', sheet: 'x', l: '100µ', r: '0.19', rating_a: 1.4, note: 'Four legs.' }];
+        const part = { ref: 'L1', type: 'inductor', value: '100µ', resistance: 0.19, kind: '12RS104C', rating_a: 1.4 };
+        const fields = f.inspectorFields(part, { circuit: { parts: [part] }, models: {}, inductors });
+        const edit = (values) => f.editFrom(part, { ref: 'L1', ...values }, { inductors }).patch;
+        const base = { kind: '12RS104C', value: '100µ', resistance: '0.19', rating_a: '1.4', rating_v: '' };
+        let zero = null;
+        try { edit({ ...base, rating_a: '0' }); } catch (e) { zero = e.message; }
+        return {
+          fills: fields[1].fills, hint: fields[1].hint,
+          kept: edit(base), typed: edit({ ...base, rating_a: '2' }), zero,
+        };
+        """,
+    )
+    assert r["fills"] == {"12RS104C": {"value": "100µ", "resistance": "0.19", "rating_a": "1.4",
+                                       "rating_v": ""}}  # fmt: skip
+    assert r["hint"] == "Four legs."
+    assert r["kept"] == {"value": "100µ", "kind": "12RS104C", "resistance": 0.19,
+                         "rating_a": 1.4, "rating_v": None}  # fmt: skip
+    assert r["typed"]["kind"] is None and r["typed"]["rating_a"] == 2
+    assert r["zero"] == "Current rating must be above zero, or empty when its sheet gives none."
 
 
 def test_inspector_fields_for_a_transistors_gain(js: Page) -> None:

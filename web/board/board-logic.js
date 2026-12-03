@@ -16,7 +16,9 @@
  *   from a lug to a hole, to another lug, or loose
  * @typedef {{shape: string, kind: string, legs: string[], steps: number[], flat: number,
  *   stand: number, length: number, width: number, diameter: number, row_holes: number,
+ *   offsets?: Array<[string, number, number]>, mirrors?: boolean,
  *   refs: string[], look?: Look, capacitor?: string}} Footprint what `/api/stripboard` sends to draw a board part by
+ *   (a `pattern`'s legs at fixed `offsets`, flipped only when it `mirrors`: footprints.py)
  * @typedef {{bands?: string[], minus?: string, cathode?: string, face?: boolean}} Look a part's
  *   markings (footprints.py's `look`, D-378): a resistor's colour bands, the leg on an
  *   electrolytic's − stripe, the cathode's leg (a diode's band), a TO-92's flat face
@@ -186,11 +188,11 @@ export function partShapes(fp, legs, standing, slid = null) {
   /** Whether `leg` is the last leg (the far end of the legs' line). @param {string | undefined} leg */
   const atEnd = (leg) => legs.findIndex(([name]) => name === leg) === legs.length - 1;
   const box = (/** @type {number} */ k) => (Math.min(...points.map((p) => p[k])) + Math.max(...points.map((p) => p[k]))) / 2;
-  // a triangle trimmer's body sits over its legs' box (D-393), the rest over their mean
+  // a pattern's body sits over its legs' box (a trimmer, D-393; an inductor, D-448), the rest over their mean
   const offset = twoLegged(fp) ? bodyOffset(fp, legs, standing, slid) * STEP : 0; // slid along its legs (D-419)
   const reach = Math.hypot(last[0] - points[0][0], last[1] - points[0][1]) || 1;
-  const cx = (fp.shape === "triangle" ? box(0) : points.reduce((s, p) => s + p[0], 0) / points.length) + (offset * (last[0] - points[0][0])) / reach;
-  const cy = (fp.shape === "triangle" ? box(1) : points.reduce((s, p) => s + p[1], 0) / points.length) + (offset * (last[1] - points[0][1])) / reach;
+  const cx = (fp.shape === "pattern" ? box(0) : points.reduce((s, p) => s + p[0], 0) / points.length) + (offset * (last[0] - points[0][0])) / reach;
+  const cy = (fp.shape === "pattern" ? box(1) : points.reduce((s, p) => s + p[1], 0) / points.length) + (offset * (last[1] - points[0][1])) / reach;
   if (fp.diameter) {
     const r = (fp.diameter * MM) / 2;
     /** @type {Shape[]} */
@@ -1212,12 +1214,12 @@ export function legPattern(fp, pose) {
   if (fp.shape === "dip") {
     const half = n / 2;
     at = fp.legs.map((_, i) => (i < half ? [0, i] : [fp.row_holes, n - 1 - i]));
-  } else if (fp.shape === "triangle") { // a trimmer (D-393): 1 above 3, the wiper a hole back to the left, as footprints.TRIANGLE
-    at = [[1, 0], [0, 1], [1, 2]];
+  } else if (fp.shape === "pattern") { // its legs at fixed offsets, as footprints.pattern_legs (a trimmer, D-393; an inductor, D-448)
+    at = (fp.offsets ?? []).map(([, x, y]) => [x, y]);
   } else {
     at = fp.legs.map((_, i) => [i * (pose.skew ?? 0), i * pose.span]); // skewed: across the grid (D-418)
   }
-  const names = pose.flipped && fp.shape !== "dip" ? [...fp.legs].reverse() : fp.legs; // a triangle's ends 1 and 3 swapped
+  const names = pose.flipped && fp.shape !== "dip" ? [...fp.legs].reverse() : fp.legs; // a trimmer's ends 1 and 3 swapped
   const turn = (/** @type {[number, number]} */ [x, y]) => /** @type {[number, number]} */ ([-y, x]);
   return names.map((leg, i) => {
     let p = at[i];
@@ -1285,7 +1287,7 @@ export function poseOf(fp, legs, standing) {
  */
 export function posed(fp, pose, move) {
   if (move === "turn") return { ...pose, turns: (pose.turns + (fp.shape === "dip" ? 2 : 1)) % 4 };
-  if (move === "flip") return fp.shape === "dip" ? null : { ...pose, flipped: !pose.flipped };
+  if (move === "flip") return fp.shape === "dip" || (fp.shape === "pattern" && !fp.mirrors) ? null : { ...pose, flipped: !pose.flipped };
   if (move === "stand") { // standing goes square to the grid (D-418)
     if (fp.shape !== "axial") return null;
     return { turns: pose.turns, flipped: pose.flipped, standing: !pose.standing, span: pose.standing ? fp.flat : fp.stand };

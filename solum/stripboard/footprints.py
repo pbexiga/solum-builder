@@ -35,7 +35,7 @@ from solum.circuit.schema import (
 )
 from solum.circuit.switches import POLE_LETTERS, lug_name
 from solum.export import built_where, chosen_where
-from solum.guides import AxialSize, FootprintTable, InlineSize, RadialSize
+from solum.guides import AxialSize, FootprintTable, InlineSize, PatternSize, RadialSize
 from solum.markings import resistor_bands
 from solum.models import Model, ModelError, ModelLibrary
 from solum.rules.checks import DEFAULT_RATING_W
@@ -43,7 +43,8 @@ from solum.stripboard.board import PITCH, Hole
 from solum.units import parse_value
 from solum.words import with_article
 
-Shape = Literal["axial", "radial", "inline", "triangle", "dip", "sil"]
+Shape = Literal["axial", "radial", "inline", "pattern", "dip", "sil"]
+Offsets = tuple[tuple[str, int, int], ...]  # a pattern's legs: (leg, column, strip) its own way
 PinRef = tuple[str, str]
 # in a package's name; SOD- only for the surface-mount outlines (SOD-57 is an axial glass
 # body, the BYV26's, D-443)
@@ -57,7 +58,10 @@ class Footprint:
     `flat`/`stand`: an axial's least span lying flat and standing (D-410); the body in mm
     (`length` along the legs' line, `width` across, or `diameter`; none: covers no hole);
     `order`: the legs in a line or a chip's, in pin order; `row_holes`: a DIP's rows apart;
-    `package`: the table's package it was sized by, for the drawing (an inline part's)."""
+    `package`: the table's package it was sized by, for the drawing (an inline part's);
+    a `pattern`'s legs at fixed `offsets`, turned any way, `mirrors` whether it may also
+    go mirrored (its legs' names reversed), `arrangement` how its legs go, in words (the
+    triangle trimmer, D-393; a four-legged inductor, D-448)."""
 
     shape: Shape
     steps: tuple[int, ...] = ()
@@ -69,6 +73,9 @@ class Footprint:
     order: tuple[str, ...] = ()
     row_holes: int = 0
     package: str = ""
+    offsets: Offsets = ()
+    mirrors: bool = False
+    arrangement: str = ""
 
 
 @dataclass(frozen=True)
@@ -155,6 +162,18 @@ def column_rows(sizes: Sequence[RadialSize], rating_v: float | None) -> list[Rad
     return None if column is None else [s for s in sizes if s.max_v == column]
 
 
+def _patterned(ref: str, size: PatternSize, kind: str) -> BoardPart:
+    """A part on legs at fixed holes (D-448): its two pins on `size.pins`, the other legs
+    holding it down, connected to nothing."""
+    offsets = tuple((leg, x, y) for leg, x, y in size.offsets)
+    order = tuple(leg for leg, _, _ in offsets)
+    shape = Footprint("pattern", (1,), length=size.length, width=size.width,
+                      diameter=size.diameter, order=order, offsets=offsets,
+                      arrangement=size.arrangement)  # fmt: skip
+    pins = {size.pins[0]: (ref, "1"), size.pins[1]: (ref, "2")}
+    return BoardPart(ref, shape, pins, kind=kind)
+
+
 def two_leg_footprint(part: Part, models: ModelLibrary, table: FootprintTable) -> Footprint:
     """A resistor's, inductor's, capacitor's, diode's or on-board LED's footprint."""
     ref = part.ref
@@ -165,7 +184,11 @@ def two_leg_footprint(part: Part, models: ModelLibrary, table: FootprintTable) -
             raise NoFootprint(f"There's no board size for a {watts:g} W resistor ({ref}) yet.")
         return Footprint("axial", flat=size.flat, stand=size.stand, length=size.length,
                          width=size.diameter)  # fmt: skip
-    if isinstance(part, Inductor):  # one size for now (D-437)
+    if isinstance(part, Inductor):  # a listed power one by its kind (D-448), else one size (D-437)
+        listed = next((s for s in table.radial.get("inductor", []) if s.package == part.kind),
+                      None)  # fmt: skip
+        if listed is not None:
+            return _radial(listed)
         coil = table.axial["inductor"][0]
         return Footprint("axial", flat=coil.flat, stand=coil.stand, length=coil.length,
                          width=coil.diameter)  # fmt: skip
@@ -308,8 +331,13 @@ def one_board_part(part: Part, models: ModelLibrary, table: FootprintTable) -> B
         if part.style == "inline":
             return BoardPart(part.ref, _inline(table.trimmer, order), pins, kind="trimmer")
         size = table.trimmer_triangle
-        shape = Footprint("triangle", (1,), length=size.length, width=size.width, order=order)
+        shape = Footprint("pattern", (1,), length=size.length, width=size.width, order=order,
+                          offsets=TRIANGLE, mirrors=True, arrangement=TRIANGLE_WORDS)  # fmt: skip
         return BoardPart(part.ref, shape, pins, kind="trimmer")
+    if isinstance(part, Inductor):
+        pattern = next((s for s in table.pattern if s.package == part.kind), None)
+        if pattern is not None:
+            return _patterned(part.ref, pattern, part.type)
     footprint = two_leg_footprint(part, models, table)
     pins = {pin: (part.ref, pin) for pin in pin_offsets(part)}
     return BoardPart(part.ref, footprint, pins, kind=part.type)
@@ -383,6 +411,7 @@ def drawing_data(parts: dict[str, BoardPart], circuit: Circuit) -> dict[str, dic
             "steps": list(fp.steps), "flat": fp.flat, "stand": fp.stand,
             "length": fp.length, "width": fp.width, "diameter": fp.diameter,
             "row_holes": fp.row_holes,
+            "offsets": [list(o) for o in fp.offsets], "mirrors": fp.mirrors,
             "refs": sorted({pin[0] for pin in part.pins.values()} or {ref}),
             "look": look(part, kinds.get(ref)),
         }  # fmt: skip
@@ -419,16 +448,23 @@ def dip_legs(pins: int, pin1: Hole, turned: bool = False, row_holes: int = 3) ->
     return legs
 
 
-TRIANGLE = {"1": (1, 0), "2": (0, 1), "3": (1, 2)}  # its own way: 1 above 3, the wiper left
+# the triangle trimmer its own way: 1 above 3, the wiper a hole back to the left (D-393)
+TRIANGLE: Offsets = (("1", 1, 0), ("2", 0, 1), ("3", 1, 2))
+TRIANGLE_WORDS = (
+    "1 and 3 two holes apart in a line, the wiper (2) a hole back from the middle of them"
+)
 
 
-def triangle_legs(turns: int, at: Hole = (0, 0), swapped: bool = False) -> dict[str, Hole]:
-    """A triangle trimmer's legs (D-393) turned a quarter clockwise `turns` times, the
-    corner of their box at `at`; `swapped`: mirrored, its ends 1 and 3 changed round (it
-    turns the other way to set, which a trimmer doesn't mind: the user)."""
-    legs = dict(TRIANGLE)
-    if swapped:
-        legs["1"], legs["3"] = legs["3"], legs["1"]
+def pattern_legs(offsets: Offsets, turns: int, at: Hole = (0, 0),
+                 mirrored: bool = False) -> dict[str, Hole]:  # fmt: skip
+    """A pattern's legs turned a quarter clockwise `turns` times, the corner of their box
+    at `at`; `mirrored`: its legs' names reversed over the same holes (a triangle trimmer's
+    ends 1 and 3 changed round: it turns the other way to set, which a trimmer doesn't
+    mind, the user, D-393)."""
+    names = [leg for leg, _, _ in offsets]
+    if mirrored:
+        names.reverse()
+    legs = {name: (x, y) for name, (_, x, y) in zip(names, offsets, strict=True)}
     for _ in range(turns % 4):
         legs = {leg: (-y, x) for leg, (x, y) in legs.items()}
     x0, y0 = min(x for x, _ in legs.values()), min(y for _, y in legs.values())
@@ -466,13 +502,12 @@ def leg_problem(part: BoardPart, legs: dict[str, Hole], standing: bool) -> str |
                 f"the rest back up the column {fp.row_holes} holes over."
             )
         return None
-    if fp.shape == "triangle":
+    if fp.shape == "pattern":
         x0, y0 = min(x for x, _ in legs.values()), min(y for _, y in legs.values())
-        if all(legs != triangle_legs(t, (x0, y0), m) for t in range(4) for m in (False, True)):
-            return (
-                f"{part.ref}'s legs: 1 and 3 two holes apart in a line, the wiper (2) a hole "
-                "back from the middle of them."
-            )
+        mirrors = (False, True) if fp.mirrors else (False,)
+        if all(legs != pattern_legs(fp.offsets, t, (x0, y0), m)
+               for t in range(4) for m in mirrors):  # fmt: skip
+            return f"{part.ref}'s legs: {fp.arrangement}."
         return None
     step = _line([legs[n] for n in fp.order])
     if step is None or abs(step[0] + step[1]) not in fp.steps:

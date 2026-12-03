@@ -327,6 +327,18 @@ def test_a_resistors_working_voltage_is_in_its_line() -> None:
     assert rows == [("600 mW, 350 V", ("R1",)), ("¼ W", ("R2",))]
 
 
+def test_an_inductors_ratings_are_in_its_line() -> None:
+    """A power inductor's maker part, wire and ratings (D-448), so it's bought as rated."""
+    lines = lines_of(
+        CircuitBuilder()
+        .part("L1", "inductor", "a", "b", value="120µ", resistance=0.18, kind="7687480121",
+              rating_a=2.0, rating_v=400.0)
+        .part("L2", "inductor", "a", "b", value="1m")
+    )  # fmt: skip
+    rows = sorted((x.value, x.details) for x in lines if x.part == "Inductor")
+    assert rows == [("1 mH", ""), ("120 µH", "7687480121, 180 mΩ wire, 2 A, 400 V")]
+
+
 def test_an_unrated_resistor_on_the_high_voltage_side_says_so() -> None:
     """With the DC, a resistor on the high-voltage side with no working voltage says it's
     not set and what it has across it (D-446); without the DC, or rated, it doesn't."""

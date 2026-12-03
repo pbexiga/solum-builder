@@ -237,6 +237,26 @@ def test_hv_supply_boost_part_view(sim: Simulator, vin: float, most: float) -> N
 
 
 @pytest.mark.parametrize(
+    ("vin", "load", "low", "high", "most"),
+    [(12.0, 17e3, 298.0, 301.5, 19.74e-3), (12.0, 15e3, 270.0, 297.0, None),
+     (9.0, 30e3, 298.0, 301.5, 11.1e-3),
+     (9.0, 15e3, 200.0, 280.0, None)],
+)  # fmt: skip
+def test_hv_supply_boost_with_wurth_s_coil(sim: Simulator, vin: float, load: float, low: float,
+                                           high: float, most: float | None) -> None:  # fmt: skip
+    """D-448: the same boost with Würth's WE-TI HV, 120 µH: the cycle ends at 1.23 A from
+    12 V (vin·ton/L, under R1's 1.36 A), so it holds a little less than with a-wai's
+    100 µH: about 19.7 mA at 300 V from 12 V and 11.1 mA from 9 V, the divider's 0.7 mA in
+    it (the description's 19 and 10): 17.6 mA (17k) holds from 12 V, 20 mA (15k) sags
+    there, as 20 mA from 9 V does."""
+    circuit = _from("hv-supply-boost-wurth", vin, load)
+    assert low < sim.op(circuit).voltages["HT"] < high
+    if most is not None:
+        view = part_view(sim, circuit, "U1", "med")["detail"]
+        assert view["most"] == pytest.approx(most, rel=0.02)
+
+
+@pytest.mark.parametrize(
     ("vin", "load", "low", "high", "draws"),
     [(12.0, 17e3, 169.5, 170.5, 0.168), (12.0, 2.83e3, 169.0, 170.5, 0.988),
      (9.0, 17e3, 169.5, 170.5, 0.223), (9.0, 2.83e3, 140.0, 165.0, 1.13)],

@@ -38,6 +38,7 @@ from solum.stripboard.check import (
     stripboard_nets,
 )
 from solum.stripboard.footprints import (
+    TRIANGLE,
     board_parts,
     body_holes,
     dip_legs,
@@ -45,7 +46,7 @@ from solum.stripboard.footprints import (
     leg_problem,
     look,
     one_board_part,
-    triangle_legs,
+    pattern_legs,
 )
 from solum.stripboard.offboard import (
     default_spots,
@@ -175,6 +176,36 @@ def test_an_inductor_lies_flat_as_an_axial_1mh_choke(
     assert problems == []
     l1 = board["L1"].footprint
     assert (l1.shape, l1.flat, l1.stand, l1.length, l1.width) == ("axial", 4, 1, 7.11, 2.79)
+
+
+def test_a_listed_power_inductor_takes_its_maker_s_size(
+    circuit: Callable[..., CircuitBuilder],
+) -> None:
+    """D-448: by its kind. Würth's WE-TI HV 7687480121 stands on two legs 2 holes apart,
+    Ø10.5 mm. Murata's 12RS104C has four legs on a square two holes a side, turned any way
+    but never mirrored: its pins on legs 1 and 3 (across the corners), 2 and 4 connected to
+    nothing. An inductor of no listed kind keeps the 1 mH axial size."""
+    c = (
+        circuit()
+        .part("L1", "inductor", "a", "b", value="120µ", kind="7687480121", rating_a=2)
+        .part("L2", "inductor", "a", "b", value="100µ", kind="12RS104C", rating_a=1.4)
+        .part("L3", "inductor", "a", "b", value="100µ", rating_a=1.4)
+        .build()
+    )
+    board, problems = board_parts(c, MODELS, TABLE)
+    assert problems == []
+    l1, l2 = board["L1"], board["L2"]
+    fp1, fp2 = l1.footprint, l2.footprint
+    assert (fp1.shape, fp1.diameter, fp1.steps) == ("radial", 10.5, (2, 3))
+    assert (fp2.shape, l2.legs, fp2.diameter) == ("pattern", ("1", "2", "3", "4"), 10.5)
+    assert l2.pins == {"1": ("L2", "1"), "3": ("L2", "2")}
+    own = pattern_legs(l2.footprint.offsets, 0, (3, 3))
+    assert own == {"1": (5, 3), "2": (5, 5), "3": (3, 5), "4": (3, 3)}
+    assert all(leg_problem(l2, pattern_legs(l2.footprint.offsets, t, (3, 3)), False) is None
+               for t in range(4))  # fmt: skip
+    mirrored = pattern_legs(l2.footprint.offsets, 0, (3, 3), mirrored=True)
+    assert (leg_problem(l2, mirrored, False) or "").startswith("L2's legs: four legs on a square")
+    assert board["L3"].footprint.shape == "axial"
 
 
 def test_a_bipolar_electrolytic_takes_nichicon_ues_sizes(
@@ -680,13 +711,15 @@ def test_a_trimmer_is_a_triangle_unless_set_in_line() -> None:
     and the two beside the wiper. Set `inline` it's the 3296W, three legs in a row."""
     tr = Trimmer(ref="TR1", pos=(0, 0), type="trimmer", value=10e3)
     triangle = one_board_part(tr, MODELS, TABLE)
-    assert triangle.footprint.shape == "triangle" and triangle.legs == ("1", "2", "3")
-    own = triangle_legs(0, (4, 2))
+    assert triangle.footprint.shape == "pattern" and triangle.legs == ("1", "2", "3")
+    own = pattern_legs(TRIANGLE, 0, (4, 2))
     assert own == {"1": (5, 2), "2": (4, 3), "3": (5, 4)}
-    assert triangle_legs(1) == {"1": (2, 1), "2": (1, 0), "3": (0, 1)}  # a quarter clockwise
-    assert triangle_legs(0, (4, 2), swapped=True) == {"1": (5, 4), "2": (4, 3), "3": (5, 2)}
+    quarter = {"1": (2, 1), "2": (1, 0), "3": (0, 1)}  # a quarter clockwise
+    assert pattern_legs(TRIANGLE, 1) == quarter
+    swapped = {"1": (5, 4), "2": (4, 3), "3": (5, 2)}
+    assert pattern_legs(TRIANGLE, 0, (4, 2), mirrored=True) == swapped
     assert all(
-        leg_problem(triangle, triangle_legs(t, (3, 3), m), False) is None
+        leg_problem(triangle, pattern_legs(TRIANGLE, t, (3, 3), m), False) is None
         for t in range(4)
         for m in (False, True)
     )
@@ -709,7 +742,7 @@ def test_bodies_touching_between_holes_or_hanging_off_the_edge_are_warned() -> N
     cap = Capacitor(ref="C1", pos=(0, 0), type="capacitor", value=100e-6, kind="electrolytic")
     c1 = one_board_part(cap, MODELS, TABLE)
     board = {"TR1": tr, "C1": c1}
-    trimmer = Placed("TR1", tuple(triangle_legs(0, (0, 0)).items()))
+    trimmer = Placed("TR1", tuple(pattern_legs(TRIANGLE, 0, (0, 0)).items()))
 
     def at(column: int, columns: int) -> list[str]:
         cap_at = Placed("C1", (("1", (column, 0)), ("2", (column, 1))))
@@ -820,3 +853,14 @@ def test_drawing_data_carries_each_part_s_markings() -> None:
     # a capacitor's kind, for the two-click words on a film cap's short legs
     assert drawn["C1"]["capacitor"] == "film" and drawn["C3"]["capacitor"] == "electrolytic"
     assert "capacitor" not in drawn["R1"]
+
+
+def test_start_lays_the_12rs_coil_with_its_spare_legs_on_its_coil_s_strips() -> None:
+    """D-448: the boost block's Murata 12RS104C has two legs on each of its strips, one
+    connected to nothing: Start places only the coil's legs on strips (the spare ones sit
+    on whatever is under them) and the board checks."""
+    circuit = load_circuit(LIBRARY / "blocks" / "hv-supply-boost-v1.json")
+    laid = start_for_me(None, circuit, MODELS, TABLE).layout
+    assert check_layout(laid, circuit, MODELS, TABLE).ok
+    l1 = dict(next(p for p in laid.parts if p.ref == "L1").legs)
+    assert set(l1) == {"1", "2", "3", "4"} and l1["1"][1] == l1["4"][1] and l1["2"][1] == l1["3"][1]

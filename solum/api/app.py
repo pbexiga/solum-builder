@@ -908,7 +908,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/api/guides/inductors")
     def inductors() -> dict[str, Any]:
         """The inductor form's presets: measured wah inductors (D-173)."""
-        return inductor_guide(settings.library_dir).model_dump()
+        return inductor_guide(settings.library_dir).model_dump(exclude_none=True)
 
     @app.get("/api/guides/batteries")
     def batteries() -> dict[str, Any]:

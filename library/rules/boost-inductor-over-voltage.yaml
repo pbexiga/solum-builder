@@ -1,0 +1,68 @@
+id: boost-inductor-over-voltage
+layer: operating_point
+severity: error
+check: boost_inductor_over_voltage
+title: Boost converter's inductor over its working voltage
+message: "{ref} has about {volts} across it each time {boost}'s switch turns off, over its working voltage of {rating}."
+why: >
+  When a boost's switch turns off, the inductor's switch end flies up to the output while
+  its other end stays at the input: nearly the whole output voltage is across its winding,
+  every cycle. A power inductor's maker rates the voltage its winding's insulation takes,
+  and it can be far under a tube supply's: Würth's plain WE-TI 100 µH is rated 120 V, its
+  WE-TI HV 400 V. Past it the winding can break down between turns.
+fix: "Use an inductor rated for more than {volts}, such as a high-voltage power inductor (the form lists one, the Würth WE-TI HV)."
+fixtures:
+  bad:
+    # about 218 V across it, rated 120 V (the plain Würth WE-TI)
+    - rails: {V+: 9}
+      parts:
+        - {ref: V1, type: vsource, nets: [VIN, GND], value: 12}
+        - {ref: R1, type: resistor, nets: [VIN, PEAK], value: "0.22"}
+        - {ref: C1, type: capacitor, nets: [PEAK, GND], value: 470u, kind: electrolytic}
+        - {ref: C3, type: capacitor, nets: [CT, GND], value: 470p, kind: c0g}
+        - {ref: U1, type: boost, model: MC34063A, pins: {swc: PEAK, swe: SWE, ct: CT, gnd: GND, fb: FB, vcc: VIN, ipk: PEAK, drc: PEAK}}
+        - {ref: L1, type: inductor, nets: [PEAK, SW], value: 100u, rating_a: 1.5, rating_v: 120}
+        - {ref: D1, type: diode, nets: [SWE, GATE], model: 1N4148}
+        - {ref: R3, type: resistor, nets: [SWE, GND], value: 1k}
+        - {ref: Q2, type: mosfet, nets: [SW, GATE, GND], model: IRF740}
+        - {ref: D2, type: diode, nets: [SW, HT], model: BYV26}
+        - {ref: C6, type: capacitor, nets: [HT, GND], value: 4.7u, kind: electrolytic}
+        - {ref: R4, type: resistor, nets: [HT, FB], value: 330k}
+        - {ref: R2, type: resistor, nets: [FB, GND], value: 1.8k}
+        - {ref: C4, type: capacitor, nets: [FB, GND], value: 100n, kind: film}
+      expect: [L1]
+  good:
+    # rated 400 V (the Würth WE-TI HV)
+    - rails: {V+: 9}
+      parts:
+        - {ref: V1, type: vsource, nets: [VIN, GND], value: 12}
+        - {ref: R1, type: resistor, nets: [VIN, PEAK], value: "0.22"}
+        - {ref: C1, type: capacitor, nets: [PEAK, GND], value: 470u, kind: electrolytic}
+        - {ref: C3, type: capacitor, nets: [CT, GND], value: 470p, kind: c0g}
+        - {ref: U1, type: boost, model: MC34063A, pins: {swc: PEAK, swe: SWE, ct: CT, gnd: GND, fb: FB, vcc: VIN, ipk: PEAK, drc: PEAK}}
+        - {ref: L1, type: inductor, nets: [PEAK, SW], value: 100u, rating_a: 2, rating_v: 400}
+        - {ref: D1, type: diode, nets: [SWE, GATE], model: 1N4148}
+        - {ref: R3, type: resistor, nets: [SWE, GND], value: 1k}
+        - {ref: Q2, type: mosfet, nets: [SW, GATE, GND], model: IRF740}
+        - {ref: D2, type: diode, nets: [SW, HT], model: BYV26}
+        - {ref: C6, type: capacitor, nets: [HT, GND], value: 4.7u, kind: electrolytic}
+        - {ref: R4, type: resistor, nets: [HT, FB], value: 330k}
+        - {ref: R2, type: resistor, nets: [FB, GND], value: 1.8k}
+        - {ref: C4, type: capacitor, nets: [FB, GND], value: 100n, kind: film}
+    # no working voltage given (Murata gives none for the 12RS): not checked
+    - rails: {V+: 9}
+      parts:
+        - {ref: V1, type: vsource, nets: [VIN, GND], value: 12}
+        - {ref: R1, type: resistor, nets: [VIN, PEAK], value: "0.22"}
+        - {ref: C1, type: capacitor, nets: [PEAK, GND], value: 470u, kind: electrolytic}
+        - {ref: C3, type: capacitor, nets: [CT, GND], value: 470p, kind: c0g}
+        - {ref: U1, type: boost, model: MC34063A, pins: {swc: PEAK, swe: SWE, ct: CT, gnd: GND, fb: FB, vcc: VIN, ipk: PEAK, drc: PEAK}}
+        - {ref: L1, type: inductor, nets: [PEAK, SW], value: 100u, rating_a: 1.4}
+        - {ref: D1, type: diode, nets: [SWE, GATE], model: 1N4148}
+        - {ref: R3, type: resistor, nets: [SWE, GND], value: 1k}
+        - {ref: Q2, type: mosfet, nets: [SW, GATE, GND], model: IRF740}
+        - {ref: D2, type: diode, nets: [SW, HT], model: BYV26}
+        - {ref: C6, type: capacitor, nets: [HT, GND], value: 4.7u, kind: electrolytic}
+        - {ref: R4, type: resistor, nets: [HT, FB], value: 330k}
+        - {ref: R2, type: resistor, nets: [FB, GND], value: 1.8k}
+        - {ref: C4, type: capacitor, nets: [FB, GND], value: 100n, kind: film}

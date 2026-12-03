@@ -6,7 +6,8 @@ taken out while nothing gets worse), then anneals: a fixed number of steps per s
 temperature by step, never by clock. The state is each board part's shape and spot;
 everything else is derived from it: a cut in the middle of each gap between two nets'
 legs on a strip, the links joining each net's pieces (shortest first, down a column clear
-of legs, cuts and other links; under a body is fine, D-410), a bus on a free strip for a
+of legs, cuts and other links; under a body is fine, D-410; two of a net may meet end to
+end in one hole, one from above and one from below: a tap, D-451), a bus on a free strip for a
 net still in pieces, free copper for each off-board wire's pad. The cost is the board's
 area first, then cuts and links, their length and how deep the pads sit; problems (no
 room for a cut, a piece left unjoined, a pad with no hole) cost a forbidding penalty.
@@ -37,6 +38,7 @@ from collections import defaultdict
 from collections.abc import Callable, Iterable
 from contextlib import suppress
 from dataclasses import dataclass, field, replace
+from functools import partial
 
 from solum.circuit.schema import Circuit
 from solum.guides import FootprintTable
@@ -346,6 +348,43 @@ class Derived:
         return [Link((c, top), (c, bot)) for v in self.joins.values() for c, top, bot in v]
 
 
+class _Links:
+    """The links laid in one `derive`, down columns: each end clear of `stops` (legs and
+    bodies), cuts and links passing; each passing over no leg (`mids`), cut or link's end.
+    Two of a net may end in one hole, one from above and one from below: a tap (D-451)."""
+
+    def __init__(self, stops: set[Hole], mids: set[Hole], cuts: set[Hole]) -> None:
+        self.stops, self.mids, self.cuts = stops, mids, cuts
+        self.ends: set[Hole] = set()
+        self.over: set[Hole] = set()
+        self.joins: dict[int, list[tuple[int, int, int]]] = defaultdict(list)
+        self.lone: dict[Hole, tuple[int, int]] = {}  # an end alone: its net, 1 if it runs down
+
+    def clear(self, n: int, c: int, top: int, bot: int) -> bool:
+        """Whether net `n` may have a link in column `c` from strip `top` to `bot`."""
+        for h, down in (((c, top), 1), ((c, bot), -1)):
+            if h in self.stops or h in self.cuts or h in self.over:
+                return False
+            if h in self.ends and self.lone.get(h) != (n, -down):
+                return False
+        for q in range(top + 1, bot):
+            h = (c, q)
+            if h in self.mids or h in self.cuts or h in self.ends:
+                return False
+        return True
+
+    def lay(self, n: int, c: int, top: int, bot: int) -> None:
+        """Net `n`'s link in column `c` from strip `top` to `bot`, laid."""
+        self.joins[n].append((c, top, bot))
+        for h, down in (((c, top), 1), ((c, bot), -1)):
+            if h in self.ends:
+                del self.lone[h]  # a tap: the hole is full
+            else:
+                self.lone[h] = (n, down)
+                self.ends.add(h)
+        self.over.update((c, q) for q in range(top + 1, bot))
+
+
 class State:
     """Each board part's (shape, column, strip), with what the steps ask kept up to date
     as parts move: the holes taken, the legs by strip, the bodies, the outlines by grid
@@ -542,25 +581,10 @@ class State:
             for n, lo, hi in row.pieces:
                 found[n].append((y, max(lo, x0), min(hi, x1)))
         pieces = {n: tuple(sorted(ps)) for n, ps in found.items()}
-        ends: set[Hole] = set()
-        over: set[Hole] = set()
-        joins: dict[int, list[tuple[int, int, int]]] = defaultdict(list)
+        router = _Links(stops, mids, cuts)
+        clear, lay = router.clear, router.lay
+        ends, over, joins = router.ends, router.over, router.joins
         buses: dict[int, int] = {}
-
-        def clear(c: int, top: int, bot: int) -> bool:
-            for h in ((c, top), (c, bot)):
-                if h in stops or h in cuts or h in ends or h in over:
-                    return False
-            for q in range(top + 1, bot):
-                h = (c, q)
-                if h in mids or h in cuts or h in ends:
-                    return False
-            return True
-
-        def lay(n: int, c: int, top: int, bot: int) -> None:
-            joins[n].append((c, top, bot))
-            ends.update(((c, top), (c, bot)))
-            over.update((c, q) for q in range(top + 1, bot))
 
         taken_rows = set(self.rows)
         todo = {n for n, ps in pieces.items() if len(ps) > 1}
@@ -590,7 +614,7 @@ class State:
                 continue
             ra, rb = pieces[n][i][0], pieces[n][j][0]
             top, bot = min(ra, rb), max(ra, rb)
-            pick = next((c for c in range(lo, hi + 1) if clear(c, top, bot)), None)
+            pick = next((c for c in range(lo, hi + 1) if clear(n, c, top, bot)), None)
             if pick is not None:
                 parent[a] = b
                 lay(n, pick, top, bot)
@@ -604,7 +628,7 @@ class State:
                 comps[find((n, i))].append(i)
             if len(comps) < 2:
                 continue
-            bus = self._bus(ps, comps, taken_rows, (x0, y0, x1, y1), clear)
+            bus = self._bus(ps, comps, taken_rows, (x0, y0, x1, y1), partial(clear, n))
             if bus is None:
                 unjoined += len(comps) - 1
                 continue

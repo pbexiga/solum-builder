@@ -20,6 +20,7 @@ from solum.stripboard.compact import (
     Found,
     State,
     _clear_beside,
+    _Links,
     _row,
     _trim,
     best_of,
@@ -221,3 +222,21 @@ def test_lay_it_out_keeps_a_high_voltage_rail_a_hole_from_ground(
     assert close(pb, board, MODELS, TABLE) == 0
     assert check_layout(board, divider, MODELS, TABLE).ok
     assert not problem(None, divider, MODELS, TABLE).apart
+
+
+def test_two_links_of_a_net_may_meet_in_a_hole_one_from_above_one_from_below() -> None:
+    """D-451: net 1's link A1-A3 laid; another of net 1 from A3 down to A5 taps it (the
+    board check takes two link ends alone in a hole); net 2 may not, nor another link of
+    net 1 also from above (they'd share the column). Once tapped, A3 is full; A5, the
+    second link's end, may be tapped in turn. A link passing, a leg or a cut still
+    refuse an end."""
+    links = _Links(stops={(1, 4)}, mids=set(), cuts={(2, 2)})
+    links.lay(1, 0, 0, 2)
+    assert links.clear(1, 0, 2, 4)
+    assert not links.clear(2, 0, 2, 4)
+    assert not links.clear(1, 0, 1, 2)  # also from above
+    links.lay(1, 0, 2, 4)
+    assert not links.clear(1, 0, 2, 3) and links.clear(1, 0, 4, 6)  # A3 full; A5 taps on
+    assert sorted(links.joins[1]) == [(0, 0, 2), (0, 2, 4)]
+    assert not links.clear(1, 0, 1, 3)  # its ends on links passing
+    assert not links.clear(1, 1, 2, 4) and not links.clear(1, 2, 0, 2)  # a leg, a cut

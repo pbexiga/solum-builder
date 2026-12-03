@@ -507,12 +507,13 @@ function regulator(pins, draw = {}) {
   return pinBox(table, pins, [-30, -15, 60, 35], [-40, -17, 80, 59]);
 }
 
-/** Where a high-voltage module's pins sit (D-444): VIN and SHDN left, HVOUT right, GND below. */
+/** Where a high-voltage module's pins sit (D-444): VIN and SHDN left, HVOUT right, GND below
+ * (the box reaches down to y 24, so GND's name clears SHDN's). */
 const MODULE_PINS = /** @type {const} */ ([
   { name: "vin", lead: [-30, -10, -40, -10], text: "VIN", at: [-27, -7], anchor: "start", number: [-35, -13, "middle"] },
   { name: "shdn", lead: [-30, 10, -40, 10], text: "SHDN", at: [-27, 13], anchor: "start", number: [-35, 7, "middle"] },
   { name: "out", lead: [30, -10, 40, -10], text: "HVOUT", at: [27, -7], anchor: "end", number: [35, -13, "middle"] },
-  { name: "gnd", lead: [0, 20, 0, 30], text: "GND", at: [0, 17], anchor: "middle", number: [3, 27, "start"] },
+  { name: "gnd", lead: [0, 24, 0, 30], text: "GND", at: [0, 21], anchor: "middle", number: [6, 28, "start"] },
 ]);
 
 /**
@@ -520,7 +521,7 @@ const MODULE_PINS = /** @type {const} */ ([
  * below, numbered as its header (= parts.py PIN_OFFSETS["hvmodule"]).
  * @param {Array<{name: string, number?: number | null}>} pins
  */
-const hvmodule = (pins) => pinBox(MODULE_PINS, pins, [-30, -25, 60, 45], [-40, -27, 80, 59]);
+const hvmodule = (pins) => pinBox(MODULE_PINS, pins, [-30, -25, 60, 49], [-40, -27, 80, 59]);
 
 /** What a TRS jack (the guitar input's too) says is in it, by `plug` (D-355, D-365). */
 const CABLE_TEXT = /** @type {Record<string, string>} */ ({ ts: "TS cable", trs: "TRS cable", none: "cable out" });

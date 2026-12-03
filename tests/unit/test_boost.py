@@ -44,6 +44,22 @@ def test_the_wiring_finds_the_blocks_parts() -> None:
     assert boost_divider(c, connect(c), _boost(c), w) == (330e3, 1.8e3)
 
 
+@pytest.mark.parametrize(("tap", "found"), [(False, (330e3, 1.8e3)), (True, None)])
+def test_a_divider_top_split_in_series_is_read_whole(tap: bool, found: object) -> None:
+    """R4 as 150k + 180k (each under a resistor's 200 V at 230 V, D-445) reads as 330k;
+    with anything else on the middle net it's a tap, not a chain, so no setting."""
+    b = boost_jig("MC34063A", 12.0, 330e3, None)
+    r4_fb = [label for label in b.labels if label["net"] == "fb"][1]  # U1, R4, R2, C4
+    r4_fb["net"] = "mid"
+    next(p for p in b.parts if p["ref"] == "R4")["value"] = "150k"
+    b.part("R5", "resistor", "mid", "fb", value="180k")
+    if tap:
+        b.part("C9", "capacitor", "mid", "0", value="1n", kind="film")
+    c = b.build()
+    w = boost_wiring(c, connect(c), _boost(c))
+    assert boost_divider(c, connect(c), _boost(c), w) == found
+
+
 @pytest.mark.parametrize(
     ("gone", "says"),
     [("C3", "timing cap"), ("R1", "sense resistor"), ("L1", "inductor"),

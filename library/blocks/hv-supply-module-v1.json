@@ -1,0 +1,123 @@
+{
+  "schema": 47,
+  "id": "hv-supply-module-v1",
+  "name": "HV supply · module (NCH6300HV)",
+  "version": {
+    "major": 1,
+    "minor": 0
+  },
+  "description": "A ready-made module that takes a 9-12 V adapter up to 170 V for a tube's plates (on net HT), for a builder who'd rather not build the high voltage: Omnixie's NCH6300HV, wired as its sheet's typical application (SHDN tied to VIN: on), off the board. Its sheet: 100-230 V set by its trimmer, 60 mA at 170 V from 12 V (about 51 mA from 9 V, by a straight line between its 5 V and 12 V figures), 86 % efficient, 70 kHz. It draws about 0.17 A from 12 V (0.22 A from 9 V) at 10 mA. Dangerous: 170 V across the body can stop a heart; the module's own output cap isn't drawn, so give HT a bleeder (the rules check one on any cap you add). Averaged (Help → Documentation → Study: how the supplies are modelled): its 70 kHz ripple isn't simulated.",
+  "tags": [
+    "power",
+    "boost",
+    "high voltage",
+    "tube",
+    "module"
+  ],
+  "template": true,
+  "power": {
+    "rails": {
+      "V+": 12.0
+    }
+  },
+  "parts": [
+    {
+      "ref": "C1",
+      "pos": [
+        -120,
+        20
+      ],
+      "rot": 90,
+      "note": "On the module's input: Omnixie recommend one when the module is wired away from the supply, as it is off the board (the value is ours; the sheet gives none).",
+      "type": "capacitor",
+      "value": "100µ",
+      "kind": "electrolytic",
+      "rating_v": 25.0
+    },
+    {
+      "ref": "PS1",
+      "pos": [
+        0,
+        10
+      ],
+      "note": "Set to 170 V on its own trimmer (counter-clockwise for more; 100-230 V): the voltage its sheet's currents are given at. Wired off the board like a pot. No reverse-polarity protection: check the adapter's polarity.",
+      "type": "hvmodule",
+      "model": "NCH6300HV"
+    }
+  ],
+  "wires": [
+    {
+      "from": [
+        -160,
+        0
+      ],
+      "to": [
+        -40,
+        0
+      ]
+    },
+    {
+      "from": [
+        -40,
+        20
+      ],
+      "to": [
+        -80,
+        20
+      ]
+    },
+    {
+      "from": [
+        -80,
+        20
+      ],
+      "to": [
+        -80,
+        0
+      ]
+    },
+    {
+      "from": [
+        40,
+        0
+      ],
+      "to": [
+        120,
+        0
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "net": "V+",
+      "pos": [
+        -160,
+        0
+      ]
+    },
+    {
+      "net": "HT",
+      "pos": [
+        120,
+        0
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        -120,
+        40
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        0,
+        40
+      ]
+    }
+  ],
+  "ports": {
+    "out": "HT"
+  }
+}

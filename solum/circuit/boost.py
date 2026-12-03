@@ -115,14 +115,39 @@ def boost_wiring(circuit: Circuit, nets: Nets, boost: Boost) -> BoostWiring:
                        tuple(problems))  # fmt: skip
 
 
+def _chain(circuit: Circuit, nets: Nets, one: str, two: str) -> float | None:
+    """The resistance (ohms) from net `one` to net `two` through one resistor, or several in
+    series joined at nets holding only their two ends (a resistor split so each stays under
+    its working voltage, D-445); None when there's no such chain."""
+    resistors = [p for p in circuit.parts if isinstance(p, Resistor)]
+
+    def far(r: Resistor, net: str) -> str:
+        a, b = _two(nets, r.ref, "1", "2")
+        return b if a == net else a
+
+    for first in (r for r in resistors if one in _two(nets, r.ref, "1", "2")):
+        ohms, net, last = parse_value(first.value), far(first, one), first
+        while net != two:
+            following = [r for r in resistors
+                         if r is not last and net in _two(nets, r.ref, "1", "2")]  # fmt: skip
+            if net == one or len(nets.members[net]) != 2 or len(following) != 1:
+                break
+            last = following[0]
+            ohms, net = ohms + parse_value(last.value), far(last, net)
+        if net == two:
+            return ohms
+    return None
+
+
 def boost_divider(
     circuit: Circuit, nets: Nets, boost: Boost, wiring: BoostWiring
 ) -> tuple[float, float] | None:
-    """The divider that sets the output (ohms): the resistor from the output to pin 5 and
-    the one from pin 5 to GND; None when it isn't drawn so (a trimmer, a chain)."""
+    """The divider that sets the output (ohms): the resistance from the output to pin 5 and
+    from pin 5 to GND, each one resistor or a series chain; None when it isn't drawn so (a
+    trimmer, a tap)."""
     fb, gnd = nets.net_of(boost.ref, "fb"), nets.net_of(boost.ref, "gnd")
-    top = _across(circuit, nets, Resistor, wiring.out, fb) if wiring.out else None
-    bottom = _across(circuit, nets, Resistor, fb, gnd)
+    top = _chain(circuit, nets, wiring.out, fb) if wiring.out else None
+    bottom = _chain(circuit, nets, fb, gnd)
     if top is None or bottom is None:
         return None
-    return parse_value(top.value), parse_value(bottom.value)
+    return top, bottom

@@ -9,6 +9,7 @@ import pytest
 from solum.analysis.measures import gain_at
 from solum.circuit.schema import Circuit
 from solum.models import ModelLibrary, load_models
+from solum.probe import part_view
 from solum.sim.native import NativeNgspice
 from solum.simulate import Simulator
 from tests.jig import BLOCKS, core_block, jig
@@ -202,3 +203,49 @@ def test_starved_triode_blocks(sim: Simulator) -> None:
     assert gain_1k(sim, blencowe) == pytest.approx(18.6, abs=1.5)
     stage = sim.op(jigged("triode-starved-stage"))
     assert stage.currents["V1A.ia"] == pytest.approx(0.0, abs=1e-9)
+
+
+def _from(name: str, vin: float, load: float | None) -> Circuit:
+    """A supply block from a `vin` adapter (the block's own is 12 V), `load` ohms on HT."""
+    block = core_block(name)
+    power = block.power.model_copy(update={"rails": {"V+": vin}})
+    block = block.model_copy(update={"power": power})
+    return jig(block, supply_load=load)
+
+
+@pytest.mark.parametrize(
+    ("vin", "load", "low", "high"),
+    [(12.0, None, 229.5, 231.5), (12.0, 9.2e3, 229.0, 231.5), (9.0, 15.3e3, 229.0, 231.5),
+     (9.0, 9.2e3, 150.0, 215.0)],
+)  # fmt: skip
+def test_hv_supply_boost(sim: Simulator, vin: float, load: float | None, low: float,
+                         high: float) -> None:  # fmt: skip
+    """a-wai/boost_psu at 1.25 V x (1 + (150k + 180k) / 1.8k) = 230.4 V (D-445): it holds
+    25 mA (9.2k) from 12 V and 15 mA (15.3k) from 9 V, and sags at 25 mA from 9 V, past
+    the most it holds there (about 17 mA, the divider's 0.7 mA in it)."""
+    assert low < sim.op(_from("hv-supply-boost", vin, load)).voltages["HT"] < high
+
+
+@pytest.mark.parametrize(("vin", "most"), [(12.0, 28.1e-3), (9.0, 17.1e-3)])
+def test_hv_supply_boost_part_view(sim: Simulator, vin: float, most: float) -> None:
+    """The part view reads R4 + R5 as the divider's top, so it shows the 230 V setting and
+    what it holds at it: the figures the block's description gives, less the divider."""
+    view = part_view(sim, _from("hv-supply-boost", vin, 23e3), "U1", "med")["detail"]
+    assert view["set"] == pytest.approx(1.25 * (1 + 330 / 1.8))
+    assert view["holds"]
+    assert view["most"] == pytest.approx(most, rel=0.02)
+
+
+@pytest.mark.parametrize(
+    ("vin", "load", "low", "high", "draws"),
+    [(12.0, 17e3, 169.5, 170.5, 0.168), (12.0, 2.83e3, 169.0, 170.5, 0.988),
+     (9.0, 17e3, 169.5, 170.5, 0.223), (9.0, 2.83e3, 140.0, 165.0, 1.13)],
+)  # fmt: skip
+def test_hv_supply_module(sim: Simulator, vin: float, load: float, low: float, high: float,
+                          draws: float) -> None:  # fmt: skip
+    """Omnixie's NCH6300HV at 170 V: 10 mA (17k) from 9 or 12 V; 60 mA (2.83k), its
+    sheet's figure from 12 V, but past the 51 mA it gives from 9 V (between its 5 V and 12
+    V figures). The adapter's current: 170 V x I / (0.86 x Vin)."""
+    view = part_view(sim, _from("hv-supply-module", vin, load), "PS1", "med")["detail"]
+    assert low < view["out"] < high
+    assert view["input"] == pytest.approx(draws, rel=0.02)

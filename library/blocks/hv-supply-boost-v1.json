@@ -1,0 +1,621 @@
+{
+  "schema": 47,
+  "id": "hv-supply-boost-v1",
+  "name": "HV supply · boost (MC34063A)",
+  "version": {
+    "major": 1,
+    "minor": 0
+  },
+  "description": "Takes a 9-12 V adapter up to 230 V for a tube's plates (on net HT): a-wai/boost_psu (Arnaud Ferraris / LEMON Amps, 2019, CERN OHL 1.2) as drawn, an MC34063A switching an IRF740 into a BYV26, set to 230 V with a-wai's 330k split into 150k + 180k so each resistor has under 200 V. What it holds at 230 V, by this tool's model: about 27 mA from 12 V and 16 mA from 9 V (a preamp stage takes about 1 mA; a-wai's table, worked from the chip's design sums, says 35 mA from 12 V). The adapter feeds it too: about 0.3 A from 9 V at 10 mA. Dangerous: 230 V across the body can stop a heart, and C6 holds it for seconds after unplugging. It switches near 75 kHz in bursts heard at 0.5-1.2 kHz, and draws V+ in pulses: filter HT after it and V+ before it. Averaged (Help → Documentation → Study: how the supplies are modelled): the part view says how much of the bursts reaches your output, but not the noise on V+.",
+  "tags": [
+    "power",
+    "boost",
+    "high voltage",
+    "tube"
+  ],
+  "template": true,
+  "power": {
+    "rails": {
+      "V+": 12.0
+    }
+  },
+  "parts": [
+    {
+      "ref": "C7",
+      "pos": [
+        -240,
+        -120
+      ],
+      "rot": 90,
+      "note": "Decouples the chip's supply.",
+      "type": "capacitor",
+      "value": "100n",
+      "kind": "film"
+    },
+    {
+      "ref": "R1",
+      "pos": [
+        -160,
+        -140
+      ],
+      "note": "Current sense: the chip ends a cycle at 0.3 V across it, 1.36 A at most.",
+      "type": "resistor",
+      "value": "220m"
+    },
+    {
+      "ref": "C1",
+      "pos": [
+        -80,
+        -120
+      ],
+      "rot": 90,
+      "note": "Holds PEAK up through the inductor's current pulses.",
+      "type": "capacitor",
+      "value": "470µ",
+      "kind": "electrolytic",
+      "rating_v": 35.0
+    },
+    {
+      "ref": "C2",
+      "pos": [
+        0,
+        -120
+      ],
+      "rot": 90,
+      "type": "capacitor",
+      "value": "100n",
+      "kind": "film"
+    },
+    {
+      "ref": "U1",
+      "pos": [
+        0,
+        10
+      ],
+      "type": "boost",
+      "model": "MC34063A"
+    },
+    {
+      "ref": "L1",
+      "pos": [
+        140,
+        -140
+      ],
+      "note": "100 µH, 1.5 A (a-wai: Murata 12RS104C): rated past R1's 1.36 A peak.",
+      "type": "inductor",
+      "value": "100µ"
+    },
+    {
+      "ref": "C3",
+      "pos": [
+        -80,
+        80
+      ],
+      "rot": 90,
+      "note": "Timing: the switch on for 12 µs at most, then 2 µs off: about 75 kHz.",
+      "type": "capacitor",
+      "value": "470p",
+      "kind": "c0g"
+    },
+    {
+      "ref": "Q1",
+      "pos": [
+        -60,
+        180
+      ],
+      "note": "Turns Q2 off fast: pulls its gate down when pin 2 lets go. The legacy Fairchild MPS751 (onsemi), or a 2N3906 or BC327 in the same holes (40 V 200 mA: a slower turn-off, Q2 runs a little warmer).",
+      "type": "bjt",
+      "model": "MPS751",
+      "off_by_design": true
+    },
+    {
+      "ref": "D1",
+      "pos": [
+        -60,
+        240
+      ],
+      "type": "diode",
+      "model": "1N4148"
+    },
+    {
+      "ref": "R3",
+      "pos": [
+        -120,
+        280
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "1k"
+    },
+    {
+      "ref": "Q2",
+      "pos": [
+        180,
+        -60
+      ],
+      "note": "The switch: 400 V, on a TO-220. Its drain swings to HT and back each cycle.",
+      "type": "mosfet",
+      "model": "IRF740",
+      "off_by_design": true
+    },
+    {
+      "ref": "D2",
+      "pos": [
+        260,
+        -140
+      ],
+      "note": "Fast recovery, 1000 V (BYV26E): a 1N4007 is too slow at this frequency.",
+      "type": "diode",
+      "model": "BYV26"
+    },
+    {
+      "ref": "C5",
+      "pos": [
+        320,
+        -120
+      ],
+      "rot": 90,
+      "type": "capacitor",
+      "value": "10n",
+      "kind": "film",
+      "rating_v": 400.0
+    },
+    {
+      "ref": "C6",
+      "pos": [
+        380,
+        -120
+      ],
+      "rot": 90,
+      "note": "The reservoir at HT. It holds a charge after the power is off: R4, R5 and R2 drain it in a few seconds.",
+      "type": "capacitor",
+      "value": "4µ7",
+      "kind": "electrolytic",
+      "rating_v": 350.0
+    },
+    {
+      "ref": "R4",
+      "pos": [
+        440,
+        -120
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "150k"
+    },
+    {
+      "ref": "R5",
+      "pos": [
+        440,
+        -60
+      ],
+      "rot": 90,
+      "note": "R4 and R5 are a-wai's 330k in two, so each has under the 200 V a resistor takes (about 105 V and 125 V). 430k for 300 V: a-wai's own value.",
+      "type": "resistor",
+      "value": "180k"
+    },
+    {
+      "ref": "R2",
+      "pos": [
+        440,
+        20
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "1k8"
+    },
+    {
+      "ref": "C4",
+      "pos": [
+        500,
+        0
+      ],
+      "rot": 90,
+      "type": "capacitor",
+      "value": "100n",
+      "kind": "film"
+    }
+  ],
+  "wires": [
+    {
+      "from": [
+        -280,
+        -140
+      ],
+      "to": [
+        -180,
+        -140
+      ]
+    },
+    {
+      "from": [
+        -140,
+        -140
+      ],
+      "to": [
+        120,
+        -140
+      ]
+    },
+    {
+      "from": [
+        80,
+        -140
+      ],
+      "to": [
+        80,
+        0
+      ]
+    },
+    {
+      "from": [
+        80,
+        0
+      ],
+      "to": [
+        40,
+        0
+      ]
+    },
+    {
+      "from": [
+        80,
+        -20
+      ],
+      "to": [
+        40,
+        -20
+      ]
+    },
+    {
+      "from": [
+        -40,
+        -20
+      ],
+      "to": [
+        -60,
+        -20
+      ]
+    },
+    {
+      "from": [
+        -60,
+        -20
+      ],
+      "to": [
+        -60,
+        -60
+      ]
+    },
+    {
+      "from": [
+        -60,
+        -60
+      ],
+      "to": [
+        80,
+        -60
+      ]
+    },
+    {
+      "from": [
+        40,
+        20
+      ],
+      "to": [
+        120,
+        20
+      ]
+    },
+    {
+      "from": [
+        -40,
+        20
+      ],
+      "to": [
+        -80,
+        20
+      ]
+    },
+    {
+      "from": [
+        -80,
+        20
+      ],
+      "to": [
+        -80,
+        60
+      ]
+    },
+    {
+      "from": [
+        -40,
+        0
+      ],
+      "to": [
+        -120,
+        0
+      ]
+    },
+    {
+      "from": [
+        -120,
+        0
+      ],
+      "to": [
+        -120,
+        260
+      ]
+    },
+    {
+      "from": [
+        -120,
+        180
+      ],
+      "to": [
+        -80,
+        180
+      ]
+    },
+    {
+      "from": [
+        -120,
+        240
+      ],
+      "to": [
+        -80,
+        240
+      ]
+    },
+    {
+      "from": [
+        -40,
+        200
+      ],
+      "to": [
+        -40,
+        240
+      ]
+    },
+    {
+      "from": [
+        -40,
+        160
+      ],
+      "to": [
+        0,
+        160
+      ]
+    },
+    {
+      "from": [
+        160,
+        -140
+      ],
+      "to": [
+        240,
+        -140
+      ]
+    },
+    {
+      "from": [
+        200,
+        -140
+      ],
+      "to": [
+        200,
+        -80
+      ]
+    },
+    {
+      "from": [
+        -40,
+        240
+      ],
+      "to": [
+        160,
+        240
+      ]
+    },
+    {
+      "from": [
+        160,
+        240
+      ],
+      "to": [
+        160,
+        -60
+      ]
+    },
+    {
+      "from": [
+        280,
+        -140
+      ],
+      "to": [
+        540,
+        -140
+      ]
+    },
+    {
+      "from": [
+        440,
+        -100
+      ],
+      "to": [
+        440,
+        -80
+      ]
+    },
+    {
+      "from": [
+        440,
+        -40
+      ],
+      "to": [
+        440,
+        0
+      ]
+    },
+    {
+      "from": [
+        40,
+        40
+      ],
+      "to": [
+        100,
+        40
+      ]
+    },
+    {
+      "from": [
+        100,
+        40
+      ],
+      "to": [
+        100,
+        80
+      ]
+    },
+    {
+      "from": [
+        100,
+        80
+      ],
+      "to": [
+        540,
+        80
+      ]
+    },
+    {
+      "from": [
+        540,
+        80
+      ],
+      "to": [
+        540,
+        -20
+      ]
+    },
+    {
+      "from": [
+        540,
+        -20
+      ],
+      "to": [
+        440,
+        -20
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "net": "V+",
+      "pos": [
+        -280,
+        -140
+      ]
+    },
+    {
+      "net": "V+",
+      "pos": [
+        120,
+        20
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        -240,
+        -100
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        -80,
+        -100
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        0,
+        -100
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        -40,
+        40
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        -80,
+        100
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        0,
+        160
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        -120,
+        300
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        200,
+        -40
+      ]
+    },
+    {
+      "net": "HT",
+      "pos": [
+        540,
+        -140
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        320,
+        -100
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        380,
+        -100
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        440,
+        40
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        500,
+        20
+      ]
+    }
+  ],
+  "ports": {
+    "out": "HT"
+  }
+}

@@ -11,6 +11,7 @@ File → **New from starter**. Every starter is a real pedal drawn from a publis
 | Archibald2022 (Tube Driver) | madbean's clone of B.K. Butler's Tube Driver: an op-amp buffer and Drive stage into a 12AX7's two starved stages, an EQ or Hi/Lo tone (TC), an optional JFET buffer (BUFF) and Level, with Bias on the cathodes. On 12 V, an LT1054 makes the negative supply and an LM317 the heater's 6.3 V. |
 | Big Muff Pi (V3) | Electro-Harmonix's American V3 fuzz (1976-77), from ElectroSmash's schematic: a booster, two clipping stages, the passive tone control and an output stage. |
 | Big Muff Pi (Aion Halo) | Aion FX's Halo, with the Gilmour '73 Ram's Head values and a Midrange switch (scoop, flat, hump). Text beside the drawing lists the parts to change for the other versions. |
+| Black Eye | Sushi Box FX's high-gain tube distortion after the Soldano Supercharger GTO: two 12AX7s in four stages at about 265 V, made inside by an NE555 boost from a 12 V adapter; Gain, Output and Tone. Dangerous to touch: high voltage. |
 | Boss BD-2 Blues Driver | Drawn from Boss's service schematic, with Boss's parts: two discrete op-amps sharing the Drive pot, diodes clipping between them, Tone, Volume, and an op-amp stage that lifts the bass. |
 | Boss BD-2 (Aion Sapphire) | Aion FX's Sapphire, the stock circuit with true bypass, plus Aion's Bass knob (drawn at 0, the stock BD-2). |
 | Boss DS-1 Distortion | The post-1994 DS-1 as ElectroSmash draws it: a transistor booster, an op-amp gain stage, two diodes clipping, a Big Muff-style Tone and Level. |
@@ -89,7 +90,7 @@ Blocks that bias from a mid-supply voltage have a **vref** port: wire it to the 
 | Supply · starved plate from 12 V (LT1054) | An LT1054 doubling a 12 V adapter to about 22 V for tube plates; the heaters stay on the 12 V. |
 | HV supply · boost (MC34063A) | a-wai's boost converter, with a-wai's parts, taking a 9–12 V adapter up to 300 V for tube plates: about 21 mA from 12 V, 12 mA from 9 V. Its R4 needs a resistor rated for 350 V; its note says how to set it lower. Its inductor is a-wai's Murata 12RS104C: four legs, listed to be discontinued. Dangerous to touch. |
 | HV supply · boost (MC34063A, Würth coil) | The same boost with Würth's WE-TI HV inductor in place of a-wai's: two legs, rated 2 A and 400 V, in production. 120 µH rather than 100, so it holds a little less: about 19 mA from 12 V, 10 mA from 9 V. Dangerous to touch. |
-| HV supply · boost (NE555) | Sushi Box FX's supply from the Black Eye and King Nothing tube pedals: an NE555 switching a MOSFET, held near 260 V by a transistor on its pin 5 (the drawing says 200 V). From 12 V it holds about 8 mA, from 9 V about 4 mA. Its C1 runs at its 250 V rating and C3 needs a higher-rated one: their notes say which. Dangerous to touch. |
+| HV supply · boost (NE555) | Sushi Box FX's supply from the Black Eye and King Nothing tube pedals: an NE555 switching a MOSFET, held near 260 V by a transistor on its pin 5 (the drawing says 200 V). From 12 V it holds about 8 mA, from 9 V about 4 mA. C1, C3 and R5 are drawn rated higher than the parts list's, for what they carry: their notes say so. Dangerous to touch. |
 | HV supply · module (NCH6300HV) | A ready-made Omnixie module, off the board, taking a 9–12 V adapter up to 170 V (100–230 V on its trimmer): 60 mA from 12 V. Dangerous to touch. |
 
 ## Models

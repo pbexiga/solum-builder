@@ -42,6 +42,7 @@ Each needs a source with figures before it can go in. Chosen to ship (D-213): Ai
 | madbean Archibald2022 (Tube Driver) (in, D-437) | madbean's build document, its *Effect Voltages* table | In as `archibald2022`, checked against the table (the plates a known gap: the 12AX7's grid current). |
 | Death By Audio Fuzz War (in, D-432) | PedalPCB's Bellum MKI (original) and MKII (current) | In as `fuzz-war-bellum-mk1` (seven transistors, every one reversed as PedalPCB draws it) and `fuzz-war-bellum-mk2` (four), with no checks (none published). |
 | Conspiracy to Commit Electronics King Nothing (in, D-457) | Their build document, as Musikding serve it with their kit | In as `king-nothing`: a J201 boost into a 12AX7 at about 265 V from an NE555 boost (D-455). Its only figures, the labels 250 VDC and 27.4 VDC, are known gaps: these values give 265 V and 41.5 V. |
+| Sushi Box FX Black Eye (Supercharger GTO-inspired) (in, D-458) | Sushi Box FX's build document | In as `black-eye`: two 12AX7s in four stages at about 265 V from the same NE555 boost. Its one figure, the label 200 VDC, is a known gap (265 V). The GTO's own voltages, from its service schematic, are a sim test (`tests/sim`). |
 | MXR MicroAmp | ElectroSmash's MicroAmp analysis | Not on the earlier list; a clean op-amp boost. |
 | Marshall Guv'nor | ElectroSmash's Guv'nor analysis | Not on the earlier list. |
 

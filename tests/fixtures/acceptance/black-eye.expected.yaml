@@ -1,0 +1,75 @@
+# Expected values for library/starters/black-eye.json (D-019, D-214, D-458).
+# Refs follow Sushi Box FX's drawings (unique across its two pages), except: M1 is Q2 (a
+# MOSFET's ref is Q); the tubes' units are lettered as ours (D-427: unit A is pins 6-8), so
+# the drawing's V1A (pins 1-3) is our V1B, its V1B our V1A, its V2B (pins 6-8) our V2A, its
+# V2A our V2B; every pin number is as drawn. The pots, unnumbered, are VR1 Gain, VR2 Output,
+# VR3 Tone.
+circuit: black-eye
+source:
+  title: Sushi Box FX, "Black Eye build doc draft" (Black Eye Build Instructions); its bill of materials (pages 2-3), power supply schematic (page 4) and audio schematic (page 5)
+  url: https://docs.google.com/document/d/1ZTpkY3v0xVH2RI0cYtCn_U2xmYts5peq/export?format=pdf
+  snapshot: none (a Google Docs export, which the Wayback Machine doesn't keep); Sushi Box FX's site, https://www.sushiboxfx.com, sells the board
+  read: 2026-12-03
+  licence: >-
+    No terms given in the document. Drawn from the schematics in our own drawing, credited;
+    nothing of the document is quoted beyond part values, control names and the voltage
+    label below.
+substitutions:
+  - >-
+    Parts rated for what they carry, where the parts list's would be over their ratings at
+    the voltages these values give (the user's rule for high voltage: the published values,
+    parts rated for the job): C1 350 V for 250 V, as HT settles near 265 V; C3 (the snubber)
+    500 V for 50 V, as the drain swings to HT each cycle; C5 and C6, across the last two
+    plate resistors, 630 V film for 50 V; R5 a 0207 metal film rated 350 V and 0.6 W for
+    1/4 W, with 260 V across it. R11 to R14 are given 200 V (at most 138 V across them).
+    Each part's note says so.
+  - >-
+    L1 ("100uH", no current or resistance given) is given the King Nothing's 2 A for the
+    same supply and 0.3 Ω, the most for a radial 100 µH power coil (Würth WE-TI 744743101),
+    as the block HV supply · boost (NE555).
+  - >-
+    Tone (VR3) is drawn as published, a variable resistor: the output on the wiper, one end
+    to C15, the other open. The drawing doesn't say which end; C15 on lug 1, so turning it
+    up adds resistance over C15 (less treble cut).
+  - >-
+    The supply is an ideal 12 V into D1 (RAW_VIN); no DC jack, footswitch or LED.
+
+# The drawings carry one voltage label and no readings, so it is the design's own figure,
+# read off the schematic (an image in the PDF). These values don't give it: a known gap,
+# worked below. ±5 %: a label's precision, chosen before simulating.
+checks:
+  - id: ht
+    kind: dc
+    node: HT
+    volts: 200.0
+    tol: 10.0
+    from: image
+    image: https://docs.google.com/document/d/1ZTpkY3v0xVH2RI0cYtCn_U2xmYts5peq/export?format=pdf#page=4
+    quote: "200VDC"
+    note: The label on D2's cathode (page 4) and on the plate resistors' line (page 5).
+    known_gap: >-
+      Simulated 265 V. The feedback holds HT where Q1's base reaches its turn-on voltage:
+      HT = Vbe x (R5 + R9 + R10) / R10 = 0.66 V x 225.26k / 560 = 265 V, the 2N3904's 0.66
+      V at the 0.1 mA it passes. 200 V would need a Vbe of 0.50 V there, 160 mV under our
+      2N3904's; units vary by tens of millivolts, not that much. Sushi Box FX's HV Daughter board, the same supply, sets its output with a
+      trimmer in place of R9; the label looks like that board's target. The King Nothing,
+      with the same parts, labels it 250 VDC.
+
+omitted:
+  - what: Plate and cathode voltages, gain, frequency response
+    why: >-
+      None published: the build document gives values only, beyond the label above. The
+      simulation reads, at 12 V with every knob at noon: the first stage's plate (our V1B)
+      127.1 V and cathode 1.13 V, the second's (V1A) 180.5 V and 1.52 V, the cold third's
+      (V2A) 256.3 V and 3.31 V, the last's (V2B) 189.0 V and 1.67 V; +30.7 dB at 1 kHz, the
+      response peaking at 1.47 kHz (+31.3 dB) with its -3 dB points at 502 Hz and 2.98 kHz.
+      At 9 V, HT 254 V and the plates 121.4, 172.9, 245.8 and 181.1 V. The Supercharger GTO
+      it follows prints 1.2, 1.7, 3.3 and 1.8 V on its cathodes at 319-321 V (a sim test,
+      not a check of this starter).
+
+build:
+  parts:
+    - "Capacitor ratings from the build document's parts list: C1 10u 250 V, C2 100u 25 V, C13 and C14 1u 25 V (electrolytic); C7 to C10 22n 630 V; C3 100p, C4 1n5, C5 and C12 470p, C6 and C11 1n, C15 22n at 50 V. No types given: the 22n 630 V and the small 50 V ones film, the app's advice for coupling and tone caps; C3 a C0G ceramic. C1, C3, C5 and C6 drawn with higher ratings (substitutions)."
+    - "Resistors 1/4 W in the parts list; R5 drawn as a 0.6 W, 350 V metal film (substitutions)."
+    - "Pots as the parts list: Gain A1M, Output A1M, Tone B25k (16 mm)."
+    - "Inductor 100 µH; IRF740, NE555, 2N3904, UF4007, 1N5817; two 12AX7 with 9-pin sockets."

@@ -200,6 +200,7 @@ def test_starters_are_listed_and_open(monkeypatch: pytest.MonkeyPatch) -> None:
         "archibald2022",
         "big-muff-aion-halo",
         "big-muff-pi-v3",
+        "black-eye",
         "boss-bd2",
         "boss-bd2-aion",
         "boss-ds1",

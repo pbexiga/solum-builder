@@ -44,7 +44,8 @@ def gain_at_1k(sim: Simulator, starter: str, ref: str, rotation: float) -> float
 def test_every_starter_has_a_gain_knob_checked() -> None:
     """All but the Rangemaster, whose one knob is its Volume (D-133)."""
     assert {s for s, _ in KNOBS} == {
-        "archibald2022", "big-muff-aion-halo", "big-muff-pi-v3", "boss-bd2", "boss-bd2-aion",
+        "archibald2022", "big-muff-aion-halo", "big-muff-pi-v3", "black-eye", "boss-bd2",
+        "boss-bd2-aion",
         "boss-ds1", "boss-ds1-aion", "fuzz-face", "fuzz-war-bellum-mk1", "fuzz-war-bellum-mk2",
         "king-nothing", "klon-centaur", "klon-centaur-aion", "klon-centaur-aion-built",
         "marshall-bluesbreaker",

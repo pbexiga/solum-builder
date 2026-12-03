@@ -1445,3 +1445,42 @@
 - circuit: king-nothing
   mutation: reverse C9
   reason: "C9 has only the J201's source voltage across it, about 0.4 V, so turned round it sees too little for the reversed-capacitor rule."
+- circuit: black-eye
+  mutation: remove-part C1
+  reason: "HT's reservoir: the averaged boost (D-455) gives a steady current with no switching ripple to smooth, so the operating point is the same without it. On the board HT would be raw pulses: the part view's ripple line and the study page say the model is averaged."
+- circuit: black-eye
+  mutation: remove-part C11
+  reason: "With R16, the treble into Gain: without it R16 alone passes the signal, darker and quieter, a change of sound rather than a fault."
+- circuit: black-eye
+  mutation: remove-part C12
+  reason: "Gain's bright cap: without it the treble falls as Gain turns down, a change of sound rather than a fault."
+- circuit: black-eye
+  mutation: remove-part C13
+  reason: "The first stage's cathode bypass: without it the stage has less gain (R27 unbypassed), a change of sound rather than a fault."
+- circuit: black-eye
+  mutation: remove-part C14
+  reason: "The second stage's cathode bypass: without it the stage has less gain (R29 unbypassed), a change of sound rather than a fault."
+- circuit: black-eye
+  mutation: remove-part C2
+  reason: "VIN's bypass: the averaged boost (D-455) draws a steady current, so nothing in the simulation needs it; on the board it holds VIN up through the coil's pulses."
+- circuit: black-eye
+  mutation: remove-part C5
+  reason: "Across the last stage's plate resistor: it rolls the top end off; without it the pedal is brighter, a change of sound rather than a fault."
+- circuit: black-eye
+  mutation: remove-part C6
+  reason: "Across the cold stage's plate resistor: it rolls the top end off; without it the pedal is brighter, a change of sound rather than a fault."
+- circuit: black-eye
+  mutation: remove-part R21
+  reason: "The input's 100k to ground: it sets the load on the pickup and holds the input when no cable is in; the guitar's own path holds the grid in the simulation, so only the tone changes."
+- circuit: black-eye
+  mutation: remove-part R23
+  reason: "With R20, the output's divider: without it the output is louder and the Tone pot's load lighter, a change of level and tone rather than a fault."
+- circuit: black-eye
+  mutation: remove-part R26
+  reason: "Under the Output pot, to ground: without it the pot's bottom end is open, so Output works as a variable resistor in series with R20 rather than a divider, a change of range rather than a fault."
+- circuit: black-eye
+  mutation: remove-part V1C
+  reason: "A tube without its heater: a file can't hold one (the loader refuses a tube missing a unit, D-427), and the mutation skips the loader. The triode model doesn't depend on the filament's heat, so the run goes on; only the supply's current changes."
+- circuit: black-eye
+  mutation: remove-part V2C
+  reason: "A tube without its heater: a file can't hold one (the loader refuses a tube missing a unit, D-427), and the mutation skips the loader. The triode model doesn't depend on the filament's heat, so the run goes on; only the supply's current changes."

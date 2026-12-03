@@ -6,7 +6,7 @@
     "major": 1,
     "minor": 0
   },
-  "description": "Takes a 9-12 V adapter up to about 260 V for a tube's plates (on net HT): Sushi Box FX's Black Eye power supply as drawn (the King Nothing has the same one), with its parts list's values: an NE555 astable switching an IRF740 at about 45 kHz into a UF4007, a 2N3904 on pin 5 holding HT near 0.65 V x (R5 + R9 + R10) / R10. The drawing labels it 200 VDC; with these parts it settles near 260 V by this tool's model, give or take 10 V from one 2N3904 to the next. High voltage needs parts rated for it: C1, the parts list's 250 V, runs at its rating, and C3's 50 V is under the drain's swing (their notes say what to buy). What it holds, by the model: from 12 V, 265 V at 2 mA and 253 V at 8 mA, the adapter giving about 130 and 250 mA; from 9 V, 255 V at 2 mA, sagging past about 4 mA (240 V at 5 mA). A tube preamp stage takes about 1 mA. Dangerous: 260 V across the body can stop a heart, and C1 holds it for seconds after unplugging. It switches steadily near 45 kHz, above hearing (no bursts), and draws V+ in pulses: filter V+ before it. Averaged (Help → Documentation → Study: how the supplies are modelled).",
+  "description": "Takes a 9-12 V adapter up to about 260 V for a tube's plates (on net HT): Sushi Box FX's Black Eye power supply as drawn (the King Nothing has the same one), with its parts list's values: an NE555 astable switching an IRF740 at about 45 kHz into a UF4007, a 2N3904 on pin 5 holding HT near 0.65 V x (R5 + R9 + R10) / R10. The drawing labels it 200 VDC; with these parts it settles near 260 V by this tool's model, give or take 10 V from one 2N3904 to the next. High voltage needs parts rated for it: C1, C3 and R5 are drawn rated for what they carry, above the parts list's 250 V, 50 V and 1/4 W (their notes say so). What it holds, by the model: from 12 V, 265 V at 2 mA and 253 V at 8 mA, the adapter giving about 130 and 250 mA; from 9 V, 255 V at 2 mA, sagging past about 4 mA (240 V at 5 mA). A tube preamp stage takes about 1 mA. Dangerous: 260 V across the body can stop a heart, and C1 holds it for seconds after unplugging. It switches steadily near 45 kHz, above hearing (no bursts), and draws V+ in pulses: filter V+ before it. Averaged (Help → Documentation → Study: how the supplies are modelled).",
   "tags": [
     "power",
     "boost",
@@ -125,10 +125,11 @@
         -40
       ],
       "rot": 90,
-      "note": "With R4, a snubber: it calms the drain's ringing each time Q2 turns off, and costs a little power each cycle (the part view counts it). The drain swings to about 260 V and C3 follows it through R4: the parts lists' 50 V ceramic is under that; one rated 500 V or more is the safe choice.",
+      "note": "With R4, a snubber: it calms the drain's ringing each time Q2 turns off, and costs a little power each cycle (the part view counts it). The drain swings to about 265 V and C3 follows it through R4, so 500 V where the parts lists say 50 V.",
       "type": "capacitor",
       "value": "100p",
-      "kind": "c0g"
+      "kind": "c0g",
+      "rating_v": 500.0
     },
     {
       "ref": "D2",
@@ -147,11 +148,11 @@
         -120
       ],
       "rot": 90,
-      "note": "The reservoir at HT, 250 V as the parts list. HT settles near 260 V with these parts (the drawing's 200 V label looks like a target), so it runs at its rating: a 350 V one leaves the usual spare. It holds a charge after unplugging: the divider drains it in a few seconds.",
+      "note": "The reservoir at HT: 350 V where the parts lists say 250 V, as HT settles near 265 V with these parts (the drawing's 200 V label looks like a target). It holds a charge after unplugging: the divider drains it in a few seconds.",
       "type": "capacitor",
       "value": "10µ",
       "kind": "electrolytic",
-      "rating_v": 250.0
+      "rating_v": 350.0
     },
     {
       "ref": "R5",
@@ -160,8 +161,11 @@
         -100
       ],
       "rot": 90,
+      "note": "HT across it, about 0.3 W: a 0207 metal film rated 350 V and 0.6 W (Vishay MRS25) where the parts lists say 1/4 W.",
       "type": "resistor",
-      "value": "220k"
+      "value": "220k",
+      "rating_w": 0.6,
+      "rating_v": 350.0
     },
     {
       "ref": "R9",

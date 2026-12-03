@@ -54,9 +54,9 @@ checks:
     known_gap: >-
       Simulated 265 V. The feedback holds HT where Q101's base reaches its turn-on voltage:
       HT = Vbe x (R102 + R105 + R106) / R106 = 0.66 V x 225.26k / 560 = 265 V, the 2N3904's
-      0.66 V at the 0.1 mA it passes. 250 V would need a Vbe of 0.62 V, a unit at the low end
-      of the 2N3904's spread; more likely the label is a target. Sushi Box FX label the same
-      supply 200 VDC on their Black Eye.
+      0.66 V at the 0.1 mA it passes. 250 V would need a Vbe of 0.62 V there, 40 mV under
+      our 2N3904's: within what units vary by, or the label is a target. Sushi Box FX label
+      the same supply 200 VDC on their Black Eye.
   - id: j201-supply
     kind: dc
     node: C2.1

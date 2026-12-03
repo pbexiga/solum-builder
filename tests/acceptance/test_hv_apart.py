@@ -1,6 +1,7 @@
-"""*Lay it out for me* keeps high voltage a hole apart (D-450): both boost blocks, laid out
-with their DC, have no two nets more than 150 V apart on neighbouring strips (no
-`strips-too-close`, D-449), and their boards check. `make layout` (D-405)."""
+"""*Lay it out for me* keeps high voltage a hole apart (D-450): the boost blocks and the
+high-voltage starters (D-457, D-458), laid out with their DC, have no two nets more than
+150 V apart on neighbouring strips (no `strips-too-close`, D-449), and their boards check.
+`make layout` (D-405)."""
 
 import threading
 from pathlib import Path
@@ -19,15 +20,16 @@ from solum.stripboard.compact import close, finish, problem
 
 LIBRARY = Path(__file__).resolve().parents[2] / "library"
 BLOCKS = ["hv-supply-boost-v1", "hv-supply-boost-wurth-v1", "hv-supply-555-v1"]
+CIRCUITS = [f"blocks/{b}" for b in BLOCKS] + ["starters/king-nothing", "starters/black-eye"]
 
 pytestmark = [pytest.mark.acceptance, pytest.mark.layout]
 
 
-@pytest.mark.parametrize("name", BLOCKS)
-def test_a_boost_block_lays_out_with_high_voltage_a_hole_apart(
+@pytest.mark.parametrize("name", CIRCUITS)
+def test_it_lays_out_with_high_voltage_a_hole_apart(
     name: str, models: ModelLibrary, sim: Simulator
 ) -> None:
-    circuit, table = load_circuit(LIBRARY / "blocks" / f"{name}.json"), footprint_table(LIBRARY)
+    circuit, table = load_circuit(LIBRARY / f"{name}.json"), footprint_table(LIBRARY)
     layout = Layout(0, 0, (), stand_up="needed")
     pb = problem(layout, circuit, models, table, volts=dict(sim.op(circuit).voltages))
     assert pb.apart and close(pb, pb.base, models, table) > 0  # Start a board's has some

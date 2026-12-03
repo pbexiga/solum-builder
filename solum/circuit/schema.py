@@ -38,7 +38,7 @@ from solum.circuit.switches import (
 from solum.stripboard.board import Layout, layout_from_data
 from solum.units import format_quantity, format_value, parse_value
 
-SCHEMA_VERSION: Final = 47
+SCHEMA_VERSION: Final = 48
 
 Point = tuple[int, int]
 Rotation = Literal[0, 90, 180, 270]
@@ -131,6 +131,7 @@ class Resistor(_Part):
     type: Literal["resistor"]
     value: Ohms
     rating_w: float | None = None
+    rating_v: float | None = None  # volts: its working voltage, when not the usual (v48, D-446)
 
 
 POLARISED = ("electrolytic", "tantalum")  # capacitor kinds with a + pin (pin 1)
@@ -810,7 +811,7 @@ class Stripboard(_Model):
 
 
 class Circuit(_Model):
-    schema_: Literal[47] = Field(alias="schema")
+    schema_: Literal[48] = Field(alias="schema")
     id: str = Field(pattern=ID_PATTERN)
     name: str
     description: str = ""

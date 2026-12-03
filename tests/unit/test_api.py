@@ -602,7 +602,14 @@ def test_problems_say_which_ratings_to_fill(monkeypatch: pytest.MonkeyPatch) -> 
     body = client(monkeypatch, missing).post("/api/problems", json={"circuit": circuit}).json()
     assert body["ratings"] == {
         "set": {"C1": 16.0},
-        "rules": ["cap-no-rating", "cap-over-voltage", "cap-rating-close", "cap-needs-rating"],
+        "rules": [
+            "cap-no-rating",
+            "cap-over-voltage",
+            "cap-rating-close",
+            "cap-needs-rating",
+            "resistor-needs-rating",
+            "resistor-over-voltage",
+        ],
     }
 
 

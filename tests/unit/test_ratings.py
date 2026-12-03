@@ -12,6 +12,8 @@ from solum.circuit.ratings import (
     cap_rating_view,
     needs_rating,
     rating_fill,
+    resistor_rating,
+    resistor_voltages,
     suggested_cap_rating,
     supply_top,
 )
@@ -115,8 +117,10 @@ def test_a_film_or_ceramic_needs_a_rating_only_past_40_volts(circuit: Builder) -
     )
     dc = {"V+": 250.0, "a": 125.0, "b": 32.6, GROUND: 0.0}
     assert needs_rating(c.part("C1"), 125.0) and not needs_rating(c.part("C3"), 32.6)  # type: ignore[arg-type]
-    # C1 unrated and C2 under-rated get film's 250 V; C3 has little across it and stays
-    assert rating_fill(c, connect(c), dc) == {"C1": 250.0, "C2": 250.0}
+    # C1 unrated and C2 under-rated get film's 250 V; C3 has little across it and stays;
+    # the resistors on the 250 V side get a working voltage (D-446), R4 (32.6 V) none
+    assert rating_fill(c, connect(c), dc) == {"C1": 250.0, "C2": 250.0, "R1": 200.0,
+                                              "R2": 200.0, "R3": 350.0}  # fmt: skip
 
 
 def test_a_bipolar_electrolytic_is_rated_as_an_electrolytic_from_its_own_series(
@@ -130,3 +134,32 @@ def test_a_bipolar_electrolytic_is_rated_as_an_electrolytic_from_its_own_series(
     assert rating_fill(built, connect(built), None) == {"C1": 16.0}
     assert not needs_rating(built.part("C1"), 45.0)  # type: ignore[arg-type]
     assert cap_rating(20.0, "bipolar") == 25.0 and cap_rating(45.0, "bipolar") is None
+
+
+@pytest.mark.parametrize(
+    ("volts", "rating"),
+    [(10.0, 200.0), (160.0, 200.0), (161.0, 350.0), (280.0, 350.0), (281.0, 1600.0),
+     (1280.0, 1600.0), (1281.0, None)],
+)  # fmt: skip
+def test_a_resistors_working_voltage_with_room(volts: float, rating: float | None) -> None:
+    """D-446: the 0204's 200 V, the 0207's 350 V, the VR25's 1600 V, each with 20 % spare
+    (as a capacitor's, `CAP_MARGIN`): 298 V across wants the VR25; past 1280 V none."""
+    found = resistor_rating(volts)
+    assert (found[0] if found else None) == rating
+
+
+def test_resistors_on_the_high_voltage_side_need_a_working_voltage(circuit: Builder) -> None:
+    """D-446: a resistor with an end past 60 V and no working voltage is listed with what's
+    across it, however little; one rated, or one at a pedal's voltages, isn't. A rated one
+    over its own rating is filled with one that takes it."""
+    c = (
+        circuit("hv")
+        .rail("V+", 300.0)
+        .part("R1", "resistor", "V+", "a", value="1k")  # 1 V across, on the HT side
+        .part("R2", "resistor", "a", "b", value="430k", rating_v=250)  # 297 V over its 250
+        .part("R3", "resistor", "b", "0", value="1k8")  # 1.25 V: off the HT side
+        .build()
+    )
+    dc = {"V+": 300.0, "a": 299.0, "b": 1.25, GROUND: 0.0}
+    assert resistor_voltages(c, connect(c), dc) == {"R1": pytest.approx(1.0)}
+    assert rating_fill(c, connect(c), dc) == {"R1": 200.0, "R2": 1600.0}

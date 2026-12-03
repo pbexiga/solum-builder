@@ -4,22 +4,31 @@ severity: error
 check: resistor_over_voltage
 build: true
 title: Resistor over its working voltage
-message: "{ref} has {volts} across it, over a resistor's usual {limit} working voltage."
+message: "{ref} has {volts} across it, over {given} {limit} working voltage."
 why: >
   A resistor has a voltage limit as well as a power one: past it, it can arc along its body
   or break down, however little power it takes. A small metal film resistor (0204 size)
-  is rated for {limit}. Only a high-voltage tube supply gets near it.
+  is rated for 200 V, a larger one (0207) usually 350 V, and high-voltage types for more:
+  its datasheet says. Only a high-voltage tube supply gets near it.
 fix: >
-  Split {ref} into two or more resistors in series that add up to its value, so each has
-  under {limit} across it, or use a high-voltage resistor rated for {volts}.
+  Use a resistor rated for it and put its rating in {ref}'s Working voltage: {advice}. Or
+  split {ref} into two or more resistors in series that add up to its value, so each has
+  under its rating across it.
 fixtures:
   bad:
     - rails: {V+: 250}
       parts:
         - {ref: R1, type: resistor, nets: [V+, GND], value: 10M}
       expect: [R1]
+    - rails: {V+: 400}
+      parts:   # its own rating, 350 V, is still too little
+        - {ref: R1, type: resistor, nets: [V+, GND], value: 10M, rating_v: 350}
+      expect: [R1]
   good:
     - rails: {V+: 250}
       parts:   # split in two: 125 V each
         - {ref: R1, type: resistor, nets: [V+, m], value: 4M7}
         - {ref: R2, type: resistor, nets: [m, GND], value: 4M7}
+    - rails: {V+: 250}
+      parts:   # one rated for it
+        - {ref: R1, type: resistor, nets: [V+, GND], value: 10M, rating_v: 350}

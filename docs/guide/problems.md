@@ -36,6 +36,10 @@ One **Undo** puts them all back. Problems update on the next run, like after any
 
 ![Problems with Electrolytic with no voltage rating under Before you build, and its Use suggested ratings button](img/ratings.png)
 
+### Resistors on a high-voltage supply
+
+A resistor's *Working voltage* is left empty in a pedal: the usual 200 V of a small metal film is assumed, far above a pedal's few volts. On a tube's high-voltage supply every resistor with more than 60 V at an end needs one, since a fault can put the whole supply across it: *Resistor needs a working voltage* (under **Before you build**) says which, and *Resistor over its working voltage* when the DC across one is over its own, or the usual 200 V. **Use suggested ratings** fills them too, from the DC across each with 20 % to spare: 200 V (a small 0204 metal film), 350 V (a 0207 metal film) or 1600 V (a high-voltage resistor such as Vishay's VR25, made from 100k up). The parts list gives each resistor's working voltage, and says *working voltage not set* on one that needs it.
+
 ## Dismissing a problem
 
 Sometimes a rule is wrong for your circuit: a starved fuzz runs its transistor nearly cut off on purpose. Open the row and press **Dismiss…**, give a reason if you like (*a starved fuzz, on purpose*), and press **Dismiss**. The problem moves to **Dismissed** at the bottom of the pane, loses its mark on the drawing, and the reason is saved with the circuit. **Bring back** returns it. Dismissing is an edit: Undo takes it back.

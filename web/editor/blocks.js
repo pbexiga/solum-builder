@@ -147,7 +147,8 @@ export function extract(circuit, view, items) {
   for (const vp of view.parts) {
     if (!refs.has(vp.ref)) continue;
     for (const pin of vp.pins) {
-      if (pin.net && isGlobal(pin.net) && !reached.has(String(pin.pos))) {
+      // a pin on a wire's middle is reached too (any point on a wire joins it, D-036)
+      if (pin.net && isGlobal(pin.net) && !reached.has(String(pin.pos)) && !onWires(pin.pos)) {
         labels.push({ net: pin.net, pos: pin.pos });
         reached.add(String(pin.pos));
       }

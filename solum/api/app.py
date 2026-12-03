@@ -1619,7 +1619,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/api/export/{kind}/{cid}/bom.csv")
     def export_bom_csv(kind: str, cid: str) -> Response:
         c = saved_circuit(kind, cid)
-        data = bom_csv(bom(c, models)).encode("utf-8-sig")  # the mark Excel reads UTF-8 by
+        lines = bom(c, models, dc_of(c))
+        data = bom_csv(lines).encode("utf-8-sig")  # the mark Excel reads UTF-8 by
         return attachment(data, "text/csv; charset=utf-8", f"{c.name} parts list.csv")
 
     def pdf_download(page_html: str, name: str) -> Response:
@@ -1628,7 +1629,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/api/export/{kind}/{cid}/bom.pdf")
     def export_bom_pdf(kind: str, cid: str) -> Response:
         c = saved_circuit(kind, cid)
-        return pdf_download(bom_page(c, bom(c, models)), f"{c.name} parts list.pdf")
+        return pdf_download(bom_page(c, bom(c, models, dc_of(c))), f"{c.name} parts list.pdf")
 
     @app.post("/api/export/{kind}/{cid}/schematic.pdf")
     async def export_schematic_pdf(kind: str, cid: str, request: Request) -> Response:
@@ -1689,6 +1690,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def no_run(err: Exception) -> str:
         return f"doesn't simulate: {checker.message(err)}"
 
+    def dc_of(c: Circuit) -> dict[str, float] | None:
+        """The DC by net for the parts list (D-446), or None when it doesn't simulate or
+        isn't powered."""
+        if sim is None or powered_off(c):
+            return None
+        try:
+            return dict(simulator(c).op(c).voltages)
+        except (HTTPException, CantSimulate, *RUN_ERRORS):
+            return None
+
     def bias_of(kind: str, cid: str) -> str:
         """The last save's bias sheet as a page, or a 422 when it doesn't simulate."""
         c = saved_circuit(kind, cid)
@@ -1735,7 +1746,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         c = saved_circuit(kind, cid)
         try:
             s = simulator(c)
-            simulated = Simulated(bias_sheet(c, s), netlist_files(c, s))
+            simulated = Simulated(bias_sheet(c, s), netlist_files(c, s), voltages=dc_of(c))
         except HTTPException as err:
             simulated = Simulated(None, [], str(err.detail))
         except RUN_ERRORS as err:
@@ -1757,7 +1768,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def export_bom_page(kind: str, cid: str) -> Response:
         """The parts list as a page to print (opens in a tab, not downloaded)."""
         c = saved_circuit(kind, cid)
-        return page(bom_page(c, bom(c, models)))
+        return page(bom_page(c, bom(c, models, dc_of(c))))
 
     manual = load_manual(settings.guide_dir)
 

@@ -225,7 +225,8 @@ export function inspectorFields(part, ctx) {
   const model = () => select("model", "Model", part.model, modelOptions(ctx.models[part.type] ?? [], part.model, ctx.models.yours));
   switch (part.type) {
     case "resistor":
-      fields.push(text("value", "Value", part.value, { unit: "Ω" }), num("rating_w", "Rating", part.rating_w, { unit: "W" }));
+      fields.push(text("value", "Value", part.value, { unit: "Ω" }), num("rating_w", "Rating", part.rating_w, { unit: "W" }),
+        num("rating_v", "Working voltage", part.rating_v, { unit: "V" }));
       break;
     case "capacitor":
       fields.push(
@@ -870,7 +871,7 @@ export function editFrom(part, values, ctx = {}) {
   for (const k of ["value", "label", "model", "taper", "kind"]) {
     if (k in values) patch[k] = v(k) === "" ? null : v(k);
   }
-  for (const [k, what] of [["rating_w", "Rating"], ["rating_v", "Rating"]]) {
+  for (const [k, what] of [["rating_w", "Rating"], ["rating_v", part.type === "resistor" ? "Working voltage" : "Rating"]]) {
     if (k in values) patch[k] = optionalNumber(v(k), what);
   }
   // choosing an electrolytic or tantalum with no rating fills the supply's (the server's, D-360)

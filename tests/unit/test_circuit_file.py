@@ -25,6 +25,7 @@ from solum.circuit.schema import (
     Capacitor,
     Guitar,
     Jfet,
+    Resistor,
     Stripboard,
     Trimmer,
     id_from_name,
@@ -861,5 +862,17 @@ def test_a_v46_file_reads_as_v47_unchanged(repo: Path) -> None:
     """v47 (D-444) added the boost converter and the high-voltage module: a v46 file has
     neither and loads unchanged."""
     c = load_circuit(repo / "tests/fixtures/circuits/old/schema-v46.json")
-    assert c.schema_ == SCHEMA_VERSION == 47
+    assert c.schema_ == SCHEMA_VERSION
     assert [p.ref for p in c.parts] == ["IN", "C1", "V1", "OUT"]
+
+
+def test_a_v47_file_reads_as_v48_unchanged(repo: Path) -> None:
+    """v48 (D-446) added a resistor's working voltage: a v47 file has none and loads
+    unchanged, its resistor on the usual limit; one given keeps it through a save."""
+    c = load_circuit(repo / "tests/fixtures/circuits/old/schema-v47.json")
+    assert c.schema_ == SCHEMA_VERSION == 48
+    r1 = next(p for p in c.parts if p.ref == "R1")
+    assert isinstance(r1, Resistor) and r1.rating_v is None
+    data = circuit_to_dict(c)
+    data["parts"][1]["rating_v"] = 350.0
+    assert circuit_to_dict(parse_circuit(data))["parts"][1]["rating_v"] == 350.0

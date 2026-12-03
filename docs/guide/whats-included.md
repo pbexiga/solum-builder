@@ -85,6 +85,8 @@ Blocks that bias from a mid-supply voltage have a **vref** port: wire it to the 
 | 12 V supply · charge pump and zener | The doubler with a resistor and a 12 V zener after it: the simplest regulator, to learn how one works. |
 | 12 V supply · charge pump and regulator (78L12) | The doubler with a 78L12 regulator, holding 12 V whatever the circuit draws. |
 | Supply · starved plate from 12 V (LT1054) | An LT1054 doubling a 12 V adapter to about 22 V for tube plates; the heaters stay on the 12 V. |
+| HV supply · boost (MC34063A) | a-wai's boost converter, with a-wai's parts, taking a 9–12 V adapter up to 300 V for tube plates: about 21 mA from 12 V, 12 mA from 9 V. Its R4 needs a resistor rated for 350 V; its note says how to set it lower. Dangerous to touch. |
+| HV supply · module (NCH6300HV) | A ready-made Omnixie module, off the board, taking a 9–12 V adapter up to 170 V (100–230 V on its trimmer): 60 mA from 12 V. Dangerous to touch. |
 
 ## Models
 

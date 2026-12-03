@@ -99,6 +99,18 @@ PIN_OFFSETS: dict[str, dict[str, Point]] = {
         "vcc": (40, 10),
         "fb": (40, 30),
     },
+    # a 555 timer's 8-pin box as its datasheet numbers it (D-455): 1-4 down the left, 8-5
+    # up the right
+    "timer": {
+        "gnd": (-40, -30),
+        "trig": (-40, -10),
+        "out": (-40, 10),
+        "reset": (-40, 30),
+        "vcc": (40, -30),
+        "disch": (40, -10),
+        "thres": (40, 10),
+        "cont": (40, 30),
+    },
     # a high-voltage module (D-444): VIN and SHDN on the left, HVOUT on the right, GND below
     "hvmodule": {"vin": (-40, -10), "shdn": (-40, 10), "out": (40, -10), "gnd": (0, 30)},
     # a fixed regulator as KiCad's Regulator_Linear draws it (D-227): in left, out right,

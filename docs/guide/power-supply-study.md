@@ -1,6 +1,6 @@
 # Study: how the supplies are modelled
 
-How Solum Builder simulates the parts that make a pedal's own supplies: the **boost converter** that makes a tube's high voltage, the ready-made **high-voltage module**, and the **charge pumps** that make 18 V or −9 V. They all switch tens of thousands of times a second, and none of them is simulated switching. This page gives the equations each one runs instead, what they were checked against, and what they leave out. The decisions are D-444 (the boost and the module), D-093, D-222 and D-226 (the charge pumps).
+How Solum Builder simulates the parts that make a pedal's own supplies: the **boost converters** that make a tube's high voltage (an MC34063A, or a 555 driving a MOSFET), the ready-made **high-voltage module**, and the **charge pumps** that make 18 V or −9 V. They all switch tens of thousands of times a second, and none of them is simulated switching. This page gives the equations each one runs instead, what they were checked against, and what they leave out. The decisions are D-444 (the boost and the module), D-455 (the 555 boost), D-093, D-222 and D-226 (the charge pumps).
 
 ## In plain words
 
@@ -67,6 +67,54 @@ On the reference the chip doesn't fire every cycle. The 100 nF across the divide
 
 The simulation can't show it, so the part view says it: *hunts in bursts: about 1.2 V at 450 Hz to 1.15 kHz (measured on the block as drawn; not simulated)*. On the next line, *at your output*, the app measures how much of a ripple on HT reaches the amp: 1 A AC driven into HT, the amp's input read over HT, at both frequencies, in dB and in volts for a 1.2 V burst. Problems warns (*Boost converter's bursts reach the output*) above **30 µV peak to peak** (about −100 dBV). That is below a quiet pedal's hiss (−90 to −100 dBV across the audio band) on purpose: the ear hears a tone against only the hiss near its own frequency, about 20 dB less than all of it, and a high-gain amp brings it up with nothing playing. The filter that silences it is cheap, so the warning errs early. A resistor and a big cap between HT and the stages it feeds (10k and 47 µF is about −70 dB at 1 kHz) usually silence it.
 
+## The 555 boost (NE555)
+
+The **555 timer** part is an NE555 driving a MOSFET, as in Sushi Box FX's high-voltage supply (the Black Eye's daughter board; Conspiracy to Commit Electronics' King Nothing has the same one): about 260 V for a tube's plates from a 12 V adapter. It runs only as a boost's driver for now, and the parts drawn around it decide what it does:
+
+| Drawn part | Where | Sets |
+|---|---|---|
+| RA, RB, timing cap C | pin 8 to pin 7, pin 7 to pins 6 and 2 (tied), pins 6 and 2 to GND | the on and off times (1k, 10k, 1.5 nF: about 45 kHz) |
+| RESET | pin 4 on VCC | on (held low it stays off) |
+| MOSFET | its gate on pin 3, its source on GND | (it is never switched: see below) |
+| Inductor L | the supply to the drain | how much charge each cycle carries |
+| Diode | the drain (anode) to the output | where that charge goes |
+| Snubber | a cap on the drain, straight or through a resistor, to GND | charge lost each cycle |
+| Feedback | a transistor from pin 5 to GND, its base on the output's divider | the output: it pulls pin 5 down as the output rises |
+
+The chip has three 5k resistors inside from VCC to GND, pin 5 on the top tap (ST's block diagram; TI's sheet draws them without values). The cap charges from pin 5's voltage over two to pin 5's voltage, so pulling pin 5 down shortens the on time. That is how this board holds its output: as the output climbs, the divider turns the transistor on, pin 5 drops, and each cycle carries less. It is a soft hold: the output sits at about 400 × the transistor's base-emitter voltage, so it moves a few volts with the load and from one transistor to the next.
+
+### The averaged equations
+
+With VC the voltage on pin 5 (its own divider gives 2/3 VCC; the feedback pulls it lower):
+
+    ton  = (RA + RB) · C · ln((VCC − VC/2) / (VCC − VC))        toff = RB · C · ln 2 + 0.5 µs
+
+With pin 5 free that is TI's 0.693 · (RA + RB) · C: 11.4 µs on and 10.9 µs off with the drawn parts. While the MOSFET is on, the coil's current rises from the supply through the coil's own resistance and the MOSFET's (R, 0.65 Ω here), and it starts each cycle from nothing:
+
+    Ipk = Vin / R · (1 − e^(−R · ton / L))
+
+1.32 A from 12 V with pin 5 free. Each cycle the coil takes ½ · L · Ipk², and while it empties into the output the supply gives Vout / (Vout − Vin) times as much again. The drain node (the snubber's cap and some of the MOSFET's) is charged to the output and dumped every cycle, losing C · Vout² each time; **C is read from the drawing**, the snubber's caps plus 10 pF for the MOSFET, so changing the snubber shows. What reaches the output is the efficiency η times what the coil takes, less that lost charge, at f = 1 / (ton + toff).
+
+In the netlist the chip's three 5k resistors are drawn on pin 5, so the drawn transistor works on them as on the board, and the current goes into a copy of the drawn diode, never more than Ipk / 2. The supply draws the output's power and the lost charge over η; VCC the chip's own current (TI's typicals: about 2.5 mA at 5 V, 9.5 mA at 15 V). As with the MC34063A, the drawn MOSFET stays off and the drawn diode sits reverse-biased beside its copy.
+
+### What it was checked against
+
+Neither drawing prints a measured voltage (they label 200 V and 250 V, which look like targets: the same divider gives about 260 V). So it was checked against a **switch-level reference** of the board in ngspice, the 555 built from its block diagram (`.claude/skills/fit-model/worked/timer/`); η = 0.95 and the MOSFET's 10 pF were fitted to it. Settled outputs:
+
+| Input | Load | Reference | Averaged |
+|---|---|---|---|
+| 12 V | 200k (1.3 mA) | 266.5 V | 266.8 V |
+| 12 V | 33.3k (7.6 mA) | 253.3 V | 253.8 V |
+| 12 V | 10k (18 mA) | 184.0 V | 182.5 V |
+| 9 V | 66.7k (3.7 mA) | 246.8 V | 247.7 V |
+| 9 V | 16.7k (10 mA) | 168.7 V | 168.8 V |
+
+The outputs agree within 0.8 % from 1 to 18 mA, and the input currents within 7 % (the reference's 555 draws nothing; the part adds the chip's own few mA). Past about 8 mA from 12 V the output sags fast: pin 5 can't rise past 2/3 VCC, so the on time stops growing. The part view says which side it's on: pin 5 *pulled below its own* 2/3 VCC (the feedback holding) or *at its highest* (the load takes all it gives).
+
+### No bursts, so no ripple warning
+
+Unlike the MC34063A, this board fires every cycle, steadily, at 45–60 kHz: far above hearing, and no bursts in the audio band. So the part view's ripple line says so and Problems has no ripple warning for it.
+
 ## The high-voltage module (NCH6300HV)
 
 The **high-voltage module** part is Omnixie's NCH6300HV, for a builder who'd rather buy the high voltage ready made: 3.7–15 V in, 100–230 V out set by its trimmer, built off the board like a pot. Its sheet gives its typical output power at three inputs, 5.1 W at 3.7 V, 6.8 W at 5 V and 10.2 W at 12 V (60 mA at 170 V); between them the app joins them with straight lines, and holds 10.2 W above 12 V.
@@ -100,7 +148,8 @@ with target 2 · Vin − Vdrop for a doubler, −Vin + Vdrop for an inverter, f 
 
 ## Limits
 
-- **Neither the boost nor the module switches.** Their output is steady in every pane; the boost's bursts are a measured figure, the same whatever the load, not a simulation of your circuit.
+- **None of the boosts nor the module switches.** Their output is steady in every pane; the MC34063A's bursts are a measured figure, the same whatever the load, not a simulation of your circuit.
+- The 555 boost's hold depends on its **feedback transistor**: about 400 × its base-emitter voltage, so ±10 V from one 2N3904 to the next. Its efficiency is fitted to a simulation too, and its MOSFET's gate charge (2–3 mA from VCC) isn't counted.
 - The boost's equations assume it runs **discontinuous**, as it does at a tube's voltages. At a low output (a few times its input) it would run continuous and deliver more than they say.
 - The boost's efficiency is **fitted to a simulation**, not a measured board; real losses (the switch's charge, the inductor's core) vary with the parts bought.
 - A boost drawn with its **own switch** (pin 1 on the node, no MOSFET) runs the same equations: the chip's switch limit, 1.5 A, is its only check, and its 40 V rating is the input's, not the output's.

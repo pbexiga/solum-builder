@@ -25,6 +25,7 @@ export const TYPE_NAMES = /** @type {Record<string, string>} */ ({
   chargepump: "Charge pumps",
   regulator: "Regulators",
   boost: "Boost converters",
+  timer: "555 timers",
   hvmodule: "High-voltage modules",
 });
 

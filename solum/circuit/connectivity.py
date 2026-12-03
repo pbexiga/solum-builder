@@ -38,6 +38,7 @@ from solum.circuit.schema import (
     Regulator,
     Resistor,
     Switch,
+    Timer,
     Trimmer,
 )
 
@@ -109,7 +110,19 @@ def on_segment(p: Point, a: Point, b: Point) -> bool:
 
 
 # Parts whose pins name an unlabelled net first: "Q4.B" says where you are, "C10.2" doesn't
-ACTIVE_PARTS = (Bjt, Jfet, Mosfet, Opamp, Inverter, Ota, ChargePump, Regulator, Boost, HvModule)
+ACTIVE_PARTS = (
+    Bjt,
+    Jfet,
+    Mosfet,
+    Opamp,
+    Inverter,
+    Ota,
+    ChargePump,
+    Regulator,
+    Boost,
+    Timer,
+    HvModule,
+)
 
 
 def _fallback_name(refs: list[PinRef], active: frozenset[str]) -> str:

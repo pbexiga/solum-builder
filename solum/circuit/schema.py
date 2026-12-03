@@ -38,7 +38,7 @@ from solum.circuit.switches import (
 from solum.stripboard.board import Layout, layout_from_data
 from solum.units import format_quantity, format_value, parse_value
 
-SCHEMA_VERSION: Final = 49
+SCHEMA_VERSION: Final = 50
 
 Point = tuple[int, int]
 Rotation = Literal[0, 90, 180, 270]
@@ -514,6 +514,17 @@ class Boost(_Part):
     model: str
 
 
+class Timer(_Part):
+    """A 555 timer (v50, D-455), an NE555, drawn with its real pins: gnd (1), trig (2), out
+    (3), reset (4), cont (5, control voltage), thres (6), disch (7) and vcc (8). It runs only
+    as a boost converter's driver for now: its timing resistors and cap, the MOSFET its
+    output drives and that MOSFET's inductor and diode are drawn parts, found as a boost
+    chip finds its (`circuit.timer`)."""
+
+    type: Literal["timer"]
+    model: str
+
+
 class HvModule(_Part):
     """A ready-made high-voltage boost module (v47, D-444), an Omnixie NCH6300HV: vin, gnd,
     out (HVOUT) and shdn, wired off the board like a pot. `volts`: what its trimmer is set
@@ -640,7 +651,7 @@ class AmpInput(_Part):
 Part = Annotated[
     Resistor | Capacitor | Inductor | Pot | Trimmer | Switch | Diode | Led | Jfet | Bjt | Mosfet
     | Opamp | Inverter | Ota | Triode | PowerUnit | Heater | VSource | ChargePump | Regulator
-    | Boost | HvModule | Guitar | AmpInput | DcJack | Battery | Jack,
+    | Boost | Timer | HvModule | Guitar | AmpInput | DcJack | Battery | Jack,
     Field(discriminator="type"),
 ]  # fmt: skip
 
@@ -814,7 +825,7 @@ class Stripboard(_Model):
 
 
 class Circuit(_Model):
-    schema_: Literal[49] = Field(alias="schema")
+    schema_: Literal[50] = Field(alias="schema")
     id: str = Field(pattern=ID_PATTERN)
     name: str
     description: str = ""

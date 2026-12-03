@@ -328,6 +328,9 @@ export function inspectorFields(part, ctx) {
     case "boost": // D-444: what it does comes from the parts wired to it
       fields.push({ ...model(), about: "Draw its parts as the high-voltage boost block has them: the timing cap from pin 3 to GND (470 pF), the sense resistor from pin 6 to pin 7 (0.22 Ω: 0.3 V over it is the peak current), the inductor from pin 7's side to the switch, a fast diode from there to the output, and the divider from the output to pin 5 (1.25 V × (1 + top / bottom)). The switch is pin 1, or a MOSFET driven from pin 2. The simulation runs its average, so the output is steady; its part view gives the bursts a real board makes." });
       break;
+    case "timer": // D-455: runs only as a boost's driver, from the parts wired to it
+      fields.push({ ...model(), about: "Runs only as a boost converter's driver for now, wired as the NE555 boost block: 1k from pin 8 (VCC) to pin 7, 10k from pin 7 to pins 6 and 2 (tied), 1.5 nF from there to GND, pin 4 on VCC; pin 3 straight to a MOSFET's gate, its drain on the inductor from the supply and a fast diode to the output. A transistor pulling pin 5 down as the output's divider turns it on holds the output. The simulation runs its average, so the output is steady; it switches steadily at 45-60 kHz, above hearing, so there's no ripple warning." });
+      break;
     case "hvmodule": // D-444
       fields.push(
         { ...model(), about: "A ready-made high-voltage module, wired off the board like a pot: VIN and GND from the supply, SHDN tied to VIN to turn it on, HVOUT to the tube's supply. It holds its setting up to its sheet's power at this input (the NCH6300HV: 60 mA at 170 V from 12 V)." },

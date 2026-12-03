@@ -48,6 +48,7 @@ from solum.circuit.schema import (
     Regulator,
     Resistor,
     Switch,
+    Timer,
     Trimmer,
     Triode,
 )
@@ -71,7 +72,7 @@ OFF_BOARD = (Pot, Jack, DcJack, Battery)
 TUBE = (Triode, Heater)  # a tube in its socket, off the board (D-427)
 MODULE = (HvModule,)  # a ready-made module, off the board, wired like a pot (D-444)
 ON_BOARD = (Resistor, Capacitor, Inductor, Trimmer, Diode, Bjt, Jfet, Mosfet, ChargePump,
-            Regulator, Boost, PowerUnit, *CHIP_UNITS)  # fmt: skip
+            Regulator, Boost, Timer, PowerUnit, *CHIP_UNITS)  # fmt: skip
 
 
 def is_status_led(part: Part) -> bool:
@@ -174,15 +175,15 @@ class BomLine:
 
 ORDER = (  # parts-list order: passives, then semiconductors, then chips, then off-board
     "resistor", "trimmer", "capacitor", "inductor", "diode", "led", "bjt", "jfet", "mosfet",
-    "opamp", "inverter", "ota", "chargepump", "regulator", "boost", "triode", "hvmodule", "pot",
-    "switch", "jack", "dcjack", "battery",
+    "opamp", "inverter", "ota", "chargepump", "regulator", "boost", "timer", "triode",
+    "hvmodule", "pot", "switch", "jack", "dcjack", "battery",
 )  # fmt: skip
 _PART_NAMES = {
     "resistor": "Resistor", "trimmer": "Trimmer", "capacitor": "Capacitor",
     "inductor": "Inductor", "diode": "Diode", "led": "LED", "bjt": "Transistor",
     "jfet": "JFET", "mosfet": "MOSFET", "opamp": "Op-amp", "inverter": "Inverter chip",
     "ota": "OTA", "chargepump": "Charge pump", "regulator": "Regulator", "triode": "Tube",
-    "boost": "Boost converter", "hvmodule": "High-voltage module",
+    "boost": "Boost converter", "timer": "555 timer", "hvmodule": "High-voltage module",
     "pot": "Pot", "switch": "Switch",
     "jack": "Jack", "dcjack": "DC jack", "battery": "Battery",
 }  # fmt: skip
@@ -330,7 +331,7 @@ def _item(
         if part.half != "a":
             return None  # one tube, two triodes (D-427)
         return _Item(part.type, where, part.model, "dual triode", part.chip, part.chip)
-    if isinstance(part, ChargePump | Regulator | Boost):
+    if isinstance(part, ChargePump | Regulator | Boost | Timer):
         return make(part.model, _package(models, part.model, pinout=False))
     if isinstance(part, HvModule):
         return make(part.model, f"set to {format_quantity(parse_value(part.volts), 'V')}")

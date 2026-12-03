@@ -9,7 +9,7 @@ why: >
   A coil past its rated current overheats, and near saturation its inductance falls away:
   the current then rises much faster than the chip expects, through the coil and the
   switch, and the converter can fail.
-fix: "Use an inductor rated for more than {peak}, or a larger sense resistor so the chip ends each cycle sooner (it ends at 0.3 V across it)."
+fix: "Use an inductor rated for more than {peak}. Or end each cycle sooner: on a boost chip, a larger sense resistor (it ends at 0.3 V across it); on a 555, smaller timing resistors or cap (its on time, RA + RB with the cap)."
 fixtures:
   bad:
     # rated 1 A, takes 1.36 A
@@ -30,6 +30,24 @@ fixtures:
         - {ref: R2, type: resistor, nets: [FB, GND], value: 1.8k}
         - {ref: C4, type: capacitor, nets: [FB, GND], value: 100n, kind: film}
       expect: [L1]
+    # the NE555 boost: rated 1 A, peaks at 1.3 A (CONT at 2/3 VCC: 11.4 us on)
+    - rails: {V+: 9}
+      parts:
+        - {ref: V1, type: vsource, nets: [VIN, GND], value: 12}
+        - {ref: C2, type: capacitor, nets: [VIN, GND], value: 100u, kind: electrolytic}
+        - {ref: R7, type: resistor, nets: [VIN, DIS], value: 1k}
+        - {ref: R8, type: resistor, nets: [DIS, CAP], value: 10k}
+        - {ref: C4, type: capacitor, nets: [CAP, GND], value: 1.5n, kind: film}
+        - {ref: U1, type: timer, model: NE555, pins: {gnd: GND, trig: CAP, out: GATE, reset: VIN, cont: CON, thres: CAP, disch: DIS, vcc: VIN}}
+        - {ref: L1, type: inductor, nets: [VIN, SW], value: 100u, resistance: 0.3, rating_a: 1}
+        - {ref: Q2, type: mosfet, nets: [SW, GATE, GND], model: IRF740}
+        - {ref: D2, type: diode, nets: [SW, HV], model: UF4007}
+        - {ref: C1, type: capacitor, nets: [HV, GND], value: 10u, kind: electrolytic}
+        - {ref: R5, type: resistor, nets: [HV, A], value: 220k}
+        - {ref: R9, type: resistor, nets: [A, B], value: 4.7k}
+        - {ref: R10, type: resistor, nets: [B, GND], value: "560"}
+        - {ref: Q1, type: bjt, nets: [CON, B, GND], model: 2N3904}
+      expect: [L1]
   good:
     # rated 1.4 A
     - rails: {V+: 9}
@@ -48,3 +66,20 @@ fixtures:
         - {ref: R4, type: resistor, nets: [HT, FB], value: 330k}
         - {ref: R2, type: resistor, nets: [FB, GND], value: 1.8k}
         - {ref: C4, type: capacitor, nets: [FB, GND], value: 100n, kind: film}
+    # the NE555 boost: Musikding's 100 uH 2 A
+    - rails: {V+: 9}
+      parts:
+        - {ref: V1, type: vsource, nets: [VIN, GND], value: 12}
+        - {ref: C2, type: capacitor, nets: [VIN, GND], value: 100u, kind: electrolytic}
+        - {ref: R7, type: resistor, nets: [VIN, DIS], value: 1k}
+        - {ref: R8, type: resistor, nets: [DIS, CAP], value: 10k}
+        - {ref: C4, type: capacitor, nets: [CAP, GND], value: 1.5n, kind: film}
+        - {ref: U1, type: timer, model: NE555, pins: {gnd: GND, trig: CAP, out: GATE, reset: VIN, cont: CON, thres: CAP, disch: DIS, vcc: VIN}}
+        - {ref: L1, type: inductor, nets: [VIN, SW], value: 100u, resistance: 0.3, rating_a: 2}
+        - {ref: Q2, type: mosfet, nets: [SW, GATE, GND], model: IRF740}
+        - {ref: D2, type: diode, nets: [SW, HV], model: UF4007}
+        - {ref: C1, type: capacitor, nets: [HV, GND], value: 10u, kind: electrolytic}
+        - {ref: R5, type: resistor, nets: [HV, A], value: 220k}
+        - {ref: R9, type: resistor, nets: [A, B], value: 4.7k}
+        - {ref: R10, type: resistor, nets: [B, GND], value: "560"}
+        - {ref: Q1, type: bjt, nets: [CON, B, GND], model: 2N3904}

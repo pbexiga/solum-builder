@@ -620,3 +620,17 @@ def test_boost_snapshot(models: ModelLibrary) -> None:
     check_snapshot("boost-op", text)
     lines = set(text.splitlines())
     assert {"D_U1_1 u1_bst ht BYV26", "R_U1_leak u1_bst 0 1000000000"} <= lines
+
+
+def test_timer_snapshot(models: ModelLibrary) -> None:
+    """The averaged 555 boost (D-455) on Sushi Box FX's as drawn: the chip's 5k divider on
+    CONT, a current into a copy of D2 (UF4007) toward HV from CONT's and the input's volts,
+    the input drawing it over the efficiency, the chip's own current on VCC; the drawn
+    MOSFET and feedback stay as drawn, and the pins the model doesn't use leak to GND."""
+    from solum.model_checks import timer_jig
+
+    text = generate_netlist(timer_jig("NE555", 12.0, 33.3e3).build(), models, Op()).text
+    check_snapshot("timer-op", text)
+    lines = set(text.splitlines())
+    assert {"R_U1_d1 vin con 5000", "R_U1_d2 con u1_lo 5000", "R_U1_d3 u1_lo 0 5000",
+            "D_U1_1 u1_bst hv UF4007"} <= lines  # fmt: skip

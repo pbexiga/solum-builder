@@ -43,11 +43,13 @@ from solum.circuit.schema import (
     PowerUnit,
     Regulator,
     Switch,
+    Timer,
     Triode,
     VSource,
 )
 from solum.circuit.supply import battery_wiring, power_chip
 from solum.circuit.switches import POLE_LETTERS, contacts_text, lug_name
+from solum.circuit.timer import timer_wiring
 from solum.models import ModelError, ModelLibrary
 from solum.netlist import input_part
 from solum.units import format_value, parse_value
@@ -97,6 +99,9 @@ def rail_nets(circuit: Circuit, nets: Nets) -> set[str]:
         elif isinstance(p, Boost):  # its supply, output and switch node (D-444)
             bw = boost_wiring(circuit, nets, p)
             rails |= {nets.net_of(p.ref, "vcc"), bw.supply, bw.node, bw.out} - {""}
+        elif isinstance(p, Timer):  # its supply, output and switch node (D-455)
+            tw = timer_wiring(circuit, nets, p)
+            rails |= {nets.net_of(p.ref, "vcc"), tw.supply, tw.node, tw.out} - {""}
         elif isinstance(p, HvModule):
             rails |= {nets.net_of(p.ref, "vin"), nets.net_of(p.ref, "out")}
     return rails
@@ -298,9 +303,9 @@ def _model_pins(part: Part, models: ModelLibrary | None) -> set[str]:
 
 def pin_number(part: Part, pin: str, models: ModelLibrary | None) -> int | None:
     """A chip unit's pin's datasheet number (D-140, D-180), a power unit's (D-179), a
-    regulator's (D-227), a tube's socket pin (D-427), or a boost's or a module's (D-444),
-    when its model's record has them."""
-    chips = (*CHIP_UNITS, Triode, PowerUnit, Heater, Regulator, Boost, HvModule)
+    regulator's (D-227), a tube's socket pin (D-427), a boost's or a module's (D-444) or a
+    timer's (D-455), when its model's record has them."""
+    chips = (*CHIP_UNITS, Triode, PowerUnit, Heater, Regulator, Boost, Timer, HvModule)
     if not isinstance(part, chips) or models is None or part.model not in models:
         return None
     half = part.half if isinstance(part, (*CHIP_UNITS, Triode)) else None

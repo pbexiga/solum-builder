@@ -44,5 +44,5 @@ This guide opens in the app from **Help → Documentation**. Type in the search 
 
 - [Germanium transistors](germanium.md): swapping a transistor's model, entering your own unit's gain and leakage, and what the swap changes.
 - [Germanium study](germanium-study.md): the simulations behind that page, with every figure per card and per starter.
-- [Study: how the supplies are modelled](power-supply-study.md): the boost converter, the high-voltage module and the charge pumps as averages, the equations, what they were checked against, the boost's bursts, and the limits.
+- [Study: how the supplies are modelled](power-supply-study.md): the boost converters (the MC34063A and the 555), the high-voltage module and the charge pumps as averages, the equations, what they were checked against, the MC34063A's bursts, and the limits.
 - [Tube model study](tube-model-study.md): how a triode is simulated, from starved plate to high voltage: the equations and the hand-over between them, every fitted number, the data, the errors and the checks.

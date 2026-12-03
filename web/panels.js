@@ -269,6 +269,20 @@ function partDetail(part) {
         curve: false,
         hint: "The simulation runs the chip's average, not its switching: the output is steady here. Real boards fire in bursts; the ripple line gives their size, measured on the high-voltage boost block, and how much of them reaches the pedal's output.",
       };
+    case "timer": // D-455
+      if (d.problem) return { rows: [["Wiring", cell("problem", d.problem)]], curve: false };
+      return {
+        rows: [
+          ["Output", cell("out", d.display.out)],
+          ["Load", h("td", { class: d.holds ? "flag-ok" : "flag-warn", "data-field": "load" }, [`${d.display.load}; gives up to ${d.display.most}`])],
+          ["Pin 5 (CV)", h("td", { class: d.holds ? "flag-ok" : "flag-warn", "data-field": "cont" }, [d.display.cont])],
+          ["Input current", cell("input", d.display.input)],
+          ["Switching", cell("switching", d.display.switching)],
+          ["Ripple", cell("ripple", d.display.ripple)],
+        ],
+        curve: false,
+        hint: "The simulation runs the boost's average, not its switching: the output is steady here. The drawn transistor on pin 5 holds the output by shortening each on time.",
+      };
     case "hvmodule": // D-444
       return {
         rows: [

@@ -1155,6 +1155,12 @@ def _v48_to_v49(data: Data) -> Data:
     return data
 
 
+def _v49_to_v50(data: Data) -> Data:
+    """v50 (D-455) added the 555 timer (`timer`); an older file has none, so a v49 file is
+    a valid v50 file. The bump stops an older build reading one."""
+    return data
+
+
 MIGRATIONS: dict[int, Migration] = {
     1: _v1_to_v2, 2: _v2_to_v3, 3: _v3_to_v4, 4: _v4_to_v5, 5: _v5_to_v6, 6: _v6_to_v7,
     7: _v7_to_v8, 8: _v8_to_v9, 9: _v9_to_v10,
@@ -1167,7 +1173,7 @@ MIGRATIONS: dict[int, Migration] = {
     35: _v35_to_v36, 36: _v36_to_v37, 37: _v37_to_v38, 38: _v38_to_v39,
     39: _v39_to_v40, 40: _v40_to_v41, 41: _v41_to_v42, 42: _v42_to_v43,
     43: _v43_to_v44, 44: _v44_to_v45, 45: _v45_to_v46, 46: _v46_to_v47,
-    47: _v47_to_v48, 48: _v48_to_v49,
+    47: _v47_to_v48, 48: _v48_to_v49, 49: _v49_to_v50,
 }  # fmt: skip
 
 

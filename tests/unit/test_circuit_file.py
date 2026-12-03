@@ -883,10 +883,17 @@ def test_a_v48_file_reads_as_v49_unchanged(repo: Path) -> None:
     """v49 (D-448) added an inductor's current rating and working voltage: a v48 file has
     neither and loads unchanged; given, they keep through a save."""
     c = load_circuit(repo / "tests/fixtures/circuits/old/schema-v48.json")
-    assert c.schema_ == SCHEMA_VERSION == 49
+    assert c.schema_ == SCHEMA_VERSION
     l1 = next(p for p in c.parts if p.ref == "L1")
     assert isinstance(l1, Inductor) and (l1.rating_a, l1.rating_v) == (None, None)
     data = circuit_to_dict(c)
     data["parts"][3] |= {"rating_a": 1.4, "rating_v": 400.0}
     kept = circuit_to_dict(parse_circuit(data))["parts"][3]
     assert (kept["rating_a"], kept["rating_v"]) == (1.4, 400.0)
+
+
+def test_a_v49_file_reads_as_v50_unchanged(repo: Path) -> None:
+    """v50 (D-455) added the 555 timer: a v49 file has none and loads unchanged."""
+    c = load_circuit(repo / "tests/fixtures/circuits/old/schema-v49.json")
+    assert c.schema_ == SCHEMA_VERSION == 50
+    assert [p.ref for p in c.parts] == ["IN", "C1", "R1", "L1", "V1", "OUT"]

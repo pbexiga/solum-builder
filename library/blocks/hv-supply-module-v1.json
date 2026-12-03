@@ -1,5 +1,5 @@
 {
-  "schema": 47,
+  "schema": 48,
   "id": "hv-supply-module-v1",
   "name": "HV supply · module (NCH6300HV)",
   "version": {
@@ -28,7 +28,7 @@
         20
       ],
       "rot": 90,
-      "note": "On the module's input: Omnixie recommend one when the module is wired away from the supply, as it is off the board (the value is ours; the sheet gives none).",
+      "note": "On the module's input, at its terminals: Omnixie recommend one when the module is wired away from the supply, as it is off the board. The sheet gives no value: 100 µF low-ESR is the usual size for a converter drawing about 1 A over leads; 25 V for a 9-15 V adapter.",
       "type": "capacitor",
       "value": "100µ",
       "kind": "electrolytic",

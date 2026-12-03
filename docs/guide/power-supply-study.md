@@ -73,6 +73,17 @@ The **high-voltage module** part is Omnixie's NCH6300HV, for a builder who'd rat
 
 It runs as a current into HVOUT holding the part's *Set to* voltage (20 per volt, `tanh`), up to that power over the output's volts, its current bounded as if the output were at least 100 V (its lowest setting). It is on only while SHDN is tied to VIN; its input draws the output's power over its sheet's 86 %. Its sheet gives no ripple, so none is shown. A setting outside 100–230 V is refused.
 
+## Parts rated for the voltage
+
+A tube's high voltage is built with parts **rated for it**, whatever the simulation says they do. The app checks every resistor and capacitor against the DC across it on each run (D-429, D-446):
+
+- **Resistors** have a *Working voltage* as well as a power rating: past it one can arc along its body however little power it takes. Left empty, the usual 200 V of a small (0204) metal film is assumed, plenty for a pedal. On the high-voltage side (more than 60 V at an end) every resistor must say its own: *Resistor needs a working voltage* asks for it, and *Resistor over its working voltage* is an error when the DC across is past it. The boost's R4 has 298 V across it at 300 V, so the block gives it 350 V (a 0207 metal film); a-wai's own part is listed at 250 V. Typical ratings: 200 V (0204), 350 V (0207), 1600 V (a high-voltage type such as Vishay's VR25, made from 100k up). Two or more in series share the voltage.
+- **Capacitors** are bought by their voltage rating: *Capacitor over its voltage rating* is an error, *close to its voltage rating* a warning past 80 % of it, and a film or ceramic left unrated is asked for one past 40 V (one from the drawer may be a 50 V part). The boost's C6 is a-wai's 350 V, at 86 % at 300 V, so it warns; a 400 V one leaves the usual spare. Its C5 is a 400 V film.
+- **Use suggested ratings**, on those problems' rows, fills them all from the DC across each, with 20 % to spare, in one edit.
+- **The parts list** gives each rating, and says *working voltage not set* on a high-voltage resistor without one, so what to buy is on paper before you order.
+
+The reservoir caps hold their charge after the power is off: drain them through a bleeder (the boost's divider does; the module's block asks for one on any cap added at HT) and measure before touching.
+
 ## The charge pumps
 
 A **charge pump** chip (ICL7660, LT1054, MAX1044, TC1044S) moves charge with capacitors alone: a flying cap from pin 2 to pin 4 makes −V+ on pin 5; a cap from pin 2 to two diodes makes 2 × V+. As with the boost, the drawn caps and diodes decide what it does (D-226).

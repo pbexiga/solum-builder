@@ -143,3 +143,15 @@ def test_every_shape_adds_lying_along_a_strip_standing_and_a_trimmer_turned() ->
     mode = load_circuit(LIBRARY / "starters" / "tone-bender-mk2-mode.json")
     trimmer = board_parts(mode, MODELS, TABLE)[0]["TR1"]
     assert (len(shapes(trimmer)), len(shapes(trimmer, every=True))) == (4, 8)  # D-393
+
+
+def test_a_board_of_one_part_is_laid_out() -> None:
+    """The high-voltage module's block has only its input cap on the board (the module is
+    off it): no second part to swap with. The search runs (it crashed on the swap); no
+    board beats Start a board's 4 × 2, which has room for the module's wires, so that's
+    the one given back, checked."""
+    circuit = load_circuit(LIBRARY / "blocks" / "hv-supply-module-v1.json")
+    board, _ = built(circuit, 500, range(1, 2))
+    assert [p.ref for p in board.parts] == ["C1"]
+    assert (board.columns, board.strips) == (4, 2)
+    assert check_layout(board, circuit, MODELS, TABLE).ok

@@ -645,7 +645,7 @@ class State:
         if self.pb.apart:  # high voltage kept apart (D-450), after the links
             copper = {n: [*ps, *([(buses[n], x0, x1)] if n in buses else [])]
                       for n, ps in pieces.items()}  # fmt: skip
-            hot = self._apart(copper, joins, cuts, ends)
+            hot = self._apart(copper, joins, cuts, ends, (y0, y1))
         # pads: free copper on the net, the shallowest holes
         padless = 0
         depth = 0
@@ -688,10 +688,12 @@ class State:
 
     def _apart(self, copper: dict[int, list[tuple[int, int, int]]],
                joins: dict[int, list[tuple[int, int, int]]], cuts: set[Hole],
-               taken: set[Hole]) -> int:  # fmt: skip
+               taken: set[Hole], strips: tuple[int, int]) -> int:  # fmt: skip
         """High voltage kept a hole apart (D-450): each high-voltage piece of `copper`
         (strip, first column, last; by net) cut short beside what it uses (`_trim`), then
-        each piece beside one cut off along its run (`_clear_beside`), at free holes (no
+        each piece beside one cut off along its run (`_clear_beside`), then every hole
+        beside it on the board's `strips` (first, last) with copper of no net cut too, so
+        no loose copper sits between it and the next strip (D-453); all at free holes (no
         leg, cut, or link's end in `taken`; under a link passing is fine, D-452). `copper`
         and `cuts` changed to match. Returns the holes of copper still beside a net far
         from its own."""
@@ -725,6 +727,16 @@ class State:
                     for t in rows.get(z, ()):
                         if (min(seg[0], t[0]), max(seg[0], t[0])) in pb.apart:
                             _clear_beside(seg, t, z, free, cuts)
+        for y in sorted(rows):
+            for seg in rows[y]:
+                if seg[0] not in pb.hot:
+                    continue
+                for z in (y - 1, y + 1):
+                    if strips[0] <= z <= strips[1]:
+                        nets = rows.get(z, ())
+                        loose = [c for c in range(seg[1], seg[2] + 1)
+                                 if not any(t[1] <= c <= t[2] for t in nets)]  # fmt: skip
+                        cuts.update((c, z) for c in loose if free(c, z))
         copper.clear()
         for y, segs in rows.items():
             for n, lo, hi, _, _ in segs:

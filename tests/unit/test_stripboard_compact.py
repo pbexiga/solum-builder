@@ -14,7 +14,7 @@ from solum.circuit.schema import Circuit
 from solum.guides import footprint_table
 from solum.models import load_models
 from solum.stripboard.board import Hole, Layout, layout_from_data
-from solum.stripboard.check import check_layout
+from solum.stripboard.check import check_layout, joined_groups, read_layout
 from solum.stripboard.compact import (
     CompactError,
     Found,
@@ -208,8 +208,8 @@ def test_lay_it_out_keeps_a_high_voltage_rail_a_hole_from_ground(
 ) -> None:
     """D-450: a 250 V divider with a cap on each half (V+ 250, a 125, ground): V+ and
     ground are 250 V apart, and Start a board puts them on neighbouring strips. Laid out
-    with its DC, they never are, and the board checks; its key ranks that first. Without
-    its DC nothing is kept apart."""
+    with its DC, they never are, and the board checks; its key ranks that first; no copper
+    of no net is left beside V+ (cut away, D-453). Without its DC nothing is kept apart."""
     divider = (circuit().rail("V+", 250).part("R1", "resistor", "V+", "a", value="470k")
                .part("R2", "resistor", "a", "GND", value="470k")
                .part("C1", "capacitor", "V+", "GND", value="100n", kind="film")
@@ -222,6 +222,12 @@ def test_lay_it_out_keeps_a_high_voltage_rail_a_hole_from_ground(
     assert close(pb, board, MODELS, TABLE) == 0
     assert check_layout(board, divider, MODELS, TABLE).ok
     assert not problem(None, divider, MODELS, TABLE).apart
+    r = read_layout(board, divider, MODELS, TABLE)
+    copper, _ = joined_groups(board)
+    nets = {r.groups[t]: r.expected[t] for t in r.groups if t in r.expected}
+    rail = [h for h, g in copper.items() if nets.get(g) == "V+"]
+    beside = [(x, z) for x, y in rail for z in (y - 1, y + 1) if (x, z) in copper]
+    assert all(copper[h] in nets for h in beside)  # no loose copper beside it (D-453)
 
 
 def test_two_links_of_a_net_may_meet_in_a_hole_one_from_above_one_from_below() -> None:

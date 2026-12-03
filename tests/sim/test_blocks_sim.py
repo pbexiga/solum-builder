@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 from solum.analysis.measures import gain_at
+from solum.circuit.build import JIG_HT
 from solum.circuit.schema import Circuit
 from solum.models import ModelLibrary, load_models
 from solum.probe import part_view
@@ -214,6 +215,24 @@ def test_the_high_voltage_triode_stage(sim: Simulator) -> None:
     assert op["C6.1"] == pytest.approx(111.0, abs=1.5)
     assert op["C12.1"] == pytest.approx(0.95, abs=0.05)
     assert gain_1k(sim, c) == pytest.approx(27.7, abs=0.5)
+
+
+def test_the_fender_cathode_follower(sim: Simulator) -> None:
+    """D-460: the Bassman 5F6-A's V2 and tone stack. Fender print, at 325 V, +180 V on
+    V2A's plate, +1.2 V on its cathode and +180 V on V2B's cathode, "values shown + or -
+    20 %" (the drawing's notice): the tolerance is theirs. Simulated 181.8, 1.17, 182.4 V.
+    On the jig's 250 V the follower's cathode sits half a volt over its grid (139 V), and
+    the stack with its knobs at noon loses about 6 dB at 1 kHz."""
+    bassman = sim.op(jig(core_block("triode-hv-follower")).with_part(JIG_HT, value=325.0))
+    v = bassman.voltages
+    assert v["R2.2"] == pytest.approx(180.0, rel=0.20)  # V2A's plate
+    assert v["R3.1"] == pytest.approx(1.2, rel=0.20)  # V2A's cathode
+    assert v["C2.1"] == pytest.approx(180.0, rel=0.20)  # V2B's cathode
+    c = jigged("triode-hv-follower")
+    op = sim.op(c).voltages
+    assert op["R2.2"] == pytest.approx(139.0, abs=1.5)
+    assert op["C2.1"] - op["R2.2"] == pytest.approx(0.5, abs=0.2)
+    assert gain_1k(sim, c) == pytest.approx(-6.0, abs=0.5)
 
 
 def _from(name: str, vin: float, load: float | None) -> Circuit:

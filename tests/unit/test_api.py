@@ -501,7 +501,8 @@ def test_blocks_are_listed_opened_and_saved(monkeypatch: pytest.MonkeyPatch) -> 
     assert (tmb["layer"], tmb["ports"], tmb["current"]) == ("core", ["in", "out"], True)
     assert (tmb["version"], tmb["final"]) == ("v1.3", False)  # no Thick switch; cap kinds; name
     found = [e["id"] for e in c.get("/api/blocks", params={"q": "tone stack"}).json()]
-    assert found == [
+    assert found == [  # a match in the name first
+        "triode-hv-follower-v1",
         "baxandall-3-band-v1",
         "baxandall-bass-treble-v1",
         "big-muff-tone-v1",

@@ -2015,6 +2015,14 @@
         1160,
         960
       ]
+    },
+    {
+      "title": "The drawing's labels and ours",
+      "text": "The drawings label HT 250 V and the J201's supply 27.4 V; here they\nsettle near 265 V and 41.5 V. HT sits where Q101 starts to turn on:\nHT = Vbe x (R102 + R105 + R106) / R106, and our 2N3904's 0.66 V\ngives 265 V. 250 V needs 0.62 V, within what 2N3904s vary by.\nNo J201 in its data sheet's range gives 27.4 V from these values:\nthe strongest gives about 37 V. The label may be a typo, another\nvalue or a reading with another part: measure your own.",
+      "pos": [
+        1160,
+        1080
+      ]
     }
   ],
   "probes": {

@@ -6,10 +6,19 @@ taken out while nothing gets worse), then anneals: a fixed number of steps per s
 temperature by step, never by clock. The state is each board part's shape and spot;
 everything else is derived from it: a cut in the middle of each gap between two nets'
 legs on a strip, the links joining each net's pieces (shortest first, down a column clear
-of legs, cuts and other links; under a body is fine, D-410), a bus on a free strip for a
-net still in pieces, free copper for each off-board wire's pad. The cost is the board's
-area first, then cuts and links, their length and how deep the pads sit; problems (no
-room for a cut, a piece left unjoined, a pad with no hole) cost a forbidding penalty.
+of legs and other links; over a cut is fine, D-452, and under a body, D-410; two of a net
+may meet end to end in one hole, one from above and one from below: a tap, D-451), a bus
+on a free strip for a net still in pieces, free copper for each off-board wire's pad. The
+cost is the board's area first, then cuts and links, their length and how deep the pads
+sit; problems (no room for a cut, a piece left unjoined, a pad with no hole) cost a
+forbidding penalty.
+High voltage is kept a hole apart (D-450): where two nets more than `CLEARANCE_FROM`
+apart at rest (one operating point, taken before the search) would lie on neighbouring
+strips, once the links are laid the high-voltage piece is cut short beside what it uses
+(its legs, its links' ends, a hole for each pad), a cut beside each end of that run
+leaves the strip beside it free of the other net there (the rest of that strip is used
+as ever), and each hole of copper still beside it costs `HOT`, ranked before anything
+else.
 Standing resistors and diodes follow the board's choice (D-403): never tried; when
 needed, each costs more than any room it saves (`STAND`), and the best board has the
 fewest standing before size; preferred, free. Holes taken (legs and bodies) never
@@ -29,13 +38,15 @@ import random
 from collections import defaultdict
 from collections.abc import Callable, Iterable
 from contextlib import suppress
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
+from functools import partial
 
 from solum.circuit.schema import Circuit
 from solum.guides import FootprintTable
 from solum.models import ModelLibrary
+from solum.rules.checks import CLEARANCE_FROM
 from solum.stripboard.board import PITCH, Hole, Layout, Link, Placed, StandUp
-from solum.stripboard.check import check_layout, read_layout
+from solum.stripboard.check import check_layout, read_layout, strip_neighbours
 from solum.stripboard.footprints import (
     BoardPart,
     Outline,
@@ -51,6 +62,7 @@ NC = -1  # a no-connect leg: shares any strip, joins nothing
 SLACK = 0.05  # mm two outlines may meet by: as the overlap warnings' (D-398)
 WEIGHT = 10_000.0  # a problem's cost: more than any board's area is worth
 STAND = 450.0  # a standing part, when needed (D-403): more than the room it saves
+HOT = 1000.0  # a hole of a net beside another more than `CLEARANCE_FROM` from it (D-450)
 TEMP = (100.0, 2.0)  # the temperature at the first step and the last
 CELL = 8  # holes: the side of a square of the outlines' grid
 CHECK = 256  # steps between asking whether to go on
@@ -109,7 +121,9 @@ def _variant(part: BoardPart, legs: dict[str, Hole], standing: bool) -> _Variant
 class Problem:
     """The circuit as the search sees it: the board parts (`refs`, sorted), each leg's net
     as a number (`NC` for a no-connect), how many pads each net needs for the off-board
-    wires, each part's shapes, and the base board the search starts from."""
+    wires, each part's shapes, and the base board the search starts from; `apart`: each
+    two nets (lower number first) more than `CLEARANCE_FROM` apart at rest, `hot` the one
+    of each two further from ground: the high voltage (D-450)."""
 
     circuit: Circuit
     base: Layout
@@ -120,6 +134,9 @@ class Problem:
     nets: dict[str, list[tuple[tuple[int, int, int], ...]]]  # ref → per shape: (dx, dy, net)
     net_of: dict[tuple[str, str], int]
     stand_up: StandUp = "needed"  # standing resistors and diodes (D-403)
+    apart: frozenset[tuple[int, int]] = frozenset()
+    hot: frozenset[int] = frozenset()
+    volts: dict[str, float] = field(default_factory=dict)  # each net's, at rest
 
     @property
     def stand_cost(self) -> bool:
@@ -144,11 +161,13 @@ class Problem:
 
 
 def problem(layout: Layout | None, circuit: Circuit, models: ModelLibrary,
-            table: FootprintTable, stand_up: StandUp | None = None) -> Problem:  # fmt: skip
+            table: FootprintTable, stand_up: StandUp | None = None,
+            volts: dict[str, float] | None = None) -> Problem:  # fmt: skip
     """The search's view of `circuit`, from its starting board (`start_for_me`: the
     parts' On / Off the board choices and the notes kept, D-398); `stand_up`: standing
-    resistors and diodes (None: the board's own choice, D-403); `StartError` as the
-    starting board's."""
+    resistors and diodes (None: the board's own choice, D-403); `volts`: each net's
+    voltage at rest, for high voltage to be kept apart (`far_apart`, D-450; None: not
+    kept); `StartError` as the starting board's."""
     chosen = stand_up or (layout.stand_up if layout else "needed")
     base = start_for_me(layout, circuit, models, table, stand_up="never").layout
     base = replace(base, stand_up=chosen)  # the search stands parts, not its base (D-403)
@@ -171,8 +190,14 @@ def problem(layout: Layout | None, circuit: Circuit, models: ModelLibrary,
         for lug in item.lugs:
             if lug.end in r.needed and lug.net in names:
                 pads[names[lug.net]] += 1
+    volts = dict(volts or {})
+    far = [(a, b) for a, b in far_apart(volts) if a in names and b in names]
     pb = Problem(circuit, base, r.board, refs, dict(sorted(pads.items())), {}, {}, net_of,
-                 stand_up=base.stand_up)  # fmt: skip
+                 stand_up=base.stand_up, volts=volts,
+                 apart=frozenset((min(names[a], names[b]), max(names[a], names[b]))
+                                 for a, b in far),
+                 hot=frozenset(names[a if abs(volts[a]) >= abs(volts[b]) else b]
+                               for a, b in far))  # fmt: skip
     stand: Stand = "none" if base.stand_up == "never" else "last"
     for ref in refs:
         found: dict[tuple[object, bool], _Variant] = {}
@@ -184,6 +209,14 @@ def problem(layout: Layout | None, circuit: Circuit, models: ModelLibrary,
         pb.nets[ref] = [pb._nets(ref, v) for v in pb.variants[ref]]
     start_pos(pb)  # the base's own shapes added now: every copy's shapes number the same
     return pb
+
+
+def far_apart(volts: dict[str, float]) -> list[tuple[str, str]]:
+    """Each two nets more than `CLEARANCE_FROM` apart in `volts`, as `strips-too-close`
+    warns of them on neighbouring strips (D-449)."""
+    names = sorted(volts)
+    return [(a, b) for i, a in enumerate(names) for b in names[i + 1:]
+            if abs(volts[a] - volts[b]) > CLEARANCE_FROM]  # fmt: skip
 
 
 def _moved(o: Outline, x: int, y: int) -> Outline:
@@ -239,11 +272,62 @@ def _row(legs: dict[int, int]) -> _Row:
     return _Row(tuple(pieces), tuple(cuts), shorts)
 
 
+Seg = list[int]  # copper kept apart (D-450): [net, first column, last, first used, last used]
+
+
+def _trim(s: Seg, y: int, free: Callable[[int, int], bool], cuts: set[Hole], keep: int) -> None:
+    """High-voltage piece `s` on strip `y` cut short each side of what it uses (its legs
+    and links' ends), `keep` free holes left each side for its pads (D-450)."""
+    for side in (-1, 1):
+        start, stop = (s[3] - 1, s[1] - 1) if side < 0 else (s[4] + 1, s[2] + 1)
+        holes = [c for c in range(start, stop, side) if free(c, y)]
+        if len(holes) > keep:
+            cuts.add((holes[keep], y))
+            if side < 0:
+                s[1] = holes[keep] + 1
+            else:
+                s[2] = holes[keep] - 1
+
+
+def _clear_beside(s: Seg, t: Seg, y: int, free: Callable[[int, int], bool],
+                  cuts: set[Hole]) -> None:  # fmt: skip
+    """Piece `t`, on strip `y` beside high-voltage piece `s`, cut off where it would run
+    beside `s`: a cut beside the end of `s`'s run nearest what `t` uses (else under that
+    end), the rest of `t`'s copper left with no net; nothing when what `t` uses is beside
+    `s` (D-450)."""
+    lo, hi = s[1], s[2]
+    if t[2] < lo or t[1] > hi or (t[3] <= hi and t[4] >= lo):
+        return
+    if t[4] < lo:  # it uses copper to the left: cut it off before the run
+        c = next((c for c in (lo - 1, lo) if c > t[4] and free(c, y)), None)
+        if c is not None:
+            cuts.add((c, y))
+            t[2] = c - 1
+    else:
+        c = next((c for c in (hi + 1, hi) if c < t[3] and free(c, y)), None)
+        if c is not None:
+            cuts.add((c, y))
+            t[1] = c + 1
+
+
+def _beside(rows: dict[int, list[Seg]], apart: frozenset[tuple[int, int]]) -> int:
+    """The holes of copper straight above copper of a net more than `CLEARANCE_FROM` from
+    it on the next strip down (D-450)."""
+    count = 0
+    for y, segs in rows.items():
+        for t in rows.get(y + 1, ()):
+            for s in segs:
+                if (min(s[0], t[0]), max(s[0], t[0])) in apart:
+                    count += max(0, min(s[2], t[2]) - max(s[1], t[1]) + 1)
+    return count
+
+
 @dataclass
 class Derived:
     """A state's board: its cost, its problems, the box it fills (columns and strips,
     first and last), its cuts, how many links and their length, each net's links
-    (column, top strip, bottom strip), and its standing parts that count (D-403)."""
+    (column, top strip, bottom strip), its standing parts that count (D-403), and its
+    holes of high voltage beside another net (`_beside`, D-450)."""
 
     cost: float
     problems: int
@@ -253,6 +337,7 @@ class Derived:
     length: int
     joins: dict[int, list[tuple[int, int, int]]]
     stood: int = 0  # its standing parts, counted when only needed ones should stand (D-403)
+    hot: int = 0
 
     @property
     def area(self) -> int:
@@ -262,6 +347,44 @@ class Derived:
     @property
     def links(self) -> list[Link]:
         return [Link((c, top), (c, bot)) for v in self.joins.values() for c, top, bot in v]
+
+
+class _Links:
+    """The links laid in one `derive`, down columns: each end clear of `stops` (legs and
+    bodies), cuts and links passing; each passing over no leg (`mids`) or link's end, but
+    over a cut if need be (D-452).
+    Two of a net may end in one hole, one from above and one from below: a tap (D-451)."""
+
+    def __init__(self, stops: set[Hole], mids: set[Hole], cuts: set[Hole]) -> None:
+        self.stops, self.mids, self.cuts = stops, mids, cuts
+        self.ends: set[Hole] = set()
+        self.over: set[Hole] = set()
+        self.joins: dict[int, list[tuple[int, int, int]]] = defaultdict(list)
+        self.lone: dict[Hole, tuple[int, int]] = {}  # an end alone: its net, 1 if it runs down
+
+    def clear(self, n: int, c: int, top: int, bot: int) -> bool:
+        """Whether net `n` may have a link in column `c` from strip `top` to `bot`."""
+        for h, down in (((c, top), 1), ((c, bot), -1)):
+            if h in self.stops or h in self.cuts or h in self.over:
+                return False
+            if h in self.ends and self.lone.get(h) != (n, -down):
+                return False
+        for q in range(top + 1, bot):  # over a cut is fine: the cut is on the copper (D-452)
+            h = (c, q)
+            if h in self.mids or h in self.ends:
+                return False
+        return True
+
+    def lay(self, n: int, c: int, top: int, bot: int) -> None:
+        """Net `n`'s link in column `c` from strip `top` to `bot`, laid."""
+        self.joins[n].append((c, top, bot))
+        for h, down in (((c, top), 1), ((c, bot), -1)):
+            if h in self.ends:
+                del self.lone[h]  # a tap: the hole is full
+            else:
+                self.lone[h] = (n, down)
+                self.ends.add(h)
+        self.over.update((c, q) for q in range(top + 1, bot))
 
 
 class State:
@@ -460,25 +583,10 @@ class State:
             for n, lo, hi in row.pieces:
                 found[n].append((y, max(lo, x0), min(hi, x1)))
         pieces = {n: tuple(sorted(ps)) for n, ps in found.items()}
-        ends: set[Hole] = set()
-        over: set[Hole] = set()
-        joins: dict[int, list[tuple[int, int, int]]] = defaultdict(list)
+        router = _Links(stops, mids, cuts)
+        clear, lay = router.clear, router.lay
+        ends, over, joins = router.ends, router.over, router.joins
         buses: dict[int, int] = {}
-
-        def clear(c: int, top: int, bot: int) -> bool:
-            for h in ((c, top), (c, bot)):
-                if h in stops or h in cuts or h in ends or h in over:
-                    return False
-            for q in range(top + 1, bot):
-                h = (c, q)
-                if h in mids or h in cuts or h in ends:
-                    return False
-            return True
-
-        def lay(n: int, c: int, top: int, bot: int) -> None:
-            joins[n].append((c, top, bot))
-            ends.update(((c, top), (c, bot)))
-            over.update((c, q) for q in range(top + 1, bot))
 
         taken_rows = set(self.rows)
         todo = {n for n, ps in pieces.items() if len(ps) > 1}
@@ -508,7 +616,7 @@ class State:
                 continue
             ra, rb = pieces[n][i][0], pieces[n][j][0]
             top, bot = min(ra, rb), max(ra, rb)
-            pick = next((c for c in range(lo, hi + 1) if clear(c, top, bot)), None)
+            pick = next((c for c in range(lo, hi + 1) if clear(n, c, top, bot)), None)
             if pick is not None:
                 parent[a] = b
                 lay(n, pick, top, bot)
@@ -522,7 +630,7 @@ class State:
                 comps[find((n, i))].append(i)
             if len(comps) < 2:
                 continue
-            bus = self._bus(ps, comps, taken_rows, (x0, y0, x1, y1), clear)
+            bus = self._bus(ps, comps, taken_rows, (x0, y0, x1, y1), partial(clear, n))
             if bus is None:
                 unjoined += len(comps) - 1
                 continue
@@ -532,15 +640,21 @@ class State:
             y0, y1 = min(y0, r), max(y1, r)
             for c, top, bot in got:
                 lay(n, c, top, bot)
+        hot = 0
+        copper: dict[int, list[tuple[int, int, int]]] | None = None
+        if self.pb.apart:  # high voltage kept apart (D-450), after the links
+            copper = {n: [*ps, *([(buses[n], x0, x1)] if n in buses else [])]
+                      for n, ps in pieces.items()}  # fmt: skip
+            hot = self._apart(copper, joins, cuts, ends, (y0, y1))
         # pads: free copper on the net, the shallowest holes
         padless = 0
         depth = 0
         for n, k in self.pb.pads.items():
             free = []
-            copper = pieces.get(n, ())
-            if n in buses:
-                copper = (*copper, (buses[n], x0, x1))
-            for y, lo, hi in copper:
+            mine = copper.get(n, []) if copper is not None else list(pieces.get(n, ()))
+            if copper is None and n in buses:
+                mine.append((buses[n], x0, x1))
+            for y, lo, hi in mine:
                 # a hole's depth rises from the piece's ends inwards: its k shallowest
                 # free holes are among the first k free from each end
                 dy = min(y - y0, y1 - y)
@@ -568,8 +682,66 @@ class State:
         count = sum(len(v) for v in joins.values())
         length = sum(bot - top for v in joins.values() for _, top, bot in v)
         cost = (100 * area + 3 * (len(cuts) + count) + length + 0.5 * depth
-                + STAND * stood + WEIGHT * problems)  # fmt: skip
-        return Derived(cost, problems, (x0, y0, x1, y1), cuts, count, length, dict(joins), stood)
+                + STAND * stood + HOT * hot + WEIGHT * problems)  # fmt: skip
+        return Derived(cost, problems, (x0, y0, x1, y1), cuts, count, length, dict(joins), stood,
+                       hot)  # fmt: skip
+
+    def _apart(self, copper: dict[int, list[tuple[int, int, int]]],
+               joins: dict[int, list[tuple[int, int, int]]], cuts: set[Hole],
+               taken: set[Hole], strips: tuple[int, int]) -> int:  # fmt: skip
+        """High voltage kept a hole apart (D-450): each high-voltage piece of `copper`
+        (strip, first column, last; by net) cut short beside what it uses (`_trim`), then
+        each piece beside one cut off along its run (`_clear_beside`), then every hole
+        beside it on the board's `strips` (first, last) with copper of no net cut too, so
+        no loose copper sits between it and the next strip (D-453); all at free holes (no
+        leg, cut, or link's end in `taken`; under a link passing is fine, D-452). `copper`
+        and `cuts` changed to match. Returns the holes of copper still beside a net far
+        from its own."""
+        pb, legs = self.pb, self.legs
+        used: dict[tuple[int, int], list[int]] = defaultdict(list)  # (net, strip) → columns
+        for (x, y), n in legs.items():
+            used[n, y].append(x)
+        for n, v in joins.items():
+            for c, top, bot in v:
+                used[n, top].append(c)
+                used[n, bot].append(c)
+        rows: dict[int, list[Seg]] = defaultdict(list)
+        for n, ps in sorted(copper.items()):
+            for y, lo, hi in ps:
+                cols = [c for c in used.get((n, y), ()) if lo <= c <= hi]
+                rows[y].append([n, lo, hi, min(cols, default=lo), max(cols, default=hi)])
+
+        def free(c: int, y: int) -> bool:
+            return (c, y) not in legs and (c, y) not in cuts and (c, y) not in taken
+
+        for y in sorted(rows):
+            rows[y].sort(key=lambda seg: seg[1])
+            for seg in rows[y]:
+                if seg[0] in pb.hot:
+                    _trim(seg, y, free, cuts, pb.pads.get(seg[0], 0))
+        for y in sorted(rows):
+            for seg in rows[y]:
+                if seg[0] not in pb.hot:
+                    continue
+                for z in (y - 1, y + 1):
+                    for t in rows.get(z, ()):
+                        if (min(seg[0], t[0]), max(seg[0], t[0])) in pb.apart:
+                            _clear_beside(seg, t, z, free, cuts)
+        for y in sorted(rows):
+            for seg in rows[y]:
+                if seg[0] not in pb.hot:
+                    continue
+                for z in (y - 1, y + 1):
+                    if strips[0] <= z <= strips[1]:
+                        nets = rows.get(z, ())
+                        loose = [c for c in range(seg[1], seg[2] + 1)
+                                 if not any(t[1] <= c <= t[2] for t in nets)]  # fmt: skip
+                        cuts.update((c, z) for c in loose if free(c, z))
+        copper.clear()
+        for y, segs in rows.items():
+            for n, lo, hi, _, _ in segs:
+                copper.setdefault(n, []).append((y, lo, hi))
+        return _beside(rows, pb.apart)
 
     @staticmethod
     def _bus(ps: tuple[tuple[int, int, int], ...], comps: dict[tuple[int, int], list[int]],
@@ -616,12 +788,13 @@ class State:
         return None if best is None else (best[1], best[2])
 
 
-# standing parts when only needed ones should stand (D-403), area, cuts + links, links' length
-Key = tuple[int, int, int, int]
+# holes of high voltage beside another net (D-450), standing parts when only needed ones
+# should stand (D-403), area, cuts + links, links' length
+Key = tuple[int, int, int, int, int]
 
 
 def key(d: Derived) -> Key:
-    return (d.stood, d.area, len(d.cuts) + d.count, d.length)
+    return (d.hot, d.stood, d.area, len(d.cuts) + d.count, d.length)
 
 
 @dataclass(frozen=True)
@@ -869,11 +1042,12 @@ def finish(pb: Problem, found: Found | None, models: ModelLibrary,
            table: FootprintTable) -> Built:  # fmt: skip
     """`found` wired (Wire it for me) and checked, its unneeded standing parts laid flat
     when needed (`lay_flat`); the base when there's nothing found, it doesn't pass the
-    check, or it's no better than the base (standing parts when needed, then size)."""
+    check, or it's no better than the base (high voltage beside another net, standing
+    parts when needed, then size)."""
     if found is not None and pb.stand_up == "needed":
         found = lay_flat(pb, found)
     was = State(pb, start_pos(pb)).derive()
-    if found is None or found.key[:2] >= key(was)[:2]:
+    if found is None or found.key[:3] >= key(was)[:3]:
         return Built(pb.base, True)
     return finish_layout(pb, board_of(pb, found), models, table)
 
@@ -881,11 +1055,26 @@ def finish(pb: Problem, found: Found | None, models: ModelLibrary,
 def finish_layout(pb: Problem, board: Layout, models: ModelLibrary,
                   table: FootprintTable) -> Built:  # fmt: skip
     """A board the search found (`board_of`; the best so far when the builder stops it)
-    wired and checked; the base when it doesn't pass the check, or isn't smaller."""
+    wired and checked; the base when it doesn't pass the check, or isn't better (fewer
+    nets far apart on neighbouring strips, `close`; then smaller)."""
     base = pb.base
     with suppress(WiringError):  # nothing to wire
         board = wire_for_me(replace(board, wires=()), pb.circuit, models, table)
     if not check_layout(board, pb.circuit, models, table).ok:
         return Built(base, True)
-    smaller = board.columns * board.strips < base.columns * base.strips
-    return Built(board, False) if smaller else Built(base, True)
+    better = ((close(pb, board, models, table), board.columns * board.strips)
+              < (close(pb, base, models, table), base.columns * base.strips))  # fmt: skip
+    return Built(board, False) if better else Built(base, True)
+
+
+def close(pb: Problem, layout: Layout, models: ModelLibrary, table: FootprintTable) -> int:
+    """How many two nets far apart (`pb.apart`) lie on neighbouring strips of `layout`:
+    its `strips-too-close` warnings (D-449, D-450)."""
+    if not pb.apart:
+        return 0
+    r = read_layout(layout, pb.circuit, models, table)
+    number = {r.nets.net_of(*part.pins[leg]): pb.net_of[ref, leg] for ref, part
+              in pb.board.items() for leg in part.legs if leg in part.pins}  # fmt: skip
+    pairs = {(min(number[a], number[b]), max(number[a], number[b]))
+             for a, b in strip_neighbours(r) if a in number and b in number}  # fmt: skip
+    return len(pairs & pb.apart)

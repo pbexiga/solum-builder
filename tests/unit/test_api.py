@@ -289,7 +289,7 @@ def test_models_by_type(monkeypatch: pytest.MonkeyPatch) -> None:
     assert "TL072" in models["opamp"]
     assert models["diode"] == [
         "1N34A", "1N4001", "1N4148", "1N4738A", "1N4739A", "1N4742A", "1N5817", "1N60", "1N914",
-        "1SS133", "BAT41", "BAT42", "BAT46", "BAT48", "BYV26"
+        "1SS133", "BAT41", "BAT42", "BAT46", "BAT48", "BYV26", "UF4007"
     ]  # fmt: skip
     assert models["led"] == [
         "APT1608SURCK", "WP710A10SURDK", "WP7113GD", "WP7113QBC-D", "WP7113QWC-D", "WP7113SURDK"

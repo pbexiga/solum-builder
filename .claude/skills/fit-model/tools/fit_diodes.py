@@ -1,5 +1,5 @@
-"""Fit 1N60, BAT42 (D-156) and BYV26 (D-443) and write their .lib and .json: the IDs named
-on the command line, or all. Measure afterwards with
+"""Fit 1N60, BAT42 (D-156), BYV26 (D-443) and UF4007 (D-454) and write their .lib and .json:
+the IDs named on the command line, or all. Measure afterwards with
 make run CMD="python .claude/skills/fit-model/tools/add_model.py
     .claude/skills/fit-model/tools/remeasure.py 1N60 BAT42", from the repo root."""
 
@@ -71,6 +71,25 @@ BYV = [
 # Fig. 6 (BYV26E diode capacitance, 1 MHz), read the same way: reverse volts, pF
 BYV_CAP = [(0.1008, 34.37), (0.2993, 30.35), (0.4961, 27.66), (0.9915, 23.71), (1.981, 19.76),
            (4.735, 15.12), (9.751, 11.85), (19.48, 9.31), (29.26, 8.111)]  # fmt: skip
+# Vishay UF4001-UF4007 Fig. 4 (UF4005 thru UF4007, typical instantaneous forward
+# characteristics, the TJ = 25 °C curve), from the vector drawing (axes mapped by hand from the
+# frame and grid: x 0.2-1.8 V linear, y 10 mA-10 A log; plots.py misreads this sheet's labels):
+# volts, mA. The curve is drawn as eight straight segments, so these are all its points.
+UF = [
+    (0.6055, 10.05),
+    (0.663, 20.34),
+    (0.7664, 50.13),
+    (0.8642, 101.4),
+    (0.9849, 199.5),
+    (1.1861, 505.8),
+    (1.3815, 995.2),
+    (1.6114, 2013.0),
+    (1.7954, 2988.0),
+]
+# Fig. 7 (typical junction capacitance, TJ = 25 °C, 1 MHz), read the same way: reverse volts, pF
+UF_CAP = [(0.1028, 29.32), (0.3558, 25.41), (2.172, 19.44), (5.883, 14.93), (20.8, 10.07),
+          (97.23, 6.01)]  # fmt: skip
+VSUF = "Vishay UF4001-UF4007 data sheet, Revision 06-Apr-2020 (doc 88755)"
 VS26 = "Vishay BYV26A-E data sheet, Rev. 1.8, 21-Feb-18 (doc 86040)"
 XY = "Wuxi Xuyang Electronic 1N60P/1N60 data sheet, rev. b (Point Contact Germanium Diodes)"
 VI42 = "Vishay BAT42/BAT43 data sheet, Rev. 2.2, 12-May-2025 (doc 85660)"
@@ -81,6 +100,7 @@ HELD = (
     "curve points"
 )
 _cj, _vj, _m = fm.fit_junction_cap([(v, c * 1e-12) for v, c in BYV_CAP])
+_ucj, _uvj, _um = fm.fit_junction_cap([(v, c * 1e-12) for v, c in UF_CAP])
 # trr 75 ns max (BYV26E) from IF = 0.5 A, reversed at 1 A, to 0.25 A: a stored charge's
 # trr = TT * ln((IF + IR) / (IR - 0.25 A)) = TT * ln 2, so TT = 75 ns / ln 2
 _TT = 75e-9 / 0.6931
@@ -295,6 +315,69 @@ PARTS = [
         rating_sources={
             "if_avg": f"{VS26}, Absolute maximum ratings: average forward current 1 A",
             "vr_max": f"{VS26}, Absolute maximum ratings: VRRM 1000 V (BYV26E)",
+        },
+    ),
+    dict(
+        id="UF4007",
+        desc="UF4007 ultrafast rectifier, 1000 V 1 A: a high-voltage boost's rectifier "
+        "(our fit to Vishay's sheet)",
+        maker="Vishay",
+        url="https://www.vishay.com/docs/88755/uf4001.pdf",
+        retrieved="2026-12-03",
+        sheet=VSUF,
+        figure="Fig. 4 - Typical Instantaneous Forward Characteristics (UF4005 thru UF4007), "
+        "the TJ = 25 °C curve, read from the PDF's vector drawing",
+        pts=UF,
+        top=1.0,
+        is_max=5e-6,
+        extra={"cjo": _ucj, "vj": _uvj, "m": _um, "tt": _TT},
+        extra_note=f"CJO {_ucj * 1e12:.3g} pF, VJ {_uvj:.3g} V and M {_um:.3g} fitted to Fig. 7 "
+        "(typical junction capacitance, 1 MHz, 0.1-100 V; the table's 17 pF typical at 4 V "
+        "on it); TT 108 ns from the table's trr, 75 ns max for UF4005-UF4007 (IF 0.5 A, IR "
+        "1 A, to 0.25 A: trr = TT·ln 2), so a slow unit's; no BV: the sheet gives no "
+        "breakdown voltage (not an avalanche part), so the card has none and the 1000 V "
+        "rating is held by the rules",
+        is_note="IS held at 5 µA, half the sheet's 10 µA reverse-current limit at the rated "
+        "1000 V (IS is the model's reverse current; left free it runs to the limit itself, "
+        "10.0 µA, and fails the check by a hair); the sheet's typical reverse curve (Fig. 6) "
+        "reads about 0.15 µA there, so the model leaks more than a typical unit",
+        note="The rectifier Sushi Box FX's and Conspiracy to Commit Electronics' 555 boosts "
+        "draw (D2). Fig. 4 runs to 3 A, three times its 1 A rating: the fit stops at "
+        "the rating, 1 A (to 3 A, held-out points missed by up to 59 mV at 20 mA and 0.5 A). "
+        "Every other point up to 1 A was fitted, the rest held out: all within 42 mV from "
+        "10 mA to 1 A; past 1 A the card runs above the curve (+0.22 V at 2 A, +0.45 V "
+        "at 3 A). A soft curve (N 3.2)",
+        checks=[
+            (
+                "vf",
+                {"if": 1.0},
+                {
+                    "max": 1.7,
+                    "source": f"{VSUF}, Electrical characteristics: maximum instantaneous "
+                    "forward voltage at 1.0 A, UF4005-UF4007",
+                },
+            ),
+            (
+                "ir",
+                {"vr": 1000.0},
+                {
+                    "max": 10e-6,
+                    "source": f"{VSUF}, Electrical characteristics: maximum DC reverse "
+                    "current at rated DC blocking voltage (1000 V, UF4007), TA = 25 °C",
+                },
+            ),
+        ],
+        package={
+            "name": "DO-41",
+            "pins": {"K": 1, "A": 2},
+            "source": f"{VSUF}: DO-41 (DO-204AL) (Package outline dimensions, page 4; "
+            "Mechanical data: 'color band denotes cathode end'); pins numbered by KiCad's "
+            "convention, 1 cathode, 2 anode: the sheet doesn't number the leads (D-159)",
+        },
+        ratings={"if_avg": 1.0, "vr_max": 1000.0},
+        rating_sources={
+            "if_avg": f"{VSUF}, Maximum ratings: maximum average forward rectified current 1.0 A",
+            "vr_max": f"{VSUF}, Maximum ratings: VRRM 1000 V (UF4007)",
         },
     ),
 ]

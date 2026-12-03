@@ -1,0 +1,121 @@
+{
+  "id": "UF4007",
+  "type": "diode",
+  "description": "UF4007 ultrafast rectifier, 1000 V 1 A: a high-voltage boost's rectifier (our fit to Vishay's sheet)",
+  "spice_name": "UF4007",
+  "kind": "model",
+  "pins": [],
+  "card": "UF4007.lib",
+  "manufacturer": "Vishay",
+  "source": {
+    "url": "https://www.vishay.com/docs/88755/uf4001.pdf",
+    "retrieved": "2026-12-03",
+    "licence": "Our own fit to the maker's datasheet curve (D-156): the values are Solum Builder's",
+    "original": "Solum Builder fit"
+  },
+  "datasheet": "https://www.vishay.com/docs/88755/uf4001.pdf",
+  "fixes": [],
+  "ratings": {
+    "if_avg": 1.0,
+    "vr_max": 1000.0
+  },
+  "rating_sources": {
+    "if_avg": "Vishay UF4001-UF4007 data sheet, Revision 06-Apr-2020 (doc 88755), Maximum ratings: maximum average forward rectified current 1.0 A",
+    "vr_max": "Vishay UF4001-UF4007 data sheet, Revision 06-Apr-2020 (doc 88755), Maximum ratings: VRRM 1000 V (UF4007)"
+  },
+  "package": {
+    "name": "DO-41",
+    "pins": {
+      "K": 1,
+      "A": 2
+    },
+    "source": "Vishay UF4001-UF4007 data sheet, Revision 06-Apr-2020 (doc 88755): DO-41 (DO-204AL) (Package outline dimensions, page 4; Mechanical data: 'color band denotes cathode end'); pins numbered by KiCad's convention, 1 cathode, 2 anode: the sheet doesn't number the leads (D-159)"
+  },
+  "fit": {
+    "sheet": "Vishay UF4001-UF4007 data sheet, Revision 06-Apr-2020 (doc 88755)",
+    "figure": "Fig. 4 - Typical Instantaneous Forward Characteristics (UF4005 thru UF4007), the TJ = 25 °C curve, read from the PDF's vector drawing",
+    "points": [
+      [
+        0.6055,
+        0.01005
+      ],
+      [
+        0.7664,
+        0.05013
+      ],
+      [
+        0.9849,
+        0.1995
+      ],
+      [
+        1.3815,
+        0.9952000000000001
+      ]
+    ],
+    "method": "IS, N and RS by least squares on V = N·Vt·ln(I/IS) + RS·I (scripts/fit_models.py fit_diode, Vt at 27 °C) over every other curve point; IS held at 5 µA, half the sheet's 10 µA reverse-current limit at the rated 1000 V (IS is the model's reverse current; left free it runs to the limit itself, 10.0 µA, and fails the check by a hair); the sheet's typical reverse curve (Fig. 6) reads about 0.15 µA there, so the model leaks more than a typical unit; CJO 29.6 pF, VJ 0.85 V and M 0.335 fitted to Fig. 7 (typical junction capacitance, 1 MHz, 0.1-100 V; the table's 17 pF typical at 4 V on it); TT 108 ns from the table's trr, 75 ns max for UF4005-UF4007 (IF 0.5 A, IR 1 A, to 0.25 A: trr = TT·ln 2), so a slow unit's; no BV: the sheet gives no breakdown voltage (not an avalanche part), so the card has none and the 1000 V rating is held by the rules",
+    "note": "The rectifier Sushi Box FX's and Conspiracy to Commit Electronics' 555 boosts draw (D2). Fig. 4 runs to 3 A, three times its 1 A rating: the fit stops at the rating, 1 A (to 3 A, held-out points missed by up to 59 mV at 20 mA and 0.5 A). Every other point up to 1 A was fitted, the rest held out: all within 42 mV from 10 mA to 1 A; past 1 A the card runs above the curve (+0.22 V at 2 A, +0.45 V at 3 A). A soft curve (N 3.2)"
+  },
+  "validation": [
+    {
+      "quantity": "vf",
+      "conditions": {
+        "if": 1.0
+      },
+      "simulated": 1.38984,
+      "datasheet": {
+        "max": 1.7,
+        "source": "Vishay UF4001-UF4007 data sheet, Revision 06-Apr-2020 (doc 88755), Electrical characteristics: maximum instantaneous forward voltage at 1.0 A, UF4005-UF4007"
+      }
+    },
+    {
+      "quantity": "ir",
+      "conditions": {
+        "vr": 1000.0
+      },
+      "simulated": 5.001e-06,
+      "datasheet": {
+        "max": 1e-05,
+        "source": "Vishay UF4001-UF4007 data sheet, Revision 06-Apr-2020 (doc 88755), Electrical characteristics: maximum DC reverse current at rated DC blocking voltage (1000 V, UF4007), TA = 25 °C"
+      }
+    },
+    {
+      "quantity": "vf",
+      "conditions": {
+        "if": 0.02034
+      },
+      "simulated": 0.69249,
+      "datasheet": {
+        "source": "Vishay UF4001-UF4007 data sheet, Revision 06-Apr-2020 (doc 88755), Fig. 4 - Typical Instantaneous Forward Characteristics (UF4005 thru UF4007), the TJ = 25 °C curve, read from the PDF's vector drawing",
+        "typ": 0.663,
+        "tol": 0.05,
+        "note": "A point of the typical curve the fit was not given (every other point was held out); ±50 mV, as for the 1N4148's curve points"
+      }
+    },
+    {
+      "quantity": "vf",
+      "conditions": {
+        "if": 0.1014
+      },
+      "simulated": 0.855974,
+      "datasheet": {
+        "source": "Vishay UF4001-UF4007 data sheet, Revision 06-Apr-2020 (doc 88755), Fig. 4 - Typical Instantaneous Forward Characteristics (UF4005 thru UF4007), the TJ = 25 °C curve, read from the PDF's vector drawing",
+        "typ": 0.8642,
+        "tol": 0.05,
+        "note": "A point of the typical curve the fit was not given (every other point was held out); ±50 mV, as for the 1N4148's curve points"
+      }
+    },
+    {
+      "quantity": "vf",
+      "conditions": {
+        "if": 0.5058
+      },
+      "simulated": 1.1438,
+      "datasheet": {
+        "source": "Vishay UF4001-UF4007 data sheet, Revision 06-Apr-2020 (doc 88755), Fig. 4 - Typical Instantaneous Forward Characteristics (UF4005 thru UF4007), the TJ = 25 °C curve, read from the PDF's vector drawing",
+        "typ": 1.1861,
+        "tol": 0.05,
+        "note": "A point of the typical curve the fit was not given (every other point was held out); ±50 mV, as for the 1N4148's curve points"
+      }
+    }
+  ]
+}

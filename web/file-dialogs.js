@@ -261,7 +261,7 @@ export function fileDialogs(host, app) {
       subtitle: "my circuits",
       head: showInFinder("circuits"),
       fields: [{ name: "q", label: "Search", kind: "text", value: "" }],
-      submit: "Open first",
+      submit: false, // Enter opens the first circuit listed; Cancel beside the search, as Blocks (D-464)
       extra: [h("div", { class: "block-bar" }, listControls(view, draw)), list],
       onSubmit: async () => {
         /** @type {HTMLButtonElement | null} */ (list.querySelector("button:not(:disabled)"))?.click();

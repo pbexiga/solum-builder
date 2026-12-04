@@ -771,11 +771,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return settings_view()
 
     @app.get("/api/starters")
-    def list_starters() -> list[dict[str, str]]:
+    def list_starters() -> list[dict[str, Any]]:
+        """Each starter's id, name, description and tags (its first section tag sets its
+        section in New from starter, D-461)."""
         found = []
         for sid, path in starters.items():
             c = load_circuit(path)
-            found.append({"id": sid, "name": c.name, "description": c.description})
+            found.append({"id": sid, "name": c.name, "description": c.description, "tags": c.tags})
+        return found
+
+    @app.get("/api/sections")
+    def sections() -> dict[str, Any]:
+        """The section lists of New from starter and the Blocks dialog (D-461)."""
+        text = (settings.library_dir / "sections.json").read_text(encoding="utf-8")
+        found: dict[str, Any] = json.loads(text)
         return found
 
     def saved_view(c: Circuit, own: CircuitStore) -> dict[str, Any]:

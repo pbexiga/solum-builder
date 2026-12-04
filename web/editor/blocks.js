@@ -17,7 +17,7 @@
 
 import { pinPositions } from "../schematic/symbols.js";
 import { SUPPLIES, addWires, isChipPart, mainRail, nextRef, pointOnWire, routeWire, same, snap, snapPoint, withChips } from "./edit.js";
-import { listFiles } from "./files.js";
+import { kindSections, listFiles } from "./files.js";
 import { key } from "./router.js";
 
 /** Part types a circuit has one of: a paste leaves them out when the circuit has one. */
@@ -585,16 +585,20 @@ function spliceInto(pasted, host, index, block, ports) {
 
 /**
  * The block list as the Blocks dialog shows it: My blocks, then Core blocks, each listed
- * by `listFiles` (by name, newest major first; only current versions with `currentOnly`).
- * `show` says which sections are on; at least one always is (with both off, both show).
- * @template {{name: string, layer: string, version?: string, current?: boolean}} E
+ * by `listFiles` (by name, newest major first; only current versions with `currentOnly`)
+ * and split by kind (`kindSections` on the blocks' section list, D-461). `show` says which
+ * layers are on; at least one always is (with both off, both show).
+ * @template {{name: string, layer: string, version?: string, current?: boolean, tags?: string[]}} E
  * @param {E[]} entries @param {{user: boolean, core: boolean}} show @param {"az" | "za"} order
- * @param {boolean} [currentOnly]
- * @returns {Array<{layer: "user" | "core", title: string, rows: E[]}>}
+ * @param {import("./files.js").Section[]} kinds @param {boolean} [currentOnly]
+ * @returns {Array<{layer: "user" | "core", title: string, rows: E[], kinds: Array<{tag: string | null, title: string, rows: E[]}>}>}
  */
-export function blockSections(entries, show, order, currentOnly = false) {
+export function blockSections(entries, show, order, kinds, currentOnly = false) {
   const none = !show.user && !show.core;
   /** @type {Array<["user" | "core", string]>} */
   const layers = [["user", "My blocks"], ["core", "Core blocks"]];
-  return layers.filter(([layer]) => none || show[layer]).map(([layer, title]) => ({ layer, title, rows: listFiles(entries.filter((e) => e.layer === layer), order, currentOnly) }));
+  return layers.filter(([layer]) => none || show[layer]).map(([layer, title]) => {
+    const rows = listFiles(entries.filter((e) => e.layer === layer), order, currentOnly);
+    return { layer, title, rows, kinds: kindSections(rows, kinds) };
+  });
 }

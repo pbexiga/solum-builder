@@ -505,6 +505,47 @@ def test_open_lists_recent_then_all(page: Page, base_url: str) -> None:
     page.wait_for_function("location.hash === '#circuit/charlie'")
 
 
+def test_a_tag_chip_in_open_searches_by_that_tag(page: Page, base_url: str) -> None:
+    """Open's rows show their tags as chips; a click searches `tag:<name>` (the whole tag,
+    not a name or a longer tag) without opening the circuit; clearing shows them all
+    (D-462)."""
+    blank(page, base_url)
+    sheet = api(page, base_url, "GET", "api/blank")["circuit"]
+    for name, tags in [
+        ("Chip fuzz", ["fuzz", "germanium"]),
+        ("Chip HV", ["tube", "high voltage"]),
+        ("Fuzz chipless", ["fuzzy"]),
+    ]:
+        api(
+            page,
+            base_url,
+            "POST",
+            "api/circuits",
+            {"circuit": {**sheet, "tags": tags}, "name": name},
+        )
+    menu(page, "file-menu", "menu-open")
+    mine = ".open-list [data-circuit]"
+    names = (
+        f"[...document.querySelectorAll('{mine}')].map((b) => b.firstChild.textContent)"
+        ".filter((n) => ['Chip fuzz', 'Chip HV', 'Fuzz chipless'].includes(n)).join()"
+    )
+    page.wait_for_function(f"{names} === 'Chip fuzz,Chip HV,Fuzz chipless'")
+    row = page.locator(f"{mine}", has_text="Chip fuzz")
+    expect(row.locator("[data-tag-chip]")).to_have_text(["fuzz", "germanium"])
+    row.locator("[data-tag-chip='fuzz']").click()
+    expect(page.locator("#field-q")).to_have_value("tag:fuzz")
+    page.wait_for_function(f"{names} === 'Chip fuzz'")
+    assert page.evaluate("location.hash") != "#circuit/chip-fuzz"  # not opened
+    expect(page.locator(".open-list")).to_be_visible()
+    page.locator("#field-q").fill("")
+    page.wait_for_function(f"{names} === 'Chip fuzz,Chip HV,Fuzz chipless'")
+    page.locator(f"{mine}", has_text="Chip HV").locator("[data-tag-chip='high voltage']").click()
+    expect(page.locator("#field-q")).to_have_value('tag:"high voltage"')
+    page.wait_for_function(f"{names} === 'Chip HV'")
+    page.locator("#field-q").fill("tag:fuzz")  # typed by hand: the same
+    page.wait_for_function(f"{names} === 'Chip fuzz'")
+
+
 def test_open_shows_my_circuits_in_finder_only_in_the_mac_app(page: Page, base_url: str) -> None:
     """The user (2026-11-15): Open's "my circuits" has a button, like the guide's pop-out,
     that shows the folder in Finder. Only the Mac app has a Finder to show (D-349)."""
@@ -522,6 +563,46 @@ def test_open_shows_my_circuits_in_finder_only_in_the_mac_app(page: Page, base_u
     expect(button).to_have_attribute("title", "Show the folder in Finder")
     button.click()
     assert page.evaluate("told") == ["circuits"]
+
+
+def kind_groups(page: Page, layer: str) -> list[tuple[str, list[str]]]:
+    """The Blocks dialog's sub-headings under `layer` ("My blocks", "Core blocks"), each
+    with the names of its blocks in the order shown (D-461)."""
+    found = page.evaluate(
+        """(layer) => {
+          const out = [];
+          let inside = false;
+          for (const el of document.querySelector('.block-list').children) {
+            if (el.matches('h3.block-section')) { inside = el.textContent === layer; continue; }
+            if (!inside) continue;
+            if (el.matches('h4.block-kind')) out.push([el.textContent, []]);
+            else if (el.querySelector('button.insert')) out.at(-1)[1].push(el.querySelector('button.insert').textContent);
+          }
+          return out;
+        }""",
+        layer,
+    )
+    return [(k, names) for k, names in found]
+
+
+def test_blocks_dialog_has_sub_headings_by_kind(page: Page, base_url: str) -> None:
+    """Core blocks under Power … Tube, the HV supplies under Tube; a block of mine tagged
+    `fuzz, gain` under Gain, an untagged one under Other (D-461)."""
+    blank(page, base_url)
+    vref = api(page, base_url, "GET", "api/blocks/vref-divider")["circuit"]
+    for name, tags in [("Kinds tagged", ["fuzz", "gain"]), ("Kinds untagged", [])]:
+        api(page, base_url, "POST", "api/blocks", {"circuit": {**vref, "tags": tags}, "name": name})
+    menu(page, "blocks-menu", "menu-insert-block")
+    expect(page.locator(".block-section")).to_have_text(["My blocks", "Core blocks"])
+    core = kind_groups(page, "Core blocks")
+    assert [k for k, _ in core] == ["Power", "Bypass", "Buffer", "Gain", "Clipping", "Tone", "Tube"]
+    tube = dict(core)["Tube"]
+    assert {n for n in tube if n.startswith("HV supply")} == {
+        "HV supply \u00b7 boost (NE555)", "HV supply \u00b7 boost (MC34063A)",
+        "HV supply \u00b7 boost (MC34063A, W\u00fcrth coil)", "HV supply \u00b7 module (NCH6300HV)"}  # fmt: skip
+    assert "Supply \u00b7 starved plate from 12 V (LT1054)" in tube
+    mine = dict(kind_groups(page, "My blocks"))
+    assert "Kinds tagged" in mine["Gain"] and "Kinds untagged" in mine["Other"]
 
 
 def test_block_manager(page: Page, base_url: str) -> None:
@@ -550,18 +631,19 @@ def test_block_manager(page: Page, base_url: str) -> None:
     expect(mine.locator(".tag")).to_have_text(["v2.0", "v1.0 \u00b7 final"])
     expect(mine.locator("button.insert")).to_have_text(["Manager test", "Manager test"])
     page.locator("[data-list-current]").click()
-    core = page.locator("button.insert[data-layer='core']")
-    names = core.all_inner_texts()
-
-    # as the menu sorts them (the browser's collation): case ignored, numbers by value
-    expected = page.evaluate(
-        "(names) => [...names].sort((a, b) => a.localeCompare(b, undefined,"
-        " { sensitivity: 'base', numeric: true }))",
-        names,
-    )
-    assert names == expected and "Vref \u00b7 half-supply divider" in names
+    groups = kind_groups(page, "Core blocks")
+    # within each kind, as the menu sorts them (the browser's collation): case ignored,
+    # numbers by value
+    for _kind, names in groups:
+        expected = page.evaluate(
+            "(names) => [...names].sort((a, b) => a.localeCompare(b, undefined,"
+            " { sensitivity: 'base', numeric: true }))",
+            names,
+        )
+        assert names == expected
+    assert "Vref \u00b7 half-supply divider" in dict(groups)["Power"]
     page.locator("[data-block-order='za']").click()
-    assert core.all_inner_texts() == names[::-1]
+    assert kind_groups(page, "Core blocks") == [(k, n[::-1]) for k, n in groups]
     page.locator("[data-block-show='user']").click()  # My blocks off
     expect(sections).to_have_text(["Core blocks"])
     page.locator("[data-block-show='core']").click()  # the last one on: stays on

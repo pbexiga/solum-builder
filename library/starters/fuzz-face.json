@@ -7,6 +7,10 @@
     "minor": 0
   },
   "description": "Arbiter Fuzz Face with AC128 germanium PNPs (positive ground: the supply is -9 V), from ElectroSmash's schematic. Q1 and Q2 are the AC128 card given the page's betas, 85 and 120, as measured hFE, and the low leakage of the page's own models (10 and 14 µA on the tester).",
+  "tags": [
+    "fuzz",
+    "germanium"
+  ],
   "starter": true,
   "power": {
     "rails": {

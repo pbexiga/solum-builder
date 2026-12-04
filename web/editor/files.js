@@ -16,6 +16,29 @@ export function listFiles(entries, order, currentOnly) {
     .sort((a, b) => sign * a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true }) || major(b) - major(a));
 }
 
+/**
+ * @typedef {{tag: string, title: string}} Section one kind in `library/sections.json`
+ */
+
+/**
+ * Entries in sections by kind (D-461): each under the first of its own tags that is a
+ * section's tag (case ignored), *Other* when none is; the sections in `sections`' order,
+ * Other last, empty ones left out. Rows keep the order they came in.
+ * @template {{tags?: string[]}} E
+ * @param {E[]} entries @param {Section[]} sections
+ * @returns {Array<{tag: string | null, title: string, rows: E[]}>}
+ */
+export function kindSections(entries, sections) {
+  const known = new Set(sections.map((s) => s.tag));
+  /** @type {Array<{tag: string | null, title: string, rows: E[]}>} */
+  const out = [...sections.map((s) => ({ tag: s.tag, title: s.title })), { tag: null, title: "Other" }].map((s) => ({ ...s, rows: [] }));
+  for (const e of entries) {
+    const tag = (e.tags ?? []).map((t) => t.trim().toLowerCase()).find((t) => known.has(t)) ?? null;
+    out.find((s) => s.tag === tag)?.rows.push(e);
+  }
+  return out.filter((s) => s.rows.length);
+}
+
 /** How many circuits the Open dialog's Recent section lists. */
 export const RECENT_MAX = 3;
 
@@ -37,6 +60,11 @@ export function openSections(entries, order, currentOnly, searching) {
     .slice(0, RECENT_MAX);
   return [...(recent.length ? [{ key: /** @type {const} */ ("recent"), title: "Recent", rows: recent }] : []), { key: "all", title: "All circuits", rows: all }];
 }
+
+/** The search that finds files tagged `tag`, whole (D-462): `tag:fuzz`, quoted when the
+ * tag has a space (`tag:"high voltage"`), as the server's `matches` reads it.
+ * @param {string} tag @returns {string} */
+export const tagQuery = (tag) => (/\s/.test(tag.trim()) ? `tag:"${tag.trim()}"` : `tag:${tag.trim()}`);
 
 /** `v1.12` from a circuit's version (v1.0 when the file has none yet). @param {any} c */
 export const versionTag = (c) => `v${c.version?.major ?? 1}.${c.version?.minor ?? 0}`;

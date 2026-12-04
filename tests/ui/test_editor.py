@@ -797,6 +797,32 @@ def test_starter_menu_and_save_as_a_copy(page: Page, base_url: str) -> None:
     assert "starter" not in saved
 
 
+def test_new_from_starter_is_in_sections(page: Page, base_url: str) -> None:
+    """File → New from starter: headings in the agreed order (no Preamp or Other while
+    empty), each starter under its own first section tag, by name within it; a heading
+    is a label, not a button (D-461)."""
+    open_circuit(page, base_url)
+    menu(page, "file-menu", "menu-starters")
+    sub = page.locator(".menu[data-parent='menu-starters']")
+    shown = sub.evaluate(
+        """(el) => { const out = [];
+          for (const c of el.children) {
+            if (c.classList.contains('menu-heading')) out.push([c.textContent, []]);
+            else out.at(-1)[1].push(c.querySelector('.menu-label').textContent);
+          }
+          return out; }"""
+    )
+    by = dict(shown)
+    titles = ["Boost", "Overdrive", "Distortion", "Fuzz", "Compressor", "Tube"]
+    assert [k for k, _ in shown] == titles
+    assert by["Tube"] == ["Archibald2022 (Tube Driver)", "Black Eye", "King Nothing", "Valvecaster"]
+    assert by["Boost"] == ["Dallas Rangemaster (OC44)"]
+    assert "Klon Centaur" in by["Overdrive"] and "Ibanez TS808 Tube Screamer" in by["Overdrive"]
+    assert by["Fuzz"][:2] == ["Big Muff Pi (Aion Halo)", "Big Muff Pi (V3)"]
+    expect(sub.locator(".menu-heading")).to_have_count(6)
+    expect(sub.locator("button .menu-heading, .menu-heading button")).to_have_count(0)
+
+
 def test_start_page_drag_from_palette_and_wire(page: Page, base_url: str) -> None:
     """The start page is a new sheet with a guitar input and an amp. A resistor dragged
     in from the palette and wired between them gives a signal path; moving it keeps the

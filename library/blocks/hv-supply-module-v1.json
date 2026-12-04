@@ -8,10 +8,10 @@
   },
   "description": "A ready-made module that takes a 9-12 V adapter up to 170 V for a tube's plates (on net HT), for a builder who'd rather not build the high voltage: Omnixie's NCH6300HV, wired as its sheet's typical application (SHDN tied to VIN: on), off the board. Its sheet: 100-230 V set by its trimmer, 60 mA at 170 V from 12 V (about 51 mA from 9 V, by a straight line between its 5 V and 12 V figures), 86 % efficient, 70 kHz. It draws about 0.17 A from 12 V (0.22 A from 9 V) at 10 mA. Dangerous: 170 V across the body can stop a heart; the module's own output cap isn't drawn, so give HT a bleeder (the rules check one on any cap you add). Averaged (Help → Documentation → Study: how the supplies are modelled): its 70 kHz ripple isn't simulated.",
   "tags": [
+    "tube",
     "power",
     "boost",
     "high voltage",
-    "tube",
     "module"
   ],
   "template": true,

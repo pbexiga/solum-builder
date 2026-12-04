@@ -18,6 +18,7 @@ import { debounce } from "./state.js";
  * @property {() => Source | null} source what is open
  * @property {() => any} circuit
  * @property {() => any} view the open circuit's view (its nets)
+ * @property {() => import("./editor/files.js").Section[]} kinds the blocks' sections (D-461)
  * @property {() => import("./schematic/render.js").Items | null} selectedItems the selection as items, or null
  * @property {(block: any, view: any, name: string, inserted?: boolean) => void} startPlacingBlock the block's ghost follows the pointer
  * @property {(source: Source) => void} go open `source` (leaving is already fine)
@@ -36,7 +37,8 @@ export function blockDialogs(host, app) {
 
   /**
    * The Blocks dialog: insert a block, and manage them (D-074, D-075). My blocks and Core
-   * blocks are two sections, each switched on or off (never both off), sorted by name.
+   * blocks are two sections, each switched on or off (never both off), split by kind under
+   * sub-headings (D-461), sorted by name within each.
    * Each row: click the name to insert it; Edit opens it (a core block or a final version
    * opens as an unsaved copy, saved to My blocks only if you save it); Delete (mine only).
    */
@@ -47,9 +49,9 @@ export function blockDialogs(host, app) {
     let entries = [];
     const draw = () => {
       list.replaceChildren(
-        ...blockSections(entries, view.show, view.order, view.current).flatMap(({ layer, title, rows }) => [
+        ...blockSections(entries, view.show, view.order, app.kinds(), view.current).flatMap(({ layer, title, rows, kinds }) => [
           h("h3", { class: "block-section" }, [title]),
-          ...rows.map((b) => blockRow(b, refill)),
+          ...kinds.flatMap((kind) => [h("h4", { class: "block-kind", "data-kind": kind.tag ?? "other" }, [kind.title]), ...kind.rows.map((b) => blockRow(b, refill))]),
           ...(rows.length ? [] : [h("p", { class: "empty" }, [search.value ? "No blocks match." : layer === "user" ? "None yet. Select parts, then Blocks \u2192 Save selection as block." : "No core blocks."])]),
         ]),
       );

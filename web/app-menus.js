@@ -5,6 +5,7 @@
  * drop-downs themselves are `menus.js`.
  */
 
+import { kindSections, listFiles } from "./editor/files.js";
 import { closeForm, openForm } from "./editor/form.js";
 import { exportSheet } from "./export.js";
 import { aboutSheet, capacitorSheet, hotkeysSheet, ledResistorSheet, loadingSheet, manualSheet, ohmsLawSheet, potTaperSheet, resistorGuideSheet } from "./help.js";
@@ -27,6 +28,7 @@ import { addModelSheet, converterSheet, partsSheet, calculatorsSheet, resistorSh
  * @property {() => boolean} dirty
  * @property {() => boolean} isBlock
  * @property {() => any[]} starters
+ * @property {() => {starters: import("./editor/files.js").Section[]}} sections the section lists (D-461)
  * @property {() => {dc: boolean, impedance: boolean, capTypes: boolean, marks: boolean}} shown View's switches
  * @property {() => {undo: string | null, redo: string | null}} undoLabels what Undo and Redo would do
  * @property {() => Items | null} selectedItems
@@ -72,14 +74,17 @@ import { addModelSheet, converterSheet, partsSheet, calculatorsSheet, resistorSh
  *   `build`: the header menus onto their buttons (each rebuilt when opened)
  */
 export function appMenus(host, schematic, app) {
-  /** The starter circuits, ticked when one is open. @returns {import("./menus.js").MenuItem[]} */
+  /** The starter circuits by kind, by name within each (D-461), ticked when one is open. @returns {import("./menus.js").MenuItem[]} */
   function starterItems() {
-    return app.starters().map((s) => ({
-      label: s.name,
-      id: `starter-${s.id}`,
-      checked: app.source()?.kind === "starter" && app.source().id === s.id,
-      run: () => app.leaveTo({ kind: "starter", id: s.id }),
-    }));
+    return kindSections(listFiles([...app.starters()], "az", false), app.sections().starters).flatMap(({ title, rows }) => [
+      { heading: title },
+      ...rows.map((s) => ({
+        label: s.name,
+        id: `starter-${s.id}`,
+        checked: app.source()?.kind === "starter" && app.source().id === s.id,
+        run: () => app.leaveTo({ kind: "starter", id: s.id }),
+      })),
+    ]);
   }
 
   /** File menu items. @returns {MenuItem[]} */

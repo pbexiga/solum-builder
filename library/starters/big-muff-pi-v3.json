@@ -7,6 +7,10 @@
     "minor": 0
   },
   "description": "Electro-Harmonix Big Muff Pi, American V3 (1976-77), from ElectroSmash's schematic (refs as printed there: Q4 is the input booster, Q1 the output stage). Substitutions: 2N5089 for BC239 and 1N4148 for 1N914 (both listed as equivalents on the page).",
+  "tags": [
+    "fuzz",
+    "distortion"
+  ],
   "starter": true,
   "power": {
     "rails": {

@@ -54,6 +54,43 @@ def test_matches_name_tag_or_model(query: str, hit: bool) -> None:
     assert matches(entry, query) is hit
 
 
+@pytest.mark.parametrize(
+    ("query", "hit"),
+    [
+        ("tag:fuzz", True),
+        ("TAG:Fuzz", True),
+        ("tag:fuzz germanium", True),  # a tag and a word
+        ("germanium tag:fuzz", True),
+        ("tag:fuzz tag:germanium", True),  # both tags
+        ("tag:fuzz tag:boost", False),
+        ("tag:fuzz rat", False),
+        ("tag:fuz", False),  # the whole tag, not a part of it
+        ("tag:ac128", False),  # a tag, not a model
+        ('tag:"high voltage"', True),  # quoted: a tag with a space
+        ('tag:"high voltage" face', True),
+        ("tag:high", False),
+        ("tag:high voltage", False),  # unquoted: `voltage` is a word, `high` a tag
+        ("mytag:fuzz", False),  # not a term: a phrase nothing holds
+    ],
+)
+def test_a_tag_term_is_one_of_the_tags_whole(query: str, hit: bool) -> None:
+    entry = CircuitEntry("f", "Fuzz Face mine", ["Fuzz", "germanium", "high voltage"], ["AC128"])
+    assert matches(entry, query) is hit
+
+
+def test_tag_fuzz_isnt_a_name_nor_a_longer_tag() -> None:
+    assert not matches(CircuitEntry("t", "Fuzz test", ["boost"], []), "tag:fuzz")
+    assert not matches(CircuitEntry("y", "Mine", ["fuzzy"], []), "tag:fuzz")
+    assert matches(CircuitEntry("t", "Fuzz test", ["boost"], []), "fuzz")  # a word still finds it
+
+
+def test_the_store_searches_by_tag(store: CircuitStore, fuzz: Circuit) -> None:
+    store.create(fuzz, "My Fuzz")
+    store.create(fuzz.model_copy(update={"tags": ["fuzzy"]}), "Fuzz test")
+    assert [e.name for e in store.entries("fuzz")] == ["Fuzz test", "My Fuzz"]
+    assert [e.name for e in store.entries("tag:fuzz")] == ["My Fuzz"]
+
+
 def test_create_save_load_round_trip(store: CircuitStore, fuzz: Circuit) -> None:
     created = store.create(fuzz, "My Fuzz")
     assert (created.id, created.name, created.starter) == ("my-fuzz-v1", "My Fuzz", False)

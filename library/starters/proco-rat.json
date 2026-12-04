@@ -7,6 +7,9 @@
     "minor": 0
   },
   "description": "ProCo Rat, from ElectroSmash's schematic: LM308 with its 30 pF compensation cap, 1N914 clippers to ground (1N4148 here, listed as a substitute on the page), 2N5458 output buffer. D3 (reverse-polarity diode) is left out.",
+  "tags": [
+    "distortion"
+  ],
   "starter": true,
   "power": {
     "rails": {

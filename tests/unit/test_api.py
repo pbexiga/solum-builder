@@ -223,6 +223,11 @@ def test_starters_are_listed_and_open(monkeypatch: pytest.MonkeyPatch) -> None:
         "ts808",
         "valvecaster",
     }
+    tags = {s["id"]: s["tags"] for s in starters}
+    assert (tags["ts808"], tags["valvecaster"][0]) == (["overdrive"], "tube")  # D-461
+    sections = c.get("/api/sections").json()
+    assert (sections["starters"][0], sections["blocks"][-1]) == (
+        {"tag": "boost", "title": "Boost"}, {"tag": "tube", "title": "Tube"})  # fmt: skip
     view = c.get("/api/starters/ts808").json()
     assert view["circuit"]["name"] == "Ibanez TS808 Tube Screamer"
     labels = [k["label"] for k in view["controls"]]
@@ -372,13 +377,13 @@ def test_save_and_reopen_a_copy_of_a_starter(monkeypatch: pytest.MonkeyPatch) ->
     assert created["file"]["path"] == "<data>/circuits/my-ts808-v1.json"
     assert (created["file"]["link"], created["file"]["current"]) == ("my-ts808", True)
     assert created["file"]["readonly"] is False and created["file"]["saved"].endswith("+00:00")
-    edited = {**created["circuit"], "tags": ["overdrive"]}
+    edited = {**created["circuit"], "tags": ["overdrive", "mine"]}
     saved = c.put(f"/api/circuits/{cid}", json={"circuit": edited}).json()
     assert saved == {"id": cid, "name": "My TS808", "version": "v1.1", "final": False,
                      "link": "my-ts808"}  # fmt: skip
     assert c.get("/api/circuits/my-ts808").json()["circuit"]["id"] == cid  # the short id
-    assert c.get(f"/api/circuits/{cid}").json()["circuit"]["tags"] == ["overdrive"]
-    listed = c.get("/api/circuits", params={"q": "overdrive"}).json()
+    assert c.get(f"/api/circuits/{cid}").json()["circuit"]["tags"] == ["overdrive", "mine"]
+    listed = c.get("/api/circuits", params={"q": "tag:mine"}).json()
     assert [(e["id"], e["version"], e["final"]) for e in listed] == [(cid, "v1.1", False)]
     assert listed[0]["models"] == ["1N4148", "2SC1815", "RC4558"]
     assert c.get("/api/circuits", params={"q": "fuzz"}).json() == []

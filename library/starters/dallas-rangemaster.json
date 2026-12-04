@@ -8,7 +8,7 @@
   },
   "description": "Dallas Rangemaster Treble Booster (1965): one germanium PNP, positive ground (the supply is -9 V), from ElectroSmash's analysis. Its OC44 is our own fit to Mullard's OC44 sheet (D-184), given the page's gain, hFE 100 (91.6 on the tester), as measured, and the low leakage of the page's own model (9.8 µA).",
   "tags": [
-    "booster",
+    "boost",
     "germanium"
   ],
   "starter": true,

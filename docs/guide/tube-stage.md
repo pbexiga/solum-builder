@@ -112,7 +112,7 @@ A triode's grid has a little capacitance to its cathode and to its plate. The on
 | 1M | about 2.2 kHz |
 | 470k with a 12AU7 | about 12.6 kHz |
 
-A small stopper (1k to 68k) only keeps radio and oscillation out; a large one is a tone control, taking the fizz off a high-gain stage. The 12AU7's lower gain makes its Miller capacitance smaller, so the same stopper rolls off much higher. The Miller capacitance grows with the stage's gain, so a bypassed, high-gain stage is darker through a large stopper than an unbypassed one.
+Tools → **Calculators…** → **Miller capacitance** works the sum out for any tube, transistor or JFET ([Tools](tools.md#calculators)). A small stopper (1k to 68k) only keeps radio and oscillation out; a large one is a tone control, taking the fizz off a high-gain stage. The 12AU7's lower gain makes its Miller capacitance smaller, so the same stopper rolls off much higher. The Miller capacitance grows with the stage's gain, so a bypassed, high-gain stage is darker through a large stopper than an unbypassed one.
 
 ## The tube itself
 

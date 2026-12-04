@@ -508,6 +508,10 @@ def test_help_documentation_opens_the_guide_with_search(page: Page, base_url: st
     expect(page.frame_locator("#manual iframe").locator("main h1")).to_have_text("Formulas")
     page.locator("#manual .sheet-close").click()
     expect(page.locator("#manual")).to_have_count(0)
+    page.locator("#help-menu").click()
+    page.locator("#menu-tubes").click()  # D-463: the tubes primer, as Formulas
+    expect(page.frame_locator("#manual iframe").locator("main h1")).to_have_text("Tubes in pedals")
+    page.locator("#manual .sheet-close").click()
 
 
 def kept_settings(page: Page, base_url: str) -> Any:
@@ -709,12 +713,22 @@ def test_calculators(page: Page, base_url: str, browser_errors: list[str]) -> No
     page.locator("#db-times").fill("2")
     expect(page.locator("#db-db")).to_have_value("+6.0")
 
+    # Miller capacitance: the 12AX7's capacitances filled from its card (D-463)
+    pick.select_option("miller")
+    page.locator("#miller-part").select_option("12AX7")
+    expect(page.locator("#miller-across")).to_have_value("1p7")
+    expect(page.locator("#miller-common")).to_have_value("1p6")
+    page.locator("#miller-gain").fill("48")
+    expect(page.locator("#miller-answer")).to_have_text("At the input: 84.9 pF")
+    page.locator("#miller-source").fill("705k")
+    expect(page.locator("#miller-corner")).to_have_text("Treble cut from 2.66 kHz")
+
     assert all("422" in e for e in browser_errors)
     browser_errors.clear()
     # the last calculator used opens again
     page.keyboard.press("Escape")
     menu(page, "tools-menu", "menu-calculators")
-    expect(pick).to_have_value("db")
+    expect(pick).to_have_value("miller")
 
 
 FILL_THE_LARGEST = (

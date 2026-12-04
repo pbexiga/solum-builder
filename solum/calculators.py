@@ -11,6 +11,8 @@ the numbers shown. Pure; values parsed and written by `units`.
 - The pot taper charts and swap form Help shows (`pot_taper_chart`, `pot_swap_view`, D-422).
 - How long a 9 V battery lasts at the run's draw, for the Power chip (`battery_capacity`,
   `battery_life`, D-423).
+- Miller capacitance: a stage's input capacitance from its gain, and the top-end corner it
+  makes with what drives it (`miller_parts`, `miller_view`, D-463).
 """
 
 import math
@@ -20,7 +22,7 @@ from typing import Any, Literal
 
 from solum.circuit.pot import pot_resistances
 from solum.guides import BatteryGuide
-from solum.models import Model, ModelLibrary
+from solum.models import Model, ModelLibrary, ModelType
 from solum.units import (
     format_quantity,
     format_value,
@@ -707,3 +709,122 @@ def _hours_text(hours: float) -> str:
         return "under 1 h"
     step = 1 if hours < 10 else 5 if hours < 100 else 10
     return f"~{max(step, round(hours / step) * step):.0f} h"
+
+
+# ---- Miller capacitance (D-463) ----------------------------------------------------------
+
+MILLER_TYPES: tuple[ModelType, ...] = ("triode", "bjt", "jfet")
+MILLER_NAMES = {
+    "triode": ("grid to plate", "grid to cathode"),
+    "bjt": ("base to collector", "base to emitter"),
+    "jfet": ("gate to drain", "gate to source"),
+}
+MILLER_CARD = {"bjt": ("cjc", "cje"), "jfet": ("cgd", "cgs")}
+MILLER_FORMULA = "C = C(across) \u00d7 (1 + gain) + C(to common)"
+
+
+def _card_farads(text: str) -> float | None:
+    try:
+        value = parse_value(text, "F")
+    except ValueError:
+        return None
+    return value if value > 0 else None
+
+
+def _tube_capacitances(card: str) -> tuple[float | None, float | None]:
+    """A triode subcircuit's grid-plate and grid-cathode capacitors (`Cga G P 1.7e-12`)."""
+    across = common = None
+    for line in card.splitlines():
+        words = line.split()
+        if len(words) == 4 and words[0].upper().startswith("C"):
+            nodes = {words[1].upper(), words[2].upper()}
+            if nodes == {"G", "P"}:
+                across = _card_farads(words[3])
+            elif nodes == {"G", "K"}:
+                common = _card_farads(words[3])
+    return across, common
+
+
+def miller_parts(models: ModelLibrary) -> list[dict[str, Any]]:
+    """The calculator's choices: each triode, transistor and JFET whose card gives its two
+    capacitances, from the card itself (a tube's from its sheet; a transistor's or JFET's
+    at 0 V, more than at a working bias)."""
+    parts = []
+    for kind in MILLER_TYPES:
+        for model_id in models.ids(kind):
+            model = models.get(model_id)
+            if kind == "triode":
+                across, common = _tube_capacitances(model.card)
+            else:
+                card = model.statement
+                params = card.params if card else {}
+                a, c = MILLER_CARD[kind]
+                across, common = (_card_farads(params.get(k, "")) for k in (a, c))
+            if across is None:
+                continue
+            names = MILLER_NAMES[kind]
+            parts.append(
+                {
+                    "id": model_id,
+                    "type": kind,
+                    "across": format_value(across, 3),
+                    "common": format_value(common, 3) if common else "",
+                    "names": list(names),
+                    "note": (
+                        "from its data sheet"
+                        if kind == "triode"
+                        else "its card's, at 0 V: less at a working bias, so the answer is a "
+                        "little high"
+                    ),
+                }
+            )
+    return parts
+
+
+def _gain(text: str) -> float:
+    """A stage's voltage gain, in times (`48`, `-48`: the sign is the inversion) or `34 dB`."""
+    cleaned = text.strip().lower()
+    if cleaned.endswith("db"):
+        return float(10.0 ** (_number(cleaned, "db", "a gain in dB") / 20.0))
+    gain = abs(_number(cleaned.replace("\u00d7", ""), "x", "a gain"))
+    if gain == 0:
+        raise FilterError("A gain of 0 has no Miller effect: give the stage's gain, like 48.")
+    return gain
+
+
+def _pf(farads: float) -> str:
+    return format_quantity(farads, "F")
+
+
+def miller_view(gain: str, across: str, common: str = "", source: str = "") -> dict[str, Any]:
+    """Miller capacitance: the capacitance `across` the stage (grid to plate, base to
+    collector) counts 1 + its inverting gain times at the input, plus what's from the input
+    to common (grid to cathode); with the `source` resistance that drives it (a grid stopper
+    and the stage before), the low-pass corner that makes."""
+    if not gain.strip() or not across.strip():
+        raise FilterError("Give the stage's gain and the capacitance across it.")
+    times = _gain(gain)
+    c_across = _read(across, "F", "capacitance across the stage")
+    c_common = _read(common, "F", "capacitance to common") if common.strip() else 0.0
+    miller = c_across * (1.0 + times)
+    total = miller + c_common
+    working = f"{_pf(c_across)} \u00d7 (1 + {times:.3g}) = {_pf(miller)}"
+    if c_common:
+        working += f", + {_pf(c_common)} = {_pf(total)}"
+    view: dict[str, Any] = {
+        "formula": MILLER_FORMULA,
+        "miller": _pf(miller),
+        "total": _pf(total),
+        "working": working,
+        "times": f"{times:.3g}",
+    }
+    if source.strip():
+        ohms = _read(source, OHM, "source resistance")
+        corner = corner_hz(ohms, total)
+        view["corner"] = {
+            "text": format_quantity(corner, "Hz"),
+            "working": f"1 / (2 \u00d7 \u03c0 \u00d7 {format_quantity(ohms, OHM)} \u00d7 "
+            f"{_pf(total)}) = {format_quantity(corner, 'Hz')}",
+            "effect": effect("low", corner),
+        }
+    return view

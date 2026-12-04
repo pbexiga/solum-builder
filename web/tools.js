@@ -14,8 +14,10 @@ import { ORIGIN_TAGS, SHOWS, checksText, excludedText, originText, partGroups } 
 import { debounce, latestOnly } from "./state.js";
 import { remember, remembered } from "./storage.js";
 
-/** @returns {Promise<{colours: any[], quantities: Array<{unit: string, name: string, example: string}>, filters: Record<string, string>, series: Record<string, string>}>} */
+/** @returns {Promise<{colours: any[], quantities: Array<{unit: string, name: string, example: string}>, filters: Record<string, string>, series: Record<string, string>, miller: MillerPart[]}>} */
 const tables = () => getJson("api/tools");
+
+/** @typedef {{id: string, type: string, across: string, common: string, names: [string, string], note: string}} MillerPart a model's two capacitances, from its card (D-463) */
 
 /**
  * A labelled input row in a tool sheet.
@@ -295,12 +297,65 @@ function ohmsCalculator(series) {
   });
 }
 
+/**
+ * Miller capacitance (D-463): a stage's input capacitance from its gain and the capacitance
+ * across it, and the top-end corner that makes with what drives it. A part's choice fills
+ * its two capacitances from its model's card.
+ * @param {MillerPart[]} parts
+ */
+function millerCalculator(parts) {
+  const kinds = { triode: "Tubes", bjt: "Transistors", jfet: "JFETs" };
+  const part = selectRow("miller-part", "Part", { own: "Your own values" });
+  for (const [kind, title] of Object.entries(kinds)) {
+    const group = h("optgroup", { label: title });
+    for (const p of parts.filter((q) => q.type === kind)) group.append(new Option(p.id, p.id));
+    if (group.children.length) part.select.append(group);
+  }
+  const gain = inputRow("miller-gain", "Stage gain", "times or dB, e.g. 48 or 34 dB");
+  const across = inputRow("miller-across", "Across the stage", "e.g. 1.7p");
+  const common = inputRow("miller-common", "Input to common", "optional, e.g. 1.6p");
+  const source = inputRow("miller-source", "Driven through", "optional: grid stopper + source, e.g. 470k");
+  const note = h("p", { class: "hint", id: "miller-note" });
+  const label = (/** @type {{row: Element}} */ row, /** @type {string} */ text) => {
+    const el = row.row.querySelector("label");
+    if (el) el.textContent = text;
+  };
+  const fill = () => {
+    const chosen = parts.find((p) => p.id === part.select.value);
+    label(across, chosen ? `${chosen.names[0][0].toUpperCase()}${chosen.names[0].slice(1)}` : "Across the stage");
+    label(common, chosen ? `${chosen.names[1][0].toUpperCase()}${chosen.names[1].slice(1)}` : "Input to common");
+    note.textContent = chosen ? `${chosen.id}'s capacitances, ${chosen.note}.` : "";
+    if (chosen) {
+      across.input.value = chosen.across;
+      common.input.value = chosen.common;
+    }
+  };
+  part.select.addEventListener("change", fill);
+  return calculator({
+    key: "miller",
+    intro: "An inverting stage's capacitance from input to output (a tube's grid to plate, a transistor's base to collector) counts 1 + its gain times at the input: the Miller effect. With what drives the input it makes a treble cut. Pick a part to fill its capacitances, give the stage's gain (Bias & headroom gives it), and what drives it.",
+    rows: [part.row, note, gain.row, across.row, common.row, source.row],
+    fields: [part.select, gain.input, across.input, common.input, source.input],
+    ready: () => Boolean(gain.input.value.trim() && across.input.value.trim()),
+    url: () => `api/tools/miller?gain=${typed(gain)}&across=${typed(across)}&common=${typed(common)}&source=${typed(source)}`,
+    show: (body) => [
+      h("h3", { id: "miller-answer" }, [`At the input: ${body.total}`]),
+      h("p", { class: "values" }, [body.formula]),
+      h("p", { class: "values" }, [body.working]),
+      ...(body.corner
+        ? [h("h3", { id: "miller-corner" }, [`Treble cut from ${body.corner.text}`]), h("p", { class: "values" }, [body.corner.working]), h("p", {}, [body.corner.effect])]
+        : []),
+    ],
+  });
+}
+
 const CALCULATORS = {
   filter: "Filter (high-pass or low-pass)",
   ohms: "Ohm's law",
   divider: "Voltage divider",
   combine: "Parallel and series",
   db: "Decibels",
+  miller: "Miller capacitance",
 };
 
 /**
@@ -308,9 +363,9 @@ const CALCULATORS = {
  * opens again. The server works every sum out (`solum/calculators.py`).
  */
 export async function calculatorsSheet() {
-  const { filters, series } = await tables();
+  const { filters, series, miller } = await tables();
   const pick = selectRow("calc-pick", "Calculator", CALCULATORS);
-  const sections = [filterCalculator(filters, series), ohmsCalculator(series), dividerCalculator(), combineCalculator(series), dbCalculator()];
+  const sections = [filterCalculator(filters, series), ohmsCalculator(series), dividerCalculator(), combineCalculator(series), dbCalculator(), millerCalculator(miller)];
   const showPicked = () => {
     for (const s of sections) s.hidden = s.id !== `calc-${pick.select.value}`;
     remember("solum.calculator", pick.select.value);

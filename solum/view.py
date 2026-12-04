@@ -162,7 +162,8 @@ def drawn_pins(
 
 def controls(circuit: Circuit) -> list[dict[str, Any]]:
     """One knob per pot (a dual pot's gangs share it, D-217) and one selector per switch,
-    in file order (SPEC §1); the guitar's volume is a pot like the others (D-096)."""
+    in file order (SPEC §1); the guitar's volume is a pot like the others (D-096), marked
+    `guitar` so the pane can set it apart (D-465)."""
     found: list[dict[str, Any]] = []
     cables: list[dict[str, Any]] = []
     jacks = switching_jacks(circuit)
@@ -171,7 +172,7 @@ def controls(circuit: Circuit) -> list[dict[str, Any]]:
             if p.has_volume:
                 found.append(
                     {"ref": p.ref, "kind": "pot", "label": "Guitar volume", "value": p.volume,
-                     "taper": p.taper, "rotation": p.rotation}
+                     "taper": p.taper, "rotation": p.rotation, "guitar": True}
                 )  # fmt: skip
             if p.ref in jacks:  # its input jack's cable, unless a J drawn into it has it (D-364)
                 cables.append(_cable_switch(p, "Guitar cable"))

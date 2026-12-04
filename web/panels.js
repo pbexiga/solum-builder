@@ -469,7 +469,11 @@ export function renderKnobs(el, controls, values, onChange, onGrab = () => {}, o
     el.replaceChildren(h("p", { class: "empty" }, ["This circuit has no pots or switches."]));
     return;
   }
-  el.replaceChildren(...controls.map((c) => knobControl(c, values[c.ref], onChange, onGrab, onHover)));
+  // the guitar's own volume first, set apart from the pedal's controls by a line (D-465)
+  const guitar = controls.filter((c) => c.guitar);
+  const pedal = controls.filter((c) => !c.guitar);
+  const knob = (/** @type {any} */ c) => knobControl(c, values[c.ref], onChange, onGrab, onHover);
+  el.replaceChildren(...guitar.map(knob), ...(guitar.length && pedal.length ? [h("hr", { class: "knob-divider" })] : []), ...pedal.map(knob));
 }
 
 /**

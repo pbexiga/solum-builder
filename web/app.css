@@ -877,6 +877,7 @@ table.readout tr.rail th { color: var(--text-2); }
 .knob .meta { color: var(--text-3); font-family: var(--font-mono); text-align: right; }
 .knob input[type="range"] { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); }
 .knob .segmented { grid-column: 1 / -1; }
+.knob-divider { border: none; border-top: 1px solid var(--border); margin: 0 0 12px; }
 .knobs-tools { margin-top: 10px; }
 .knobs-tools [hidden] { display: none; }
 

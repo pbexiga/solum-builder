@@ -37,7 +37,7 @@ The zoom stays while you turn knobs, change values, run again, pin or freeze. It
 
 ## Knobs & switches
 
-Every pot and switch in the circuit gets a control here, named by its label ("Distortion", "Bypass mode"). The guitar's volume, from the IN part, is a knob too.
+Every pot and switch in the circuit gets a control here, named by its label ("Distortion", "Bypass mode"). The guitar's volume, from the IN part, is a knob too: it comes first, with a line under it setting it apart from the pedal's own knobs and switches.
 
 - **Drag a knob**: the Frequency curve follows as you drag, solved in the browser, and the circuit runs again in full as soon as you pause: Probe, Scope and Bias & headroom follow. A take in the Audio pane is marked out of date until you render again.
 - **Click a switch position**: the circuit runs again in that position. Hover a position to see what it joins (*1: A2–A1, B2–B1*).

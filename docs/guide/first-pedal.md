@@ -7,7 +7,7 @@ This page takes you from an empty sheet to a working one-knob JFET boost in abou
 ## The screen
 
 - **The header**, left to right: the menus (File, Edit, Blocks, View, Tools, Help), **Board** (the circuit's stripboard, see [Stripboard](stripboard.md)), the circuit's name with a pencil to rename it, a chip saying *Not saved* or *Never saved* when there are changes to keep, the **Power** supply, **▶ Run** with its **Auto-run** switch, and **History**.
-- **The parts palette**, on the left: every part you can place, in groups (Wiring, Passive, Semiconductors, Signal & power, Misc). Hover a tile to see its key: R for a resistor, C for a capacitor, and so on.
+- **The parts palette**, on the left: every part you can place, in groups (Wiring, Passive, Semiconductors, Signal & power, Tubes, Misc). Hover a tile to see its key: R for a resistor, C for a capacitor, and so on.
 - **The sheet**, in the middle, where you draw. The +, − and Fit buttons are at its bottom right; the line under it says what a click does.
 - **The panes**, on the right: Problems, Notes, DC, Probe, Frequency, Bias & headroom, Scope, Harmonics, Knobs & switches and Audio. Click a pane's title to fold it; drag its grip (⋮⋮) to move it. View → Reset pane order puts them back; File → **Settings…** picks the theme (Solum, Dark or Light): see [Settings](settings.md). A pane with an **ⓘ** says what it shows and how to read it; a pane with **Expand** opens a large view over the sheet.
 - **More room**: the thin bars at the window's far left and far right slide the palette and the panes away: click one (or press **[** and **]**, or View → **Hide left pane** and **Hide right pane**), and the sheet takes the whole width without moving. The bar stays, so a click brings the side back; rest the pointer on it instead and the side slides out over the sheet until you move away, and a click keeps it. The app remembers which sides you hid. A pane out as a large view stays out, and a peeking side slides over it; its **Collapse** brings the panes back. Clicking a problem's mark while its side is hidden peeks that side out with the row in view.
@@ -58,7 +58,7 @@ File → **Save** (Ctrl+S) asks for a name the first time. The name then shows i
 
 ## Starting from a classic circuit instead
 
-File → **New from starter** lists the classic pedals that come with the app: the Tube Screamer, Big Muff, Fuzz Face, Rat, Klon, Blues Driver and others, some in two versions (the original, and Aion FX's build of it). Starters are read-only; File → **Save as…** makes a copy you can change. Each starter's notes (in the Notes pane) explain its parts and suggest things to try.
+File → **New from starter** lists the classic pedals that come with the app by kind (Boost, Overdrive, Distortion, Fuzz, Compressor, Tube): the Tube Screamer, Big Muff, Fuzz Face, Rat, Klon, Blues Driver, tube pedals and others, some in two versions (the original, and Aion FX's build of it). Starters are read-only; File → **Save as…** makes a copy you can change. Each starter's notes (in the Notes pane) explain its parts and suggest things to try.
 
 ## Where next
 

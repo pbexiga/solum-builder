@@ -195,7 +195,7 @@ function startField(form) {
 
 /**
  * @param {HTMLElement} host where the popup goes
- * @param {{title: string, subtitle?: string, fields: import("./fields.js").Field[], submit?: string,
+ * @param {{title: string, subtitle?: string, fields: import("./fields.js").Field[], submit?: string | false,
  *   onSubmit: (values: Record<string, string>) => Promise<string | null>, extra?: HTMLElement[], head?: Node[],
  *   onClose?: (submitted: boolean) => void, onHelp?: (page: string) => void}} spec `onClose`: called once when the form goes
  *   (saved, cancelled, Escape, or another form opened); `onHelp`: a field's `help` link clicked; `head`: buttons
@@ -217,16 +217,21 @@ export function openForm(host, spec) {
     ]),
   );
   spec.fields.forEach((f, i) => { if (f.hidden) rows[i].hidden = true; });
+  const cancel = h("button", { type: "button", "data-action": "cancel" }, ["Cancel"]);
+  // with no submit button, Cancel sits at the end of the first row, in its unit's place (D-464)
+  const inline = spec.submit === false && rows.length > 0;
+  if (inline) {
+    rows[0].classList.add("with-cancel");
+    rows[0].querySelector(".unit")?.replaceWith(cancel);
+  }
   const info = aboutButton(spec.title, spec.fields, rows);
   const form = /** @type {HTMLFormElement} */ (
     h("form", { class: "popup", "aria-label": spec.title }, [
       h("div", { class: "popup-title" }, [h("span", { class: "name" }, [spec.title]), h("span", { class: "kind" }, [spec.subtitle ?? ""]), ...(spec.head ?? []), ...(info ? [info] : [])]),
       ...rows,
       error,
-      h("div", { class: "popup-buttons" }, [
-        h("button", { type: "button", "data-action": "cancel" }, ["Cancel"]),
-        h("button", { type: "submit", class: "primary" }, [spec.submit ?? "Apply"]),
-      ]),
+      // `submit: false`: nothing to submit and no button; Enter does nothing (Blocks, Open: D-464)
+      ...(inline ? [] : [h("div", { class: "popup-buttons" }, [cancel, ...(spec.submit === false ? [] : [h("button", { type: "submit", class: "primary" }, [spec.submit ?? "Apply"])])])]),
       ...(spec.extra ?? []),
     ])
   );
@@ -255,6 +260,8 @@ export function openForm(host, spec) {
     if (e.key === "Escape") {
       e.stopPropagation();
       close();
+    } else if (e.key === "Enter" && spec.submit === false && e.target instanceof HTMLInputElement) {
+      e.preventDefault(); // nothing to submit: a lone text box would otherwise submit on Enter (D-464)
     } else if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && e.target instanceof HTMLTextAreaElement) {
       e.preventDefault(); // Enter is a new line in a text box; Ctrl+Enter applies
       form.requestSubmit();

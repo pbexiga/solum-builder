@@ -20,6 +20,8 @@ from solum.calculators import (
     led_chart,
     led_from,
     level_db,
+    miller_parts,
+    miller_view,
     ohms_view,
     pot_swap,
     pot_swap_view,
@@ -450,3 +452,46 @@ def test_the_run_sends_battery_life_only_when_one_rail_draws_it_all() -> None:
     assert op_data(OpResult({}, {}, supply={"V+": 6e-3}))["battery_life"] is None
     negative = op_data(OpResult({}, {}, supply={"V-": -6e-3}), 0.6)  # a Fuzz Face's −9 V
     assert negative["battery_life"]["text"] == "~100 h"
+
+
+# ---- Miller capacitance (D-463) ----------------------------------------------------------
+
+
+def test_miller_capacitance_by_hand() -> None:
+    """The King Nothing's second stage: 1.7 pF grid to plate at a gain of 48 is 1.7 × 49 =
+    83.3 pF, with 1.6 pF grid to cathode 84.9 pF; through 705k (R10 470k + R6 ∥ R12 235k)
+    1 / (2π × 705k × 84.9p) = 2.66 kHz."""
+    view = miller_view("48", "1.7p", "1.6p", "705k")
+    assert view["miller"] == "83.3 pF" and view["total"] == "84.9 pF"
+    assert view["working"] == "1.7 pF × (1 + 48) = 83.3 pF, + 1.6 pF = 84.9 pF"
+    assert view["corner"]["text"] == "2.66 kHz"
+    assert corner_hz(705e3, 84.9e-12) == pytest.approx(2659, rel=1e-3)
+    assert view["corner"]["effect"].startswith("Cuts treble")
+
+
+def test_miller_gain_in_db_or_inverted() -> None:
+    """34 dB is 50.1 times; a gain written −48 (inverting) counts as 48; no source, no corner."""
+    assert miller_view("34 dB", "1p")["times"] == "50.1"
+    assert miller_view("-48", "1.7p")["total"] == miller_view("48", "1.7p")["total"]
+    assert "corner" not in miller_view("48", "1.7p")
+
+
+@pytest.mark.parametrize(
+    ("gain", "across", "common", "source"),
+    [("", "1.7p", "", ""), ("48", "", "", ""), ("0", "1.7p", "", ""), ("lots", "1.7p", "", ""),
+     ("48", "-1p", "", ""), ("48", "1.7p", "", "0")],
+)  # fmt: skip
+def test_miller_refuses_what_it_cant_use(gain: str, across: str, common: str, source: str) -> None:
+    with pytest.raises(FilterError):
+        miller_view(gain, across, common, source)
+
+
+def test_miller_parts_come_from_the_cards() -> None:
+    """A tube's from its subcircuit's capacitors (the 12AX7's sheet: 1.7 pF grid to plate,
+    1.6 pF grid to cathode), a transistor's CJC and CJE, a JFET's CGD and CGS."""
+    parts = {p["id"]: p for p in miller_parts(MODELS)}
+    assert (parts["12AX7"]["across"], parts["12AX7"]["common"]) == ("1p7", "1p6")
+    assert parts["12AX7"]["names"] == ["grid to plate", "grid to cathode"]
+    assert (parts["J201"]["across"], parts["J201"]["common"]) == ("1p", "3p")
+    assert parts["2N5089"]["type"] == "bjt" and parts["2N5089"]["across"] == "4p64"
+    assert {p["type"] for p in parts.values()} == {"triode", "bjt", "jfet"}

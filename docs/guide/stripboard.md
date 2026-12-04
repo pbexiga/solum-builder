@@ -168,7 +168,13 @@ Links are drawn in lavender on both sides, and the off-board parts and their wir
 
 It starts from a base layout: the parts in signal order from the input, each net carried along a strip, a part's legs going across the strips to reach their nets, and any net left in pieces given a strip of its own across the board with each piece linked to it. That board always passes the check but is roomy. It then **searches**: thousands of random changes (slide a part, change its shape, swap two parts, take out an empty line, move a part a long way), with the cuts and links worked out again after each, and a change that makes the board better is kept. Early on a change that makes it a little worse is sometimes kept too, so the search can get out of a dead end, and that happens less and less as it goes on (the method is called simulated annealing). Parts never land on each other, and no new touching bodies are made.
 
+Links lie on the parts side, so a link may pass over a cut, as over any empty hole; its ends never go in one. Where it saves a link or some length, a net's link may end in the hole where another of the same net's links ends, one running up from it and one down: a tap, as published boards join three strips with two links (**Lift the tap** joins them back into one, see [Links](#links)).
+
 It makes four such attempts side by side, each from a different random start, and keeps the best board; when parts may stand, a fifth lays everything flat, so allowing standing never leaves a board worse than lying flat would. The best is the one with the fewest standing parts (When needed), then the smallest (columns × strips), then the fewest cuts and links, then the shortest links. Each attempt runs a fixed number of steps (more for a bigger circuit), not a fixed time, so the same circuit and choice give the same board on any computer. A board only counts if it can be wired: no shorts, every net joined, every leg on copper; if none is found you get the base layout, with *Couldn't do better than the base layout: here it is.*
+
+### High voltage kept apart
+
+On a tube's high-voltage supply, two strips side by side with more than 150 V between them are parted only by the narrow gap between the strips, which may be less than the clearance the circuit-board standard asks for (see *High voltage on the next strip* in [Problems](problems.md#tubes-and-high-voltage)). So *Lay it out for me* keeps the holes straight above and below a high-voltage run free of other nets' copper: it puts cuts beside the run's ends on the neighbouring strips, so the rest of those strips can still be used further along, and cuts away the loose copper left beside the run, as builders do with a strip cutter. The voltages come from one simulation before the search starts; a circuit that doesn't simulate is laid out as if nothing were high voltage. Only the run carrying the high voltage gets the gap: a board with nothing past 150 V is laid out as before. Keeping apart comes before size, so such a board may come out a little bigger.
 
 ### While it runs
 
@@ -203,7 +209,13 @@ Under **While editing**:
 - **Auto-grow**: the board grows to take in what's placed past its edge.
 - **Allow shorts**: a move that makes a short is allowed, and the short is shown red. Off, it's refused.
 
-**Clear board**, at the bottom, asks first. **Lay it out for me…** is at the top. **Suggest next**, in the tray's heading, turns the suggestion at the top of the tray on or off. **Hide parts** and **Flip** are on the board's own bar, shaded while they're on.
+**Clear board**, at the bottom, asks first. **Lay it out for me…** and **Box view…** are at the top. **Suggest next**, in the tray's heading, turns the suggestion at the top of the tray on or off. **Hide parts** and **Flip** are on the board's own bar, shaded while they're on.
+
+### Box view
+
+**Box view…** shows the board on the floor of each of six standard boxes (1590A, 1590B, 125B, 1590N1, 1590BB, 1590XX), all to one scale so they compare, the board centred on each. Each box's card gives its inside and outside sizes and says *Fits* with the room spare along and across (*Fits turned* when the board goes in the other way round), or *Too small* and by how much. Click a box to see it larger; **← All boxes** goes back. The pots, jacks and footswitch on the lid need room too, so a board that only just fits on the floor may not fit under them. With no board laid out, it shows the boxes' sizes alone. Nothing is saved: the app doesn't keep a box with the circuit. The sizes are from the makers' drawings (Hammond's, and Tayda's for the 125B), inside measured at the floor.
+
+![Box view: the Rangemaster's board on the floor of each standard box, each saying Fits and the room spare](img/box-view.png)
 
 A trimmer goes on as the square single-turn kind (triangle, Bourns 3362P) unless its form's **Board trimmer** says in line (Bourns 3296W); a placed one's right-click menu changes it too. A surface-mount transistor goes on the board on a TO-92 adapter, set by its form's **Mounting**.
 

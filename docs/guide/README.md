@@ -17,7 +17,8 @@ This guide opens in the app from **Help → Documentation**. Type in the search 
 - [Bias & headroom](bias-and-headroom.md): the stage chain, what clips first, and Try changes.
 - [Problems](problems.md): the rules, reading a problem, and dismissing one.
 - [Blocks](blocks.md): dropping in ready-made stages, and saving your own.
-- [Power](power.md): the Power menu, the DC jack, the battery, jacks and their cables, no power, the DC source and charge pumps.
+- [Power](power.md): the Power menu, the DC jack, the battery, jacks and their cables, no power, the DC source, charge pumps and high voltage for tubes.
+- [Tubes in pedals](tubes.md): what a tube's parts are, the parts around a triode, leakage, the heater, starved plate against high voltage, and how the app simulates a tube.
 - [Models](models.md): where each part's model comes from, your own units' figures, and adding a model.
 
 ## Hearing it
@@ -28,7 +29,7 @@ This guide opens in the app from **Help → Documentation**. Type in the search 
 ## Keeping and building
 
 - [Files and versions](files-and-versions.md): saving, opening, renaming, versions and History.
-- [Stripboard](stripboard.md): laying the circuit out on stripboard by hand or by the app, what the board checks, Lay it out for me, and the board in the build package.
+- [Stripboard](stripboard.md): laying the circuit out on stripboard by hand or by the app, what the board checks, Lay it out for me, Box view, and the board in the build package.
 - [Export and build](export.md): the parts list, bias sheet, build notes and the build package.
 - [Notes](notes.md): general notes, notes on parts and nets, and notes from blocks.
 
@@ -42,6 +43,7 @@ This guide opens in the app from **Help → Documentation**. Type in the search 
 
 ## Advanced
 
+- [Shaping a tube gain stage](tube-stage.md): reading a triode's plate curves and Bias & headroom, then what the plate and cathode resistors, the bypass cap, the supply, the load, the grid stopper and the tube itself do to a stage, with the app's numbers.
 - [Germanium transistors](germanium.md): swapping a transistor's model, entering your own unit's gain and leakage, and what the swap changes.
 - [Germanium study](germanium-study.md): the simulations behind that page, with every figure per card and per starter.
 - [Study: how the supplies are modelled](power-supply-study.md): the boost converters (the MC34063A and the 555), the high-voltage module and the charge pumps as averages, the equations, what they were checked against, the MC34063A's bursts, and the limits.

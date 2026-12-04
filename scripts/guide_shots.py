@@ -605,6 +605,32 @@ def board_review(page: Page, base: str) -> None:
     shoot(page, "board-review", "section.canvas")
 
 
+def box_view(page: Page, base: str) -> None:
+    """Box view on the Rangemaster's hand-made board: on each box's floor (D-440)."""
+    circuit = page.request.get(f"{base}api/starters/dallas-rangemaster").json()["circuit"]
+    circuit["stripboard"] = load_yaml(REPO / "tests/fixtures/stripboard/rangemaster.yaml")
+    opened_drawn(page, base, circuit, "Rangemaster board")
+    page.wait_for_selector("#board-button")
+    page.locator("#board-button").click()
+    page.locator("#board-settings summary").click()
+    page.locator("#board-box-view").click()
+    page.wait_for_selector("#box-view .box-card")
+    shoot(page, "box-view", "#box-view")
+
+
+def tube_probe(page: Page, base: str) -> None:
+    """tube-probe and triode-probe: the King Nothing with its second 12AX7 stage (V1B)
+    probed, the high-voltage banner above the results (D-429); then Probe alone, on top:
+    the plate curves and load lines (D-428)."""
+    opened(page, base, "king-nothing", probe="V1B")
+    page.wait_for_selector("#safety:not([hidden])")
+    page.wait_for_timeout(1500)
+    shoot(page, "tube-probe")
+    panes_on_top(page, "probe")
+    page.wait_for_timeout(800)
+    shoot(page, "triode-probe", "#panel-probe")
+
+
 SHOTS: dict[str, Callable[[Page, str], None]] = {
     "overview": overview,
     "first-pedal": first_pedal,
@@ -631,6 +657,8 @@ SHOTS: dict[str, Callable[[Page, str], None]] = {
     "board-two-clicks": board_two_clicks,
     "board-layout": board_layout,
     "board-review": board_review,
+    "box-view": box_view,
+    "tube-probe": tube_probe,
     "export": export,
     "settings": settings,
     "settings-mac": settings_mac,

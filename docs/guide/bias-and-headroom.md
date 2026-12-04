@@ -44,6 +44,10 @@ Click a block for its card:
 
 The unclipped level is the signal reaching a stage times its small-signal gain: what it would put out if it had unlimited room.
 
+## Triodes
+
+A tube's triode is a stage like a transistor: its block shows its gain (a cathode follower is a *buffer*), and its bar is measured at the plate (the cathode for a follower) between its two limits, named on the card: *Centred at 118 V: 76.5 V of room up (to cut-off), 61.6 V down (to grid current)*. Up is cut-off, where the grid is so far below the cathode that no current flows; down is grid current, where the grid reaches the cathode. Which comes first decides how it clips, and the cathode resistor moves it: see [Shaping a tube gain stage](tube-stage.md#cathode-resistor-and-bias). A starved-plate stage biased by its own grid current (no cathode resistor) usually can't be centred by changing one resistor, since its current with the grid at the cathode is several times its bias current: **Try changes** then finds no resistor that centres it. Use a trimmer with a target instead, as such designs do.
+
 ## The large view
 
 **Expand** opens two charts above the chain:

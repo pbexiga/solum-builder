@@ -112,7 +112,7 @@ def test_the_guitar_volume_is_listed_with_the_knobs(circuit: Builder) -> None:
     c = circuit().part("IN", "guitar", "in", source="pickup", pickup=pickup, volume="500k")
     assert controls(c.build()) == [
         {"ref": "IN", "kind": "pot", "label": "Guitar volume", "value": "500k", "taper": "A",
-         "rotation": 1.0},
+         "rotation": 1.0, "guitar": True},
         IN_CABLE,
     ]  # fmt: skip
     buffered = circuit().part("IN", "guitar", "in", volume="500k").build()

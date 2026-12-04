@@ -808,3 +808,14 @@ def test_edit_curve_history(page: Page, base_url: str) -> None:
     page.locator("#history-button").click()
     expect(pane.locator(".history-step.current")).to_have_text("Frequency curve: C3")
     expect(pane.locator(".history-heading")).to_have_count(0)
+
+
+def test_the_guitar_volume_is_set_apart_from_the_pedals_knobs(page: Page, base_url: str) -> None:
+    """D-465: the guitar's own volume comes first in Knobs & switches, a line under it, then
+    the pedal's knobs and switches."""
+    open_circuit(page, base_url)  # the TS808: IN has a 250k volume
+    body = page.locator("#knobs-body")
+    expect(body.locator("hr.knob-divider")).to_have_count(1)
+    first, second = body.locator("> *").nth(0), body.locator("> *").nth(1)
+    expect(first.locator('input[data-ref="IN"]')).to_have_count(1)
+    expect(second).to_have_class("knob-divider")

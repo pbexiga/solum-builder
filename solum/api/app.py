@@ -46,6 +46,8 @@ from solum.calculators import (
     divider_view,
     filter_view,
     led_chart,
+    miller_parts,
+    miller_view,
     ohms_view,
     pot_swap_view,
     pot_taper_chart,
@@ -932,9 +934,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/api/tools")
     def tool_tables() -> dict[str, Any]:
-        """The colour code, the converter's quantities, and the calculators' filter kinds and
-        E-series, for the Tools pages' pickers."""
-        return {**tables(), "filters": FILTER_KINDS, "series": SERIES_CHOICES}
+        """The colour code, the converter's quantities, and the calculators' filter kinds,
+        E-series and Miller parts (D-463), for the Tools pages' pickers."""
+        return {
+            **tables(),
+            "filters": FILTER_KINDS,
+            "series": SERIES_CHOICES,
+            "miller": miller_parts(models),
+        }
 
     @app.get("/api/tools/convert")
     def convert(unit: str, value: str = "", code: str = "") -> dict[str, Any]:
@@ -994,6 +1001,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def ohms_law(v: str = "", i: str = "", r: str = "", series: str = "E12") -> dict[str, Any]:
         """Calculators → Ohm's law (D-421)."""
         return ohms_view(v, i, r, series)
+
+    @app.get("/api/tools/miller")
+    def miller(
+        gain: str = "", across: str = "", common: str = "", source: str = ""
+    ) -> dict[str, Any]:
+        """Calculators → Miller capacitance (D-463)."""
+        return miller_view(gain, across, common, source)
 
     @app.get("/api/tools/pot-swap")
     def pot_swap_tool(pot: str = "", wanted: str = "") -> dict[str, Any]:

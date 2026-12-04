@@ -77,12 +77,9 @@ export function blockDialogs(host, app) {
       title: "Blocks",
       subtitle: "click a name, then click the sheet (or a wire to splice it in)",
       fields: [{ name: "q", label: "Search", kind: "text", value: "" }],
-      submit: "Insert first",
+      submit: false, // a block is picked by clicking it; Escape or Cancel closes (D-464)
       extra: [bar, list],
-      onSubmit: async () => {
-        /** @type {HTMLButtonElement | null} */ (list.querySelector("button.insert:not(:disabled)"))?.click();
-        return list.querySelector("button.insert:not(:disabled)") ? null : "No block to insert.";
-      },
+      onSubmit: async () => null,
     });
     const search = /** @type {HTMLInputElement} */ (handle.form.querySelector("#field-q"));
     search.addEventListener("input", debounce(() => refill().catch((err) => handle.showError(err.message)), 200));

@@ -1,0 +1,40 @@
+# Tubes in pedals (V)
+
+The user, 2026-12-01: build pedals with tubes (valves) in them: draw them, simulate them, probe them, check them, render them, lay them out and build them. Preamp tubes in pedals only; worked out with the user over one conversation (the answers are folded in below). Built in phases V0–V8 (round one: starved plate; round two: high voltage; then the guide), D-426 to D-460 and D-463. This is what was built; the phases are in the maintainer's `notes/PHASES-tubes.md`.
+
+## What the person gets
+- **A dual triode as a part**: a 12AX7, 12AT7 or 12AU7 placed like a dual op-amp, drawn as KiCad draws it: two triode units (V1A, V1B) and a heater unit (V1C), each in its envelope (plate, grid, cathode; the heater's two filament pins and the centre tap). The socket is assumed: a 9-pin (noval) socket in the parts list, as an IC socket is per DIP chip. **Which pin is which**: every unit's pins carry their socket pin numbers on the drawing, as KiCad's do (the 12AX7 family as KiCad and GE number them: plate 6 / grid 7 / cathode 8 on A, 1 / 2 / 3 on B, heater 4, 5 and centre tap 9; the user, 2026-12-01, D-427); the probe pane numbers them as on the tube (D-336); the wire list names them; the build package has the socket's pinout seen from the wiring side (counted clockwise from the gap).
+- **Models fitted by us** to the makers' plate curves, with grid current, valid from starved plate (9–24 V) to high voltage (~300 V).
+- **Heaters**: wired 12.6 V (pins 4 and 5) or 6.3 V (4+5 to 9); their current counted in the supply reading and battery life; a rule for heater wiring that doesn't match the supply.
+- **Bias & headroom and the probe**: a triode is a stage (cut off, grid conduction, plate saturation); its part view shows **the plate curves, the DC load line, the bias point and the AC load line**: what tube builders design with (Valve Wizard's method, every tube calculator).
+- **Rules**: a grid with no DC path (no grid leak), heater wiring and voltage, capacitor and resistor voltage ratings, a high-voltage warning with a bleeder check.
+- **A high-voltage supply, two ways**, each with a core block to paste in:
+  - **Build it yourself**: a boost controller chip (MC34063 or similar) as a behavioural part (as the charge pumps, D-093), with the inductor, high-voltage MOSFET, fast diode, capacitors and feedback divider drawn: what gets soldered. Block "HV supply · boost (<chip>)", from a cited reference design.
+  - **A bought module**: a high-voltage boost module (the kind sold for nixie tubes) as a black box (in, gnd, out; output set on the module), its figures from the seller's sheet. Block "HV supply · module (<name>)": the module, reservoir cap, bleeder, an RC filter.
+- **Ratings that reach high voltage**: capacitors up to 450 V; resistors' maximum working voltage (200 V, the user's 0.4 W 0204 metal film; the limit is the lower of that and √(P·R)).
+- **Safety wording** above a threshold taken from a cited standard (not a number from memory): a banner and the rule, plain English, saying what to do (bleeder, discharge before touching, rated parts).
+- **The board**: the tube (socket) and a bought module are off-board parts, wired like a pot; the numbered wire list names the socket's pin numbers. Everything else on the stripboard as usual. A starved-plate pedal needs no new footprints (round one); a high-voltage supply does (inductor, TO-220 MOSFET, larger high-voltage electrolytics: from makers' sheets), a phase of its own in round two.
+- **Core blocks for tube stages**: a starved-plate common-cathode gain stage and a cathode follower (round one), the same at high voltage (round two), from cited sources. **A supply block for starved plate** (the user, 2026-12-01: show how to take the adapter up for the plate): "Supply · starved plate from 12 V" (heater straight from the adapter, 12.6 V wiring; a charge-pump doubler for the plate, ~24 V; existing parts and footprints, round one). No 9 V block: running from 9 V is shown by the Valvecaster starter, wired as published (its 12.6 V heater on 9 V). One of the starved-plate starters uses one of them if a published design does.
+- **Starters, a couple of each kind**: starved plate first (the Valvecaster, Beavis Audio; a second with a published schematic), then high voltage (two with published schematics, at least one with its supply drawn). Each with its acceptance file from published figures (D-019).
+- **Help** (built as the guide's *Tubes in pedals* and *Shaping a tube gain stage*, Help → Tubes in pedals… opening the first, and the calculator in Tools → Calculators: D-463): a tubes primer Help sheet (how a triode works in a pedal, what it needs: bias, plate and cathode resistors, grid leak, heaters, starved vs high voltage, grid current and clipping, safety) and a Miller capacitance calculator (gain, plate-to-grid capacitance, source resistance → treble corner; covers transistors' Cbc too).
+
+## Parts readily available
+Every part we model or put in a block is one a builder can buy now from ordinary shops (the user, 2026-12-01): the tubes in current production (12AX7, 12AT7, 12AU7 are), the boost chip, MOSFET, diode and modules in stock at the usual suppliers. Checked when each is chosen. V0's model choice is left to the agent's judgement on that condition.
+
+## How it works
+- **Part**: a new part type, one part per unit sharing one model as chips do (D-140, D-172, D-179: the heater unit as the chip's power unit). Schema bump with a migration. Ref letter V. The JFET's DC state `"triode"` (`solum/analysis/dc.py`, rules, `audio-logic.js`) is renamed first, so "triode" means the tube.
+- **Model**: a subcircuit of behavioural sources in ngspice (no native tube device). Form chosen by a spike: Koren with a grid diode against a Dempwolf–Holters–Zölzer-style model (AES 2011), both fitted to the 12AX7 sheet and Merlin Blencowe's measured low-voltage curves (*Triodes at Low Voltages*, Valve Wizard); the one fitting better across 12–300 V, grid current included, wins (a decision). Fitted with an extension of the `fit-model` skill; records as the other models (sources, validation, ratings: plate voltage, plate dissipation, heater-cathode voltage, heater current; package pins).
+- **Live curves**: `Simulator.linearise` measures any device as an N-port (D-079); a parity test confirms a triode stage within 0.1 dB.
+- **HV chip and module**: an averaged model, so `.op`, `.ac` and the transient's start are the settled output; switching ripple a render choice, off by default (D-222). The boost chip's averaged model is checked against a switch-level reference before it's kept (a spike). The output comes from the drawn divider (chip) or the module's setting; the input draws output power over efficiency plus quiescent current.
+- **Settling**: big reservoir and cathode caps lengthen the settling search (D-122); checked on the starters, the wait cap raised only if needed.
+
+## Out of scope
+Power stages and output transformers; mains supplies and power transformers; amp builds (a later version; preamp circuits work once a high-voltage rail exists, nothing amp-specific is built); AC wall-wart supplies with multipliers (Later); pentodes and subminiature tubes; tubes on the stripboard (sockets on it, HV clearance rules: Later); microphonics and noise.
+
+## Decisions it will need
+The tube model form; the part type, refs and symbol; heater wiring and current; the triode stage's states; the HV threshold and its standard; resistor voltage rating default; the boost chip and module chosen and their models; the starters and their sources.
+
+## Open questions
+1. ~~The user's resistors~~: 200 V, a 0.4 W 0204 metal film (the user, 2026-12-02, musikding.de; D-429).
+2. Which boost chip (MC34063 is the DIY favourite; MAX1771 another) and which module(s): chosen in V6 by what publishes a datasheet and a reference design.
+3. The starters beyond the Valvecaster: chosen in V5 and V7 by published schematic and measured voltages (candidates: Butler / BK Tube Driver, madbean's tube projects, Sushi Box Black Eye). The Behringer VT999 and TC Tube Pilot have no published schematic found (2026-12-01).

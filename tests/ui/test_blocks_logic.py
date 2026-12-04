@@ -441,13 +441,73 @@ def test_block_sections_filter_and_sort(js: Page) -> None:
         "const b = await m('editor/blocks.js');"
         " const names = (s) => s.map((x) => [x.title, x.rows.map((e) => e.name)]);"
         " const shows = [{user: true, core: true}, {user: false, core: true}, {user: true, core: false}, {user: false, core: false}];"
-        " return shows.flatMap((show) => ['az', 'za'].map((o) => names(b.blockSections(arg, show, o))));",
+        " return shows.flatMap((show) => ['az', 'za'].map((o) => names(b.blockSections(arg, show, o, []))));",
         entries,
     )
     mine, core = ["My blocks", ["alpha", "Zed"]], ["Core blocks", ["a", "b2", "B10"]]
     back = lambda s: [s[0], s[1][::-1]]  # noqa: E731
     both = [[mine, core], [back(mine), back(core)]]
     assert r == [*both, [core], [back(core)], [mine], [back(mine)], *both]  # both off: both show
+
+
+KINDS = [
+    {"tag": "power", "title": "Power"},
+    {"tag": "gain", "title": "Gain"},
+    {"tag": "tube", "title": "Tube"},
+]
+
+
+def test_kind_sections_own_first_section_tag_list_order_other_last(js: Page) -> None:
+    """Each entry under the first of its own tags that is a section's (case ignored), the
+    sections in the list's order whatever the entries' order, Other last, empty ones
+    hidden, rows in the order given (D-461)."""
+    entries = [
+        {"name": "HV supply", "tags": ["tube", "power"]},
+        {"name": "Mine", "tags": ["fuzz", "gain"]},
+        {"name": "Untagged"},
+        {"name": "Vref", "tags": ["Power "]},
+        {"name": "Odd", "tags": ["fuzz"]},
+        {"name": "Stage", "tags": ["gain", "tube"]},
+    ]
+    r = run(
+        js,
+        "const f = await m('editor/files.js');"
+        " return f.kindSections(arg.entries, arg.kinds).map((s) => [s.tag, s.title, s.rows.map((e) => e.name)]);",
+        {"entries": entries, "kinds": KINDS},
+    )
+    assert r == [
+        ["power", "Power", ["Vref"]],
+        ["gain", "Gain", ["Mine", "Stage"]],
+        ["tube", "Tube", ["HV supply"]],
+        [None, "Other", ["Untagged", "Odd"]],
+    ]
+    assert (
+        run(js, "const f = await m('editor/files.js'); return f.kindSections([], arg);", KINDS)
+        == []
+    )
+
+
+def test_block_sections_split_each_layer_by_kind(js: Page) -> None:
+    """Within My blocks and Core blocks, by kind; A–Z or Z–A within each kind."""
+    entries = [
+        {"name": "b stage", "layer": "core", "tags": ["gain"]},
+        {"name": "a supply", "layer": "core", "tags": ["tube", "power"]},
+        {"name": "a stage", "layer": "core", "tags": ["gain"]},
+        {"name": "mine", "layer": "user", "tags": ["fuzz", "gain"]},
+        {"name": "untagged", "layer": "user"},
+    ]
+    r = run(
+        js,
+        "const b = await m('editor/blocks.js');"
+        " return ['az', 'za'].map((o) => b.blockSections(arg.entries, {user: true, core: true}, o, arg.kinds)"
+        ".map((l) => [l.title, l.kinds.map((k) => [k.title, k.rows.map((e) => e.name)])]));",
+        {"entries": entries, "kinds": KINDS},
+    )
+    assert r[0] == [
+        ["My blocks", [["Gain", ["mine"]], ["Other", ["untagged"]]]],
+        ["Core blocks", [["Gain", ["a stage", "b stage"]], ["Tube", ["a supply"]]]],
+    ]
+    assert r[1][1] == ["Core blocks", [["Gain", ["b stage", "a stage"]], ["Tube", ["a supply"]]]]
 
 
 def test_list_files_current_only_and_versions_newest_first(js: Page) -> None:
@@ -686,3 +746,13 @@ def test_imported_file_is_one_of_ours_or_says_why(js: Page) -> None:
     for refused, name in zip(read[2:], ["fuzz.cir", "other.json", "list.json"], strict=True):
         assert refused["error"].startswith(f"{name} isn't a Solum Builder file.")
         assert "not a SPICE netlist" in refused["error"]
+
+
+def test_tag_query_quotes_a_tag_with_a_space(js: Page) -> None:
+    """A chip's search: `tag:fuzz`, `tag:"high voltage"` (D-462)."""
+    r = run(
+        js,
+        "const f = await m('editor/files.js'); return arg.map(f.tagQuery);",
+        ["fuzz", "high voltage", " tube "],
+    )
+    assert r == ["tag:fuzz", 'tag:"high voltage"', "tag:tube"]

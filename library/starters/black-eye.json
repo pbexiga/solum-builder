@@ -8,8 +8,8 @@
   },
   "description": "Sushi Box FX's Black Eye, a high-gain tube distortion inspired by the Soldano Supercharger GTO: two 12AX7s in four common-cathode stages at high voltage, Gain between the first two, a cold third stage that clips, then Output and Tone. Drawn from Sushi Box FX's build document, values from its parts list. The plates run from HT made inside by an NE555 boost converter (the block HV supply · boost (NE555)); the drawing labels it 200 VDC. The tubes' units are lettered as this tool's (unit A on pins 6-8): the drawing's V1A is V1B here, its V2A V2B, and so on; every pin number is as drawn. Dangerous: high voltage inside, which can stop a heart. Run it from a 12 V adapter: the heaters are across the input (12.6 V wiring); the note on the sheet says what 9 V gives.",
   "tags": [
-    "distortion",
     "tube",
+    "distortion",
     "high voltage"
   ],
   "starter": true,

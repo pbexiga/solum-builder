@@ -11,7 +11,7 @@
 import { deleteJson, getJson, patchJson, postJson, putJson } from "./api.js";
 import { desktopApi } from "./desktop.js";
 import { splitValues } from "./editor/edit.js";
-import { importedFile, openSections, versionTag } from "./editor/files.js";
+import { importedFile, openSections, tagQuery, versionTag } from "./editor/files.js";
 import { closeForm, confirmed, openForm } from "./editor/form.js";
 import { readyForFinal } from "./final-check.js";
 import { popOutIcon } from "./help.js";
@@ -223,7 +223,7 @@ export function fileDialogs(host, app) {
     let query = ""; // what `entries` was searched with
     const row = (/** @type {any} */ c, /** @type {"recent" | "all"} */ key) => {
       const b = /** @type {HTMLButtonElement} */ (
-        h("button", { type: "button", role: "option", [key === "recent" ? "data-recent" : "data-circuit"]: c.id, title: c.problem ?? c.tags.join(", ") }, [c.problem ? `${c.id} (can't open)` : c.name, entryTag(c)])
+        h("button", { type: "button", role: "option", [key === "recent" ? "data-recent" : "data-circuit"]: c.id, title: c.problem ?? c.tags.join(", ") }, [c.problem ? `${c.id} (can't open)` : c.name, entryTag(c), ...(c.problem ? [] : c.tags.map(chip))])
       );
       b.disabled = Boolean(c.problem);
       b.addEventListener("click", () => {
@@ -231,6 +231,19 @@ export function fileDialogs(host, app) {
         app.leaveTo({ kind: "circuit", id: c.id });
       });
       return b;
+    };
+    /** A tag on a row: a click searches `tag:<name>` (D-462) and doesn't open the row's
+     * circuit. A span, not a button: a button can't sit inside the row's button. */
+    const chip = (/** @type {string} */ tag) => {
+      const el = h("span", { class: "tag-chip", role: "button", "data-tag-chip": tag, title: `Only circuits tagged \u201c${tag}\u201d` }, [tag]);
+      el.addEventListener("click", (event) => {
+        event.stopPropagation();
+        event.preventDefault();
+        search.value = tagQuery(tag);
+        search.focus();
+        fill().catch((err) => handle.showError(err.message));
+      });
+      return el;
     };
     const draw = () => {
       const sections = openSections(entries, view.order, view.current, Boolean(query));
@@ -389,7 +402,7 @@ export function fileDialogs(host, app) {
       subtitle: why ? "read-only" : "changes are saved with Save",
       fields: [
         { name: "name", label: "Name", kind: "text", value: c.name },
-        { name: "tags", label: "Tags", kind: "text", value: (c.tags ?? []).join(", "), hint: "Comma-separated, for search." },
+        { name: "tags", label: "Tags", kind: "text", value: (c.tags ?? []).join(", "), hint: app.isBlock() ? "Comma-separated, for search; the first kind (power, gain, tone, tube\u2026) sets its section in Blocks." : "Comma-separated, for search; the first kind (fuzz, overdrive, tube\u2026) sets a starter's section." },
         { name: "description", label: "Description", kind: "text", value: c.description ?? "" },
       ],
       extra,

@@ -7,6 +7,9 @@
     "minor": 0
   },
   "description": "Ibanez TS808 Tube Screamer, true-bypass version, from ElectroSmash's schematic. Substitutions: RC4558 for JRC4558, 1N4148 for MA150 (both listed as alternatives on the page); Q1 and Q3 are the 2SC1815 the page names, our fit to Toshiba's sheet (D-187). RA (0 Ω) is a plain connection; D8 (reverse-polarity diode) is left out.",
+  "tags": [
+    "overdrive"
+  ],
   "starter": true,
   "power": {
     "rails": {

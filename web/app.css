@@ -120,6 +120,8 @@ header > .title { display: flex; align-items: baseline; gap: 10px; min-width: 0;
 .menu button[aria-checked="true"] .menu-label::before { content: "✓ "; color: var(--accent-hi); }
 .menu button[aria-checked="false"] .menu-label::before { content: "✓ "; visibility: hidden; }
 .menu .menu-hint { color: var(--text-3); font-family: var(--font-mono); font-size: 11px; }
+.menu .menu-heading { padding: 6px 10px 2px; font-size: 11px; font-weight: 600; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.04em; user-select: none; }
+.menu .menu-heading:first-child { padding-top: 2px; }
 .menu hr { border: none; border-top: 1px solid var(--border); margin: 4px 2px; width: auto; align-self: stretch; }
 .search {
   background: var(--surface-1);
@@ -889,12 +891,15 @@ table.readout tr.rail th { color: var(--text-2); }
 .block-row .insert { flex: 1; text-align: left; background: transparent; border-color: transparent; }
 .block-row .tag, .open-list .tag { color: var(--text-3); font-family: var(--font-mono); font-size: 11px; white-space: nowrap; }
 .open-list .tag { margin-left: 10px; }
+.open-list .tag-chip { margin-left: 6px; padding: 0 6px; border: 1px solid var(--border); border-radius: 3px; color: var(--text-2); font-family: var(--font-mono); font-size: 11px; white-space: nowrap; cursor: pointer; } /* a tag: a click searches by it (D-462) */
+.open-list .tag-chip:hover { border-color: var(--accent); color: var(--text); }
 .block-row .insert:hover { background: var(--info-bg); color: var(--text); border-color: transparent; }
 .block-row button:not(.insert) { padding: 2px 8px; font-size: 12px; }
 .block-row button.danger:hover { border-color: var(--error); color: var(--text); }
 .block-bar { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; }
 .block-section { margin: 8px 0 2px; font-size: 11px; font-weight: 600; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.04em; }
 .block-section:first-child { margin-top: 0; }
+.block-kind { margin: 6px 0 2px 2px; font-size: 11px; font-weight: 600; color: var(--text-2); }
 .block-list .empty { margin: 2px 0 6px; color: var(--text-3); font-size: 13px; }
 .port-list { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 10px; }
 .port-row { display: flex; align-items: center; gap: 8px; }

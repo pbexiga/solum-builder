@@ -8,10 +8,10 @@
   },
   "description": "Takes a 12 V adapter up to about 22 V for a starved-plate tube's plates (on its own net): an LT1054 wired as TI's positive-voltage doubler (LT1054 data sheet SLVS033G, Figure 20: 1N4001 diodes, 10 µF pump, 100 µF reservoir, 2 µF on VCC). Put the plate resistors on it; keep the heaters on V+, 12 V across pins 4 and 5 (12.6 V wiring). Higher plates mean more gain and room than on 9 V, still far below a tube's usual 250 V and the 60 V where high voltage begins. The LT1054 takes up to 15 V in and gives up to 100 mA, plenty for plates that draw a milliamp or two; a TC1044S tops out at 12 V in, too close.",
   "tags": [
+    "tube",
     "power",
     "charge pump",
     "chip",
-    "tube",
     "starved plate"
   ],
   "template": true,

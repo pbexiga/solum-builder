@@ -2,10 +2,11 @@
  * Drop-down menus (DOM): header menu buttons and menus opened at a point (right-click).
  * Picking an item, a click outside or Escape closes them. Items are rebuilt each time a
  * menu opens, so their labels and disabled states are always current. An item with
- * `items` opens a submenu beside it (on hover or click).
+ * `items` opens a submenu beside it (on hover or click). A `heading` is a label over the
+ * items after it: not a button, so neither a click nor Tab lands on it (D-461).
  *
  * @typedef {{label: string, id?: string, hint?: string, checked?: boolean,
- *   disabled?: boolean, run?: () => void, items?: MenuItem[]} | "-"} MenuItem
+ *   disabled?: boolean, run?: () => void, items?: MenuItem[]} | {heading: string} | "-"} MenuItem
  */
 
 import { h } from "./panels.js";
@@ -74,6 +75,10 @@ function list(items, open) {
   for (const item of items) {
     if (item === "-") {
       el.append(h("hr", {}));
+      continue;
+    }
+    if ("heading" in item) {
+      el.append(h("div", { class: "menu-heading", role: "presentation" }, [item.heading]));
       continue;
     }
     const role = item.checked === undefined ? "menuitem" : "menuitemcheckbox";

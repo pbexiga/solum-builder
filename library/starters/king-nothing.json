@@ -8,9 +8,9 @@
   },
   "description": "Conspiracy to Commit Electronics' King Nothing (2024), a tube overdrive after the Kingsley Harlot: a J201 boost into one 12AX7's two triodes at high voltage, then Tone and Volume, with Lows and Mode toggles. Drawn from their build document as Musikding serve it with their kit, values from its parts list. The 12AX7's plates run from about 265 V made inside by an NE555 boost converter (the block HV supply · boost (NE555)); the drawing labels it 250 VDC. Both of its pages number from 1, so the supply's parts are numbered from 101 here (its D1 is D101, M1 Q102). Dangerous: high voltage inside, which can stop a heart. Run it from a 12 V adapter: the heater is across the input (12.6 V wiring); the note on the sheet says what 9 V gives.",
   "tags": [
+    "tube",
     "overdrive",
     "boost",
-    "tube",
     "high voltage"
   ],
   "starter": true,

@@ -54,6 +54,16 @@ def test_core_blocks_are_listed_and_read_only(lib: BlockLibrary) -> None:
         lib.get("nope")
 
 
+def test_blocks_are_searched_by_whole_tag(
+    lib: BlockLibrary, circuit: Callable[[str], CircuitBuilder]
+) -> None:
+    lib.create(divider(circuit).model_copy(update={"tags": ["Gain", "fuzz"]}), "Fuzz gain")
+    lib.create(divider(circuit).model_copy(update={"tags": ["fuzzy"]}), "Fuzz test")
+    assert [e.name for e in lib.entries("tag:fuzz")] == ["Fuzz gain"]
+    assert [e.name for e in lib.entries("tag:gain fuzz")] == ["Fuzz gain"]
+    assert [e.name for e in lib.entries("fuzz")] == ["Fuzz gain", "Fuzz test"]
+
+
 def test_my_blocks_sit_beside_core_ones_with_the_same_name(
     lib: BlockLibrary, circuit: Callable[[str], CircuitBuilder]
 ) -> None:

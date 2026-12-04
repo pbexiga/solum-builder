@@ -8,9 +8,9 @@
   },
   "description": "matsumin's Valvecaster: a 12AU7 tube boost and overdrive running from 9 V, two starved-plate stages, then Tone and Volume. Drawn from Beavis Audio's schematic (beavisaudio.com/projects/valvecaster, CC BY-NC-SA 4.0). Beavis letters the first stage V1A on pins 1-3; here it's V1B, as KiCad and GE number a 12AU7's sections (unit A on pins 6-8), so the pin numbers match the drawing.",
   "tags": [
+    "tube",
     "overdrive",
     "boost",
-    "tube",
     "starved plate"
   ],
   "starter": true,

@@ -178,9 +178,18 @@ class Searchable(Protocol):
     def models(self) -> list[str]: ...
 
 
+TAG_TERM = re.compile(r'(?<!\S)tag:(?:"([^"]*)"|(\S+))')  # `tag:fuzz`, `tag:"high voltage"`
+
+
 def matches(entry: Searchable, query: str, *more: str) -> bool:
-    """Case-insensitive: the query is in the name, any tag or part model, or `more`."""
-    q = query.strip().lower()
+    """Case-insensitive. Each `tag:<name>` term (quoted when it has a space) must be one
+    of the entry's tags, whole (D-462); the rest of the query, as one phrase, must be in
+    the name, any tag or part model, or `more`."""
+    query = query.lower()
+    wanted = {(quoted or bare).strip() for quoted, bare in TAG_TERM.findall(query)}
+    q = " ".join(TAG_TERM.sub(" ", query).split())
+    if not wanted <= {t.strip().lower() for t in entry.tags}:
+        return False
     texts = (entry.name, *entry.tags, *entry.models, *more)
     return not q or any(q in text.lower() for text in texts)
 

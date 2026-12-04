@@ -1,0 +1,21 @@
+{
+  "about": "The sections of File → New from starter and of the Blocks dialog, in the order shown; a file sits under the first of its own tags that is a section tag, Other when none is (D-461).",
+  "starters": [
+    {"tag": "boost", "title": "Boost"},
+    {"tag": "overdrive", "title": "Overdrive"},
+    {"tag": "distortion", "title": "Distortion"},
+    {"tag": "fuzz", "title": "Fuzz"},
+    {"tag": "compressor", "title": "Compressor"},
+    {"tag": "preamp", "title": "Preamp"},
+    {"tag": "tube", "title": "Tube"}
+  ],
+  "blocks": [
+    {"tag": "power", "title": "Power"},
+    {"tag": "bypass", "title": "Bypass"},
+    {"tag": "buffer", "title": "Buffer"},
+    {"tag": "gain", "title": "Gain"},
+    {"tag": "clipping", "title": "Clipping"},
+    {"tag": "tone", "title": "Tone"},
+    {"tag": "tube", "title": "Tube"}
+  ]
+}

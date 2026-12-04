@@ -8,8 +8,8 @@
   },
   "description": "madbean's Archibald2022, a clone of B.K. Butler's Tube Driver: an op-amp buffer and gain stage (Drive) into a 12AX7's two stages, then an EQ or Hi/Lo tone (TC) and an optional JFET buffer (BUFF) before Level. From 12 V: an LT1054 makes about -11.4 V, so the tube runs on about 17 V from V-- to V++ (starved), and an LM317 gives its heater 6.3 V. Drawn from madbeanpedals' Archibald2022 build document (2022 update). madbean's V1A (pins 1-3) is our V1B, as KiCad numbers a 12AX7's sections. Its 15 V protection zener D3 is left out (no model; it never conducts at 12 V), as are R19 and the LED (the footswitch's).",
   "tags": [
-    "overdrive",
     "tube",
+    "overdrive",
     "starved plate",
     "op-amp"
   ],

@@ -107,6 +107,7 @@ const state = {
   /** @type {Record<string, any>} */ plotted: { frequency: null, scope: null },
   /** @type {Record<string, string[]>} */ models: {},
   /** @type {any[]} */ starters: [],
+  /** @type {{starters: import("./editor/files.js").Section[], blocks: import("./editor/files.js").Section[]}} the section lists (D-461) */ sections: { starters: [], blocks: [] },
   /** @type {Array<{kind: string, hint: string}>} the capacitor guide's kinds (D-095) */ capKinds: [],
   /** @type {Record<string, {idss: number, vp: number}>} each JFET model's own Idss and Vp */ jfets: {},
   /** @type {Record<string, {hfe: number, leakage: number}>} each transistor model card's own gain and leakage (D-130) */ bjts: {},
@@ -257,6 +258,7 @@ const blocks = blockDialogs($("canvas-body"), {
   source: () => state.source,
   circuit: () => state.circuit,
   view: () => state.view,
+  kinds: () => state.sections.blocks,
   selectedItems: () => selectedItems(),
   startPlacingBlock: (block, view, name, inserted) => startPlacingBlock(block, view, name, inserted),
   go: (source) => go(source),
@@ -390,6 +392,7 @@ const menus = appMenus($("canvas-body"), schematic, {
   dirty: () => state.dirty,
   isBlock: () => isBlock(),
   starters: () => state.starters,
+  sections: () => state.sections,
   shown: () => state,
   undoLabels: () => shownStack().labels,
   selectedItems: () => selectedItems(),
@@ -2082,11 +2085,12 @@ async function start() {
   if (source) restoreLargeViews();
   menus.build();
   wireControls();
-  const [starters, models, capacitors, pickups, jfets, bjts, chips, switches, batteries, inductors] = await Promise.all([getJson("api/starters"), getJson("api/models"), getJson("api/guides/capacitors"), getJson("api/guides/pickups"), getJson("api/models/jfets"), getJson("api/models/bjts"), getJson("api/models/chips"), getJson("api/switches"), getJson("api/guides/batteries"), getJson("api/guides/inductors")]);
+  const [starters, sections, models, capacitors, pickups, jfets, bjts, chips, switches, batteries, inductors] = await Promise.all([getJson("api/starters"), getJson("api/sections"), getJson("api/models"), getJson("api/guides/capacitors"), getJson("api/guides/pickups"), getJson("api/models/jfets"), getJson("api/models/bjts"), getJson("api/models/chips"), getJson("api/switches"), getJson("api/guides/batteries"), getJson("api/guides/inductors")]);
   setSwitchKinds(switches); // before anything is drawn: a pole's lugs come from its type (D-143)
   state.batteries = batteries.states;
   state.inductors = inductors.inductors;
   state.starters = starters;
+  state.sections = sections;
   state.models = models;
   state.jfets = jfets;
   state.bjts = bjts;

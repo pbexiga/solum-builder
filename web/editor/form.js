@@ -195,7 +195,7 @@ function startField(form) {
 
 /**
  * @param {HTMLElement} host where the popup goes
- * @param {{title: string, subtitle?: string, fields: import("./fields.js").Field[], submit?: string,
+ * @param {{title: string, subtitle?: string, fields: import("./fields.js").Field[], submit?: string | false,
  *   onSubmit: (values: Record<string, string>) => Promise<string | null>, extra?: HTMLElement[], head?: Node[],
  *   onClose?: (submitted: boolean) => void, onHelp?: (page: string) => void}} spec `onClose`: called once when the form goes
  *   (saved, cancelled, Escape, or another form opened); `onHelp`: a field's `help` link clicked; `head`: buttons
@@ -225,7 +225,8 @@ export function openForm(host, spec) {
       error,
       h("div", { class: "popup-buttons" }, [
         h("button", { type: "button", "data-action": "cancel" }, ["Cancel"]),
-        h("button", { type: "submit", class: "primary" }, [spec.submit ?? "Apply"]),
+        // `submit: false`: no button, Enter alone submits (the Blocks dialog, where it would only repeat Enter)
+        ...(spec.submit === false ? [] : [h("button", { type: "submit", class: "primary" }, [spec.submit ?? "Apply"])]),
       ]),
       ...(spec.extra ?? []),
     ])
@@ -255,6 +256,9 @@ export function openForm(host, spec) {
     if (e.key === "Escape") {
       e.stopPropagation();
       close();
+    } else if (e.key === "Enter" && spec.submit === false && e.target instanceof HTMLInputElement) {
+      e.preventDefault(); // no submit button to take Enter: submit by hand
+      form.requestSubmit();
     } else if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && e.target instanceof HTMLTextAreaElement) {
       e.preventDefault(); // Enter is a new line in a text box; Ctrl+Enter applies
       form.requestSubmit();

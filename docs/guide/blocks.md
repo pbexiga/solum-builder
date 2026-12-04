@@ -6,7 +6,7 @@ A block is a piece of circuit you can drop into any sheet: a gain stage, a tone 
 
 ## Inserting a block
 
-Blocks → **Insert or manage blocks…** (or press B). Click a block's name (Enter, **Insert first**, takes the first one listed), then:
+Blocks → **Insert or manage blocks…** (or press B). Click a block's name (or press Enter in the search box for the first one listed), then:
 
 - **click a wire** to splice it in: the wire is cut and the block's input and output take its two ends (see [Your first pedal](first-pedal.md#3-drop-in-a-gain-stage));
 - or **click an empty spot**: the block lands there, its ports drawn as net labels (`in`, `out`) for you to wire.

@@ -77,7 +77,7 @@ export function blockDialogs(host, app) {
       title: "Blocks",
       subtitle: "click a name, then click the sheet (or a wire to splice it in)",
       fields: [{ name: "q", label: "Search", kind: "text", value: "" }],
-      submit: "Insert first",
+      submit: false, // Enter inserts the first block listed: a button would only repeat it
       extra: [bar, list],
       onSubmit: async () => {
         /** @type {HTMLButtonElement | null} */ (list.querySelector("button.insert:not(:disabled)"))?.click();

@@ -71,6 +71,19 @@ def test_insert_a_core_block(page: Page, base_url: str) -> None:
     assert {"in", "out", "GND"} <= labels  # the ports arrive as labels to wire up
 
 
+def test_enter_in_the_search_inserts_the_first_block(page: Page, base_url: str) -> None:
+    """No Insert first button: it only repeated Enter (the user, 2026-12-04). Enter in the
+    search box picks the first block listed and starts placing it."""
+    blank(page, base_url)
+    menu(page, "blocks-menu", "menu-insert-block")
+    expect(page.locator("form.popup button[type=submit]")).to_have_count(0)
+    page.locator("#field-q").fill("Fetzer")
+    expect(page.locator("button.insert")).to_have_count(1)
+    press(page, "Enter")
+    page.wait_for_selector("svg#schematic.placing")
+    expect(page.locator("form.popup")).to_have_count(0)
+
+
 def test_splice_a_block_into_a_wire(page: Page, base_url: str) -> None:
     blank(page, base_url)
     before = views(page)

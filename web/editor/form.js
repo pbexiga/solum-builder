@@ -217,17 +217,21 @@ export function openForm(host, spec) {
     ]),
   );
   spec.fields.forEach((f, i) => { if (f.hidden) rows[i].hidden = true; });
+  const cancel = h("button", { type: "button", "data-action": "cancel" }, ["Cancel"]);
+  // with no submit button, Cancel sits at the end of the first row, in its unit's place (D-464)
+  const inline = spec.submit === false && rows.length > 0;
+  if (inline) {
+    rows[0].classList.add("with-cancel");
+    rows[0].querySelector(".unit")?.replaceWith(cancel);
+  }
   const info = aboutButton(spec.title, spec.fields, rows);
   const form = /** @type {HTMLFormElement} */ (
     h("form", { class: "popup", "aria-label": spec.title }, [
       h("div", { class: "popup-title" }, [h("span", { class: "name" }, [spec.title]), h("span", { class: "kind" }, [spec.subtitle ?? ""]), ...(spec.head ?? []), ...(info ? [info] : [])]),
       ...rows,
       error,
-      h("div", { class: "popup-buttons" }, [
-        h("button", { type: "button", "data-action": "cancel" }, ["Cancel"]),
-        // `submit: false`: no button, Enter alone submits (the Blocks dialog, where it would only repeat Enter)
-        ...(spec.submit === false ? [] : [h("button", { type: "submit", class: "primary" }, [spec.submit ?? "Apply"])]),
-      ]),
+      // `submit: false`: no button, Enter alone submits (the Blocks dialog, where it would only repeat Enter)
+      ...(inline ? [] : [h("div", { class: "popup-buttons" }, [cancel, ...(spec.submit === false ? [] : [h("button", { type: "submit", class: "primary" }, [spec.submit ?? "Apply"])])])]),
       ...(spec.extra ?? []),
     ])
   );

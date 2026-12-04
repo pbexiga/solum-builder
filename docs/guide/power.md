@@ -1,6 +1,6 @@
 # Power
 
-A pedal's power starts at the adapter's DC plug: mains is never simulated. There are four power parts, and most circuits need none of them.
+A pedal's power starts at the adapter's DC plug: mains is never simulated. There are four power parts (the DC jack, the battery, jacks and the DC source), and most circuits need none of them. Supplies made inside the pedal, from charge pumps to a tube's high voltage, have parts of their own: see [Charge pumps and regulators](#charge-pumps-and-regulators) and [High voltage for tubes](#high-voltage-for-tubes).
 
 ## The Power menu
 
@@ -130,6 +130,22 @@ When only part of the pedal loses its supply (the battery feeds one stage, the r
 A voltage the pedal makes itself, like 18 V from a 9 V supply for more headroom, or −9 V for an op-amp's negative side, comes from a **charge pump** part (ICL7660, LT1054, MAX1044, TC1044S) wired as its datasheet shows: a flying cap from pin 2 to pin 4 makes −V+ on pin 5; a cap from pin 2 to two diodes makes 2 × V+. The **Charge pump** blocks have them drawn, with chips or with an op-amp. A **regulator** (78L12) holds 12 V from a pump's 18 V; the *12 V supply* blocks have that drawn too. An **adjustable regulator** (LM317) holds its output 1.25 V above its ADJ pin, so two resistors set it: 240 Ω from OUT to ADJ and R2 from ADJ to ground give 1.25 V × (1 + R2 / 240 Ω), such as 6.5 V for a tube's heater with R2 at 1k. It needs about 1.65 V from input to output, and Problems judges its 40 V limit from input to output, since it floats with its output.
 
 A charge pump switches at its own frequency. Problems warns when that is inside the audio band (a TC1044S pumps at about 22 kHz only with pin 1, *boost*, wired to V+). To hear its whine, turn on *Charge pump switching* in the Audio pane's Pedal drawer; renders are then about ten times slower.
+
+## High voltage for tubes
+
+A tube's plate wants 100 to 300 V (see [Tubes in pedals](tubes.md#starved-plate-and-high-voltage)), made inside the pedal from a 9 or 12 V adapter. Three parts make it, each from a published design and each in a core block with every part drawn; drop the block in and feed the tube stages from its **HT** port:
+
+- **Boost converter** (MC34063A), the *HV supply · boost (MC34063A)* blocks: a-wai's design, up to 300 V for tube plates, one with a-wai's own inductor and one with Würth's WE-TI HV in its place. The chip does what the parts drawn around it make it do, as on the real board: the timing capacitor sets its frequency, the sense resistor its peak current, the divider on pin 5 its output (1.25 V × (1 + top / bottom)), and the inductor and the diode what it can deliver. Leave one out and the run says what to draw. Its form's **ⓘ** lists them.
+- **555 timer** (NE555), the *HV supply · boost (NE555)* block: Sushi Box FX's supply from the Black Eye and King Nothing, a 555 switching a MOSFET, with a transistor on pin 5 holding the output. For now a 555 runs only as such a boost's driver, wired as the block has it.
+- **High-voltage module** (NCH6300HV), the *HV supply · module (NCH6300HV)* block: a ready-made Omnixie board, wired off the stripboard like a pot (VIN and GND from the supply, SHDN on VIN to turn it on, HVOUT to the tubes), its output set in its form (**Set to**, 100 to 230 V, as its trimmer sets it).
+
+All three are simulated by their **average**, not their switching: a boost converter switches tens of thousands of times a second, and simulating every cycle would make every pane crawl. So the output is steady in the simulation, it sags as the load grows past what the converter can hold, and the input current is what the supply really gives. Their part views ([Probing](probing.md#tubes-and-supplies)) give the output, the load against the most it holds, the input current and the switching. What the average leaves out is said there too: run lightly, the MC34063A fires in **bursts** a few hundred times a second, about 1.2 V on its output, which can whine through a pedal. Its part view gives how much of them reaches the pedal's output, and Problems warns when that's more than 30 µV peak to peak (*Boost converter's bursts reach the output*), with the filter that silences it. The 555 switches steadily above hearing, with no bursts; the module's own ripple isn't on its sheet, so it isn't shown. [Study: how the supplies are modelled](power-supply-study.md) has the equations and what they were checked against.
+
+**A starved-plate supply** needs less: *Supply · starved plate from 12 V (LT1054)* doubles a 12 V adapter to about 22 V for the plates, the heaters staying on the 12 V.
+
+A boost converter's inductor carries the whole input current in pulses: give it its **Current rating** from its sheet, or pick one of the listed power inductors in its form, which fills its ratings (see [Drawing](drawing.md#editing-a-part)). Problems checks the peak current and the voltage across it.
+
+Anything past 60 V is dangerous to touch: a banner over the results says so whenever a circuit has it, and Problems checks the bleeders, the parts' ratings and the board's spacing. See [Problems](problems.md#tubes-and-high-voltage).
 
 ## Problems about power
 

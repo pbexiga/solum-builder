@@ -5,7 +5,7 @@ Your circuits and blocks are plain JSON files in the app's data folder (`DATA_DI
 ## The File menu
 
 - **New sheet**: an empty sheet with the guitar input and the amp.
-- **New from starter**: one of the classic circuits that come with the app (read-only).
+- **New from starter**: one of the classic circuits that come with the app (read-only), listed by kind: Boost, Overdrive, Distortion, Fuzz, Compressor, Tube.
 - **Open…**: your circuits. See [Opening a circuit](#opening-a-circuit).
 - **Save** (Ctrl+S): saves over the open file. A new sheet, a starter or a read-only file asks for a name instead.
 - **Save as…**: a copy under a new name, in My circuits.
@@ -33,7 +33,7 @@ File → **Import…** takes a Solum Builder file from somewhere else: a circuit
 
 ![The Open dialog](img/open-dialog.png)
 
-File → **Open…** lists your circuits in two sections: **Recent** (the last three saved) and **All circuits**. Type in **Search** to find one by name, tag or part model: only the matches show. **Current only** hides older versions (switch it off to see them); **A–Z** and **Z–A** sort All circuits. Click a circuit to open it; Enter (**Open first**) opens the first one listed.
+File → **Open…** lists your circuits in two sections: **Recent** (the last three saved) and **All circuits**. Type in **Search** to find one by name, tag or part model: only the matches show. Each circuit's tags show as chips after its version; click one to list only the circuits with that tag (it types `tag:fuzz` in the search box, and clearing the box clears it). You can type it too: `tag:` matches a whole tag, case ignored, so `tag:fuzz` finds a circuit tagged *Fuzz* but not one named *Fuzz test* or tagged *fuzzy*. Quote a tag with a space, `tag:"high voltage"`; anything else in the box is searched as before, so `tag:fuzz germanium` is the tag and the word. **Current only** hides older versions (switch it off to see them); **A–Z** and **Z–A** sort All circuits. Click a circuit to open it; Enter (**Open first**) opens the first one listed.
 
 In the Mac app, the pop-out button beside the dialog's title (*Show the folder in Finder*) opens your circuits folder in the Finder, to back up, copy or send a file. A browser can't open a folder on the server's machine, so it has no such button; File → **Settings…** shows where the folder is.
 
@@ -54,7 +54,7 @@ Starters and core blocks are always read-only: Save on one asks for a name and m
 
 File → **Properties…** has:
 
-- **Name**, **Tags** (comma-separated, for search) and **Description**: an edit, saved with Save.
+- **Name**, **Tags** (comma-separated, for search) and **Description**: an edit, saved with Save. The first tag that is a kind (`fuzz`, `overdrive`, `tube`…) decides where a starter or block is listed in New from starter and the Blocks dialog, so put the kind first: a tube overdrive is `tube, overdrive, high voltage`.
 - The file's details: its kind, where it is (`<data>/circuits/…`), its version, when it was last saved and whether it can be changed, with **Mark as final** or **Unlock**.
 
 ## Undo and History

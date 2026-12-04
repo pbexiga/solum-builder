@@ -751,14 +751,15 @@ def test_save_reload_properties_and_search(page: Page, base_url: str) -> None:
     page.wait_for_function(f"{found}.join() === 'Saved fuzz'")
     page.locator("#field-q").fill("nothing like it")
     expect(page.locator(".open-list .empty")).to_have_text("No circuits match.")
-    # no Open first: Cancel beside the search, and Enter opens the first one listed (D-464)
+    # no Open first: Cancel beside the search; Enter picks nothing, Esc closes (D-464)
     expect(page.locator("form.popup button[type=submit]")).to_have_count(0)
     expect(page.locator(".form-row.with-cancel [data-action='cancel']")).to_be_visible()
     page.locator("#field-q").fill("germanium")
     page.wait_for_function(f"{found}.join() === 'Saved fuzz'")
     press(page, "Enter")
+    expect(page.locator("form.popup")).to_have_count(1)
+    press(page, "Escape")
     expect(page.locator("form.popup")).to_have_count(0)
-    expect(page.locator("#circuit-name")).to_have_text("Saved fuzz")
 
 
 def test_find_part_selects_and_brings_it_into_view(page: Page, base_url: str) -> None:

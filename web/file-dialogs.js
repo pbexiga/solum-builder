@@ -261,12 +261,9 @@ export function fileDialogs(host, app) {
       subtitle: "my circuits",
       head: showInFinder("circuits"),
       fields: [{ name: "q", label: "Search", kind: "text", value: "" }],
-      submit: false, // Enter opens the first circuit listed; Cancel beside the search, as Blocks (D-464)
+      submit: false, // a circuit is opened by clicking it; Escape or Cancel closes (D-464)
       extra: [h("div", { class: "block-bar" }, listControls(view, draw)), list],
-      onSubmit: async () => {
-        /** @type {HTMLButtonElement | null} */ (list.querySelector("button:not(:disabled)"))?.click();
-        return list.querySelector("button:not(:disabled)") ? null : "No circuit to open.";
-      },
+      onSubmit: async () => null,
     });
     const search = /** @type {HTMLInputElement} */ (handle.form.querySelector("#field-q"));
     search.addEventListener("input", debounce(() => fill().catch((err) => handle.showError(err.message)), 200));

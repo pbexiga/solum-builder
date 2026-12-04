@@ -230,7 +230,7 @@ export function openForm(host, spec) {
       h("div", { class: "popup-title" }, [h("span", { class: "name" }, [spec.title]), h("span", { class: "kind" }, [spec.subtitle ?? ""]), ...(spec.head ?? []), ...(info ? [info] : [])]),
       ...rows,
       error,
-      // `submit: false`: no button, Enter alone submits (the Blocks dialog, where it would only repeat Enter)
+      // `submit: false`: nothing to submit and no button; Enter does nothing (Blocks, Open: D-464)
       ...(inline ? [] : [h("div", { class: "popup-buttons" }, [cancel, ...(spec.submit === false ? [] : [h("button", { type: "submit", class: "primary" }, [spec.submit ?? "Apply"])])])]),
       ...(spec.extra ?? []),
     ])
@@ -261,8 +261,7 @@ export function openForm(host, spec) {
       e.stopPropagation();
       close();
     } else if (e.key === "Enter" && spec.submit === false && e.target instanceof HTMLInputElement) {
-      e.preventDefault(); // no submit button to take Enter: submit by hand
-      form.requestSubmit();
+      e.preventDefault(); // nothing to submit: a lone text box would otherwise submit on Enter (D-464)
     } else if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && e.target instanceof HTMLTextAreaElement) {
       e.preventDefault(); // Enter is a new line in a text box; Ctrl+Enter applies
       form.requestSubmit();

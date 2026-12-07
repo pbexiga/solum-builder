@@ -73,13 +73,13 @@ Each release is published as an image for both kinds of processor, `ghcr.io/pbex
     docker compose pull
     docker compose up -d
 
-Then open http://localhost:8000.
+Then open http://localhost:8000. Don't skip `pull`: `podman-compose` doesn't pull a missing image by itself, it tries to build it, and there's nothing to build from in that folder.
 
 It runs as it is: your circuits, blocks, models and audio files go in `data/` (**back this folder up**), and the search index and saved results in `cache/` (safe to delete at any time), both in that folder. File → **Settings…** in the app shows where they are and sets how large the cache may grow.
 
 To keep them elsewhere, or use another port, copy `.env.example` to `.env` and edit it:
 
-- `DATA_DIR`: where your files go.
+- `DATA_DIR`: where your files go: a folder of its own (on Fedora and other SELinux systems compose labels it for the container).
 - `CACHE_DIR`: where the cache goes; keep it on a local disk.
 - `PORT`: the port the app is served on (8000).
 

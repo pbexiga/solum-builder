@@ -19,7 +19,10 @@ def test_compose_runs_without_an_env_file_and_names_the_host_folders() -> None:
     the same expressions the mounts use."""
     text = (ROOT / "compose.yaml").read_text()
     service = load_yaml(ROOT / "compose.yaml")["services"]["solum-builder"]
-    assert service["volumes"] == ["${DATA_DIR:-./data}:/data", "${CACHE_DIR:-./cache}:/cache"]
+    assert service["volumes"] == [
+        "${DATA_DIR:-./data}:/data:z",
+        "${CACHE_DIR:-./cache}:/cache:z",
+    ]
     assert service["environment"]["HOST_DATA_DIR"] == "${DATA_DIR:-./data}"
     assert service["environment"]["HOST_CACHE_DIR"] == "${CACHE_DIR:-./cache}"
     assert all(":-" in use for use in re.findall(r"\$\{[^}]*\}", text))

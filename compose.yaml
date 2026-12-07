@@ -18,6 +18,8 @@ services:
     volumes:
       # Host folders. DATA_DIR holds your circuits: back it up.
       # CACHE_DIR must be on a local disk (SQLite), and is safe to delete.
-      - ${DATA_DIR:-./data}:/data
-      - ${CACHE_DIR:-./cache}:/cache
+      # `:z` labels them for SELinux (Fedora, RHEL), without which the app can't write
+      # there; elsewhere it does nothing. Give each a folder of its own.
+      - ${DATA_DIR:-./data}:/data:z
+      - ${CACHE_DIR:-./cache}:/cache:z
     restart: unless-stopped

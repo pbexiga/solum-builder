@@ -11,12 +11,16 @@
     "original": "onsemi"
   },
   "datasheet": "https://www.onsemi.com/pdf/datasheet/mc78l00a-d.pdf",
-  "note": "A behavioural model, not the chip's circuit: the sheet's typical figures (output voltage, dropout, bias current, line and load regulation) drive Solum Builder's own model of a regulator (D-227). Not modelled: its current limit and thermal shutdown (the sheet gives no figure for either), and ripple rejection falling at high frequencies (the sheet gives 120 Hz only). Its bias current, 4.2 mA, flows to ground whatever the load: from a charge pump, count it in the pump's current.",
+  "note": "A behavioural model, not the chip's circuit: the sheet's typical figures (output voltage, dropout, bias current, line and load regulation) drive Solum Builder's own model of a regulator (D-227). Not modelled: its current limit (the sheet gives no figure) and thermal shutdown, and ripple rejection falling at high frequencies (the sheet gives 120 Hz only). Its bias current, 4.2 mA, flows to ground whatever the load: from a charge pump, count it in the pump's current. Its heat, (input - output) x load plus input x bias current, is checked against what its package sheds in free air at 25 C, (TJ max - 25 C) / RthJA (D-472).",
   "ratings": {
-    "vi_max": 35.0
+    "vi_max": 35.0,
+    "rth_ja": 200.0,
+    "tj_max": 150.0
   },
   "rating_sources": {
-    "vi_max": "onsemi MC78L00A/D, Rev. 21 (2025): Absolute Maximum Ratings, Input Voltage (12 V-18 V) 35 Vdc"
+    "vi_max": "onsemi MC78L00A/D, Rev. 21 (2025): Absolute Maximum Ratings, Input Voltage (12 V-18 V) 35 Vdc",
+    "rth_ja": "onsemi MC78L00A/D, Rev. 21 (July 2025): Thermal Characteristics, TO-92 Thermal Resistance, Junction-to-Ambient 200 C/W",
+    "tj_max": "onsemi MC78L00A/D, Rev. 21 (July 2025): Absolute Maximum Ratings, Maximum Junction Temperature 150 C"
   },
   "package": {
     "name": "TO-92",

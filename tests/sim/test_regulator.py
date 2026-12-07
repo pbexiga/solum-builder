@@ -7,8 +7,11 @@ from pathlib import Path
 import pytest
 
 from solum.circuit.build import CircuitBuilder
+from solum.circuit.schema import Circuit
 from solum.models import ModelLibrary, load_models
 from solum.netlist import NetlistError
+from solum.probe import part_view
+from solum.rules.run import Checker, rule_book
 from solum.sim.native import NativeNgspice
 from solum.simulate import Simulator
 
@@ -92,3 +95,33 @@ def test_an_lm317_below_dropout_follows_its_input(sim: Simulator) -> None:
     """Less than 1.65 V from input to output (Figure 6-18 at 200 mA): the output is the
     input less about that (the rounded corner and ADJ's 50 µA add ~30 mV)."""
     assert adjusted(sim, 13.0) == pytest.approx(13.0 - 1.65, abs=0.05)
+
+
+def test_a_78l09_from_18_v_at_80_ma_is_too_hot_and_its_view_says_so(sim: Simulator) -> None:
+    """D-472, the plan's case: 9 V x 80 mA + 18 V x 3.0 mA = 0.77 W, over the 0.63 W a
+    TO-92 sheds in free air ((150 - 25) / 200); the same load on a TO-220 7809 is 40 % of
+    its 1.92 W."""
+
+    def built(model: str) -> Circuit:
+        return (
+            CircuitBuilder("hot").rail("V+", 9)
+            .part("V1", "vsource", "VS", "0", value=18.0)
+            .part("U1", "regulator", "VS", "o", "0", model=model)
+            .part("R1", "resistor", "o", "0", value="112", rating_w=1.0)
+        ).build()  # fmt: skip
+
+    d = part_view(sim, built("78L09"), "U1", "soft")["detail"]
+    iout = 8.994 / 112
+    assert d["current"] == pytest.approx(iout, rel=1e-3)
+    assert d["heat"] == pytest.approx((18.0 - 8.994) * iout + 18.0 * 0.003, rel=1e-3)
+    assert d["limit"] == pytest.approx(0.625) and d["load"] > 1.0
+    assert d["display"]["limit"] == "625 mW"
+    checker = Checker(rule_book(REPO / "library"), sim.models)
+    found = {p.rule for p in checker.check(built("78L09"), sim)[0] if "U1" in p.refs}
+    assert "regulator-too-hot" in found and "regulator-runs-hot" not in found
+    cool = part_view(sim, built("7809"), "U1", "soft")["detail"]
+    assert cool["load"] == pytest.approx(0.40, abs=0.01)
+    assert not {p.rule for p in checker.check(built("7809"), sim)[0]} & {
+        "regulator-too-hot",
+        "regulator-runs-hot",
+    }

@@ -42,6 +42,8 @@ from solum.circuit.ratings import (
     SAFE_DC,
     cap_rating,
     needs_rating,
+    regulator_heat_at,
+    regulator_limit,
     resistor_needs_rating,
     resistor_rating,
     supply_top,
@@ -1204,6 +1206,52 @@ def regulator_dropout(ctx: Context) -> Iterator[Hit]:
                 values = {"volts": _v(across), "needs": _v(needs), "model": p.model,
                           "where": _ON_INPUT, "vout": _v(params["v_out"])}  # fmt: skip
             yield Hit(p.ref, (ctx.net(p, "in"), ctx.net(p, "out")), values)
+
+
+def _regulator_heat(ctx: Context, p: Regulator) -> tuple[float, float] | None:
+    """A regulator's heat and its package's limit in free air (D-472); None without the
+    limit in its record or its output current in the run."""
+    assert ctx.op is not None
+    model = ctx.model(p)
+    limit = regulator_limit(model)
+    heat = regulator_heat_at(p, model, ctx.n, ctx.op.voltages, ctx.op.currents)
+    return None if limit is None or heat is None else (heat, limit)
+
+
+def _heat_values(ctx: Context, p: Regulator, power: float, limit: float) -> dict[str, str]:
+    package = ctx.model(p).info.package
+    small = package is not None and package.name.startswith("TO-92")
+    bigger = (
+        "the same voltage in a TO-220 (a 7809 for a 78L09, near 2 W in free air)"
+        if small
+        else "a heatsink bolted to its tab"
+    )
+    return {
+        "power": format_quantity(power, "W"),
+        "limit": format_quantity(limit, "W"),
+        "share": f"{power / limit:.0%}",
+        "model": p.model,
+        "package": package.name if package else "its package",
+        "bigger": bigger,
+    }
+
+
+@check("operating_point")
+def regulator_too_hot(ctx: Context) -> Iterator[Hit]:
+    """More heat than its package sheds in free air (D-472): it shuts itself down."""
+    for p in ctx.parts(Regulator):
+        found = _regulator_heat(ctx, p)
+        if found is not None and found[0] > found[1]:
+            yield Hit(p.ref, values=_heat_values(ctx, p, *found))
+
+
+@check("operating_point")
+def regulator_runs_hot(ctx: Context) -> Iterator[Hit]:
+    """Within its package's limit but past `POWER_MARGIN` of it (D-472), as a resistor's."""
+    for p in ctx.parts(Regulator):
+        found = _regulator_heat(ctx, p)
+        if found is not None and POWER_MARGIN * found[1] < found[0] <= found[1]:
+            yield Hit(p.ref, values=_heat_values(ctx, p, *found))
 
 
 @check("operating_point")

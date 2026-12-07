@@ -669,6 +669,8 @@ def _regulator(e: _Emitter, p: Regulator) -> None:
     pins = {name: e.pin(p, name) for name in ("in", "gnd", "out")}
     if e.sense:
         pins = e.sense_pins(p, pins)
+    elif e.meter:  # its output current, `"U1.io"` (into the pin: minus what it gives), D-472
+        pins["out"] = _meter(e, p, "out", pins["out"], "io")
     vin, gnd, out = pins["in"], pins["gnd"], pins["out"]
     inner = f"{p.ref.lower()}_reg"
     vi = f"v({vin},{gnd})"

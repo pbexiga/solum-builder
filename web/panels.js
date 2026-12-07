@@ -126,6 +126,19 @@ function partDetail(part) {
         ],
         curve: false,
       };
+    case "regulator": { // D-472
+      const heat = d.display.heat == null ? "—" : d.limit ? `${d.display.heat} of ${d.display.limit} (${pct(d.load)})` : `${d.display.heat} (no limit in its record)`;
+      const flag = d.load == null ? "" : d.load > 0.5 ? "flag-warn" : "flag-ok";
+      return {
+        rows: [
+          ["Output", cell("out", volts(d.out))],
+          ["Load", cell("current", d.display.current ?? "—")],
+          ["Heat", h("td", { class: flag, "data-field": "heat" }, [heat])],
+        ],
+        curve: false,
+        hint: `Heat is the load times the drop from input to output, plus its bias current. The limit is what its ${d.package ?? "package"} sheds in free air at 25 °C, from its datasheet; a heatsink sheds more. Keep it under half inside a box.`,
+      };
+    }
     case "capacitor":
       return {
         rows: [

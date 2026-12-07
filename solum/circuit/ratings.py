@@ -1,11 +1,12 @@
 """Voltage ratings (D-203, D-360, D-429): the capacitor ratings sold by kind, what a supply
 calls for, the ratings *Use suggested ratings* fills in, a resistor's working voltage, and
-where a voltage stops being safe to touch."""
+where a voltage stops being safe to touch; a regulator's heat against its package (D-472)."""
 
 from collections.abc import Mapping
 
 from solum.circuit.connectivity import Nets
-from solum.circuit.schema import RATED, Battery, Capacitor, Circuit, Resistor
+from solum.circuit.schema import RATED, Battery, Capacitor, Circuit, Regulator, Resistor
+from solum.models import Model
 from solum.units import parse_value
 
 CAP_MARGIN = 0.8  # a capacitor with more than this share of its rating across it is too close
@@ -32,6 +33,9 @@ HEATER_TOLERANCE = 0.1
 # volts: the most across a resistor: the user's own, a 0.4 W 0204 metal film (musikding.de,
 # "Maximum voltage 200V"); its power rating limits it below √(P·R) (D-429)
 RESISTOR_MAX_V = 200.0
+# °C around a regulator: its sheet's own 25 °C, where (TJ max - 25) / RθJA is the heat its
+# package sheds in free air; the warning at half of it leaves room for a warm box (D-472)
+AMBIENT_C = 25.0
 # volts: resistor working voltages to suggest, with what gives each (D-446): the 0204's
 # (above), the 0207 metal film's (Yageo MF0207, Vishay MRS25, TE LR1, D-429), and a
 # high-voltage metal glaze's (Vishay VR25: 1600 V DC, 100k to 22M, its sheet's Table)
@@ -160,3 +164,41 @@ def resistor_voltages(
         if isinstance(p, Resistor) and ends is not None and resistor_needs_rating(p, ends):
             found[p.ref] = abs(ends[0] - ends[1])
     return found
+
+
+def regulator_limit(model: Model) -> float | None:
+    """Watts a regulator's package sheds in free air with no heatsink: (its `tj_max` −
+    `AMBIENT_C`) / its `rth_ja`, both from its sheet (D-472); None if its record lacks them."""
+    ratings = model.info.ratings
+    if "tj_max" not in ratings or "rth_ja" not in ratings:
+        return None
+    return (ratings["tj_max"] - AMBIENT_C) / ratings["rth_ja"]
+
+
+def regulator_heat(model: Model, vin: float, vgnd: float, vout: float, iout: float) -> float:
+    """Watts a linear regulator turns into heat: its output current across the drop from
+    input to output, and its bias current (`i_bias`, to its gnd or ADJ pin) across input to
+    that pin (D-472). Volts are its pins'; `iout` what it gives at its output."""
+    return (vin - vout) * iout + (vin - vgnd) * model.info.params["i_bias"]
+
+
+def regulator_output(part: Regulator, nets: Nets, currents: Mapping[str, float]) -> float | None:
+    """Amps a regulator gives at its output in an `.op` run: its out pin's meter (D-472,
+    `"U1.io"`, into the pin), turned round; None if the run didn't meter it."""
+    given = currents.get(f"{part.ref}.io")
+    return None if given is None else max(-given, 0.0)
+
+
+def regulator_heat_at(
+    part: Regulator,
+    model: Model,
+    nets: Nets,
+    voltages: Mapping[str, float],
+    currents: Mapping[str, float],
+) -> float | None:
+    """`regulator_heat` at an `.op` run's voltages and currents; None without its meter."""
+    iout = regulator_output(part, nets, currents)
+    if iout is None:
+        return None
+    vin, vgnd, vout = (voltages[nets.net_of(part.ref, pin)] for pin in ("in", "gnd", "out"))
+    return regulator_heat(model, vin, vgnd, vout, iout)

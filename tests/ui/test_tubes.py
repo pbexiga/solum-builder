@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 from playwright.sync_api import Page, expect
 
-from tests.ui.conftest import click_part, open_fixture
+from tests.ui.conftest import click_part, open_circuit, open_fixture
 from tests.ui.test_editor import click_at, drawn_refs, new_circuit, views, wait_for_view
 
 pytestmark = pytest.mark.ui
@@ -82,3 +82,14 @@ def test_a_high_voltage_circuit_shows_the_safety_banner(page: Page, base_url: st
     banner = page.locator("#safety")
     expect(banner).to_be_visible()
     expect(banner).to_contain_text("250 V on V+: dangerous to touch")
+
+
+def test_a_regulators_part_view_shows_its_heat(page: Page, base_url: str) -> None:
+    """D-472: the Archibald's LM317 makes the heaters' 6.3 V from 12 V at about 305 mA:
+    1.74 W of the 1.92 W a TO-220 sheds in free air, flagged (over half)."""
+    open_circuit(page, base_url, "archibald2022", timeout=60_000)
+    click_part(page, "IC3")
+    heat = page.locator('[data-field="heat"]')
+    expect(heat).to_contain_text("of 1.92 W (90")
+    expect(heat).to_have_class(re.compile(r"\bflag-warn\b"))
+    expect(page.locator('[data-field="current"]')).to_contain_text("mA")

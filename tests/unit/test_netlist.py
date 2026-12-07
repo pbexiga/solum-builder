@@ -213,6 +213,17 @@ def test_a_block_alone_leaks_its_undriven_ports(models: ModelLibrary) -> None:
     assert "R_PORT_out" not in lines
 
 
+def test_an_op_meters_a_regulators_output(models: ModelLibrary, circuit: Builder) -> None:
+    """D-472: in an `.op` its out pin goes through a 0 V source, read as `"U1.io"`; other
+    analyses have none."""
+    b = circuit("reg").rail("V+", 18.0).part("IN", "guitar", "in").part("OUT", "amp", "o")
+    b.part("U1", "regulator", "V+", "o", "0", model="78L09")
+    op = generate_netlist(b.build(), models, Op())
+    assert op.meters == {"U1.io": "V_MU1_out"}
+    assert "V_MU1_out o m_u1_out DC 0" in op.text.splitlines()
+    assert generate_netlist(b.build(), models, Ac()).meters == {}
+
+
 def chips(circuit: Builder) -> CircuitBuilder:
     """D-180: a 4049 stage (one inverter biased, the spares' inputs grounded), an LM13700
     VCA through its diodes and buffer (half b spare), and a CA3080 single."""

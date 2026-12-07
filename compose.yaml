@@ -1,9 +1,10 @@
 # `docker compose up` serves Solum Builder on http://<host>:${PORT:-8000}
-# It runs as it is. To keep things elsewhere or use another port, copy `.env.example` to
+# It pulls the published image (D-473); with no network, or `docker compose up --build`,
+# it builds its own from this folder's Dockerfile. It runs as it is. To keep things elsewhere or use another port, copy `.env.example` to
 # `.env` next to this file and edit it.
 services:
   solum-builder:
-    image: solum-builder:latest
+    image: ghcr.io/pbexiga/solum-builder:latest
     build:
       context: .
       target: runtime   # the Dockerfile's last stage is the dev image

@@ -1,10 +1,11 @@
-# A release, built by GitHub from a tagged commit (D-330, D-346). A v* tag builds the
+# A release, built by GitHub from a tagged commit (D-330, D-346, D-473). A v* tag builds the
 # Docker image on x86-64 and ARM64 Linux from a clean checkout and smoke-tests it (`linux`), builds
 # the Mac app with the same `make mac-app` as on a Mac and attests where it came from
 # (`mac-app`, after the maintainer's Approve in the `release` environment), and, only when
 # all are green, leaves a draft release with the .dmg for the maintainer to write up and
-# publish (`draft`). Run by hand (Actions → Release → Run workflow) it does the same but
-# the draft: the .dmg stays a workflow artifact, a check before tagging.
+# publish (`draft`) and publishes the image as ghcr.io/<owner>/solum-builder:<version> and
+# :latest, both processors in one (`image`). Run by hand (Actions → Release → Run workflow) it does the same but
+# the draft and the image: the .dmg stays a workflow artifact, a check before tagging.
 # The repository variable LINUX_CHECKS picks the Linux rows: both (unset), x64, arm or off
 # (docs/maintain/release.md).
 # Signed and notarised only when the certificate secrets exist; pull requests never run this.
@@ -35,6 +36,7 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+      packages: write  # this row's image, pushed by digest from a tag; `image` names it
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -65,6 +67,49 @@ jobs:
       - name: The server's log
         if: always()
         run: docker logs solum 2>&1 | tail -50 || true
+
+      # From a tag, the image just tested goes to GitHub's registry with no name yet (by
+      # its digest); `image` names it only when every row and the Mac build are green.
+      - name: Signed in to GitHub's registry
+        if: github.ref_type == 'tag'
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >>"$GITHUB_ENV"
+          echo "VERSION=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' solum/__init__.py)" >>"$GITHUB_ENV"
+
+      - name: The image, pushed by digest (the same layers, from the cache)
+        if: github.ref_type == 'tag'
+        id: push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc  # v7.4.0
+        with:
+          context: .
+          target: runtime
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ env.VERSION }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.licenses=AGPL-3.0-only
+          cache-from: type=gha,scope=runtime-${{ matrix.cache }}
+
+      - name: The digest, for `image`
+        if: github.ref_type == 'tag'
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/digests"
+          touch "$RUNNER_TEMP/digests/${DIGEST#sha256:}"
+
+      - name: The digest as a workflow artifact
+        if: github.ref_type == 'tag'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: digest-${{ matrix.cache }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
+          retention-days: 1
 
   mac-app:
     runs-on: macos-latest  # Apple Silicon; make mac-app refuses anything else
@@ -189,8 +234,47 @@ jobs:
           VERSION: ${{ needs.mac-app.outputs.version }}
         run: |
           dmg="dist/Solum-Builder-$VERSION.dmg"
-          sed -e "s|@VERSION@|$VERSION|g" -e "s|@TAG@|$GITHUB_REF_NAME|g" -e "s|@REPO@|$GITHUB_REPOSITORY|g" \
+          sed -e "s|@VERSION@|$VERSION|g" -e "s|@TAG@|$GITHUB_REF_NAME|g" -e "s|@REPO@|$GITHUB_REPOSITORY|g" -e "s|@OWNER@|${GITHUB_REPOSITORY_OWNER,,}|g" \
             packaging/mac/release-notes.md >"$RUNNER_TEMP/notes.md"
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
             --title "Solum Builder $VERSION" --notes-file "$RUNNER_TEMP/notes.md" \
             "$dmg" "$dmg.sha256"
+
+  # The published image (D-473): from a tag, when both Linux rows and the Mac build are
+  # green, the two rows' images joined into one name that serves either processor, tagged
+  # <version> and latest. Not when LINUX_CHECKS leaves a row out: an image for one
+  # processor only would replace `latest` for everyone. Deleting a release or a tag
+  # leaves this in the registry (docs/maintain/release.md, "A bad release").
+  image:
+    needs: [linux, mac-app]
+    if: >-
+      github.ref_type == 'tag' && !cancelled() && needs.mac-app.result == 'success'
+      && needs.linux.result == 'success'
+      && vars.LINUX_CHECKS != 'x64' && vars.LINUX_CHECKS != 'arm' && vars.LINUX_CHECKS != 'off'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131  # v7.0.0
+        with:
+          pattern: digest-*
+          path: ${{ runner.temp }}/digests
+          merge-multiple: true
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069  # v4.4.1
+
+      - name: Both images under one name, <version> and latest
+        env:
+          TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.mac-app.outputs.version }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          cd "$RUNNER_TEMP/digests"
+          sources=()
+          for digest in *; do sources+=("$image@sha256:$digest"); done
+          [ "${#sources[@]}" -eq 2 ] || { echo "::error::expected two digests, one per processor: ${sources[*]}"; exit 1; }
+          docker buildx imagetools create -t "$image:$VERSION" -t "$image:latest" "${sources[@]}"
+          docker buildx imagetools inspect "$image:$VERSION"

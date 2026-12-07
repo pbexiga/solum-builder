@@ -65,13 +65,17 @@ To update, download the new `.dmg` and drag the app to Applications again, repla
 
 You need Docker (or Podman) with Compose, on an x86-64 (amd64) or ARM64 machine (a Raspberry Pi 5, an Apple Silicon Mac). With Podman, run `podman compose` in place of `docker compose`; it needs a compose provider installed (`podman-compose`, or Docker Compose).
 
-    git clone <this repository>
-    cd solum-builder
-    docker compose up
+Each release is published as an image for both kinds of processor, `ghcr.io/pbexiga/solum-builder`, so all you need is the compose file, in a folder of its own:
 
-Then open http://localhost:8000. The first `docker compose up` builds the image, which takes a few minutes.
+    mkdir solum-builder && cd solum-builder
+    curl -fLO https://raw.githubusercontent.com/pbexiga/solum-builder/main/compose.yaml
+    mkdir data cache
+    docker compose pull
+    docker compose up -d
 
-It runs as it is: your circuits, blocks, models and audio files go in `data/` (**back this folder up**), and the search index and saved results in `cache/` (safe to delete at any time), both in the repo's folder. File → **Settings…** in the app shows where they are and sets how large the cache may grow.
+Then open http://localhost:8000.
+
+It runs as it is: your circuits, blocks, models and audio files go in `data/` (**back this folder up**), and the search index and saved results in `cache/` (safe to delete at any time), both in that folder. File → **Settings…** in the app shows where they are and sets how large the cache may grow.
 
 To keep them elsewhere, or use another port, copy `.env.example` to `.env` and edit it:
 
@@ -79,13 +83,15 @@ To keep them elsewhere, or use another port, copy `.env.example` to `.env` and e
 - `CACHE_DIR`: where the cache goes; keep it on a local disk.
 - `PORT`: the port the app is served on (8000).
 
-The repo comes with the two default folders, `data/` and `cache/`. If you point `DATA_DIR` or `CACHE_DIR` somewhere else, or start the image yourself with `podman run` or `docker run`, create the folders first (`mkdir -p /path/to/data /path/to/cache`): Podman stops with an error when a folder it should mount isn't there.
+The `.env.example` to copy is [in the repository](.env.example) (`curl -fLO https://raw.githubusercontent.com/pbexiga/solum-builder/main/.env.example`). If you point `DATA_DIR` or `CACHE_DIR` somewhere else, or start the image yourself with `podman run` or `docker run`, create the folders first (`mkdir -p /path/to/data /path/to/cache`): Podman stops with an error when a folder it should mount isn't there.
 
-To update: `git pull`, then `docker compose up --build`. Your data folder is not touched. If the page looks wrong straight after an update, reload it once with Ctrl+Shift+R.
+To update: `docker compose pull`, then `docker compose up -d`. Your data folder is not touched. If the page looks wrong straight after an update, reload it once with Ctrl+Shift+R. To stay on one version, put it in place of `latest` in `compose.yaml` (`ghcr.io/pbexiga/solum-builder:1.4.0`); the versions are on the [releases page](https://github.com/pbexiga/solum-builder/releases).
+
+**Building the image yourself** instead (a few minutes): `git clone` the repository, then `docker compose up --build` in its folder, which comes with `data/` and `cache/`; to update, `git pull` and the same again. Compose builds too when it can't pull the image.
 
 To run from source instead: Python 3.12 and your system's ngspice shared library (`libngspice`), then `pip install .` in a virtual environment and `solum serve`.
 
-To run it on a NAS or another machine that doesn't build images, see [`docs/NAS.md`](docs/NAS.md).
+To run it on a NAS or home server, see [`docs/NAS.md`](docs/NAS.md).
 
 ## First steps
 

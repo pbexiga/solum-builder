@@ -117,7 +117,7 @@ Application Support, not Documents: no permission prompt on first launch, and iC
 - The `.dmg` is named without a space: GitHub renames release files with spaces.
 - Only the maintainer pushes `v*` tags (a tag ruleset). The steps, for people and agents, are `docs/maintain/release.md`; the agent drafts *What's new*, the maintainer edits and publishes (D-331).
 - Versions: D-328. 1.1.0 is the release with the Mac app and ARM64 Linux.
-- The Docker side is unchanged: `git pull`, `docker compose up --build`. Published images are a later version's.
+- The Docker side is unchanged: `git pull`, `docker compose up --build`. Published images are a later version's (built in D-473).
 
 ## 9. Process around it (GitHub)
 

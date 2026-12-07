@@ -41,8 +41,7 @@ are theirs: merging, tagging, approving and publishing (D-331).
    the image on a clean machine (D-346); do it by hand when the check is off, or after a
    change to `compose.yaml` or `.env.example`, which it doesn't use.
 10. **Tag** `vX.Y.Z` on `main`'s merged commit and push the tag (`git tag vX.Y.Z`,
-   `git push origin vX.Y.Z`). `make image-tar` writes the image for copying to a machine
-   that won't build it (`docs/NAS.md`).
+   `git push origin vX.Y.Z`).
 11. **Approve the release build.** The tag starts the **Release** workflow
    (`.github/workflows/release.yml`, D-330, D-346). The Linux check starts at once
    ([The Linux check](#the-linux-check)); the Mac build waits in the `release` environment
@@ -50,13 +49,17 @@ are theirs: merging, tagging, approving and publishing (D-331).
    checks the tag is `v` + `__version__`, runs the same `make mac-app` (tests, app, smoke
    test, `.dmg`) and attests where the `.dmg` came from (about 20 minutes). When the Mac build
    and both Linux rows are green, the `draft` job makes a **draft release** with the `.dmg`
-   and its `.sha256`. Any of them red: no draft.
+   and its `.sha256`, and the `image` job publishes the Docker image as `<version>` and
+   `latest` ([The published image](#the-published-image)). Any of them red: no draft and no
+   image.
 12. **Finish the draft.** Download its `.dmg` and open it on your Mac: it must ask for Open
    Anyway (it's the downloaded one now), then run a starter. Paste *What's new* into the
    notes (drafted in step 13; the template, `packaging/mac/release-notes.md`, has the rest: the Open Anyway steps, that
    it's signed by us and not by Apple, `make mac-app`, how to check the download, Docker's
    update). Once the app is signed by a Developer ID, replace the template's "Why macOS asks"
-   paragraph. Then **Publish release**.
+   paragraph. Then **Publish release**. Then, in an empty folder, the README's Docker steps
+   (download `compose.yaml`, `docker compose pull`, `docker compose up -d`): it must pull the
+   new version (Help → About) and run a starter.
 13. **What's new** *(agent, while the build runs)*: drafted for the maintainer to edit and
    paste, never published by the agent. From `git log <last tag>..v<new>`, the pull
    requests merged since and the D-entries added since: what a user would look for, in
@@ -105,13 +108,38 @@ before every pull request.
   `arm` only ARM64; `off` none (the draft then waits only for the Mac build). Any other
   value runs both.
 - **Removing it:** delete the `linux` job, and `linux` from the `draft` job's `needs` and
-  its `if` (`needs.linux.result …`).
+  its `if` (`needs.linux.result …`); the `image` job goes with it.
+
+## The published image
+
+From a tag, each Linux row pushes the image it has just smoke-tested to GitHub's registry
+by its digest, with no name (the same layers, from the build's cache). When both rows and
+the Mac build are green, the `image` job joins the two into one name that serves either
+processor, `ghcr.io/pbexiga/solum-builder`, tagged `<version>` and `latest` (D-473). This
+is what `compose.yaml` pulls; it still builds from the Dockerfile when it can't.
+
+- **Not when a row is off.** With `LINUX_CHECKS` set to `x64`, `arm` or `off`, nothing is
+  published: an image for one processor would replace `latest` for everyone. Publish by
+  hand then, or re-run the tag with both rows.
+- **The registry keeps its own copy.** Deleting a release or a tag on GitHub leaves its image
+  where it was, and `latest` still points at it. **A bad release:** on the repository's
+  **Packages → solum-builder → Package settings** (or *Manage versions*), delete the bad
+  version, then point `latest` back at the last good one:
+  `docker buildx imagetools create -t ghcr.io/pbexiga/solum-builder:latest ghcr.io/pbexiga/solum-builder:<good version>`
+  (after `docker login ghcr.io` with a token that may write packages). A re-run of the same
+  tag overwrites both names.
+- **Leftovers.** A run that pushed one row and then failed leaves an untagged version on the
+  Packages page; delete it there, or leave it (it is never pulled).
 
 ## Once, in the repository's settings
 
 - **Environments → New environment `release`**: Required reviewers, yourself; *Prevent
   self-review* off (you are the one who tags). Deployment branches and tags: *Selected*,
   the tag rule `v*` and the branch `main`.
+- **The package, after the first published image:** Packages → solum-builder → Package
+  settings → *Change visibility* → **Public** (a new package starts private, so nobody
+  could pull it), and check it is linked to this repository (the image's
+  `org.opencontainers.image.source` label does it).
 - **Rules → New tag ruleset** for `v*`: restrict creations, updates and deletions, with
   yourself (repository admin) in the bypass list, so only you can push a release tag.
 - **Signing, when there's an Apple Developer account** (the workflow signs only when they

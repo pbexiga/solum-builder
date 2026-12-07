@@ -17,8 +17,8 @@ Different:
 | Runs on | An Apple Silicon Mac, macOS 14 or later | Any computer with Docker or Podman: Linux, Windows, an Intel Mac, a NAS (x86-64 or ARM64) |
 | Opens in | Its own window, from Applications or the Dock | A browser tab, at `http://localhost:8000` |
 | Reached from | This Mac only | Any device that can reach the machine it runs on, if you open its port (a NAS, a home server) |
-| Installed by | Dragging the app from the `.dmg` | `git clone` and `docker compose up`, which builds the image |
-| Updated by | Replacing the app with the new one | `git pull`, then `docker compose up --build` |
+| Installed by | Dragging the app from the `.dmg` | Downloading `compose.yaml`, then `docker compose pull` and `docker compose up -d` |
+| Updated by | Replacing the app with the new one | `docker compose pull`, then `docker compose up -d` |
 | Your files | `~/Library/Application Support/Solum Builder/`, moved with **Change…** in Settings | `data/` in the app's folder, moved by setting `DATA_DIR` in `.env` and restarting |
 | Downloads | Ask where to save | Go where the browser puts downloads |
 | Links to other sites | Open in your default browser | Open in a new tab |

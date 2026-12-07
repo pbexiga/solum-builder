@@ -42,7 +42,7 @@ Never use sudo or install anything system-wide (no dnf, no pip outside a venv). 
 ### Simplicity
 - Simplest thing that meets the phase's acceptance criteria. No speculative abstractions, plugin systems or config options nobody asked for.
 - No new dependency without a DECISIONS.md entry saying why the standard library or an existing dependency can't do it.
-- Every Python package that ships is pinned in `constraints.txt` (D-469). After changing `pyproject.toml`'s dependencies run `make constraints` (a unit test fails until you do) and `make dev-image`. Pins move to newer versions once per release, in their own pull request (`docs/maintain/release.md`, step 14), not in passing.
+- Every Python package that ships is pinned in `requirements.txt` (D-469). After changing `pyproject.toml`'s dependencies run `make constraints` (a unit test fails until you do) and `make dev-image`. Pins move to newer versions once per release, in their own pull request (`docs/maintain/release.md`, step 14), not in passing.
 - Delete dead code; don't comment it out.
 
 ### Code style

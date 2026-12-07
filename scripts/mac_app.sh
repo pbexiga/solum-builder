@@ -56,7 +56,7 @@ export MAMBA_ROOT_PREFIX="$BUILD/mamba-root"
 
 say "Python $PYTHON_VERSION and the packages"
 [ -x "$BUILD/venv/bin/python" ] || "$TOOLS/uv" venv --quiet --python "$PYTHON_VERSION" "$BUILD/venv"
-"$TOOLS/uv" pip install --quiet --python "$BUILD/venv/bin/python" -c constraints.txt -e '.[dev,mac]'
+"$TOOLS/uv" pip install --quiet --python "$BUILD/venv/bin/python" -c requirements.txt -e '.[dev,mac]'
 PY="$BUILD/venv/bin/python"
 
 NG="$BUILD/ngspice"

@@ -67,6 +67,6 @@ Everything downloaded is pinned with its SHA-256, at the top of `scripts/mac_app
   build/mac/tools/micromamba env export -p /tmp/pdflibs --explicit --md5
   ```
   Then build, and open a build package's PDFs.
-- **Python packages**: `constraints.txt`, the same pins as the image (D-469): `make constraints UPGRADE=1` on Linux updates both.
+- **Python packages**: `requirements.txt`, the same pins as the image (D-469): `make constraints UPGRADE=1` on Linux updates both.
 
 After any of these, do the hand checks in [release.md](release.md).

@@ -28,7 +28,7 @@ ACCEPT_JOBS ?= 4
 PAR := -n $(JOBS)
 ACCEPT_PAR := -n $(ACCEPT_JOBS) --dist loadfile
 
-.PHONY: help dev-image image image-tar run test ruff jslint lint check accept layout perf bench hooks schema mac-app
+.PHONY: help dev-image image image-tar run test ruff jslint lint check accept layout perf bench hooks schema constraints mac-app
 
 help:
 	@echo "make dev-image  build the dev image (do this first, and after changing dependencies)"
@@ -46,6 +46,7 @@ help:
 	@echo "make image-tar  save the runtime image to dist/ for copying to the NAS"
 	@echo "make hooks      install the git pre-commit hook"
 	@echo "make schema     regenerate docs/circuit.schema.json from the Pydantic models"
+	@echo "make constraints  pin what pyproject.toml added in constraints.txt; UPGRADE=1 moves every pin to the newest (D-469)"
 	@echo "make mac-app    build the Mac app into dist/ (on an Apple Silicon Mac; docs/maintain/mac-app.md)"
 
 dev-image:
@@ -124,6 +125,16 @@ hooks:
 # The circuit JSON Schema is generated from solum/circuit/schema.py (D-032).
 schema:
 	$(RUN) python -m solum.circuit.schema > docs/circuit.schema.json
+
+# Every Python package the image, the dev image and the Mac app install, pinned (D-469):
+# one file for Linux and the Mac (--universal), resolved by uv in its own image, the uv
+# version scripts/mac_app.sh pins. Pins already in the file stay unless UPGRADE=1.
+# Rebuild the dev image and run make check after it.
+UV_IMAGE ?= ghcr.io/astral-sh/uv:0.11.8-python3.12-trixie-slim
+constraints:
+	$(CONTAINER) run --rm $(USER_FLAG) -v $(CURDIR):/src$(MOUNT_OPT) -w /src -e UV_CACHE_DIR=/tmp/uv \
+		$(UV_IMAGE) uv pip compile --universal --python-version 3.12 --quiet --no-annotate --custom-compile-command "make constraints" \
+		--extra dev --extra mac $(if $(UPGRADE),--upgrade,) pyproject.toml -o constraints.txt
 
 # The Mac app (D-326): outside the dev image, on the Mac itself. It brings its own Python,
 # ngspice and libraries into build/mac/ and runs the tests against them.

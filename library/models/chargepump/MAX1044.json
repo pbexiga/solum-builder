@@ -27,7 +27,24 @@
       "out": 5,
       "in": 8
     },
-    "source": "Maxim MAX1044/ICL7660 data sheet, 19-4667 Rev 3 (6/19), Pin Configuration and Pin Description: BOOST 1 (MAX1044), CAP+ 2, GND 3, CAP- 4, VOUT 5, LV 6, OSC 7, V+ 8. The pump's caps and diodes are drawn parts (D-226)."
+    "source": "Maxim MAX1044/ICL7660 data sheet, 19-4667 Rev 3 (6/19), Pin Configuration and Pin Description: BOOST 1 (MAX1044), CAP+ 2, GND 3, CAP- 4, VOUT 5, LV 6, OSC 7, V+ 8. The pump's caps and diodes are drawn parts (D-226).",
+    "spare": {
+      "1": {
+        "name": "BOOST",
+        "does": "Frequency boost: on V+ the oscillator runs faster (about 55 kHz at 5 V), above hearing.",
+        "source": "Maxim MAX1044/ICL7660 data sheet, 19-4667 Rev 3 (6/19), Pin Configuration and Pin Description: BOOST 1 (MAX1044); page 4, Oscillator Frequency vs. Temperature, curve A (BOOST = V+)"
+      },
+      "6": {
+        "name": "LV",
+        "does": "Low voltage: to ground, it bypasses the chip's own regulator, for a low supply. (Its sheet's limits for it aren't checked here yet.)",
+        "source": "Maxim MAX1044/ICL7660 data sheet, 19-4667 Rev 3 (6/19), Pin Configuration and Pin Description: LV 6"
+      },
+      "7": {
+        "name": "OSC",
+        "does": "Oscillator: a capacitor from it slows the pump, or an outside clock drives it.",
+        "source": "Maxim MAX1044/ICL7660 data sheet, 19-4667 Rev 3 (6/19), Pin Configuration and Pin Description: OSC 7"
+      }
+    }
   },
   "params": {
     "f_pump": 4500.0,

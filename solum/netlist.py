@@ -22,7 +22,6 @@ from solum.circuit.schema import (
     AmpInput,
     Battery,
     Bjt,
-    Boost,
     Capacitor,
     ChargePump,
     ChipUnit,
@@ -37,6 +36,7 @@ from solum.circuit.schema import (
     Jack,
     Jfet,
     Led,
+    Mc34063,
     Mosfet,
     Opamp,
     Ota,
@@ -692,7 +692,9 @@ BOOST_GAIN = 400.0  # per volt at FB: how sharply the averaged boost holds its t
 MODULE_GAIN = 20.0  # per volt at HVOUT: the module's own hold on its set voltage
 
 
-def boost_limits(p: Boost, wiring: BoostWiring, models: ModelLibrary) -> tuple[float, float, float]:
+def boost_limits(
+    p: Mc34063, wiring: BoostWiring, models: ModelLibrary
+) -> tuple[float, float, float]:
     """The averaged boost's per-cycle figures from its drawn parts (D-444): the on and off
     times (s, from the timing cap) and its peak-current limit (A: 0.3 V over the sense
     resistor, or the switch's own with none). NetlistError when a part has no value."""
@@ -707,7 +709,7 @@ def boost_limits(p: Boost, wiring: BoostWiring, models: ModelLibrary) -> tuple[f
     return k["v_osc"] * ct / k["i_chg"], k["v_osc"] * ct / k["i_dischg"], limit
 
 
-def boost_peak(p: Boost, wiring: BoostWiring, models: ModelLibrary, vin: float) -> float:
+def boost_peak(p: Mc34063, wiring: BoostWiring, models: ModelLibrary, vin: float) -> float:
     """The inductor's peak current each cycle (A, D-444): the lower of the peak-current
     limit and vin·ton/L (it starts each cycle from nothing: discontinuous). What its rated
     current is held to (D-448)."""
@@ -716,7 +718,7 @@ def boost_peak(p: Boost, wiring: BoostWiring, models: ModelLibrary, vin: float) 
     return min(limit, max(vin, 1e-3) * ton / parse_value(wiring.inductor.value))
 
 
-def boost_power(p: Boost, wiring: BoostWiring, models: ModelLibrary, vin: float) -> float:
+def boost_power(p: Mc34063, wiring: BoostWiring, models: ModelLibrary, vin: float) -> float:
     """The most the averaged boost delivers (W) from `vin` (D-444): each cycle the inductor
     takes Ipk = the lower of the peak limit and vin·ton/L and gives L·Ipk²/2 (it runs
     discontinuous), times the efficiency, at f = 1 / (L·Ipk/vin + toff)."""
@@ -731,7 +733,7 @@ def boost_power(p: Boost, wiring: BoostWiring, models: ModelLibrary, vin: float)
 
 
 def boost_currents(
-    p: Boost, wiring: BoostWiring, models: ModelLibrary, vin: float, vout: float, vfb: float
+    p: Mc34063, wiring: BoostWiring, models: ModelLibrary, vin: float, vout: float, vfb: float
 ) -> tuple[float, float]:
     """What the averaged boost delivers and draws (A) at these volts (its input, output and
     pin 5, from GND), as `_boost` writes it for ngspice: the output current, and the input's
@@ -743,7 +745,7 @@ def boost_currents(
     return out, vout * out / (k["eta"] * max(vin, 1e-3)) + k["i_q"]
 
 
-def _boost(e: _Emitter, p: Boost) -> None:
+def _boost(e: _Emitter, p: Mc34063) -> None:
     """The averaged boost (D-444), fed by its drawn parts (`circuit.boost`): a current into
     the diode's cathode through a copy of the drawn diode, the most the inductor carries per
     cycle (`boost_power` over the output's volts, at most half the peak current) while pin
@@ -753,7 +755,7 @@ def _boost(e: _Emitter, p: Boost) -> None:
     drawn MOSFET stays off, its gate pulled down as drawn. Pins the model doesn't use are
     held to GND by a leak, as a pump's (D-437)."""
     model = e.models.get(p.model)
-    if model.info.type != "boost":
+    if model.info.type != "mc34063":
         raise NetlistError(
             f"{p.ref} uses {p.model}, which is a {model.info.type} model, not a boost "
             "converter. Pick a boost chip.",
@@ -935,7 +937,7 @@ def _timer(e: _Emitter, p: Timer) -> None:
             e.add(element_name("R", p.ref, f"p{name}"), net, gnd, spice_number(PUMP_LEAK))
 
 
-def _rectifier_copy(e: _Emitter, p: Boost | Timer, diode: Diode, node: str, out: str) -> None:
+def _rectifier_copy(e: _Emitter, p: Mc34063 | Timer, diode: Diode, node: str, out: str) -> None:
     """A boost's current reaches its output through a copy of its drawn diode, as a
     doubler's through a copy of D1 (D-226): the drawn one then sits reverse-biased."""
     model = e.models.get(diode.model)
@@ -1058,7 +1060,7 @@ def _emit(e: _Emitter, part: Part, analysis: Analysis) -> None:
             _chargepump(e, part)
         case Regulator():
             _regulator(e, part)
-        case Boost():
+        case Mc34063():
             _boost(e, part)
         case Timer():
             _timer(e, part)

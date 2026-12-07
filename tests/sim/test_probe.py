@@ -148,7 +148,7 @@ def test_rangemaster_input_loading_follows_the_pickup(sim: Simulator) -> None:
     for kind in ("strat", "p90"):
         p = guide[kind]
         pickup = Pickup(r=p.r, l=p.l, c=p.c, kind=kind)
-        guitar = base.with_part("IN", source="pickup", pickup=pickup, volume=p.volume)
+        guitar = base.with_part("IN", source="pickup", pickup=pickup, volume=p.volume, cable=0)
         views[kind] = impedance_view(sim, guitar)
     zins = {k: v["zin"] for k, v in views.items()}
     assert len({round(z["ohms"]) for z in zins.values()}) == 1  # the pedal's Zin

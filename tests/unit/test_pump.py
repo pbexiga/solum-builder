@@ -13,6 +13,7 @@ from solum.circuit.pump import pump_wiring
 from solum.circuit.schema import ChargePump, Circuit
 from solum.models import ModelLibrary, load_models
 from solum.netlist import pump_frequency
+from solum.view import circuit_view, spare_pin_name
 
 LIBRARY = Path(__file__).parents[2] / "library"
 
@@ -198,3 +199,42 @@ def test_v27_boost_becomes_a_label_on_pin_1() -> None:
     assert wiring(boosted).boost
     plain = parse_circuit(v27(False))
     assert len(plain.labels) == 1 and not wiring(plain).boost
+
+
+# each pump chip's own names for its pins 1, 6 and 7, from its datasheet (D-468)
+SPARE_NAMES = {
+    "TC1044S": ("BOOST", "LV", "OSC"),
+    "MAX1044": ("BOOST", "LV", "OSC"),
+    "ICL7660": ("NC", "LV", "OSC"),
+    "LT1054": ("FB/SD", "VREF", "OSC"),
+}
+
+
+@pytest.mark.parametrize(("model", "names"), SPARE_NAMES.items())
+def test_every_pump_names_its_own_pins_1_6_and_7(models: ModelLibrary, model: str,
+                                                 names: tuple[str, str, str]) -> None:  # fmt: skip
+    """D-468: the family's spare pins are each chip's own, named with what they do; a
+    wiring ruled out says why, what to do, and the datasheet's words."""
+    package = models.get(model).info.package
+    assert package is not None
+    assert tuple(package.spare[pin].name for pin in ("1", "6", "7")) == names
+    for spare in package.spare.values():
+        assert spare.does and spare.source
+        if spare.not_on:
+            assert spare.why and spare.fix
+
+
+def test_every_pump_model_names_its_spare_pins(models: ModelLibrary) -> None:
+    """D-468: a new pump chip comes with its pins 1, 6 and 7 named."""
+    assert sorted(models.ids("chargepump")) == sorted(SPARE_NAMES)
+
+
+def test_the_symbol_and_the_part_view_name_the_chips_pins(models: ModelLibrary) -> None:
+    """D-468: the drawing carries the chip's names for pins 1, 6, 7 (`pin_names`), so an
+    LT1054 drawn where a TC1044S was shows FB/SD and VREF, not BOOST and LV."""
+    c = CircuitBuilder("t").rail("V+", 12).pump("U1", "V+", invert="neg", model="LT1054")
+    view = circuit_view(c.build(), models)
+    pump = next(p for p in view["parts"] if p["ref"] == "U1")
+    assert pump["draw"]["pin_names"] == {"1": "FB/SD", "6": "VREF", "7": "OSC"}
+    assert spare_pin_name(c.build().part("U1"), "6", models) == "VREF"
+    assert spare_pin_name(c.build().part("U1"), "out", models) is None

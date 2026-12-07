@@ -1,6 +1,6 @@
 {
   "id": "MC34063A",
-  "type": "boost",
+  "type": "mc34063",
   "description": "MC34063A boost converter chip (1.5 A switch, up to 100 kHz): with an outside MOSFET and a fast diode, a tube's high-voltage supply from 9-12 V",
   "kind": "behavioural",
   "manufacturer": "Texas Instruments",

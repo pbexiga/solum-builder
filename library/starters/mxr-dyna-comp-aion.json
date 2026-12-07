@@ -115,7 +115,8 @@
     -40,
     0
    ],
-   "type": "guitar"
+   "type": "guitar",
+   "volume": "250k"
   },
   {
    "ref": "RPD1",

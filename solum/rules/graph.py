@@ -29,7 +29,6 @@ from solum.circuit.schema import (
     AmpInput,
     Battery,
     Bjt,
-    Boost,
     Capacitor,
     ChargePump,
     Circuit,
@@ -42,6 +41,7 @@ from solum.circuit.schema import (
     Jack,
     Jfet,
     Led,
+    Mc34063,
     Mosfet,
     Opamp,
     Ota,
@@ -105,7 +105,7 @@ def spice_edges(circuit: Circuit, nets: Nets) -> list[Edge]:
                 edges += _guitar_edges(nets, p)
             case Regulator():  # out held above gnd; the input only draws current (D-437)
                 edges.append((nets.net_of(p.ref, "out"), nets.net_of(p.ref, "gnd")))
-            case Boost():  # pins leaked to gnd, its output fed through a diode (D-444)
+            case Mc34063():  # pins leaked to gnd, its output fed through a diode (D-444)
                 gnd = nets.net_of(p.ref, "gnd")
                 edges += [
                     (nets.net_of(p.ref, pin), gnd) for pin in ("swc", "swe", "ct", "fb", "drc")
@@ -158,7 +158,7 @@ def bias_edges(circuit: Circuit, nets: Nets) -> list[Edge]:
                 edges += [(pins[0], n) for n in [*pins[1:], *pump_wiring(circuit, nets, p).driven]]
             case Regulator() | HvModule():  # its pins: the output driven from the input
                 edges += _all_pins(nets, p)
-            case Boost():  # its pins, and the output it drives through its parts (D-444)
+            case Mc34063():  # its pins, and the output it drives through its parts (D-444)
                 pins = [nets.net_of(p.ref, pin) for pin in pin_offsets(p)]
                 out = boost_wiring(circuit, nets, p).out
                 edges += [(pins[0], n) for n in [*pins[1:], *([out] if out else [])]]
@@ -213,7 +213,7 @@ def bias_anchors(circuit: Circuit, nets: Nets) -> set[str]:
                 found.add(nets.net_of(p.ref, pin))
         if isinstance(p, ChargePump):
             found |= set(pump_wiring(circuit, nets, p).driven)
-        if isinstance(p, Boost) and (out := boost_wiring(circuit, nets, p).out):
+        if isinstance(p, Mc34063) and (out := boost_wiring(circuit, nets, p).out):
             found.add(out)
         if isinstance(p, Timer) and (out := timer_wiring(circuit, nets, p).out):
             found.add(out)

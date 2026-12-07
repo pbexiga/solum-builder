@@ -149,16 +149,18 @@ const historyView = historyPane(/** @type {HTMLButtonElement} */ ($("history-but
   go: (steps) => goHistory(steps),
   session: () => shownStack().session,
 });
+/** Select the guitar input and open its form (the Audio panel's button, the guitar volume's setup line, D-466). */
+function editGuitar() {
+  const guitar = state.circuit?.parts.find((/** @type {any} */ p) => p.type === "guitar");
+  if (guitar) select({ kind: "part", id: guitar.ref }).then(() => forms.inspect(guitar.ref));
+}
 const audio = audioPanel($("audio-body"), {
   circuit: () => played(),
   view: () => state.view,
   pots: () => (state.view?.controls ?? []).filter((/** @type {any} */ c) => c.kind === "pot"),
   name: () => state.circuit?.name ?? "circuit",
   pickups: () => state.pickups,
-  editGuitar: () => {
-    const guitar = state.circuit?.parts.find((/** @type {any} */ p) => p.type === "guitar");
-    if (guitar) select({ kind: "part", id: guitar.ref }).then(() => forms.inspect(guitar.ref));
-  },
+  editGuitar,
   highlight: (refs, picked) => schematic.highlight(refs, picked),
 });
 // Bias & headroom (Phase 8c, D-106): measured again when the circuit changes, while it's open
@@ -681,7 +683,7 @@ function show(view, { fit }) {
   showDrawnPins();
   if (state.problems?.result) showProblems(); // the circuit's dismissals may have changed (an undo)
   if (controlsChanged) {
-    renderKnobs($("knobs-body"), view.controls, state.controls, onKnob, grabKnob, knobInUse);
+    renderKnobs($("knobs-body"), view.controls, state.controls, onKnob, grabKnob, knobInUse, editGuitar);
     audio.update();
   }
   showOpening();

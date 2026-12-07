@@ -9,7 +9,8 @@ A starter is a real pedal, drawn from a published source, that opens from File â
 3. **A drawing with real wires** that reads like the source's schematic: signal left to right, supply at the top, ground at the bottom, every part labelled as the source numbers it. Knobs named as on the pedal (Gain, Tone, Level), switch positions named (the Tone Bender's Mode: MkII, 1.5).
 4. **Notes** on the parts and nets that matter (what C3 does, why Q1 has no base resistor), the description (what the pedal is, its year, the source, any substitution) and bias targets on trimmers where the source gives a reading to set.
 5. **The parts list filled in:** each capacitor's type, each electrolytic's voltage rating. From the source first; else a kit's parts list of the same circuit; else the capacitor guide (`library/guides/capacitors.yaml`). Ratings with no source get the app's advice (16 V on a 9 V pedal). Ready to build must show nothing open (D-211).
-6. **No problems.** Problems is empty. A warning that is true of the real circuit may stay, listed in `tests/rules/corpus_warnings.yaml` with the reason (the Tone Bender Mode's floating capacitors, D-135).
+6. **The guitar input as a guitar plays it** (D-136, D-466): IN keeps its 250k A volume at full. If the pedal's input loads a pickup (measure it: Help â†’ *Loading*, or `impedance_view` with a Strat set on IN; the Strat's peak moving over 10 % or dropping over 3 dB into the pedal), IN opens on the Strat single coil with 3 m of cable; otherwise Buffered. A unit test holds every starter to this (`ON_A_PICKUP` in `tests/unit/test_stages.py`). The acceptance checks run buffered either way, as the published analyses measure.
+7. **No problems.** Problems is empty. A warning that is true of the real circuit may stay, listed in `tests/rules/corpus_warnings.yaml` with the reason (the Tone Bender Mode's floating capacitors, D-135).
 
 ## Steps
 

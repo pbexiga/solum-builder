@@ -11,13 +11,14 @@ from solum.circuit.connectivity import connect, on_segment
 from solum.circuit.io import load_circuit, parse_circuit
 from solum.circuit.parts import pin_positions, rotate
 from solum.circuit.refs import PREFIXES
-from solum.circuit.schema import SCHEMA_VERSION
+from solum.circuit.schema import SCHEMA_VERSION, Guitar
 from solum.models import load_models
 from solum.view import (
     _sign,
     _wire_ways,
     circuit_view,
     controls,
+    guitar_setup,
     junctions,
     label_sides,
     part_text,
@@ -112,7 +113,7 @@ def test_the_guitar_volume_is_listed_with_the_knobs(circuit: Builder) -> None:
     c = circuit().part("IN", "guitar", "in", source="pickup", pickup=pickup, volume="500k")
     assert controls(c.build()) == [
         {"ref": "IN", "kind": "pot", "label": "Guitar volume", "value": "500k", "taper": "A",
-         "rotation": 1.0, "guitar": True},
+         "rotation": 1.0, "guitar": True, "setup": "Your pickup, no cable"},
         IN_CABLE,
     ]  # fmt: skip
     buffered = circuit().part("IN", "guitar", "in", volume="500k").build()
@@ -241,6 +242,26 @@ def test_a_guitars_text_names_its_pickup() -> None:
     ]
     assert part_text(strat.parts[0]) == "pickup"  # no guide given
     assert circuit_view(strat, pickups=names)["parts"][0]["text"] == "Strat single coil"
+
+
+def test_the_guitar_volume_says_what_guitar_it_is(circuit: Builder) -> None:
+    """D-466: under the guitar volume, the pickup and cable it simulates, or buffered."""
+    names = {"strat": "Strat single coil"}
+    strat = {"r": "6k38", "l": "2.55", "c": "151p", "kind": "strat"}
+    on_pickup = circuit().part("IN", "guitar", "in", source="pickup", pickup=strat, cable=3,
+                               volume="250k").build()  # fmt: skip
+    guitar = on_pickup.part("IN")
+    assert isinstance(guitar, Guitar)
+    assert guitar_setup(guitar, names) == "Strat single coil, 3 m cable"
+    assert guitar_setup(guitar.model_copy(update={"cable": 4.5}), names) == (
+        "Strat single coil, 4.5 m cable"
+    )
+    own = guitar.model_copy(update={"pickup": guitar.pickup.model_copy(update={"kind": None}),
+                                    "cable": 0.0})  # fmt: skip
+    assert guitar_setup(own, names) == "Your pickup, no cable"
+    buffered = circuit().part("IN", "guitar", "in", volume="250k").build()
+    assert controls(buffered, names)[0]["setup"] == "Buffered: no pickup load"
+    assert controls(on_pickup, names)[0]["setup"] == "Strat single coil, 3 m cable"
 
 
 def test_every_starter_view_is_json(repo: Path) -> None:

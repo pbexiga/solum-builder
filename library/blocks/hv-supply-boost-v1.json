@@ -1,5 +1,5 @@
 {
-  "schema": 49,
+  "schema": 51,
   "id": "hv-supply-boost-v1",
   "name": "HV supply · boost (MC34063A)",
   "version": {
@@ -72,7 +72,7 @@
         0,
         10
       ],
-      "type": "boost",
+      "type": "mc34063",
       "model": "MC34063A"
     },
     {

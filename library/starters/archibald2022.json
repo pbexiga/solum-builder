@@ -243,7 +243,8 @@
     },
     {
       "ref": "IN",
-      "type": "guitar"
+      "type": "guitar",
+      "volume": "250k"
     },
     {
       "ref": "R1",

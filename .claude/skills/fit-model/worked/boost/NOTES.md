@@ -1,7 +1,7 @@
 # The MC34063A boost: switch-level reference and averaged model (D-444)
 
 The boost part (`solum/netlist.py` `_boost`) runs an averaged model; these files are the
-switch-level reference it was checked against, cited by `library/models/boost/MC34063A.json`.
+switch-level reference it was checked against, cited by `library/models/mc34063/MC34063A.json`.
 They were written in a working folder: run from the repo's top folder in the dev image
 (`make run CMD="python .claude/skills/fit-model/worked/boost/ref.py"`).
 

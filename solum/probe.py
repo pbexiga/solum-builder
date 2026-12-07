@@ -46,7 +46,6 @@ from solum.circuit.schema import (
     POLARISED,
     AmpInput,
     Bjt,
-    Boost,
     Capacitor,
     ChargePump,
     Circuit,
@@ -57,6 +56,7 @@ from solum.circuit.schema import (
     Inductor,
     Jfet,
     Led,
+    Mc34063,
     Mosfet,
     Opamp,
     Part,
@@ -70,6 +70,7 @@ from solum.circuit.schema import (
 from solum.circuit.supply import drawable, no_power, no_power_refs, supply_volts
 from solum.circuit.timer import timer_wiring
 from solum.model_checks import triode_point
+from solum.models import ModelLibrary
 from solum.netlist import (
     Dc,
     boost_currents,
@@ -111,7 +112,16 @@ from solum.stages import (
     stage_parts,
 )
 from solum.units import format_quantity, parse_value, signed_db
-from solum.view import controls, drawn_pins, part_text, pin_number, probe_nets, rail_nets
+from solum.view import (
+    controls,
+    drawn_pins,
+    part_text,
+    pin_number,
+    probe_nets,
+    rail_nets,
+    spare_pin_about,
+    spare_pin_name,
+)
 
 
 class Progress(Protocol):
@@ -927,7 +937,7 @@ def _ripple_text(ratios: Sequence[float] | None, volts: float, freqs: Sequence[f
     return ", ".join(parts)
 
 
-def _boost(c: _Ctx, p: Boost) -> dict[str, Any]:
+def _boost(c: _Ctx, p: Mc34063) -> dict[str, Any]:
     """A boost converter (D-444): its output now and as set, the load and the most it holds
     at this input, what it draws, and its ripple: the bursts the averaged model doesn't
     simulate, and how much of them reaches the pedal's output."""
@@ -1071,10 +1081,17 @@ _VIEWS: dict[type, Callable[[_Ctx, Any], dict[str, Any]]] = {
     Switch: _switch,
     Triode: _triode,
     Heater: _heater,
-    Boost: _boost,
+    Mc34063: _boost,
     Timer: _timer,
     HvModule: _hvmodule,
 }
+
+
+def _spare_pin(part: Part, pin: str, models: ModelLibrary) -> dict[str, str]:
+    """A pump's pin 1, 6 or 7: its name on this chip and what it does (D-468); else none."""
+    name = spare_pin_name(part, pin, models)
+    about = spare_pin_about(part, pin, models)
+    return {"name": name, "about": about} if name and about else {}
 
 
 def part_view(
@@ -1097,6 +1114,7 @@ def part_view(
             "net": net,
             "dc": voltages.get(net),
             "number": pin_number(part, pin, sim.models),  # the datasheet's, for a chip (D-336)
+            **_spare_pin(part, pin, sim.models),
         }
         for pin, (_pos, net) in drawn_pins(circuit, nets, part, sim.models).items()
         # a pump's pin 6 or 7 left open has no voltage to show (v28)

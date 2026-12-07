@@ -23,7 +23,8 @@ export const GRID = 10;
 /**
  * The palette: one entry per placeable part type, with its group, hotkey (shown only in
  * the tile's tooltip, D-057), ref prefix and the fields a new part starts with. `model`
- * is filled from the model library when placed.
+ * is filled from the model library when placed. `tip`: a word on the tile's tooltip after
+ * its name, where a part does less than its name suggests (the 555, D-468).
  */
 export const PALETTE = [
   { key: "r", type: "resistor", name: "Resistor", group: "Passive", prefix: "R", fields: { value: "10k" } },
@@ -55,8 +56,10 @@ export const PALETTE = [
   { key: "y", type: "battery", name: "Battery", group: "Signal & power", prefix: "BAT", fields: { volts: 9, state: "fresh" } },
   { key: "k", type: "chargepump", name: "Charge pump", group: "Signal & power", prefix: "IC", model: "TC1044S" },
   { type: "regulator", name: "Regulator", group: "Signal & power", prefix: "IC", fields: {}, model: "78L12" },
-  { type: "boost", name: "Boost converter", group: "Signal & power", prefix: "IC", fields: {}, model: "MC34063A" },
-  { type: "timer", name: "555 timer", group: "Signal & power", prefix: "IC", fields: {}, model: "NE555" },
+  { type: "mc34063", name: "34063 boost", group: "Signal & power", prefix: "IC", fields: {}, model: "MC34063A" },
+  // for now a 555 runs only as a boost converter's driver (D-455): its tile says so (D-468)
+  { type: "timer", name: "555 timer", group: "Signal & power", prefix: "IC", fields: {}, model: "NE555",
+    tip: "for now only as a boost converter's driver (a tube's high-voltage supply). Wired as an oscillator or a one-shot, the run stops and says what to draw." },
   { type: "hvmodule", name: "High-voltage module", group: "Signal & power", prefix: "PS", fields: { volts: 170 }, model: "NCH6300HV" },
   // a dual triode as its two triodes and its heater, V1A to V1C, as KiCad's valves (D-427)
   { type: "triode", name: "Dual triode", group: "Tubes", prefix: "V", fields: {}, model: "12AX7", halves: 2,

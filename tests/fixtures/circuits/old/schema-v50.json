@@ -1,0 +1,12 @@
+{
+  "schema": 50,
+  "id": "v50",
+  "name": "v50",
+  "parts": [
+    {"ref": "IC1", "pos": [0, 0], "type": "boost", "model": "MC34063A"},
+    {"ref": "IC2", "pos": [200, 0], "type": "timer", "model": "NE555"},
+    {"ref": "V1", "pos": [100, 100], "type": "vsource", "value": "12"}
+  ],
+  "wires": [],
+  "labels": []
+}

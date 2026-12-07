@@ -89,7 +89,7 @@ PIN_OFFSETS: dict[str, dict[str, Point]] = {
     },
     # a boost chip's 8-pin box as its datasheet draws it (D-444): 1-4 down the left, 8-5 up
     # the right
-    "boost": {
+    "mc34063": {
         "swc": (-40, -30),
         "swe": (-40, -10),
         "ct": (-40, 10),

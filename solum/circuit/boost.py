@@ -18,7 +18,7 @@ A boost missing a part it needs doesn't run: `problems` says what's missing.
 from dataclasses import dataclass
 
 from solum.circuit.connectivity import Nets
-from solum.circuit.schema import Boost, Capacitor, Circuit, Diode, Inductor, Mosfet, Resistor
+from solum.circuit.schema import Capacitor, Circuit, Diode, Inductor, Mc34063, Mosfet, Resistor
 from solum.units import parse_value
 
 PIN_NUMBERS = {"swc": 1, "swe": 2, "ct": 3, "gnd": 4, "fb": 5, "vcc": 6, "ipk": 7, "drc": 8}
@@ -54,7 +54,7 @@ def across[P: (Capacitor, Resistor)](
                  and set(ends(nets, p.ref, "1", "2")) == {one, two}), None)  # fmt: skip
 
 
-def boost_wiring(circuit: Circuit, nets: Nets, boost: Boost) -> BoostWiring:
+def boost_wiring(circuit: Circuit, nets: Nets, boost: Mc34063) -> BoostWiring:
     """What `boost`'s drawn parts make it (see the module doc)."""
     pin = {name: nets.net_of(boost.ref, name) for name in PIN_NUMBERS}
     ref = boost.ref
@@ -141,7 +141,7 @@ def _chain(circuit: Circuit, nets: Nets, one: str, two: str) -> float | None:
 
 
 def boost_divider(
-    circuit: Circuit, nets: Nets, boost: Boost, wiring: BoostWiring
+    circuit: Circuit, nets: Nets, boost: Mc34063, wiring: BoostWiring
 ) -> tuple[float, float] | None:
     """The divider that sets the output (ohms): the resistance from the output to pin 5 and
     from pin 5 to GND, each one resistor or a series chain; None when it isn't drawn so (a

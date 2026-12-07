@@ -69,7 +69,7 @@ A boost converter making the high voltage ([Power](power.md#high-voltage-for-tub
 
 Chips of one family share their main pins, so you can swap one for another: every charge pump here has V+, CAP+, GND, CAP− and OUT on the same pins. Pins 1, 6 and 7 are each chip's own, though: BOOST, LV and OSC on a TC1044S, FB/SD, VREF and OSC on an LT1054. The symbol and the part view name them as the chip you picked does.
 
-- **Chip pin wired as another chip's**: one of those pins is wired in a way that chip's datasheet rules out. Two common cases: LV grounded on a TC1044S or ICL7660 running above 3.5 V (it can latch up and be damaged), and an LT1054 dropped into a circuit drawn for a TC1044S, where the grounded LV pin is now its VREF output, or a grounded pin 1 shuts it down. These pins aren't simulated, so only this warning shows it.
+- **Chip pin wired as another chip's**: one of those pins is wired in a way that chip's datasheet rules out. Two common cases: LV grounded on a TC1044S or ICL7660 running above 3.5 V (it can latch up and be damaged; a MAX1044 may have LV grounded at any supply, so it gets no warning), and an LT1054 dropped into a circuit drawn for a TC1044S, where the grounded LV pin is now its VREF output, or a grounded pin 1 shuts it down. These pins aren't simulated, so only this warning shows it.
 
 ## Dismissing a problem
 

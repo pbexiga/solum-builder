@@ -31,18 +31,18 @@
     "spare": {
       "1": {
         "name": "BOOST",
-        "does": "Frequency boost: on V+ the oscillator runs faster (about 55 kHz at 5 V), above hearing.",
-        "source": "Maxim MAX1044/ICL7660 data sheet, 19-4667 Rev 3 (6/19), Pin Configuration and Pin Description: BOOST 1 (MAX1044); page 4, Oscillator Frequency vs. Temperature, curve A (BOOST = V+)"
+        "does": "Frequency boost: on V+ the oscillator runs six times faster (about 55 kHz at 5 V), above hearing. Leave it open when an outside clock drives OSC.",
+        "source": "Maxim MAX1044/ICL7660 data sheet, 19-4667 Rev 3 (6/19), Pin Description: \"Frequency Boost. Connecting BOOST to V+ increases the oscillator frequency by a factor of six. When the oscillator is driven externally, BOOST has no effect and should be left open.\""
       },
       "6": {
         "name": "LV",
-        "does": "Low voltage: to ground, it bypasses the chip's own regulator, for a low supply. (Its sheet's limits for it aren't checked here yet.)",
-        "source": "Maxim MAX1044/ICL7660 data sheet, 19-4667 Rev 3 (6/19), Pin Configuration and Pin Description: LV 6"
+        "does": "Low voltage: to ground, it bypasses the chip's own regulator. Unlike a TC1044S or ICL7660, the MAX1044 may have it grounded at any supply: it runs faster but draws more and is less efficient at higher supplies.",
+        "source": "Maxim MAX1044/ICL7660 data sheet, 19-4667 Rev 3 (6/19), page 7, Proper Use of the Low-Voltage (LV) Pin: \"The MAX1044's LV pin can be grounded for all operating conditions. The advantage is improved low-voltage performance and increased oscillator frequency. The disadvantage is increased quiescent current and reduced efficiency at higher supply voltages.\" Electrical Characteristics, Supply Voltage Range, RL = 10 kΩ, LV to GND: MAX1044 1.5 to 10 V (ICL7660 1.5 to 3.5 V)"
       },
       "7": {
         "name": "OSC",
-        "does": "Oscillator: a capacitor from it slows the pump, or an outside clock drives it.",
-        "source": "Maxim MAX1044/ICL7660 data sheet, 19-4667 Rev 3 (6/19), Pin Configuration and Pin Description: OSC 7"
+        "does": "Oscillator control: a capacitor from it slows the pump; keep stray capacitance off it.",
+        "source": "Maxim MAX1044/ICL7660 data sheet, 19-4667 Rev 3 (6/19), Pin Description: \"Oscillator Control Input. Connecting an external capacitor reduces the oscillator frequency. Minimize stray capacitance at this pin.\""
       }
     }
   },

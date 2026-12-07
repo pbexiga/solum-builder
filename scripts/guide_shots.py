@@ -631,6 +631,15 @@ def tube_probe(page: Page, base: str) -> None:
     shoot(page, "triode-probe", "#panel-probe")
 
 
+def knobs_guitar(page: Page, base: str) -> None:
+    """knobs-guitar: the Fuzz Face's Knobs & switches, the guitar volume first with the
+    guitar it simulates under its slider (D-466)."""
+    opened(page, base, "fuzz-face", probe=None)
+    panes_on_top(page, "knobs")
+    page.wait_for_timeout(800)
+    shoot(page, "knobs-guitar", "#panel-knobs")
+
+
 SHOTS: dict[str, Callable[[Page, str], None]] = {
     "overview": overview,
     "first-pedal": first_pedal,
@@ -640,6 +649,7 @@ SHOTS: dict[str, Callable[[Page, str], None]] = {
     "frequency-pin": frequency_pin,
     "edit-curve": edit_curve,
     "sweep": sweep,
+    "knobs-guitar": knobs_guitar,
     "bias-headroom": bias_headroom,
     "problems": problems,
     "jacks": jacks,

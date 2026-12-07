@@ -20,7 +20,7 @@ fixtures:
         - {ref: R1, type: resistor, nets: [VIN, PEAK], value: "0.22"}
         - {ref: C1, type: capacitor, nets: [PEAK, GND], value: 470u, kind: electrolytic}
         - {ref: C3, type: capacitor, nets: [CT, GND], value: 470p, kind: c0g}
-        - {ref: U1, type: boost, model: MC34063A, pins: {swc: PEAK, swe: SWE, ct: CT, gnd: GND, fb: FB, vcc: VIN, ipk: PEAK, drc: PEAK}}
+        - {ref: U1, type: mc34063, model: MC34063A, pins: {swc: PEAK, swe: SWE, ct: CT, gnd: GND, fb: FB, vcc: VIN, ipk: PEAK, drc: PEAK}}
         - {ref: L1, type: inductor, nets: [PEAK, SW], value: 100u, rating_a: 1.5, rating_v: 120}
         - {ref: D1, type: diode, nets: [SWE, GATE], model: 1N4148}
         - {ref: R3, type: resistor, nets: [SWE, GND], value: 1k}
@@ -39,7 +39,7 @@ fixtures:
         - {ref: R1, type: resistor, nets: [VIN, PEAK], value: "0.22"}
         - {ref: C1, type: capacitor, nets: [PEAK, GND], value: 470u, kind: electrolytic}
         - {ref: C3, type: capacitor, nets: [CT, GND], value: 470p, kind: c0g}
-        - {ref: U1, type: boost, model: MC34063A, pins: {swc: PEAK, swe: SWE, ct: CT, gnd: GND, fb: FB, vcc: VIN, ipk: PEAK, drc: PEAK}}
+        - {ref: U1, type: mc34063, model: MC34063A, pins: {swc: PEAK, swe: SWE, ct: CT, gnd: GND, fb: FB, vcc: VIN, ipk: PEAK, drc: PEAK}}
         - {ref: L1, type: inductor, nets: [PEAK, SW], value: 100u, rating_a: 2, rating_v: 400}
         - {ref: D1, type: diode, nets: [SWE, GATE], model: 1N4148}
         - {ref: R3, type: resistor, nets: [SWE, GND], value: 1k}
@@ -56,7 +56,7 @@ fixtures:
         - {ref: R1, type: resistor, nets: [VIN, PEAK], value: "0.22"}
         - {ref: C1, type: capacitor, nets: [PEAK, GND], value: 470u, kind: electrolytic}
         - {ref: C3, type: capacitor, nets: [CT, GND], value: 470p, kind: c0g}
-        - {ref: U1, type: boost, model: MC34063A, pins: {swc: PEAK, swe: SWE, ct: CT, gnd: GND, fb: FB, vcc: VIN, ipk: PEAK, drc: PEAK}}
+        - {ref: U1, type: mc34063, model: MC34063A, pins: {swc: PEAK, swe: SWE, ct: CT, gnd: GND, fb: FB, vcc: VIN, ipk: PEAK, drc: PEAK}}
         - {ref: L1, type: inductor, nets: [PEAK, SW], value: 100u, rating_a: 1.4}
         - {ref: D1, type: diode, nets: [SWE, GATE], model: 1N4148}
         - {ref: R3, type: resistor, nets: [SWE, GND], value: 1k}

@@ -13,6 +13,9 @@ with its tolerance. Kinds:
 A check with `known_gap` explains why the simulation misses a published value; one with
 `pending` waits for a source (e.g. a datasheet) and is skipped until it's filled in.
 Values read off an image (`from: image`) carry the archived `image` link for review.
+Every check runs with the guitar buffered (an ideal source), as the published analyses
+assume, whatever the starter's input is set to (a starter may open on a pickup, D-466);
+`guitar: as-drawn` keeps the starter's own.
 """
 
 import datetime
@@ -25,7 +28,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from solum.analysis.measures import corner_3db, gain_at, notch, peak
 from solum.analysis.signal import last_cycles
-from solum.circuit.schema import Circuit
+from solum.circuit.schema import Circuit, Guitar
 from solum.netlist import Ac
 from solum.simulate import MEASURE_CYCLES, Simulator
 from solum.yamlio import load_yaml
@@ -51,6 +54,7 @@ class Check(_Strict):
     minus: str | None = None
     set_: dict[str, dict[str, Any]] = Field(default_factory=dict, alias="set")
     supply: float | None = None  # V+ for this check, where the source measured on another
+    guitar: Literal["buffered", "as-drawn"] = "buffered"  # the input it's measured from (D-466)
     sweep: dict[str, float] = Field(default_factory=dict)
     volts: float | None = None
     tol: float | None = None
@@ -153,6 +157,8 @@ def _need(value: float | None, name: str, check: Check) -> float:
 
 
 def run_check(sim: Simulator, circuit: Circuit, check: Check) -> list[Outcome]:
+    if check.guitar == "buffered":
+        circuit = buffered(circuit)
     for ref, fields in check.set_.items():
         circuit = circuit.with_part(ref, **fields)
     if check.supply is not None:
@@ -200,6 +206,15 @@ def run_check(sim: Simulator, circuit: Circuit, check: Check) -> list[Outcome]:
     if check.db is not None:
         found.append(_within(db, check.db, _need(check.tol_db, "tol_db", check), "dB"))
     return found
+
+
+def buffered(circuit: Circuit) -> Circuit:
+    """`circuit` with its guitar buffered (an ideal source, its volume kept), as the
+    published analyses measure (D-466)."""
+    for part in circuit.parts:
+        if isinstance(part, Guitar) and part.source != "ideal":
+            circuit = circuit.with_part(part.ref, source="ideal")
+    return circuit
 
 
 def _clip(sim: Simulator, circuit: Circuit, check: Check, node: str) -> list[Outcome]:

@@ -304,6 +304,8 @@ def test_the_impedance_overlay_follows_the_pickup(page: Page, base_url: str) -> 
     page.locator("#view-menu").click()
     page.locator("#menu-impedance").click()
     zin = page.locator('.z-layer text[data-z="zin"]')
+    click_part(page, "IN")  # it opens on a Strat (D-466): buffered first
+    inspect(page, {"source": "ideal"})
     expect(zin).to_have_count(1)  # buffered: no resonance line
     expect(zin).to_have_text(re.compile("^Zin 33.7 k\u03a9 · 0.0 dB"))
     seen: list[str] = []

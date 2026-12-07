@@ -54,7 +54,6 @@ from solum.circuit.schema import (
     AmpInput,
     Battery,
     Bjt,
-    Boost,
     Capacitor,
     ChargePump,
     ChipUnit,
@@ -68,6 +67,7 @@ from solum.circuit.schema import (
     Jack,
     Jfet,
     Led,
+    Mc34063,
     Mosfet,
     Opamp,
     Ota,
@@ -94,7 +94,7 @@ from solum.sim.engine import SimError, singular_nodes, stuck_at
 from solum.simulate import OpResult, Simulator
 from solum.stripboard.board import BoardError, hole_name
 from solum.units import format_quantity, parse_value, series_values
-from solum.view import probe_nets, rail_nets
+from solum.view import probe_nets, rail_nets, spare_pins
 
 # Design choices (D-077), not datasheet values:
 JFET_VDS_LOW = 1.0  # volts: less leaves a JFET stage almost no room to swing (SPEC §4)
@@ -1070,12 +1070,34 @@ def pump_supply_over_max(ctx: Context) -> Iterator[Hit]:
 
 
 @check("operating_point")
+def chip_pin_wired_wrong(ctx: Context) -> Iterator[Hit]:
+    """A pin whose meaning is the chip's own within its family (a pump's 1, 6, 7), tied to
+    the chip's ground or to a supply where its sheet rules that out, above the supply its
+    sheet gives when it gives one (D-468): a circuit drawn for one chip of the family, run
+    with another."""
+    for p in ctx.parts(ChargePump):
+        gnd, supply = ctx.net(p, "gnd"), ctx.v(p, "in") - ctx.v(p, "gnd")
+        for pin, spare in spare_pins(p, ctx.models).items():
+            net = ctx.net(p, pin)
+            on = "gnd" if net in (gnd, GROUND) else "supply" if net in ctx.supplies else None
+            if on is None or on not in spare.not_on:
+                continue
+            if spare.above is not None and supply <= spare.above:
+                continue
+            wiring = "ground" if on == "gnd" else f"a supply ({net})"
+            yield Hit(p.ref, (net,), {
+                "pin": pin, "name": spare.name, "model": p.model, "wiring": wiring,
+                "volts": _v(supply), "why": spare.why, "fix": spare.fix,
+            })  # fmt: skip
+
+
+@check("operating_point")
 def boost_ripple_heard(ctx: Context) -> Iterator[Hit]:
     """A boost's bursts (its model's measured size and frequencies, not simulated) reach
     the pedal's output above `RIPPLE_HEARD`, by an AC measure from its output (D-444)."""
     if ctx.sim is None:
         return
-    for p in ctx.parts(Boost):
+    for p in ctx.parts(Mc34063):
         wiring = boost_wiring(ctx.circuit, ctx.n, p)
         if wiring.problems or not wiring.out:
             continue
@@ -1097,7 +1119,7 @@ def _boost_coils(ctx: Context) -> Iterator[tuple[str, Inductor, float, float, fl
     """Each boost converter drawn whole, a boost chip's (D-448) or a 555's (D-455): the
     chip's ref, its inductor, the inductor's peak each cycle (`boost_peak`, or
     `timer_most_peak` with CONT at its highest), and its input and output from its GND."""
-    for p in ctx.parts(Boost):
+    for p in ctx.parts(Mc34063):
         wiring = boost_wiring(ctx.circuit, ctx.n, p)
         if wiring.problems or wiring.inductor is None or not wiring.out:
             continue

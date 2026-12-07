@@ -464,7 +464,7 @@ def boost_jig(model_id: str, supply: float, r_top: float, load: float | None) ->
         .part("C2", "capacitor", "peak", "0", value="100n", kind="film")
         .part("C7", "capacitor", "in", "0", value="100n", kind="film")
         .part("C3", "capacitor", "ct", "0", value="470p", kind="c0g")
-        .part("U1", "boost", model=model_id, pins={
+        .part("U1", "mc34063", model=model_id, pins={
             "swc": "peak", "swe": "swe", "ct": "ct", "gnd": "0", "fb": "fb", "vcc": "in",
             "ipk": "peak", "drc": "peak"})
         .part("L1", "inductor", "peak", "ht1", value="100u")
@@ -660,7 +660,7 @@ def measure(engine: SimEngine, models: ModelLibrary, model: Model, quantity: str
             return triode_point(engine, models, model, c["va"], c["vgk"])[2]
         case "mu":
             return triode_point(engine, models, model, c["va"], c["vgk"])[3]
-        case "vout" if model.info.type == "boost":
+        case "vout" if model.info.type == "mc34063":
             return boost_vout(engine, models, model, c["supply"], c["load"], c["r_top"])
         case "vout" if model.info.type == "timer":
             return timer_vout(engine, models, model, c["supply"], c["load"])

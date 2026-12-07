@@ -38,7 +38,7 @@ from solum.circuit.switches import (
 from solum.stripboard.board import Layout, layout_from_data
 from solum.units import format_quantity, format_value, parse_value
 
-SCHEMA_VERSION: Final = 50
+SCHEMA_VERSION: Final = 51
 
 Point = tuple[int, int]
 Rotation = Literal[0, 90, 180, 270]
@@ -503,14 +503,15 @@ class Regulator(_Part):
     model: str
 
 
-class Boost(_Part):
-    """A boost converter chip (v47, D-444), an MC34063A, drawn with its real pins: swc (1,
+class Mc34063(_Part):
+    """A 34063 boost converter chip (v47 as `boost`, renamed in v51 after its pinout family,
+    D-467), such as the MC34063A, drawn with its real pins: swc (1,
     switch collector), swe (2, switch emitter), ct (3, timing cap), gnd (4), fb (5, the
     comparator's input), vcc (6), ipk (7, current sense) and drc (8, driver collector).
     Its sense resistor, timing cap, inductor, diode and switch are drawn parts, and the
     chip finds them as a charge pump finds its caps (`circuit.boost`)."""
 
-    type: Literal["boost"]
+    type: Literal["mc34063"]
     model: str
 
 
@@ -651,7 +652,7 @@ class AmpInput(_Part):
 Part = Annotated[
     Resistor | Capacitor | Inductor | Pot | Trimmer | Switch | Diode | Led | Jfet | Bjt | Mosfet
     | Opamp | Inverter | Ota | Triode | PowerUnit | Heater | VSource | ChargePump | Regulator
-    | Boost | Timer | HvModule | Guitar | AmpInput | DcJack | Battery | Jack,
+    | Mc34063 | Timer | HvModule | Guitar | AmpInput | DcJack | Battery | Jack,
     Field(discriminator="type"),
 ]  # fmt: skip
 
@@ -825,7 +826,7 @@ class Stripboard(_Model):
 
 
 class Circuit(_Model):
-    schema_: Literal[50] = Field(alias="schema")
+    schema_: Literal[51] = Field(alias="schema")
     id: str = Field(pattern=ID_PATTERN)
     name: str
     description: str = ""

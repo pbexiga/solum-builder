@@ -7,7 +7,7 @@ import pytest
 
 from solum.circuit.boost import boost_divider, boost_wiring
 from solum.circuit.connectivity import connect
-from solum.circuit.schema import Boost, Circuit, HvModule
+from solum.circuit.schema import Circuit, HvModule, Mc34063
 from solum.model_checks import boost_jig
 from solum.models import load_models
 from solum.netlist import (
@@ -24,8 +24,8 @@ from solum.netlist import (
 MODELS = load_models([Path(__file__).parents[2] / "library" / "models"])
 
 
-def _boost(c: Circuit) -> Boost:
-    part = next(p for p in c.parts if isinstance(p, Boost))
+def _boost(c: Circuit) -> Mc34063:
+    part = next(p for p in c.parts if isinstance(p, Mc34063))
     return part
 
 

@@ -16,7 +16,6 @@ from solum.circuit.schema import (
     CHIP_UNITS,
     POLARISED,
     Bjt,
-    Boost,
     Capacitor,
     ChargePump,
     ChipUnit,
@@ -25,6 +24,7 @@ from solum.circuit.schema import (
     Inductor,
     Jfet,
     Led,
+    Mc34063,
     Mosfet,
     Part,
     PowerUnit,
@@ -318,7 +318,7 @@ def board_refs(circuit: Circuit) -> set[str]:
 def one_board_part(part: Part, models: ModelLibrary, table: FootprintTable) -> BoardPart:
     """A part that isn't a chip's unit as it goes on the board; `NoFootprint` or
     `ModelError` saying why when it can't."""
-    if isinstance(part, ChargePump | Boost | Timer):
+    if isinstance(part, ChargePump | Mc34063 | Timer):
         return _chip(part.ref, [part], models.get(part.model), table)
     if isinstance(part, Switch):
         if part.switch_kind.group != "DIP":

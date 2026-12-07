@@ -21,7 +21,6 @@ from solum.circuit.schema import (
     AmpInput,
     Battery,
     Bjt,
-    Boost,
     Capacitor,
     ChargePump,
     Circuit,
@@ -34,6 +33,7 @@ from solum.circuit.schema import (
     Jack,
     Jfet,
     Label,
+    Mc34063,
     Mosfet,
     Opamp,
     Ota,
@@ -50,7 +50,7 @@ from solum.circuit.schema import (
 from solum.circuit.supply import battery_wiring, power_chip
 from solum.circuit.switches import POLE_LETTERS, contacts_text, lug_name
 from solum.circuit.timer import timer_wiring
-from solum.models import ModelError, ModelLibrary
+from solum.models import ModelError, ModelLibrary, SparePin
 from solum.netlist import input_part
 from solum.units import format_value, parse_value
 
@@ -96,7 +96,7 @@ def rail_nets(circuit: Circuit, nets: Nets) -> set[str]:
             rails |= {*wiring.driven, nets.net_of(p.ref, "cap+"), nets.net_of(p.ref, "cap-")}
         elif isinstance(p, Regulator):  # what it takes and what it makes (D-227)
             rails |= {nets.net_of(p.ref, "in"), nets.net_of(p.ref, "out")}
-        elif isinstance(p, Boost):  # its supply, output and switch node (D-444)
+        elif isinstance(p, Mc34063):  # its supply, output and switch node (D-444)
             bw = boost_wiring(circuit, nets, p)
             rails |= {nets.net_of(p.ref, "vcc"), bw.supply, bw.node, bw.out} - {""}
         elif isinstance(p, Timer):  # its supply, output and switch node (D-455)
@@ -160,10 +160,21 @@ def drawn_pins(
     return pins
 
 
-def controls(circuit: Circuit) -> list[dict[str, Any]]:
+def guitar_setup(guitar: Guitar, pickups: Mapping[str, str] | None = None) -> str:
+    """What the guitar volume's knob says under it (D-466): the pickup and the cable it
+    simulates ("Strat single coil, 3 m cable"), or "Buffered: no pickup load"."""
+    pickup = part_text(guitar, pickups)
+    if pickup == "Buffered":
+        return "Buffered: no pickup load"
+    cable = f"{guitar.cable:g} m cable" if guitar.cable > 0 else "no cable"
+    return f"{pickup}, {cable}"
+
+
+def controls(circuit: Circuit, pickups: Mapping[str, str] | None = None) -> list[dict[str, Any]]:
     """One knob per pot (a dual pot's gangs share it, D-217) and one selector per switch,
     in file order (SPEC §1); the guitar's volume is a pot like the others (D-096), marked
-    `guitar` so the pane can set it apart (D-465)."""
+    `guitar` so the pane can set it apart (D-465), with its `setup` (`guitar_setup`, the
+    guide's names in `pickups`, D-466)."""
     found: list[dict[str, Any]] = []
     cables: list[dict[str, Any]] = []
     jacks = switching_jacks(circuit)
@@ -172,7 +183,8 @@ def controls(circuit: Circuit) -> list[dict[str, Any]]:
             if p.has_volume:
                 found.append(
                     {"ref": p.ref, "kind": "pot", "label": "Guitar volume", "value": p.volume,
-                     "taper": p.taper, "rotation": p.rotation, "guitar": True}
+                     "taper": p.taper, "rotation": p.rotation, "guitar": True,
+                     "setup": guitar_setup(p, pickups)}
                 )  # fmt: skip
             if p.ref in jacks:  # its input jack's cable, unless a J drawn into it has it (D-364)
                 cables.append(_cable_switch(p, "Guitar cable"))
@@ -306,11 +318,32 @@ def pin_number(part: Part, pin: str, models: ModelLibrary | None) -> int | None:
     """A chip unit's pin's datasheet number (D-140, D-180), a power unit's (D-179), a
     regulator's (D-227), a tube's socket pin (D-427), a boost's or a module's (D-444) or a
     timer's (D-455), when its model's record has them."""
-    chips = (*CHIP_UNITS, Triode, PowerUnit, Heater, Regulator, Boost, Timer, HvModule)
+    chips = (*CHIP_UNITS, Triode, PowerUnit, Heater, Regulator, Mc34063, Timer, HvModule)
     if not isinstance(part, chips) or models is None or part.model not in models:
         return None
     half = part.half if isinstance(part, (*CHIP_UNITS, Triode)) else None
     return models.get(part.model).pin_number(pin, half)
+
+
+def spare_pins(part: Part, models: ModelLibrary | None) -> dict[str, SparePin]:
+    """The pins whose meaning is this chip's own within its family (a charge pump's 1, 6,
+    7), by pin, from its model's record (D-468); none for any other part."""
+    if not isinstance(part, ChargePump) or models is None or part.model not in models:
+        return {}
+    package = models.get(part.model).info.package
+    return package.spare if package else {}
+
+
+def spare_pin_name(part: Part, pin: str, models: ModelLibrary | None) -> str | None:
+    """A spare pin's name on this chip ("LV", "FB/SD"), or None (D-468)."""
+    spare = spare_pins(part, models).get(pin)
+    return spare.name if spare else None
+
+
+def spare_pin_about(part: Part, pin: str, models: ModelLibrary | None) -> str | None:
+    """What a spare pin does on this chip, in words, or None (D-468)."""
+    spare = spare_pins(part, models).get(pin)
+    return spare.does if spare else None
 
 
 def switch_draw(part: Switch) -> dict[str, Any]:
@@ -378,7 +411,11 @@ def _part_entry(
 
 def _model_draw(part: Part, models: ModelLibrary | None) -> dict[str, Any]:
     """What a part's model changes in its drawing: a depletion MOSFET's solid channel
-    (D-178), a zener's bent cathode bar (D-229), an adjustable regulator's ADJ (D-436)."""
+    (D-178), a zener's bent cathode bar (D-229), an adjustable regulator's ADJ (D-436), a
+    charge pump's names for its pins 1, 6 and 7 (D-468)."""
+    if isinstance(part, ChargePump):  # its pins 1, 6, 7 named as its sheet names them (D-468)
+        names = {pin: sp.name for pin, sp in spare_pins(part, models).items()}
+        return {"pin_names": names} if names else {}
     if models is None or not isinstance(part, Mosfet | Diode | Regulator):
         return {}
     try:
@@ -427,7 +464,7 @@ def _unconnected_view(
         "junctions": [list(j) for j in junctions(circuit)],
         "nets": {},
         "probes": {"in": None, "out": None},
-        "controls": controls(circuit),
+        "controls": controls(circuit, pickups),
         "power": power_chip(circuit),
         "cap_rating": cap_rating_view(circuit),  # filled on choosing the type (D-360)
         "battery_wiring": None,
@@ -504,7 +541,7 @@ def circuit_view(
             for name in sorted(nets.members)
         },
         "probes": {"in": probes.input, "out": probes.output},
-        "controls": controls(circuit),
+        "controls": controls(circuit, pickups),
         "power": power_chip(circuit),
         "cap_rating": cap_rating_view(circuit),  # filled on choosing the type (D-360)
         "battery_wiring": battery_wiring(circuit, nets),

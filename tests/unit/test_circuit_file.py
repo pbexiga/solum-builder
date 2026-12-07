@@ -26,8 +26,10 @@ from solum.circuit.schema import (
     Guitar,
     Inductor,
     Jfet,
+    Mc34063,
     Resistor,
     Stripboard,
+    Timer,
     Trimmer,
     id_from_name,
     json_schema_text,
@@ -895,5 +897,16 @@ def test_a_v48_file_reads_as_v49_unchanged(repo: Path) -> None:
 def test_a_v49_file_reads_as_v50_unchanged(repo: Path) -> None:
     """v50 (D-455) added the 555 timer: a v49 file has none and loads unchanged."""
     c = load_circuit(repo / "tests/fixtures/circuits/old/schema-v49.json")
-    assert c.schema_ == SCHEMA_VERSION == 50
+    assert c.schema_ == SCHEMA_VERSION
     assert [p.ref for p in c.parts] == ["IN", "C1", "R1", "L1", "V1", "OUT"]
+
+
+def test_a_v50_boost_reads_as_a_v51_mc34063(repo: Path) -> None:
+    """v51 (D-467) named the boost chip after its pinout family: a v50 `boost` part loads as
+    an `mc34063` with its model; other parts are untouched."""
+    c = load_circuit(repo / "tests/fixtures/circuits/old/schema-v50.json")
+    assert c.schema_ == SCHEMA_VERSION == 51
+    ic1, ic2 = c.part("IC1"), c.part("IC2")
+    assert isinstance(ic1, Mc34063) and ic1.model == "MC34063A"
+    assert isinstance(ic2, Timer) and ic2.model == "NE555"
+    assert circuit_to_dict(c)["parts"][0]["type"] == "mc34063"

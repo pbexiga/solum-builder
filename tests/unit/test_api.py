@@ -304,12 +304,12 @@ def test_models_by_type(monkeypatch: pytest.MonkeyPatch) -> None:
     assert models["chargepump"] == ["ICL7660", "LT1054", "MAX1044", "TC1044S"]
     assert models["mosfet"] == ["2N7000", "BS170", "IRF740", "LND150"]
     assert models["regulator"] == ["78L12", "LM317"]
-    assert models["boost"] == ["MC34063A"]
+    assert models["mc34063"] == ["MC34063A"]
     assert models["timer"] == ["NE555"]
     assert models["hvmodule"] == ["NCH6300HV"]
     assert set(models) == {
         "diode", "led", "jfet", "bjt", "mosfet", "opamp", "inverter", "ota", "chargepump",
-        "regulator", "triode", "boost", "timer", "hvmodule",
+        "regulator", "triode", "mc34063", "timer", "hvmodule",
         "yours", "zeners", "smd",
     }  # fmt: skip
     assert models["yours"] == []  # the user's own models' ids (9c), none in a fresh DATA_DIR

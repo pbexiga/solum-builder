@@ -10,6 +10,7 @@ import pytest
 from solum.circuit.build import CircuitBuilder
 from solum.circuit.connectivity import connect
 from solum.circuit.io import load_circuit
+from solum.circuit.schema import Guitar
 from solum.stages import (
     Clips,
     bias_position,
@@ -368,3 +369,26 @@ def test_a_pair_with_its_tail_on_ground_is_not_a_pair(circuit: Builder) -> None:
     c = pair_and_output(circuit, tail="0").build()
     nets = connect(c)
     assert discrete_opamps(c, nets, rail_nets(c, nets)) == []
+
+
+# the starters whose low input loads a pickup (D-466, measured with a Strat: its peak
+# moves over 10 % or drops over 3 dB), opened on one; the rest buffered
+ON_A_PICKUP = {
+    "big-muff-aion-halo", "big-muff-pi-v3", "black-eye", "dallas-rangemaster", "fuzz-face",
+    "fuzz-war-bellum-mk1", "fuzz-war-bellum-mk2", "proco-rat", "tone-bender-mk2",
+    "tone-bender-mk2-mode",
+}  # fmt: skip
+
+
+@pytest.mark.parametrize("path", sorted(STARTERS.glob("*.json")), ids=lambda p: p.stem)
+def test_every_starter_guitar_has_its_volume_and_its_input(path: Path) -> None:
+    """D-136: a 250k A volume at full on every starter's guitar; D-466: a Strat single coil
+    and 3 m of cable on the low-input starters, buffered on the rest."""
+    guitar = next(p for p in load_circuit(path).parts if isinstance(p, Guitar))
+    assert (guitar.volume, guitar.taper, guitar.rotation) == ("250k", "A", 1.0)
+    if path.stem in ON_A_PICKUP:
+        assert guitar.source == "pickup"
+        assert guitar.pickup is not None and guitar.pickup.kind == "strat"
+        assert guitar.cable == pytest.approx(3.0)
+    else:
+        assert guitar.source == "ideal"

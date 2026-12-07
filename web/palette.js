@@ -133,7 +133,7 @@ export function palette(el, schematic, app) {
     ...groups.map((group) => section(group, h("div", { class: "tiles" }, PALETTE.filter((e) => e.group === group).map((e) => {
       const sym = symbol({ type: e.type, pins: [], draw: {} });
       const tool = e.tool ?? e.type;
-      const b = tile(e.name, (e.key ?? "").toUpperCase(), sym.shapes, sym.box, { "data-place": tool });
+      const b = tile(e.name, (e.key ?? "").toUpperCase(), sym.shapes, sym.box, { "data-place": tool, ...(e.tip ? { title: `${e.name}: ${e.tip}` } : {}) });
       b.addEventListener("pointerdown", (ev) => dragFromPalette(ev, tool));
       return b;
     })))),

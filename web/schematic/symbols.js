@@ -419,7 +419,7 @@ const PUMP_PINS = [
 
 /**
  * A boost chip's pins (an MC34063A, D-444) as its datasheet draws the 8-pin box
- * (= parts.py PIN_OFFSETS["boost"], boost.py PIN_NUMBERS).
+ * (= parts.py PIN_OFFSETS["mc34063"], boost.py PIN_NUMBERS).
  * @type {{n: number, x: number, y: number, name: string | null, text?: string}[]}
  */
 const BOOST_PINS = [
@@ -467,10 +467,11 @@ function dip8(pins) {
 /**
  * A charge-pump chip (D-226): the datasheets' numbered 8-pin box. Its caps and diodes are
  * drawn parts; pins 1, 6 and 7 (boost or FB, LV or VREF, OSC: their names differ by chip,
- * so only their numbers show) may be wired or left open; pin 1 on V+ is boost (D-234)
- * (= parts.py PIN_OFFSETS["chargepump"]).
+ * so only their numbers show, unless the model's record names them: `draw.pin_names`, D-468)
+ * may be wired or left open; pin 1 on V+ is boost (D-234) (= parts.py PIN_OFFSETS["chargepump"]).
  */
-const chargepump = () => dip8(PUMP_PINS);
+const chargepump = (/** @type {{pin_names?: Record<string, string>}} */ draw) =>
+  dip8(PUMP_PINS.map((p) => (draw.pin_names?.[p.name] ? { ...p, text: draw.pin_names[p.name] } : p)));
 
 /**
  * A boost chip (D-444): the MC34063A's numbered 8-pin box; its timing cap, sense resistor,
@@ -889,9 +890,9 @@ export function symbol(part, position) {
     case "triode": return triode(part.pins ?? []);
     case "heater": return heater(part.pins ?? []);
     case "vsource": return vsource();
-    case "chargepump": return chargepump();
+    case "chargepump": return chargepump(draw);
     case "regulator": return regulator(part.pins ?? [], draw);
-    case "boost": return boost();
+    case "mc34063": return boost();
     case "timer": return timer();
     case "hvmodule": return hvmodule(part.pins ?? []);
     case "guitar": return guitar(position === undefined ? draw : { ...draw, plug: draw.plugs?.[position] ?? draw.plug });

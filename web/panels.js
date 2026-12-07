@@ -256,7 +256,7 @@ function partDetail(part) {
         ],
         curve: false,
       };
-    case "boost": // D-444
+    case "mc34063": // D-444, D-467
       if (d.problem) return { rows: [["Wiring", cell("problem", d.problem)]], curve: false };
       return {
         rows: [
@@ -305,12 +305,13 @@ function partDetail(part) {
  * A part's pins as the Pin column lists them (D-336): a chip's by its datasheet number with
  * what the pin does after it ("3 (+)"), in number order, as counted on the chip; any other
  * part's by name ("pin 1"), as drawn.
- * @param {Record<string, {net: string, dc?: number | null, number?: number | null}>} pins
- * @returns {Array<{pin: string, label: string, net: string}>}
+ * @param {Record<string, {net: string, dc?: number | null, number?: number | null, name?: string | null, about?: string | null}>} pins
+ * @returns {Array<{pin: string, label: string, net: string, about?: string}>}
  */
 export function pinList(pins) {
-  const rows = Object.entries(pins).map(([pin, info]) => ({ pin, net: info.net, number: info.number ?? null }));
-  if (!rows.some((r) => r.number !== null)) return rows.map((r) => ({ pin: r.pin, label: `pin ${r.pin}`, net: r.net }));
+  const rows = Object.entries(pins).map(([pin, info]) => ({ pin, net: info.net, number: info.number ?? null, name: info.name ?? null, about: info.about ?? undefined }));
+  // a pump's pin 1, 6 or 7 with the chip's own name for it, "pin 6 (LV)", and what it does on hover (D-468)
+  if (!rows.some((r) => r.number !== null)) return rows.map((r) => ({ pin: r.pin, label: r.name ? `pin ${r.pin} (${r.name})` : `pin ${r.pin}`, net: r.net, about: r.about }));
   const order = (/** @type {number | null} */ n) => n ?? Infinity; // a pin the package doesn't number goes last
   return rows
     .sort((a, b) => order(a.number) - order(b.number))
@@ -401,8 +402,8 @@ function renderTriedPart(el, part, onNet, tried) {
   const details = tried.parts.map((p) => (p.loose || p.no_power ? [] : partDetail(p).rows));
   /** @type {Array<[string, ...(Node|string)[]]>} */
   const rows = (details[0] ?? []).map(([label], i) => [label, ...details.map((d) => d[i]?.[1] ?? "—")]);
-  const pinRows = pinList(part.pins).map(({ pin, label, net }) => {
-    const row = h("tr", { class: "clickable", "data-net": net }, [h("th", {}, [label]), h("td", {}, [net]), ...tried.parts.map((p) => h("td", {}, [volts(p.pins[pin]?.dc)]))]);
+  const pinRows = pinList(part.pins).map(({ pin, label, net, about }) => {
+    const row = h("tr", { class: "clickable", "data-net": net }, [h("th", about ? { title: about } : {}, [label]), h("td", {}, [net]), ...tried.parts.map((p) => h("td", {}, [volts(p.pins[pin]?.dc)]))]);
     row.addEventListener("click", () => onNet(net));
     return row;
   });
@@ -464,7 +465,7 @@ export function renderDc(el, view, run, onNet) {
  * @param {(ref: string) => void} [onGrab] a knob was grabbed (before it moves: the live curve, D-081)
  * @param {(ref: string | null) => void} [onHover] the pointer is over a knob (null: it left), to shade where it acts (D-102)
  */
-export function renderKnobs(el, controls, values, onChange, onGrab = () => {}, onHover = () => {}) {
+export function renderKnobs(el, controls, values, onChange, onGrab = () => {}, onHover = () => {}, onSetup = undefined) {
   if (!controls.length) {
     el.replaceChildren(h("p", { class: "empty" }, ["This circuit has no pots or switches."]));
     return;
@@ -472,7 +473,7 @@ export function renderKnobs(el, controls, values, onChange, onGrab = () => {}, o
   // the guitar's own volume first, set apart from the pedal's controls by a line (D-465)
   const guitar = controls.filter((c) => c.guitar);
   const pedal = controls.filter((c) => !c.guitar);
-  const knob = (/** @type {any} */ c) => knobControl(c, values[c.ref], onChange, onGrab, onHover);
+  const knob = (/** @type {any} */ c) => knobControl(c, values[c.ref], onChange, onGrab, onHover, onSetup);
   el.replaceChildren(...guitar.map(knob), ...(guitar.length && pedal.length ? [h("hr", { class: "knob-divider" })] : []), ...pedal.map(knob));
 }
 
@@ -482,9 +483,10 @@ export function renderKnobs(el, controls, values, onChange, onGrab = () => {}, o
  * @param {any} c the control (`view.controls`) @param {number} value its rotation or position
  * @param {(ref: string, value: number) => void} onChange
  * @param {(ref: string) => void} [onGrab] @param {(ref: string | null) => void} [onHover]
+ * @param {() => void} [onSetup] the guitar volume's setup line clicked: open the guitar input (D-466)
  * @returns {HTMLElement}
  */
-export function knobControl(c, value, onChange, onGrab = () => {}, onHover = () => {}) {
+export function knobControl(c, value, onChange, onGrab = () => {}, onHover = () => {}, onSetup = undefined) {
   if (c.kind === "pot") {
     const meta = h("span", { class: "meta" }, [`${rotationText(value)} · ${c.value} ${c.taper}`]);
     const input = /** @type {HTMLInputElement} */ (h("input", { type: "range", min: "0", max: "100", step: "1", value: String(Math.round(value * 100)), "aria-label": c.label, "data-ref": c.ref }));
@@ -495,7 +497,7 @@ export function knobControl(c, value, onChange, onGrab = () => {}, onHover = () 
       meta.textContent = `${rotationText(rotation)} · ${c.value} ${c.taper}`;
       onChange(c.ref, rotation);
     });
-    return inUse(h("div", { class: "knob", "data-knob": c.ref }, [h("span", { class: "name" }, [`${c.label}`]), meta, input]), c.ref, onHover);
+    return inUse(h("div", { class: "knob", "data-knob": c.ref }, [h("span", { class: "name" }, [`${c.label}`]), meta, input, ...(c.setup ? [setupLine(c.setup, onSetup)] : [])]), c.ref, onHover);
   }
   const names = Array.isArray(c.positions) ? c.positions : Array.from({ length: c.positions }, (_, i) => String(i + 1));
   const buttons = names.map((/** @type {string} */ name, /** @type {number} */ i) => {
@@ -509,6 +511,18 @@ export function knobControl(c, value, onChange, onGrab = () => {}, onHover = () 
     return b;
   });
   return inUse(h("div", { class: "knob", "data-knob": c.ref }, [h("span", { class: "name" }, [c.label]), h("span", { class: "meta" }, [c.refs?.length === 1 ? c.refs[0] : c.ref]), h("span", { class: "segmented", role: "radiogroup", "aria-label": c.label }, buttons)]), c.ref, onHover);
+}
+
+/**
+ * The guitar volume's setup under its slider (D-466): the pickup and cable it simulates, or
+ * buffered; a link to the guitar input when `onOpen` is given.
+ * @param {string} text @param {(() => void) | undefined} onOpen @returns {HTMLElement}
+ */
+function setupLine(text, onOpen) {
+  if (!onOpen) return h("span", { class: "knob-setup" }, [text]);
+  const link = h("button", { type: "button", class: "knob-setup link", title: "Open the guitar input to change the pickup, the cable or the pot" }, [text]);
+  link.addEventListener("click", onOpen);
+  return link;
 }
 
 /**

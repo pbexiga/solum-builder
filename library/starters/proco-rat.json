@@ -84,7 +84,15 @@
     {
       "ref": "IN",
       "type": "guitar",
-      "volume": "250k"
+      "volume": "250k",
+      "source": "pickup",
+      "pickup": {
+        "r": "6k38",
+        "l": "2.55",
+        "c": "151p",
+        "kind": "strat"
+      },
+      "cable": 3
     },
     {
       "ref": "R1",

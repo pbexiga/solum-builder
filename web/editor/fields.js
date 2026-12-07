@@ -319,13 +319,13 @@ export function inspectorFields(part, ctx) {
       break;
     case "chargepump": // D-093, D-226: what it does comes from the parts wired to it
       fields.push(
-        { ...model(), about: "Draw its caps and diodes as on the datasheet: a flying cap from pin 2 to pin 4 makes −V+ on pin 5; a cap from pin 2 to two diodes makes 2 × V+ (pin 5 to ground). Both at once is the Klon's. The charge-pump blocks have them drawn. Pin 1 wired to V+ (pin 8) is boost on a TC1044S: the oscillator runs faster, moving the pump's whine above hearing. Pins 6 and 7 may stay open." },
+        { ...model(), about: "Draw its caps and diodes as on the datasheet: a flying cap from pin 2 to pin 4 makes −V+ on pin 5; a cap from pin 2 to two diodes makes 2 × V+ (pin 5 to ground). Both at once is the Klon's. The charge-pump blocks have them drawn. Pins 1, 6 and 7 are each chip's own (D-468): BOOST, LV and OSC on a TC1044S, FB/SD, VREF and OSC on an LT1054, NC, LV and OSC on an ICL7660. The symbol names them for the model picked, the part view says what each does (hover its row), and Problems warns when one is wired as the chip's sheet rules out. Pin 1 wired to V+ (pin 8) is boost on a TC1044S or MAX1044: the oscillator runs faster, moving the pump's whine above hearing. Pins 6 and 7 may stay open." },
       );
       break;
     case "regulator": // D-227
       fields.push({ ...model(), about: "Holds its output at the model's voltage while its input stays above that plus its dropout (a 78L12: 12 V from 13.7 V or more). Feed it from a charge pump's 18 V for a 12 V supply; its bias current (4.2 mA for a 78L12) flows to ground whatever the load. The datasheet's caps: 0.33 µF on the input, 0.1 µF on the output. An adjustable one (LM317) holds its output 1.25 V above its ADJ pin: 240 Ω from OUT to ADJ and R2 from ADJ to ground give 1.25 V × (1 + R2 / 240 Ω), and need 1.65 V or more from input to output." });
       break;
-    case "boost": // D-444: what it does comes from the parts wired to it
+    case "mc34063": // D-444, D-467: what it does comes from the parts wired to it
       fields.push({ ...model(), about: "Draw its parts as the high-voltage boost block has them: the timing cap from pin 3 to GND (470 pF), the sense resistor from pin 6 to pin 7 (0.22 Ω: 0.3 V over it is the peak current), the inductor from pin 7's side to the switch, a fast diode from there to the output, and the divider from the output to pin 5 (1.25 V × (1 + top / bottom)). The switch is pin 1, or a MOSFET driven from pin 2. The simulation runs its average, so the output is steady; its part view gives the bursts a real board makes." });
       break;
     case "timer": // D-455: runs only as a boost's driver, from the parts wired to it

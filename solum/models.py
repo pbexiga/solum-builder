@@ -11,9 +11,9 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict, ValidationError, model_validator
 
 from solum.cache import content_hash
 from solum.model_origin import ESTIMATE, USER, card_origin
@@ -21,7 +21,7 @@ from solum.units import parse_spice_number
 
 ModelType = Literal[
     "diode", "led", "jfet", "bjt", "mosfet", "opamp", "inverter", "ota", "chargepump",
-    "regulator", "triode", "boost", "timer", "hvmodule",
+    "regulator", "triode", "mc34063", "timer", "hvmodule",
 ]  # fmt: skip
 # drawn as a chip's units (D-180); a dual triode's two and its heater too (D-427)
 CHIP_TYPES: tuple[ModelType, ...] = ("opamp", "inverter", "ota", "triode")
@@ -133,15 +133,39 @@ class Source(_Strict):
     card: str = ""  # a user's model: the card's name in their file (Add a model, 9c)
 
 
+class SparePin(_Strict):
+    """A pin whose meaning varies within a chip family (D-468): a charge pump's pin 1, 6
+    or 7 is BOOST, LV and OSC on a TC1044S but FB/SD, VREF and OSC on an LT1054. Its name
+    on this chip, what it does, and the wirings its sheet rules out (`not_on`: tied to the
+    chip's ground or to its supply; with `above`, only when the supply is over that many
+    volts), what goes wrong then (`why`) and what to do (`fix`), quoted in `source`."""
+
+    name: str  # as the sheet labels it: "LV", "FB/SD", "NC"
+    does: str  # in plain words
+    not_on: list[Literal["gnd", "supply"]] = []
+    above: float | None = None
+    why: str = ""
+    fix: str = ""
+    source: str
+
+    @model_validator(mode="after")
+    def _ruled_out_says_why(self) -> Self:
+        if self.not_on and not (self.why and self.fix):
+            raise ValueError(f"spare pin {self.name}: a wiring ruled out needs `why` and `fix`")
+        return self
+
+
 class Package(_Strict):
     """A part's pin numbers as its datasheet gives them (D-140, D-149). `pins`: pin → number;
     a dual's signal pins are `a.out`, `b.+`…, its power pins (one pair for the chip) `V+`
     and `V-`; a transistor's `C`, `B`, `E` (`D`, `G`, `S`), a diode's `A`, `K`. A model whose
-    sheet couldn't be checked has none, and draws no numbers."""
+    sheet couldn't be checked has none, and draws no numbers. `spare`: the pins whose meaning
+    is this chip's own within its family, by pin (D-468)."""
 
     name: str  # the package the numbers are for: "8-pin DIP", "TO-92 (EBC)"
     pins: dict[str, int]
     source: str  # where they were read
+    spare: dict[str, SparePin] = {}
 
 
 class Fit(_Strict):

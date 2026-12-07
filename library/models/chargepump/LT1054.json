@@ -20,7 +20,35 @@
       "out": 5,
       "in": 8
     },
-    "source": "TI LT1054 data sheet SLVS033G (rev. July 2015), Pin Functions, PDIP: FB/SHDN 1, CAP+ 2, GND 3, CAP- 4, VOUT 5, VREF 6, OSC 7, VCC 8. The pump's caps and diodes are drawn parts (D-226)."
+    "source": "TI LT1054 data sheet SLVS033G (rev. July 2015), Pin Functions, PDIP: FB/SHDN 1, CAP+ 2, GND 3, CAP- 4, VOUT 5, VREF 6, OSC 7, VCC 8. The pump's caps and diodes are drawn parts (D-226).",
+    "spare": {
+      "1": {
+        "name": "FB/SD",
+        "does": "Feedback and shutdown: pulled below about 0.45 V it shuts the chip down; it's also the error amplifier's input, for a regulated output. Left open, the pump runs unregulated.",
+        "not_on": [
+          "gnd"
+        ],
+        "why": "Grounded, the LT1054 is shut down: the pump stops and its output collapses.",
+        "fix": "Leave pin 1 open (or use it for regulation, with a divider from the output). On a TC1044S this pin is BOOST, which is why circuits for it may wire it to V+.",
+        "source": "TI LT1054 data sheet SLVS033G (rev. July 2015), 7.4.2 Shutdown: \"LT1054 can be put into a low quiescent current state by grounding the FB/SD pin.\"; 7.3.1: \"Pulling FB/SD below the shutdown threshold (≈ 0.45 V) puts the device into shutdown. In shutdown, the reference/regulator is turned off and switching stops.\""
+      },
+      "6": {
+        "name": "VREF",
+        "does": "The chip's 2.5 V reference, an output: used with FB/SD to regulate the output.",
+        "not_on": [
+          "gnd",
+          "supply"
+        ],
+        "why": "VREF is an output: tied to ground or to a supply, the reference is shorted.",
+        "fix": "Leave pin 6 open unless it's used for regulation. On a TC1044S or ICL7660 this pin is LV, which is why circuits for them may ground it.",
+        "source": "TI LT1054 data sheet SLVS033G (rev. July 2015), Pin Functions: \"VREF 6, Output, Internal Reference Voltage\"; Electrical Characteristics: Vref at I(REF) = 60 µA"
+      },
+      "7": {
+        "name": "OSC",
+        "does": "Oscillator control: adjusts the switching frequency or syncs it to an outside clock.",
+        "source": "TI LT1054 data sheet SLVS033G (rev. July 2015), Description: \"The oscillator terminal can be used to adjust the switching frequency or to externally synchronize the LT1054.\"; Pin Functions: \"OSC 7, Input, Oscillator control pin\""
+      }
+    }
   },
   "note": "A behavioural model, not the chip's circuit: the figures read from the maker's sheet (pump frequency, output resistance, voltage drop, supply current) drive Solum Builder's own model of a charge pump, switching ripple included (D-093).",
   "ratings": {

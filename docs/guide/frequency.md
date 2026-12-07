@@ -37,7 +37,9 @@ The zoom stays while you turn knobs, change values, run again, pin or freeze. It
 
 ## Knobs & switches
 
-Every pot and switch in the circuit gets a control here, named by its label ("Distortion", "Bypass mode"). The guitar's volume, from the IN part, is a knob too: it comes first, with a line under it setting it apart from the pedal's own knobs and switches.
+Every pot and switch in the circuit gets a control here, named by its label ("Distortion", "Bypass mode"). The guitar's volume, from the IN part, is a knob too: it comes first, with a line under it setting it apart from the pedal's own knobs and switches. Under its slider, a small line says which guitar is simulated: the pickup and cable (*Strat single coil, 3 m cable*) or *Buffered: no pickup load*. Click it to open the guitar input and change them. Fuzzes and other pedals with a low input start on a Strat, since the pickup is part of their sound; the rest start buffered.
+
+![The Fuzz Face's Knobs & switches: Guitar volume at 100 % · 250k A with Strat single coil, 3 m cable under its slider, a line, then Fuzz, Volume and the Guitar cable switch](img/knobs-guitar.png)
 
 - **Drag a knob**: the Frequency curve follows as you drag, solved in the browser, and the circuit runs again in full as soon as you pause: Probe, Scope and Bias & headroom follow. A take in the Audio pane is marked out of date until you render again.
 - **Click a switch position**: the circuit runs again in that position. Hover a position to see what it joins (*1: A2–A1, B2–B1*).

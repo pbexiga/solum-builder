@@ -27,7 +27,30 @@
       "out": 5,
       "in": 8
     },
-    "source": "Renesas (Intersil) ICL7660/ICL7660A data sheet, FN3072 Rev 7.00 (Oct 2010), Pinouts, 8-lead PDIP/SOIC: NC 1, CAP+ 2, GND 3, CAP- 4, VOUT 5, LV 6, OSC 7, V+ 8. The pump's caps and diodes are drawn parts (D-226)."
+    "source": "Renesas (Intersil) ICL7660/ICL7660A data sheet, FN3072 Rev 7.00 (Oct 2010), Pinouts, 8-lead PDIP/SOIC: NC 1, CAP+ 2, GND 3, CAP- 4, VOUT 5, LV 6, OSC 7, V+ 8. The pump's caps and diodes are drawn parts (D-226).",
+    "spare": {
+      "1": {
+        "name": "NC",
+        "does": "Not connected on the ICL7660 (it has no boost pin): wiring it changes nothing.",
+        "source": "Renesas (Intersil) ICL7660/ICL7660A data sheet, FN3072 Rev 7.00 (Oct 2010), Pinouts, 8-lead PDIP/SOIC: NC 1"
+      },
+      "6": {
+        "name": "LV",
+        "does": "Low voltage: to ground, it bypasses the chip's own regulator, for a supply under 3.5 V.",
+        "not_on": [
+          "gnd"
+        ],
+        "above": 3.5,
+        "why": "Above 3.5 V on its supply the LV pin must be left open, or the chip can latch up and be damaged.",
+        "fix": "Leave pin 6 open: LV goes to ground only on a supply under 3.5 V.",
+        "source": "Renesas (Intersil) ICL7660/ICL7660A data sheet, FN3072 Rev 7.00 (Oct 2010), page 7: \"to improve low voltage operation the 'LV' pin should be connected to GROUND, disabling the regulator. For supply voltages greater than 3.5V the LV terminal must be left open to insure latchup proof operation, and prevent device damage.\""
+      },
+      "7": {
+        "name": "OSC",
+        "does": "Oscillator: a capacitor from it to V+ slows the pump (100 pF: 1 kHz), or an outside clock through 1k drives it.",
+        "source": "Renesas (Intersil) ICL7660/ICL7660A data sheet, FN3072 Rev 7.00 (Oct 2010), Changing the ICL7660/ICL7660A Oscillator Frequency: \"the addition of a 100pF capacitor between pin 7 (OSC) and V+ will lower the oscillator frequency to 1kHz\"; an external clock needs \"a 1k resistor ... in series with the clock output\""
+      }
+    }
   },
   "params": {
     "f_pump": 5000.0,

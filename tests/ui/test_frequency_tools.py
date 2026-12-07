@@ -130,7 +130,9 @@ def test_frequency_axes(page: Page, base_url: str, starter: str) -> None:
     x0, x1, y0, y1, shade = page.evaluate(scale)
     assert x0 == pytest.approx(10) and x1 == pytest.approx(30000)
     assert shade == [20, 20000]
-    assert y0 % 5 == 0 and y1 % 5 == 0 and y1 - y0 < 90, (starter, y0, y1)
+    # the Big Muff opens on a Strat (D-466): its coil and the pedal's 40k input take the
+    # top of the band down further, so its audible span is ~110 dB, not the far ends' 150
+    assert y0 % 5 == 0 and y1 % 5 == 0 and y1 - y0 < 120, (starter, y0, y1)
     page.locator("#frequency-expand").click()
     page.wait_for_function("document.getElementById('frequency-plot')._plot.height > 300")
     expanded = page.evaluate(scale)
@@ -819,3 +821,21 @@ def test_the_guitar_volume_is_set_apart_from_the_pedals_knobs(page: Page, base_u
     first, second = body.locator("> *").nth(0), body.locator("> *").nth(1)
     expect(first.locator('input[data-ref="IN"]')).to_have_count(1)
     expect(second).to_have_class("knob-divider")
+
+
+def test_the_guitar_volume_says_which_guitar_and_opens_it(page: Page, base_url: str) -> None:
+    """D-466: under the guitar volume's slider, the guitar simulated; clicking it opens the
+    guitar input. The TS808 starts buffered, the Fuzz Face on a Strat."""
+    open_circuit(page, base_url)
+    setup = page.locator('#knobs-body [data-knob="IN"] .knob-setup')
+    expect(setup).to_have_text("Buffered: no pickup load")
+    setup.click()
+    expect(page.locator("#field-source")).to_be_visible()
+
+
+def test_a_low_input_starter_opens_on_a_strat(page: Page, base_url: str) -> None:
+    """D-466: the Fuzz Face loads a pickup, so it opens on one, and says so."""
+    open_circuit(page, base_url, "fuzz-face")
+    expect(page.locator('#knobs-body [data-knob="IN"] .knob-setup')).to_have_text(
+        "Strat single coil, 3 m cable"
+    )

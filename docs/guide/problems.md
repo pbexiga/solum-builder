@@ -65,6 +65,12 @@ A boost converter making the high voltage ([Power](power.md#high-voltage-for-tub
 - **Boost converter's inductor needs a current rating**, **… over its rated current** and **… over its working voltage**: the inductor takes the whole input current in pulses, up to the chip's peak each cycle; past its rating it runs hot, and near saturation its current shoots up. Pick a listed power inductor in its form, or give its ratings from its sheet.
 - **Boost converter's bursts reach the output**: run lightly, the MC34063A fires in bursts a few hundred times a second, and more than 30 µV peak to peak of them at the pedal's output is a whine you'll hear through a loud amp. The fix gives the filter (10k and 47 µF, 400 V, takes them down about 70 dB).
 
+## Chips that swap for each other
+
+Chips of one family share their main pins, so you can swap one for another: every charge pump here has V+, CAP+, GND, CAP− and OUT on the same pins. Pins 1, 6 and 7 are each chip's own, though: BOOST, LV and OSC on a TC1044S, FB/SD, VREF and OSC on an LT1054. The symbol and the part view name them as the chip you picked does.
+
+- **Chip pin wired as another chip's**: one of those pins is wired in a way that chip's datasheet rules out. Two common cases: LV grounded on a TC1044S or ICL7660 running above 3.5 V (it can latch up and be damaged; a MAX1044 may have LV grounded at any supply, so it gets no warning), and an LT1054 dropped into a circuit drawn for a TC1044S, where the grounded LV pin is now its VREF output, or a grounded pin 1 shuts it down. These pins aren't simulated, so only this warning shows it.
+
 ## Dismissing a problem
 
 Sometimes a rule is wrong for your circuit: a starved fuzz runs its transistor nearly cut off on purpose. Open the row and press **Dismiss…**, give a reason if you like (*a starved fuzz, on purpose*), and press **Dismiss**. The problem moves to **Dismissed** at the bottom of the pane, loses its mark on the drawing, and the reason is saved with the circuit. **Bring back** returns it. Dismissing is an edit: Undo takes it back.

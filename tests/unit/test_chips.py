@@ -19,6 +19,7 @@ from solum.circuit.parts import pin_positions
 from solum.circuit.schema import Inverter, Opamp, Ota, PowerUnit, Trimmer
 from solum.models import ModelLibrary, load_models
 from solum.netlist import Ac, Op, generate_netlist
+from tests.acceptance.expected import buffered
 from tests.jig import jig
 
 REPO = Path(__file__).parents[2]
@@ -327,7 +328,7 @@ CIRCUITS = sorted([*REPO.glob("library/starters/*.json"), *REPO.glob("library/bl
 
 @pytest.mark.parametrize("path", CIRCUITS, ids=lambda p: p.stem)
 def test_netlists_are_the_v11_ones_but_for_names(path: Path, models: ModelLibrary) -> None:
-    c = load_circuit(path)
+    c = buffered(load_circuit(path))  # as at v11: some starters open on a pickup now (D-466)
     if c.template:
         c = jig(c, supply_load=10e3)
     for name, analysis in (("op", Op()), ("ac", Ac())):

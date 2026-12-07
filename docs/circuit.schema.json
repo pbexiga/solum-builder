@@ -384,68 +384,6 @@
       "title": "BoardWire",
       "type": "object"
     },
-    "Boost": {
-      "additionalProperties": false,
-      "description": "A boost converter chip (v47, D-444), an MC34063A, drawn with its real pins: swc (1,\nswitch collector), swe (2, switch emitter), ct (3, timing cap), gnd (4), fb (5, the\ncomparator's input), vcc (6), ipk (7, current sense) and drc (8, driver collector).\nIts sense resistor, timing cap, inductor, diode and switch are drawn parts, and the\nchip finds them as a charge pump finds its caps (`circuit.boost`).",
-      "properties": {
-        "ref": {
-          "pattern": "^[A-Za-z][A-Za-z0-9]*$",
-          "title": "Ref",
-          "type": "string"
-        },
-        "pos": {
-          "default": [
-            0,
-            0
-          ],
-          "maxItems": 2,
-          "minItems": 2,
-          "prefixItems": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "integer"
-            }
-          ],
-          "title": "Pos",
-          "type": "array"
-        },
-        "rot": {
-          "default": 0,
-          "enum": [
-            0,
-            90,
-            180,
-            270
-          ],
-          "title": "Rot",
-          "type": "integer"
-        },
-        "note": {
-          "default": "",
-          "maxLength": 5000,
-          "title": "Note",
-          "type": "string"
-        },
-        "type": {
-          "const": "boost",
-          "title": "Type",
-          "type": "string"
-        },
-        "model": {
-          "title": "Model",
-          "type": "string"
-        }
-      },
-      "required": [
-        "ref",
-        "type",
-        "model"
-      ],
-      "title": "Boost",
-      "type": "object"
-    },
     "Capacitor": {
       "additionalProperties": false,
       "description": "For polarised kinds, pin 1 is +.",
@@ -1589,6 +1527,68 @@
         "model"
       ],
       "title": "Led",
+      "type": "object"
+    },
+    "Mc34063": {
+      "additionalProperties": false,
+      "description": "A 34063 boost converter chip (v47 as `boost`, renamed in v51 after its pinout family,\nD-467), such as the MC34063A, drawn with its real pins: swc (1,\nswitch collector), swe (2, switch emitter), ct (3, timing cap), gnd (4), fb (5, the\ncomparator's input), vcc (6), ipk (7, current sense) and drc (8, driver collector).\nIts sense resistor, timing cap, inductor, diode and switch are drawn parts, and the\nchip finds them as a charge pump finds its caps (`circuit.boost`).",
+      "properties": {
+        "ref": {
+          "pattern": "^[A-Za-z][A-Za-z0-9]*$",
+          "title": "Ref",
+          "type": "string"
+        },
+        "pos": {
+          "default": [
+            0,
+            0
+          ],
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "Pos",
+          "type": "array"
+        },
+        "rot": {
+          "default": 0,
+          "enum": [
+            0,
+            90,
+            180,
+            270
+          ],
+          "title": "Rot",
+          "type": "integer"
+        },
+        "note": {
+          "default": "",
+          "maxLength": 5000,
+          "title": "Note",
+          "type": "string"
+        },
+        "type": {
+          "const": "mc34063",
+          "title": "Type",
+          "type": "string"
+        },
+        "model": {
+          "title": "Model",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ref",
+        "type",
+        "model"
+      ],
+      "title": "Mc34063",
       "type": "object"
     },
     "Measured": {
@@ -3037,7 +3037,7 @@
   "additionalProperties": false,
   "properties": {
     "schema": {
-      "const": 50,
+      "const": 51,
       "title": "Schema",
       "type": "integer"
     },
@@ -3090,7 +3090,6 @@
             "amp": "#/$defs/AmpInput",
             "battery": "#/$defs/Battery",
             "bjt": "#/$defs/Bjt",
-            "boost": "#/$defs/Boost",
             "capacitor": "#/$defs/Capacitor",
             "chargepump": "#/$defs/ChargePump",
             "dcjack": "#/$defs/DcJack",
@@ -3103,6 +3102,7 @@
             "jack": "#/$defs/Jack",
             "jfet": "#/$defs/Jfet",
             "led": "#/$defs/Led",
+            "mc34063": "#/$defs/Mc34063",
             "mosfet": "#/$defs/Mosfet",
             "opamp": "#/$defs/Opamp",
             "ota": "#/$defs/Ota",
@@ -3180,7 +3180,7 @@
             "$ref": "#/$defs/Regulator"
           },
           {
-            "$ref": "#/$defs/Boost"
+            "$ref": "#/$defs/Mc34063"
           },
           {
             "$ref": "#/$defs/Timer"
@@ -3283,7 +3283,7 @@
     "name",
     "parts"
   ],
-  "title": "Solum Builder circuit, schema v50",
+  "title": "Solum Builder circuit, schema v51",
   "type": "object",
   "$schema": "https://json-schema.org/draft/2020-12/schema"
 }

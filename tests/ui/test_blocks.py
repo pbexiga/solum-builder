@@ -826,7 +826,9 @@ def test_rebuild_big_muff_from_blocks(page: Page, base_url: str) -> None:
     assert mine["ac"]["nodes"]["out"] == pytest.approx(reference["ac"]["nodes"]["out"], abs=0.01)
     a, b = mine["tran"]["nodes"]["out"]["stats"], reference["tran"]["nodes"]["out"]["stats"]
     assert a["gain_db"] == pytest.approx(b["gain_db"], abs=0.01)
-    assert a["clipping"]["thd"] == pytest.approx(b["clipping"]["thd"], abs=1e-4)
+    # the same circuit in another part order: with the starter's pickup coil in (D-466) the
+    # transient's THD moves by ~1e-4 (0.04 %) on the order alone
+    assert a["clipping"]["thd"] == pytest.approx(b["clipping"]["thd"], abs=5e-4)
 
 
 def right_click_at(page: Page, x: float, y: float) -> None:

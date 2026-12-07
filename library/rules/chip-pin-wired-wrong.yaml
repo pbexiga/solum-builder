@@ -1,0 +1,55 @@
+id: chip-pin-wired-wrong
+layer: operating_point
+severity: warning
+check: chip_pin_wired_wrong
+title: Chip pin wired as another chip's
+message: "{ref}'s pin {pin} is {name} on the {model}, and it's wired to {wiring} here, on a {volts} supply. {why}"
+why: >
+  Chips of one family share their main pins, so one swaps for another: every charge pump
+  here has V+, CAP+, GND, CAP− and OUT on the same pins. Pins 1, 6 and 7 are each chip's
+  own: BOOST, LV and OSC on a TC1044S, FB/SD, VREF and OSC on an LT1054. A circuit drawn
+  for one chip can wire them in a way another chip's datasheet rules out. The part's form
+  and the symbol give each pin's name on the chip picked. These pins aren't simulated, so
+  the curves and readings don't show it.
+fix: "{fix}"
+fixtures:
+  bad:
+    - rails: {V+: 9}   # a TC1044S's LV grounded above 3.5 V
+      parts:
+        - {ref: U1, type: chargepump, supply: V+, double: V18, model: TC1044S, pins: {"6": GND}}
+        - {ref: C1, type: capacitor, nets: [V18, GND], value: 10u, kind: electrolytic}
+        - {ref: R1, type: resistor, nets: [V18, GND], value: 10k}
+      expect: [U1]
+    - rails: {V+: 12}  # an LT1054 swapped into a circuit that grounds LV: its VREF shorted
+      parts:
+        - {ref: U1, type: chargepump, supply: V+, invert: V-, model: LT1054, pins: {"6": GND}}
+        - {ref: C1, type: capacitor, nets: [V-, GND], value: 100u, kind: electrolytic}
+        - {ref: R1, type: resistor, nets: [V-, GND], value: 10k}
+      expect: [U1]
+    - rails: {V+: 12}  # an LT1054's FB/SD grounded: shut down
+      parts:
+        - {ref: U1, type: chargepump, supply: V+, invert: V-, model: LT1054, pins: {"1": GND}}
+        - {ref: C1, type: capacitor, nets: [V-, GND], value: 100u, kind: electrolytic}
+        - {ref: R1, type: resistor, nets: [V-, GND], value: 10k}
+      expect: [U1]
+  good:
+    - rails: {V+: 3}   # LV grounded below 3.5 V, as the sheet asks
+      parts:
+        - {ref: U1, type: chargepump, supply: V+, invert: V-, model: ICL7660, pins: {"6": GND}}
+        - {ref: C1, type: capacitor, nets: [V-, GND], value: 10u, kind: electrolytic}
+        - {ref: R1, type: resistor, nets: [V-, GND], value: 10k}
+    - rails: {V+: 9}   # a MAX1044's LV may be grounded at any supply (its sheet, page 7)
+      parts:
+        - {ref: U1, type: chargepump, supply: V+, invert: V-, model: MAX1044, pins: {"6": GND}}
+        - {ref: C1, type: capacitor, nets: [V-, GND], value: 10u, kind: electrolytic}
+        - {ref: R1, type: resistor, nets: [V-, GND], value: 10k}
+    - rails: {V+: 9}   # a TC1044S's boost on V+, LV open
+      parts:
+        - {ref: U1, type: chargepump, supply: V+, double: V18, model: TC1044S, boost: true}
+        - {ref: C1, type: capacitor, nets: [V18, GND], value: 10u, kind: electrolytic}
+        - {ref: R1, type: resistor, nets: [V18, GND], value: 10k}
+    - rails: {V+: 12}  # an LT1054 with pins 1, 6, 7 open
+      parts:
+        - {ref: U1, type: chargepump, supply: V+, invert: V-, model: LT1054}
+        - {ref: C1, type: capacitor, nets: [V-, GND], value: 100u, kind: electrolytic}
+        - {ref: R1, type: resistor, nets: [V-, GND], value: 10k}

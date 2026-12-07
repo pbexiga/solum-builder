@@ -1,4 +1,4 @@
-"""constraints.txt pins every package pyproject.toml asks for (D-469)."""
+"""requirements.txt pins every package pyproject.toml asks for (D-469)."""
 
 import re
 import tomllib
@@ -35,9 +35,9 @@ def pinned(text: str) -> dict[str, str]:
 
 def test_every_dependency_is_pinned() -> None:
     pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text())
-    pins = pinned((ROOT / "constraints.txt").read_text())
+    pins = pinned((ROOT / "requirements.txt").read_text())
     missing = sorted(asked_for(pyproject) - pins.keys())
-    assert not missing, f"not in constraints.txt: {missing}; run make constraints"
+    assert not missing, f"not in requirements.txt: {missing}; run make constraints"
 
 
 def test_pins_are_read_with_their_markers_and_odd_spellings() -> None:

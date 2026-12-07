@@ -46,7 +46,7 @@ help:
 	@echo "make image-tar  save the runtime image to dist/ for copying to the NAS"
 	@echo "make hooks      install the git pre-commit hook"
 	@echo "make schema     regenerate docs/circuit.schema.json from the Pydantic models"
-	@echo "make constraints  pin what pyproject.toml added in constraints.txt; UPGRADE=1 moves every pin to the newest (D-469)"
+	@echo "make constraints  pin what pyproject.toml added in requirements.txt; UPGRADE=1 moves every pin to the newest (D-469)"
 	@echo "make mac-app    build the Mac app into dist/ (on an Apple Silicon Mac; docs/maintain/mac-app.md)"
 
 dev-image:
@@ -133,8 +133,8 @@ schema:
 UV_IMAGE ?= ghcr.io/astral-sh/uv:0.11.8-python3.12-trixie-slim
 constraints:
 	$(CONTAINER) run --rm $(USER_FLAG) -v $(CURDIR):/src$(MOUNT_OPT) -w /src -e UV_CACHE_DIR=/tmp/uv \
-		$(UV_IMAGE) uv pip compile --universal --python-version 3.12 --quiet --no-annotate --custom-compile-command "make constraints" \
-		--extra dev --extra mac $(if $(UPGRADE),--upgrade,) pyproject.toml -o constraints.txt
+		$(UV_IMAGE) uv pip compile --universal --python-version 3.12 --quiet --no-annotate --custom-compile-command "make constraints   (pins for pip -c, not an install list: D-469)" \
+		--extra dev --extra mac $(if $(UPGRADE),--upgrade,) pyproject.toml -o requirements.txt
 
 # The Mac app (D-326): outside the dev image, on the Mac itself. It brings its own Python,
 # ngspice and libraries into build/mac/ and runs the tests against them.

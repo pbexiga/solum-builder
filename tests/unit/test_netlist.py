@@ -196,6 +196,23 @@ def test_a_lone_mosfet_gate_leaks_to_its_source(models: ModelLibrary, circuit: B
     assert "R_LQ3_G" not in wired
 
 
+def test_a_block_alone_leaks_its_undriven_ports(models: ModelLibrary) -> None:
+    """D-470: a block's `in` behind a coupling cap has nothing on it when the block runs
+    alone; 1 TΩ to ground lets the operating point solve. A driven `out` gets none."""
+    spec = {
+        "template": True,
+        "ports": {"in": "in", "out": "out"},
+        "parts": [
+            {"ref": "C1", "type": "capacitor", "nets": ["in", "x"], "value": "1u"},
+            {"ref": "R1", "type": "resistor", "nets": ["x", "GND"], "value": "1M"},
+            {"ref": "R2", "type": "resistor", "nets": ["x", "out"], "value": "10k"},
+        ],
+    }
+    lines = generate_netlist(CircuitBuilder.from_spec(spec).build(), models, Op()).text
+    assert f"R_PORT_in in 0 {spice_number(GMIN_LEAK)}" in lines.splitlines()
+    assert "R_PORT_out" not in lines
+
+
 def chips(circuit: Builder) -> CircuitBuilder:
     """D-180: a 4049 stage (one inverter biased, the spares' inputs grounded), an LM13700
     VCA through its diodes and buffer (half b spare), and a CA3080 single."""

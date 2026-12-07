@@ -59,7 +59,8 @@ from solum.units import format_quantity, parse_value
 SWITCH_ON = 0.01  # ohms across a closed contact
 SWITCH_OFF = 1e12  # ohms across an open one (keeps unused throws from floating)
 # ngspice's gmin as a resistor: a triode's plate and grid to its cathode (D-431), a lone
-# MOSFET gate to its source, so an open pin solves rather than leaving a singular matrix
+# MOSFET gate to its source, a block's undriven port to ground (D-470), so an open pin
+# solves rather than leaving a singular matrix
 GMIN_LEAK = 1e12
 # Typical guitar cable (Sound On Sound, "Choosing guitar cables"; library/guides/pickups.yaml)
 CABLE_FARADS_PER_METRE = 100e-12
@@ -1279,6 +1280,10 @@ def generate_netlist(
         else:
             _emit(e, part, analysis)
     e.current = None
+    from solum.rules.graph import floating_ports  # graph builds on view, which uses this module
+
+    for net in floating_ports(circuit, nets):  # a block alone: nothing drives its ports
+        e.add(f"R_PORT_{nodes[net]}", nodes[net], "0", spice_number(GMIN_LEAK))
     if isinstance(analysis, Ac) and analysis.inject:
         e.add("I_INJECT", "0", nodes[analysis.inject], "DC", "0", "AC", "1")
 

@@ -141,6 +141,27 @@ def test_block_ports_count_as_driven() -> None:
     assert ("in", "GND") in graph.spice_edges(c, connect(c))
 
 
+def test_a_block_s_ports_float_alone_when_only_a_cap_holds_them() -> None:
+    """D-470: `in` reaches ground only through C1, `out` through R2, `vref` through R3 to
+    the floating `y`; a circuit that isn't a block has no ports to float."""
+    spec = {
+        "template": True,
+        "ports": {"in": "in", "out": "out", "vref": "y"},
+        "parts": [
+            {"ref": "C1", "type": "capacitor", "nets": ["in", "x"], "value": "1u"},
+            {"ref": "R1", "type": "resistor", "nets": ["x", "GND"], "value": "1M"},
+            {"ref": "R2", "type": "resistor", "nets": ["out", "GND"], "value": "10k"},
+            {"ref": "C2", "type": "capacitor", "nets": ["x", "y"], "value": "1u"},
+            {"ref": "R3", "type": "resistor", "nets": ["y", "z"], "value": "1k"},
+            {"ref": "C3", "type": "capacitor", "nets": ["z", "GND"], "value": "1u"},
+        ],
+    }
+    c = CircuitBuilder.from_spec(spec).build()
+    assert graph.floating_ports(c, connect(c)) == ["in", "y"]
+    plain = CircuitBuilder.from_spec({**spec, "template": False}).build()
+    assert graph.floating_ports(plain, connect(plain)) == []
+
+
 def test_big_caps_to_a_supply_make_ac_grounds() -> None:
     c = (
         CircuitBuilder()

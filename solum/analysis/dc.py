@@ -81,10 +81,12 @@ def bjt_reversed(vce: float, vbc: float) -> bool:
     return vce < 0 and not bjt_bottomed(-vce, vbc)
 
 
-def mosfet_vds_sat(vgs: float, vto: float) -> float:
-    """The drain-source voltage below which an N-channel MOSFET leaves saturation (the
-    amplifying region): its gate's overdrive VGS - VTO, at least `MOSFET_VDS_SAT`."""
-    return max(vgs - vto, MOSFET_VDS_SAT)
+def mosfet_vds_sat(vgs: float, vto: float, polarity: str = "n") -> float:
+    """How far from its source a MOSFET's drain can come before it leaves saturation (the
+    amplifying region): its gate's overdrive VGS - VTO, at least `MOSFET_VDS_SAT`. For a
+    P-channel part (`polarity` "p") both are negative: VTO - VGS, a size below the source."""
+    sign = 1.0 if polarity == "n" else -1.0
+    return max(sign * (vgs - vto), MOSFET_VDS_SAT)
 
 
 def saturation(
@@ -156,7 +158,8 @@ def saturation(
                     "resistor, not an amplifier.",
                 )
         elif isinstance(part, Mosfet):
-            vto = models.get(part.model).threshold
+            model = models.get(part.model)
+            vto, polarity = model.threshold, model.polarity or "n"
             drain = currents.get(f"{part.ref}.id")
             if drain is None:
                 continue
@@ -169,7 +172,7 @@ def saturation(
                     f"{part.ref} is switched off: its gate is below its threshold, so no drain "
                     "current flows and it doesn't amplify.",
                 )
-            elif vds < mosfet_vds_sat(vgs, vto):
+            elif (1.0 if polarity == "n" else -1.0) * vds < mosfet_vds_sat(vgs, vto, polarity):
                 flag(
                     part.ref,
                     "ohmic",

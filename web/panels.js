@@ -200,7 +200,7 @@ function partDetail(part) {
     case "mosfet":
       return {
         rows: [
-          ["Type", cell("polarity", d.depletion ? "N-channel, depletion" : "N-channel, enhancement")],
+          ["Type", cell("polarity", `${d.polarity === "p" ? "P" : "N"}-channel, ${d.depletion ? "depletion" : "enhancement"}`)],
           ["Vgs", cell("vgs", volts(d.vgs, 3))],
           ["Vds", cell("vds", volts(d.vds))],
           ["Threshold VTO", cell("vto", volts(d.vto))],

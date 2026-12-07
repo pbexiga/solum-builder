@@ -700,24 +700,26 @@ def _vto(c: _Ctx, p: Mosfet) -> float:
 
 
 def _mosfet(c: _Ctx, p: Mosfet) -> dict[str, Any]:
-    """An N-channel MOSFET (D-175): its room down to `mosfet_vds_sat`, its threshold the
-    card's VTO; the transfer curve from 0 V (a depletion part's, D-178: from half a volt
-    below VTO) to 2 V past its gate (or VTO)."""
-    vto = _vto(c, p)
-    depletion = c.sim.models.get(p.model).depletion
+    """A MOSFET (D-175): its room down to `mosfet_vds_sat`, its threshold the card's VTO;
+    the transfer curve from 0 V (a depletion part's, D-178: from half a volt below VTO) to
+    2 V past its gate (or VTO). A P-channel part's is the same turned round (D-471)."""
+    model = c.sim.models.get(p.model)
+    vto, depletion, polarity = _vto(c, p), model.depletion, model.polarity or "n"
+    sign = 1.0 if polarity == "n" else -1.0
     vgs, vds = c.v(p, "G") - c.v(p, "S"), c.v(p, "D") - c.v(p, "S")
     drain = c.op.currents.get(f"{p.ref}.id")
-    low = min(vto, vgs) - MOSFET_VGS_BELOW if depletion else 0.0
+    low = min(sign * vto, sign * vgs) - MOSFET_VGS_BELOW if depletion else 0.0
+    high = max(sign * vgs, sign * vto) + MOSFET_VGS_ABOVE
     return {
-        "polarity": "n",
+        "polarity": polarity,
         "depletion": depletion,
         "vgs": vgs,
         "vds": vds,
         "vto": vto,
         "id": drain,
         "display": _amps(("id", drain)),
-        "curve": _transfer(c, p, vds, (low, max(vgs, vto) + MOSFET_VGS_ABOVE)),
-        "stage": _stage(c, p, "D", "S", mosfet_vds_sat(vgs, vto), "n"),
+        "curve": _transfer(c, p, vds, (sign * low, sign * high)),
+        "stage": _stage(c, p, "D", "S", mosfet_vds_sat(vgs, vto, polarity), polarity),
     }
 
 
@@ -1162,8 +1164,8 @@ def _room(c: _Ctx, stage: Stage) -> tuple[float, float, float, str]:
         polarity, *_, sat = _jfet_point(c, p)
         pins = ("D", "S")
     elif isinstance(p, Mosfet):
-        polarity, pins = "n", ("D", "S")
-        sat = mosfet_vds_sat(c.v(p, "G") - c.v(p, "S"), _vto(c, p))
+        polarity, pins = c.sim.models.get(p.model).polarity or "n", ("D", "S")
+        sat = mosfet_vds_sat(c.v(p, "G") - c.v(p, "S"), _vto(c, p), polarity)
     else:
         assert isinstance(p, Bjt)
         polarity, sat, pins = c.sim.models.get(p.model).polarity or "n", BJT_VCE_SAT, ("C", "E")

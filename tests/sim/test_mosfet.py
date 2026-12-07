@@ -11,10 +11,12 @@ RDS(on) is 1.2 Ω typical (5 Ω max), so 9 V through 1 kΩ leaves the drain unde
 
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from solum.analysis.dc import mosfet_vds_sat
 from solum.circuit.build import CircuitBuilder
+from solum.model_import import engine_measure, make_model
 from solum.models import ModelLibrary, load_models
 from solum.netlist import Op, generate_netlist
 from solum.probe import part_view, stages_view
@@ -134,3 +136,37 @@ def test_a_depletion_mosfets_view(engine: NativeNgspice, models: ModelLibrary) -
     assert d["depletion"] and vto is not None
     assert d["curve"]["v"][0] == pytest.approx(min(vto, d["vgs"]) - 0.5, abs=0.01)
     assert d["curve"]["v"][0] < d["vgs"] < 0 < d["curve"]["v"][-1]
+
+
+def test_a_p_channel_mosfets_view_and_room(engine: NativeNgspice, models: ModelLibrary) -> None:
+    """D-471: PFET1 (Add a model's P-channel test card, VTO -2.1 V, KP 0.05) as a common-
+    source stage, its source on 9 V and its gate at 9 · 2.75 / 3.75 = 6.6 V: VGS -2.4 V, a
+    few mA through 1 kΩ to ground. Its view reads P-channel, its curve runs from 0 V down
+    past its gate, and its room up is to the edge of saturation 0.3 V below the source."""
+    text = (REPO / "tests" / "fixtures" / "models" / "mosfets_own.lib").read_text()
+    pfet = make_model(text, "PFET1", "mosfet", "PFET1", "m.lib", models, engine_measure(engine))
+    lib = ModelLibrary({**{i: models.get(i) for i in models.ids()}, "PFET1": pfet.model})
+    sim = Simulator(engine, lib)
+    c = (
+        CircuitBuilder("p-channel cs")
+        .rail("V+", 9.0)
+        .part("IN", "guitar", "in")
+        .part("C1", "capacitor", "in", "g", value="100n")
+        .part("R1", "resistor", "V+", "g", value="1M")
+        .part("R2", "resistor", "g", "0", value="2.75Meg")
+        .part("R3", "resistor", "d", "0", value="1k")
+        .part("Q1", "mosfet", "d", "g", "V+", model="PFET1")
+    ).build()
+    d = part_view(sim, c, "Q1", "soft")["detail"]
+    assert d["polarity"] == "p" and not d["depletion"]
+    assert d["vgs"] == pytest.approx(-2.4, abs=0.01)
+    v, i = np.array(d["curve"]["v"]), np.abs(d["curve"]["i"])
+    assert v[0] == pytest.approx(d["vgs"] - 2.0) and v[-1] == pytest.approx(0.0, abs=1e-9)
+    assert float(np.interp(d["vgs"], v, i)) == pytest.approx(abs(d["id"]), rel=0.02)
+    assert sim.ac(c).saturated == []  # not called ohmic, as an N-channel sum would
+    (row,) = stages_view(sim, c)["rows"]
+    drain = sim.op(c).voltages[sim.resolve(c, "Q1.D")]
+    assert row["bias"]["up"] == pytest.approx(
+        9.0 - drain - mosfet_vds_sat(-2.4, -2.1, "p"), abs=0.02
+    )
+    assert row["bias"]["down"] == pytest.approx(drain, abs=0.01)  # to ground

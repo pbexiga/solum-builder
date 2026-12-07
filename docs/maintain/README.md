@@ -20,7 +20,7 @@ Keep throwaway work (exploration scripts, dumps, screenshots) in `scratch/`, whi
 
 | Command | What it does | When |
 |---|---|---|
-| `make dev-image` | Builds the dev image `solum-builder:dev`. | First, and after changing dependencies. |
+| `make dev-image` | Builds the dev image `solum-builder:dev`. | First, and after changing dependencies or `constraints.txt`. |
 | `make image` | Builds the runtime image `solum-builder:latest`, the one `docker compose` runs. | Before `make bench` or a release. |
 | `make test` | Unit tests: pure functions, no ngspice, all cores. Under 20 s. | Constantly while coding. |
 | `make ruff` | Ruff's lint and format check on `solum/`, `tests/`, `scripts/` and `.claude/skills/` (not the fits' `worked/` scripts, D-307). | Part of `lint`. |
@@ -33,6 +33,7 @@ Keep throwaway work (exploration scripts, dumps, screenshots) in `scratch/`, whi
 | `make bench` | `solum bench` in the runtime image: times a bench circuit through the simulator and prints a JSON report. See [Benchmarks and profiling](#benchmarks-and-profiling). | After performance work, or on a new machine. |
 | `make image-tar` | Builds the runtime image and saves it as `dist/solum-builder-image.tar.gz`, for a machine that won't build it. | Deploying to the NAS. |
 | `make schema` | Regenerates `docs/circuit.schema.json` from the circuit models. A test fails when it's stale. | After changing the circuit format. |
+| `make constraints` | Pins every Python package the image, the dev image and the Mac app install in `constraints.txt`, by uv in its own image (D-469). Keeps the pins already there; `UPGRADE=1` moves them all to the newest. A unit test fails when a dependency isn't pinned. | After changing `pyproject.toml`'s dependencies; with `UPGRADE=1` to take new versions, in a pull request of its own. |
 | `make mac-app` | Builds the Mac app on an Apple Silicon Mac: brings its own Python, ngspice and PDF libraries into `build/mac/`, runs the tests against them, smoke-tests the app and writes `dist/Solum-Builder-<version>.dmg`. Needs only Xcode's command-line tools; not run in the container. See [Building the Mac app](mac-app.md). | Before a release, or after changing anything the app bundles. |
 | `make hooks` | Installs the pre-commit hook: ruff, `jslint` and the unit tests before each commit (skipped for commits that only change Markdown notes). | Once per clone. |
 | `make run CMD="…"` | Any command in the dev image, from the repo's top folder. | Scripts, one-off checks. |

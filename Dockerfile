@@ -37,9 +37,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PORT=8000
 
 WORKDIR /app
-COPY pyproject.toml ./
+# Every package at the version constraints.txt pins (D-469): what the tests ran is what ships.
+COPY pyproject.toml constraints.txt ./
 COPY solum ./solum
-RUN pip install .
+RUN pip install -c constraints.txt .
 COPY library ./library
 COPY web ./web
 COPY docs/guide ./docs/guide
@@ -52,7 +53,7 @@ CMD ["solum", "serve"]
 FROM runtime AS dev
 # Browsers live outside $HOME: `make` runs tests with HOME=/tmp.
 ENV PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
-RUN pip install ".[dev]" \
+RUN pip install -c constraints.txt ".[dev]" \
  && python -m playwright install --with-deps chromium-headless-shell
 # The ngspice program too (dev only): exported netlists are tested in plain ngspice, as a
 # builder would run them (D-206).

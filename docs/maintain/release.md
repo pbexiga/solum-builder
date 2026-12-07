@@ -7,6 +7,8 @@ are theirs: merging, tagging, approving and publishing (D-331).
 1. **Clean tree on `main`,** everything merged that is going in.
 2. **`make check` and `make accept`** both green. Go through the user's test list for
    anything changed since the last release.
+   The Python packages are the ones `constraints.txt` pins (D-469); they were last moved
+   in step 14 of the previous release, never this close to one.
 3. **Version.** `__version__` in `solum/__init__.py`, the one place it's set (D-305):
    `pyproject.toml`, `/api/health`, Help → About, the exports and the Mac app's `.dmg` read
    it. `X.Y.Z`: Z for fixes and small additions, Y for something new to install or a
@@ -63,6 +65,14 @@ are theirs: merging, tagging, approving and publishing (D-331).
    people must do (a moved folder, a migration, a new requirement) at the top, said
    plainly. No D-numbers, branch names or test counts. Given to the maintainer as
    Markdown in the conversation, ready to paste under the draft's *What's new* heading.
+14. **Newer packages for the next version** *(agent, once the release is published)*: on a
+   branch off `main`, `make constraints UPGRADE=1` moves every pin in `constraints.txt` to
+   the newest (D-469); then `make dev-image`, `make check` and `make accept`. A package
+   that breaks something: fix our code if the fix is small, or hold it back with an upper
+   bound in `pyproject.toml` and a line in the pull request on why. The pull request has
+   nothing else in it and lists the packages that moved a major version. Done now, the
+   new versions get the whole cycle of use before they ship. Between releases, only a
+   security fix GitHub flags moves a pin early.
 
 ## The Linux check
 

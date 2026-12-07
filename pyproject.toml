@@ -31,10 +31,11 @@ dev = [
     "playwright>=1.47",
 ]
 
-# The Mac app (D-321): its window, and the bundler `make mac-app` uses.
+# The Mac app (D-321): its window, the bundler `make mac-app` uses, and the icon's renderer.
 mac = [
     "pywebview>=6.2",
     "pyinstaller>=6.22",
+    "cairosvg>=2.7",
 ]
 
 [project.scripts]

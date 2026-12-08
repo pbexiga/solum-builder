@@ -1161,17 +1161,23 @@ def test_lay_it_out_for_me_s_confirmation_words(js: Page) -> None:
         const empty = { parts: [], cuts: [], links: [], wires: [] };
         return {
           over: b.layOutWords(placed),
+          full: b.layOutWords(placed, false),
           fresh: b.layOutWords(empty).text,
           large: [b.largeText(25, 25), b.largeText(26, 25)],
         };
         """,
     )
     assert got["over"] == {
-        "text": "This replaces everything on the board: 3 parts, 1 cut and 2 wires. "
-        "One step to undo.",
+        "text": "Into a new board keeps this one as it is, beside it. Over this board replaces "
+        "everything on it: 3 parts, 1 cut and 2 wires. One step to undo.",
         "takes": TAKES,
         "draft": "The layout is a draft: look it over before you build it.",
+        "full": "",
     }
+    assert got["full"]["text"] == (
+        "Over this board replaces everything on it: 3 parts, 1 cut and 2 wires. One step to undo."
+    )
+    assert got["full"]["full"] == "Three boards already: delete one, or lay it out over this one."
     assert got["fresh"] == "Lays out the whole board for you, wired and checked. One step to undo."
     assert got["large"] == [
         "",

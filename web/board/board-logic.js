@@ -291,12 +291,12 @@ export function boardRefOf(footprints, ref) {
  * @typedef {{to_place: string[], wires_to_go: string[], loose: number, items: OffItem[],
  *   spots: Record<string, Hole>,
  *   unplaceable: string[], nets: NetProgress[],
- *   legs: Record<string, LegProgress[]>, faults: string[], stale: string[], warnings: string[],
+ *   legs: Record<string, LegProgress[]>, faults: string[], stale: string[], gone_elsewhere?: string[], warnings: string[],
  *   done: boolean, nets_done: number, footprints: Record<string, Footprint>, start_size: [number, number],
  *   shorted: Array<[number, number, number]>, rails?: Record<string, Array<[number, number, number]>>, guidance: Guidance,
  *   choices?: Record<string, Choice>, overlaps?: Overlap[], dismissed?: Overlap[], notes?: NoteState[]}} Progress
  *   what `/api/stripboard` answers (check.py's `Progress`, with the footprints and the
- *   guidance, D-377)
+ *   guidance, D-377; `gone_elsewhere`: the other boards holding parts gone from the circuit, D-478)
  * @typedef {{where: "board" | "off-board", moved: boolean, why: string | null}} Choice where a
  *   part is built (D-385): `moved` there by the builder's choice, `why` it can't be moved
  */
@@ -970,12 +970,6 @@ export const STAND_UP = [
   { value: "prefer", label: "Prefer", text: "Stood up wherever it fits." },
 ];
 
-/** The board's choice for standing parts (D-403): its own, else "needed". @param {{stand_up?: string} | null | undefined} data @returns {StandUp} */
-export function standUpOf(data) {
-  const kept = STAND_UP.find((s) => s.value === data?.stand_up);
-  return kept ? kept.value : "needed";
-}
-
 export const LONGER = "Taking a little longer than expected…";
 /** A run is late past this many times its estimate... */
 const LATE_BY = 2;
@@ -1041,19 +1035,22 @@ export function largeText(parts, large) {
  * *Lay it out for me*'s confirmation (P8 R3): what it replaces (named by count) and that
  * it's one undo step; that it can stop early; that the layout is a draft. Nothing in it
  * waits for the estimate, so it never changes once open (the user, 2026-11-26): the time
- * left and the large-circuit line are the running window's.
+ * left and the large-circuit line are the running window's. On a board with parts it goes
+ * into a new board or over this one (D-478); `full`: why a new board can't be had.
  * @param {{parts: unknown[], cuts: unknown[], links: unknown[], wires: unknown[]}} board what's on the board now
- * @returns {{text: string, takes: string, draft: string}}
+ * @param {boolean} [canAdd] fewer than three boards
+ * @returns {{text: string, takes: string, draft: string, full: string}}
  */
-export function layOutWords(board) {
+export function layOutWords(board, canAdd = true) {
   const count = (/** @type {number} */ n, /** @type {string} */ word) => `${n} ${word}${n === 1 ? "" : "s"}`;
   const listed = [count(board.parts.length, "part"), ...[[board.cuts.length, "cut"], [board.links.length, "link"], [board.wires.length, "wire"]].filter(([n]) => n).map(([n, w]) => count(/** @type {number} */ (n), /** @type {string} */ (w)))];
   const named = listed.length > 1 ? `${listed.slice(0, -1).join(", ")} and ${listed[listed.length - 1]}` : listed[0];
-  const text = board.parts.length
-    ? `This replaces everything on the board: ${named}. One step to undo.`
-    : "Lays out the whole board for you, wired and checked. One step to undo.";
+  const text = !board.parts.length ? "Lays out the whole board for you, wired and checked. One step to undo."
+    : canAdd ? `Into a new board keeps this one as it is, beside it. Over this board replaces everything on it: ${named}. One step to undo.`
+      : `Over this board replaces everything on it: ${named}. One step to undo.`;
   const takes = "It shows how long it has left as it goes; you can stop early and keep the best board found so far.";
-  return { text, takes, draft: "The layout is a draft: look it over before you build it." };
+  const full = board.parts.length && !canAdd ? "Three boards already: delete one, or lay it out over this one." : "";
+  return { text, takes, draft: "The layout is a draft: look it over before you build it.", full };
 }
 
 /** @typedef {Record<(typeof BOARD_SETTINGS)[number]["key"], boolean>} BoardSettings */

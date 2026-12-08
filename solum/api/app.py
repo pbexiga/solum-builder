@@ -154,7 +154,7 @@ from solum.stripboard.board import (
     layout_from_data,
     note_from_data,
 )
-from solum.stripboard.check import kept_dismissals, move_problem, progress, shorts
+from solum.stripboard.check import gone_parts, kept_dismissals, move_problem, progress, shorts
 from solum.stripboard.compact import board_of, finish, finish_layout
 from solum.stripboard.compact import problem as compact_reading
 from solum.stripboard.edit import BoardEdit, EditError, EditKind, edit_layout
@@ -225,7 +225,7 @@ class BoardCompactRequest(BoardRequest):
 
     attempt: int = Limit(1, ge=1, le=10_000)
     progress: bool = False
-    stand_up: StandUp | None = None  # standing resistors and diodes (None: the board's, D-403)
+    stand_up: StandUp | None = None  # standing resistors and diodes (None: When needed, D-478)
 
 
 class BoardFinishRequest(BoardRequest):
@@ -233,6 +233,7 @@ class BoardFinishRequest(BoardRequest):
     (its plain form), to wire and check."""
 
     board: dict[str, Any]
+    stand_up: StandUp | None = None  # the run's choice for standing parts (D-403, D-478)
 
 
 class BoardSizeRequest(BoardRequest):
@@ -1247,11 +1248,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return impedance_view(*runnable(req.circuit))
 
     @app.post("/api/problems")
-    def problems(req: CircuitRequest) -> dict[str, Any]:
+    def problems(req: BoardRequest) -> dict[str, Any]:
         """Every problem in the circuit (SPEC §4): the drawing, then the operating point
-        (`checked_op` says whether it ran) or the failed run explained."""
+        (`checked_op` says whether it ran) or the failed run explained; the board's rows
+        for the board showing (`showing`, D-478)."""
         circuit = parse_circuit(req.circuit)
-        found, checked = checker.check(circuit, sim)
+        found, checked = checker.check(circuit, sim, req.showing)
         return {"problems": [asdict(p) for p in found], "checked_op": checked,
                 "ratings": ratings_to_fill(circuit, checked)}  # fmt: skip
 
@@ -1270,7 +1272,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         table = footprint_table(settings.library_dir)
         found = progress(layout, circuit, models, table)
         parts = board_parts(circuit, models, table)[0]
-        return {**asdict(found), "nets_done": found.nets_done,
+        shown = circuit.shown_name(req.showing)
+        elsewhere = [b.name for b in circuit.boards if b.name != shown and b.layout
+                     and gone_parts(b.layout.layout(), circuit, models, table)]  # fmt: skip
+        return {**asdict(found), "nets_done": found.nets_done, "gone_elsewhere": elsewhere,
                 "footprints": drawing_data(parts, circuit),
                 "start_size": list(start_size(parts)),
                 "guidance": asdict(guidance(layout, circuit, models, table))}  # fmt: skip
@@ -1428,7 +1433,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         """*Stop and keep the best* (D-399): the best board so far wired and checked; the
         base when it doesn't pass or is no better."""
         circuit = parse_circuit(req.circuit)
-        pb, _ = compact_problem(circuit, req.showing, req.board.get("stand_up"))
+        pb, _ = compact_problem(circuit, req.showing, req.stand_up)
         try:
             board = layout_from_data(req.board)
         except BoardError as err:

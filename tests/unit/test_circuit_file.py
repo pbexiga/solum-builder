@@ -33,7 +33,7 @@ from solum.circuit.schema import (
     id_from_name,
     json_schema_text,
 )
-from solum.stripboard.board import BoardError, layout_data, layout_from_data
+from solum.stripboard.board import layout_data, layout_from_data
 from tests.jig import one_board
 
 FIXTURE = Path(__file__).parents[1] / "fixtures" / "circuits" / "jfet-drive.json"
@@ -805,23 +805,17 @@ def test_a_v38_trimmer_on_a_kept_board_stays_in_line(repo: Path) -> None:
     assert saved["TR1"]["style"] == "inline" and "style" not in saved["TR2"]
 
 
-def test_a_v40_board_reads_as_standing_when_needed(repo: Path) -> None:
-    """v41 (D-403) added the board's `stand_up`: a v40 board has none and reads as the
-    default, "needed", its standing parts kept; the default isn't written, another choice
-    is, and it survives saving and loading."""
+def test_a_v40_board_keeps_its_standing_parts(repo: Path) -> None:
+    """v41 (D-403) added the board's `stand_up` and v52 took it away (D-478): a v40 board
+    keeps its standing parts and saves no `stand_up`; a v52 file with one is refused."""
     c = load_circuit(repo / "tests/fixtures/circuits/old/schema-v40.json")
     assert c.schema_ == SCHEMA_VERSION and c.production_board is not None
     layout = c.production_board.layout()
-    assert layout.stand_up == "needed" and [p.ref for p in layout.parts if p.standing] == ["R1"]
+    assert [p.ref for p in layout.parts if p.standing] == ["R1"]
     assert "stand_up" not in circuit_to_dict(c)["boards"][0]["layout"]
-    never = parse_circuit({**circuit_to_dict(c),
-                           **one_board({**layout_data(layout), "stand_up": "never"})})  # fmt: skip
-    saved = circuit_to_dict(never)
-    assert saved["boards"][0]["layout"]["stand_up"] == "never"
-    again = parse_circuit(saved).production_board
-    assert again is not None and again.layout().stand_up == "never"
-    with pytest.raises(BoardError, match="never, needed or prefer"):
-        layout_from_data({**layout_data(layout), "stand_up": "sometimes"})
+    with pytest.raises(CircuitError):
+        kept = {**layout_data(layout), "stand_up": "never"}
+        parse_circuit({**circuit_to_dict(c), **one_board(kept)})
 
 
 def test_a_v41_capacitor_reads_as_radial(repo: Path) -> None:
@@ -915,9 +909,11 @@ def test_a_v50_boost_reads_as_a_v51_mc34063(repo: Path) -> None:
 
 def test_a_v51_board_becomes_board_a_the_one_to_build(repo: Path) -> None:
     """v52 (D-477): the one `stripboard` becomes board A, the production board, and saves as
-    `boards` and `build`; the layout is unchanged."""
+    `boards` and `build`; the layout is unchanged but for its `stand_up`, which goes (D-478:
+    asked every run)."""
     path = repo / "tests/fixtures/circuits/old/schema-v51.json"
     old = json.loads(path.read_text())["stripboard"]
+    assert old.pop("stand_up") == "prefer"
     c = load_circuit(path)
     assert c.schema_ == SCHEMA_VERSION
     assert [b.name for b in c.boards] == ["A"] and c.build == "A"
@@ -952,6 +948,18 @@ def test_the_board_by_name_or_the_production_board(repo: Path) -> None:
     assert c.board(None) is c.board("gone") is c.production_board
     again = parse_circuit(json.loads(json.dumps(circuit_to_dict(c))))
     assert again == c
+
+
+def test_a_board_not_started_is_an_empty_tab(repo: Path) -> None:
+    """D-478: a board's layout may be null (an empty tab, *Clear board* on one of several):
+    asked for by name it's None, with no fall back to the one to build; it saves as null."""
+    data = _boards(repo, ["A", "B"], "A")
+    data["boards"][1]["layout"] = None
+    c = parse_circuit(data)
+    assert c.board("B") is None and c.board("A") is not None and c.production_board is not None
+    assert circuit_to_dict(c)["boards"][1] == {"name": "B", "layout": None}
+    empty_build = parse_circuit({**data, "build": "B"})
+    assert empty_build.production_board is None
 
 
 @pytest.mark.parametrize(

@@ -283,8 +283,9 @@ export function openForm(host, spec) {
  * and has the focus; Escape answers `cancel`. `body`, when given, makes what goes between
  * the text and the buttons (a list, D-362), handed `answer` so a row can close it.
  * @template {string} V
+ * A button may be `disabled`, its `title` saying why.
  * @param {{title: string, text?: string, cancel: V, id?: string, body?: (answer: (value: V) => void) => Node[],
- *   buttons: Array<{label: string, value: V, kind?: "primary" | "aside"}>}} spec
+ *   buttons: Array<{label: string, value: V, kind?: "primary" | "aside", disabled?: boolean, title?: string}>}} spec
  * @returns {Promise<V>}
  */
 export function ask(spec) {
@@ -294,7 +295,7 @@ export function ask(spec) {
       resolve(value);
     };
     const buttons = spec.buttons.map((b) => {
-      const el = h("button", { type: "button", "data-answer": b.value, ...(b.kind ? { class: b.kind } : {}) }, [b.label]);
+      const el = h("button", { type: "button", "data-answer": b.value, ...(b.kind ? { class: b.kind } : {}), ...(b.disabled ? { disabled: "" } : {}), ...(b.title ? { title: b.title } : {}) }, [b.label]);
       el.addEventListener("click", () => answer(b.value));
       return el;
     });

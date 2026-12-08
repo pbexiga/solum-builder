@@ -10,7 +10,7 @@
 
 import { postJson, postProgress } from "../api.js";
 import { h } from "../panels.js";
-import { figuresLine, figuresOf, largeText, leftText, sameTry, standUpOf } from "./board-logic.js";
+import { figuresLine, figuresOf, largeText, leftText, sameTry } from "./board-logic.js";
 import { boardNamed } from "./boards.js";
 
 /**
@@ -183,7 +183,7 @@ export function compactRun(host, app, column) {
     stage.textContent = "Wiring and checking the best board…";
     stopButton.disabled = cancelButton.disabled = true;
     try {
-      added(await postJson("api/stripboard/compact/finish", { circuit, showing: app.showing(), board: kept.stripboard }));
+      added(await postJson("api/stripboard/compact/finish", { circuit, showing: app.showing(), board: kept.stripboard, stand_up: standUp }));
     } catch (err) {
       app.refuse(/** @type {Error} */ (err).message);
       back();
@@ -268,11 +268,11 @@ export function compactRun(host, app, column) {
      * @param {{estimate?: Promise<{seconds: number, parts: number, large: number} | null>, standUp?: import("./board-logic.js").StandUp}} choice
      *   `estimate`: the time on this machine and the board parts, worked out in the
      *   background (the time it said, and the large-circuit line once it answers, P8 R3);
-     *   `standUp`: standing parts (D-403; the board's own when not said)
+     *   `standUp`: standing parts (D-403; asked every run, When needed when not said, D-478)
      */
     start(choice) {
       circuit = app.circuit();
-      standUp = choice.standUp ?? standUpOf(boardNamed(circuit, app.showing()));
+      standUp = choice.standUp ?? "needed";
       expected = 0;
       largeLine.textContent = "";
       largeLine.hidden = true;

@@ -30,7 +30,7 @@ Today Start a board, Fill the rest and Tidy up never stand a part up, while Buil
 The body stands over its first leg (as the board draws it: a circle over the first leg, the lead bent down to the other). Its outline is a box along the legs: from the body's far side (half its diameter past the first leg) to half a lead (0.3 mm) past the other leg, as wide as the body (the bent lead over the other hole stays within it). Two standing ¼ W resistors on neighbouring strips (2.5 mm bodies, 2.54 mm apart) aren't warned, like flat ones (P6i5).
 
 ## The file
-`stripboard.stand_up`: `"never"`, `"needed"` or `"prefer"`; left out when `"needed"` (defaults aren't written). `stripboard.standing` (the parts stood up) already exists, so the choice can't take that name. Schema 41; a v40 board has none, so it reads as "needed" (the default: what a new board gets), and the migration changes nothing. Old-version fixture `tests/fixtures/circuits/old/schema-v40.json`.
+`stripboard.stand_up`: `"never"`, `"needed"` or `"prefer"`; left out when `"needed"` (defaults aren't written). `stripboard.standing` (the parts stood up) already exists, so the choice can't take that name. Schema 41; a v40 board has none, so it reads as "needed" (the default: what a new board gets), and the migration changes nothing. Old-version fixture `tests/fixtures/circuits/old/schema-v40.json`. **Since v52 (D-478) it isn't kept**: *Lay it out for me* asks every run, from When needed, and the v51→v52 migration drops it.
 
 ## Out of scope
 - Laying a standing part flat again in Tidy up (Never on a board with standing parts: Tidy up leaves them; Start a board or Build a full layout with Never lays everything flat).

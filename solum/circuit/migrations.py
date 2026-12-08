@@ -1173,13 +1173,14 @@ def _v50_to_v51(data: Data) -> Data:
 
 def _v51_to_v52(data: Data) -> Data:
     """v52 (D-477) holds up to three boards: the one `stripboard` becomes board A, the
-    one to build."""
+    one to build; its `stand_up` goes (*Lay it out for me* asks it every run, D-478)."""
     if "stripboard" not in data:
         return data
     rest = {k: v for k, v in data.items() if k != "stripboard"}
     if data["stripboard"] is None:
         return rest
-    return {**rest, "boards": [{"name": "A", "layout": data["stripboard"]}], "build": "A"}
+    layout = {k: v for k, v in data["stripboard"].items() if k != "stand_up"}
+    return {**rest, "boards": [{"name": "A", "layout": layout}], "build": "A"}
 
 
 MIGRATIONS: dict[int, Migration] = {

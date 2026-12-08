@@ -29,7 +29,8 @@ import {
 import { ask, closeForm, confirmed, formIsOpen, openForm } from "./editor/form.js";
 import { remember, remembered } from "./storage.js";
 import { History } from "./editor/history.js";
-import { layoutOf, shownName, withBoardsOf, withLayout } from "./board/boards.js";
+import { MAX_BOARDS, boardNamed, boardNames, layoutOf, nextName, renamedIn, shownName, withBoardAdded, withBoardClosed, withBoardRenamed, withBoardsOf, withBuild, withLayout, withTabsOf } from "./board/boards.js";
+import { boardTabs } from "./board/board-tabs.js";
 import { historyPane } from "./history-pane.js";
 import { actionFor, boardActionFor } from "./editor/keys.js";
 import { db, volts } from "./fixed.js";
@@ -133,7 +134,7 @@ const state = {
   views: 0,
   edits: 0, // circuits set by edits, undo and redo: a live system fetched before one is stale
   /** @type {Promise<void>} the selection's views loading (the inspector's slider waits for them) */ selecting: Promise.resolve(),
-  /** @type {{circuit: any, result: any} | null} the Problems panel's last check, and of what */ problems: null,
+  /** @type {{circuit: any, showing: string, result: any} | null} the Problems panel's last check, and of what (the board showing for its board rows, D-478) */ problems: null,
   /** @type {Set<string>} problems whose rows are open */ openProblems: new Set(),
   /** @type {{ref: string, live: import("./live.js").Live} | null} the knob being dragged, D-081 */ knobLive: null,
   /** @type {string | null} the board in the Board view, by name (D-477; not saved): null, the production board */ showing: null,
@@ -145,12 +146,30 @@ const undoStack = new History();
 const boardStacks = new Map();
 /** The name of the board showing in the Board view (D-477). */
 const showingName = () => shownName(state.circuit, state.showing);
-/** The undo history of the board showing, made on first use. @returns {History<any>} */
-function boardStack() {
-  const name = showingName();
+/** A board's undo history, by name, made on first use. @param {string} name @returns {History<any>} */
+function stackOf(name) {
   let stack = boardStacks.get(name);
   if (!stack) boardStacks.set(name, (stack = new History()));
   return stack;
+}
+/** The undo history of the board showing. */
+const boardStack = () => stackOf(showingName());
+/** A tab's step in a board's history (D-478): it puts back the boards, their names and the mark. */
+const TAB_STEP = "boards";
+/** Board `from`'s history goes by name `to` (renamed, or its rename undone). @param {string} from @param {string} to */
+function moveStack(from, to) {
+  const stack = boardStacks.get(from);
+  boardStacks.delete(from);
+  if (stack) boardStacks.set(to, stack);
+  else boardStacks.delete(to);
+}
+/**
+ * A board renamed (or its rename undone): every board history's states call it `to`, but
+ * the rename's own step (`except`), so no older step brings the old name back (D-478).
+ * @param {string} from @param {string} to @param {unknown} except
+ */
+function renameInHistories(from, to, except) {
+  for (const stack of boardStacks.values()) stack.amend((c, step) => (step === except ? c : withBoardRenamed(c, from, to)));
 }
 /** The undo history of the view showing (D-370): Undo, Redo and History act on it. */
 const shownStack = () => (board.active() ? boardStack() : undoStack);
@@ -377,6 +396,9 @@ const board = boardView($("canvas-body"), {
   reveal: (el) => sides.reveal(el),
   showing: () => showingName(),
   editBoard: (stripboard, label) => editBoard(stripboard, label),
+  editBoards: (layouts, label) => editBoards(layouts, label),
+  addBoard: (stripboard, label) => addBoard(stripboard, label),
+  canAdd: () => boardNames(state.circuit).length < MAX_BOARDS,
   editPart: async (ref, patch, stripboard, label) => {
     const message = await tryEdit(withLayout(updatePart(state.circuit, ref, patch), showingName(), stripboard), label, "", boardStack());
     if (message) showError(message);
@@ -384,6 +406,16 @@ const board = boardView($("canvas-body"), {
   refuse: (message) => refusal.show(message),
   marks: () => state.marks,
   hint: (text) => hint(text),
+});
+// the boards' tabs over the board (D-478): each change one step in the board showing's history
+const tabs = boardTabs($("board-tools"), {
+  circuit: () => state.circuit,
+  showing: () => showingName(),
+  open: (name) => showBoard(name),
+  add: (copy) => void addBoard(copy ? boardNamed(state.circuit, showingName()) : null, copy ? `Copy board ${showingName()}` : "Add a board"),
+  rename: (from, to) => void editTabs(withBoardRenamed(state.circuit, from, to), `Rename board ${from} to ${to.trim()}`, showingName() === from ? to.trim() : showingName()),
+  close: (name, takeover) => void closeBoard(name, takeover),
+  mark: (name) => void editTabs(withBuild(state.circuit, name), `Build board ${name}`, showingName()),
 });
 // the side panes that hide, per view (D-408)
 const sides = sidePanes(/** @type {HTMLElement} */ (document.querySelector(".workspace")), {
@@ -693,6 +725,7 @@ function show(view, { fit }) {
   schematic.capTypes = state.capTypes;
   schematic.draw(view, switchPositions(), { fit });
   board.changed();
+  tabs.render();
   showDrawnPins();
   if (state.problems?.result) showProblems(); // the circuit's dismissals may have changed (an undo)
   if (controlsChanged) {
@@ -753,6 +786,92 @@ async function useAsOpening() {
 async function editBoard(stripboard, label) {
   const message = await tryEdit(withLayout(state.circuit, showingName(), stripboard), label, "", boardStack());
   if (message) showError(message);
+}
+
+/**
+ * Several boards changed at once (*Clear from every board*, D-478): `layouts` by name, one
+ * step in each changed board's own history.
+ * @param {Record<string, any>} layouts @param {string} label
+ */
+async function editBoards(layouts, label) {
+  const before = state.circuit;
+  let next = before;
+  for (const [name, layout] of Object.entries(layouts)) next = withLayout(next, name, layout);
+  if (next === before) return;
+  let view;
+  try {
+    view = await postJson("api/view", { circuit: next });
+  } catch (err) {
+    return showError(/** @type {Error} */ (err).message);
+  }
+  if (state.circuit !== before) return; // changed meanwhile: the boards were cleared of an older one
+  const stacks = Object.keys(layouts).filter((n) => layoutOf(before, n) !== layoutOf(next, n)).map(stackOf);
+  for (const stack of stacks) stack.record(before, label, "", state.selection);
+  await setCircuit(next, view, () => stacks.forEach((stack) => stack.discard()), undefined, true);
+}
+
+/** Show board `name` in the Board view (its tab clicked, D-478): its own history, its board rows in Problems. @param {string} name */
+function showBoard(name) {
+  if (name === showingName()) return;
+  state.showing = name;
+  board.switched();
+  tabs.render();
+  updateButtons();
+  if (state.problems?.result) void checkProblems(); // its board rows (D-478)
+}
+
+/**
+ * A tab's step (D-478): `next` (a board added, renamed or closed, the mark moved) with
+ * board `after` showing, one step in that board's own history, marked as a tab's
+ * (`TAB_STEP`): undone, it puts back the boards, their names and the mark.
+ * @param {any} next @param {string} label @param {string} after
+ */
+async function editTabs(next, label, after) {
+  if (next === state.circuit) return;
+  const was = state.showing;
+  const shown = showingName();
+  const moved = renamedIn(state.circuit, next);
+  if (moved) moveStack(...moved);
+  state.showing = after;
+  const stack = boardStack();
+  const message = await tryEdit(next, label, TAB_STEP, stack);
+  if (message) {
+    if (moved) moveStack(moved[1], moved[0]);
+    state.showing = was;
+    tabs.render();
+    return showError(message);
+  }
+  if (moved) renameInHistories(...moved, stack.past.at(-1));
+  if (showingName() !== shown && !(moved && moved[0] === shown)) board.switched();
+  if (state.problems?.result) void checkProblems();
+}
+
+/**
+ * A new board with `layout` (null: empty; a copy, or *Lay it out for me*'s into a new
+ * board), named the next letter, shown, with a history of its own.
+ * @param {any} layout @param {string} label
+ */
+async function addBoard(layout, label) {
+  const name = nextName(state.circuit);
+  const next = withBoardAdded(state.circuit, name, layout);
+  if (next === state.circuit) return refusal.show("Three boards already: delete one to add another.");
+  boardStacks.set(name, new History());
+  await editTabs(next, `${label}: board ${name}`, name);
+}
+
+/**
+ * Board `name` deleted (asked first by its tab): `takeover` built instead when it was the
+ * one to build; the board beside it shown when it was showing. Its history stays, for an
+ * undo to bring it back with it (D-478).
+ * @param {string} name @param {string} [takeover]
+ */
+async function closeBoard(name, takeover) {
+  const names = boardNames(state.circuit);
+  const left = names.filter((n) => n !== name);
+  if (!left.length) return;
+  const shown = showingName();
+  const after = shown !== name ? shown : left[Math.max(0, names.indexOf(name) - 1)];
+  await editTabs(withBoardClosed(state.circuit, name, takeover), `Delete board ${name}`, after);
 }
 
 /** "Use as opening positions": shown with knobs, enabled once one is away from where the circuit opens it. */
@@ -962,17 +1081,38 @@ function sessionRerun() {
  */
 function goHistory(steps) {
   const stack = shownStack();
-  const name = showingName();
+  const was = showingName();
+  let name = was;
   let c = state.circuit;
   let selection = state.selection;
   for (let k = 0; k < Math.abs(steps); k++) {
+    const tabStep = stack !== undoStack && (steps > 0 ? stack.future : stack.past).at(-1)?.source === TAB_STEP;
     const next = steps > 0 ? stack.redo(c, selection) : stack.undo(c, selection);
     if (!next) break;
-    [c, selection] = [next, stack.restored];
+    selection = stack.restored;
+    if (stack === undoStack) c = withBoardsOf(next, c);
+    else if (!tabStep) c = withLayout(c, name, layoutOf(next, name));
+    else { // a tab's step (D-478): the boards, names and mark put back, each its latest layout
+      const back = withTabsOf(c, next);
+      const moved = renamedIn(c, back);
+      if (moved) {
+        moveStack(...moved);
+        renameInHistories(...moved, (steps > 0 ? stack.past : stack.future).at(-1));
+        if (moved[0] === name) name = moved[1];
+      }
+      c = back;
+      if (!boardNames(c).includes(name)) { // the board showing went (its adding undone): its history with it
+        name = "";
+        break;
+      }
+    }
   }
   if (c === state.circuit) return;
-  const shown = stack === undoStack ? withBoardsOf(c, state.circuit) : withLayout(state.circuit, name, layoutOf(c, name));
-  setCircuit(shown, undefined, undefined, { selection }).then(sessionRerun);
+  state.showing = name || null;
+  setCircuit(c, undefined, undefined, { selection }).then(() => {
+    if (showingName() !== was) board.switched(); // a tab's step undone: another board showing
+    sessionRerun();
+  });
 }
 
 
@@ -1511,15 +1651,16 @@ async function select(selection) {
  */
 async function checkProblems() {
   const circuit = played();
-  if (!circuit || state.problems?.circuit === circuit) return;
-  state.problems = { circuit, result: null };
+  const showing = showingName(); // its board rows: the board showing's (D-478)
+  if (!circuit || (state.problems?.circuit === circuit && state.problems.showing === showing)) return;
+  state.problems = { circuit, showing, result: null };
   const token = problemRequests.next();
   try {
-    const result = await postJson("api/problems", { circuit });
+    const result = await postJson("api/problems", { circuit, showing });
     if (!problemRequests.isCurrent(token)) return;
-    state.problems = { circuit, result };
+    state.problems = { circuit, showing, result };
   } catch (err) {
-    if (problemRequests.isCurrent(token)) state.problems = { circuit, result: { problems: [], checked_op: false, error: /** @type {Error} */ (err).message } };
+    if (problemRequests.isCurrent(token)) state.problems = { circuit, showing, result: { problems: [], checked_op: false, error: /** @type {Error} */ (err).message } };
   }
   showProblems();
 }

@@ -258,7 +258,8 @@ def test_show_values_is_a_setting_remembered(page: Page, base_url: str) -> None:
     expect(body.locator("button[data-setting]")).to_have_text(
         ["Values", "Rails", "Ratsnest", "See-through", "Off-board", "Auto-grow", "Allow shorts"]
     )
-    expect(page.locator("#board-tools button")).to_have_text(["Hide parts", "Flip"])
+    tools = page.locator("#board-tools button:visible")
+    expect(tools).to_have_text(["Hide parts", "Flip", "+ Board"])
     box.click()
     expect(label.locator(".value")).to_have_count(0)
     expect(label.locator(".ref")).to_have_text("R1")
@@ -1318,8 +1319,8 @@ def test_lay_it_out_for_me_reviewed_tried_again_kept_and_undone(page: Page, base
     expect(page.locator("#board-nets")).to_have_js_property("inert", False)
     expect(page.locator("section.canvas")).not_to_have_class(re.compile(r"\breviewing\b"))
     kept = page.locator("#board-size-text").inner_text()
-    button.click()  # the board keeps its standing choice
-    expect(dialog.locator("input[name='layout-stand'][value='prefer']")).to_be_checked()
+    button.click()  # standing parts asked every run, from When needed (D-478)
+    expect(dialog.locator("input[name='layout-stand'][value='needed']")).to_be_checked()
     dialog.locator("button[data-answer='cancel']").click()
     page.keyboard.press("Control+z")
     expect(page.locator("#board .board-part")).to_have_count(0)
@@ -1328,7 +1329,7 @@ def test_lay_it_out_for_me_reviewed_tried_again_kept_and_undone(page: Page, base
     # again, stopped early: the best so far wired and checked, then the old board kept
     button.click()
     expect(dialog.locator(".ask-text").first).to_contain_text(
-        "This replaces everything on the board: 8 parts"
+        "Over this board replaces everything on it: 8 parts"
     )
     dialog.locator("button[data-answer='cancel']").click()
     lay_it_out(page)

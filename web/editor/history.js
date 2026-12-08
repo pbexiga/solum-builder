@@ -121,11 +121,12 @@ export class History {
 
   /**
    * Change every kept state (a file rename: the name isn't an edit, so no step may put
-   * the old one back). @param {(state: T) => T} change
+   * the old one back; a board renamed, D-478, all but its own step: `change` is handed the
+   * step too). @param {(state: T, step: Step<T>) => T} change
    */
   amend(change) {
-    this.past = this.past.map((step) => ({ ...step, state: change(step.state) }));
-    this.future = this.future.map((step) => ({ ...step, state: change(step.state) }));
+    this.past = this.past.map((step) => ({ ...step, state: change(step.state, step) }));
+    this.future = this.future.map((step) => ({ ...step, state: change(step.state, step) }));
   }
 
   clear() {

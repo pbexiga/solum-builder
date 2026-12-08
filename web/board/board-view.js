@@ -47,7 +47,7 @@ import { boardNamed } from "./boards.js";
 import { boardNotes } from "./board-notes.js";
 import { needsCard } from "./needs.js";
 import { openForm } from "../editor/form.js";
-import { BOARD_SETTINGS, EDGE, bodyAt, bodyKept, bodyNudged, bodyOffset, bodyRoom, overlapKey, overlapMarks, overlapParts, boardRefOf, choiceMark, chosenMarks, drawnBoard, firstLeg, firstPose, holeName, isOut, itemRefs, legGrabbed, legLabel, legNeeds, legsAt, legsBetween, legsData, lineChanges, liftsTap, linkEnd, linkFrom, linkTap, lugPlaces, lugWords as lugWordsOf, offBoardDrawing, markedHoles, runAt, middleOf, moveWords, netWords, netsLine, netsOf, offBoardRows, partsOnNet, placedRows, placingWords, posed, poseOf, readBoard, readSettings, relinkTo, shownHoles, sizeLine, spotFor, staleLine, standUpOf, stretched, suggestionsLine, trayGroups, trayRows, twoLegged, whereMove, wireLine, wireObstacles, wireRoutes } from "./board-logic.js";
+import { BOARD_SETTINGS, EDGE, bodyAt, bodyKept, bodyNudged, bodyOffset, bodyRoom, overlapKey, overlapMarks, overlapParts, boardRefOf, choiceMark, chosenMarks, drawnBoard, firstLeg, firstPose, holeName, isOut, itemRefs, legGrabbed, legLabel, legNeeds, legsAt, legsBetween, legsData, lineChanges, liftsTap, linkEnd, linkFrom, linkTap, lugPlaces, lugWords as lugWordsOf, offBoardDrawing, markedHoles, runAt, middleOf, moveWords, netWords, netsLine, netsOf, offBoardRows, partsOnNet, placedRows, placingWords, posed, poseOf, readBoard, readSettings, relinkTo, shownHoles, sizeLine, spotFor, staleLine, stretched, suggestionsLine, trayGroups, trayRows, twoLegged, whereMove, wireLine, wireObstacles, wireRoutes } from "./board-logic.js";
 
 /**
  * @typedef {import("../schematic/render.js").Selection} Selection
@@ -72,6 +72,9 @@ import { BOARD_SETTINGS, EDGE, bodyAt, bodyKept, bodyNudged, bodyOffset, bodyRoo
  *   shown: (board: boolean) => void,
  *   showing: () => string,
  *   editBoard: (stripboard: any, label: string) => void,
+ *   editBoards: (layouts: Record<string, any>, label: string) => void,
+ *   addBoard: (stripboard: any, label: string) => void,
+ *   canAdd: () => boolean,
  *   editPart: (ref: string, patch: Record<string, unknown>, stripboard: any, label: string) => void,
  *   refuse: (message: string) => void,
  *   marks: () => boolean,
@@ -83,7 +86,9 @@ import { BOARD_SETTINGS, EDGE, bodyAt, bodyKept, bodyNudged, bodyOffset, bodyRoo
  *   `shown`: told when the view changes, so the root sets its hint (`hint`) and buttons;
  *   `showing`: the name of the board showing (D-477), which the server is told and the view
  *   draws; `editBoard`: the circuit with this board (its plain form; null: none, Settings' *Remove
- *   board*, D-370), one undo step; `editPart`: a part's properties changed and this board
+ *   board*, D-370), one undo step; `editBoards`: several boards by name, a step in each
+ *   one's history (*Clear from every board*, D-478); `addBoard`: a new board with this
+ *   layout, shown (*Lay it out for me* into a new board); `canAdd`: fewer than three boards; `editPart`: a part's properties changed and this board
  *   with it (a trimmer's style, D-393), one undo step; `marks`: View → Problem marks is on
  *   (the board's overlaps marked too, D-398); `reviewing`: a full layout's review has
  *   opened (true) or closed (false), so a hidden right column can be shown (D-408);
@@ -137,6 +142,8 @@ export function boardView(host, app) {
   let panes = null;
   /** @type {Progress | null} */
   let progress = null;
+  /** @type {"new" | "over"} where *Lay it out for me*'s board goes (D-478) */
+  let into = "over";
   /** @type {any} the circuit `progress` is of */
   let checked = null;
   const requests = latestOnly();
@@ -310,13 +317,14 @@ export function boardView(host, app) {
       locked = on;
       // the board locked: the tray, the panes, the editing tools; the view's buttons (Hide
       // parts, Flip, See-through) and the review stay, and the canvas is outlined (D-406)
-      for (const el of [tray, sizeNote, $("board-needs"), ...column.querySelectorAll(":scope > details"), ...toolButtons]) /** @type {HTMLElement} */ (el).inert = on;
+      // and the boards' tabs: the run is of the board showing (D-478)
+      for (const el of [tray, sizeNote, $("board-needs"), $("board-tabs"), $("board-plus"), $("board-add"), ...column.querySelectorAll(":scope > details"), ...toolButtons]) /** @type {HTMLElement} */ (el).inert = on;
       host.closest(".canvas")?.classList.toggle("reviewing", on);
       button.disabled = on;
       if (on) drop();
       runFrom = on ? app.circuit() : null;
     },
-    keep: (stripboard) => app.editBoard(stripboard, "Build a full layout"),
+    keep: (stripboard) => (into === "new" ? app.addBoard(stripboard, "Lay it out for me") : app.editBoard(stripboard, "Build a full layout")),
     refuse: (message) => app.refuse(message),
     reviewing: (open) => app.reviewing?.(open),
   }, column);
@@ -1009,12 +1017,17 @@ export function boardView(host, app) {
     }
   }
 
-  /** *Lay it out for me* (D-399, P8 R3): confirmed, then run and reviewed (`compactRun`). */
+  /**
+   * *Lay it out for me* (D-399, P8 R3): confirmed, then run and reviewed (`compactRun`);
+   * kept into a new board or over this one, as chosen (D-478).
+   */
   async function layOut() {
     const board = readBoard(boardOf(app.circuit()));
     const estimate = postJson("api/stripboard/compact/estimate", { circuit: app.circuit(), showing: app.showing() }).catch(() => null);
-    const chosen = await confirmLayOut({ board, standUp: standUpOf(boardOf(app.circuit())) });
-    if (chosen) run.start({ ...chosen, estimate });
+    const chosen = await confirmLayOut({ board, canAdd: app.canAdd() });
+    if (!chosen) return;
+    into = chosen.into;
+    run.start({ standUp: chosen.standUp, estimate });
   }
 
   /** Select a board part (a chip: its units) or a circuit part on both drawings. @param {string} ref */
@@ -1383,7 +1396,30 @@ export function boardView(host, app) {
     const clear = h("button", { type: "button", class: "clear-stale" }, ["Clear them"]);
     clear.title = "Take them off the board, with their wires (Undo brings them back)";
     clear.addEventListener("click", () => void boardEdit({ kind: "clear" }, "Clear what's gone from the circuit"));
-    return h("div", { class: "board-stale" }, [h("span", {}, [text]), " ", clear]);
+    const elsewhere = progress?.gone_elsewhere ?? [];
+    const every = h("button", { type: "button", class: "clear-stale clear-every" }, ["Clear from every board"]);
+    every.title = `Take them off this board and ${elsewhere.length > 1 ? "boards" : "board"} ${elsewhere.join(" and ")} too: a step in each board's own history`;
+    every.addEventListener("click", () => void clearEverywhere(elsewhere));
+    return h("div", { class: "board-stale" }, [h("span", {}, [text]), " ", clear, ...(elsewhere.length ? [" ", every] : [])]);
+  }
+
+  /**
+   * *Clear from every board* (D-478): what's gone from the circuit taken off the board
+   * showing and each board in `others`, one step in each board's own history.
+   * @param {string[]} others
+   */
+  async function clearEverywhere(others) {
+    const circuit = app.circuit();
+    /** @type {Record<string, any>} */
+    const layouts = {};
+    try {
+      for (const name of [app.showing(), ...others]) {
+        layouts[name] = (await postJson("api/stripboard/edit", { circuit, showing: name, kind: "clear", grow: settings.grow, shorts: settings.shorts })).stripboard;
+      }
+    } catch (err) {
+      return app.refuse(/** @type {Error} */ (err).message);
+    }
+    if (app.circuit() === circuit) app.editBoards(layouts, "Clear what's gone from the circuit");
   }
 
   /**
@@ -1515,6 +1551,15 @@ export function boardView(host, app) {
       if (!active) return;
       sheet.select(selection);
       light(selection);
+    },
+    /** Another board showing (its tab, D-478): drawn and fitted afresh, re-checked. */
+    switched() {
+      if (run.active()) return;
+      drop();
+      fitted = false;
+      progress = null;
+      checked = null;
+      this.changed();
     },
     /** A circuit opened: the Schematic view again, the next board fitted when shown. */
     opened() {

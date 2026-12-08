@@ -795,9 +795,9 @@ class Stripboard(_Model):
     (D-375): off-board parts' spots beside the board and their wires, for v35's pads. v38
     (D-385): `where`, the builder's choice of a part on the board or off it, by ref, only
     where it differs from the parts list's (`export.chosen_where`). v40 (D-398): `notes`, the
-    builder's own, and `dismissed`, the overlap warnings they dismissed. v41 (D-403):
-    `stand_up`, the layout help's choice for standing resistors and diodes that made it.
-    v43 (D-419): `bodies`, where a part's body is slid along its legs, in holes from their
+    builder's own, and `dismissed`, the overlap warnings they dismissed. v41 (D-403) to
+    v51 kept `stand_up`, the layout help's choice; v52 asks it every run (D-478). v43
+    (D-419): `bodies`, where a part's body is slid along its legs, in holes from their
     middle towards its last leg, by ref (left out: the default)."""
 
     size: tuple[int, int]  # columns, strips
@@ -811,7 +811,6 @@ class Stripboard(_Model):
     where: dict[str, Literal["board", "off-board"]] = Field(default_factory=dict)
     notes: list[BoardNote] = Field(default_factory=list)
     dismissed: list[BoardDismissal] = Field(default_factory=list)
-    stand_up: Literal["never", "needed", "prefer"] = "needed"
 
     @model_validator(mode="after")
     def _readable(self) -> Self:
@@ -830,11 +829,12 @@ BOARD_NAME_MAX = 60  # characters: a letter, or a few words saying what it is
 
 
 class Board(_Model):
-    """One of the circuit's boards (v52, D-477): its name (the tab's) and its layout. Room
-    is left for a board made of pieces (a main board and a daughter board) beside `layout`."""
+    """One of the circuit's boards (v52, D-477): its name (the tab's) and its layout, None
+    for a board not started (an empty tab, D-478). Room is left for a board made of pieces
+    (a main board and a daughter board) beside `layout`."""
 
     name: Annotated[str, Field(min_length=1, max_length=BOARD_NAME_MAX)]
-    layout: Stripboard
+    layout: Stripboard | None
 
 
 class Circuit(_Model):
@@ -875,9 +875,14 @@ class Circuit(_Model):
 
     def board(self, name: str | None = None) -> Stripboard | None:
         """The board of that name (the one showing in the Board view); None, or a name it
-        hasn't: the production board. None when the circuit has no board yet."""
+        hasn't: the production board. None when that board isn't started or there's none."""
         found = {b.name: b.layout for b in self.boards}
-        return found.get(name or "") or found.get(self.build or "")
+        return found[name] if name in found else found.get(self.build or "")
+
+    def shown_name(self, name: str | None = None) -> str | None:
+        """The name of the board `board(name)` gives: `name` when it has one so named,
+        else the production board's; None with no boards."""
+        return name if any(b.name == name for b in self.boards) else self.build
 
     @property
     def production_board(self) -> Stripboard | None:

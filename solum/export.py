@@ -136,7 +136,7 @@ def movable_where(circuit: Circuit) -> dict[str, Where]:
 def chosen_where(circuit: Circuit) -> dict[str, Where]:
     """The builder's own choice of where parts are built, kept with the board (D-385): none
     when the circuit has no board."""
-    return dict(circuit.stripboard.where) if circuit.stripboard else {}
+    return dict(circuit.production_board.where) if circuit.production_board else {}
 
 
 @dataclass(frozen=True)
@@ -391,8 +391,8 @@ def hardware(circuit: Circuit, models: ModelLibrary) -> list[BomLine]:
     stripboard's size to cut (P6h2), a knob per pot, a socket per DIP chip, a socket per
     tube (D-427), a bezel for each LED off the board, the battery's clip."""
     lines = []
-    if circuit.stripboard:
-        columns, strips = circuit.stripboard.size
+    if circuit.production_board:
+        columns, strips = circuit.production_board.size
         mm = f"{round(columns * PITCH):d} \u00d7 {round(strips * PITCH):d} mm"
         lines.append(BomLine("hardware", "Stripboard", f"{columns} \u00d7 {strips} holes",
                              f'cut to {mm}, 0.1" pitch', (), 1))  # fmt: skip

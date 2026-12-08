@@ -23,7 +23,7 @@ D-394 warns when two bodies touch between holes, or one hangs past the board's e
 - **The build sheet** (the package's stripboard page) lists every note after the parts, as written, with no out-of-date tags.
 
 ## How it works
-- Schema 40: `circuit.stripboard.notes: [{parts: [refs], text, overlap?: true}]` and `circuit.stripboard.dismissed: [{parts: [a, b], reason?}]` (`b` may be `"edge"`). `overlap` marks a note started from a warning, so "no longer touch" applies to it only. Migration v39 → v40: nothing to add.
+- Schema 40: `circuit.stripboard.notes: [{parts: [refs], text, overlap?: true}]` and `circuit.stripboard.dismissed: [{parts: [a, b], reason?}]` (`b` may be `"edge"`; since v52 each board's layout in `circuit.boards`, D-477). `overlap` marks a note started from a warning, so "no longer touch" applies to it only. Migration v39 → v40: nothing to add.
 - The server owns the warnings' words and the out-of-date reasons (`check`); the browser builds the edit payloads only.
 - Dismissals lapse with the next board change when their overlap is gone (`check.kept_dismissals`). Notes are never pruned.
 - Start for me, Tidy up and the starters still avoid overlaps (D-391).

@@ -72,12 +72,15 @@ class Packaged:
     why: str = ""
 
 
-def packaged_board(circuit: Circuit, models: ModelLibrary, table: FootprintTable) -> Packaged:
-    """The circuit's kept board, re-checked against the circuit as it is (D-386): packaged
-    only when the check passes; none kept, or a stale one, said why."""
-    if circuit.stripboard is None:
+def packaged_board(circuit: Circuit, models: ModelLibrary, table: FootprintTable,
+                   name: str | None = None) -> Packaged:  # fmt: skip
+    """The circuit's board `name` (None: the one to build), re-checked against the circuit
+    as it is (D-386): packaged only when the check passes; none kept, or a stale one, said
+    why."""
+    board = circuit.board(name)
+    if board is None:
         return Packaged(None, why="No stripboard layout kept.")
-    layout = circuit.stripboard.layout()
+    layout = board.layout()
     checked = check_layout(layout, circuit, models, table)
     if checked.ok:
         return Packaged(layout, checked.nets)
@@ -229,11 +232,20 @@ figcaption { color: var(--slate); font-size: 9pt; margin-top: 2pt; }
 """
 
 
-def stripboard_page(circuit: Circuit, drawn: Drawings, lists: BoardLists, nets: int) -> str:
+def board_label(circuit: Circuit, name: str) -> str:
+    """How a board's page names it when the circuit has several (D-480): by its own name,
+    the one to build said so ("Board A, the one to build", "Board B: compact"); "" with one."""
+    if len(circuit.boards) < 2:
+        return ""
+    return f"Board {name}, the one to build" if name == circuit.build else f"Board {name}"
+
+
+def stripboard_page(circuit: Circuit, drawn: Drawings, lists: BoardLists, nets: int,
+                    label: str = "") -> str:  # fmt: skip
     """The board's page for the package: the checked line, the parts by ref with their
     values, the lists, each side on its
-    own sheet to read, then the board alone at real size. Raises ValueError for a drawing
-    without a viewBox."""
+    own sheet to read, then the board alone at real size; `label` (`board_label`) in its
+    heading. Raises ValueError for a drawing without a viewBox."""
     esc = html.escape
 
     def listed(title: str, lines: list[str], tag: str, cls: str) -> str:
@@ -267,4 +279,6 @@ def stripboard_page(circuit: Circuit, drawn: Drawings, lists: BoardLists, nets: 
     body += listed("Links", lists.links, "ul", "holes")
     body += listed("Off-board wires", lists.wires, "ol", "wires")
     body += parts + copper + unmirrored + _real_size(drawn.bare, drawn.copper)
-    return page(circuit.name, f"Stripboard · {circuit.version} · {size_text(lists.size)}", body)
+    named = f"{label} · " if label else ""
+    sub = f"Stripboard · {named}{circuit.version} · {size_text(lists.size)}"
+    return page(circuit.name, sub, body)

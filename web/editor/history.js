@@ -121,11 +121,12 @@ export class History {
 
   /**
    * Change every kept state (a file rename: the name isn't an edit, so no step may put
-   * the old one back). @param {(state: T) => T} change
+   * the old one back; a board renamed, D-478, all but its own step: `change` is handed the
+   * step too). @param {(state: T, step: Step<T>) => T} change
    */
   amend(change) {
-    this.past = this.past.map((step) => ({ ...step, state: change(step.state) }));
-    this.future = this.future.map((step) => ({ ...step, state: change(step.state) }));
+    this.past = this.past.map((step) => ({ ...step, state: change(step.state, step) }));
+    this.future = this.future.map((step) => ({ ...step, state: change(step.state, step) }));
   }
 
   clear() {
@@ -188,18 +189,3 @@ export class History {
  * @template T
  * @typedef {{label: string, state: T, source: string, selection: unknown}} Step
  */
-
-/**
- * `circuit` with `stripboard` as its board (null: none), the rest as it is: how the two
- * undo histories put back only their own part (D-370). A schematic step is its circuit
- * with the board as it is now; a board step is the circuit as it is now with that board.
- * The same object when nothing changes.
- * @template {{stripboard?: unknown}} C
- * @param {C} circuit @param {unknown} stripboard
- * @returns {C}
- */
-export function withBoard(circuit, stripboard) {
-  if ((circuit.stripboard ?? null) === (stripboard ?? null)) return circuit;
-  const { stripboard: _old, ...rest } = circuit;
-  return /** @type {C} */ (stripboard ? { ...rest, stripboard } : rest);
-}

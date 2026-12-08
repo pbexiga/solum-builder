@@ -19,6 +19,7 @@ from solum.stripboard.check import check_layout, move_problem, progress
 from solum.stripboard.edit import BoardEdit, EditError, edit_layout
 from solum.stripboard.footprints import board_parts
 from solum.yamlio import load_yaml
+from tests.jig import one_board
 
 REPO = Path(__file__).resolve().parents[2]
 LIBRARY = REPO / "library"
@@ -35,7 +36,7 @@ def with_board(board: dict[str, Any], extra: list[dict[str, Any]] | None = None)
     data = circuit_to_dict(RANGEMASTER)
     data["parts"] = [*data["parts"], *(extra or [])]
     plain = json.loads(json.dumps(board))  # the YAML's leg names are numbers
-    return Circuit.model_validate({**data, "stripboard": plain})
+    return Circuit.model_validate({**data, **one_board(plain)})
 
 
 def without_r2(**more: Any) -> dict[str, Any]:

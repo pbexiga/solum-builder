@@ -513,9 +513,26 @@ body[data-show="board"] .palette, body[data-show="board"] #schematic, body[data-
 .board-drawing .copper .strip { fill: color-mix(in srgb, var(--picked) 30%, transparent); }
 .board-drawing .copper .leg, .board-drawing .copper .far-end { fill: var(--silver); }
 /* editing (D-374): the tools, a part carried, a link being laid, shorted copper */
-.board-tools { position: absolute; left: 12px; top: 12px; display: flex; gap: 4px; }
+.board-tools { position: absolute; left: 12px; top: 12px; display: flex; align-items: center; gap: 4px; max-width: calc(100% - 24px); }
 .board-tools[hidden] { display: none; }
 .board-tools button { padding: 3px 10px; }
+.board-tools .sep { width: 1px; align-self: stretch; margin: 2px 4px; background: var(--border); }
+.board-tools .board-plus, .board-tools .board-compare { display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 34px; height: 20px; padding: 0; line-height: 1; } /* one size (the user, 2026-12-08) */
+.board-tools .sep[hidden] { display: none; }
+.compare-icon { display: block; fill: none; stroke: currentColor; stroke-width: 1.5; }
+/* the boards' tabs (D-478): a browser's strip, + after it, Hide parts and Flip apart at its end */
+.board-tabs { display: flex; gap: 2px; min-width: 0; }
+.board-tabs[hidden], .board-tools .board-plus[hidden], .board-tools .board-add[hidden], .board-tools .board-compare[hidden] { display: none; }
+.board-tab { display: flex; align-items: center; gap: 6px; min-width: 72px; max-width: 220px; padding: 2px 4px 2px 10px; border: 1px solid var(--border); border-radius: 4px 4px 0 0; background: var(--surface-1); color: var(--text-2); font: 12px var(--font-ui); cursor: pointer; }
+.board-tab.shown { background: var(--surface-2); color: var(--text); border-bottom-color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
+.board-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.board-tab-label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-tab-name { box-sizing: border-box; min-width: 0; margin: 0; padding: 0 3px; border: 0; border-radius: 2px; outline: 1px solid var(--accent); background: var(--surface-0); color: var(--text); font: inherit; line-height: inherit; } /* in the label's place, its size: the tab doesn't move (the user, 2026-12-08) */
+.board-build { padding: 0 5px; border-radius: 3px; background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent-hi); font: 10px var(--font-ui); letter-spacing: 0.04em; text-transform: uppercase; }
+.board-tools .board-tab-close { padding: 0 5px; border: 0; background: none; color: var(--text-3); font-size: 14px; line-height: 1; }
+.board-tools .board-tab-close:hover { color: var(--text); }
+
+.board-tabs:not([hidden]) ~ .board-hide { margin-left: 12px; }
 #board[data-tool="cuts"], #board[data-tool="links"] { cursor: crosshair; }
 #board.carrying { cursor: grabbing; }
 #board.placing { cursor: crosshair; } /* two-click placement (D-417) */
@@ -836,6 +853,7 @@ body:has(.panels details.moving, .board-panels details.moving) { cursor: grabbin
 .export-row .sev-warning::before { content: "▲ "; color: var(--warning); }
 .export-row .sev-info::before { content: "● "; color: var(--text-3); }
 .export-outputs li { padding: 3px 0; }
+.export-others { display: block; margin: 8px 0 0; }
 .problem-title { color: var(--text); }
 .problem-where { font-family: var(--font-mono); font-size: 12px; color: var(--text-2); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .problem[open] .problem-where { white-space: normal; } /* one line until opened, so about six problems fit */
@@ -1143,6 +1161,8 @@ table.readout tr.rail th { color: var(--text-2); }
 .influence-pick .tag { color: var(--warning); font-size: 11px; white-space: nowrap; }
 .influence-at { margin: 0 0 4px; color: var(--text-2); }
 button.link { padding: 0; border: 0; background: none; color: var(--accent-hi); font: inherit; text-decoration: underline; cursor: pointer; }
+#export a { color: var(--accent-hi); }
+#export a:hover, #export button.link:hover { color: var(--accent); }
 .influence-slider .slider-row { margin: 6px 0 2px; }
 /* the ranked parts scroll at the DC list's height, so the plot stays in view (D-102) */
 .influence-rows { max-height: 200px; overflow-y: auto; padding-right: 4px; }
@@ -1552,3 +1572,26 @@ button.flip.cancel > [data-label="go"], button.flip:not(.cancel) > [data-label="
 .pot-swap-form .form-row { grid-template-columns: 120px 140px 1fr; }
 .pot-swaps > summary { cursor: pointer; color: var(--text-2); margin: 6px 0 8px; }
 .pot-swaps > summary:hover { color: var(--text); }
+/* Compare (D-479): the boards side by side at one scale, chips to hide each; Box view's chips too */
+.board-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.board-chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; font: 12px var(--font-ui); }
+.board-chip-name { font-family: var(--font-mono); }
+.box-view > .board-chips { margin: 0 0 10px; }
+#board-compare.sheet { max-width: calc(100vw - 32px); height: calc(100vh - 32px); }
+#board-compare .sheet-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
+.compare-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.compare-view { display: flex; gap: 4px; }
+.compare-grid { flex: 1; min-height: 0; display: grid; gap: 10px; }
+.compare-panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; border: 1px solid var(--border); border-radius: 4px; background: var(--surface-0); cursor: pointer; }
+.compare-panel[hidden] { display: none; }
+.compare-panel:hover { border-color: var(--accent); }
+.compare-head { display: flex; align-items: baseline; gap: 8px; padding: 6px 10px 4px; font-size: 12px; }
+.compare-name { font-family: var(--font-mono); color: var(--accent-hi); }
+.compare-size { color: var(--text-2); font-family: var(--font-mono); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.compare-drawing { flex: 1; width: 100%; min-height: 0; touch-action: none; user-select: none; }
+.compare-drawing.panning { cursor: grabbing; }
+.compare-empty { flex: 1; display: flex; align-items: center; justify-content: center; margin: 0; color: var(--text-3); }
+.compare-check { margin: 0; padding: 4px 10px 6px; font-size: 12px; color: var(--text-2); }
+.compare-check.ok { color: var(--ok); }
+.compare-check.error { color: var(--error); }
+.compare-hint { margin: 0; }

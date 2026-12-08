@@ -14,6 +14,7 @@ from solum.model_import import Added, make_model
 from solum.models import ModelLibrary, ModelType
 from solum.sim.engine import EngineUnavailable, SimError, SimResult
 from solum.yamlio import load_yaml
+from tests.jig import one_board
 from tests.unit.test_model_import import FILE, MOSFETS, fake_measure
 
 
@@ -945,15 +946,32 @@ def test_stripboard_reports_the_open_circuit_s_board(monkeypatch: pytest.MonkeyP
     assert q1["shape"] == "inline" and q1["legs"] == ["E", "B", "C"] and q1["refs"] == ["Q1"]
     assert r3["shape"] == "axial" and r3["stand"] > 0 and r3["length"] > 0
     board = load_yaml(repo / "tests/fixtures/stripboard/rangemaster.yaml")
-    done = c.post("/api/stripboard", json={"circuit": {**data, "stripboard": board}}).json()
+    done = c.post("/api/stripboard", json={"circuit": {**data, **one_board(board)}}).json()
     assert done["done"] is True and done["nets_done"] == len(done["nets"])
     assert done["items"][0]["ref"] == "VR1" and done["items"][0]["size"] == [7, 3]
     assert done["spots"]["IN"] == [16, 0] and done["wires_to_go"] == []
     assert done["guidance"]["next"] is None and done["guidance"]["ratsnest"] == []
     assert empty["guidance"]["next"]["ref"] == "C1"  # nearest the input (D-377)
     assert json.dumps(done)  # plain JSON all through
-    bad = c.post("/api/stripboard", json={"circuit": {**data, "stripboard": {"size": [0, 1]}}})
+    bad = c.post("/api/stripboard", json={"circuit": {**data, **one_board({"size": [0, 1]})}})
     assert bad.status_code == 422 and "one column" in bad.text
+
+
+def test_the_board_endpoints_read_the_board_showing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """D-477: `showing` names the board in the Board view; left out, the production board."""
+    repo = Path(__file__).resolve().parents[2]
+    data = circuit_to_dict(load_circuit(repo / "library/starters/dallas-rangemaster.json"))
+    good = load_yaml(repo / "tests/fixtures/stripboard/rangemaster.yaml")
+    boards = [{"name": "A", "layout": good}, {"name": "B", "layout": {"size": [4, 3]}}]
+    two = {**data, "boards": boards, "build": "A"}
+    c = client(monkeypatch, lambda _s: FakeEngine())
+    built = c.post("/api/stripboard", json={"circuit": two}).json()
+    other = c.post("/api/stripboard", json={"circuit": two, "showing": "B"}).json()
+    assert built["done"] is True and built["to_place"] == []
+    assert other["done"] is False and "Q1" in other["to_place"]
+    trimmed = c.post("/api/stripboard/size",
+                     json={"circuit": two, "showing": "A", "change": "trim"}).json()  # fmt: skip
+    assert trimmed["stripboard"]["size"] == [11, 9]
 
 
 def test_stripboard_warns_of_what_builders_do_but_is_worth_a_look(
@@ -966,10 +984,10 @@ def test_stripboard_warns_of_what_builders_do_but_is_worth_a_look(
     data = circuit_to_dict(load_circuit(repo / "library/starters/dallas-rangemaster.json"))
     c = client(monkeypatch, lambda _s: FakeEngine())
     board = load_yaml(repo / "tests/fixtures/stripboard/rangemaster.yaml")
-    plain = c.post("/api/stripboard", json={"circuit": {**data, "stripboard": board}}).json()
+    plain = c.post("/api/stripboard", json={"circuit": {**data, **one_board(board)}}).json()
     assert plain["warnings"] == [] and plain["done"]
     tapped = {**board, "links": [*board["links"], ["I2", "I8"]]}
-    said = c.post("/api/stripboard", json={"circuit": {**data, "stripboard": tapped}}).json()
+    said = c.post("/api/stripboard", json={"circuit": {**data, **one_board(tapped)}}).json()
     assert said["faults"] == [] and said["done"]
     assert said["warnings"] == [
         "R2 and the link from I2 to I8 share I8: check both leads fit.",
@@ -986,7 +1004,7 @@ def test_stripboard_size_changes_the_open_circuit_s_board(monkeypatch: pytest.Mo
     assert c.post("/api/stripboard", json={"circuit": data}).json()["start_size"] == [11, 7]
     none = c.post("/api/stripboard/size", json={"circuit": data, "change": "trim"})
     assert none.status_code == 422 and "Place something" in none.json()["message"]
-    board = {**data, "stripboard": load_yaml(repo / "tests/fixtures/stripboard/rangemaster.yaml")}
+    board = {**data, **one_board(load_yaml(repo / "tests/fixtures/stripboard/rangemaster.yaml"))}
     trimmed = c.post("/api/stripboard/size", json={"circuit": board, "change": "trim"}).json()
     assert trimmed["stripboard"]["size"] == [11, 9]
     grown = c.post(
@@ -1018,10 +1036,10 @@ def test_stripboard_edit_places_moves_and_refuses_in_words(monkeypatch: pytest.M
     assert first == {
         "stripboard": {"size": [1, 5], "parts": {"R2": {"1": "A1", "2": "A5"}}, "standing": [],
                        "bodies": {}, "cuts": [], "links": [], "wires": [], "off": {}, "where": {},
-                       "notes": [], "dismissed": [], "stand_up": "needed"},
+                       "notes": [], "dismissed": []},
         "shift": [-3, -2],
     }  # fmt: skip
-    board = {**data, "stripboard": load_yaml(repo / "tests/fixtures/stripboard/rangemaster.yaml")}
+    board = {**data, **one_board(load_yaml(repo / "tests/fixtures/stripboard/rangemaster.yaml"))}
     refused = c.post(
         "/api/stripboard/edit", json={"circuit": board, "kind": "cut", "holes": [[8, 3]]}
     )
@@ -1031,7 +1049,7 @@ def test_stripboard_edit_places_moves_and_refuses_in_words(monkeypatch: pytest.M
     short = c.post("/api/stripboard/edit", json={**mend, "shorts": False})
     assert short.status_code == 422
     assert short.json()["message"].endswith("Shorts are off in Settings.")
-    bare = {**data, "stripboard": {**board["stripboard"], "cuts": [], "links": []}}
+    bare = {**data, **one_board({**board["boards"][0]["layout"], "cuts": [], "links": []})}
     accepted = c.post("/api/stripboard/edit", json={"circuit": bare, "kind": "suggested"}).json()
     assert accepted["stripboard"]["cuts"] == ["D8"]  # every suggestion, one edit (D-377)
     assert sorted(accepted["stripboard"]["links"]) == [["B1", "B8"], ["G2", "G8"]]
@@ -1056,12 +1074,12 @@ def test_board_notes_and_dismissals_through_the_edit_endpoint(
     noted = c.post("/api/stripboard/edit",
                    json={"circuit": data, "kind": "note-add", "note": note}).json()  # fmt: skip
     assert noted["stripboard"]["notes"] == [note]
-    data = {**data, "stripboard": noted["stripboard"]}
+    data = {**data, **one_board(noted["stripboard"])}
     gone = c.post("/api/stripboard/edit", json={"circuit": data, "kind": "dismiss", "ref": "C1",
                                                 "to": "TR1", "reason": "fine"}).json()  # fmt: skip
     assert gone["stripboard"]["dismissed"] == [{"parts": ["C1", "TR1"], "reason": "fine"}]
     after = c.post("/api/stripboard",
-                   json={"circuit": {**data, "stripboard": gone["stripboard"]}}).json()  # fmt: skip
+                   json={"circuit": {**data, **one_board(gone["stripboard"])}}).json()  # fmt: skip
     assert after["overlaps"] == [] and after["dismissed"][0]["reason"] == "fine"
     assert after["notes"] == [{**note, "why": None}]
     bad = c.post("/api/stripboard/edit", json={"circuit": data, "kind": "note-add",
@@ -1079,7 +1097,7 @@ def test_stripboard_edit_puts_off_board_parts_and_wires(monkeypatch: pytest.Monk
     wires; refusals say why."""
     repo = Path(__file__).resolve().parents[2]
     data = circuit_to_dict(load_circuit(repo / "library/starters/dallas-rangemaster.json"))
-    board = {**data, "stripboard": load_yaml(repo / "tests/fixtures/stripboard/rangemaster.yaml")}
+    board = {**data, **one_board(load_yaml(repo / "tests/fixtures/stripboard/rangemaster.yaml"))}
     c = client(monkeypatch, lambda _s: FakeEngine())
 
     def edit(**change: Any) -> Any:
@@ -1089,7 +1107,7 @@ def test_stripboard_edit_puts_off_board_parts_and_wires(monkeypatch: pytest.Monk
     assert spot["off"] == {"VR1": [2, -8]} and spot["size"] == [12, 9]
     unknown = edit(kind="spot", ref="VR9", holes=[[2, -8]])
     assert unknown.status_code == 422 and "VR9 isn't an off-board part" in unknown.json()["message"]
-    wires = board["stripboard"]["wires"]
+    wires = board["boards"][0]["layout"]["wires"]
     i = next(n for n, w in enumerate(wires) if w["from"] == "VR1.2")
     moved = edit(kind="rewire", index=i, ref="VR1.2", holes=[[6, 6]]).json()["stripboard"]
     assert moved["wires"][i] == {"from": "VR1.2", "hole": "G7"}
@@ -1103,7 +1121,7 @@ def test_stripboard_edit_puts_off_board_parts_and_wires(monkeypatch: pytest.Monk
     assert twice.json()["message"] == "There's a wire there already."
     routed = edit(kind="route", index=i, runs=[[2, -1.234], [1, 3.5], [2, -1.5]]).json()
     assert routed["stripboard"]["wires"][i]["runs"] == [[1, 3.5], [2, -1.5]]  # D-380
-    on_routed = {**board, "stripboard": routed["stripboard"]}
+    on_routed = {**board, **one_board(routed["stripboard"])}
     again = c.post("/api/stripboard/edit", json={"circuit": on_routed, "kind": "rewire",
                    "index": i, "ref": "VR1.2", "holes": [[6, 6]]}).json()["stripboard"]  # fmt: skip
     assert "runs" not in again["wires"][i]  # an end moved: routed automatically again
@@ -1111,7 +1129,7 @@ def test_stripboard_edit_puts_off_board_parts_and_wires(monkeypatch: pytest.Monk
     assert end_run.status_code == 422 and "middle runs" in end_run.json()["message"]
     off = edit(kind="unwire", index=i).json()["stripboard"]
     assert len(off["wires"]) == len(wires) - 1
-    back = {**board, "stripboard": spot}
+    back = {**board, **one_board(spot)}
     gone = c.post(
         "/api/stripboard/edit", json={"circuit": back, "kind": "unspot", "ref": "VR1"}
     ).json()["stripboard"]
@@ -1126,7 +1144,7 @@ def test_stripboard_edit_clears_what_the_circuit_no_longer_has(
     data = circuit_to_dict(load_circuit(repo / "library/starters/dallas-rangemaster.json"))
     good = load_yaml(repo / "tests/fixtures/stripboard/rangemaster.yaml")
     parts = {**good["parts"], "R9": {"1": "L1", "2": "L5"}}
-    board = {**data, "stripboard": {**good, "parts": parts}}
+    board = {**data, **one_board({**good, "parts": parts})}
     c = client(monkeypatch, lambda _s: FakeEngine())
     stale = c.post("/api/stripboard", json={"circuit": board}).json()["stale"]
     assert stale == ["R9"]
@@ -1142,12 +1160,12 @@ def test_stripboard_edit_moves_a_part_off_the_board_and_refuses_a_pot_on(
     repo = Path(__file__).resolve().parents[2]
     data = circuit_to_dict(load_circuit(repo / "library/starters/dallas-rangemaster.json"))
     good = load_yaml(repo / "tests/fixtures/stripboard/rangemaster.yaml")
-    board = {**data, "stripboard": good}
+    board = {**data, **one_board(good)}
     c = client(monkeypatch, lambda _s: FakeEngine())
     off = {"circuit": board, "kind": "where", "ref": "R2", "to": "off-board"}
     moved = c.post("/api/stripboard/edit", json=off).json()["stripboard"]
     assert moved["where"] == {"R2": "off-board"} and "R2" not in moved["parts"]
-    after = c.post("/api/stripboard", json={"circuit": {**data, "stripboard": moved}}).json()
+    after = c.post("/api/stripboard", json={"circuit": {**data, **one_board(moved)}}).json()
     assert after["choices"]["R2"] == {"where": "off-board", "moved": True, "why": None}
     pot = c.post("/api/stripboard/edit",
                  json={"circuit": board, "kind": "where", "ref": "VR1", "to": "board"})  # fmt: skip
@@ -1186,12 +1204,37 @@ def test_build_a_full_layout_streams_the_base_progress_and_a_checked_board(
     assert any("best" in line for line in progress)
     result = lines[-1]["result"]
     assert result["fell_back"] is False and result["stopped"] is False
-    board = {**data, "stripboard": result["stripboard"]}
+    board = {**data, **one_board(result["stripboard"])}
     assert c.post("/api/stripboard", json={"circuit": board}).json()["done"] is True
     assert result["columns"] * result["strips"] < 9 * 12  # the hand-made board's 11 × 9 or so
     assert _compact_lines(c, data)[-1]["result"] == result
     other = c.post("/api/stripboard/compact", json={"circuit": data, "attempt": 2}).json()
     assert {"stripboard", "columns", "fell_back"} <= set(other)
+
+
+def test_the_progress_check_says_which_other_boards_hold_gone_parts(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """D-478: a part deleted from the schematic stays on each board (D-376); the board
+    showing's check names it in `stale`, and `gone_elsewhere` the other boards that hold one
+    (for *Clear from every board*)."""
+    repo = Path(__file__).resolve().parents[2]
+    data = circuit_to_dict(load_circuit(repo / "library/starters/dallas-rangemaster.json"))
+    plain = load_yaml(repo / "tests/fixtures/stripboard/rangemaster.yaml")
+    bare = {**plain, "parts": {k: v for k, v in plain["parts"].items() if k != "R2"}}
+    c = client(monkeypatch, lambda _s: FakeEngine())
+    no_r2 = {**data, "parts": [p for p in data["parts"] if p["ref"] != "R2"]}
+    boards = {"boards": [{"name": "A", "layout": plain}, {"name": "B", "layout": bare},
+                         {"name": "C", "layout": plain}], "build": "A"}  # fmt: skip
+
+    def check(showing: str) -> dict[str, Any]:
+        req = {"circuit": {**no_r2, **boards}, "showing": showing}
+        return c.post("/api/stripboard", json=req).json()
+
+    assert check("A")["stale"] == ["R2"] and check("A")["gone_elsewhere"] == ["C"]
+    assert check("B")["stale"] == [] and check("B")["gone_elsewhere"] == ["A", "C"]
+    whole = c.post("/api/stripboard", json={"circuit": {**data, **boards}, "showing": "B"}).json()
+    assert whole["gone_elsewhere"] == []
 
 
 def test_stop_s_finish_wires_and_checks_the_best_so_far(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1205,10 +1248,10 @@ def test_stop_s_finish_wires_and_checks_the_best_so_far(monkeypatch: pytest.Monk
     c = client(monkeypatch, lambda _s: FakeEngine())
     best = [line["best"] for line in _compact_lines(c, data) if "best" in line][-1]
     assert best["stripboard"]["wires"] == []
-    done = c.post("/api/stripboard/compact/finish",
-                  json={"circuit": data, "board": best["stripboard"]}).json()  # fmt: skip
+    req = {"circuit": data, "board": best["stripboard"], "stand_up": "never"}
+    done = c.post("/api/stripboard/compact/finish", json=req).json()
     assert done["stopped"] is True and done["stripboard"]["wires"]
-    board = {**data, "stripboard": done["stripboard"]}
+    board = {**data, **one_board(done["stripboard"])}
     assert c.post("/api/stripboard", json={"circuit": board}).json()["done"] is True
     empty = {**data, "parts": [p for p in data["parts"] if p["type"] in ("guitar", "amp")]}
     refused = c.post("/api/stripboard/compact/estimate", json={"circuit": empty})

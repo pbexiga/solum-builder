@@ -2,6 +2,7 @@
  * The Board view's *Box view* (DOM, D-440): a sheet with each standard box's inside floor,
  * to scale, the kept board centred on it, and whether it fits; a click enlarges one box
  * (the ground for a box planner later). Nothing is saved. No board yet: the sizes only.
+ * With two or more boards, chips at the top switch which one sits in the boxes (D-479).
  */
 
 import { getJson } from "../api.js";
@@ -61,24 +62,56 @@ function drawBox(box, board, strips, scale, big) {
 }
 
 /**
- * Open Box view for a board of `size` holes ([columns, strips]), or none.
- * @param {[number, number] | null} size
+ * @typedef {{name: string, size: [number, number] | null, build: boolean}} BoxBoard a board
+ *   to show in the boxes: its size in holes ([columns, strips]), null when not laid out
  */
-export async function openBoxView(size) {
-  const query = size && size[0] && size[1] ? `?columns=${size[0]}&strips=${size[1]}` : "";
-  /** @type {{board: [number, number] | null, boxes: import("./box-logic.js").Box[]}} */
-  const got = await getJson(`api/enclosures${query}`);
-  const strips = size?.[1] ?? 0;
-  const board = got.board;
-  const widest = Math.max(...got.boxes.map((b) => b.inside[0]));
+
+/**
+ * Open Box view on board `showing` of `boards` (one: no chips).
+ * @param {BoxBoard[]} boards @param {string} showing
+ */
+export async function openBoxView(boards, showing) {
   const body = h("div", { class: "box-view" });
-  const lead = board
-    ? `Each box's inside floor, to scale, with this board centred on it (${board[0].toFixed(1)} × ${board[1].toFixed(1)} mm). The pots, jacks and footswitch need room too: a board that only just fits on the floor may not fit under them. Click a box to see it larger.`
-    : "No board laid out yet: lay one out to see it in each box. The boxes' inside floors, to scale:";
+  let on = boards.find((b) => b.name === showing) ?? boards[0];
+  const chips = boards.length > 1 ? h("div", { class: "board-chips", role: "group", "aria-label": "Board in the boxes" }) : null;
   const source = "Sizes from the makers' drawings: Hammond's, and Tayda's for the 125B. Inside: at the floor (the walls slope out a little to the rim) and the body's depth under the lid.";
+  /** @type {{board: [number, number] | null, boxes: import("./box-logic.js").Box[]}} */
+  let got = { board: null, boxes: [] };
+
+  /** The chips, the one in the boxes pressed. */
+  const drawChips = () => {
+    chips?.replaceChildren(...boards.map((b) => {
+      const chip = h("button", { type: "button", class: "board-chip", "data-board": b.name, "aria-pressed": String(b === on), title: `Board ${b.name} in the boxes` }, [
+        h("span", { class: "board-chip-name" }, [b.name]), ...(b.build ? [h("span", { class: "board-build" }, ["Build"])] : []),
+      ]);
+      chip.addEventListener("click", () => {
+        if (b === on) return;
+        on = b;
+        void load(b.name);
+      });
+      return chip;
+    }));
+  };
+
+  /** Board `name`'s fit in each box, then the cards. @param {string} [from] the chip pressed, given the focus back */
+  const load = async (from) => {
+    const size = on.size;
+    const query = size && size[0] && size[1] ? `?columns=${size[0]}&strips=${size[1]}` : "";
+    got = await getJson(`api/enclosures${query}`);
+    drawChips();
+    grid();
+    if (from) /** @type {HTMLElement | null} */ (chips?.querySelector(`[data-board="${CSS.escape(from)}"]`) ?? null)?.focus();
+  };
 
   /** The cards; `from`: the box just enlarged, given the focus back (Escape still reaches the sheet). @param {string} [from] */
   const grid = (from) => {
+    const board = got.board;
+    const strips = on.size?.[1] ?? 0;
+    const widest = Math.max(...got.boxes.map((b) => b.inside[0]));
+    const named = boards.length > 1 ? `board ${on.name}` : "this board";
+    const lead = board
+      ? `Each box's inside floor, to scale, with ${named} centred on it (${board[0].toFixed(1)} × ${board[1].toFixed(1)} mm). The pots, jacks and footswitch need room too: a board that only just fits on the floor may not fit under them. Click a box to see it larger.`
+      : `${boards.length > 1 ? `Board ${on.name} isn't` : "No board"} laid out yet: lay one out to see it in each box. The boxes' inside floors, to scale:`;
     const cards = got.boxes.map((box) => {
       const words = box.fit ? fitWords(box.fit) : null;
       const card = h("button", { type: "button", class: "box-card", "data-box": box.name, title: `See the ${box.name} larger` }, [
@@ -89,7 +122,7 @@ export async function openBoxView(size) {
       card.addEventListener("click", () => enlarge(box));
       return card;
     });
-    body.replaceChildren(h("p", { class: "hint box-lead" }, [lead]), h("div", { class: "box-grid" }, cards), h("p", { class: "hint box-source" }, [source]));
+    body.replaceChildren(...(chips ? [chips] : []), h("p", { class: "hint box-lead" }, [lead]), h("div", { class: "box-grid" }, cards), h("p", { class: "hint box-source" }, [source]));
     if (from) /** @type {HTMLElement | undefined} */ (cards.find((c) => c.dataset.box === from))?.focus();
   };
 
@@ -100,13 +133,13 @@ export async function openBoxView(size) {
     const words = box.fit ? fitWords(box.fit) : null;
     body.replaceChildren(
       h("div", { class: "box-big-head" }, [back, h("span", { class: "box-name" }, [box.name]), h("span", { class: "box-dims" }, [`inside ${box.inside_text} · outside ${box.text} · ${box.source}`])]),
-      h("div", { class: "box-big" }, [drawBox(box, board, strips, BIG_PX / box.inside[0], true)]),
+      h("div", { class: "box-big" }, [drawBox(box, got.board, on.size?.[1] ?? 0, BIG_PX / box.inside[0], true)]),
       ...(words ? [h("p", { class: `box-fit ${words.ok ? "ok" : "short"}` }, [words.text])] : []),
-      h("p", { class: "hint" }, ["The board centred on the floor, seen from the open back. Placing the board and the parts on the lid comes later."]),
+      h("p", { class: "hint" }, [`${boards.length > 1 ? `Board ${on.name}` : "The board"} centred on the floor, seen from the open back. Placing the board and the parts on the lid comes later.`]),
     );
     back.focus();
   };
 
-  grid();
+  await load();
   sheet({ title: "Box view", id: "box-view", body: [body], wide: true });
 }

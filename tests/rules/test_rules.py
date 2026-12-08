@@ -7,7 +7,7 @@ from solum.rules.checks import CHECKS
 from solum.rules.rule import RuleBook
 from solum.rules.run import Checker, rule_book
 from solum.simulate import Simulator
-from tests.rules.conftest import LIBRARY, fixture_problems
+from tests.rules.conftest import LIBRARY, fixture_circuit, fixture_problems
 
 BOOK = rule_book(LIBRARY)
 CASES = [
@@ -45,3 +45,27 @@ def test_target_size_of_the_rule_book(book: RuleBook) -> None:
     # the build checks (D-203); model-missing (D-288); a triode cut off or drawing grid
     # current (D-428); the tube's rules and ratings (V4); a boost's inductor (D-448)
     assert 35 <= len(book.rules) <= 90
+
+
+def test_a_board_rule_looks_at_the_board_showing_and_names_it(
+    book: RuleBook, checker: Checker, sim: Simulator
+) -> None:
+    """D-478: `strips-too-close` on the board showing (none said: the one to build), each
+    message saying which board once there are several; one board, no name."""
+    rule = book.get("strips-too-close")
+    bad, good = rule.fixtures.bad[0], rule.fixtures.good[0]
+    two = {**bad, "boards": [{"name": "A", "layout": good["boards"][0]["layout"]},
+                             {"name": "B", "layout": bad["boards"][0]["layout"]}]}  # fmt: skip
+    circuit = fixture_circuit(two)
+
+    def close(showing: str | None) -> list[str]:
+        found = checker.check(circuit, sim, showing)[0]
+        return [p.message for p in found if p.rule == "strips-too-close"]
+
+    assert close(None) == [] and close("A") == []
+    assert close("B") and all(m.startswith("Board B: ") for m in close("B"))
+    built = fixture_circuit({**two, "build": "B"})
+    found = [p.message for p in checker.check(built, sim)[0] if p.rule == "strips-too-close"]
+    assert found and all(m.startswith("Board B (Build): ") for m in found)
+    alone = [p.message for p in fixture_problems(bad, checker, sim) if p.rule == "strips-too-close"]
+    assert alone and not alone[0].startswith("Board")

@@ -151,10 +151,10 @@ def test_a_v42_board_keeps_its_stretched_radials_centred() -> None:
     apart (C2), the resistor and the axial electrolytic get none. A v43 file without
     `bodies` saves none."""
     c = load_circuit(REPO / "tests/fixtures/circuits/old/schema-v42.json")
-    assert c.schema_ == SCHEMA_VERSION and c.stripboard is not None
-    assert c.stripboard.bodies == {"C1": 0.0}
-    assert {p.ref: p.body for p in c.stripboard.layout().parts} == {
+    assert c.schema_ == SCHEMA_VERSION and c.production_board is not None
+    assert c.production_board.bodies == {"C1": 0.0}
+    assert {p.ref: p.body for p in c.production_board.layout().parts} == {
         "C1": 0.0, "C2": None, "R1": None, "C3": None}  # fmt: skip
-    assert circuit_to_dict(c)["stripboard"]["bodies"] == {"C1": 0.0}
+    assert circuit_to_dict(c)["boards"][0]["layout"]["bodies"] == {"C1": 0.0}
     v43 = load_circuit(REPO / "tests/fixtures/circuits/old/schema-v40.json")
-    assert "bodies" not in circuit_to_dict(v43)["stripboard"]
+    assert "bodies" not in circuit_to_dict(v43)["boards"][0]["layout"]

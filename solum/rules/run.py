@@ -2,7 +2,7 @@
 ngspice error layer when a run fails (SPEC §4, D-077)."""
 
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from solum.bias import BiasError
@@ -12,7 +12,7 @@ from solum.circuit.supply import powered_off
 from solum.guides import FootprintTable
 from solum.models import ModelError, ModelLibrary
 from solum.netlist import NetlistError
-from solum.rules.checks import CHECKS, Context, Hit
+from solum.rules.checks import BOARD_CHECKS, CHECKS, Context, Hit
 from solum.rules.rule import SEVERITIES, Layer, Rule, RuleBook, RuleError, Severity, load_rules
 from solum.sim.engine import SimError
 from solum.simulate import Simulator
@@ -81,6 +81,18 @@ def rule_book(library_dir: Path) -> RuleBook:
     return check_book(load_rules(library_dir / "rules"))
 
 
+def named_board(found: list[Problem], circuit: Circuit, showing: str | None,
+                book: RuleBook) -> list[Problem]:  # fmt: skip
+    """`found` with the board's rules' messages saying which board, when the circuit has
+    several (D-478): "Board B: …", "Board A (Build): …" for the one to build."""
+    name = circuit.shown_name(showing)
+    if len(circuit.boards) < 2 or name is None:
+        return found
+    label = f"Board {name}{' (Build)' if name == circuit.build else ''}: "
+    return [replace(p, message=label + p.message) if book.get(p.rule).check in BOARD_CHECKS
+            else p for p in found]  # fmt: skip
+
+
 def _order(problems: Iterable[Problem]) -> list[Problem]:
     """Errors first, then warnings, then notes; otherwise in rule order."""
     return sorted(problems, key=lambda p: SEVERITIES.index(p.severity))
@@ -147,10 +159,12 @@ class Checker:
         found = self.explain(err)
         return found[0].message if found else str(err)
 
-    def check(self, circuit: Circuit, sim: Simulator | None) -> tuple[list[Problem], bool]:
+    def check(self, circuit: Circuit, sim: Simulator | None,
+              showing: str | None = None) -> tuple[list[Problem], bool]:  # fmt: skip
         """Every problem: topology, then (unless one of those stops it, there's no
         simulator, or it's a block) a `.op` and its operating-point rules, or the failed
-        run explained.
+        run explained. The board's rules look at board `showing` (None: the production
+        board), named in their message when there are several (D-478).
         Also says whether the operating point was checked."""
         found = self.topology(circuit)
         stopped = any(self.book.get(p.rule).stops_sim for p in found)
@@ -158,10 +172,12 @@ class Checker:
             return _order(found), False
         ctx = self.context(circuit)
         ctx.sim = sim
+        ctx.showing = showing
         try:
             ctx.op = sim.op(circuit)
         except RUN_ERRORS as err:
             return _order(found + self.explain(err)), False
         if powered_off(circuit):  # a cable out: every stage reads 0 V, as it should (D-354)
             return _order(found), True
-        return _order(found + self._run("operating_point", ctx)), True
+        board = named_board(self._run("operating_point", ctx), circuit, showing, self.book)
+        return _order(found + board), True

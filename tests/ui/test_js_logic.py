@@ -1161,23 +1161,63 @@ def test_lay_it_out_for_me_s_confirmation_words(js: Page) -> None:
         const empty = { parts: [], cuts: [], links: [], wires: [] };
         return {
           over: b.layOutWords(placed),
+          full: b.layOutWords(placed, false),
           fresh: b.layOutWords(empty).text,
           large: [b.largeText(25, 25), b.largeText(26, 25)],
         };
         """,
     )
     assert got["over"] == {
-        "text": "This replaces everything on the board: 3 parts, 1 cut and 2 wires. "
-        "One step to undo.",
+        "text": "Into a new board keeps this one as it is, beside it. Over this board replaces "
+        "everything on it: 3 parts, 1 cut and 2 wires. One step to undo.",
         "takes": TAKES,
         "draft": "The layout is a draft: look it over before you build it.",
+        "full": "",
     }
+    assert got["full"]["text"] == (
+        "Over this board replaces everything on it: 3 parts, 1 cut and 2 wires. One step to undo."
+    )
+    assert got["full"]["full"] == "Three boards already: delete one, or lay it out over this one."
     assert got["fresh"] == "Lays out the whole board for you, wired and checked. One step to undo."
     assert got["large"] == [
         "",
         "This circuit has 26 parts: a layout made for you will likely be larger than one "
         "laid out by hand. Use it as a draft and look it over.",
     ]
+
+
+def test_compare_s_check_line_and_arrangement(js: Page) -> None:
+    """D-479: a board's check under it in Compare, and side by side or stacked, whichever
+    draws the biggest board larger."""
+    got = run(
+        js,
+        """
+        const b = await m('board/board-logic.js');
+        const board = { columns: 12, strips: 9 };
+        const net = (state) => ({ state });
+        const left = { done: false, to_place: ['R1', 'C1'], wires_to_go: ['IN.out'], faults: [],
+          nets: [net('done'), net('shorted'), net('pieces')], nets_done: 1 };
+        return {
+          done: b.compareLine({ done: true }, board),
+          left: b.compareLine(left, board),
+          one: b.compareLine({ ...left, to_place: ['R1'], wires_to_go: [], nets: [net('shorted')], nets_done: 0, faults: ['x'] }, board),
+          empty: b.compareLine({ done: false }, { columns: 0, strips: 0 }),
+          wide: b.compareArrangement(3, [130, 51], 1400, 800, 56),
+          tall: b.compareArrangement(3, [20, 40], 1400, 800, 56),
+          two: b.compareArrangement(2, [40, 20], 1400, 800, 56),
+        };
+        """,
+    )
+    assert got["done"] == {"ok": True, "text": "Matches the circuit."}
+    assert got["left"] == {
+        "ok": False,
+        "text": "2 parts to place · 1 lug to wire · 1 short · 1 of 3 nets done",
+    }
+    assert got["one"]["text"] == "1 part to place · 1 short · 1 fault · 0 of 1 nets done"
+    assert got["empty"] == {"ok": False, "text": "Nothing laid out yet."}
+    assert got["wide"] == "rows"  # the BD-2's 130 x 51: one above another
+    assert got["tall"] == "columns"
+    assert got["two"] == "columns"
 
 
 def test_a_carried_part_turns_flips_stands_and_lands_by_its_middle(js: Page) -> None:
@@ -1872,7 +1912,7 @@ def _distance(c: list[float], p: list[float], q: list[float]) -> float:
 
 def test_a_renamed_part_s_ref_follows_in_the_board_s_notes_and_dismissals(js: Page) -> None:
     """D-398 (as the schematic's names follow, D-267): R1 renamed R7 in a board note and a
-    dismissed warning; a dual op-amp renamed IC1 → IC4: the board names the chip, so IC1
+    dismissed warning, on every board (D-477); a dual op-amp renamed IC1 → IC4: the board names the chip, so IC1
     becomes IC4 there; a circuit with no board stays as it was."""
     got = run(
         js,
@@ -1881,10 +1921,11 @@ def test_a_renamed_part_s_ref_follows_in_the_board_s_notes_and_dismissals(js: Pa
         const board = { size: [5, 5], parts: {}, notes: [{ parts: ["R1", "IC1"], text: "x" }, { text: "y" }],
                         dismissed: [{ parts: ["IC1", "R1"] }] };
         const parts = [{ ref: "R1", type: "resistor" }, { ref: "IC1A", type: "opamp", half: "a" }, { ref: "IC1B", type: "opamp", half: "b" }];
-        const circuit = { parts, stripboard: board };
+        const circuit = { parts, boards: [{ name: "A", layout: board }, { name: "B", layout: board }], build: "A" };
         const plain = { parts };
-        return [renamePart(circuit, "R1", "R7").stripboard, renameChip(circuit, "IC1A", "IC4").stripboard,
-                renamePart(plain, "R1", "R7").stripboard ?? null];
+        const renamed = renamePart(circuit, "R1", "R7");
+        return [renamed.boards[0].layout, renameChip(circuit, "IC1A", "IC4").boards[0].layout,
+                renamePart(plain, "R1", "R7").boards ?? null, renamed.boards[1].layout];
         """,
     )
     assert got[0]["notes"] == [{"parts": ["R7", "IC1"], "text": "x"}, {"text": "y"}]
@@ -1892,6 +1933,7 @@ def test_a_renamed_part_s_ref_follows_in_the_board_s_notes_and_dismissals(js: Pa
     assert got[1]["notes"][0]["parts"] == ["R1", "IC4"]
     assert got[1]["dismissed"] == [{"parts": ["IC4", "R1"]}]
     assert got[2] is None
+    assert got[3] == got[0]  # every board's (D-477)
 
 
 def test_the_board_s_overlap_marks_and_note_forms(js: Page) -> None:

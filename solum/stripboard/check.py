@@ -879,6 +879,13 @@ def _gone(r: Reading, circuit: Circuit) -> list[str]:
     return sorted(gone)
 
 
+def gone_parts(layout: Layout, circuit: Circuit, models: ModelLibrary,
+               table: FootprintTable) -> list[str]:  # fmt: skip
+    """What a board holds of parts the circuit no longer has (D-376), as `progress`'s
+    `stale`: for the boards not showing (*Clear from every board*, D-478)."""
+    return _gone(read_layout(layout, circuit, models, table), circuit)
+
+
 def progress(layout: Layout, circuit: Circuit, models: ModelLibrary,
              table: FootprintTable) -> Progress:  # fmt: skip
     """The editor's check of a board in the making (D-368): what's left to place, each

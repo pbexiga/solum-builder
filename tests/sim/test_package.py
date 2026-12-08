@@ -12,6 +12,7 @@ from solum.api.app import create_app
 from solum.audio.bundle import safe_file_name
 from solum.circuit.schema import SCHEMA_VERSION
 from solum.config import load_settings
+from tests.jig import one_board
 
 SVG = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">'
        '<line x1="0" y1="0" x2="10" y2="10" stroke="black"/></svg>')  # fmt: skip
@@ -81,7 +82,7 @@ def saved_with_board(client: TestClient, drop: str = "") -> str:
 
     circuit = json.loads((REPO / "library" / "starters" / "dallas-rangemaster.json").read_text())
     board = load_yaml(REPO / "tests" / "fixtures" / "stripboard" / "rangemaster.yaml")
-    circuit["stripboard"] = layout_data(layout_from_data(board))
+    circuit |= one_board(layout_data(layout_from_data(board)))
     if drop:
         circuit["parts"] = [p for p in circuit["parts"] if p["ref"] != drop]
         circuit["wires"] = []
@@ -119,3 +120,48 @@ def test_no_board_kept_is_a_note_in_the_package(client: TestClient) -> None:
     assert "<strong>Note</strong>: No stripboard layout kept." in index
     got = client.post("/api/export/starter/ts808/stripboard.pdf", json=BOARD)
     assert got.status_code == 422 and got.json()["message"] == "No stripboard layout kept."
+
+
+def index_of(package: bytes) -> str:
+    """A package's index page."""
+    z = zipfile.ZipFile(io.BytesIO(package))
+    return z.read(next(n for n in z.namelist() if n.endswith("/index.html"))).decode()
+
+
+def saved_with_boards(client: TestClient) -> str:
+    """The Rangemaster saved with three boards (D-480): A, P6a's hand-made board; *B:
+    compact*, the same, the one to build; C, empty. Its id."""
+    from solum.stripboard.board import layout_data, layout_from_data
+    from solum.yamlio import load_yaml
+
+    circuit = json.loads((REPO / "library" / "starters" / "dallas-rangemaster.json").read_text())
+    board = layout_data(
+        layout_from_data(load_yaml(REPO / "tests/fixtures/stripboard/rangemaster.yaml"))
+    )
+    circuit |= {"boards": [{"name": "A", "layout": board}, {"name": "B: compact", "layout": board},
+                           {"name": "C", "layout": None}], "build": "B: compact"}  # fmt: skip
+    got = client.post("/api/circuits", json={"circuit": circuit, "name": "Three boards"})
+    assert got.status_code == 200, got.text
+    return str(got.json()["circuit"]["id"])
+
+
+def test_the_other_boards_go_in_only_when_asked_after_the_one_to_build(client: TestClient) -> None:
+    """D-480: *Include the other boards* off (no `others`), the one to build alone, as
+    `stripboard.pdf`; on, each other board after it under its own name, an empty one a
+    note; a board whose drawing didn't come is said too."""
+    url = f"/api/export/circuit/{saved_with_boards(client)}/package.zip"
+    names, index = package_names(client, url)
+    assert sorted(n for n in names if n.startswith("stripboard")) == ["stripboard.pdf"]
+    assert "Board A" not in index and "Board C" not in index
+    got = client.post(url, json={"svg": SVG, "board": BOARD, "others": [{"name": "A", **BOARD}]})
+    assert got.status_code == 200, got.text
+    listed = [n.split("/", 1)[1] for n in zipfile.ZipFile(io.BytesIO(got.content)).namelist()]
+    boards = [n for n in listed if n.startswith("stripboard")]
+    assert boards == ["stripboard.pdf", "stripboard A.pdf"]  # the one to build first
+    index = index_of(got.content)
+    assert index.index('href="stripboard.pdf"') < index.index('href="stripboard%20A.pdf"')
+    assert "Board A, laid out too: build the one in stripboard.pdf." in index
+    assert "<strong>Note</strong>: Board C: nothing laid out on it, so it&#x27;s left out." in index
+    got = client.post(url, json={"svg": SVG, "board": BOARD, "others": []})
+    index = index_of(got.content)
+    assert "Board A: The stripboard&#x27;s drawing didn&#x27;t come with the export" in index

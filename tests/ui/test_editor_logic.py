@@ -529,26 +529,77 @@ def test_history_puts_back_the_selection(js: Page) -> None:
     assert r["squashed"] == ["a", "first"]
 
 
-def test_with_board_puts_back_only_its_own_part(js: Page) -> None:
-    """D-370: a schematic step keeps the board as it is now, a board step the rest of the
-    circuit; no board is no `stripboard` key; nothing changed is the same object."""
+def test_each_history_puts_back_only_its_own_part(js: Page) -> None:
+    """D-370, D-477: a schematic step keeps the boards as they are now (`withBoardsOf`), a
+    board step only its own board's layout (`withLayout` with `layoutOf`), the others and
+    the rest of the circuit as they are; nothing changed is the same object."""
     r = run(
         js,
         """
-        const { withBoard } = await m('editor/history.js');
-        const now = { parts: ['R1'], stripboard: { size: 2 } };
-        const schematicStep = withBoard({ parts: ['R1', 'C1'], stripboard: { size: 1 } }, now.stripboard);
-        const boardStep = withBoard(now, { size: 1 });
-        const removed = withBoard(now, null);
+        const { withBoardsOf, withLayout, layoutOf } = await m('board/boards.js');
+        const now = { parts: ['R1'], boards: [{ name: 'A', layout: { size: 2 } }, { name: 'B', layout: { size: 5 } }], build: 'B' };
+        const then = { parts: ['R1', 'C1'], boards: [{ name: 'A', layout: { size: 1 } }], build: 'A' };
         const none = { parts: [] };
-        return { schematicStep, boardStep, removed, same: withBoard(now, now.stripboard) === now,
-          noneSame: withBoard(none, undefined) === none && withBoard(none, null) === none };
+        return {
+          schematicStep: withBoardsOf(then, now),
+          boardStep: withLayout(now, 'A', layoutOf(then, 'A')),
+          noBoards: withBoardsOf(then, none),
+          same: withBoardsOf(now, now) === now && withLayout(now, 'A', now.boards[0].layout) === now,
+          noneSame: withLayout(none, 'A', null) === none && withBoardsOf(none, {}) === none,
+        };
         """,
     )
-    assert r["schematicStep"] == {"parts": ["R1", "C1"], "stripboard": {"size": 2}}
-    assert r["boardStep"] == {"parts": ["R1"], "stripboard": {"size": 1}}
-    assert r["removed"] == {"parts": ["R1"]}
+    assert r["schematicStep"] == {"parts": ["R1", "C1"], "boards": [
+        {"name": "A", "layout": {"size": 2}}, {"name": "B", "layout": {"size": 5}}], "build": "B"}  # fmt: skip
+    assert r["boardStep"]["boards"] == [{"name": "A", "layout": {"size": 1}},
+                                        {"name": "B", "layout": {"size": 5}}]  # fmt: skip
+    assert r["boardStep"]["build"] == "B" and r["boardStep"]["parts"] == ["R1"]
+    assert r["noBoards"] == {"parts": ["R1", "C1"]}
     assert r["same"] and r["noneSame"]
+
+
+def test_the_board_showing_and_the_production_board(js: Page) -> None:
+    """D-477: a board by name, the production board for none or a name the circuit hasn't;
+    a first board's layout makes board A, the one to build. D-478: null empties a board and
+    keeps its tab (asked for by name, an empty board is null, not the production board);
+    an only board A emptied leaves no `boards` or `build`, an only board named otherwise stays."""
+    r = run(
+        js,
+        """
+        const { productionBoard, boardNamed, shownName, withLayout, mapLayouts } = await m('board/boards.js');
+        const two = { parts: [], boards: [{ name: 'A', layout: { size: 2 } }, { name: 'B', layout: { size: 5 } }], build: 'B' };
+        const first = withLayout({ parts: [] }, shownName({ parts: [] }, null), { size: 3 });
+        const marked = withLayout(two, 'B', null);
+        const alone = withLayout({ parts: [], boards: [{ name: 'A', layout: { size: 2 } }], build: 'A' }, 'A', null);
+        const other = withLayout({ parts: [], boards: [{ name: 'X', layout: { size: 2 } }], build: 'X' }, 'X', null);
+        const doubled = mapLayouts(two, (l) => ({ ...l, size: l.size * 2 }));
+        return {
+          production: productionBoard(two), named: boardNamed(two, 'A'), fallback: boardNamed(two, 'C'),
+          noneProduction: productionBoard({ parts: [] }), names: [shownName(two, 'A'), shownName(two, null), shownName(two, 'C'), shownName({}, 'B')],
+          first, marked, alone, other, emptyShown: boardNamed(marked, 'B'),
+          doubled: doubled.boards.map((b) => b.layout.size), kept: mapLayouts(two, (l) => l) === two,
+        };
+        """,
+    )
+    assert (
+        r["production"] == {"size": 5}
+        and r["named"] == {"size": 2}
+        and r["fallback"] == {"size": 5}
+    )
+    assert r["noneProduction"] is None and r["names"] == ["A", "B", "B", "A"]
+    assert r["first"] == {
+        "parts": [],
+        "boards": [{"name": "A", "layout": {"size": 3}}],
+        "build": "A",
+    }
+    assert r["marked"]["boards"] == [
+        {"name": "A", "layout": {"size": 2}},
+        {"name": "B", "layout": None},
+    ]
+    assert r["marked"]["build"] == "B" and r["emptyShown"] is None
+    assert r["alone"] == {"parts": []}
+    assert r["other"]["boards"] == [{"name": "X", "layout": None}] and r["other"]["build"] == "X"
+    assert r["doubled"] == [4, 10] and r["kept"]
 
 
 def test_history_session_and_rows(js: Page) -> None:
@@ -2494,3 +2545,73 @@ def test_inspector_fields_for_a_tube(js: Page) -> None:
         ["Pin 9 · heater centre tap", "not connected"],
     ]
     assert r["refs"] == ["V4C", "V4B"]
+
+
+def test_the_tabs_steps_add_rename_close_and_mark(js: Page) -> None:
+    """D-478: a new board takes the next free letter (a circuit with none has its empty A
+    first), at most three; a rename is refused when empty, too long or another's, and takes
+    the mark with it; closing the one to build hands the mark to the board named, else the
+    first left, and the last board stays; the mark moves only to a board there is."""
+    r = run(
+        js,
+        """
+        const b = await m('board/boards.js');
+        const none = { parts: [] };
+        const one = b.withBoardAdded(none, b.nextName(none), { size: 4 });
+        const three = b.withBoardAdded(b.withBoardAdded({ parts: [], boards: [{ name: 'A', layout: { size: 1 } }], build: 'A' }, 'B', null), 'C', { size: 3 });
+        const renamed = b.withBoardRenamed(three, 'A', ' compact ');
+        return {
+          names: [b.nextName(none), b.nextName(one), b.boardNames(none)],
+          one, full: b.withBoardAdded(three, 'D', null) === three,
+          refused: [b.nameRefused(three, 'A', ' '), b.nameRefused(three, 'A', 'B'), b.nameRefused(three, 'A', 'x'.repeat(61)), b.nameRefused(three, 'A', 'A'), b.nameRefused(three, 'A', 'new')],
+          renamed: [renamed.boards.map((x) => x.name), renamed.build],
+          refusedSame: b.withBoardRenamed(three, 'A', 'B') === three,
+          noneRenamed: b.withBoardRenamed(none, 'A', 'first'),
+          closed: [b.withBoardClosed(three, 'A', 'C').build, b.withBoardClosed(three, 'A').build, b.withBoardClosed(three, 'B').build],
+          last: b.withBoardClosed(b.withBoardClosed(one, 'A'), 'B').boards.map((x) => x.name),
+          marks: [b.withBuild(three, 'C').build, b.withBuild(three, 'Z') === three],
+        };
+        """,
+    )
+    assert r["names"] == ["B", "C", ["A"]]
+    assert r["one"] == {
+        "parts": [],
+        "boards": [{"name": "A", "layout": None}, {"name": "B", "layout": {"size": 4}}],
+        "build": "A",
+    }
+    assert r["full"]
+    assert r["refused"] == ["A board needs a name.", "There's a board called B already.",
+                            "A board's name is at most 60 characters.", "", ""]  # fmt: skip
+    assert r["renamed"] == [["compact", "B", "C"], "compact"] and r["refusedSame"]
+    assert r["noneRenamed"] == {
+        "parts": [],
+        "boards": [{"name": "first", "layout": None}],
+        "build": "first",
+    }
+    assert r["closed"] == ["C", "B", "A"] and r["last"] == ["B"]
+    assert r["marks"] == ["C", True]
+
+
+def test_a_tab_s_step_undone_puts_back_the_boards_with_their_latest_layouts(js: Page) -> None:
+    """D-478: undoing or redoing a tab's step puts back which boards there are, their names,
+    order and the mark, each board there now keeping its latest layout, one closed since
+    coming back as it was; `renamedIn` finds one name gone and one come, else null."""
+    r = run(
+        js,
+        """
+        const b = await m('board/boards.js');
+        const before = { parts: ['R1'], boards: [{ name: 'A', layout: { size: 1 } }, { name: 'B', layout: { size: 2 } }], build: 'B' };
+        const now = { parts: ['R1', 'C1'], boards: [{ name: 'A', layout: { size: 9 } }], build: 'A' };
+        const back = b.withTabsOf(now, before);
+        return {
+          back,
+          added: b.withTabsOf(before, { parts: [] }),
+          renamed: b.renamedIn(before, b.withBoardRenamed(before, 'B', 'wide')),
+          notRenamed: [b.renamedIn(before, now), b.renamedIn(before, before)],
+        };
+        """,
+    )
+    assert r["back"] == {"parts": ["R1", "C1"], "boards": [
+        {"name": "A", "layout": {"size": 9}}, {"name": "B", "layout": {"size": 2}}], "build": "B"}  # fmt: skip
+    assert r["added"] == {"parts": ["R1"]}
+    assert r["renamed"] == ["B", "wide"] and r["notRenamed"] == [None, None]

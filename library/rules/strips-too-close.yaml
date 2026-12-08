@@ -22,17 +22,23 @@ fixtures:
       parts:
         - {ref: R1, type: resistor, nets: [V+, a], value: 470k}
         - {ref: R2, type: resistor, nets: [a, GND], value: 470k}
-      stripboard:   # V+ on strip 1, ground on strip 2: 250 V across one gap
-        size: [5, 6]
-        parts: {R1: {"1": A1, "2": A5}, R2: {"1": C5, "2": C2}}
+      build: A
+      boards:   # V+ on strip 1, ground on strip 2: 250 V across one gap
+        - name: A
+          layout:
+            size: [5, 6]
+            parts: {R1: {"1": A1, "2": A5}, R2: {"1": C5, "2": C2}}
   good:
     - rails: {V+: 250}
       parts:
         - {ref: R1, type: resistor, nets: [V+, a], value: 470k}
         - {ref: R2, type: resistor, nets: [a, GND], value: 470k}
-      stripboard:   # an empty strip between V+ and ground; V+ next to a is 125 V
-        size: [5, 6]
-        parts: {R1: {"1": A1, "2": A5}, R2: {"1": C5, "2": C3}}
+      build: A
+      boards:   # an empty strip between V+ and ground; V+ next to a is 125 V
+        - name: A
+          layout:
+            size: [5, 6]
+            parts: {R1: {"1": A1, "2": A5}, R2: {"1": C5, "2": C3}}
     - rails: {V+: 250}   # no board drawn: nothing to check
       parts:
         - {ref: R1, type: resistor, nets: [V+, a], value: 470k}

@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from solum.circuit.build import CircuitBuilder
-from solum.circuit.io import load_circuit
+from solum.circuit.io import load_circuit, parse_circuit
 from solum.circuit.schema import Circuit, Version
 from solum.store import (
     CircuitEntry,
@@ -346,3 +346,16 @@ def test_delete_removes_file_and_row(store: CircuitStore, fuzz: Circuit) -> None
         store.delete("fuzz")
     with pytest.raises(StoreError, match="isn't a circuit id"):
         store.delete("../x")
+
+
+def test_a_new_major_version_copies_every_board_and_the_mark(
+    store: CircuitStore, fuzz: Circuit
+) -> None:
+    """D-480: every board, its name and layout, and which is the one to build."""
+    boards = {"boards": [{"name": "A", "layout": None}, {"name": "B", "layout": None}],
+              "build": "B"}  # fmt: skip
+    dumped = fuzz.model_dump(mode="json", by_alias=True, exclude_none=True)
+    store.create(parse_circuit({**dumped, **boards}), "Muff stage")
+    current, final = store.new_major("muff-stage")
+    for c in (current, final, store.load("muff-stage-v2")):
+        assert ([b.name for b in c.boards], c.build) == (["A", "B"], "B")

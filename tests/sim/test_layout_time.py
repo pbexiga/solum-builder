@@ -30,7 +30,7 @@ pytestmark = pytest.mark.sim
 @pytest.mark.parametrize("name", ["fuzz-face", "ts808"])
 def test_a_full_layout_takes_about_what_it_said(name: str, stand: StandUp) -> None:
     circuit = load_circuit(LIBRARY / "starters" / f"{name}.json")
-    kept = circuit.stripboard
+    kept = circuit.production_board
     layout = replace((kept.layout() if kept else None) or Layout(0, 0, ()), stand_up=stand)
     said = compact_job.estimate(layout, circuit, MODELS, TABLE).seconds
     began = time.monotonic()

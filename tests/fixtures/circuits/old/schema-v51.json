@@ -1,0 +1,135 @@
+{
+  "schema": 51,
+  "id": "v34",
+  "name": "Schema v51 with a board",
+  "parts": [
+    {
+      "ref": "IN",
+      "pos": [
+        0,
+        0
+      ],
+      "type": "guitar"
+    },
+    {
+      "ref": "R1",
+      "pos": [
+        100,
+        0
+      ],
+      "type": "resistor",
+      "value": "10k"
+    },
+    {
+      "ref": "OUT",
+      "pos": [
+        200,
+        0
+      ],
+      "type": "amp"
+    }
+  ],
+  "wires": [],
+  "labels": [],
+  "stripboard": {
+    "size": [
+      12,
+      9
+    ],
+    "parts": {
+      "Q1": {
+        "E": "E3",
+        "B": "E4",
+        "C": "E5"
+      },
+      "R1": {
+        "1": "C8",
+        "2": "C4"
+      },
+      "R2": {
+        "1": "I4",
+        "2": "I8"
+      },
+      "R3": {
+        "1": "H3",
+        "2": "H2"
+      },
+      "C1": {
+        "1": "F6",
+        "2": "F4"
+      },
+      "C2": {
+        "1": "F7",
+        "2": "F9"
+      },
+      "C3": {
+        "1": "F2",
+        "2": "F3"
+      },
+      "C4": {
+        "1": "J2",
+        "2": "J1"
+      }
+    },
+    "standing": [
+      "R3"
+    ],
+    "bodies": {},
+    "cuts": [
+      "G8"
+    ],
+    "links": [
+      [
+        "B1",
+        "B8"
+      ],
+      [
+        "K2",
+        "K8"
+      ]
+    ],
+    "wires": [
+      {
+        "from": "V-",
+        "hole": "A1"
+      },
+      {
+        "from": "VR1.1",
+        "hole": "D1"
+      },
+      {
+        "from": "GND",
+        "hole": "A2"
+      },
+      {
+        "from": "IN.S",
+        "hole": "D2"
+      },
+      {
+        "from": "OUT.S",
+        "lug": "IN.S"
+      },
+      {
+        "from": "VR1.3",
+        "hole": "A5"
+      },
+      {
+        "from": "IN.out",
+        "hole": "A6"
+      },
+      {
+        "from": "VR1.2",
+        "hole": "A7"
+      },
+      {
+        "from": "OUT.in",
+        "hole": "A9"
+      }
+    ],
+    "off": {},
+    "where": {},
+    "notes": [],
+    "dismissed": [],
+    "stand_up": "prefer"
+  }
+}

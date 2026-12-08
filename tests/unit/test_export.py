@@ -10,7 +10,7 @@ import pytest
 
 from solum.circuit.build import CircuitBuilder
 from solum.circuit.io import load_circuit
-from solum.circuit.schema import Stripboard
+from solum.circuit.schema import Board, Stripboard
 from solum.export import (
     BOM_COLUMNS,
     CHECKLIST,
@@ -265,7 +265,8 @@ def test_a_kept_board_is_listed_with_the_size_to_cut_it() -> None:
     board, no line."""
     c = CircuitBuilder().part("R1", "resistor", "a", "GND", value="1k").build()
     assert not [x for x in bom(c, MODELS) if x.part == "Stripboard"]
-    kept = c.model_copy(update={"stripboard": Stripboard(size=(13, 15))})
+    one = Board(name="A", layout=Stripboard(size=(13, 15)))
+    kept = c.model_copy(update={"boards": [one], "build": "A"})
     lines = [x for x in bom(kept, MODELS) if x.where == "hardware"]
     assert lines[0].part == "Stripboard"
     assert (lines[0].value, lines[0].details, lines[0].quantity) == (

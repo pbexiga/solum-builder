@@ -43,10 +43,11 @@ import { boardCanvas } from "./canvas.js";
 import { confirmLayOut } from "./layout-dialog.js";
 import { openBoxView } from "./box-view.js";
 import { compactRun } from "./compact-run.js";
+import { boardNamed, boardNames } from "./boards.js";
 import { boardNotes } from "./board-notes.js";
 import { needsCard } from "./needs.js";
 import { openForm } from "../editor/form.js";
-import { BOARD_SETTINGS, EDGE, bodyAt, bodyKept, bodyNudged, bodyOffset, bodyRoom, overlapKey, overlapMarks, overlapParts, boardRefOf, choiceMark, chosenMarks, drawnBoard, firstLeg, firstPose, holeName, isOut, itemRefs, legGrabbed, legLabel, legNeeds, legsAt, legsBetween, legsData, lineChanges, liftsTap, linkEnd, linkFrom, linkTap, lugPlaces, lugWords as lugWordsOf, offBoardDrawing, markedHoles, runAt, middleOf, moveWords, netWords, netsLine, netsOf, offBoardRows, partsOnNet, placedRows, placingWords, posed, poseOf, readBoard, readSettings, relinkTo, shownHoles, sizeLine, spotFor, staleLine, standUpOf, stretched, suggestionsLine, trayGroups, trayRows, twoLegged, whereMove, wireLine, wireObstacles, wireRoutes } from "./board-logic.js";
+import { BOARD_SETTINGS, EDGE, bodyAt, bodyKept, bodyNudged, bodyOffset, bodyRoom, overlapKey, overlapMarks, overlapParts, boardRefOf, choiceMark, chosenMarks, drawnBoard, firstLeg, firstPose, holeName, isOut, itemRefs, legGrabbed, legLabel, legNeeds, legsAt, legsBetween, legsData, lineChanges, liftsTap, linkEnd, linkFrom, linkTap, lugPlaces, lugWords as lugWordsOf, offBoardDrawing, markedHoles, runAt, middleOf, moveWords, netWords, netsLine, netsOf, offBoardRows, partsOnNet, placedRows, placingWords, posed, poseOf, readBoard, readSettings, relinkTo, shownHoles, sizeLine, spotFor, staleLine, stretched, suggestionsLine, trayGroups, trayRows, twoLegged, whereMove, wireLine, wireObstacles, wireRoutes } from "./board-logic.js";
 
 /**
  * @typedef {import("../schematic/render.js").Selection} Selection
@@ -69,7 +70,11 @@ import { BOARD_SETTINGS, EDGE, bodyAt, bodyKept, bodyNudged, bodyOffset, bodyRoo
  *   select: (selection: Selection | null) => void,
  *   resting: () => Selection | null,
  *   shown: (board: boolean) => void,
+ *   showing: () => string,
  *   editBoard: (stripboard: any, label: string) => void,
+ *   editBoards: (layouts: Record<string, any>, label: string) => void,
+ *   addBoard: (stripboard: any, label: string) => void,
+ *   canAdd: () => boolean,
  *   editPart: (ref: string, patch: Record<string, unknown>, stripboard: any, label: string) => void,
  *   refuse: (message: string) => void,
  *   marks: () => boolean,
@@ -79,8 +84,11 @@ import { BOARD_SETTINGS, EDGE, bodyAt, bodyKept, bodyNudged, bodyOffset, bodyRoo
  * }} BoardApp
  *   `resting`: what's selected when the empty canvas is clicked (the root's own choice);
  *   `shown`: told when the view changes, so the root sets its hint (`hint`) and buttons;
- *   `editBoard`: the circuit with this board (its plain form; null: none, Settings' *Remove
- *   board*, D-370), one undo step; `editPart`: a part's properties changed and this board
+ *   `showing`: the name of the board showing (D-477), which the server is told and the view
+ *   draws; `editBoard`: the circuit with this board (its plain form; null: none, Settings' *Remove
+ *   board*, D-370), one undo step; `editBoards`: several boards by name, a step in each
+ *   one's history (*Clear from every board*, D-478); `addBoard`: a new board with this
+ *   layout, shown (*Lay it out for me* into a new board); `canAdd`: fewer than three boards; `editPart`: a part's properties changed and this board
  *   with it (a trimmer's style, D-393), one undo step; `marks`: View → Problem marks is on
  *   (the board's overlaps marked too, D-398); `reviewing`: a full layout's review has
  *   opened (true) or closed (false), so a hidden right column can be shown (D-408);
@@ -102,6 +110,8 @@ const ARROWS = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }; // *
  */
 export function boardView(host, app) {
   const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
+  /** The board showing of a circuit (D-477): its plain form, null with none. @param {any} circuit */
+  const boardOf = (circuit) => boardNamed(circuit, app.showing());
   const svg = /** @type {SVGSVGElement} */ (/** @type {unknown} */ ($("board")));
   const column = $("board-panels");
   const tray = $("board-tray");
@@ -115,7 +125,11 @@ export function boardView(host, app) {
   // the standard boxes with this board on each one's floor (D-440)
   const boxButton = /** @type {HTMLButtonElement} */ (h("button", { type: "button", id: "board-box-view", class: "board-layout" }, ["Box view…"]));
   boxButton.title = "See the board on the floor of each standard box, to scale, and which it fits";
-  boxButton.addEventListener("click", () => void openBoxView(app.circuit()?.stripboard?.size ?? null));
+  boxButton.addEventListener("click", () => {
+    const circuit = app.circuit();
+    const boards = boardNames(circuit).map((name) => ({ name, size: boardNamed(circuit, name)?.size ?? null, build: circuit?.build === name }));
+    void openBoxView(boards, app.showing());
+  });
   const acceptButton = /** @type {HTMLButtonElement} */ ($("board-accept"));
   const needs = needsCard($("board-needs"));
   const notesPane = boardNotes($("board-notes-body"), $("board-notes-count"), {
@@ -132,6 +146,8 @@ export function boardView(host, app) {
   let panes = null;
   /** @type {Progress | null} */
   let progress = null;
+  /** @type {"new" | "over"} where *Lay it out for me*'s board goes (D-478) */
+  let into = "over";
   /** @type {any} the circuit `progress` is of */
   let checked = null;
   const requests = latestOnly();
@@ -295,6 +311,7 @@ export function boardView(host, app) {
   host.append(topTitle, bottomTitle);
   const run = compactRun(host, {
     circuit: () => app.circuit(),
+    showing: () => app.showing(),
     preview(boards, dim) {
       previewing = boards ? { boards, dim } : null;
       if (!boards) fitted = false; // the circuit's own board fitted again
@@ -304,13 +321,14 @@ export function boardView(host, app) {
       locked = on;
       // the board locked: the tray, the panes, the editing tools; the view's buttons (Hide
       // parts, Flip, See-through) and the review stay, and the canvas is outlined (D-406)
-      for (const el of [tray, sizeNote, $("board-needs"), ...column.querySelectorAll(":scope > details"), ...toolButtons]) /** @type {HTMLElement} */ (el).inert = on;
+      // and the boards' tabs: the run is of the board showing (D-478)
+      for (const el of [tray, sizeNote, $("board-needs"), $("board-tabs"), $("board-plus"), $("board-add"), $("board-compare-button"), ...column.querySelectorAll(":scope > details"), ...toolButtons]) /** @type {HTMLElement} */ (el).inert = on;
       host.closest(".canvas")?.classList.toggle("reviewing", on);
       button.disabled = on;
       if (on) drop();
       runFrom = on ? app.circuit() : null;
     },
-    keep: (stripboard) => app.editBoard(stripboard, "Build a full layout"),
+    keep: (stripboard) => (into === "new" ? app.addBoard(stripboard, "Lay it out for me") : app.editBoard(stripboard, "Build a full layout")),
     refuse: (message) => app.refuse(message),
     reviewing: (open) => app.reviewing?.(open),
   }, column);
@@ -422,7 +440,7 @@ export function boardView(host, app) {
 
   /** A placed part's legs, or null when it isn't on the board. @param {string} ref */
   function placedLegs(ref) {
-    return readBoard(app.circuit()?.stripboard).parts.find((p) => p.ref === ref) ?? null;
+    return readBoard(boardOf(app.circuit())).parts.find((p) => p.ref === ref) ?? null;
   }
 
   /** Pick a placed part up off the board, held where it was pressed. @param {string} ref @param {Hole} hole */
@@ -623,7 +641,7 @@ export function boardView(host, app) {
 
   /** The board as the open circuit holds it. */
   function boardNow() {
-    return readBoard(app.circuit()?.stripboard);
+    return readBoard(boardOf(app.circuit()));
   }
 
   /** An off-board part by its ref. @param {string} ref */
@@ -946,7 +964,7 @@ export function boardView(host, app) {
    */
   async function restyleTrimmer(ref, style) {
     try {
-      const { stripboard } = await postJson("api/stripboard/edit", { circuit: app.circuit(), kind: "remove", ref, grow: settings.grow, shorts: settings.shorts });
+      const { stripboard } = await postJson("api/stripboard/edit", { circuit: app.circuit(), showing: app.showing(), kind: "remove", ref, grow: settings.grow, shorts: settings.shorts });
       app.editPart(ref, { style: style === "inline" ? "inline" : null }, stripboard, `${ref} made ${style === "inline" ? "an in-line" : "a triangle"} trimmer`);
     } catch (err) {
       app.refuse(/** @type {Error} */ (err).message);
@@ -955,7 +973,7 @@ export function boardView(host, app) {
 
   /** Cut the strip at a hole, or mend the cut there. @param {Hole} hole */
   function toggleCut(hole) {
-    const cut = readBoard(app.circuit()?.stripboard).cuts.some((c) => c[0] === hole[0] && c[1] === hole[1]);
+    const cut = readBoard(boardOf(app.circuit())).cuts.some((c) => c[0] === hole[0] && c[1] === hole[1]);
     return boardEdit({ kind: cut ? "uncut" : "cut", holes: [hole] }, `${cut ? "Mend the cut" : "Cut"} at ${holeName(hole)}`);
   }
 
@@ -968,7 +986,7 @@ export function boardView(host, app) {
    */
   async function boardEdit(change, label, quiet = false) {
     try {
-      const { stripboard, shift } = await postJson("api/stripboard/edit", { circuit: app.circuit(), ...change, grow: settings.grow, shorts: settings.shorts });
+      const { stripboard, shift } = await postJson("api/stripboard/edit", { circuit: app.circuit(), showing: app.showing(), ...change, grow: settings.grow, shorts: settings.shorts });
       if (shift[0] || shift[1]) canvas.shift(shift);
       app.editBoard(stripboard, label);
       return null;
@@ -987,7 +1005,7 @@ export function boardView(host, app) {
    */
   async function resize(change, label, axis = "column", at = 0) {
     try {
-      const { stripboard } = await postJson("api/stripboard/size", { circuit: app.circuit(), change, axis, at });
+      const { stripboard } = await postJson("api/stripboard/size", { circuit: app.circuit(), showing: app.showing(), change, axis, at });
       app.editBoard(stripboard, label);
     } catch (err) {
       app.refuse(/** @type {Error} */ (err).message);
@@ -996,19 +1014,24 @@ export function boardView(host, app) {
   /** *Wire it for me* (D-375): the server's wiring, one undo step; nothing to do says why. */
   async function wireForMe() {
     try {
-      const { stripboard } = await postJson("api/stripboard/wire", { circuit: app.circuit() });
+      const { stripboard } = await postJson("api/stripboard/wire", { circuit: app.circuit(), showing: app.showing() });
       app.editBoard(stripboard, "Wire it for me");
     } catch (err) {
       app.refuse(/** @type {Error} */ (err).message);
     }
   }
 
-  /** *Lay it out for me* (D-399, P8 R3): confirmed, then run and reviewed (`compactRun`). */
+  /**
+   * *Lay it out for me* (D-399, P8 R3): confirmed, then run and reviewed (`compactRun`);
+   * kept into a new board or over this one, as chosen (D-478).
+   */
   async function layOut() {
-    const board = readBoard(app.circuit()?.stripboard);
-    const estimate = postJson("api/stripboard/compact/estimate", { circuit: app.circuit() }).catch(() => null);
-    const chosen = await confirmLayOut({ board, standUp: standUpOf(app.circuit()?.stripboard) });
-    if (chosen) run.start({ ...chosen, estimate });
+    const board = readBoard(boardOf(app.circuit()));
+    const estimate = postJson("api/stripboard/compact/estimate", { circuit: app.circuit(), showing: app.showing() }).catch(() => null);
+    const chosen = await confirmLayOut({ board, canAdd: app.canAdd() });
+    if (!chosen) return;
+    into = chosen.into;
+    run.start({ standUp: chosen.standUp, estimate });
   }
 
   /** Select a board part (a chip: its units) or a circuit part on both drawings. @param {string} ref */
@@ -1121,7 +1144,7 @@ export function boardView(host, app) {
     topTitle.hidden = bottomTitle.hidden = true;
     svg.classList.remove("dimmed");
     const circuit = app.circuit();
-    const board = readBoard(circuit?.stripboard);
+    const board = readBoard(boardOf(circuit));
     const started = Boolean(board.columns);
     const drawn = drawnBoard(board, progress?.start_size);
     const guide = guidanceNow();
@@ -1147,7 +1170,7 @@ export function boardView(host, app) {
     if (!active || !circuit || circuit === checked) return;
     const token = requests.next();
     try {
-      const found = /** @type {Progress} */ (await postJson("api/stripboard", { circuit }));
+      const found = /** @type {Progress} */ (await postJson("api/stripboard", { circuit, showing: app.showing() }));
       if (!requests.isCurrent(token)) return;
       progress = found;
       checked = circuit;
@@ -1219,7 +1242,7 @@ export function boardView(host, app) {
     };
     const groups = trayGroups(trayRows(progress, circuit));
     const on = groups.reduce((n, g) => n + g.rows.length, 0);
-    const off = offBoardRows(progress, readBoard(circuit?.stripboard));
+    const off = offBoardRows(progress, readBoard(boardOf(circuit)));
     const unplaceable = progress.unplaceable;
     const left = on + off.length + unplaceable.length;
     /** @param {string} title @param {number} count @param {HTMLElement[]} body */
@@ -1230,7 +1253,7 @@ export function boardView(host, app) {
     const list = (where, title, count, body) => h("section", { class: "tray-section", "data-where": where }, [
       h("h3", {}, [title, " ", h("span", { class: "count" }, [String(count)])]), ...body,
     ]);
-    const placed = placedRows(progress, circuit, readBoard(circuit?.stripboard));
+    const placed = placedRows(progress, circuit, readBoard(boardOf(circuit)));
     $("board-tray-body").replaceChildren(
       ...(next ? [nextNote(next)] : []),
       ...placedList(placed),
@@ -1377,7 +1400,30 @@ export function boardView(host, app) {
     const clear = h("button", { type: "button", class: "clear-stale" }, ["Clear them"]);
     clear.title = "Take them off the board, with their wires (Undo brings them back)";
     clear.addEventListener("click", () => void boardEdit({ kind: "clear" }, "Clear what's gone from the circuit"));
-    return h("div", { class: "board-stale" }, [h("span", {}, [text]), " ", clear]);
+    const elsewhere = progress?.gone_elsewhere ?? [];
+    const every = h("button", { type: "button", class: "clear-stale clear-every" }, ["Clear from every board"]);
+    every.title = `Take them off this board and ${elsewhere.length > 1 ? "boards" : "board"} ${elsewhere.join(" and ")} too: a step in each board's own history`;
+    every.addEventListener("click", () => void clearEverywhere(elsewhere));
+    return h("div", { class: "board-stale" }, [h("span", {}, [text]), " ", clear, ...(elsewhere.length ? [" ", every] : [])]);
+  }
+
+  /**
+   * *Clear from every board* (D-478): what's gone from the circuit taken off the board
+   * showing and each board in `others`, one step in each board's own history.
+   * @param {string[]} others
+   */
+  async function clearEverywhere(others) {
+    const circuit = app.circuit();
+    /** @type {Record<string, any>} */
+    const layouts = {};
+    try {
+      for (const name of [app.showing(), ...others]) {
+        layouts[name] = (await postJson("api/stripboard/edit", { circuit, showing: name, kind: "clear", grow: settings.grow, shorts: settings.shorts })).stripboard;
+      }
+    } catch (err) {
+      return app.refuse(/** @type {Error} */ (err).message);
+    }
+    if (app.circuit() === circuit) app.editBoards(layouts, "Clear what's gone from the circuit");
   }
 
   /**
@@ -1414,12 +1460,12 @@ export function boardView(host, app) {
     clear.addEventListener("click", async () => {
       if (await confirmed("Clear the board?", "Every part, cut, link and wire comes off the board. Edit → Undo brings them back.", "Clear board", "clear")) app.editBoard(null, "Clear board");
     });
-    $("board-settings-body").replaceChildren(h("div", { class: "board-settings-buttons" }, [layoutButton, boxButton]), ...group("show", "Show"), ...group("edit", "While editing"), ...(app.circuit()?.stripboard ? [clear] : []));
+    $("board-settings-body").replaceChildren(h("div", { class: "board-settings-buttons" }, [layoutButton, boxButton]), ...group("show", "Show"), ...group("edit", "While editing"), ...(boardOf(app.circuit()) ? [clear] : []));
   }
 
   /** The button marked once the open circuit has a board. */
   function mark() {
-    button.classList.toggle("marked", Boolean(app.circuit()?.stripboard));
+    button.classList.toggle("marked", Boolean(boardOf(app.circuit())));
   }
 
   /** Light the selection on the board, off-board parts too. @param {Selection | null} selection */
@@ -1509,6 +1555,15 @@ export function boardView(host, app) {
       if (!active) return;
       sheet.select(selection);
       light(selection);
+    },
+    /** Another board showing (its tab, D-478): drawn and fitted afresh, re-checked. */
+    switched() {
+      if (run.active()) return;
+      drop();
+      fitted = false;
+      progress = null;
+      checked = null;
+      this.changed();
     },
     /** A circuit opened: the Schematic view again, the next board fitted when shown. */
     opened() {

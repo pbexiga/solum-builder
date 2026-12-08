@@ -140,6 +140,7 @@ class Context:
     elements: Mapping[str, str] = field(default_factory=dict)  # SPICE element → ref, for errors
     sim: Simulator | None = None  # for a check that needs more than the `.op` (D-444)
     table: FootprintTable | None = None  # the board's sizes, for a check on the board (D-449)
+    showing: str | None = None  # the board a board check looks at (None: production, D-478)
 
     @property
     def n(self) -> Nets:
@@ -1620,12 +1621,15 @@ def clearance_mm(volts: float) -> float:
     return STRIP_CLEARANCE[-1][1] + 0.005 * (volts - STRIP_CLEARANCE[-1][0])
 
 
+BOARD_CHECKS = frozenset({"strips_too_close"})  # the checks that read a board (D-478)
+
+
 @check("operating_point")
 def strips_too_close(ctx: Context) -> Iterator[Hit]:
     """Two nets more than `CLEARANCE_FROM` apart at rest on neighbouring strips of the
     board (`strip_neighbours`): only the gap between strips parts them (D-449)."""
     assert ctx.op is not None
-    board = ctx.circuit.stripboard
+    board = ctx.circuit.board(ctx.showing)
     if board is None or ctx.table is None:
         return
     # imported here: the board check imports export, which imports this module

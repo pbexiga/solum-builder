@@ -58,7 +58,7 @@ On a supply above 60 V DC, more is checked:
 - **No bleeder resistor**: a capacitor on the high voltage with nothing to drain it once the power is off, so it stays charged for minutes. The fix gives a resistor that brings it under 60 V within half a minute.
 - **Capacitor needs a voltage rating**: a film or ceramic capacitor with more than about 40 V across it and no rating set. Small ones are usually 50 or 63 V, so on a tube's supply the rating has to be said, and bought.
 - **Resistor needs a working voltage** and **Resistor over its working voltage**: see *Resistors on a high-voltage supply*, above.
-- **High voltage on the next strip**: on the stripboard, two neighbouring strips with more than 150 V between them. The circuit-board standard (IPC-2221B) asks for 1.25 mm of bare board between copper 151 to 300 V apart; stripboard makers don't give their gap, so measure yours, or leave an empty strip between the two with its copper cut away. *Lay it out for me* does that for you ([Stripboard](stripboard.md#high-voltage-kept-apart)).
+- **High voltage on the next strip**: on the stripboard, two neighbouring strips with more than 150 V between them. The circuit-board standard (IPC-2221B) asks for 1.25 mm of bare board between copper 151 to 300 V apart; stripboard makers don't give their gap, so measure yours, or leave an empty strip between the two with its copper cut away. *Lay it out for me* does that for you ([Stripboard](stripboard.md#high-voltage-kept-apart)). With several boards it's checked on the board showing, and its row names the board (*Board B: …*); Ready to build checks the one to build (*Board A (Build): …*).
 
 A boost converter making the high voltage ([Power](power.md#high-voltage-for-tubes)) adds:
 

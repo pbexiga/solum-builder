@@ -64,7 +64,7 @@ from solum.circuit.io import (
 )
 from solum.circuit.pickup import PickupError, pickup_form
 from solum.circuit.ratings import RATING_RULES, rating_fill
-from solum.circuit.schema import Circuit, Trimmer, turns
+from solum.circuit.schema import BOARD_NAME_MAX, BOARDS_MAX, Circuit, Trimmer, turns
 from solum.circuit.supply import powered_off
 from solum.circuit.switches import catalogue
 from solum.config import Settings, load_settings
@@ -116,7 +116,7 @@ from solum.model_import import cards_in, check_apart, save_model, suggested_id
 from solum.models import CHIP_TYPES, Model, ModelError, ModelType, Quantity
 from solum.netlist import NetlistError
 from solum.not_included import catalogue_entries, load_not_included
-from solum.package import ReadyRow, Simulated, build_package
+from solum.package import BoardPage, ReadyRow, Simulated, build_package
 from solum.probe import (
     SWEEP_MAX,
     Progress,
@@ -154,14 +154,20 @@ from solum.stripboard.board import (
     layout_from_data,
     note_from_data,
 )
-from solum.stripboard.check import kept_dismissals, move_problem, progress, shorts
+from solum.stripboard.check import gone_parts, kept_dismissals, move_problem, progress, shorts
 from solum.stripboard.compact import board_of, finish, finish_layout
 from solum.stripboard.compact import problem as compact_reading
 from solum.stripboard.edit import BoardEdit, EditError, EditKind, edit_layout
 from solum.stripboard.footprints import board_parts, board_refs, drawing_data, surface_mount
 from solum.stripboard.guidance import guidance
 from solum.stripboard.offboard import off_board_items
-from solum.stripboard.sheet import Drawings, lists_for, packaged_board, stripboard_page
+from solum.stripboard.sheet import (
+    Drawings,
+    board_label,
+    lists_for,
+    packaged_board,
+    stripboard_page,
+)
 from solum.stripboard.size import Axis, SizeError, insert_line, remove_line, start_size, trim
 from solum.stripboard.start import StartError
 from solum.stripboard.wiring import WiringError, wire_for_me
@@ -212,40 +218,44 @@ class CircuitRequest(BaseModel):
     circuit: dict[str, Any]
 
 
-class BoardCompactRequest(BaseModel):
+class BoardRequest(CircuitRequest):
+    """A request about one of the circuit's boards: `showing`, the one in the Board view,
+    by name (left out, or one it hasn't: the production board, D-477)."""
+
+    showing: str | None = Limit(None, max_length=BOARD_NAME_MAX)
+
+
+class BoardCompactRequest(BoardRequest):
     """*Lay it out for me* (D-399, P8 R3): `attempt` 1, 2…: *Try another*'s seed set;
     `progress`: stream the base, the progress and the best so far."""
 
-    circuit: dict[str, Any]
     attempt: int = Limit(1, ge=1, le=10_000)
     progress: bool = False
-    stand_up: StandUp | None = None  # standing resistors and diodes (None: the board's, D-403)
+    stand_up: StandUp | None = None  # standing resistors and diodes (None: When needed, D-478)
 
 
-class BoardFinishRequest(BaseModel):
+class BoardFinishRequest(BoardRequest):
     """*Stop and keep the best*: the best board so far, as its streamed `best` line gave it
     (its plain form), to wire and check."""
 
-    circuit: dict[str, Any]
     board: dict[str, Any]
+    stand_up: StandUp | None = None  # the run's choice for standing parts (D-403, D-478)
 
 
-class BoardSizeRequest(BaseModel):
+class BoardSizeRequest(BoardRequest):
     """A change to the open circuit's board size (D-372): `insert` a line before `at`,
     `remove` line `at`, or `trim` the empty edges."""
 
-    circuit: dict[str, Any]
     change: Literal["insert", "remove", "trim"]
     axis: Axis = "column"
     at: int = 0
 
 
-class BoardEditRequest(BaseModel):
+class BoardEditRequest(BoardRequest):
     """A hand edit of the open circuit's board (D-374): `edit` one of `edit.BoardEdit`'s
     kinds, holes as [column, strip] from 0 (the margin's negative); `grow` auto-grow,
     `shorts` whether an edit may make a short (the editor's settings)."""
 
-    circuit: dict[str, Any]
     kind: EditKind | Literal["suggested"]  # suggested: every suggested cut and link (D-377)
     ref: str = ""
     legs: dict[str, tuple[int, int]] = {}
@@ -431,12 +441,21 @@ class BoardDrawing(BaseModel):
     unmirrored: str = Limit(default="", max_length=SCHEMATIC_MAX)
 
 
+class NamedBoardDrawing(BoardDrawing):
+    """One of the other boards' drawings for the package (D-480), by its name."""
+
+    name: str = Limit(max_length=BOARD_NAME_MAX)
+
+
 class PackageRequest(BaseModel):
     """The build package (D-210): the schematic the browser drew of the last save, its kept
-    board's drawings when it has one (D-386), and the Ready to build rows it showed."""
+    board's drawings when it has one (D-386), and the Ready to build rows it showed;
+    `others`, *Include the other boards* (D-480): None when off, else the drawings of the
+    other boards laid out."""
 
     svg: str = Limit(max_length=SCHEMATIC_MAX)
     board: BoardDrawing | None = None
+    others: list[NamedBoardDrawing] | None = Limit(None, max_length=BOARDS_MAX)
     ready: list[ReadyRowRequest] = Limit(default_factory=list, max_length=500)
     dismissed: int = Limit(0, ge=0)
 
@@ -1244,16 +1263,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return impedance_view(*runnable(req.circuit))
 
     @app.post("/api/problems")
-    def problems(req: CircuitRequest) -> dict[str, Any]:
+    def problems(req: BoardRequest) -> dict[str, Any]:
         """Every problem in the circuit (SPEC §4): the drawing, then the operating point
-        (`checked_op` says whether it ran) or the failed run explained."""
+        (`checked_op` says whether it ran) or the failed run explained; the board's rows
+        for the board showing (`showing`, D-478)."""
         circuit = parse_circuit(req.circuit)
-        found, checked = checker.check(circuit, sim)
+        found, checked = checker.check(circuit, sim, req.showing)
         return {"problems": [asdict(p) for p in found], "checked_op": checked,
                 "ratings": ratings_to_fill(circuit, checked)}  # fmt: skip
 
     @app.post("/api/stripboard")
-    def stripboard(req: CircuitRequest) -> dict[str, Any]:
+    def stripboard(req: BoardRequest) -> dict[str, Any]:
         """The Board view's progress check (D-368) of the open circuit's board (none yet:
         an empty one): what's left to place, each net, each leg, what's wrong now; with
         each board part's footprint to draw it by (`footprints`), each off-board part's
@@ -1262,12 +1282,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         at (`start_size`, D-372), and the guidance (`guidance`: marked holes, ratsnest,
         suggested cuts and links, what to place next, D-377)."""
         circuit = parse_circuit(req.circuit)
-        board = circuit.stripboard
+        board = circuit.board(req.showing)
         layout = board.layout() if board else Layout(0, 0, ())
         table = footprint_table(settings.library_dir)
         found = progress(layout, circuit, models, table)
         parts = board_parts(circuit, models, table)[0]
-        return {**asdict(found), "nets_done": found.nets_done,
+        shown = circuit.shown_name(req.showing)
+        elsewhere = [b.name for b in circuit.boards if b.name != shown and b.layout
+                     and gone_parts(b.layout.layout(), circuit, models, table)]  # fmt: skip
+        return {**asdict(found), "nets_done": found.nets_done, "gone_elsewhere": elsewhere,
                 "footprints": drawing_data(parts, circuit),
                 "start_size": list(start_size(parts)),
                 "guidance": asdict(guidance(layout, circuit, models, table))}  # fmt: skip
@@ -1278,11 +1301,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         its new plain form, for the page to apply as an edit; a change that can't be made
         is a 422 saying why."""
         circuit = parse_circuit(req.circuit)
-        if circuit.stripboard is None:
+        kept = circuit.board(req.showing)
+        if kept is None:
             raise HTTPException(
                 422, "Place something on the board first: an empty board has no size yet."
             )
-        layout = circuit.stripboard.layout()
+        layout = kept.layout()
         parts = board_parts(circuit, models, footprint_table(settings.library_dir))[0]
         try:
             if req.change == "trim":
@@ -1304,7 +1328,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         circuit = parse_circuit(req.circuit)
         table = footprint_table(settings.library_dir)
         parts = board_parts(circuit, models, table)[0]
-        kept = circuit.stripboard
+        kept = circuit.board(req.showing)
         layout = kept.layout() if kept else Layout(*start_size(parts), ())
         items = {i.ref: tuple(lug.end for lug in i.lugs)
                  for i in off_board_items(circuit, connect(circuit), parts, models)}  # fmt: skip
@@ -1349,12 +1373,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"stripboard": layout_data(edited.layout), "shift": list(edited.shift)}
 
     @app.post("/api/stripboard/wire")
-    def stripboard_wire(req: CircuitRequest) -> dict[str, Any]:
+    def stripboard_wire(req: BoardRequest) -> dict[str, Any]:
         """*Wire it for me* (D-375): the open circuit's board with its off-board parts put
         beside it and every lug still to wire wired; nothing to do is a 422 saying why."""
         circuit = parse_circuit(req.circuit)
         table = footprint_table(settings.library_dir)
-        kept = circuit.stripboard
+        kept = circuit.board(req.showing)
         if kept is None:
             raise HTTPException(422, "Place the parts on the board first: then their wires.")
         try:
@@ -1368,14 +1392,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"columns": layout.columns, "strips": layout.strips, "cuts": len(layout.cuts),
                 "links": len(layout.links), "stripboard": layout_data(layout)}  # fmt: skip
 
-    def compact_problem(circuit: Circuit, stand_up: StandUp | None = None
+    def compact_problem(circuit: Circuit, showing: str | None, stand_up: StandUp | None = None
                         ) -> tuple[Any, Layout | None]:  # fmt: skip
         """The search's reading of the circuit (its starting board, D-399) and the board
         it keeps the choices of (`stand_up` replacing its own, D-403), with its DC for high
         voltage to be kept apart (D-450); a circuit with nothing for a board is a 422
         saying why."""
         table = footprint_table(settings.library_dir)
-        kept = circuit.stripboard
+        kept = circuit.board(showing)
         layout = kept.layout() if kept else None
         if stand_up in STAND_UP:
             layout = replace(layout or Layout(0, 0, ()), stand_up=stand_up)
@@ -1402,7 +1426,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         stop = threading.Event()
 
         def work(put: Callable[[dict[str, Any]], None]) -> dict[str, Any]:
-            pb, layout = compact_problem(circuit, req.stand_up)
+            pb, layout = compact_problem(circuit, req.showing, req.stand_up)
             put({"base": board_line(pb.base)})
 
             def report(done: int, of: int, best: Any) -> None:
@@ -1424,7 +1448,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         """*Stop and keep the best* (D-399): the best board so far wired and checked; the
         base when it doesn't pass or is no better."""
         circuit = parse_circuit(req.circuit)
-        pb, _ = compact_problem(circuit, req.board.get("stand_up"))
+        pb, _ = compact_problem(circuit, req.showing, req.stand_up)
         try:
             board = layout_from_data(req.board)
         except BoardError as err:
@@ -1433,12 +1457,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return built_result(circuit, finish_layout(pb, board, models, table), True)
 
     @app.post("/api/stripboard/compact/estimate")
-    def stripboard_compact_estimate(req: CircuitRequest) -> dict[str, Any]:
+    def stripboard_compact_estimate(req: BoardRequest) -> dict[str, Any]:
         """How long *Lay it out for me* takes on this circuit on this machine, in seconds
         (D-399): half a second of real steps timed and scaled; its board parts and how
         many count as large (P8 R3)."""
         circuit = parse_circuit(req.circuit)
-        kept = circuit.stripboard
+        kept = circuit.board(req.showing)
         try:
             found = compact_job.estimate(kept.layout() if kept else None, circuit, models,
                                          footprint_table(settings.library_dir),
@@ -1670,20 +1694,46 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(422, "That isn't a schematic drawing; export it again.") from None
         return pdf_download(drawn, f"{c.name} schematic.pdf")
 
-    def board_sheet(c: Circuit, drawn: BoardDrawing | None) -> tuple[str | None, str]:
-        """The kept board's page for the package (D-386), re-checked against the circuit as
-        saved, or why there's none (plain English). Raises ValueError for a drawing that
-        isn't one."""
+    def board_sheet(c: Circuit, drawn: BoardDrawing | None) -> BoardPage:
+        """The board to build's page for the package, `stripboard.pdf` (D-386), re-checked
+        against the circuit as saved, or why there's none (plain English). Raises
+        ValueError for a drawing that isn't one."""
+        return board_page(c, drawn, c.build, "stripboard.pdf")
+
+    def board_page(c: Circuit, drawn: BoardDrawing | None, name: str | None, file: str,
+                   what: str = "") -> BoardPage:  # fmt: skip
+        """Board `name`'s page as `file` (`what`: its row in the index), or why not."""
         table = footprint_table(settings.library_dir)
-        kept = packaged_board(c, models, table)
+        kept = packaged_board(c, models, table, name)
         if kept.layout is None:
-            return None, kept.why
+            return BoardPage(file, None, kept.why)
         if drawn is None:
-            return None, "The stripboard's drawing didn't come with the export: export again."
+            return BoardPage(file, None, "The stripboard's drawing didn't come with the "
+                                         "export: export again.")  # fmt: skip
         lists = lists_for(kept.layout, c, models, table)
-        return stripboard_page(
-            c, Drawings(drawn.parts, drawn.bare, drawn.copper, drawn.unmirrored), lists, kept.nets
-        ), ""
+        sides = Drawings(drawn.parts, drawn.bare, drawn.copper, drawn.unmirrored)
+        made = stripboard_page(c, sides, lists, kept.nets, board_label(c, name or ""))
+        return BoardPage(file, made, what=what)
+
+    def other_boards(c: Circuit, drawn: list[NamedBoardDrawing]) -> list[BoardPage]:
+        """*Include the other boards* (D-480): each board but the one to build, in the
+        tabs' order, as `stripboard <name>.pdf`, or why it's left out (named)."""
+        given = {d.name: d for d in drawn}
+        pages, files = [], {"stripboard.pdf"}
+        for b in c.boards:
+            if b.name == c.build:
+                continue
+            file = f"stripboard {safe_file_name(b.name, 'board')}.pdf"
+            file = file if file not in files else f"stripboard {len(files) + 1}.pdf"
+            files.add(file)
+            if b.layout is None:
+                pages.append(BoardPage(file, None, f"Board {b.name}: nothing laid out on it, "
+                                                   "so it's left out."))  # fmt: skip
+                continue
+            what = f"Board {b.name}, laid out too: build the one in stripboard.pdf."
+            made = board_page(c, given.get(b.name), b.name, file, what)
+            pages.append(made if made.page else replace(made, why=f"Board {b.name}: {made.why}"))
+        return pages
 
     @app.post("/api/export/{kind}/{cid}/stripboard.pdf")
     def export_stripboard_pdf(kind: str, cid: str, drawn: BoardDrawing) -> Response:
@@ -1691,12 +1741,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         board that isn't kept or doesn't match the circuit is a 422 saying why."""
         c = saved_circuit(kind, cid)
         try:
-            made, why = board_sheet(c, drawn)
+            made = board_sheet(c, drawn)
         except ValueError:
             raise HTTPException(422, "That isn't a board drawing; export it again.") from None
-        if made is None:
-            raise HTTPException(422, why)
-        return pdf_download(made, f"{c.name} stripboard.pdf")
+        if made.page is None:
+            raise HTTPException(422, made.why)
+        return pdf_download(made.page, f"{c.name} stripboard.pdf")
 
     @app.get("/api/export/{kind}/{cid}/netlists.zip")
     def export_netlist_zip(kind: str, cid: str) -> Response:
@@ -1780,9 +1830,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         ready = [ReadyRow(r.severity, r.text) for r in req.ready]
         dirs = (settings.web_dir, settings.library_dir / "wiring")
         try:
-            board = board_sheet(c, req.board)
+            boards = [board_sheet(c, req.board)]
+            if req.others is not None:
+                boards += other_boards(c, req.others)
             files = build_package(c, models, req.svg, simulated, ready, req.dismissed, dirs,
-                                  board)  # fmt: skip
+                                  boards)  # fmt: skip
         except ValueError:
             raise HTTPException(
                 422, "That isn't a drawing of the circuit; export it again."

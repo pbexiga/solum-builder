@@ -11,6 +11,7 @@
 
 import { paperSvg, paperText } from "../print-svg.js";
 import { chosenMarks, offBoardDrawing, readBoard } from "./board-logic.js";
+import { boardNamed } from "./boards.js";
 import { boardCanvas } from "./canvas.js";
 
 const MARGIN = 6; // board units round the drawing
@@ -20,13 +21,14 @@ const DROP = [".ghost", ".guide", ".ruler-hit", "title", ".link-hit", ".suggest-
 const STILL = { onClick() {}, onLine() {}, onPress: () => false, onDrag() {}, onRelease() {}, onHover() {}, onMenu: () => false };
 
 /**
- * Both sides of a circuit's kept board as SVG text, ready to send.
- * @param {any} circuit the circuit, its `stripboard` the board
- * @param {import("./board-logic.js").Progress} progress what `/api/stripboard` answered for it
+ * Both sides of one of a circuit's boards as SVG text, ready to send.
+ * @param {any} circuit the circuit
+ * @param {import("./board-logic.js").Progress} progress what `/api/stripboard` answered for that board
+ * @param {string | null} [name] the board drawn (left out: the one to build, D-477)
  * @returns {{parts: string, bare: string, copper: string, unmirrored: string}}
  */
-export function printableBoard(circuit, progress) {
-  const board = readBoard(circuit.stripboard);
+export function printableBoard(circuit, progress, name = null) {
+  const board = readBoard(boardNamed(circuit, name));
   /** @param {boolean} copper @param {boolean} [bare] without the off-board parts @param {boolean} [mirror] the copper side turned over */
   const side = (copper, bare = false, mirror = true) => {
     const { host, svg } = paperSvg("board-drawing");

@@ -1121,6 +1121,7 @@ def test_the_kept_board_is_exported_drawn_by_the_board_canvas(page: Page, base_u
     assert "copper side, mirrored" in board["copper"] and "not mirrored" in board["unmirrored"]
     menu(page, "file-menu", "menu-export")
     sheet = page.locator("#export")
+    expect(sheet.locator("#export-others")).to_be_hidden()  # one board (D-480)
     with page.expect_download() as got:
         sheet.locator("#export-stripboard-pdf").click()
     assert got.value.suggested_filename.endswith("stripboard.pdf")

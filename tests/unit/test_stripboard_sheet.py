@@ -15,6 +15,7 @@ from solum.package import index_page
 from solum.stripboard.board import layout_data, layout_from_data
 from solum.stripboard.sheet import (
     Drawings,
+    board_label,
     lists_for,
     packaged_board,
     real_fit,
@@ -166,3 +167,38 @@ def test_the_builder_s_notes_are_on_the_page_as_written() -> None:
         line = '<ul class="notes"><li>TR1, C1: Sleeve the leg.</li><li>Socket IC1.</li>'
         assert (line in text) is shown
         assert ("<h2>Notes (3)</h2>" in text) is shown
+
+
+def test_each_board_is_packaged_by_name_and_the_one_to_build_by_default() -> None:
+    """D-480: a board by name, re-checked like the one to build; an empty one has no layout."""
+    good = layout_data(layout_from_data(GOOD))
+    dumped = RANGEMASTER.model_dump(mode="json", by_alias=True, exclude_none=True)
+    boards = {"boards": [{"name": "A", "layout": None}, {"name": "B", "layout": good}],
+              "build": "A"}  # fmt: skip
+    c = parse_circuit({**dumped, **boards})
+    assert packaged_board(c, MODELS, TABLE).why == "No stripboard layout kept."  # A, empty
+    assert packaged_board(c, MODELS, TABLE, "B").nets == 8
+
+
+def test_with_several_boards_each_page_names_its_board_and_the_one_to_build() -> None:
+    """D-480: "Board A, the one to build" or the board's own name; with one, no name."""
+    good = layout_data(layout_from_data(GOOD))
+    dumped = RANGEMASTER.model_dump(mode="json", by_alias=True, exclude_none=True)
+    boards = {"boards": [{"name": "A", "layout": good}, {"name": "B: compact", "layout": good}],
+              "build": "A"}  # fmt: skip
+    c = parse_circuit({**dumped, **boards})
+    assert board_label(c, "A") == "Board A, the one to build"
+    assert board_label(c, "B: compact") == "Board B: compact"
+    assert board_label(with_board(GOOD), "A") == ""
+    lists = lists_for(layout_from_data(GOOD), c, MODELS, TABLE)
+    text = stripboard_page(c, Drawings(svg(80, 40), svg(80, 40), svg(80, 40)), lists, 8,
+                           board_label(c, "A"))  # fmt: skip
+    assert "Stripboard · Board A, the one to build · v1.0 · 12 × 9 holes" in text
+
+
+def test_the_index_lists_the_other_boards_after_the_one_to_build() -> None:
+    contents = [("stripboard.pdf", "The board."), ("stripboard B.pdf", "Board B, laid out too.")]
+    names = ["circuit.json", "stripboard.pdf", "stripboard B.pdf"]
+    text = index_page(RANGEMASTER, names, [], 0, "", contents)
+    assert text.index('href="stripboard.pdf"') < text.index('href="stripboard%20B.pdf"')
+    assert ">stripboard B.pdf</a></td><td>Board B, laid out too.</td>" in text

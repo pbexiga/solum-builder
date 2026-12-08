@@ -31,6 +31,14 @@ export function productionBoard(circuit) {
 }
 
 /**
+ * Every board but the one to build, in the tabs' order (*Include the other boards*, D-480).
+ * @param {WithBoards | null | undefined} circuit @returns {Board[]}
+ */
+export function otherBoards(circuit) {
+  return (circuit?.boards ?? []).filter((b) => b.name !== circuit?.build);
+}
+
+/**
  * The board of that name (the one showing); null, or a name the circuit hasn't: the
  * production board. As the server's `Circuit.board`.
  * @param {WithBoards | null | undefined} circuit @param {string | null | undefined} name

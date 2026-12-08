@@ -5,7 +5,7 @@
 
 import { getJson, postJson } from "./api.js";
 import { printableBoard } from "./board/printed.js";
-import { productionBoard } from "./board/boards.js";
+import { otherBoards, productionBoard } from "./board/boards.js";
 import { sheet } from "./editor/form.js";
 import { exportTarget, exportUrl, fileName, readyRows, savedUrl } from "./export-logic.js";
 import { h } from "./panels.js";
@@ -76,12 +76,16 @@ export async function exportSheet(open) {
   const checking = getJson(`${base}/check`).then((check) => ({ check, ...readyRows(check, open) }));
   const pack = h("button", { type: "button", class: "primary", id: "export-package" }, ["Build package (zip)"]);
   const packNote = h("p", { class: "hint-text", "aria-live": "polite" }, ["Everything below in one zip, with an index page and the circuit file."]);
+  const othersBox = h("input", { type: "checkbox", id: "export-others" });
+  const others = h("label", { class: "export-others", hidden: "" }, [othersBox, " Include the other boards", h("span", { class: "hint-text" }, [" \u00b7 after the one to build, each under its own name"])]);
+  getJson(savedUrl(target)).then(({ circuit }) => { others.hidden = otherBoards(circuit).length === 0; }, () => {});
   pack.addEventListener("click", async () => {
     pack.disabled = true;
     packNote.textContent = "Making the package\u2026";
     try {
-      const [svg, drawn, { rows, dismissed }] = await Promise.all([schematicSvg(target), boardSvgs(target), checking]);
-      const body = { svg: svg.text, board: drawn.board, ready: rows.map((r) => ({ severity: r.severity, text: r.text })), dismissed };
+      const withOthers = !others.hidden && othersBox.checked;
+      const [svg, drawn, { rows, dismissed }] = await Promise.all([schematicSvg(target), boardSvgs(target, withOthers), checking]);
+      const body = { svg: svg.text, board: drawn.board, ...(withOthers ? { others: drawn.others } : {}), ready: rows.map((r) => ({ severity: r.severity, text: r.text })), dismissed };
       const made = await fetch(`${base}/package.zip`, { method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "application/json" } });
       if (!made.ok) throw new Error((await made.json()).message ?? made.statusText);
       save(await made.blob(), fileName(svg.name, "build package.zip"));
@@ -94,7 +98,7 @@ export async function exportSheet(open) {
   const view = sheet({
     title: "Export",
     id: "export",
-    body: [h("h3", {}, ["Ready to build"]), ready, h("h3", {}, ["Build package"]), pack, packNote, h("h3", {}, ["Outputs"]), h("ul", { class: "export-outputs" }, links)],
+    body: [h("h3", {}, ["Ready to build"]), ready, h("h3", {}, ["Build package"]), pack, others, packNote, h("h3", {}, ["Outputs"]), h("ul", { class: "export-outputs" }, links)],
   });
   try {
     const { check, rows, dismissed } = await checking;
@@ -136,16 +140,20 @@ export async function schematicSvg(target) {
 }
 
 /**
- * The last save's kept board, both sides drawn here with the board canvas (D-386); null
- * when it keeps none.
- * @param {{kind: string, id: string}} target
- * @returns {Promise<{name: string, board: {parts: string, bare: string, copper: string, unmirrored: string} | null}>}
+ * The last save's board to build, both sides drawn here with the board canvas (D-386); null
+ * when it keeps none. With `others` (*Include the other boards*, D-480), each other board
+ * laid out too, by name, in the tabs' order.
+ * @typedef {{parts: string, bare: string, copper: string, unmirrored: string}} BoardSides
+ * @param {{kind: string, id: string}} target @param {boolean} [others]
+ * @returns {Promise<{name: string, board: BoardSides | null, others: Array<BoardSides & {name: string}>}>}
  */
-export async function boardSvgs(target) {
+export async function boardSvgs(target, others = false) {
   const { circuit } = await getJson(savedUrl(target));
-  if (!productionBoard(circuit)) return { name: circuit.name, board: null };
-  const progress = await postJson("api/stripboard", { circuit });
-  return { name: circuit.name, board: printableBoard(circuit, progress) };
+  /** @param {string | null} name */
+  const drawn = async (name) => printableBoard(circuit, await postJson("api/stripboard", { circuit, showing: name }), name);
+  const board = productionBoard(circuit) ? await drawn(null) : null;
+  const rest = others ? otherBoards(circuit).filter((b) => b.layout) : [];
+  return { name: circuit.name, board, others: await Promise.all(rest.map(async (b) => ({ name: b.name, ...(await drawn(b.name)) }))) };
 }
 
 /** Hand a file to the browser to save. @param {Blob} blob @param {string} name */

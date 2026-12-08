@@ -37,7 +37,7 @@ Laying out the whole board automatically was tried first. Small circuits laid ou
 - **Auto-grow** on by default; off, the board stays its size and a placement past the edge is refused with a sentence.
 - **By hand**: on the rulers, add or insert a column or strip, or remove an empty one; a part straddling the line stretches or squeezes when its footprint allows, else the change is refused naming it. **Trim** takes off the empty edge lines.
 - **An empty board** opens at a size worked out from the tray (about two and a half times the holes the parts take, wider than tall).
-- **No fixed or stock size**; one board per circuit.
+- **No fixed or stock size**; one board per circuit (up to three since v52, `BOARDS-SPEC.md`, D-477).
 
 ### Off-board parts and wires (D-375, D-379, D-380, D-384)
 - **Off-board parts are dragged in whole**: a pot with its three lugs, a toggle, a jack (T, S; TRS: T, R, S), the DC jack, the battery clip, the status LED, the footswitch, each drawn by type (a stomp switch as its square of lugs, poles across the top; toggles and rotaries their own shape). The guitar's and amp's jacks the schematic doesn't draw have T and S lugs, and **Power** stands for the supplies no drawn battery or DC jack brings.
@@ -63,7 +63,7 @@ Laying out the whole board automatically was tried first. Small circuits laid ou
 
 ### Undo, saving, staleness (D-370, D-376, D-386)
 - **The board is saved in the circuit file** (`Circuit.stripboard`, schema v35; since v52 one of up to three in `Circuit.boards`, D-477; v36 off-board parts and wires, v37 wire runs, v38 On / Off the board; v39 a transistor's adapter and a trimmer's style; v40 the builder's board notes and dismissed overlap warnings, D-398).
-- **The board has its own undo history**: board edits change only `circuit.stripboard`, schematic edits never touch it; Undo, Redo and History follow the view. The circuit is *Not saved* when either has changes; Save keeps both.
+- **The board has its own undo history**: board edits change only `circuit.stripboard` (since v52, the board showing, each with its own history, D-477), schematic edits never touch it; Undo, Redo and History follow the view. The circuit is *Not saved* when either has changes; Save keeps both.
 - **On every open and export the board is checked against the circuit as it now is.** A board that doesn't match is never packaged; the package index says why.
 
 ## In the build package (D-386)
@@ -91,7 +91,7 @@ The parts list's Hardware names the kept board: "Stripboard, 13 × 15 holes, cut
 
 ## Out of scope
 - A PCB, Gerbers, KiCad; perfboard and tagboard; drilling templates.
-- Boards that hold the pots, or more than one board; a check against the enclosure's size.
+- Boards that hold the pots, or more than one board (several boards to choose from came in v52, `BOARDS-SPEC.md`; one build over two boards is still out); a check against the enclosure's size.
 - Changing a part's footprint per part beyond a trimmer's style and a transistor's adapter (sizes follow the schematic's attributes); tantalums and inductors on the board (no footprint yet; DIP switches have one, D-397).
 - **Export to the dedicated tools** (VeroRoute, VeeCAD, DIY Layout Creator): ours is a simple editor, an add-on, not meant to beat them. Later list.
 - **A 3D viewer** of the kept board: later, if 2D falls short in use.

@@ -8,7 +8,7 @@ Plan the stripboard (Veroboard) for a circuit before you solder it. The board is
 
 Click **Board** in the header, just before the circuit's name (or Tools → **Stripboard layout**). Click it again to go back to the schematic. The button has a small mark once the circuit has a board.
 
-The first time, the board is empty and every part is in the tray. Nothing is saved until you place something, so a look costs nothing. A board is kept in the circuit file and saved with it; **Clear board**, at the bottom of the board's Settings pane, takes it away after asking (Undo brings it back).
+The first time, the board is empty and every part is in the tray. Nothing is saved until you place something, so a look costs nothing. A board is kept in the circuit file and saved with it; **Clear board**, at the bottom of the board's Settings pane, empties it after asking (Undo brings it back). With several boards it empties the board showing and keeps its tab.
 
 The Board view swaps the screen around:
 
@@ -19,6 +19,26 @@ The Board view swaps the screen around:
 The tray and the board's panes hide here as the palette and the result panes do in the schematic (the bars at the window's edges, **[** and **]**): a click on a bar brings its side back, and resting on it peeks the side out, over the board and over a pane that is out as a large view. Clicking a warning's mark while its side is hidden peeks that side out too, with the row in view. The Board view keeps its own: hide the tray here and the palette stays in the schematic.
 
 Undo, Redo and History follow the view: the board has its own steps, so undoing on the board never undoes a schematic change. Save keeps both.
+
+## Several boards
+
+A circuit can keep up to three boards, to try another layout beside the first: a smaller one, one with a link fewer, one the app laid out. One of them is the board to build, the one the build package and Ready to build use.
+
+With one board, **+ Board** sits on the board's bar beside **Hide parts** and **Flip**. Click it for **Copy this board** (the same layout, to change) or **Empty board**. Once there are two, tabs run across the top of the board, as in a browser:
+
+- Each tab is a board, named **A**, **B**, **C** (a new board takes the first free letter). Double-click a name to rename it; a descriptive name helps when you come back to it (*B: compact, one link fewer*), and it's the name the build package gives it.
+- The tab marked **Build** is the board to build. Right-click another tab and choose **Build this board** to move the mark.
+- **+** after the tabs adds another (greyed at three: *Three boards already: delete one to add another.*).
+- **×** on a tab deletes that board after asking; when it's the one to build, the question also asks which board is built instead. **Ctrl+Z** right after brings it back as it was.
+- **Compare** shows the boards side by side (see *Comparing boards*, below).
+
+Each board keeps its own Undo history: undoing on board B never undoes a step on board A. The schematic is shared: a part added to it appears in every board's tray, and each board is checked against the circuit on its own. The Warnings and Nets panes, the Notes and the Problems panel's board rows are for the board showing; with several boards a board row names it (*Board B: …*), and Ready to build names the one to build (*Board A (Build): …*).
+
+### Comparing boards
+
+**Compare** opens the boards in a sheet, side by side or one above another, whichever draws them larger. Each has its size over it (*12 × 9 holes (30 × 23 mm), 1 cut, 2 links*, with the Build mark on the one to build) and its check under it: *Matches the circuit.*, or what's left (parts to place, shorts, nets done). An empty board says *Empty board*.
+
+All the boards are drawn at one scale from their top-left corner, so the same hole sits in the same place on each. Zoom and scroll one and the others follow; **Linked** turns that off (**Unlinked**: each moves alone) and on again. **Fit** fits them all again. A chip at the top hides or shows each board; the last one shown can't be hidden. Compare is for looking only: click a board to open it for editing, or press Esc to go back where you were.
 
 ## The tray
 
@@ -154,14 +174,14 @@ Links are drawn in lavender on both sides, and the off-board parts and their wir
 
 ## Letting the app lay it out
 
-**Lay it out for me…**, at the top of the board's Settings pane, has the app lay the whole board out: the parts placed, the cuts and links made, the off-board wires run, and the board checked against the circuit. It replaces what's on the board, so it first says what it will replace (*This replaces everything on the board: 34 parts, 14 cuts and 15 links. One step to undo.*) and that you can stop it early. Click **Lay it out** to go on, or **Cancel**. Your board notes, your dismissals and the parts you moved off the board are kept. It lays every part square to the grid with its body in its usual place, so a part you'd put across the grid or slid comes back square and unslid.
+**Lay it out for me…**, at the top of the board's Settings pane, has the app lay the whole board out: the parts placed, the cuts and links made, the off-board wires run, and the board checked against the circuit. On an empty board it lays out there. On a board with parts it asks where: **Into a new board** (the first choice) keeps this board as it is and lays out a new one beside it, in a new tab; **Over this board** replaces what's on it, and says what it will replace (*Over this board replaces everything on it: 34 parts, 14 cuts and 15 links. One step to undo.*). With three boards already, **Into a new board** is greyed (*Three boards already: delete one, or lay it out over this one.*). It also says you can stop it early. **Cancel** leaves everything as it is. Your board notes, your dismissals and the parts you moved off the board are kept. It lays every part square to the grid with its body in its usual place, so a part you'd put across the grid or slid comes back square and unslid.
 
 **The layout is a draft.** Look it over before you build it. A board laid out by hand is usually smaller, and the bigger the circuit, the more so: past 25 board parts the running window says *This circuit has 42 parts: a layout made for you will likely be larger than one laid out by hand. Use it as a draft and look it over.* A small circuit (14 board parts or fewer) can come out smaller than the published board.
 
-**Standing resistors and diodes**, in the same window, says whether the app may stand a resistor or diode up (its body over one hole, its lead bent down to the next). It opens on the board's own choice, kept with the board:
+**Standing resistors and diodes**, in the same window, says whether the app may stand a resistor or diode up (its body over one hole, its lead bent down to the next). It opens on **When needed** every time; the choice isn't kept:
 
 - **Never**: everything lies flat.
-- **When needed** (the first choice on a new board): a part stands only where lying flat leaves a warning that standing clears, and a standing part is taken over a bigger board only to clear one. With the rules as they are there are few such places, so most boards come out flat.
+- **When needed** (the choice it opens on): a part stands only where lying flat leaves a warning that standing clears, and a standing part is taken over a bigger board only to clear one. With the rules as they are there are few such places, so most boards come out flat.
 - **Prefer**: stood up wherever it fits.
 
 ### How it works
@@ -213,7 +233,7 @@ Under **While editing**:
 
 ### Box view
 
-**Box view…** shows the board on the floor of each of six standard boxes (1590A, 1590B, 125B, 1590N1, 1590BB, 1590XX), all to one scale so they compare, the board centred on each. Each box's card gives its inside and outside sizes and says *Fits* with the room spare along and across (*Fits turned* when the board goes in the other way round), or *Too small* and by how much. Click a box to see it larger; **← All boxes** goes back. The pots, jacks and footswitch on the lid need room too, so a board that only just fits on the floor may not fit under them. With no board laid out, it shows the boxes' sizes alone. Nothing is saved: the app doesn't keep a box with the circuit. The sizes are from the makers' drawings (Hammond's, and Tayda's for the 125B), inside measured at the floor.
+**Box view…** shows the board on the floor of each of six standard boxes (1590A, 1590B, 125B, 1590N1, 1590BB, 1590XX), all to one scale so they compare, the board centred on each. Each box's card gives its inside and outside sizes and says *Fits* with the room spare along and across (*Fits turned* when the board goes in the other way round), or *Too small* and by how much. Click a box to see it larger; **← All boxes** goes back. The pots, jacks and footswitch on the lid need room too, so a board that only just fits on the floor may not fit under them. With no board laid out, it shows the boxes' sizes alone. With several boards, chips at the top (the board showing pressed) put another board in the boxes; an empty one says so (*Board C isn't laid out yet*). Nothing is saved: the app doesn't keep a box with the circuit. The sizes are from the makers' drawings (Hammond's, and Tayda's for the 125B), inside measured at the floor.
 
 ![Box view: the Rangemaster's board on the floor of each standard box, each saying Fits and the room spare](img/box-view.png)
 
@@ -235,11 +255,13 @@ The board is checked against the circuit every time it opens, so you can go on e
 
 - a changed value still matches (the parts list carries values);
 - a new part appears in the tray;
-- a deleted part is named at the top of Warnings, with **Clear them** to take them all off the board;
+- a deleted part is named at the top of Warnings, with **Clear them** to take them all off the board, and, when other boards hold it too, **Clear from every board** (each board's Undo brings it back on that board);
 - a rewired part shows its leg on the wrong net, and where it should go.
 
 ## In the build package
 
-File → **Export…** offers **Stripboard (PDF)**, and the build package includes `stripboard.pdf` whenever the last save has a board that matches the circuit. It opens with a line saying so (*Every connection on this board matches the circuit (24 nets)*), then the cut list, the link list, the off-board wires numbered (*VR1 (Gain) lug 1 to F2*) and your board notes, the parts side with its wires, the copper side mirrored and not mirrored (each labelled), and a page with the board alone at real size, with a 25.4 mm line to check your printer's scale. The parts list names the board to cut: *Stripboard, 13 × 15 holes, cut to 33 × 38 mm, 0.1" pitch*.
+File → **Export…** offers **Stripboard (PDF)**, and the build package includes `stripboard.pdf` whenever the last save's board to build matches the circuit. It opens with a line saying so (*Every connection on this board matches the circuit (24 nets)*), then the cut list, the link list, the off-board wires numbered (*VR1 (Gain) lug 1 to F2*) and your board notes, the parts side with its wires, the copper side mirrored and not mirrored (each labelled), and a page with the board alone at real size, with a 25.4 mm line to check your printer's scale. The parts list names the board to cut: *Stripboard, 13 × 15 holes, cut to 33 × 38 mm, 0.1" pitch*.
 
 A board that no longer matches the circuit is left out of the package, and its index says what doesn't match. See [Export and build](export.md).
+
+With several boards, each page names its board, the one to build saying so (*Stripboard · Board A, the one to build · v1.2 · 13 × 15 holes*). The package holds only the board to build unless you tick **Include the other boards** under **Build package (zip)** (it shows only when the circuit has more than one board). Then each other board laid out goes in after it, as `stripboard <its name>.pdf` (colons, slashes and the like become dashes: *B: compact* goes in as `stripboard B- compact.pdf`), each checked against the circuit the same way; an empty or out-of-date one is left out and the index says so.

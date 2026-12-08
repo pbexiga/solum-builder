@@ -8,10 +8,11 @@ none; everything else is made here.
 """
 
 import html
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
+from urllib.parse import quote
 
 from solum.bias_sheet import BiasSheet, bias_page
 from solum.build_notes import notes_page
@@ -41,6 +42,18 @@ class Simulated:
     voltages: Mapping[str, float] | None = None  # the DC by net, for the parts list (D-446)
 
 
+@dataclass(frozen=True)
+class BoardPage:
+    """A board for the package (D-386, D-480): its file, its page or, when None, `why` it's
+    left out (a Note in the index); `what`, its row in the index when it isn't the one to
+    build (`CONTENTS` has that one's)."""
+
+    file: str
+    page: str | None
+    why: str = ""
+    what: str = ""
+
+
 # each file of the package, in the index's order: (name, what it is)
 CONTENTS = (
     ("parts-list.pdf", "The parts list: on the board, off it, the hardware, and what else to buy."),
@@ -66,10 +79,10 @@ def package_files(
     simulated: Simulated,
     web_dir: Path,
     wiring_dir: Path,
-    board_page: str | None = None,
+    boards: Sequence[BoardPage] = (),
 ) -> list[OutFile | tuple[str, bytes]]:
     """Every file but the index: the circuit file, the PDFs, the CSV, the SVG, the netlists;
-    `stripboard.pdf` from `board_page` when the kept board goes in (D-386). Raises
+    a PDF of each of `boards` that goes in, in their order (D-386, D-480). Raises
     ValueError for a drawing that isn't one (`schematic_page`)."""
     lines = bom(circuit, models, simulated.voltages)
     files: list[OutFile | tuple[str, bytes]] = [
@@ -82,8 +95,7 @@ def package_files(
     if simulated.bias is not None:
         files.append(("bias-sheet.pdf", pdf(bias_page(circuit, simulated.bias), web_dir)))
     files.append(("notes.pdf", pdf(notes_page(circuit), web_dir)))
-    if board_page is not None:
-        files.append(("stripboard.pdf", pdf(board_page, web_dir)))
+    files += [(b.file, pdf(b.page, web_dir)) for b in boards if b.page is not None]
     files.append(("wiring.pdf", pdf(wiring_page(circuit, wiring_dir, models), web_dir)))
     files += [OutFile(f"netlists/{f.name}", f.text) for f in simulated.netlists]
     return files
@@ -99,8 +111,10 @@ def index_page(
     ready: list[ReadyRow],
     dismissed: int,
     why_not: str = "",
+    contents: Sequence[tuple[str, str]] = CONTENTS,
 ) -> str:
-    """The package's index: Ready to build first (what's still open), then each file."""
+    """The package's index: Ready to build first (what's still open), then each file of
+    `contents` that's in it."""
     esc = html.escape
     body = "<h2>Ready to build</h2>\n"
     if ready:
@@ -112,10 +126,11 @@ def index_page(
     if dismissed:
         body += f"<p>{dismissed} dismissed in the Problems panel.</p>\n"
     links = ""
-    for file, what in CONTENTS:
+    for file, what in contents:
         if any(n == file or (n.startswith(file) and file.endswith("/")) for n in names):
             links += (
-                f'<tr><td><a href="{esc(file)}">{esc(file)}</a></td><td>{esc(what)}</td></tr>\n'
+                f'<tr><td><a href="{esc(quote(file))}">{esc(file)}</a></td>'
+                f"<td>{esc(what)}</td></tr>\n"
             )
     links += ('<tr><td><a href="circuit.json">circuit.json</a></td><td>The circuit file, to open '
               "in Solum Builder (File → Open).</td></tr>\n")  # fmt: skip
@@ -133,15 +148,16 @@ def build_package(
     ready: list[ReadyRow],
     dismissed: int,
     dirs: tuple[Path, Path],
-    board: tuple[str | None, str] = (None, ""),
+    boards: Sequence[BoardPage] = (),
 ) -> list[OutFile | tuple[str, bytes]]:
     """The package's files, the index first. `dirs`: the web folder (fonts) and the wiring
-    drawings' folder. `board`: the stripboard's page, or why there's none, a note under
-    Ready to build (D-386)."""
+    drawings' folder. `boards`: the one to build first, then the others when asked for
+    (D-480), each its page or why there's none, a note under Ready to build (D-386)."""
     web_dir, wiring_dir = dirs
-    board_page, board_why = board
-    files = package_files(circuit, models, svg, simulated, web_dir, wiring_dir, board_page)
-    notes = [ReadyRow("info", board_why)] if board_why else []
+    files = package_files(circuit, models, svg, simulated, web_dir, wiring_dir, boards)
+    notes = [ReadyRow("info", b.why) for b in boards if b.why]
+    at = [f for f, _ in CONTENTS].index("stripboard.pdf") + 1
+    contents = [*CONTENTS[:at], *((b.file, b.what) for b in boards if b.what), *CONTENTS[at:]]
     index = index_page(circuit, [_name(f) for f in files], [*ready, *notes], dismissed,
-                       simulated.why_not)  # fmt: skip
+                       simulated.why_not, contents)  # fmt: skip
     return [OutFile("index.html", index), *files]

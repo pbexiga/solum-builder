@@ -2,12 +2,15 @@
 board showing's history, the mark to build, a part gone from every board, and *Lay it out
 for me* into a new board."""
 
+import zipfile
+
 import pytest
 from playwright.sync_api import Page, expect
 
 from solum.yamlio import load_yaml
-from tests.ui.conftest import REPO
+from tests.ui.conftest import REPO, open_circuit
 from tests.ui.test_board import open_with_board, show_board
+from tests.ui.test_editor import menu
 
 pytestmark = pytest.mark.ui
 
@@ -232,3 +235,33 @@ def test_compare_shows_the_boards_at_one_scale_and_opens_one(
     expect(page.locator("#board-compare")).to_have_count(0)
     expect_tabs(page, ["A Build", "B *", "C"])  # B open to edit
     assert browser_errors == []
+
+
+def test_the_package_takes_the_other_boards_when_asked(page: Page, base_url: str) -> None:
+    """S4 (D-480): with several boards *Include the other boards* shows, off: the one to
+    build alone; on, the others after it, each under its own name. (One board: no box,
+    `test_the_kept_board_is_exported_drawn_by_the_board_canvas`.)"""
+    page.goto(base_url)
+    circuit = page.request.get(f"{base_url}api/starters/dallas-rangemaster").json()["circuit"]
+    plain = load_yaml(BOARD)
+    circuit |= {"boards": [{"name": "A", "layout": plain}, {"name": "B: compact", "layout": plain}],
+                "build": "B: compact"}  # fmt: skip
+    saved = page.request.post(
+        f"{base_url}api/circuits", data={"circuit": circuit, "name": "Two boards"}
+    )
+    assert saved.ok, saved.text()
+    open_circuit(page, base_url, "circuit/" + saved.json()["circuit"]["id"])
+    menu(page, "file-menu", "menu-export")
+    sheet = page.locator("#export")
+    others = sheet.locator("#export-others")
+    expect(others).to_be_visible()
+    expect(others).not_to_be_checked()
+    for ticked, want in (
+        (False, ["stripboard.pdf"]),
+        (True, ["stripboard.pdf", "stripboard A.pdf"]),
+    ):
+        others.set_checked(ticked)
+        with page.expect_download() as got:
+            sheet.locator("#export-package").click()
+        with zipfile.ZipFile(got.value.path()) as z:
+            assert [n.split("/", 1)[1] for n in z.namelist() if "/stripboard" in n] == want

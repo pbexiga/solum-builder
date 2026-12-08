@@ -57,8 +57,16 @@ def test_tabs_are_added_renamed_closed_brought_back_and_marked(
     expect_tabs(page, ["A Build", "B *"])
     expect(parts).to_have_count(on_a)  # a copy
 
-    page.locator("#board-tabs .board-tab[data-board='B'] .board-tab-label").dblclick()
+    tab_b = page.locator("#board-tabs .board-tab[data-board='B']")
+    before = tab_b.bounding_box()
+    tab_b.locator(".board-tab-label").dblclick()
     name = page.locator("#board-tabs input.board-tab-name")
+    expect(name).to_be_focused()
+    expect(name).to_have_attribute("maxlength", "60")
+    during = tab_b.bounding_box()
+    assert before and during
+    for side in ("x", "y", "width", "height"):  # a box in the label's place: nothing moves
+        assert during[side] == pytest.approx(before[side], abs=0.5), side
     name.fill("compact")
     name.press("Enter")
     expect(page.locator("#board-tabs .board-tab[data-board='compact']")).to_be_visible()
@@ -78,12 +86,12 @@ def test_tabs_are_added_renamed_closed_brought_back_and_marked(
     expect_tabs(page, ["A Build *", "compact", "B"])
 
     page.locator("#board-tabs .board-tab[data-board='B']").click(button="right")
-    page.locator(".menu button", has_text="Build this board").click()
+    page.locator(".menu button", has_text="Mark as production build").click()
     expect_tabs(page, ["A *", "compact", "B Build"])  # marked from its menu, A still showing
 
     page.locator("#board-tabs .board-tab[data-board='B'] .board-tab-close").click()
     ask = page.locator("#close-board")
-    expect(ask).to_contain_text("which board is built instead")
+    expect(ask).to_contain_text("This board is the production build: which board will replace it?")
     ask.locator("button[data-answer='build:compact']").click()
     expect_tabs(page, ["A *", "compact Build"])
     page.keyboard.press("Control+z")

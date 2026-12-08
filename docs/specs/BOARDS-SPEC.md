@@ -18,7 +18,7 @@ A circuit used to have one stripboard. Trying another layout, by hand or with *L
 - An empty board is a tab whose layout is null. *Clear board* empties the board showing and keeps its tab.
 
 ### The board to build (D-478)
-- **Exactly one board is always the one to build**, so Export never has to ask. At first it's board A; *Build this board* in another tab's menu moves the mark. Its tab carries a **Build** badge.
+- **Exactly one board is always the one to build**, so Export never has to ask. At first it's board A; *Mark as production build* in another tab's menu moves the mark. Its tab carries a **Build** badge.
 - Deleting the board to build asks which board takes over, with one button per board.
 
 ### Schematic edits reach every board (D-478)

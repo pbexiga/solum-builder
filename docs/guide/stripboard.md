@@ -24,13 +24,13 @@ Undo, Redo and History follow the view: the board has its own steps, so undoing 
 
 A circuit can keep up to three boards, to try another layout beside the first: a smaller one, one with a link fewer, one the app laid out. One of them is the board to build, the one the build package and Ready to build use.
 
-With one board, **+ Board** sits on the board's bar beside **Hide parts** and **Flip**. Click it for **Copy this board** (the same layout, to change) or **Empty board**. Once there are two, tabs run across the top of the board, as in a browser:
+With one board, **+ Board** sits on the board's bar after **Hide parts**, **Flip** and a divider. Click it for **Copy this board** (the same layout, to change) or **Empty board**. Once there are two, tabs take its place, as in a browser:
 
-- Each tab is a board, named **A**, **B**, **C** (a new board takes the first free letter). Double-click a name to rename it; a descriptive name helps when you come back to it (*B: compact, one link fewer*), and it's the name the build package gives it.
-- The tab marked **Build** is the board to build. Right-click another tab and choose **Build this board** to move the mark.
+- Each tab is a board, named **A**, **B**, **C** (a new board takes the first free letter). Double-click a name to rename it (a box opens in its place, up to 60 characters); a descriptive name helps when you come back to it (*B: compact, one link fewer*), and it's the name the build package gives it.
+- The tab marked **Build** is the board to build. Right-click another tab and choose **Mark as production build** to move the mark.
 - **+** after the tabs adds another (greyed at three: *Three boards already: delete one to add another.*).
-- **×** on a tab deletes that board after asking; when it's the one to build, the question also asks which board is built instead. **Ctrl+Z** right after brings it back as it was.
-- **Compare** shows the boards side by side (see *Comparing boards*, below).
+- **×** on a tab deletes that board after asking; when it's the one to build, the question says so (*This board is the production build: which board will replace it?*) and asks which. **Ctrl+Z** right after brings it back as it was.
+- **Compare**, the button with two boards side by side drawn on it, after **+**, shows the boards side by side (see *Comparing boards*, below).
 
 ![Two boards for the Rangemaster: A, marked Build, made by hand; B, laid out for me, showing](img/board-tabs.png)
 

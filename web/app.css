@@ -516,6 +516,10 @@ body[data-show="board"] .palette, body[data-show="board"] #schematic, body[data-
 .board-tools { position: absolute; left: 12px; top: 12px; display: flex; align-items: center; gap: 4px; max-width: calc(100% - 24px); }
 .board-tools[hidden] { display: none; }
 .board-tools button { padding: 3px 10px; }
+.board-tools .sep { width: 1px; align-self: stretch; margin: 2px 4px; background: var(--border); }
+.board-tools .board-plus, .board-tools .board-compare { display: flex; align-items: center; justify-content: center; width: 34px; padding: 3px 0; } /* one size (the user, 2026-12-08) */
+.board-tools .sep[hidden] { display: none; }
+.compare-icon { display: block; fill: none; stroke: currentColor; stroke-width: 1.5; }
 /* the boards' tabs (D-478): a browser's strip, + after it, Hide parts and Flip apart at its end */
 .board-tabs { display: flex; gap: 2px; min-width: 0; }
 .board-tabs[hidden], .board-tools .board-plus[hidden], .board-tools .board-add[hidden], .board-tools .board-compare[hidden] { display: none; }
@@ -523,12 +527,11 @@ body[data-show="board"] .palette, body[data-show="board"] #schematic, body[data-
 .board-tab.shown { background: var(--surface-2); color: var(--text); border-bottom-color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
 .board-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .board-tab-label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.board-tab-name { width: 12ch; padding: 1px 4px; font: 12px var(--font-ui); }
+.board-tab-name { box-sizing: border-box; min-width: 0; margin: 0; padding: 0 3px; border: 0; border-radius: 2px; outline: 1px solid var(--accent); background: var(--surface-0); color: var(--text); font: inherit; line-height: inherit; } /* in the label's place, its size: the tab doesn't move (the user, 2026-12-08) */
 .board-build { padding: 0 5px; border-radius: 3px; background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent-hi); font: 10px var(--font-ui); letter-spacing: 0.04em; text-transform: uppercase; }
 .board-tools .board-tab-close { padding: 0 5px; border: 0; background: none; color: var(--text-3); font-size: 14px; line-height: 1; }
 .board-tools .board-tab-close:hover { color: var(--text); }
-.board-tools .board-plus { padding: 3px 9px; }
-.board-tabs:not([hidden]) ~ .board-compare { margin-left: 8px; }
+
 .board-tabs:not([hidden]) ~ .board-hide { margin-left: 12px; }
 #board[data-tool="cuts"], #board[data-tool="links"] { cursor: crosshair; }
 #board.carrying { cursor: grabbing; }
@@ -1158,6 +1161,8 @@ table.readout tr.rail th { color: var(--text-2); }
 .influence-pick .tag { color: var(--warning); font-size: 11px; white-space: nowrap; }
 .influence-at { margin: 0 0 4px; color: var(--text-2); }
 button.link { padding: 0; border: 0; background: none; color: var(--accent-hi); font: inherit; text-decoration: underline; cursor: pointer; }
+#export a { color: var(--accent-hi); }
+#export a:hover, #export button.link:hover { color: var(--accent); }
 .influence-slider .slider-row { margin: 6px 0 2px; }
 /* the ranked parts scroll at the DC list's height, so the plot stays in view (D-102) */
 .influence-rows { max-height: 200px; overflow-y: auto; padding-right: 4px; }

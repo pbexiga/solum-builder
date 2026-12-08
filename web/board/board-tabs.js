@@ -4,14 +4,14 @@
  * × to close it), **+** after them (*Copy this board* / *Empty board*, at most three),
  * **Compare** (D-479), and Hide parts and Flip at the right end. With one board there are no tabs: only **+ Board**
  * beside Hide parts and Flip. A double-click on a tab renames it in place; right-click
- * (or the tab's menu) has Rename, *Build this board* and Delete. The root makes every
+ * (or the tab's menu) has Rename, *Mark as production build* and Delete. The root makes every
  * change (one step in the board showing's history, D-478); this only draws and asks.
  */
 
 import { ask } from "../editor/form.js";
 import { openMenu } from "../menus.js";
 import { h } from "../panels.js";
-import { MAX_BOARDS, boardNames, nameRefused } from "./boards.js";
+import { MAX_BOARDS, NAME_MAX, boardNames, nameRefused } from "./boards.js";
 
 /**
  * @typedef {{
@@ -45,7 +45,7 @@ async function askClose(circuit, name) {
     id: "close-board",
     title: `Delete board ${name}?`,
     text: building
-      ? `Its layout goes with it, and it's the one to build: which board is built instead? Edit → Undo brings it back.`
+      ? `This board is the production build: which board will replace it? Its layout goes with it; Edit → Undo brings it back.`
       : "Its layout goes with it. Edit → Undo brings it back.",
     cancel: "cancel",
     buttons: [
@@ -60,7 +60,8 @@ async function askClose(circuit, name) {
 }
 
 /**
- * @param {HTMLElement} host the Board view's tool row (`#board-tools`), Hide parts and Flip in it
+ * @param {HTMLElement} host the Board view's tool row (`#board-tools`): Hide parts, Flip and a divider in it; + Board
+ *   goes after them, and the tabs take its place once there are two boards (the user, 2026-12-08)
  * @param {TabsApp} app
  */
 export function boardTabs(host, app) {
@@ -68,12 +69,18 @@ export function boardTabs(host, app) {
   const plus = /** @type {HTMLButtonElement} */ (h("button", { type: "button", id: "board-plus", class: "board-plus board-toggle", "aria-haspopup": "menu", "aria-label": "Add a board" }, ["+"]));
   const addOne = /** @type {HTMLButtonElement} */ (h("button", { type: "button", id: "board-add", class: "board-add board-toggle", "aria-haspopup": "menu" }, ["+ Board"]));
   addOne.title = plus.title = "Add a board: a copy of this one, or an empty one, to try another layout beside it";
-  const compare = h("button", { type: "button", id: "board-compare-button", class: "board-compare board-toggle", title: "See the boards side by side, at one scale, each with its size and check" }, ["Compare"]);
+  // two boards side by side, drawn (not a font's glyph, which falls back unevenly)
+  const sideBySide = new DOMParser().parseFromString(
+    '<svg xmlns="http://www.w3.org/2000/svg" class="compare-icon" viewBox="0 0 16 12" width="16" height="12" aria-hidden="true"><rect x="0.75" y="0.75" width="6" height="10.5" rx="1"/><rect x="9.25" y="0.75" width="6" height="10.5" rx="1"/></svg>',
+    "image/svg+xml").documentElement;
+  const compare = h("button", { type: "button", id: "board-compare-button", class: "board-compare board-toggle", "aria-label": "Compare", title: "Compare: the boards side by side, at one scale, each with its size and check" }, [document.importNode(sideBySide, true)]);
   compare.addEventListener("click", () => app.compare());
-  host.prepend(strip, plus, compare);
-  host.append(addOne);
+  const divider = h("span", { class: "sep", "aria-hidden": "true" });
+  host.append(addOne, strip, plus, divider, compare);
   /** @type {string | null} the tab being renamed */
   let renaming = null;
+  /** The label's size as the rename started: the box takes its place at that size. */
+  let renameSize = { width: 0, height: 0 };
 
   /** *Copy this board* / *Empty board* under the button pressed. @param {HTMLButtonElement} button */
   const addMenu = (button) => {
@@ -95,7 +102,7 @@ export function boardTabs(host, app) {
     const isBuild = app.circuit()?.build === name;
     openMenu(x, y, [
       { label: "Rename…", run: () => startRename(name) },
-      { label: "Build this board", hint: isBuild ? "it's the one to build" : "the one Export and Ready to build use", disabled: isBuild, run: () => app.mark(name) },
+      { label: "Mark as production build", hint: isBuild ? "it's the production build" : "the one Export and Ready to build use", disabled: isBuild, run: () => app.mark(name) },
       "-",
       { label: "Delete board…", run: () => void closeAsked(name) },
     ]);
@@ -109,6 +116,8 @@ export function boardTabs(host, app) {
 
   /** Rename tab `name` in place: Enter or a click away keeps a good name, Esc puts it back. @param {string} name */
   function startRename(name) {
+    const label = [...strip.querySelectorAll(".board-tab")].find((t) => /** @type {HTMLElement} */ (t).dataset.board === name)?.querySelector(".board-tab-label");
+    renameSize = label?.getBoundingClientRect() ?? { width: 0, height: 0 };
     renaming = name;
     render();
     const input = /** @type {HTMLInputElement | null} */ (strip.querySelector("input.board-tab-name"));
@@ -142,7 +151,7 @@ export function boardTabs(host, app) {
     /** @type {HTMLElement} */
     let label;
     if (renaming === name) {
-      const input = /** @type {HTMLInputElement} */ (h("input", { type: "text", class: "board-tab-name", value: name, maxlength: "60", "aria-label": `New name for board ${name}` }));
+      const input = /** @type {HTMLInputElement} */ (h("input", { type: "text", class: "board-tab-name", value: name, maxlength: String(NAME_MAX), "aria-label": `New name for board ${name}`, ...(renameSize.width ? { style: `width: ${renameSize.width}px; height: ${renameSize.height}px` } : {}) }));
       input.addEventListener("keydown", (e) => {
         e.stopPropagation(); // the editor's keys stay out of the name
         input.setCustomValidity("");
@@ -187,7 +196,7 @@ export function boardTabs(host, app) {
     const several = names.length > 1;
     if (renaming && !names.includes(renaming)) renaming = null;
     const shown = app.showing();
-    strip.hidden = plus.hidden = compare.hidden = !several;
+    strip.hidden = plus.hidden = divider.hidden = compare.hidden = !several;
     addOne.hidden = several;
     strip.replaceChildren(...(several ? names.map((n) => tab(n, n === shown, n === circuit?.build)) : []));
     const full = names.length >= MAX_BOARDS;

@@ -49,15 +49,16 @@ are theirs: merging, tagging, approving and publishing (D-331).
    checks the tag is `v` + `__version__`, runs the same `make mac-app` (tests, app, smoke
    test, `.dmg`) and attests where the `.dmg` came from (about 20 minutes). When the Mac build
    and both Linux rows are green, the `draft` job makes a **draft release** with the `.dmg`
-   and its `.sha256`, and the `image` job publishes the Docker image as `<version>` and
-   `latest` ([The published image](#the-published-image)). Any of them red: no draft and no
-   image.
+   and its `.sha256`, and the `image` job checks the two processors' Docker images join into
+   one; nothing is named yet ([The published image](#the-published-image)). Any of them red:
+   no draft and no image.
 12. **Finish the draft.** Download its `.dmg` and open it on your Mac: it must ask for Open
    Anyway (it's the downloaded one now), then run a starter. Paste *What's new* into the
    notes (drafted in step 13; the template, `packaging/mac/release-notes.md`, has the rest: the Open Anyway steps, that
    it's signed by us and not by Apple, `make mac-app`, how to check the download, Docker's
    update). Once the app is signed by a Developer ID, replace the template's "Why macOS asks"
-   paragraph. Then **Publish release**. Then, in an empty folder, the README's Docker steps
+   paragraph. Then **Publish release**: the **Publish** workflow names the Docker image
+   `<version>` and `latest` (a minute; check it went green). Then, in an empty folder, the README's Docker steps
    (download `compose.yaml`, `docker compose pull`, `docker compose up -d`): it must pull the
    new version (Help → About) and run a starter.
 13. **What's new** *(agent, while the build runs)*: drafted for the maintainer to edit and
@@ -113,33 +114,39 @@ before every pull request.
 ## The published image
 
 From a tag, each Linux row pushes the image it has just smoke-tested to GitHub's registry
-by its digest, with no name (the same layers, from the build's cache). When both rows and
-the Mac build are green, the `image` job joins the two into one name that serves either
-processor, `ghcr.io/pbexiga/solum-builder`, tagged `<version>` and `latest` (D-473). This
-is what `compose.yaml` pulls; it still builds from the Dockerfile when it can't.
+by its digest, with no name (the same layers, from the build's cache) and no provenance
+attestation, so the package page lists only linux/amd64 and linux/arm64. When both rows and
+the Mac build are green, the tag's `image` job checks the two join into one and leaves
+their digests as the run's `image` artifact (kept 90 days). **Publish release** starts the
+**Publish** workflow (`.github/workflows/publish.yml`): it finds the tag's green Release run,
+joins the two into one name that serves either processor, `ghcr.io/pbexiga/solum-builder`,
+and tags it `<version>` and `latest` (D-473, D-476). A draft that's never published puts
+nothing out. This is what `compose.yaml` pulls; it still builds from the Dockerfile when it
+can't.
+
+- **Nothing to set up.** A package a workflow pushes with the run's own token takes the
+  repository's visibility and is linked to it: 1.4.0's came out public by itself.
 
 - **Not when a row is off.** With `LINUX_CHECKS` set to `x64`, `arm` or `off`, nothing is
-  published: an image for one processor would replace `latest` for everyone. Publish by
-  hand then, or re-run the tag with both rows.
+  published, and the Publish workflow fails (red, nothing named): an image for one
+  processor would replace `latest` for everyone. Re-run the tag's Release run with both
+  rows, then re-run the Publish run.
 - **The registry keeps its own copy.** Deleting a release or a tag on GitHub leaves its image
   where it was, and `latest` still points at it. **A bad release:** on the repository's
   **Packages → solum-builder → Package settings** (or *Manage versions*), delete the bad
   version, then point `latest` back at the last good one:
   `docker buildx imagetools create -t ghcr.io/pbexiga/solum-builder:latest ghcr.io/pbexiga/solum-builder:<good version>`
-  (after `docker login ghcr.io` with a token that may write packages). A re-run of the same
-  tag overwrites both names.
-- **Leftovers.** A run that pushed one row and then failed leaves an untagged version on the
-  Packages page; delete it there, or leave it (it is never pulled).
+  (after `docker login ghcr.io` with a token that may write packages). A re-run of the
+  Publish run overwrites both names.
+- **Leftovers.** A run that pushed one row and then failed, or a draft deleted unpublished,
+  leaves untagged versions on the Packages page; delete them there, or leave them (they are
+  never pulled).
 
 ## Once, in the repository's settings
 
 - **Environments → New environment `release`**: Required reviewers, yourself; *Prevent
   self-review* off (you are the one who tags). Deployment branches and tags: *Selected*,
   the tag rule `v*` and the branch `main`.
-- **The package, after the first published image:** Packages → solum-builder → Package
-  settings → *Change visibility* → **Public** (a new package starts private, so nobody
-  could pull it), and check it is linked to this repository (the image's
-  `org.opencontainers.image.source` label does it).
 - **Rules → New tag ruleset** for `v*`: restrict creations, updates and deletions, with
   yourself (repository admin) in the bypass list, so only you can push a release tag.
 - **Signing, when there's an Apple Developer account** (the workflow signs only when they

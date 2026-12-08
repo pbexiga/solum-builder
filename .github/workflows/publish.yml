@@ -1,0 +1,59 @@
+# The Docker image, named when the maintainer publishes a release (D-476). The tag's Release
+# run (release.yml) pushed both processors' images by digest, with no name, and left their
+# digests and the version as its `image` artifact; this joins them into one image that
+# serves either processor and tags it ghcr.io/<owner>/solum-builder:<version> and :latest.
+# A draft that's never published puts nothing out. No artifact (a Linux row was off, or the
+# run failed): this fails and names nothing (docs/maintain/release.md, "The published image").
+name: Publish
+run-name: Publish ${{ github.event.release.tag_name }}
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-${{ github.event.release.tag_name }}
+  cancel-in-progress: false
+
+jobs:
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read  # the tag's Release run and its artifact
+      packages: write
+    steps:
+      - name: The tag's Release run and its image artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          run="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow release.yml --branch "$TAG" \
+            --event push --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
+          [ -n "$run" ] || { echo "::error::no green Release run for $TAG: nothing named"; exit 1; }
+          gh run download "$run" --repo "$GITHUB_REPOSITORY" --name image --dir "$RUNNER_TEMP/image" || {
+            echo "::error::Release run $run for $TAG left no image (a Linux row off?): nothing named"; exit 1; }
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069  # v4.4.1
+
+      - name: Both images under one name, <version> and latest
+        env:
+          TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          VERSION="$(cat "$RUNNER_TEMP/image/version")"
+          [ "v$VERSION" = "$TAG" ] || { echo "::error::the artifact is for $VERSION, the release is $TAG"; exit 1; }
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          sources=()
+          while read -r digest; do
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::not a digest: $digest"; exit 1; }
+            sources+=("$image@$digest")
+          done <"$RUNNER_TEMP/image/digests"
+          [ "${#sources[@]}" -eq 2 ] || { echo "::error::expected two digests, one per processor: ${sources[*]}"; exit 1; }
+          docker buildx imagetools create -t "$image:$VERSION" -t "$image:latest" "${sources[@]}"
+          docker buildx imagetools inspect "$image:$VERSION"

@@ -1,11 +1,12 @@
-# A release, built by GitHub from a tagged commit (D-330, D-346, D-473). A v* tag builds the
+# A release, built by GitHub from a tagged commit (D-330, D-346, D-473, D-476). A v* tag builds the
 # Docker image on x86-64 and ARM64 Linux from a clean checkout and smoke-tests it (`linux`), builds
 # the Mac app with the same `make mac-app` as on a Mac and attests where it came from
 # (`mac-app`, after the maintainer's Approve in the `release` environment), and, only when
 # all are green, leaves a draft release with the .dmg for the maintainer to write up and
-# publish (`draft`) and publishes the image as ghcr.io/<owner>/solum-builder:<version> and
-# :latest, both processors in one (`image`). Run by hand (Actions → Release → Run workflow) it does the same but
-# the draft and the image: the .dmg stays a workflow artifact, a check before tagging.
+# publish (`draft`), and checks the two images join into one and hands their digests to
+# publish.yml (`image`), which names them <version> and :latest when the release is
+# published. Run by hand (Actions → Release → Run workflow) it does the same but the draft
+# and the image: the .dmg stays a workflow artifact, a check before tagging.
 # The repository variable LINUX_CHECKS picks the Linux rows: both (unset), x64, arm or off
 # (docs/maintain/release.md).
 # Signed and notarised only when the certificate secrets exist; pull requests never run this.
@@ -68,8 +69,8 @@ jobs:
         if: always()
         run: docker logs solum 2>&1 | tail -50 || true
 
-      # From a tag, the image just tested goes to GitHub's registry with no name yet (by
-      # its digest); `image` names it only when every row and the Mac build are green.
+      # From a tag, the image just tested goes to GitHub's registry with no name (by its
+      # digest); publish.yml names it when the release is published (D-476).
       - name: Signed in to GitHub's registry
         if: github.ref_type == 'tag'
         env:
@@ -87,6 +88,9 @@ jobs:
           context: .
           target: runtime
           outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          # No build-provenance attestation: each is an extra "unknown/unknown" row on the
+          # package page (D-476); the image's labels say where it came from
+          provenance: false
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.version=${{ env.VERSION }}
@@ -110,6 +114,7 @@ jobs:
           path: ${{ runner.temp }}/digests/*
           if-no-files-found: error
           retention-days: 1
+          overwrite: true  # a re-run of the tag
 
   mac-app:
     runs-on: macos-latest  # Apple Silicon; make mac-app refuses anything else
@@ -240,11 +245,12 @@ jobs:
             --title "Solum Builder $VERSION" --notes-file "$RUNNER_TEMP/notes.md" \
             "$dmg" "$dmg.sha256"
 
-  # The published image (D-473): from a tag, when both Linux rows and the Mac build are
-  # green, the two rows' images joined into one name that serves either processor, tagged
-  # <version> and latest. Not when LINUX_CHECKS leaves a row out: an image for one
-  # processor only would replace `latest` for everyone. Deleting a release or a tag
-  # leaves this in the registry (docs/maintain/release.md, "A bad release").
+  # The image to publish (D-473, D-476): from a tag, when both Linux rows and the Mac build
+  # are green, checks the two rows' images join into one that serves either processor and
+  # leaves their digests and the version as the `image` artifact. Nothing is named here:
+  # publish.yml tags them <version> and latest when the release is published, so a draft
+  # that's never published puts nothing out. Not when LINUX_CHECKS leaves a row out: an
+  # image for one processor only would replace `latest` for everyone.
   image:
     needs: [linux, mac-app]
     if: >-
@@ -255,7 +261,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
-      packages: write
+      packages: read
     steps:
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131  # v7.0.0
         with:
@@ -265,7 +271,7 @@ jobs:
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069  # v4.4.1
 
-      - name: Both images under one name, <version> and latest
+      - name: Both images join into one (a dry run; nothing pushed or named)
         env:
           TOKEN: ${{ github.token }}
           VERSION: ${{ needs.mac-app.outputs.version }}
@@ -276,5 +282,16 @@ jobs:
           sources=()
           for digest in *; do sources+=("$image@sha256:$digest"); done
           [ "${#sources[@]}" -eq 2 ] || { echo "::error::expected two digests, one per processor: ${sources[*]}"; exit 1; }
-          docker buildx imagetools create -t "$image:$VERSION" -t "$image:latest" "${sources[@]}"
-          docker buildx imagetools inspect "$image:$VERSION"
+          docker buildx imagetools create --dry-run "${sources[@]}"
+          mkdir -p "$RUNNER_TEMP/image"
+          printf '%s\n' "$VERSION" >"$RUNNER_TEMP/image/version"
+          printf '%s\n' "${sources[@]#"$image@"}" >"$RUNNER_TEMP/image/digests"
+
+      - name: The version and digests, for publish.yml
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: image
+          path: ${{ runner.temp }}/image/*
+          if-no-files-found: error
+          retention-days: 90  # the most GitHub keeps: the release may wait to be published
+          overwrite: true  # a re-run of the tag

@@ -517,7 +517,7 @@ body[data-show="board"] .palette, body[data-show="board"] #schematic, body[data-
 .board-tools[hidden] { display: none; }
 .board-tools button { padding: 3px 10px; }
 .board-tools .sep { width: 1px; align-self: stretch; margin: 2px 4px; background: var(--border); }
-.board-tools .board-plus, .board-tools .board-compare { display: flex; align-items: center; justify-content: center; width: 34px; padding: 3px 0; } /* one size (the user, 2026-12-08) */
+.board-tools .board-plus, .board-tools .board-compare { display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 34px; height: 20px; padding: 0; line-height: 1; } /* one size (the user, 2026-12-08) */
 .board-tools .sep[hidden] { display: none; }
 .compare-icon { display: block; fill: none; stroke: currentColor; stroke-width: 1.5; }
 /* the boards' tabs (D-478): a browser's strip, + after it, Hide parts and Flip apart at its end */

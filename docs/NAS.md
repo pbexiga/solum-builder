@@ -3,6 +3,8 @@
 Any machine that runs Docker (or Podman) runs Solum Builder: each release is published as an image for x86-64 and ARM64 in one, `ghcr.io/pbexiga/solum-builder`, and Docker picks the one the NAS needs (D-473).
 
 ## A. Pull the published image
+The NAS needs only `compose.yaml`, not the repository: the image has everything else in it.
+
 SSH in to the NAS (use `sudo` unless your user is in the `docker` group) and make a folder for it, e.g. `/path/to/solum/`, with `compose.yaml` in it:
 ```sh
 mkdir -p /path/to/solum && cd /path/to/solum
@@ -19,7 +21,7 @@ To update later: `sudo docker compose pull`, then `sudo docker compose up -d`.
 For a machine that can't reach GitHub's registry, or to build from the source you have. Copy the whole repo to the NAS (or `git clone` it there), then:
 ```sh
 cd /path/to/solum
-sudo docker compose build
+sudo docker compose build    # or `docker compose up -d --build` to build and serve in one
 sudo docker compose run --rm solum-builder solum bench
 ```
 Needs internet access on the NAS (Debian packages and PyPI); the build takes a few minutes. To update: `git pull`, then the same again.

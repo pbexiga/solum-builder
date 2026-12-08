@@ -251,6 +251,40 @@ def test_a_peek_covers_its_own_large_view(page: Page, base_url: str) -> None:
     expect(frequency).to_be_visible()
 
 
+def test_a_peek_while_the_side_slides_away_clips_its_large_view_where_it_will_be(
+    page: Page, base_url: str
+) -> None:
+    """Peeking while a just-hidden side still slides away: its large view is clipped where
+    the column will be, not measured from where it is part way. The bar's dwell (150 ms)
+    is shorter than the slide (180 ms), so a quick hand did this; the clip came up to
+    ~50 px short and the test above caught it only some runs. A 3 s slide makes it sure."""
+    open_circuit(page, base_url, "ts808")
+    frequency = page.locator("#panel-frequency")
+    panels = page.locator("aside.panels")
+    page.locator("#frequency-expand").click()
+    expect(frequency).to_have_class(re.compile(r"\blarge-view\b"))
+    page.keyboard.press("]")
+    expect(panels).to_have_class(HIDDEN)
+    page.wait_for_timeout(400)
+    rest = panels.bounding_box()  # where the hidden column rests
+    assert rest
+    page.keyboard.press("]")
+    expect(panels).not_to_have_class(HIDDEN)
+    page.wait_for_timeout(400)
+    page.add_style_tag(content=".side-pane { transition-duration: 3s !important; }")
+    page.keyboard.press("]")
+    expect(panels).to_have_class(HIDDEN)
+    page.mouse.move(*bar_point(page, "right"))
+    expect(panels).to_have_class(re.compile(r"\bside-peek\b"))
+    out = frequency.bounding_box()
+    assert out
+    inset = page.evaluate(
+        "parseFloat(document.querySelector('#panel-frequency').style.clipPath.split(' ')[1])"
+    )
+    # shown up to where the peeking column's left edge will be: its resting place less its width
+    assert out["x"] + out["width"] - inset == pytest.approx(rest["x"] - rest["width"], abs=2)
+
+
 def test_a_drag_reaching_the_bar_does_not_peek(page: Page, base_url: str) -> None:
     open_circuit(page, base_url, "ts808")
     page.keyboard.press("[")

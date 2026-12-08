@@ -606,17 +606,69 @@ def board_review(page: Page, base: str) -> None:
     shoot(page, "board-review", "section.canvas")
 
 
-def box_view(page: Page, base: str) -> None:
-    """Box view on the Rangemaster's hand-made board: on each box's floor (D-440)."""
+def two_boards(page: Page, base: str, name: str) -> None:
+    """The Rangemaster with two boards, in the Board view: A its hand-made board (the one to
+    build), B laid out *Into a new board* and kept, B showing (D-478); saved as `name` (one
+    file per picture: a name already taken is refused), so Export sees both."""
     circuit = page.request.get(f"{base}api/starters/dallas-rangemaster").json()["circuit"]
     circuit |= one_board(load_yaml(REPO / "tests/fixtures/stripboard/rangemaster.yaml"))
-    opened_drawn(page, base, circuit, "Rangemaster board")
+    opened_drawn(page, base, circuit, name)
     page.wait_for_selector("#board-button")
     page.locator("#board-button").click()
+    page.wait_for_selector("#board .board-part")
     page.locator("#board-settings summary").click()
+    page.locator("#board-layout").click()
+    page.locator("#layout-dialog button[data-answer='new']").click()
+    review = page.locator(".compact-review")
+    review.wait_for(timeout=600_000)
+    review.locator("[data-review='keep']").click()
+    review.wait_for(state="hidden")
+    page.locator("#board-tabs .board-tab[data-board='B']").wait_for()
+    page.keyboard.press("Escape")
+    page.keyboard.press("Control+s")
+    page.wait_for_function("!document.title.startsWith('•')", timeout=10_000)
+
+
+def board_tabs(page: Page, base: str) -> None:
+    """The two boards' tabs: A marked Build, B (laid out for me) showing."""
+    two_boards(page, base, "Rangemaster tabs")
+    page.locator("#board-settings summary").click()  # closed again
+    page.get_by_role("button", name="Fit").click()
+    shoot(page, "board-tabs", "section.canvas")
+
+
+def board_compare(page: Page, base: str) -> None:
+    """Compare on the two boards: one scale, each with its size and check (D-479)."""
+    two_boards(page, base, "Rangemaster compare")
+    page.locator("#board-compare-button").click()
+    sheet = page.locator("#board-compare")
+    for name in "AB":
+        check = sheet.locator(f".compare-panel[data-board='{name}'] .compare-check")
+        check.wait_for()
+        page.wait_for_function(
+            "el => el.innerText !== 'Checking…'", arg=check.element_handle(), timeout=60_000
+        )
+    shoot(page, "board-compare", "#board-compare")
+
+
+def box_view(page: Page, base: str) -> None:
+    """Box view on the Rangemaster's two boards: B on each box's floor, the chips to
+    switch boards at the top (D-440, D-479)."""
+    two_boards(page, base, "Rangemaster boxes")
     page.locator("#board-box-view").click()
     page.wait_for_selector("#box-view .box-card")
+    page.wait_for_selector("#box-view .board-chip")
     shoot(page, "box-view", "#box-view")
+
+
+def export_boards(page: Page, base: str) -> None:
+    """Export with two boards: *Include the other boards* under the build package (D-480)."""
+    two_boards(page, base, "Rangemaster export")
+    page.locator("#board-button").click()  # back to the schematic
+    menu(page, "file-menu", "menu-export")
+    page.wait_for_selector("#export-others")
+    page.locator("#export-others").check()
+    shoot(page, "export-boards", "#export")
 
 
 def tube_probe(page: Page, base: str) -> None:
@@ -669,8 +721,11 @@ SHOTS: dict[str, Callable[[Page, str], None]] = {
     "board-layout": board_layout,
     "board-review": board_review,
     "box-view": box_view,
+    "board-tabs": board_tabs,
+    "board-compare": board_compare,
     "tube-probe": tube_probe,
     "export": export,
+    "export-boards": export_boards,
     "settings": settings,
     "settings-mac": settings_mac,
     "calculators": calculators,

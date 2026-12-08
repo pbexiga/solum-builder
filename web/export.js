@@ -64,7 +64,7 @@ export async function exportSheet(open) {
   });
   links.push(h("li", {}, [schematicPdf, h("span", { class: "hint-text" }, [" \u00b7 A4 landscape"])]));
   const boardPdf = h("button", { type: "button", class: "link", id: "export-stripboard-pdf" }, ["Stripboard (PDF)"]);
-  const boardNote = h("span", { class: "hint-text", "aria-live": "polite" }, [" \u00b7 the kept board at real size, with its cuts, links and wires"]);
+  const boardNote = h("span", { class: "hint-text", "aria-live": "polite" }, [" \u00b7 the board to build at real size, with its cuts, links and wires"]);
   boardPdf.addEventListener("click", async () => {
     const drawn = await boardSvgs(target);
     if (!drawn.board) return void (boardNote.textContent = " \u00b7 No stripboard layout kept in the last save.");

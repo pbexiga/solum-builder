@@ -32,6 +32,8 @@ With one board, **+ Board** sits on the board's bar beside **Hide parts** and **
 - **×** on a tab deletes that board after asking; when it's the one to build, the question also asks which board is built instead. **Ctrl+Z** right after brings it back as it was.
 - **Compare** shows the boards side by side (see *Comparing boards*, below).
 
+![Two boards for the Rangemaster: A, marked Build, made by hand; B, laid out for me, showing](img/board-tabs.png)
+
 Each board keeps its own Undo history: undoing on board B never undoes a step on board A. The schematic is shared: a part added to it appears in every board's tray, and each board is checked against the circuit on its own. The Warnings and Nets panes, the Notes and the Problems panel's board rows are for the board showing; with several boards a board row names it (*Board B: …*), and Ready to build names the one to build (*Board A (Build): …*).
 
 ### Comparing boards
@@ -39,6 +41,8 @@ Each board keeps its own Undo history: undoing on board B never undoes a step on
 **Compare** opens the boards in a sheet, side by side or one above another, whichever draws them larger. Each has its size over it (*12 × 9 holes (30 × 23 mm), 1 cut, 2 links*, with the Build mark on the one to build) and its check under it: *Matches the circuit.*, or what's left (parts to place, shorts, nets done). An empty board says *Empty board*.
 
 All the boards are drawn at one scale from their top-left corner, so the same hole sits in the same place on each. Zoom and scroll one and the others follow; **Linked** turns that off (**Unlinked**: each moves alone) and on again. **Fit** fits them all again. A chip at the top hides or shows each board; the last one shown can't be hidden. Compare is for looking only: click a board to open it for editing, or press Esc to go back where you were.
+
+![Compare: the Rangemaster's two boards side by side at one scale, each with its size and check](img/board-compare.png)
 
 ## The tray
 
@@ -235,7 +239,7 @@ Under **While editing**:
 
 **Box view…** shows the board on the floor of each of six standard boxes (1590A, 1590B, 125B, 1590N1, 1590BB, 1590XX), all to one scale so they compare, the board centred on each. Each box's card gives its inside and outside sizes and says *Fits* with the room spare along and across (*Fits turned* when the board goes in the other way round), or *Too small* and by how much. Click a box to see it larger; **← All boxes** goes back. The pots, jacks and footswitch on the lid need room too, so a board that only just fits on the floor may not fit under them. With no board laid out, it shows the boxes' sizes alone. With several boards, chips at the top (the board showing pressed) put another board in the boxes; an empty one says so (*Board C isn't laid out yet*). Nothing is saved: the app doesn't keep a box with the circuit. The sizes are from the makers' drawings (Hammond's, and Tayda's for the 125B), inside measured at the floor.
 
-![Box view: the Rangemaster's board on the floor of each standard box, each saying Fits and the room spare](img/box-view.png)
+![Box view: the Rangemaster's board B on the floor of each standard box, each saying Fits and the room spare, the chips A and B at the top](img/box-view.png)
 
 A trimmer goes on as the square single-turn kind (triangle, Bourns 3362P) unless its form's **Board trimmer** says in line (Bourns 3296W); a placed one's right-click menu changes it too. A surface-mount transistor goes on the board on a TO-92 adapter, set by its form's **Mounting**.
 
@@ -265,3 +269,5 @@ File → **Export…** offers **Stripboard (PDF)**, and the build package includ
 A board that no longer matches the circuit is left out of the package, and its index says what doesn't match. See [Export and build](export.md).
 
 With several boards, each page names its board, the one to build saying so (*Stripboard · Board A, the one to build · v1.2 · 13 × 15 holes*). The package holds only the board to build unless you tick **Include the other boards** under **Build package (zip)** (it shows only when the circuit has more than one board). Then each other board laid out goes in after it, as `stripboard <its name>.pdf` (colons, slashes and the like become dashes: *B: compact* goes in as `stripboard B- compact.pdf`), each checked against the circuit the same way; an empty or out-of-date one is left out and the index says so.
+
+![Export with two boards: Include the other boards ticked under Build package](img/export-boards.png)

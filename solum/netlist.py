@@ -643,6 +643,7 @@ def _doubler_diode(e: _Emitter, p: ChargePump, low: Diode, node: str, junction: 
 
 
 REG_SMOOTH = 0.1  # volts: how gently the regulator's output bends into dropout and to 0 V
+REG_BIAS_FULL = 1.0  # volts in to gnd from which the regulator's bias current is whole (D-474)
 
 
 def _soft_min(a: str, b: str) -> str:
@@ -684,7 +685,13 @@ def _regulator(e: _Emitter, p: Regulator) -> None:
     r_out = spice_number(k["r_out"])
     e.add(element_name("B", p.ref, "v"), inner, gnd, f"V={{{floor}}}")
     e.add(element_name("R", p.ref, "out"), inner, out, r_out)
-    draw = f"(v({inner},{gnd})-v({out},{gnd}))/{r_out}+{spice_number(k['i_bias'])}"
+    # its bias current flows only while the chip has a supply across in and gnd: none at
+    # 0 V, all of it from 1 V (in use there's always its dropout or more), a smoothstep
+    # between, so a gnd on nothing isn't pushed to i_bias × the leak below (tens of kV)
+    # (D-474); exactly zero, as any curve that only tends to it leaves the pin volts out
+    x = f"min(max({vi}/{spice_number(REG_BIAS_FULL)},0),1)"
+    on = f"({x}*{x}*(3-2*{x}))"
+    draw = f"(v({inner},{gnd})-v({out},{gnd}))/{r_out}+{spice_number(k['i_bias'])}*{on}"
     e.add(element_name("B", p.ref, "in"), vin, gnd, f"I={{{draw}}}")
     # a leak from gnd to out: in dropout the output no longer depends on gnd, so a gnd
     # (an LM317's ADJ) with nothing else on it would leave the matrix singular (D-437)

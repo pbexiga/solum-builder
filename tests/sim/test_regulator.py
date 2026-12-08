@@ -125,3 +125,26 @@ def test_a_78l09_from_18_v_at_80_ma_is_too_hot_and_its_view_says_so(sim: Simulat
         "regulator-too-hot",
         "regulator-runs-hot",
     }
+
+
+@pytest.mark.parametrize("model", ["LM317", "78L12"])
+def test_a_lifted_gnd_pin_solves_with_its_bias_current_gone(
+    sim: Simulator, engine: NativeNgspice, model: str
+) -> None:
+    """Its gnd (an LM317's ADJ) on nothing: the bias current has nowhere to go, as on the
+    bench, so the model's fades out below 0.5 V from input to gnd instead of driving the pin
+    to tens of kilovolts through the leak (the 78L12 read 873 MV). ngspice solves it, gmin
+    stepping completing, with nothing failed or singular (the Mac's build had called it a
+    singular matrix), the output near the input, as an LM317 with ADJ open rises. Found by
+    the mutation test's lift-pin on the Archibald2022's heater LM317."""
+    from solum.netlist import Op, generate_netlist
+
+    b = (
+        CircuitBuilder("lifted").rail("V+", 9)
+        .part("V1", "vsource", "VS", "0", value=12.0)
+        .part("U1", "regulator", "VS", "o", "nc", model=model)
+        .part("R1", "resistor", "o", "0", value="42")
+    )  # fmt: skip
+    log = engine.run(generate_netlist(b.build(), sim.models, Op()).text).log
+    assert not [line for line in log if "failed" in line or "singular" in line.lower()]
+    assert 9.0 < sim.op(b.build()).voltages["o"] < 12.0

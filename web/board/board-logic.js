@@ -264,6 +264,42 @@ export function valueOf(circuit, ref, refs) {
 }
 
 /**
+ * A board's check in a line, under it in Compare (D-479): "Matches the circuit", or what's
+ * left: "3 parts to place · 2 shorts · 9 of 14 nets done"; an empty board says so.
+ * @param {Progress} progress its `/api/stripboard` @param {Board} board
+ * @returns {{ok: boolean, text: string}}
+ */
+export function compareLine(progress, board) {
+  if (!board.columns || !board.strips) return { ok: false, text: "Nothing laid out yet." };
+  if (progress.done) return { ok: true, text: "Matches the circuit." };
+  const plural = (/** @type {number} */ n, /** @type {string} */ word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  const shorts = progress.nets.filter((n) => n.state === "shorted").length;
+  const total = progress.nets.length;
+  const parts = [
+    ...(progress.to_place.length ? [`${plural(progress.to_place.length, "part")} to place`] : []),
+    ...(progress.wires_to_go.length ? [`${plural(progress.wires_to_go.length, "lug")} to wire`] : []),
+    ...(shorts ? [plural(shorts, "short")] : []),
+    ...(progress.faults.length ? [plural(progress.faults.length, "fault")] : []),
+    ...(total ? [`${progress.nets_done} of ${total} nets done`] : []),
+  ];
+  return { ok: false, text: parts.join(" · ") || "Doesn't match the circuit yet." };
+}
+
+/**
+ * How Compare lays out `count` boards in a `width` × `height` px space (D-479): side by side
+ * ("columns") or one above another ("rows"), whichever draws the biggest of them (`size`,
+ * columns and strips) larger; `chrome` px of each panel's own height are its words.
+ * @param {number} count @param {[number, number]} size @param {number} width @param {number} height @param {number} [chrome]
+ * @returns {"columns" | "rows"}
+ */
+export function compareArrangement(count, size, width, height, chrome = 0) {
+  const [columns, strips] = [Math.max(1, size[0] + 2), Math.max(1, size[1] + 2)]; // the rulers
+  const side = Math.min(width / count / columns, (height - chrome) / strips);
+  const stacked = Math.min(width / columns, (height / count - chrome) / strips);
+  return stacked > side ? "rows" : "columns";
+}
+
+/**
  * The board part a circuit part is on: itself, or the chip whose unit it is.
  * @param {Record<string, Footprint>} footprints @param {string} ref
  */

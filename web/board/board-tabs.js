@@ -1,8 +1,8 @@
 /**
  * The Board view's tabs (DOM, D-478; the spec's mock-up A): a strip across the top of the
  * board, as a browser's, with a tab per board (its name, **Build** on the one to build,
- * × to close it), **+** after them (*Copy this board* / *Empty board*, at most three), and
- * Hide parts and Flip at the right end. With one board there are no tabs: only **+ Board**
+ * × to close it), **+** after them (*Copy this board* / *Empty board*, at most three),
+ * **Compare** (D-479), and Hide parts and Flip at the right end. With one board there are no tabs: only **+ Board**
  * beside Hide parts and Flip. A double-click on a tab renames it in place; right-click
  * (or the tab's menu) has Rename, *Build this board* and Delete. The root makes every
  * change (one step in the board showing's history, D-478); this only draws and asks.
@@ -22,11 +22,12 @@ import { MAX_BOARDS, boardNames, nameRefused } from "./boards.js";
  *   rename: (from: string, to: string) => void,
  *   close: (name: string, takeover?: string) => void,
  *   mark: (name: string) => void,
+ *   compare: () => void,
  * }} TabsApp
  *   `open`: show that board; `add`: a new board, a copy of the one showing or empty;
  *   `rename`: a name already checked (`nameRefused`); `close`: asked here first, with the
  *   board built instead (`takeover`) when it was the one to build;
- *   `mark`: make it the one to build
+ *   `mark`: make it the one to build; `compare`: open Compare (D-479)
  */
 
 const FULL = "Three boards already: delete one to add another.";
@@ -67,7 +68,9 @@ export function boardTabs(host, app) {
   const plus = /** @type {HTMLButtonElement} */ (h("button", { type: "button", id: "board-plus", class: "board-plus board-toggle", "aria-haspopup": "menu", "aria-label": "Add a board" }, ["+"]));
   const addOne = /** @type {HTMLButtonElement} */ (h("button", { type: "button", id: "board-add", class: "board-add board-toggle", "aria-haspopup": "menu" }, ["+ Board"]));
   addOne.title = plus.title = "Add a board: a copy of this one, or an empty one, to try another layout beside it";
-  host.prepend(strip, plus);
+  const compare = h("button", { type: "button", id: "board-compare-button", class: "board-compare board-toggle", title: "See the boards side by side, at one scale, each with its size and check" }, ["Compare"]);
+  compare.addEventListener("click", () => app.compare());
+  host.prepend(strip, plus, compare);
   host.append(addOne);
   /** @type {string | null} the tab being renamed */
   let renaming = null;
@@ -184,7 +187,7 @@ export function boardTabs(host, app) {
     const several = names.length > 1;
     if (renaming && !names.includes(renaming)) renaming = null;
     const shown = app.showing();
-    strip.hidden = plus.hidden = !several;
+    strip.hidden = plus.hidden = compare.hidden = !several;
     addOne.hidden = several;
     strip.replaceChildren(...(several ? names.map((n) => tab(n, n === shown, n === circuit?.build)) : []));
     const full = names.length >= MAX_BOARDS;

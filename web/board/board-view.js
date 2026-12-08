@@ -43,7 +43,7 @@ import { boardCanvas } from "./canvas.js";
 import { confirmLayOut } from "./layout-dialog.js";
 import { openBoxView } from "./box-view.js";
 import { compactRun } from "./compact-run.js";
-import { boardNamed } from "./boards.js";
+import { boardNamed, boardNames } from "./boards.js";
 import { boardNotes } from "./board-notes.js";
 import { needsCard } from "./needs.js";
 import { openForm } from "../editor/form.js";
@@ -125,7 +125,11 @@ export function boardView(host, app) {
   // the standard boxes with this board on each one's floor (D-440)
   const boxButton = /** @type {HTMLButtonElement} */ (h("button", { type: "button", id: "board-box-view", class: "board-layout" }, ["Box view…"]));
   boxButton.title = "See the board on the floor of each standard box, to scale, and which it fits";
-  boxButton.addEventListener("click", () => void openBoxView(boardOf(app.circuit())?.size ?? null));
+  boxButton.addEventListener("click", () => {
+    const circuit = app.circuit();
+    const boards = boardNames(circuit).map((name) => ({ name, size: boardNamed(circuit, name)?.size ?? null, build: circuit?.build === name }));
+    void openBoxView(boards, app.showing());
+  });
   const acceptButton = /** @type {HTMLButtonElement} */ ($("board-accept"));
   const needs = needsCard($("board-needs"));
   const notesPane = boardNotes($("board-notes-body"), $("board-notes-count"), {
@@ -318,7 +322,7 @@ export function boardView(host, app) {
       // the board locked: the tray, the panes, the editing tools; the view's buttons (Hide
       // parts, Flip, See-through) and the review stay, and the canvas is outlined (D-406)
       // and the boards' tabs: the run is of the board showing (D-478)
-      for (const el of [tray, sizeNote, $("board-needs"), $("board-tabs"), $("board-plus"), $("board-add"), ...column.querySelectorAll(":scope > details"), ...toolButtons]) /** @type {HTMLElement} */ (el).inert = on;
+      for (const el of [tray, sizeNote, $("board-needs"), $("board-tabs"), $("board-plus"), $("board-add"), $("board-compare-button"), ...column.querySelectorAll(":scope > details"), ...toolButtons]) /** @type {HTMLElement} */ (el).inert = on;
       host.closest(".canvas")?.classList.toggle("reviewing", on);
       button.disabled = on;
       if (on) drop();

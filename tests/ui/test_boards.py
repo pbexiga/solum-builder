@@ -137,3 +137,98 @@ def test_lay_it_out_into_a_new_board_or_over_this_one(page: Page, base_url: str)
     expect(dialog.locator(".layout-full")).to_have_text(
         "Three boards already: delete one, or lay it out over this one."
     )
+
+
+def test_box_view_s_chips_switch_the_board_in_the_boxes(page: Page, base_url: str) -> None:
+    """D-479: with two or more boards, Box view opens on the board showing, chips (the one
+    to build marked) switching which sits in the boxes; an empty one says so."""
+    open_with_board(page, base_url, load_yaml(BOARD))
+    show_board(page)
+    page.locator("#board-settings summary").click()
+    page.locator("#board-box-view").click()
+    expect(page.locator("#box-view .box-card")).to_have_count(6)
+    expect(page.locator("#box-view .board-chips")).to_have_count(0)  # one board: no chips
+    page.keyboard.press("Escape")
+    expect(page.locator("#box-view")).to_have_count(0)
+    add_board(page, copy=False)
+    expect_tabs(page, ["A Build", "B *"])
+    page.locator("#board-box-view").click()
+    chips = page.locator("#box-view .board-chip")
+    expect(chips).to_have_text(["ABuild", "B"])
+    expect(chips.nth(1)).to_have_attribute("aria-pressed", "true")
+    expect(page.locator("#box-view .box-lead")).to_contain_text("Board B isn't laid out yet")
+    chips.nth(0).click()
+    expect(chips.nth(0)).to_have_attribute("aria-pressed", "true")
+    expect(page.locator("#box-view .box-lead")).to_contain_text("with board A centred on it")
+    expect(page.locator("#box-view .box-board")).to_have_count(6)
+
+
+VIEWS = """() => Object.fromEntries([...document.querySelectorAll('#board-compare .compare-panel')]
+  .map((p) => [p.dataset.board, p.querySelector('svg')?.getAttribute('viewBox') ?? null]))"""
+
+
+def test_compare_shows_the_boards_at_one_scale_and_opens_one(
+    page: Page, base_url: str, browser_errors: list[str]
+) -> None:
+    """D-479: Compare (two or more boards) shows each with its size and check; zoom moves
+    every board together until unlinked; a chip hides one (never the last); a click on a
+    board opens it, Esc goes back where you were."""
+    open_with_board(page, base_url, load_yaml(BOARD))
+    show_board(page)
+    expect(page.locator("#board-compare-button")).to_be_hidden()
+    add_board(page, copy=True)
+    expect_tabs(page, ["A Build", "B *"])
+    add_board(page, copy=False)
+    expect_tabs(page, ["A Build", "B", "C *"])
+    page.locator("#board-compare-button").click()
+    sheet = page.locator("#board-compare")
+    panels = sheet.locator(".compare-panel")
+    expect(panels).to_have_count(3)
+    expect(sheet.locator(".compare-panel[data-board='A'] .compare-size")).to_contain_text("holes (")
+    expect(sheet.locator(".compare-panel[data-board='C'] .compare-empty")).to_have_text(
+        "Empty board"
+    )
+    for name in "AB":
+        check = sheet.locator(f".compare-panel[data-board='{name}'] .compare-check")
+        expect(check).not_to_have_text("Checking…")
+    expect(sheet.locator(".compare-panel[data-board='A'] .board-part").first).to_be_visible()
+    page.wait_for_function(f"(({VIEWS})()).A !== null && (({VIEWS})()).A === (({VIEWS})()).B")
+    before = page.evaluate(VIEWS)
+
+    sheet.locator(".compare-panel[data-board='A'] svg").hover()
+    page.mouse.wheel(0, -300)
+    after = page.evaluate(VIEWS)
+    assert after["A"] != before["A"] and after["A"] == after["B"]  # together
+
+    sheet.locator("#compare-lock").click()
+    expect(sheet.locator("#compare-lock")).to_have_attribute("aria-pressed", "false")
+    sheet.locator(".compare-panel[data-board='A'] svg").hover()
+    page.mouse.wheel(0, 300)
+    apart = page.evaluate(VIEWS)
+    assert apart["A"] != after["A"] and apart["B"] == after["B"]  # each on its own
+
+    chips = sheet.locator(".board-chip")
+    chips.nth(1).click()
+    expect(panels.nth(1)).to_be_hidden()
+    chips.nth(2).click()
+    expect(chips.nth(0)).to_be_disabled()  # the last one shown
+    chips.nth(1).click()
+    expect(panels.nth(1)).to_be_visible()
+
+    box = sheet.locator(".compare-panel[data-board='A'] svg").bounding_box()
+    assert box
+    page.mouse.move(box["x"] + 100, box["y"] + 100)
+    page.mouse.down()
+    page.mouse.move(box["x"] + 160, box["y"] + 140, steps=4)
+    page.mouse.up()  # a drag: scrolls, opens nothing, keeps the keys in the sheet
+    expect(sheet).to_be_visible()
+    page.keyboard.press("Control+z")
+    expect_tabs(page, ["A Build", "B", "C *"])  # nothing undone behind it
+    page.keyboard.press("Escape")
+    expect(sheet).to_have_count(0)
+    expect_tabs(page, ["A Build", "B", "C *"])  # back where it was
+    page.locator("#board-compare-button").click()
+    page.locator("#board-compare .compare-panel[data-board='B'] svg").click()
+    expect(page.locator("#board-compare")).to_have_count(0)
+    expect_tabs(page, ["A Build", "B *", "C"])  # B open to edit
+    assert browser_errors == []

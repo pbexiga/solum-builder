@@ -1186,6 +1186,40 @@ def test_lay_it_out_for_me_s_confirmation_words(js: Page) -> None:
     ]
 
 
+def test_compare_s_check_line_and_arrangement(js: Page) -> None:
+    """D-479: a board's check under it in Compare, and side by side or stacked, whichever
+    draws the biggest board larger."""
+    got = run(
+        js,
+        """
+        const b = await m('board/board-logic.js');
+        const board = { columns: 12, strips: 9 };
+        const net = (state) => ({ state });
+        const left = { done: false, to_place: ['R1', 'C1'], wires_to_go: ['IN.out'], faults: [],
+          nets: [net('done'), net('shorted'), net('pieces')], nets_done: 1 };
+        return {
+          done: b.compareLine({ done: true }, board),
+          left: b.compareLine(left, board),
+          one: b.compareLine({ ...left, to_place: ['R1'], wires_to_go: [], nets: [net('shorted')], nets_done: 0, faults: ['x'] }, board),
+          empty: b.compareLine({ done: false }, { columns: 0, strips: 0 }),
+          wide: b.compareArrangement(3, [130, 51], 1400, 800, 56),
+          tall: b.compareArrangement(3, [20, 40], 1400, 800, 56),
+          two: b.compareArrangement(2, [40, 20], 1400, 800, 56),
+        };
+        """,
+    )
+    assert got["done"] == {"ok": True, "text": "Matches the circuit."}
+    assert got["left"] == {
+        "ok": False,
+        "text": "2 parts to place · 1 lug to wire · 1 short · 1 of 3 nets done",
+    }
+    assert got["one"]["text"] == "1 part to place · 1 short · 1 fault · 0 of 1 nets done"
+    assert got["empty"] == {"ok": False, "text": "Nothing laid out yet."}
+    assert got["wide"] == "rows"  # the BD-2's 130 x 51: one above another
+    assert got["tall"] == "columns"
+    assert got["two"] == "columns"
+
+
 def test_a_carried_part_turns_flips_stands_and_lands_by_its_middle(js: Page) -> None:
     """D-374: a part's legs in each pose, held by its middle; the pose a placed part sits
     in read back from its legs; the moves each footprint allows; a link laid down a column;

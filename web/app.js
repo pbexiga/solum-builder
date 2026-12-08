@@ -30,6 +30,7 @@ import { ask, closeForm, confirmed, formIsOpen, openForm } from "./editor/form.j
 import { remember, remembered } from "./storage.js";
 import { History } from "./editor/history.js";
 import { MAX_BOARDS, boardNamed, boardNames, layoutOf, nextName, renamedIn, shownName, withBoardAdded, withBoardClosed, withBoardRenamed, withBoardsOf, withBuild, withLayout, withTabsOf } from "./board/boards.js";
+import { openCompare } from "./board/board-compare.js";
 import { boardTabs } from "./board/board-tabs.js";
 import { historyPane } from "./history-pane.js";
 import { actionFor, boardActionFor } from "./editor/keys.js";
@@ -416,6 +417,7 @@ const tabs = boardTabs($("board-tools"), {
   rename: (from, to) => void editTabs(withBoardRenamed(state.circuit, from, to), `Rename board ${from} to ${to.trim()}`, showingName() === from ? to.trim() : showingName()),
   close: (name, takeover) => void closeBoard(name, takeover),
   mark: (name) => void editTabs(withBuild(state.circuit, name), `Build board ${name}`, showingName()),
+  compare: () => void openCompare({ circuit: () => state.circuit, open: (name) => showBoard(name) }),
 });
 // the side panes that hide, per view (D-408)
 const sides = sidePanes(/** @type {HTMLElement} */ (document.querySelector(".workspace")), {

@@ -72,13 +72,15 @@ function drawShape(s, parent) {
  *   onRelease: (hole: Hole, moved: boolean, spot: Spot) => void,
  *   onHover: (hole: Hole | null, point?: [number, number]) => void,
  *   onMenu: (spot: Spot, x: number, y: number) => boolean,
+ *   onView?: (vb: import("../schematic/viewport.js").ViewBox) => void,
  * }} CanvasApp
  *   `onClick`: a press that didn't move (and the view didn't take); `onLine`: a ruler's mark
  *   clicked (a column's letter, a strip's number), at (x, y) in the window; `onPress`: true
  *   when the view takes the press (moving a part, laying a link), so it's dragged through
  *   `onDrag` and ended by `onRelease` (with what's under the pointer there) instead of
  *   panning; `onHover`: the pointer over the board with no button down (null: it left);
- *   `onMenu`: a right-click, true when the view showed a menu for it
+ *   `onMenu`: a right-click, true when the view showed a menu for it; `onView`: the view
+ *   zoomed, panned or fitted (Compare's boards moving together, D-479)
  * @typedef {{part?: {fp: Footprint, legs: Array<[string, Hole]>, standing: boolean, body?: number | null}, link?: [Hole, Hole], hole?: Hole,
  *   item?: {item: OffItem, at: Hole}, wire?: {x1: number, y1: number, x2: number, y2: number},
  *   route?: Array<[number, number]>, marks?: Hole[], moving?: [Hole, Hole]}} Ghost
@@ -136,9 +138,10 @@ export function boardCanvas(svg, app) {
     const r = svg.getBoundingClientRect();
     return { width: r.width || 800, height: r.height || 600 };
   };
-  const apply = () => {
+  const apply = (/** @type {boolean} */ tell = true) => {
     svg.setAttribute("viewBox", viewBoxText(vb));
     shown = size();
+    if (tell) app.onView?.(vb);
   };
   const toBoard = (/** @type {number} */ clientX, /** @type {number} */ clientY) => {
     const r = svg.getBoundingClientRect();
@@ -149,17 +152,23 @@ export function boardCanvas(svg, app) {
     if (!shown || svg.getBoundingClientRect().width === 0) return; // hidden: keep the view
     const now = size();
     if (now.width !== shown.width || now.height !== shown.height) vb = resizeView(vb, shown, now);
-    apply();
+    apply(false);
   }).observe(svg);
 
-  function fit() {
-    if (!holes) return;
+  /**
+   * Fit the view to the board drawn, or to a board of `holes` columns and strips from the
+   * top-left hole (Compare's boards at one scale, D-479).
+   * @param {[number, number]} [sized]
+   */
+  function fit(sized) {
+    const at = sized ? { c0: 0, s0: 0, c1: sized[0] - 1, s1: sized[1] - 1 } : holes;
+    if (!at) return;
     const { width, height } = size();
     const box = { // the rulers sit a hole outside the margin
-      minX: (holes.c0 - 1) * STEP - FIT_PAD, minY: (holes.s0 - 1) * STEP - FIT_PAD,
-      maxX: holes.c1 * STEP + FIT_PAD, maxY: holes.s1 * STEP + FIT_PAD,
+      minX: (at.c0 - 1) * STEP - FIT_PAD, minY: (at.s0 - 1) * STEP - FIT_PAD,
+      maxX: at.c1 * STEP + FIT_PAD, maxY: at.s1 * STEP + FIT_PAD,
     };
-    if (beside) {
+    if (beside && !sized) {
       box.minX = Math.min(box.minX, beside.minX - FIT_PAD);
       box.minY = Math.min(box.minY, beside.minY - FIT_PAD);
       box.maxX = Math.max(box.maxX, beside.maxX + FIT_PAD);
@@ -585,6 +594,13 @@ export function boardCanvas(svg, app) {
     fit,
     ghost,
     holeAt,
+    /** The view now, in board units. */
+    view: () => vb,
+    /** Show this view (another board's, Compare's lock), without telling `onView`. @param {import("../schematic/viewport.js").ViewBox} to */
+    setView(to) {
+      vb = to;
+      apply(false);
+    },
     /** Every hole moved by (dx, dy) (the board grew or shrank at its top or left): the view follows, so the drawing stays still. @param {Hole} by */
     shift([dx, dy]) {
       vb = { ...vb, x: vb.x + dx * STEP, y: vb.y + dy * STEP };

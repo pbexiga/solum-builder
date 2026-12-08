@@ -10,7 +10,7 @@ make mac-app
 
 The only thing the Mac must have is Xcode's command-line tools (`xcode-select --install`). The build brings the rest into `build/mac/` (git-ignored): `uv`, `micromamba`, Python 3.12, the Python packages, ngspice 44.2 built from source (library and program), and the PDF libraries from conda-forge. Nothing is installed on the Mac or put on its PATH.
 
-It then runs the unit, simulation, rules and acceptance tests against that ngspice, builds the app, smoke-tests the app itself (starts it with an empty home folder, runs starters, exports the PDFs, renders a clip, quits it), and writes `dist/Solum-Builder-<version>.dmg`. The version is `solum/__init__.py`'s (D-305).
+It then runs the unit, simulation, rules and acceptance tests against that ngspice (not the layout tests, which `make layout` runs on Linux, D-475), builds the app, smoke-tests the app itself (starts it with an empty home folder, runs starters, exports the PDFs, renders a clip, quits it), and writes `dist/Solum-Builder-<version>.dmg`. The version is `solum/__init__.py`'s (D-305).
 
 - First build: about 10 minutes (ngspice is compiled twice) and 1.5 GB in `build/mac/`. Later builds reuse it: 2 to 3 minutes.
 - `SKIP_TESTS=1 make mac-app` leaves the test suites out; the smoke test still runs.

@@ -83,11 +83,13 @@ fi
 FOUND="$NG/lib:$LIBS/lib"
 
 if [ -z "${SKIP_TESTS:-}" ]; then
-  say "Tests against this ngspice: unit, simulation, rules, acceptance"
+  # not the layout tests: plain Python, the same on any machine and checked on Linux before
+  # every merge (make layout), and 25-40 min on GitHub's 3-core Mac (D-475)
+  say "Tests against this ngspice: unit, simulation, rules, acceptance (not layout)"
   PATH="$BUILD/venv/bin:$NG/bin:$PATH" DYLD_FALLBACK_LIBRARY_PATH="$FOUND" \
     "$PY" -m pytest -q -n auto -m "not timing" tests/unit tests/sim tests/rules
   PATH="$BUILD/venv/bin:$NG/bin:$PATH" DYLD_FALLBACK_LIBRARY_PATH="$FOUND" \
-    "$PY" -m pytest -q -n 4 --dist loadfile -m "not timing" tests/acceptance
+    "$PY" -m pytest -q -n 4 --dist loadfile -m "not timing and not layout" tests/acceptance
 fi
 
 say "The app"

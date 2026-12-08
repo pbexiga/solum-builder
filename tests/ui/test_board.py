@@ -13,6 +13,7 @@ import pytest
 from playwright.sync_api import Locator, Page, expect
 
 from solum.yamlio import load_yaml
+from tests.jig import one_board
 from tests.ui.conftest import REPO, click_part, open_circuit, reload_kept
 from tests.ui.test_editor import menu
 from tests.ui.test_panes import order as pane_ids
@@ -29,7 +30,7 @@ def open_with_board(page: Page, base_url: str, board: dict[str, Any] | None,
     page.goto(base_url)
     circuit = page.request.get(f"{base_url}api/starters/{starter}").json()["circuit"]
     if board is not None:
-        circuit["stripboard"] = board
+        circuit |= one_board(board)
     made = {"circuit": circuit, "name": f"Rangemaster board {next(_saves)}"}
     saved = page.request.post(f"{base_url}api/circuits", data=made)
     assert saved.ok, saved.text()
@@ -939,7 +940,7 @@ def test_a_placed_trimmer_is_made_in_line_from_its_menu(page: Page, base_url: st
     it an in-line trimmer, back in the tray to place again, one undo step; Undo puts it back."""
     page.goto(base_url)
     circuit = page.request.get(f"{base_url}api/starters/tone-bender-mk2-mode").json()["circuit"]
-    circuit["stripboard"] = {"size": [6, 6], "parts": {"TR1": {"1": "B1", "2": "A2", "3": "B3"}}}
+    circuit |= one_board({"size": [6, 6], "parts": {"TR1": {"1": "B1", "2": "A2", "3": "B3"}}})
     saved = page.request.post(
         f"{base_url}api/circuits", data={"circuit": circuit, "name": "TB trimmer"}
     )

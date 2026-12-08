@@ -28,13 +28,13 @@ from solum.circuit.schema import (
     Jfet,
     Mc34063,
     Resistor,
-    Stripboard,
     Timer,
     Trimmer,
     id_from_name,
     json_schema_text,
 )
 from solum.stripboard.board import BoardError, layout_data, layout_from_data
+from tests.jig import one_board
 
 FIXTURE = Path(__file__).parents[1] / "fixtures" / "circuits" / "jfet-drive.json"
 
@@ -712,8 +712,8 @@ def test_a_v34_circuit_has_no_stripboard(repo: Path) -> None:
     """v35 (D-368) added `stripboard`; an older circuit has none and saves none."""
     c = load_circuit(repo / "tests/fixtures/circuits/old/schema-v34.json")
     assert c.schema_ == SCHEMA_VERSION
-    assert c.stripboard is None
-    assert "stripboard" not in circuit_to_dict(c)
+    assert c.production_board is None
+    assert "boards" not in circuit_to_dict(c) and "build" not in circuit_to_dict(c)
 
 
 def test_a_stripboard_round_trips_in_its_plain_form(repo: Path) -> None:
@@ -722,10 +722,10 @@ def test_a_stripboard_round_trips_in_its_plain_form(repo: Path) -> None:
     layout = layout_data(layout_from_data(board))
     data = json.loads((repo / "tests/fixtures/circuits/old/schema-v34.json").read_text())
     data["schema"] = SCHEMA_VERSION
-    data["stripboard"] = layout
+    data |= one_board(layout)
     saved = circuit_to_dict(parse_circuit(data))
-    assert saved["stripboard"]["cuts"] == ["G8"]
-    assert layout_data(layout_from_data(saved["stripboard"])) == layout
+    assert saved["boards"][0]["layout"]["cuts"] == ["G8"]
+    assert layout_data(layout_from_data(saved["boards"][0]["layout"])) == layout
     assert parse_circuit(json.loads(json.dumps(saved))) == parse_circuit(data)
 
 
@@ -742,7 +742,7 @@ def test_a_stripboard_round_trips_in_its_plain_form(repo: Path) -> None:
 def test_a_malformed_stripboard_is_refused(repo: Path, bad: dict[str, Any]) -> None:
     data = json.loads((repo / "tests/fixtures/circuits/old/schema-v34.json").read_text())
     data["schema"] = SCHEMA_VERSION
-    data["stripboard"] = bad
+    data |= one_board(bad)
     with pytest.raises(CircuitError):
         parse_circuit(data)
 
@@ -751,13 +751,14 @@ def test_a_v35_board_s_pads_become_wires(repo: Path) -> None:
     """v36 (D-375): each end of a v35 pad becomes a wire from that lug to the pad's hole."""
     c = load_circuit(repo / "tests/fixtures/circuits/old/schema-v35.json")
     assert c.schema_ == SCHEMA_VERSION
-    board = circuit_to_dict(c)["stripboard"]
+    board = circuit_to_dict(c)["boards"][0]["layout"]
     assert "pads" not in board
     assert board["wires"] == [
         {"from": "IN.out", "hole": "A1"}, {"from": "OUT.in", "hole": "A3"},
         {"from": "GND", "hole": "A3"},
     ]  # fmt: skip
-    assert c.stripboard is not None and c.stripboard.layout().pads == [(0, 0), (0, 2), (0, 2)]
+    board = c.production_board
+    assert board is not None and board.layout().pads == [(0, 0), (0, 2), (0, 2)]
 
 
 def test_a_v36_wire_is_routed_automatically(repo: Path) -> None:
@@ -765,9 +766,9 @@ def test_a_v36_wire_is_routed_automatically(repo: Path) -> None:
     a wire without any saves none."""
     c = load_circuit(repo / "tests/fixtures/circuits/old/schema-v36.json")
     assert c.schema_ == SCHEMA_VERSION
-    assert c.stripboard is not None
-    assert [w.runs for w in c.stripboard.wires] == [[], [], []]
-    assert all("runs" not in w for w in circuit_to_dict(c)["stripboard"]["wires"])
+    assert c.production_board is not None
+    assert [w.runs for w in c.production_board.wires] == [[], [], []]
+    assert all("runs" not in w for w in circuit_to_dict(c)["boards"][0]["layout"]["wires"])
 
 
 def test_a_v37_board_keeps_every_part_where_the_parts_list_puts_it(repo: Path) -> None:
@@ -775,9 +776,9 @@ def test_a_v37_board_keeps_every_part_where_the_parts_list_puts_it(repo: Path) -
     a v37 board has none, and a board without any saves none."""
     c = load_circuit(repo / "tests/fixtures/circuits/old/schema-v37.json")
     assert c.schema_ == SCHEMA_VERSION
-    assert c.stripboard is not None and c.stripboard.where == {}
-    assert c.stripboard.wires[0].runs == [(1, 2.5)]
-    assert "where" not in circuit_to_dict(c)["stripboard"]
+    assert c.production_board is not None and c.production_board.where == {}
+    assert c.production_board.wires[0].runs == [(1, 2.5)]
+    assert "where" not in circuit_to_dict(c)["boards"][0]["layout"]
 
 
 def test_a_v38_transistor_is_on_the_board_itself_not_an_adapter(repo: Path) -> None:
@@ -809,15 +810,15 @@ def test_a_v40_board_reads_as_standing_when_needed(repo: Path) -> None:
     default, "needed", its standing parts kept; the default isn't written, another choice
     is, and it survives saving and loading."""
     c = load_circuit(repo / "tests/fixtures/circuits/old/schema-v40.json")
-    assert c.schema_ == SCHEMA_VERSION and c.stripboard is not None
-    layout = c.stripboard.layout()
+    assert c.schema_ == SCHEMA_VERSION and c.production_board is not None
+    layout = c.production_board.layout()
     assert layout.stand_up == "needed" and [p.ref for p in layout.parts if p.standing] == ["R1"]
-    assert "stand_up" not in circuit_to_dict(c)["stripboard"]
-    never = c.model_copy(update={"stripboard": Stripboard.model_validate(
-        {**layout_data(layout), "stand_up": "never"})})  # fmt: skip
+    assert "stand_up" not in circuit_to_dict(c)["boards"][0]["layout"]
+    never = parse_circuit({**circuit_to_dict(c),
+                           **one_board({**layout_data(layout), "stand_up": "never"})})  # fmt: skip
     saved = circuit_to_dict(never)
-    assert saved["stripboard"]["stand_up"] == "never"
-    again = parse_circuit(saved).stripboard
+    assert saved["boards"][0]["layout"]["stand_up"] == "never"
+    again = parse_circuit(saved).production_board
     assert again is not None and again.layout().stand_up == "never"
     with pytest.raises(BoardError, match="never, needed or prefer"):
         layout_from_data({**layout_data(layout), "stand_up": "sometimes"})
@@ -905,8 +906,67 @@ def test_a_v50_boost_reads_as_a_v51_mc34063(repo: Path) -> None:
     """v51 (D-467) named the boost chip after its pinout family: a v50 `boost` part loads as
     an `mc34063` with its model; other parts are untouched."""
     c = load_circuit(repo / "tests/fixtures/circuits/old/schema-v50.json")
-    assert c.schema_ == SCHEMA_VERSION == 51
+    assert c.schema_ == SCHEMA_VERSION
     ic1, ic2 = c.part("IC1"), c.part("IC2")
     assert isinstance(ic1, Mc34063) and ic1.model == "MC34063A"
     assert isinstance(ic2, Timer) and ic2.model == "NE555"
     assert circuit_to_dict(c)["parts"][0]["type"] == "mc34063"
+
+
+def test_a_v51_board_becomes_board_a_the_one_to_build(repo: Path) -> None:
+    """v52 (D-477): the one `stripboard` becomes board A, the production board, and saves as
+    `boards` and `build`; the layout is unchanged."""
+    path = repo / "tests/fixtures/circuits/old/schema-v51.json"
+    old = json.loads(path.read_text())["stripboard"]
+    c = load_circuit(path)
+    assert c.schema_ == SCHEMA_VERSION
+    assert [b.name for b in c.boards] == ["A"] and c.build == "A"
+    assert c.production_board is not None and c.board("A") is c.production_board
+    saved = circuit_to_dict(c)
+    assert "stripboard" not in saved and saved["build"] == "A"
+    assert layout_data(layout_from_data(saved["boards"][0]["layout"])) == old
+
+
+def test_a_v51_circuit_with_no_board_has_none(repo: Path) -> None:
+    data = json.loads((repo / "tests/fixtures/circuits/old/schema-v51.json").read_text())
+    bare = {k: v for k, v in data.items() if k != "stripboard"}
+    for none in (bare, {**data, "stripboard": None}):
+        c = parse_circuit(none)
+        assert c.boards == [] and c.build is None and c.production_board is None
+        assert "boards" not in circuit_to_dict(c)
+
+
+def _boards(repo: Path, names: list[str], build: str | None) -> dict[str, Any]:
+    data = json.loads((repo / "tests/fixtures/circuits/old/schema-v34.json").read_text())
+    boards = [{"name": n, "layout": {"size": [i + 2, 3]}} for i, n in enumerate(names)]
+    return {**data, "schema": SCHEMA_VERSION, "boards": boards, "build": build}
+
+
+def test_the_board_by_name_or_the_production_board(repo: Path) -> None:
+    """`board(name)` is the board showing; no name, or one it hasn't, the production board."""
+    c = parse_circuit(_boards(repo, ["A", "compact", "C"], "compact"))
+    by_size = {b.name: b.layout.size for b in c.boards}
+    assert by_size == {"A": (2, 3), "compact": (3, 3), "C": (4, 3)}
+    assert c.production_board is not None and c.production_board.size == (3, 3)
+    assert c.board("C") is not None and c.board("C").size == (4, 3)  # type: ignore[union-attr]
+    assert c.board(None) is c.board("gone") is c.production_board
+    again = parse_circuit(json.loads(json.dumps(circuit_to_dict(c))))
+    assert again == c
+
+
+@pytest.mark.parametrize(
+    ("names", "build", "says"),
+    [
+        (["A", "B", "C", "D"], "A", "at most 3"),
+        (["A", "A"], "A", "a name of its own"),
+        (["A", "B"], "C", "the one to build"),
+        (["A"], None, "the one to build"),
+        ([], "A", "no board to build"),
+        ([""], "", "at least 1 character"),
+    ],
+)
+def test_boards_are_named_apart_one_to_build(
+    repo: Path, names: list[str], build: str | None, says: str
+) -> None:
+    with pytest.raises(CircuitError, match=says):
+        parse_circuit(_boards(repo, names, build))

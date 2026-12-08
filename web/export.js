@@ -5,6 +5,7 @@
 
 import { getJson, postJson } from "./api.js";
 import { printableBoard } from "./board/printed.js";
+import { productionBoard } from "./board/boards.js";
 import { sheet } from "./editor/form.js";
 import { exportTarget, exportUrl, fileName, readyRows, savedUrl } from "./export-logic.js";
 import { h } from "./panels.js";
@@ -142,7 +143,7 @@ export async function schematicSvg(target) {
  */
 export async function boardSvgs(target) {
   const { circuit } = await getJson(savedUrl(target));
-  if (!circuit.stripboard) return { name: circuit.name, board: null };
+  if (!productionBoard(circuit)) return { name: circuit.name, board: null };
   const progress = await postJson("api/stripboard", { circuit });
   return { name: circuit.name, board: printableBoard(circuit, progress) };
 }

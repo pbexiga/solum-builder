@@ -62,7 +62,7 @@ Laying out the whole board automatically was tried first. Small circuits laid ou
 - **Tidy up, Fill the rest and the Layout dialog were removed** in P8 (D-413): tried on four published boards, Tidy up never made one smaller and scrambled them.
 
 ### Undo, saving, staleness (D-370, D-376, D-386)
-- **The board is saved in the circuit file** (`Circuit.stripboard`, schema v35; v36 off-board parts and wires, v37 wire runs, v38 On / Off the board; v39 a transistor's adapter and a trimmer's style; v40 the builder's board notes and dismissed overlap warnings, D-398).
+- **The board is saved in the circuit file** (`Circuit.stripboard`, schema v35; since v52 one of up to three in `Circuit.boards`, D-477; v36 off-board parts and wires, v37 wire runs, v38 On / Off the board; v39 a transistor's adapter and a trimmer's style; v40 the builder's board notes and dismissed overlap warnings, D-398).
 - **The board has its own undo history**: board edits change only `circuit.stripboard`, schematic edits never touch it; Undo, Redo and History follow the view. The circuit is *Not saved* when either has changes; Save keeps both.
 - **On every open and export the board is checked against the circuit as it now is.** A board that doesn't match is never packaged; the package index says why.
 

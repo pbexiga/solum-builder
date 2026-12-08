@@ -268,6 +268,27 @@
       "title": "Bjt",
       "type": "object"
     },
+    "Board": {
+      "additionalProperties": false,
+      "description": "One of the circuit's boards (v52, D-477): its name (the tab's) and its layout. Room\nis left for a board made of pieces (a main board and a daughter board) beside `layout`.",
+      "properties": {
+        "name": {
+          "maxLength": 60,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "layout": {
+          "$ref": "#/$defs/Stripboard"
+        }
+      },
+      "required": [
+        "name",
+        "layout"
+      ],
+      "title": "Board",
+      "type": "object"
+    },
     "BoardDismissal": {
       "additionalProperties": false,
       "description": "An overlap warning the builder dismissed (v40, D-398): the two parts that touch, or\na part and \"edge\", either way round, with an optional reason.",
@@ -3037,7 +3058,7 @@
   "additionalProperties": false,
   "properties": {
     "schema": {
-      "const": 51,
+      "const": 52,
       "title": "Schema",
       "type": "integer"
     },
@@ -3265,16 +3286,25 @@
       "title": "Dismissed",
       "type": "array"
     },
-    "stripboard": {
+    "boards": {
+      "items": {
+        "$ref": "#/$defs/Board"
+      },
+      "maxItems": 3,
+      "title": "Boards",
+      "type": "array"
+    },
+    "build": {
       "anyOf": [
         {
-          "$ref": "#/$defs/Stripboard"
+          "type": "string"
         },
         {
           "type": "null"
         }
       ],
-      "default": null
+      "default": null,
+      "title": "Build"
     }
   },
   "required": [
@@ -3283,7 +3313,7 @@
     "name",
     "parts"
   ],
-  "title": "Solum Builder circuit, schema v51",
+  "title": "Solum Builder circuit, schema v52",
   "type": "object",
   "$schema": "https://json-schema.org/draft/2020-12/schema"
 }

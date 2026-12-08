@@ -1625,7 +1625,7 @@ def strips_too_close(ctx: Context) -> Iterator[Hit]:
     """Two nets more than `CLEARANCE_FROM` apart at rest on neighbouring strips of the
     board (`strip_neighbours`): only the gap between strips parts them (D-449)."""
     assert ctx.op is not None
-    board = ctx.circuit.stripboard
+    board = ctx.circuit.production_board
     if board is None or ctx.table is None:
         return
     # imported here: the board check imports export, which imports this module

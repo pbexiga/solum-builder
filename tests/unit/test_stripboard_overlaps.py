@@ -38,6 +38,7 @@ from solum.stripboard.check import (
 )
 from solum.stripboard.edit import BoardEdit, EditError, edit_layout
 from solum.stripboard.footprints import Outline, board_parts, outline_overlap
+from tests.jig import one_board
 
 REPO = Path(__file__).resolve().parents[2]
 LIBRARY = REPO / "library"
@@ -45,8 +46,8 @@ MODELS = load_models([LIBRARY / "models"])
 TABLE = footprint_table(LIBRARY)
 V39 = load_circuit(REPO / "tests/fixtures/circuits/old/schema-v39.json")
 BOARD = board_parts(V39, MODELS, TABLE)[0]
-assert V39.stripboard is not None
-LAYOUT = V39.stripboard.layout()
+assert V39.production_board is not None
+LAYOUT = V39.production_board.layout()
 TOUCH = "TR1 and C1's bodies touch: move one a hole further away if you can."
 NOTE = Note("Solder C1 a little higher.", ("C1", "TR1"), overlap=True)
 APART = (("1", (4, 0)), ("2", (4, 1)))  # C1 a column further from TR1: they no longer touch
@@ -74,7 +75,7 @@ def test_a_v39_board_has_no_notes_and_its_overlap_is_a_plain_warning() -> None:
     with no amount (the outlines are one maker's), and empty lists aren't written."""
     assert V39.schema_ == SCHEMA_VERSION and (LAYOUT.notes, LAYOUT.dismissed) == ((), ())
     assert outline_overlaps(LAYOUT, BOARD) == [Overlap(("TR1", "C1"), TOUCH)]
-    saved = circuit_to_dict(V39)["stripboard"]
+    saved = circuit_to_dict(V39)["boards"][0]["layout"]
     assert "notes" not in saved and "dismissed" not in saved
 
 
@@ -83,13 +84,14 @@ def test_notes_and_dismissals_are_kept_in_the_board_s_section_of_the_file() -> N
     general = Note("Socket IC1.")
     board = {**layout_data(LAYOUT), "notes": [note_data(NOTE), note_data(general)],
              "dismissed": [{"parts": ["C1", "TR1"], "reason": "Low trimmer"}]}  # fmt: skip
-    saved = circuit_to_dict(parse_circuit({**circuit_to_dict(V39), "stripboard": board}))
-    assert saved["stripboard"]["notes"] == [
+    saved = circuit_to_dict(parse_circuit({**circuit_to_dict(V39), **one_board(board)}))
+    assert saved["boards"][0]["layout"]["notes"] == [
         {"parts": ["C1", "TR1"], "text": "Solder C1 a little higher.", "overlap": True},
         {"text": "Socket IC1."},
     ]
-    assert saved["stripboard"]["dismissed"] == [{"parts": ["C1", "TR1"], "reason": "Low trimmer"}]
-    again = parse_circuit(saved).stripboard
+    dismissed = saved["boards"][0]["layout"]["dismissed"]
+    assert dismissed == [{"parts": ["C1", "TR1"], "reason": "Low trimmer"}]
+    again = parse_circuit(saved).production_board
     assert again is not None
     assert again.layout().notes == (NOTE, general)
     assert again.layout().dismissed == (Dismissed(("C1", "TR1"), "Low trimmer"),)

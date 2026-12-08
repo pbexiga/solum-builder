@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 
 from solum.circuit.io import circuit_to_dict, load_circuit, parse_circuit
-from solum.circuit.schema import Circuit, Stripboard
+from solum.circuit.schema import Board, Circuit, Stripboard
 from solum.guides import footprint_table
 from solum.models import load_models
 from solum.stripboard.board import layout_data, layout_from_data
@@ -43,7 +43,8 @@ def as_drawn(data: dict[str, Any]) -> Circuit:
             part = part.model_copy(update={"ref": part.ref[:-1] + edits["half"][part.ref].upper()})
         parts.append(part)
     board = Stripboard.model_validate(layout_data(layout_from_data(data)))
-    drawn = circuit.model_copy(update={"parts": parts, "stripboard": board})
+    boards = [Board(name="A", layout=board)]
+    drawn = circuit.model_copy(update={"parts": parts, "boards": boards, "build": "A"})
     return parse_circuit(circuit_to_dict(drawn))
 
 

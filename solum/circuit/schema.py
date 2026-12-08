@@ -38,7 +38,7 @@ from solum.circuit.switches import (
 from solum.stripboard.board import Layout, layout_from_data
 from solum.units import format_quantity, format_value, parse_value
 
-SCHEMA_VERSION: Final = 51
+SCHEMA_VERSION: Final = 52
 
 Point = tuple[int, int]
 Rotation = Literal[0, 90, 180, 270]
@@ -825,8 +825,20 @@ class Stripboard(_Model):
         return layout_from_data(self.model_dump(by_alias=True))
 
 
+BOARDS_MAX = 3  # boards per circuit: a few layouts to compare, not a library (D-477)
+BOARD_NAME_MAX = 60  # characters: a letter, or a few words saying what it is
+
+
+class Board(_Model):
+    """One of the circuit's boards (v52, D-477): its name (the tab's) and its layout. Room
+    is left for a board made of pieces (a main board and a daughter board) beside `layout`."""
+
+    name: Annotated[str, Field(min_length=1, max_length=BOARD_NAME_MAX)]
+    layout: Stripboard
+
+
 class Circuit(_Model):
-    schema_: Literal[51] = Field(alias="schema")
+    schema_: Literal[52] = Field(alias="schema")
     id: str = Field(pattern=ID_PATTERN)
     name: str
     description: str = ""
@@ -845,7 +857,32 @@ class Circuit(_Model):
     notes: list[Note] = Field(default_factory=list)  # general notes (v30)
     net_notes: dict[str, NoteText] = Field(default_factory=dict)  # by net name (v30)
     dismissed: list[Dismissal] = Field(default_factory=list)  # problems dismissed (D-176)
-    stripboard: Stripboard | None = None  # the board laid out in the Board view (v35, D-368)
+    # the boards laid out in the Board view (v35 one, D-368; v52 up to three, D-477) and
+    # which one is built (always one while there are any)
+    boards: list[Board] = Field(default_factory=list, max_length=BOARDS_MAX)
+    build: str | None = None
+
+    @model_validator(mode="after")
+    def _one_build(self) -> Self:
+        names = [b.name for b in self.boards]
+        if len(set(names)) < len(names):
+            raise ValueError("Each board needs a name of its own.")
+        if self.boards and self.build not in names:
+            raise ValueError("One of the boards must be the one to build.")
+        if not self.boards and self.build is not None:
+            raise ValueError("There's no board to build: the circuit has none.")
+        return self
+
+    def board(self, name: str | None = None) -> Stripboard | None:
+        """The board of that name (the one showing in the Board view); None, or a name it
+        hasn't: the production board. None when the circuit has no board yet."""
+        found = {b.name: b.layout for b in self.boards}
+        return found.get(name or "") or found.get(self.build or "")
+
+    @property
+    def production_board(self) -> Stripboard | None:
+        """The board to build (D-477): the build package, export, Ready to build read it."""
+        return self.board(None)
 
     @model_validator(mode="after")
     def _unique_refs(self) -> Self:

@@ -1872,7 +1872,7 @@ def _distance(c: list[float], p: list[float], q: list[float]) -> float:
 
 def test_a_renamed_part_s_ref_follows_in_the_board_s_notes_and_dismissals(js: Page) -> None:
     """D-398 (as the schematic's names follow, D-267): R1 renamed R7 in a board note and a
-    dismissed warning; a dual op-amp renamed IC1 → IC4: the board names the chip, so IC1
+    dismissed warning, on every board (D-477); a dual op-amp renamed IC1 → IC4: the board names the chip, so IC1
     becomes IC4 there; a circuit with no board stays as it was."""
     got = run(
         js,
@@ -1881,10 +1881,11 @@ def test_a_renamed_part_s_ref_follows_in_the_board_s_notes_and_dismissals(js: Pa
         const board = { size: [5, 5], parts: {}, notes: [{ parts: ["R1", "IC1"], text: "x" }, { text: "y" }],
                         dismissed: [{ parts: ["IC1", "R1"] }] };
         const parts = [{ ref: "R1", type: "resistor" }, { ref: "IC1A", type: "opamp", half: "a" }, { ref: "IC1B", type: "opamp", half: "b" }];
-        const circuit = { parts, stripboard: board };
+        const circuit = { parts, boards: [{ name: "A", layout: board }, { name: "B", layout: board }], build: "A" };
         const plain = { parts };
-        return [renamePart(circuit, "R1", "R7").stripboard, renameChip(circuit, "IC1A", "IC4").stripboard,
-                renamePart(plain, "R1", "R7").stripboard ?? null];
+        const renamed = renamePart(circuit, "R1", "R7");
+        return [renamed.boards[0].layout, renameChip(circuit, "IC1A", "IC4").boards[0].layout,
+                renamePart(plain, "R1", "R7").boards ?? null, renamed.boards[1].layout];
         """,
     )
     assert got[0]["notes"] == [{"parts": ["R7", "IC1"], "text": "x"}, {"text": "y"}]
@@ -1892,6 +1893,7 @@ def test_a_renamed_part_s_ref_follows_in_the_board_s_notes_and_dismissals(js: Pa
     assert got[1]["notes"][0]["parts"] == ["R1", "IC4"]
     assert got[1]["dismissed"] == [{"parts": ["IC4", "R1"]}]
     assert got[2] is None
+    assert got[3] == got[0]  # every board's (D-477)
 
 
 def test_the_board_s_overlap_marks_and_note_forms(js: Page) -> None:

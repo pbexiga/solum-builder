@@ -12,6 +12,7 @@ from solum.api.app import create_app
 from solum.audio.bundle import safe_file_name
 from solum.circuit.schema import SCHEMA_VERSION
 from solum.config import load_settings
+from tests.jig import one_board
 
 SVG = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">'
        '<line x1="0" y1="0" x2="10" y2="10" stroke="black"/></svg>')  # fmt: skip
@@ -81,7 +82,7 @@ def saved_with_board(client: TestClient, drop: str = "") -> str:
 
     circuit = json.loads((REPO / "library" / "starters" / "dallas-rangemaster.json").read_text())
     board = load_yaml(REPO / "tests" / "fixtures" / "stripboard" / "rangemaster.yaml")
-    circuit["stripboard"] = layout_data(layout_from_data(board))
+    circuit |= one_board(layout_data(layout_from_data(board)))
     if drop:
         circuit["parts"] = [p for p in circuit["parts"] if p["ref"] != drop]
         circuit["wires"] = []

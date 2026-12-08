@@ -11,6 +11,7 @@
 
 import { paperSvg, paperText } from "../print-svg.js";
 import { chosenMarks, offBoardDrawing, readBoard } from "./board-logic.js";
+import { productionBoard } from "./boards.js";
 import { boardCanvas } from "./canvas.js";
 
 const MARGIN = 6; // board units round the drawing
@@ -21,12 +22,12 @@ const STILL = { onClick() {}, onLine() {}, onPress: () => false, onDrag() {}, on
 
 /**
  * Both sides of a circuit's kept board as SVG text, ready to send.
- * @param {any} circuit the circuit, its `stripboard` the board
+ * @param {any} circuit the circuit, its production board the one drawn (D-477)
  * @param {import("./board-logic.js").Progress} progress what `/api/stripboard` answered for it
  * @returns {{parts: string, bare: string, copper: string, unmirrored: string}}
  */
 export function printableBoard(circuit, progress) {
-  const board = readBoard(circuit.stripboard);
+  const board = readBoard(productionBoard(circuit));
   /** @param {boolean} copper @param {boolean} [bare] without the off-board parts @param {boolean} [mirror] the copper side turned over */
   const side = (copper, bare = false, mirror = true) => {
     const { host, svg } = paperSvg("board-drawing");

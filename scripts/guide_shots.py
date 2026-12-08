@@ -26,6 +26,7 @@ from solum.circuit.io import circuit_to_dict
 from solum.config import load_settings
 from solum.settings_file import SETTINGS_FILE
 from solum.yamlio import load_yaml
+from tests.jig import one_board
 from tests.ui.conftest import click_part, open_circuit, part_pos, updates, wait_for_update
 from tests.ui.test_audio import plucks, render_and_wait, upload
 from tests.ui.test_board import hole_point
@@ -572,7 +573,7 @@ def board_two_clicks(page: Page, base: str) -> None:
     board = load_yaml(REPO / "tests/fixtures/stripboard/rangemaster.yaml")
     del board["parts"]["R2"]
     circuit = page.request.get(f"{base}api/starters/dallas-rangemaster").json()["circuit"]
-    circuit["stripboard"] = board
+    circuit |= one_board(board)
     opened_drawn(page, base, circuit, "Rangemaster board")
     page.wait_for_selector("#board-button")
     page.locator("#board-button").click()
@@ -608,7 +609,7 @@ def board_review(page: Page, base: str) -> None:
 def box_view(page: Page, base: str) -> None:
     """Box view on the Rangemaster's hand-made board: on each box's floor (D-440)."""
     circuit = page.request.get(f"{base}api/starters/dallas-rangemaster").json()["circuit"]
-    circuit["stripboard"] = load_yaml(REPO / "tests/fixtures/stripboard/rangemaster.yaml")
+    circuit |= one_board(load_yaml(REPO / "tests/fixtures/stripboard/rangemaster.yaml"))
     opened_drawn(page, base, circuit, "Rangemaster board")
     page.wait_for_selector("#board-button")
     page.locator("#board-button").click()

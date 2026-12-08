@@ -11,6 +11,7 @@
 import { postJson, postProgress } from "../api.js";
 import { h } from "../panels.js";
 import { figuresLine, figuresOf, largeText, leftText, sameTry, standUpOf } from "./board-logic.js";
+import { boardNamed } from "./boards.js";
 
 /**
  * @typedef {{columns: number, strips: number, cuts: number, links: number, stripboard: any}} BoardLine
@@ -19,6 +20,7 @@ import { figuresLine, figuresOf, largeText, leftText, sameTry, standUpOf } from 
  * @typedef {{stripboard: any, title?: string}} Shown a board drawn as a preview, with a line under it
  * @typedef {{
  *   circuit: () => any,
+ *   showing: () => string,
  *   preview: (boards: Shown[] | null, dim: boolean) => void,
  *   lock: (on: boolean) => void,
  *   keep: (stripboard: any) => void,
@@ -102,7 +104,10 @@ export function compactRun(host, app, column) {
   let open = false;
 
   /** *Before*: the old board, or on an empty board the base the search began from. */
-  const before = () => (circuit?.stripboard?.parts && Object.keys(circuit.stripboard.parts).length ? { ...figuresOf(circuit.stripboard), stripboard: circuit.stripboard } : base);
+  const before = () => {
+    const old = boardNamed(circuit, app.showing());
+    return old?.parts && Object.keys(old.parts).length ? { ...figuresOf(old), stripboard: old } : base;
+  };
 
   stopButton.addEventListener("click", () => void stop());
   cancelButton.addEventListener("click", () => cancel());
@@ -139,7 +144,7 @@ export function compactRun(host, app, column) {
     const begun = performance.now();
     bar.classList.add("working");
     try {
-      const made = await postProgress("api/stripboard/compact", { circuit, attempt, stand_up: standUp }, (done, of, line) => {
+      const made = await postProgress("api/stripboard/compact", { circuit, showing: app.showing(), attempt, stand_up: standUp }, (done, of, line) => {
         if (running !== control) return;
         if (line.base) {
           base ??= line.base;
@@ -178,7 +183,7 @@ export function compactRun(host, app, column) {
     stage.textContent = "Wiring and checking the best board…";
     stopButton.disabled = cancelButton.disabled = true;
     try {
-      added(await postJson("api/stripboard/compact/finish", { circuit, board: kept.stripboard }));
+      added(await postJson("api/stripboard/compact/finish", { circuit, showing: app.showing(), board: kept.stripboard }));
     } catch (err) {
       app.refuse(/** @type {Error} */ (err).message);
       back();
@@ -267,7 +272,7 @@ export function compactRun(host, app, column) {
      */
     start(choice) {
       circuit = app.circuit();
-      standUp = choice.standUp ?? standUpOf(circuit?.stripboard);
+      standUp = choice.standUp ?? standUpOf(boardNamed(circuit, app.showing()));
       expected = 0;
       largeLine.textContent = "";
       largeLine.hidden = true;

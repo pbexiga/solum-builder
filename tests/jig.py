@@ -18,6 +18,12 @@ def core_block(block_id: str) -> Circuit:
     return load_circuit(BLOCKS / f"{found}.json")
 
 
+def one_board(plain: dict[str, Any], name: str = "A") -> dict[str, Any]:
+    """A circuit file's fields for one board (v52, D-477): `plain` (a board's plain form,
+    as `layout_data` writes it) as board `name`, the one to build. `{**data, **one_board(b)}`."""
+    return {"boards": [{"name": name, "layout": plain}], "build": name}
+
+
 def with_values(block: Circuit, values: dict[str, dict[str, Any]]) -> Circuit:
     """`block` with some parts' fields changed (`{"VR1": {"rotation": 0.3}}`)."""
     for ref, fields in values.items():
@@ -25,4 +31,14 @@ def with_values(block: Circuit, values: dict[str, dict[str, Any]]) -> Circuit:
     return block
 
 
-__all__ = ["BLOCKS", "FAR", "JIG_LOAD", "JIG_RS", "JIG_VREF", "core_block", "jig", "with_values"]
+__all__ = [
+    "BLOCKS",
+    "FAR",
+    "JIG_LOAD",
+    "JIG_RS",
+    "JIG_VREF",
+    "core_block",
+    "jig",
+    "one_board",
+    "with_values",
+]

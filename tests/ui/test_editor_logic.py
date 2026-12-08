@@ -529,26 +529,72 @@ def test_history_puts_back_the_selection(js: Page) -> None:
     assert r["squashed"] == ["a", "first"]
 
 
-def test_with_board_puts_back_only_its_own_part(js: Page) -> None:
-    """D-370: a schematic step keeps the board as it is now, a board step the rest of the
-    circuit; no board is no `stripboard` key; nothing changed is the same object."""
+def test_each_history_puts_back_only_its_own_part(js: Page) -> None:
+    """D-370, D-477: a schematic step keeps the boards as they are now (`withBoardsOf`), a
+    board step only its own board's layout (`withLayout` with `layoutOf`), the others and
+    the rest of the circuit as they are; nothing changed is the same object."""
     r = run(
         js,
         """
-        const { withBoard } = await m('editor/history.js');
-        const now = { parts: ['R1'], stripboard: { size: 2 } };
-        const schematicStep = withBoard({ parts: ['R1', 'C1'], stripboard: { size: 1 } }, now.stripboard);
-        const boardStep = withBoard(now, { size: 1 });
-        const removed = withBoard(now, null);
+        const { withBoardsOf, withLayout, layoutOf } = await m('board/boards.js');
+        const now = { parts: ['R1'], boards: [{ name: 'A', layout: { size: 2 } }, { name: 'B', layout: { size: 5 } }], build: 'B' };
+        const then = { parts: ['R1', 'C1'], boards: [{ name: 'A', layout: { size: 1 } }], build: 'A' };
         const none = { parts: [] };
-        return { schematicStep, boardStep, removed, same: withBoard(now, now.stripboard) === now,
-          noneSame: withBoard(none, undefined) === none && withBoard(none, null) === none };
+        return {
+          schematicStep: withBoardsOf(then, now),
+          boardStep: withLayout(now, 'A', layoutOf(then, 'A')),
+          noBoards: withBoardsOf(then, none),
+          same: withBoardsOf(now, now) === now && withLayout(now, 'A', now.boards[0].layout) === now,
+          noneSame: withLayout(none, 'A', null) === none && withBoardsOf(none, {}) === none,
+        };
         """,
     )
-    assert r["schematicStep"] == {"parts": ["R1", "C1"], "stripboard": {"size": 2}}
-    assert r["boardStep"] == {"parts": ["R1"], "stripboard": {"size": 1}}
-    assert r["removed"] == {"parts": ["R1"]}
+    assert r["schematicStep"] == {"parts": ["R1", "C1"], "boards": [
+        {"name": "A", "layout": {"size": 2}}, {"name": "B", "layout": {"size": 5}}], "build": "B"}  # fmt: skip
+    assert r["boardStep"]["boards"] == [{"name": "A", "layout": {"size": 1}},
+                                        {"name": "B", "layout": {"size": 5}}]  # fmt: skip
+    assert r["boardStep"]["build"] == "B" and r["boardStep"]["parts"] == ["R1"]
+    assert r["noBoards"] == {"parts": ["R1", "C1"]}
     assert r["same"] and r["noneSame"]
+
+
+def test_the_board_showing_and_the_production_board(js: Page) -> None:
+    """D-477: a board by name, the production board for none or a name the circuit hasn't;
+    a first board's layout makes board A, the one to build; taking the production board
+    away moves the mark to the first left, the last away leaves no `boards` or `build`."""
+    r = run(
+        js,
+        """
+        const { productionBoard, boardNamed, shownName, withLayout, mapLayouts } = await m('board/boards.js');
+        const two = { parts: [], boards: [{ name: 'A', layout: { size: 2 } }, { name: 'B', layout: { size: 5 } }], build: 'B' };
+        const first = withLayout({ parts: [] }, shownName({ parts: [] }, null), { size: 3 });
+        const marked = withLayout(two, 'B', null);
+        const doubled = mapLayouts(two, (l) => ({ ...l, size: l.size * 2 }));
+        return {
+          production: productionBoard(two), named: boardNamed(two, 'A'), fallback: boardNamed(two, 'C'),
+          noneProduction: productionBoard({ parts: [] }), names: [shownName(two, 'A'), shownName(two, null), shownName(two, 'C'), shownName({}, 'B')],
+          first, marked, empty: withLayout(withLayout(two, 'A', null), 'B', null),
+          doubled: doubled.boards.map((b) => b.layout.size), kept: mapLayouts(two, (l) => l) === two,
+        };
+        """,
+    )
+    assert (
+        r["production"] == {"size": 5}
+        and r["named"] == {"size": 2}
+        and r["fallback"] == {"size": 5}
+    )
+    assert r["noneProduction"] is None and r["names"] == ["A", "B", "B", "A"]
+    assert r["first"] == {
+        "parts": [],
+        "boards": [{"name": "A", "layout": {"size": 3}}],
+        "build": "A",
+    }
+    assert (
+        r["marked"]["boards"] == [{"name": "A", "layout": {"size": 2}}]
+        and r["marked"]["build"] == "A"
+    )
+    assert r["empty"] == {"parts": []}
+    assert r["doubled"] == [4, 10] and r["kept"]
 
 
 def test_history_session_and_rows(js: Page) -> None:

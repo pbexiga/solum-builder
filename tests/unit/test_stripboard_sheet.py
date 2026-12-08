@@ -22,6 +22,7 @@ from solum.stripboard.sheet import (
     stripboard_page,
 )
 from solum.yamlio import load_yaml
+from tests.jig import one_board
 
 REPO = Path(__file__).resolve().parents[2]
 LIBRARY = REPO / "library"
@@ -33,7 +34,7 @@ GOOD = load_yaml(REPO / "tests" / "fixtures" / "stripboard" / "rangemaster.yaml"
 
 def with_board(data: dict[str, Any], circuit: Circuit = RANGEMASTER) -> Circuit:
     dumped = circuit.model_dump(mode="json", by_alias=True, exclude_none=True)
-    return parse_circuit({**dumped, "stripboard": layout_data(layout_from_data(data))})
+    return parse_circuit({**dumped, **one_board(layout_data(layout_from_data(data)))})
 
 
 def svg(width: float, height: float) -> str:
@@ -65,8 +66,8 @@ def test_a_stale_board_is_left_out_saying_what_doesnt_match() -> None:
 
 def test_the_lists_name_each_hole_and_number_the_wires_in_the_parts_order() -> None:
     c = with_board(GOOD)
-    assert c.stripboard is not None
-    lists = lists_for(c.stripboard.layout(), c, MODELS, TABLE)
+    assert c.production_board is not None
+    lists = lists_for(c.production_board.layout(), c, MODELS, TABLE)
     assert lists.size == (12, 9)
     assert lists.parts == [
         ("C1", "5n", "Capacitor"), ("C2", "10n", "Capacitor"), ("C3", "47µ", "Capacitor"),
@@ -107,8 +108,8 @@ def test_a_tall_side_is_filled_onto_a_portrait_sheet_readable() -> None:
 
 def test_the_page_says_its_checked_and_has_the_lists_and_both_scales() -> None:
     c = with_board(GOOD)
-    assert c.stripboard is not None
-    lists = lists_for(c.stripboard.layout(), c, MODELS, TABLE)
+    assert c.production_board is not None
+    lists = lists_for(c.production_board.layout(), c, MODELS, TABLE)
     drawn = Drawings(svg(250, 200), svg(130, 100), svg(130, 100))
     text = stripboard_page(c, drawn, lists, 8)
     assert "Every connection on this board matches the circuit (8 nets)." in text
@@ -126,8 +127,8 @@ def test_the_page_says_its_checked_and_has_the_lists_and_both_scales() -> None:
 def test_the_unmirrored_copper_side_gets_its_own_labelled_page() -> None:
     """D-390: the copper side as seen from the parts side, its page saying it isn't mirrored."""
     c = with_board(GOOD)
-    assert c.stripboard is not None
-    lists = lists_for(c.stripboard.layout(), c, MODELS, TABLE)
+    assert c.production_board is not None
+    lists = lists_for(c.production_board.layout(), c, MODELS, TABLE)
     drawn = Drawings(svg(250, 200), svg(130, 100), svg(130, 100), svg(130, 100))
     text = stripboard_page(c, drawn, lists, 8)
     assert "Copper side, not mirrored: as seen through from the parts side" in text
@@ -136,8 +137,8 @@ def test_the_unmirrored_copper_side_gets_its_own_labelled_page() -> None:
 
 def test_a_drawing_without_a_view_box_is_refused() -> None:
     c = with_board(GOOD)
-    assert c.stripboard is not None
-    lists = lists_for(c.stripboard.layout(), c, MODELS, TABLE)
+    assert c.production_board is not None
+    lists = lists_for(c.production_board.layout(), c, MODELS, TABLE)
     with pytest.raises(ValueError):
         stripboard_page(c, Drawings("<svg/>", svg(1, 1), svg(1, 1)), lists, 8)
 
@@ -151,14 +152,14 @@ def test_the_builder_s_notes_are_on_the_page_as_written() -> None:
     """D-398: every board note after the parts, its parts first, no out-of-date tags (R9 is
     on no board); none, no heading."""
     c = load_circuit(REPO / "tests/fixtures/circuits/old/schema-v39.json")
-    assert c.stripboard is not None
-    board = layout_data(c.stripboard.layout())
+    assert c.production_board is not None
+    board = layout_data(c.production_board.layout())
     notes = [{"parts": ["TR1", "C1"], "text": "Sleeve the leg.", "overlap": True},
              {"text": "Socket IC1."}, {"parts": ["R9"], "text": "Gone."}]  # fmt: skip
     for written, shown in ((notes, True), ([], False)):
         noted = with_board({**board, "notes": written}, c)
-        assert noted.stripboard is not None
-        lists = lists_for(noted.stripboard.layout(), noted, MODELS, TABLE)
+        assert noted.production_board is not None
+        lists = lists_for(noted.production_board.layout(), noted, MODELS, TABLE)
         assert lists.notes == (["TR1, C1: Sleeve the leg.", "Socket IC1.", "R9: Gone."]
                                if shown else [])  # fmt: skip
         text = stripboard_page(noted, Drawings(svg(80, 40), svg(80, 40), svg(80, 40)), lists, 2)

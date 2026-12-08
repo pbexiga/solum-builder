@@ -64,7 +64,7 @@ from solum.circuit.io import (
 )
 from solum.circuit.pickup import PickupError, pickup_form
 from solum.circuit.ratings import RATING_RULES, rating_fill
-from solum.circuit.schema import Circuit, Trimmer, turns
+from solum.circuit.schema import BOARD_NAME_MAX, Circuit, Trimmer, turns
 from solum.circuit.supply import powered_off
 from solum.circuit.switches import catalogue
 from solum.config import Settings, load_settings
@@ -212,40 +212,43 @@ class CircuitRequest(BaseModel):
     circuit: dict[str, Any]
 
 
-class BoardCompactRequest(BaseModel):
+class BoardRequest(CircuitRequest):
+    """A request about one of the circuit's boards: `showing`, the one in the Board view,
+    by name (left out, or one it hasn't: the production board, D-477)."""
+
+    showing: str | None = Limit(None, max_length=BOARD_NAME_MAX)
+
+
+class BoardCompactRequest(BoardRequest):
     """*Lay it out for me* (D-399, P8 R3): `attempt` 1, 2…: *Try another*'s seed set;
     `progress`: stream the base, the progress and the best so far."""
 
-    circuit: dict[str, Any]
     attempt: int = Limit(1, ge=1, le=10_000)
     progress: bool = False
     stand_up: StandUp | None = None  # standing resistors and diodes (None: the board's, D-403)
 
 
-class BoardFinishRequest(BaseModel):
+class BoardFinishRequest(BoardRequest):
     """*Stop and keep the best*: the best board so far, as its streamed `best` line gave it
     (its plain form), to wire and check."""
 
-    circuit: dict[str, Any]
     board: dict[str, Any]
 
 
-class BoardSizeRequest(BaseModel):
+class BoardSizeRequest(BoardRequest):
     """A change to the open circuit's board size (D-372): `insert` a line before `at`,
     `remove` line `at`, or `trim` the empty edges."""
 
-    circuit: dict[str, Any]
     change: Literal["insert", "remove", "trim"]
     axis: Axis = "column"
     at: int = 0
 
 
-class BoardEditRequest(BaseModel):
+class BoardEditRequest(BoardRequest):
     """A hand edit of the open circuit's board (D-374): `edit` one of `edit.BoardEdit`'s
     kinds, holes as [column, strip] from 0 (the margin's negative); `grow` auto-grow,
     `shorts` whether an edit may make a short (the editor's settings)."""
 
-    circuit: dict[str, Any]
     kind: EditKind | Literal["suggested"]  # suggested: every suggested cut and link (D-377)
     ref: str = ""
     legs: dict[str, tuple[int, int]] = {}
@@ -1253,7 +1256,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "ratings": ratings_to_fill(circuit, checked)}  # fmt: skip
 
     @app.post("/api/stripboard")
-    def stripboard(req: CircuitRequest) -> dict[str, Any]:
+    def stripboard(req: BoardRequest) -> dict[str, Any]:
         """The Board view's progress check (D-368) of the open circuit's board (none yet:
         an empty one): what's left to place, each net, each leg, what's wrong now; with
         each board part's footprint to draw it by (`footprints`), each off-board part's
@@ -1262,7 +1265,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         at (`start_size`, D-372), and the guidance (`guidance`: marked holes, ratsnest,
         suggested cuts and links, what to place next, D-377)."""
         circuit = parse_circuit(req.circuit)
-        board = circuit.stripboard
+        board = circuit.board(req.showing)
         layout = board.layout() if board else Layout(0, 0, ())
         table = footprint_table(settings.library_dir)
         found = progress(layout, circuit, models, table)
@@ -1278,11 +1281,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         its new plain form, for the page to apply as an edit; a change that can't be made
         is a 422 saying why."""
         circuit = parse_circuit(req.circuit)
-        if circuit.stripboard is None:
+        kept = circuit.board(req.showing)
+        if kept is None:
             raise HTTPException(
                 422, "Place something on the board first: an empty board has no size yet."
             )
-        layout = circuit.stripboard.layout()
+        layout = kept.layout()
         parts = board_parts(circuit, models, footprint_table(settings.library_dir))[0]
         try:
             if req.change == "trim":
@@ -1304,7 +1308,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         circuit = parse_circuit(req.circuit)
         table = footprint_table(settings.library_dir)
         parts = board_parts(circuit, models, table)[0]
-        kept = circuit.stripboard
+        kept = circuit.board(req.showing)
         layout = kept.layout() if kept else Layout(*start_size(parts), ())
         items = {i.ref: tuple(lug.end for lug in i.lugs)
                  for i in off_board_items(circuit, connect(circuit), parts, models)}  # fmt: skip
@@ -1349,12 +1353,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"stripboard": layout_data(edited.layout), "shift": list(edited.shift)}
 
     @app.post("/api/stripboard/wire")
-    def stripboard_wire(req: CircuitRequest) -> dict[str, Any]:
+    def stripboard_wire(req: BoardRequest) -> dict[str, Any]:
         """*Wire it for me* (D-375): the open circuit's board with its off-board parts put
         beside it and every lug still to wire wired; nothing to do is a 422 saying why."""
         circuit = parse_circuit(req.circuit)
         table = footprint_table(settings.library_dir)
-        kept = circuit.stripboard
+        kept = circuit.board(req.showing)
         if kept is None:
             raise HTTPException(422, "Place the parts on the board first: then their wires.")
         try:
@@ -1368,14 +1372,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"columns": layout.columns, "strips": layout.strips, "cuts": len(layout.cuts),
                 "links": len(layout.links), "stripboard": layout_data(layout)}  # fmt: skip
 
-    def compact_problem(circuit: Circuit, stand_up: StandUp | None = None
+    def compact_problem(circuit: Circuit, showing: str | None, stand_up: StandUp | None = None
                         ) -> tuple[Any, Layout | None]:  # fmt: skip
         """The search's reading of the circuit (its starting board, D-399) and the board
         it keeps the choices of (`stand_up` replacing its own, D-403), with its DC for high
         voltage to be kept apart (D-450); a circuit with nothing for a board is a 422
         saying why."""
         table = footprint_table(settings.library_dir)
-        kept = circuit.stripboard
+        kept = circuit.board(showing)
         layout = kept.layout() if kept else None
         if stand_up in STAND_UP:
             layout = replace(layout or Layout(0, 0, ()), stand_up=stand_up)
@@ -1402,7 +1406,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         stop = threading.Event()
 
         def work(put: Callable[[dict[str, Any]], None]) -> dict[str, Any]:
-            pb, layout = compact_problem(circuit, req.stand_up)
+            pb, layout = compact_problem(circuit, req.showing, req.stand_up)
             put({"base": board_line(pb.base)})
 
             def report(done: int, of: int, best: Any) -> None:
@@ -1424,7 +1428,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         """*Stop and keep the best* (D-399): the best board so far wired and checked; the
         base when it doesn't pass or is no better."""
         circuit = parse_circuit(req.circuit)
-        pb, _ = compact_problem(circuit, req.board.get("stand_up"))
+        pb, _ = compact_problem(circuit, req.showing, req.board.get("stand_up"))
         try:
             board = layout_from_data(req.board)
         except BoardError as err:
@@ -1433,12 +1437,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return built_result(circuit, finish_layout(pb, board, models, table), True)
 
     @app.post("/api/stripboard/compact/estimate")
-    def stripboard_compact_estimate(req: CircuitRequest) -> dict[str, Any]:
+    def stripboard_compact_estimate(req: BoardRequest) -> dict[str, Any]:
         """How long *Lay it out for me* takes on this circuit on this machine, in seconds
         (D-399): half a second of real steps timed and scaled; its board parts and how
         many count as large (P8 R3)."""
         circuit = parse_circuit(req.circuit)
-        kept = circuit.stripboard
+        kept = circuit.board(req.showing)
         try:
             found = compact_job.estimate(kept.layout() if kept else None, circuit, models,
                                          footprint_table(settings.library_dir),

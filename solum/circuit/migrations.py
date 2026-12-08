@@ -1171,6 +1171,17 @@ def _v50_to_v51(data: Data) -> Data:
     return {**data, "parts": parts}
 
 
+def _v51_to_v52(data: Data) -> Data:
+    """v52 (D-477) holds up to three boards: the one `stripboard` becomes board A, the
+    one to build."""
+    if "stripboard" not in data:
+        return data
+    rest = {k: v for k, v in data.items() if k != "stripboard"}
+    if data["stripboard"] is None:
+        return rest
+    return {**rest, "boards": [{"name": "A", "layout": data["stripboard"]}], "build": "A"}
+
+
 MIGRATIONS: dict[int, Migration] = {
     1: _v1_to_v2, 2: _v2_to_v3, 3: _v3_to_v4, 4: _v4_to_v5, 5: _v5_to_v6, 6: _v6_to_v7,
     7: _v7_to_v8, 8: _v8_to_v9, 9: _v9_to_v10,
@@ -1184,6 +1195,7 @@ MIGRATIONS: dict[int, Migration] = {
     39: _v39_to_v40, 40: _v40_to_v41, 41: _v41_to_v42, 42: _v42_to_v43,
     43: _v43_to_v44, 44: _v44_to_v45, 45: _v45_to_v46, 46: _v46_to_v47,
     47: _v47_to_v48, 48: _v48_to_v49, 49: _v49_to_v50, 50: _v50_to_v51,
+    51: _v51_to_v52,
 }  # fmt: skip
 
 

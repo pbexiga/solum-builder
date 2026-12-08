@@ -34,6 +34,7 @@ from solum.stripboard.compact import (
 from solum.stripboard.footprints import board_parts
 from solum.stripboard.start import shapes
 from solum.yamlio import load_yaml
+from tests.jig import one_board
 
 REPO = Path(__file__).resolve().parents[2]
 LIBRARY = REPO / "library"
@@ -80,7 +81,7 @@ def test_the_on_off_choices_and_the_notes_are_kept_and_the_board_replaced() -> N
     data = {**GOOD, "parts": {k: v for k, v in GOOD["parts"].items() if k != "R2"},
             "where": {"R2": "off-board"}, "notes": [{"text": "Mind the bias"}]}  # fmt: skip
     plain = json.loads(json.dumps(data))  # the YAML's leg names are numbers
-    circuit = Circuit.model_validate({**circuit_to_dict(RANGEMASTER), "stripboard": plain})
+    circuit = Circuit.model_validate({**circuit_to_dict(RANGEMASTER), **one_board(plain)})
     old = layout_from_data(data)
     board, _ = built(circuit, 3000, range(1, 2), old)
     assert board.where == old.where and board.notes == old.notes

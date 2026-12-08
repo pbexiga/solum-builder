@@ -17,6 +17,7 @@
 
 import { bodyBox, pinPositions, plugPoint, poleStep, rotateOffset, textBoxes } from "../schematic/symbols.js";
 import { findPath, key, throughBody, worldOf } from "./router.js";
+import { mapLayouts } from "../board/boards.js";
 
 export const GRID = 10;
 
@@ -1213,16 +1214,18 @@ export function renamePart(circuit, from, to) {
 }
 
 /**
- * The circuit with ref `from` renamed `to` in its board's notes and dismissed warnings
- * (D-398: as the schematic's names follow, D-267); no board, or nothing naming it: as it is.
+ * The circuit with ref `from` renamed `to` in each board's notes and dismissed warnings
+ * (D-398: as the schematic's names follow, D-267; every board, D-477); no board, or
+ * nothing naming it: as it is.
  * @param {Circuit} circuit @param {string} from @param {string} to
  * @returns {Circuit}
  */
 export function renameBoardRefs(circuit, from, to) {
-  const board = circuit.stripboard;
-  if (!board || ![...(board.notes ?? []), ...(board.dismissed ?? [])].some((n) => n.parts?.includes(from))) return circuit;
   const swap = (/** @type {any} */ n) => (n.parts ? { ...n, parts: n.parts.map((/** @type {string} */ r) => (r === from ? to : r)) } : n);
-  return { ...circuit, stripboard: { ...board, notes: (board.notes ?? []).map(swap), dismissed: (board.dismissed ?? []).map(swap) } };
+  return mapLayouts(circuit, (board) => {
+    if (![...(board.notes ?? []), ...(board.dismissed ?? [])].some((n) => n.parts?.includes(from))) return board;
+    return { ...board, notes: (board.notes ?? []).map(swap), dismissed: (board.dismissed ?? []).map(swap) };
+  });
 }
 
 /**

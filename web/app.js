@@ -28,7 +28,8 @@ import {
 } from "./editor/edit.js";
 import { ask, closeForm, confirmed, formIsOpen, openForm } from "./editor/form.js";
 import { remember, remembered } from "./storage.js";
-import { History, withBoard } from "./editor/history.js";
+import { History } from "./editor/history.js";
+import { layoutOf, shownName, withBoardsOf, withLayout } from "./board/boards.js";
 import { historyPane } from "./history-pane.js";
 import { actionFor, boardActionFor } from "./editor/keys.js";
 import { db, volts } from "./fixed.js";
@@ -135,14 +136,24 @@ const state = {
   /** @type {{circuit: any, result: any} | null} the Problems panel's last check, and of what */ problems: null,
   /** @type {Set<string>} problems whose rows are open */ openProblems: new Set(),
   /** @type {{ref: string, live: import("./live.js").Live} | null} the knob being dragged, D-081 */ knobLive: null,
+  /** @type {string | null} the board in the Board view, by name (D-477; not saved): null, the production board */ showing: null,
 };
 
 /** @type {History<any>} the schematic's undo history */
 const undoStack = new History();
-/** @type {History<any>} the board's own (D-370): its steps change only `circuit.stripboard` */
-const boardStack = new History();
+/** @type {Map<string, History<any>>} each board's own, by name (D-370, D-477): its steps change only that board */
+const boardStacks = new Map();
+/** The name of the board showing in the Board view (D-477). */
+const showingName = () => shownName(state.circuit, state.showing);
+/** The undo history of the board showing, made on first use. @returns {History<any>} */
+function boardStack() {
+  const name = showingName();
+  let stack = boardStacks.get(name);
+  if (!stack) boardStacks.set(name, (stack = new History()));
+  return stack;
+}
 /** The undo history of the view showing (D-370): Undo, Redo and History act on it. */
-const shownStack = () => (board.active() ? boardStack : undoStack);
+const shownStack = () => (board.active() ? boardStack() : undoStack);
 // the header's History button and its pane (D-101): the undo steps, a click goes to one
 const historyView = historyPane(/** @type {HTMLButtonElement} */ ($("history-button")), {
   rows: () => shownStack().rows(),
@@ -364,9 +375,10 @@ const board = boardView($("canvas-body"), {
   },
   reviewing: (open) => sides.reviewing(open),
   reveal: (el) => sides.reveal(el),
+  showing: () => showingName(),
   editBoard: (stripboard, label) => editBoard(stripboard, label),
   editPart: async (ref, patch, stripboard, label) => {
-    const message = await tryEdit(withBoard(updatePart(state.circuit, ref, patch), stripboard), label, "", boardStack);
+    const message = await tryEdit(withLayout(updatePart(state.circuit, ref, patch), showingName(), stripboard), label, "", boardStack());
     if (message) showError(message);
   },
   refuse: (message) => refusal.show(message),
@@ -617,7 +629,7 @@ async function editSession(name, source, owner) {
       sessionOwner = null;
       undoStack.rollback(mark);
       historyView.update();
-      const back = withBoard(circuit, state.circuit.stripboard); // the board's own steps stay (D-370)
+      const back = withBoardsOf(circuit, state.circuit); // the boards' own steps stay (D-370)
       if (back === state.circuit) return;
       await setCircuit(back);
       setDirty(dirty);
@@ -658,7 +670,8 @@ async function open(source, reload = false) {
   state.snapshots = { frequency: null, scope: null };
   audio.opened(); // the last circuit's take stops playing
   undoStack.clear();
-  boardStack.clear();
+  boardStacks.clear();
+  state.showing = null; // its production board first (D-477)
   setDirty(false);
   show(view, { fit: true });
   const first = Object.keys(view.nets)[0];
@@ -731,14 +744,14 @@ async function useAsOpening() {
 }
 
 /**
- * The circuit with its board changed (a size change, D-372), or without it (Settings'
- * *Clear board*, D-370: the view stays on the empty board), one step in the board's own
- * undo history (D-370).
+ * The circuit with the board showing changed (a size change, D-372), or without it
+ * (Settings' *Clear board*, D-370: the view stays on the empty board), one step in that
+ * board's own undo history (D-370, D-477).
  * @param {any} stripboard the board's new plain form; null: none
  * @param {string} label
  */
 async function editBoard(stripboard, label) {
-  const message = await tryEdit(withBoard(state.circuit, stripboard), label, "", boardStack);
+  const message = await tryEdit(withLayout(state.circuit, showingName(), stripboard), label, "", boardStack());
   if (message) showError(message);
 }
 
@@ -949,6 +962,7 @@ function sessionRerun() {
  */
 function goHistory(steps) {
   const stack = shownStack();
+  const name = showingName();
   let c = state.circuit;
   let selection = state.selection;
   for (let k = 0; k < Math.abs(steps); k++) {
@@ -957,7 +971,7 @@ function goHistory(steps) {
     [c, selection] = [next, stack.restored];
   }
   if (c === state.circuit) return;
-  const shown = stack === boardStack ? withBoard(state.circuit, c.stripboard) : withBoard(c, state.circuit.stripboard);
+  const shown = stack === undoStack ? withBoardsOf(c, state.circuit) : withLayout(state.circuit, name, layoutOf(c, name));
   setCircuit(shown, undefined, undefined, { selection }).then(sessionRerun);
 }
 

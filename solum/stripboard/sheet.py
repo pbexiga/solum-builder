@@ -75,9 +75,9 @@ class Packaged:
 def packaged_board(circuit: Circuit, models: ModelLibrary, table: FootprintTable) -> Packaged:
     """The circuit's kept board, re-checked against the circuit as it is (D-386): packaged
     only when the check passes; none kept, or a stale one, said why."""
-    if circuit.stripboard is None:
+    if circuit.production_board is None:
         return Packaged(None, why="No stripboard layout kept.")
-    layout = circuit.stripboard.layout()
+    layout = circuit.production_board.layout()
     checked = check_layout(layout, circuit, models, table)
     if checked.ok:
         return Packaged(layout, checked.nets)

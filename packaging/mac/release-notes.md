@@ -18,7 +18,9 @@ To update, drag the new app to Applications, replacing the old one: your circuit
 
 ## Docker (any computer)
 
-    git pull
-    docker compose up --build
+The image for x86-64 and ARM64 is `ghcr.io/@OWNER@/solum-builder:@VERSION@` (and `latest`). In the folder with your `compose.yaml`:
 
-Then open http://localhost:8000. Intel Macs use Docker.
+    docker compose pull
+    docker compose up -d
+
+Then open http://localhost:8000. A new install: the README's [Docker steps](https://github.com/@REPO@/blob/@TAG@/README.md#docker-any-computer). Intel Macs use Docker.

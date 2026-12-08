@@ -18,6 +18,9 @@
 - circuit: archibald2022
   rule: switch-pulldown-missing
   reason: "madbean's Archibald2022 has no pull-downs on its TC and BUFF switches: in Hi/Lo mode C8's switch side reaches only C9 and R13, which ends on C10 and C11; in EQ mode C9's does the same; with the buffer off C14's input side and C15's output side are left open. Each can pop when switched; 1M from each to ground would stop it. Drawn as madbean draws it."
+- circuit: archibald2022
+  rule: regulator-runs-hot
+  reason: "madbean's REG, an LM317T, makes the heaters' 6.3 V from the 12 V jack: 305 mA with 5.7 V across it is 1.74 W, 90 % of the 1.92 W a bare TO-220 sheds in free air (D-472). madbean says it runs hot and suggests a heatsink, the regulator floated a few mm above the board (the starter's note on IC3). The rule can't see a heatsink, so the warning stays, true of the circuit without one."
 - circuit: king-nothing
   rule: high-voltage
   reason: "The King Nothing's tube runs from about 265 V made inside by its 555 boost (the drawing labels it 250 VDC): true of the pedal, and what the warning is for."

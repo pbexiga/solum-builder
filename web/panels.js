@@ -126,6 +126,19 @@ function partDetail(part) {
         ],
         curve: false,
       };
+    case "regulator": { // D-472
+      const heat = d.display.heat == null ? "—" : d.limit ? `${d.display.heat} of ${d.display.limit} (${pct(d.load)})` : `${d.display.heat} (no limit in its record)`;
+      const flag = d.load == null ? "" : d.load > 0.5 ? "flag-warn" : "flag-ok";
+      return {
+        rows: [
+          ["Output", cell("out", volts(d.out))],
+          ["Load", cell("current", d.display.current ?? "—")],
+          ["Heat", h("td", { class: flag, "data-field": "heat" }, [heat])],
+        ],
+        curve: false,
+        hint: `Heat is the load times the drop from input to output, plus its bias current. The limit is what its ${d.package ?? "package"} sheds in free air at 25 °C, from its datasheet; a heatsink sheds more. Keep it under half inside a box.`,
+      };
+    }
     case "capacitor":
       return {
         rows: [
@@ -200,7 +213,7 @@ function partDetail(part) {
     case "mosfet":
       return {
         rows: [
-          ["Type", cell("polarity", d.depletion ? "N-channel, depletion" : "N-channel, enhancement")],
+          ["Type", cell("polarity", `${d.polarity === "p" ? "P" : "N"}-channel, ${d.depletion ? "depletion" : "enhancement"}`)],
           ["Vgs", cell("vgs", volts(d.vgs, 3))],
           ["Vds", cell("vds", volts(d.vds))],
           ["Threshold VTO", cell("vto", volts(d.vto))],

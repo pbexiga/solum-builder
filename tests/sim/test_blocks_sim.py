@@ -45,6 +45,15 @@ def test_every_block_simulates(sim: Simulator) -> None:
             gain_1k(sim, c)
 
 
+def test_a_block_alone_shows_0_v_past_its_coupling_caps(sim: Simulator) -> None:
+    """D-470: alone, the JFET stage's `in` has only C1 on it; the operating point solves
+    (no transient fallback), so past C2 and the Volume pot to ground reads 0 V."""
+    op = sim.op(core_block("jfet-cs-stage")).voltages
+    assert op["out"] == pytest.approx(0.0, abs=1e-3)
+    assert op["C2.2"] == pytest.approx(0.0, abs=1e-3)
+    assert op["Q1.D"] == pytest.approx(4.5, abs=0.05)  # TR1 still solved to its target
+
+
 def test_gain_stages(sim: Simulator) -> None:
     # non-inverting, the TS808's values (D-260): 1 + R2 / (R3 + 1/(jwC3)), 51k, 4k7, 47n;
     # the leg's 720 Hz corner is near 1 kHz, so 19.7 dB there, not 1 + 51k/4k7 (21.5 dB)

@@ -14,7 +14,7 @@ It is for one person on one machine: no accounts, no cloud. Your circuits are pl
 Solum Builder is **free and open source** (AGPL-3.0, see [Licence](#licence)). Pedal makers are welcome: designing, building and selling pedals with it is allowed.
 
 - [A quick tour](#a-quick-tour)
-- [Install and run](#install-and-run): [the Mac app](#the-mac-app) or [Docker](#docker-any-computer)
+- [Install and run](#install-and-run): [the Mac app](#the-mac-app) or [Docker](#docker-any-computer) (with [just the compose file](#with-just-the-compose-file-no-clone), [building the image yourself](#building-the-image-yourself) or [from source](#from-source-without-docker))
 - [First steps](#first-steps)
 - [Working on Solum Builder](#working-on-solum-builder): a pointer to the maintainers' guide
 - [Licence](#licence)
@@ -65,27 +65,58 @@ To update, download the new `.dmg` and drag the app to Applications again, repla
 
 You need Docker (or Podman) with Compose, on an x86-64 (amd64) or ARM64 machine (a Raspberry Pi 5, an Apple Silicon Mac). With Podman, run `podman compose` in place of `docker compose`; it needs a compose provider installed (`podman-compose`, or Docker Compose).
 
-    git clone <this repository>
+There are three ways to run it. Most people want the first.
+
+#### With just the compose file (no clone)
+
+You don't need the repository. Each release is published as a ready-built image, `ghcr.io/pbexiga/solum-builder`, with the app, the starters, the models and the simulator inside, and one name serving both kinds of processor. All `compose.yaml` does is say which image to run, which port to serve it on, and which two folders on your machine it keeps things in. So make a folder of its own and put the compose file in it:
+
+    mkdir solum-builder && cd solum-builder
+    curl -fLO https://raw.githubusercontent.com/pbexiga/solum-builder/main/compose.yaml
+    mkdir data cache
+    docker compose pull
+    docker compose up -d
+
+Then open http://localhost:8000. (No `curl`? Open [`compose.yaml`](compose.yaml) on GitHub, use its *Download raw file* button, and save it in the folder.)
+
+Don't skip `pull`: `podman-compose` doesn't pull a missing image by itself, it tries to build one, and there's nothing to build from in that folder.
+
+Your circuits, blocks, models and audio files go in `data/` (**back this folder up**), and the search index and saved results in `cache/` (safe to delete at any time), both beside `compose.yaml`. File → **Settings…** in the app shows where they are and sets how large the cache may grow.
+
+- **Update:** `docker compose pull`, then `docker compose up -d`, in the same folder. Your data folder is not touched. If the page looks wrong straight after an update, reload it once with Ctrl+Shift+R.
+- **Stay on one version:** put it in place of `latest` in `compose.yaml` (`ghcr.io/pbexiga/solum-builder:1.4.0`); the versions are on the [releases page](https://github.com/pbexiga/solum-builder/releases).
+- **Stop it:** `docker compose down`. Until you do, Docker starts it again when the machine restarts (with Podman, only if its `podman-restart` service is enabled).
+- **Other folders or another port:** download [`.env.example`](.env.example) beside `compose.yaml` the same way (`curl -fLO https://raw.githubusercontent.com/pbexiga/solum-builder/main/.env.example`), copy it to `.env` and edit it:
+  - `DATA_DIR`: where your files go: a folder of its own (on Fedora and other SELinux systems compose labels it for the container).
+  - `CACHE_DIR`: where the cache goes; keep it on a local disk.
+  - `PORT`: the port the app is served on (8000).
+
+  Create the folders first (`mkdir -p /path/to/data /path/to/cache`): Podman stops with an error when a folder it should mount isn't there. The same goes for starting the image yourself with `podman run` or `docker run`.
+
+#### Building the image yourself
+
+To run what's in the repository rather than a published release (your own changes, or `main` between releases), clone it and let compose build the image from its Dockerfile. The first build takes a few minutes (most of it compiling the simulator); later ones reuse what hasn't changed.
+
+    git clone https://github.com/pbexiga/solum-builder.git
     cd solum-builder
-    docker compose up
+    docker compose up -d --build
 
-Then open http://localhost:8000. The first `docker compose up` builds the image, which takes a few minutes.
+`docker compose build` builds without starting it. The clone comes with its own `data/` and `cache/` folders, and `.env.example` works as above. To update: `git pull`, then `docker compose up -d --build` again.
 
-It runs as it is: your circuits, blocks, models and audio files go in `data/` (**back this folder up**), and the search index and saved results in `cache/` (safe to delete at any time), both in the repo's folder. File → **Settings…** in the app shows where they are and sets how large the cache may grow.
+Your build takes the published image's name on this machine, so a later `docker compose pull` swaps it for the published one; `--build` makes yours again. `make image` builds the same image under another name (`solum-builder:latest`), for `make bench` and the release checks: `docker compose` doesn't run that one.
 
-To keep them elsewhere, or use another port, copy `.env.example` to `.env` and edit it:
+#### From source, without Docker
 
-- `DATA_DIR`: where your files go.
-- `CACHE_DIR`: where the cache goes; keep it on a local disk.
-- `PORT`: the port the app is served on (8000).
+Python 3.12 and your system's ngspice shared library (`libngspice`: the `ngspice` or `libngspice0` package, depending on the system; the image and the Mac app use ngspice 44.2, and another version may give slightly different results). In the clone:
 
-The repo comes with the two default folders, `data/` and `cache/`. If you point `DATA_DIR` or `CACHE_DIR` somewhere else, or start the image yourself with `podman run` or `docker run`, create the folders first (`mkdir -p /path/to/data /path/to/cache`): Podman stops with an error when a folder it should mount isn't there.
+    python3.12 -m venv .venv
+    . .venv/bin/activate
+    pip install -c requirements.txt -e .
+    solum serve
 
-To update: `git pull`, then `docker compose up --build`. Your data folder is not touched. If the page looks wrong straight after an update, reload it once with Ctrl+Shift+R.
+Then open http://localhost:8000. Install it with `-e` (as it is, in the clone) and run it from the clone's folder: it reads the starters, the models and the page from there, and keeps your files in `data/` and `cache/` beside them. `solum serve` doesn't read `.env`; set the same settings in the environment instead (`DATA_DIR=~/pedals solum serve`, or `set -a; . ./.env; set +a` first). If it can't find the simulator, set `NGSPICE_LIBRARY` to the library's path.
 
-To run from source instead: Python 3.12 and your system's ngspice shared library (`libngspice`), then `pip install .` in a virtual environment and `solum serve`.
-
-To run it on a NAS or another machine that doesn't build images, see [`docs/NAS.md`](docs/NAS.md).
+To run it on a NAS or home server, see [`docs/NAS.md`](docs/NAS.md).
 
 ## First steps
 

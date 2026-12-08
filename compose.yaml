@@ -1,9 +1,10 @@
 # `docker compose up` serves Solum Builder on http://<host>:${PORT:-8000}
-# It runs as it is. To keep things elsewhere or use another port, copy `.env.example` to
+# It pulls the published image (D-473); with no network, or `docker compose up --build`,
+# it builds its own from this folder's Dockerfile. It runs as it is. To keep things elsewhere or use another port, copy `.env.example` to
 # `.env` next to this file and edit it.
 services:
   solum-builder:
-    image: solum-builder:latest
+    image: ghcr.io/pbexiga/solum-builder:latest
     build:
       context: .
       target: runtime   # the Dockerfile's last stage is the dev image
@@ -17,6 +18,8 @@ services:
     volumes:
       # Host folders. DATA_DIR holds your circuits: back it up.
       # CACHE_DIR must be on a local disk (SQLite), and is safe to delete.
-      - ${DATA_DIR:-./data}:/data
-      - ${CACHE_DIR:-./cache}:/cache
+      # `:z` labels them for SELinux (Fedora, RHEL), without which the app can't write
+      # there; elsewhere it does nothing. Give each a folder of its own.
+      - ${DATA_DIR:-./data}:/data:z
+      - ${CACHE_DIR:-./cache}:/cache:z
     restart: unless-stopped

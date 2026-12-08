@@ -169,9 +169,13 @@ export function sidePanes(workspace, opts) {
   function clipLarge(col, side) {
     const views = /** @type {HTMLElement[]} */ ([...col.querySelectorAll(":scope > .large-view")]);
     if (!views.length) return;
+    // from where the hidden column rests, not where it is: still sliding away (a peek just
+    // after hiding it) it is part way there, by its `left` at this moment
     const r = col.getBoundingClientRect();
+    const sliding = parseFloat(getComputedStyle(col).left) || 0;
     const w = col.offsetWidth;
-    const [left, right] = side === "right" ? [r.left - w, r.right - w] : [r.left + w, r.right + w];
+    const rest = r.left - sliding;
+    const [left, right] = side === "right" ? [rest - w, rest] : [rest + w, rest + 2 * w];
     for (const v of views) {
       if (!side) {
         v.style.clipPath = "inset(0 0 0 0)";

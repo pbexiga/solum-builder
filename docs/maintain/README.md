@@ -21,7 +21,7 @@ Keep throwaway work (exploration scripts, dumps, screenshots) in `scratch/`, whi
 | Command | What it does | When |
 |---|---|---|
 | `make dev-image` | Builds the dev image `solum-builder:dev`. | First, and after changing dependencies or `requirements.txt`. |
-| `make image` | Builds the runtime image `solum-builder:latest`, the one `docker compose` runs. | Before `make bench` or a release. |
+| `make image` | Builds the runtime image `solum-builder:latest` (`docker compose` pulls the published one, or builds its own with `--build`). | Before `make bench` or a release. |
 | `make test` | Unit tests: pure functions, no ngspice, all cores. Under 20 s. | Constantly while coding. |
 | `make ruff` | Ruff's lint and format check on `solum/`, `tests/`, `scripts/` and `.claude/skills/` (not the fits' `worked/` scripts, D-307). | Part of `lint`. |
 | `make jslint` | The browser code's static check: names never declared or imported, unused imports, imports that don't exist. | Part of `lint`. |
@@ -31,7 +31,6 @@ Keep throwaway work (exploration scripts, dumps, screenshots) in `scratch/`, whi
 | `make layout` | The full layouts' rules on every starter: When needed falls back to Start a board only where Never does, and no part stands that needn't (D-405, D-410). | Before merging any layout change, and after changing a footprint or the simulation; `make accept` runs it when the branch changes the layout code. |
 | `make perf` | The timing tests (how fast Start a board, a knob turn, a node click are), one at a time (D-405). | On an idle machine, before merging a change that could slow things. |
 | `make bench` | `solum bench` in the runtime image: times a bench circuit through the simulator and prints a JSON report. See [Benchmarks and profiling](#benchmarks-and-profiling). | After performance work, or on a new machine. |
-| `make image-tar` | Builds the runtime image and saves it as `dist/solum-builder-image.tar.gz`, for a machine that won't build it. | Deploying to the NAS. |
 | `make schema` | Regenerates `docs/circuit.schema.json` from the circuit models. A test fails when it's stale. | After changing the circuit format. |
 | `make constraints` | Pins every Python package the image, the dev image and the Mac app install in `requirements.txt`, by uv in its own image (D-469). Keeps the pins already there; `UPGRADE=1` moves them all to the newest. A unit test fails when a dependency isn't pinned. | After changing `pyproject.toml`'s dependencies; with `UPGRADE=1` to take new versions, in a pull request of its own. |
 | `make mac-app` | Builds the Mac app on an Apple Silicon Mac: brings its own Python, ngspice and PDF libraries into `build/mac/`, runs the tests against them, smoke-tests the app and writes `dist/Solum-Builder-<version>.dmg`. Needs only Xcode's command-line tools; not run in the container. See [Building the Mac app](mac-app.md). | Before a release, or after changing anything the app bundles. |

@@ -303,7 +303,7 @@ def test_models_by_type(monkeypatch: pytest.MonkeyPatch) -> None:
     ]  # fmt: skip
     assert models["chargepump"] == ["ICL7660", "LT1054", "MAX1044", "TC1044S"]
     assert models["mosfet"] == ["2N7000", "BS170", "IRF740", "LND150"]
-    assert models["regulator"] == ["78L12", "LM317"]
+    assert models["regulator"] == ["7809", "78L09", "78L12", "LM317"]
     assert models["mc34063"] == ["MC34063A"]
     assert models["timer"] == ["NE555"]
     assert models["hvmodule"] == ["NCH6300HV"]

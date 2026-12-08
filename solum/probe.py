@@ -41,7 +41,12 @@ from solum.circuit.chips import supply_nets, unused
 from solum.circuit.connectivity import GROUND, Nets, connect, loose_net, loose_parts
 from solum.circuit.pot import pot_resistances
 from solum.circuit.pump import SPARE_PINS
-from solum.circuit.ratings import HEATER_TOLERANCE
+from solum.circuit.ratings import (
+    HEATER_TOLERANCE,
+    regulator_heat_at,
+    regulator_limit,
+    regulator_output,
+)
 from solum.circuit.schema import (
     POLARISED,
     AmpInput,
@@ -61,6 +66,7 @@ from solum.circuit.schema import (
     Opamp,
     Part,
     Pot,
+    Regulator,
     Resistor,
     Switch,
     Timer,
@@ -445,6 +451,29 @@ def _resistor(c: _Ctx, p: Resistor) -> dict[str, Any]:
     }
 
 
+def _regulator(c: _Ctx, p: Regulator) -> dict[str, Any]:
+    """Its output, what it gives, and its heat against what its package sheds in free air
+    (D-472): `limit` None when its record has no thermal figures."""
+    model = c.sim.models.get(p.model)
+    iout = regulator_output(p, c.nets, c.op.currents)
+    heat = regulator_heat_at(p, model, c.nets, c.op.voltages, c.op.currents)
+    limit = regulator_limit(model)
+    package = model.info.package
+    return {
+        "out": c.v(p, "out") - c.v(p, "gnd") if not model.adjustable else c.v(p, "out"),
+        "current": iout,
+        "heat": heat,
+        "limit": limit,
+        "load": heat / limit if heat is not None and limit else None,
+        "package": package.name if package else None,
+        "display": {
+            "current": format_quantity(iout, "A") if iout is not None else None,
+            "heat": format_quantity(heat, "W") if heat is not None else None,
+            "limit": format_quantity(limit, "W") if limit is not None else None,
+        },
+    }
+
+
 def _capacitor(c: _Ctx, p: Capacitor) -> dict[str, Any]:
     across = c.v(p, "1") - c.v(p, "2")
     sides = [n for n in (c.net(p, "1"), c.net(p, "2")) if n != "GND"]
@@ -700,24 +729,26 @@ def _vto(c: _Ctx, p: Mosfet) -> float:
 
 
 def _mosfet(c: _Ctx, p: Mosfet) -> dict[str, Any]:
-    """An N-channel MOSFET (D-175): its room down to `mosfet_vds_sat`, its threshold the
-    card's VTO; the transfer curve from 0 V (a depletion part's, D-178: from half a volt
-    below VTO) to 2 V past its gate (or VTO)."""
-    vto = _vto(c, p)
-    depletion = c.sim.models.get(p.model).depletion
+    """A MOSFET (D-175): its room down to `mosfet_vds_sat`, its threshold the card's VTO;
+    the transfer curve from 0 V (a depletion part's, D-178: from half a volt below VTO) to
+    2 V past its gate (or VTO). A P-channel part's is the same turned round (D-471)."""
+    model = c.sim.models.get(p.model)
+    vto, depletion, polarity = _vto(c, p), model.depletion, model.polarity or "n"
+    sign = 1.0 if polarity == "n" else -1.0
     vgs, vds = c.v(p, "G") - c.v(p, "S"), c.v(p, "D") - c.v(p, "S")
     drain = c.op.currents.get(f"{p.ref}.id")
-    low = min(vto, vgs) - MOSFET_VGS_BELOW if depletion else 0.0
+    low = min(sign * vto, sign * vgs) - MOSFET_VGS_BELOW if depletion else 0.0
+    high = max(sign * vgs, sign * vto) + MOSFET_VGS_ABOVE
     return {
-        "polarity": "n",
+        "polarity": polarity,
         "depletion": depletion,
         "vgs": vgs,
         "vds": vds,
         "vto": vto,
         "id": drain,
         "display": _amps(("id", drain)),
-        "curve": _transfer(c, p, vds, (low, max(vgs, vto) + MOSFET_VGS_ABOVE)),
-        "stage": _stage(c, p, "D", "S", mosfet_vds_sat(vgs, vto), "n"),
+        "curve": _transfer(c, p, vds, (sign * low, sign * high)),
+        "stage": _stage(c, p, "D", "S", mosfet_vds_sat(vgs, vto, polarity), polarity),
     }
 
 
@@ -1084,6 +1115,7 @@ _VIEWS: dict[type, Callable[[_Ctx, Any], dict[str, Any]]] = {
     Mc34063: _boost,
     Timer: _timer,
     HvModule: _hvmodule,
+    Regulator: _regulator,
 }
 
 
@@ -1162,8 +1194,8 @@ def _room(c: _Ctx, stage: Stage) -> tuple[float, float, float, str]:
         polarity, *_, sat = _jfet_point(c, p)
         pins = ("D", "S")
     elif isinstance(p, Mosfet):
-        polarity, pins = "n", ("D", "S")
-        sat = mosfet_vds_sat(c.v(p, "G") - c.v(p, "S"), _vto(c, p))
+        polarity, pins = c.sim.models.get(p.model).polarity or "n", ("D", "S")
+        sat = mosfet_vds_sat(c.v(p, "G") - c.v(p, "S"), _vto(c, p), polarity)
     else:
         assert isinstance(p, Bjt)
         polarity, sat, pins = c.sim.models.get(p.model).polarity or "n", BJT_VCE_SAT, ("C", "E")

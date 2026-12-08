@@ -1,0 +1,34 @@
+id: regulator-runs-hot
+layer: operating_point
+severity: warning
+check: regulator_runs_hot
+build: true
+title: Regulator running hot
+message: "{ref} turns {power} into heat, {share} of the {limit} a {model} in {package} can shed in free air."
+why: >
+  A linear regulator burns off the difference between its input and output as heat. Its
+  limit is taken from its sheet at 25 °C around it; inside a closed box on a warm stage it
+  sheds less, so builders keep it under half.
+fix: "Use {bigger}, or drop some of the voltage before {ref} with a resistor in its input (rated for its share of the heat)."
+fixtures:
+  bad:
+    # 78L12 from 18 V at 50 mA: 6 V x 50 mA + 18 V x 4.2 mA = 0.38 W, 60 % of its 0.63 W
+    - rails: {V+: 9}
+      parts:
+        - {ref: V1, type: vsource, nets: [VIN, GND], value: 18}
+        - {ref: U1, type: regulator, nets: [VIN, V12, GND], model: 78L12}
+        - {ref: R1, type: resistor, nets: [V12, GND], value: 240, rating_w: 1}
+      expect: [U1]
+  good:
+    # 20 mA: 0.20 W, a third of it
+    - rails: {V+: 9}
+      parts:
+        - {ref: V1, type: vsource, nets: [VIN, GND], value: 18}
+        - {ref: U1, type: regulator, nets: [VIN, V12, GND], model: 78L12}
+        - {ref: R1, type: resistor, nets: [V12, GND], value: 600}
+    # over the limit: regulator-too-hot's, not this one's
+    - rails: {V+: 9}
+      parts:
+        - {ref: V1, type: vsource, nets: [VIN, GND], value: 18}
+        - {ref: U1, type: regulator, nets: [VIN, V9, GND], model: 78L09}
+        - {ref: R1, type: resistor, nets: [V9, GND], value: 112, rating_w: 1}

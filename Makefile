@@ -28,7 +28,7 @@ ACCEPT_JOBS ?= 4
 PAR := -n $(JOBS)
 ACCEPT_PAR := -n $(ACCEPT_JOBS) --dist loadfile
 
-.PHONY: help dev-image image image-tar run test ruff jslint lint check accept layout perf bench hooks schema constraints mac-app
+.PHONY: help dev-image image run test ruff jslint lint check accept layout perf bench hooks schema constraints mac-app
 
 help:
 	@echo "make dev-image  build the dev image (do this first, and after changing dependencies)"
@@ -43,7 +43,6 @@ help:
 	@echo "make layout     the full layouts' rules on every starter (~5 min; accept runs it when layout code changed)"
 	@echo "make perf       the timing tests, one at a time (on an idle machine)"
 	@echo "make bench      solum bench in the runtime image"
-	@echo "make image-tar  save the runtime image to dist/ for copying to the NAS"
 	@echo "make hooks      install the git pre-commit hook"
 	@echo "make schema     regenerate docs/circuit.schema.json from the Pydantic models"
 	@echo "make constraints  pin what pyproject.toml added in requirements.txt; UPGRADE=1 moves every pin to the newest (D-469)"
@@ -112,12 +111,6 @@ bench:
 	mkdir -p $(BENCH_CACHE)
 	$(CONTAINER) run --rm -v $(BENCH_CACHE):/cache$(if $(filter Linux,$(shell uname -s)),:z,) \
 		solum-builder:latest solum bench
-
-# Image as a file, for hosts that don't build (the NAS): docker load -i <file>
-image-tar: image
-	mkdir -p dist
-	$(CONTAINER) save solum-builder:latest | gzip > dist/solum-builder-image.tar.gz
-	@ls -lh dist/solum-builder-image.tar.gz
 
 hooks:
 	install -m 755 scripts/pre-commit .git/hooks/pre-commit

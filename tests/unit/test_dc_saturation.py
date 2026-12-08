@@ -8,10 +8,12 @@ ohmic region is Vds = Vgs - Vto = 0.37 V.
 from collections.abc import Callable
 from pathlib import Path
 
-from solum.analysis.dc import Saturation, bjt_bottomed, bjt_reversed, saturation
+import pytest
+
+from solum.analysis.dc import Saturation, bjt_bottomed, bjt_reversed, mosfet_vds_sat, saturation
 from solum.circuit.build import CircuitBuilder
 from solum.circuit.connectivity import connect
-from solum.models import load_models
+from solum.models import Model, ModelLibrary, load_models
 
 MODELS = load_models([Path(__file__).parents[2] / "library" / "models"])
 
@@ -120,6 +122,28 @@ def test_mosfet_off_ohmic_and_amplifying(circuit: Callable[..., CircuitBuilder])
             "and it doesn't amplify.",
         )
     ]
+
+
+# PFET1, Add a model's P-channel test card (tests/fixtures/models/mosfets_own.lib, D-441)
+PFET = Model(
+    info=MODELS.get("2N7000").info.model_copy(update={"id": "PFET1", "spice_name": "PFET1"}),
+    card=".model PFET1 PMOS(LEVEL=1 VTO=-2.1 KP=0.05 LAMBDA=0.01)",
+)
+
+
+def test_a_p_channel_mosfet_is_judged_turned_round(circuit: Callable[..., CircuitBuilder]) -> None:
+    """D-471: PFET1 (VTO -2.1 V), source on 9 V, gate 4 V below it: the ohmic edge is a
+    drain 4 - 2.1 = 1.9 V below the source. N-channel sums read it as always ohmic."""
+    assert mosfet_vds_sat(-4.0, -2.1, "p") == pytest.approx(1.9)
+    assert mosfet_vds_sat(-2.15, -2.1, "p") == pytest.approx(0.2)  # the floor
+    assert mosfet_vds_sat(4.0, 2.1) == pytest.approx(1.9)
+    c = circuit("pmos").rail("V+", 9.0)
+    c.part("Q1", "mosfet", pins={"D": "d", "G": "g", "S": "V+"}, model="PFET1")
+    lib = ModelLibrary({"PFET1": PFET})
+    on = {"g": 5.0, "V+": 9.0}
+    assert saturation(c.build(), connect(c.build()), {**on, "d": 4.5}, {"Q1.id": -1e-3}, lib) == []
+    near = saturation(c.build(), connect(c.build()), {**on, "d": 7.5}, {"Q1.id": -1e-3}, lib)
+    assert [s.state for s in near] == ["ohmic"]
 
 
 def test_no_terminal_current_means_no_verdict(circuit: Callable[..., CircuitBuilder]) -> None:

@@ -2,6 +2,7 @@
 *Use suggested ratings*."""
 
 from collections.abc import Callable
+from pathlib import Path
 
 import pytest
 
@@ -12,14 +13,19 @@ from solum.circuit.ratings import (
     cap_rating_view,
     needs_rating,
     rating_fill,
+    regulator_heat,
+    regulator_heat_at,
+    regulator_limit,
     resistor_rating,
     resistor_voltages,
     suggested_cap_rating,
     supply_top,
 )
+from solum.models import load_models
 from solum.view import circuit_view
 
 Builder = Callable[..., CircuitBuilder]
+MODELS = load_models([Path(__file__).parents[2] / "library" / "models"])
 
 
 @pytest.mark.parametrize(
@@ -163,3 +169,37 @@ def test_resistors_on_the_high_voltage_side_need_a_working_voltage(circuit: Buil
     dc = {"V+": 300.0, "a": 299.0, "b": 1.25, GROUND: 0.0}
     assert resistor_voltages(c, connect(c), dc) == {"R1": pytest.approx(1.0)}
     assert rating_fill(c, connect(c), dc) == {"R1": 200.0, "R2": 1600.0}
+
+
+@pytest.mark.parametrize(
+    ("model", "watts"),
+    [("78L09", 0.625), ("78L12", 0.625), ("7809", 1.923), ("LM317", 1.923), ("TC1044S", None)],
+)
+def test_a_regulators_limit_is_what_its_package_sheds_in_free_air(
+    model: str, watts: float | None
+) -> None:
+    """D-472: (150 - 25) °C over 200 °C/W for a TO-92, over 65 °C/W for a TO-220; a model
+    with no thermal figures has none."""
+    limit = regulator_limit(MODELS.get(model))
+    assert limit == (None if watts is None else pytest.approx(watts, abs=1e-3))
+
+
+def test_a_regulators_heat_is_its_drop_times_the_load_plus_its_bias() -> None:
+    """D-472: a 78L09 from 18 V at 80 mA: 9 V x 80 mA + 18 V x 3.0 mA = 0.774 W; an LM317
+    at 6.3 V from 12 V, ADJ at 5.05 V, 300 mA: 5.7 x 0.3 + 6.95 x 50 µA = 1.7103 W."""
+    assert regulator_heat(MODELS.get("78L09"), 18.0, 0.0, 9.0, 0.08) == pytest.approx(0.774)
+    lm317 = MODELS.get("LM317")
+    assert regulator_heat(lm317, 12.0, 5.05, 6.3, 0.3) == pytest.approx(1.7103475)
+
+
+def test_a_regulators_heat_reads_its_output_meter(circuit: Builder) -> None:
+    """The meter reads current into the out pin, so what it gives is minus that; a run
+    without the meter (not an `.op`) gives no heat."""
+    c = circuit("reg").rail("V+", 18.0)
+    c.part("U1", "regulator", "V+", "o", "GND", model="78L09")
+    built = c.build()
+    nets, part = connect(built), built.part("U1")
+    volts = {"V+": 18.0, "o": 9.0, GROUND: 0.0}
+    model = MODELS.get("78L09")
+    assert regulator_heat_at(part, model, nets, volts, {"U1.io": -0.08}) == pytest.approx(0.774)
+    assert regulator_heat_at(part, model, nets, volts, {}) is None

@@ -45,6 +45,7 @@ Click a part's body. Probe shows what matters for that kind of part:
 - **Transistor**: NPN or PNP, Vbe, Vce, Ic, Ib and β; where it's judged from (the collector, or the emitter for a follower); and its **room up** and **room down**: how far its output can swing each way before it runs out, against how far it swings now. A curve of collector current against Vbe marks its working point.
 - **JFET and MOSFET**: Vgs, Vds and Id, judged at the drain (or the source for a follower), its room up and down, and a curve of drain current against Vgs.
 - **Op-amp**: its output's DC, its supply, its inputs (and whether they stay inside the datasheet's input range), and its room up and down.
+- **Regulator**: its output voltage, the current it delivers, and its **Heat** against what its package sheds in free air (*774 mW of 625 mW (124 %)*), flagged past half: see [Charge pumps and regulators](power.md#charge-pumps-and-regulators).
 - **Triode, heater, boost converter, 555 timer, high-voltage module**: see [Tubes and supplies](#tubes-and-supplies), below.
 
 Every part's view ends with its pins: which net each is on and its DC. Click a pin's row to probe that net. A chip's pins are listed by their number on the chip, as you count them on the one in your hand (*3 (+)*, under *Pin, 8-pin DIP*). The list follows the drawing as soon as you change it (a pin drawn or a wire moved), and a pin's DC comes back with the next run.

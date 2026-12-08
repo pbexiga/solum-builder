@@ -1,0 +1,30 @@
+id: regulator-too-hot
+layer: operating_point
+severity: error
+check: regulator_too_hot
+build: true
+title: Regulator too hot
+message: "{ref} turns {power} into heat, over the {limit} a {model} in {package} can shed in free air."
+why: >
+  A linear regulator burns off the difference between its input and output as heat: the
+  load current times the voltage it drops, plus its own bias current. Past what its package
+  sheds (from its sheet: the most its junction may reach, less 25 °C around it, over its
+  thermal resistance to the air) it gets too hot and shuts itself down, so the supply cuts
+  out and comes back.
+fix: "Use {bigger}, or drop some of the voltage before {ref} with a resistor in its input (rated for its share of the heat), or draw less current from it."
+fixtures:
+  bad:
+    # 78L09 from 18 V at 80 mA: 9 V x 80 mA + 18 V x 3 mA = 0.77 W, over its 0.63 W
+    - rails: {V+: 9}
+      parts:
+        - {ref: V1, type: vsource, nets: [VIN, GND], value: 18}
+        - {ref: U1, type: regulator, nets: [VIN, V9, GND], model: 78L09}
+        - {ref: R1, type: resistor, nets: [V9, GND], value: 112, rating_w: 1}
+      expect: [U1]
+  good:
+    # the same from a TO-220 7809: 0.78 W of its 1.92 W
+    - rails: {V+: 9}
+      parts:
+        - {ref: V1, type: vsource, nets: [VIN, GND], value: 18}
+        - {ref: U1, type: regulator, nets: [VIN, V9, GND], model: "7809"}
+        - {ref: R1, type: resistor, nets: [V9, GND], value: 112, rating_w: 1}

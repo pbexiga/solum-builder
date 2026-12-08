@@ -83,10 +83,11 @@ def _ports(circuit: Circuit) -> list[Edge]:
     return [(net, GROUND) for net in circuit.ports.values()] if circuit.template else []
 
 
-def spice_edges(circuit: Circuit, nets: Nets) -> list[Edge]:
-    """DC paths as ngspice sees them (see the module doc)."""
+def spice_edges(circuit: Circuit, nets: Nets, ports: bool = True) -> list[Edge]:
+    """DC paths as ngspice sees them (see the module doc); `ports=False` leaves out what
+    a block's ports are driven by, as a block simulated alone has nothing on them."""
     edges: list[Edge] = [(rail, GROUND) for rail in live_rails(circuit)]
-    edges += _ports(circuit)
+    edges += _ports(circuit) if ports else []
     skipped = left_out(circuit, nets)  # not simulated (D-140, D-165)
     for p in circuit.parts:
         if p.ref in skipped:
@@ -267,6 +268,16 @@ def ac_grounds(
             elif b in supplies and a not in supplies:
                 found.add(a)
     return found
+
+
+def floating_ports(circuit: Circuit, nets: Nets) -> list[str]:
+    """A block's port nets with no DC path to ground but through what it's pasted into:
+    simulated alone, ngspice would find them singular (the netlist leaks them, D-470)."""
+    if not circuit.template:
+        return []
+    ports = sorted({net for net in circuit.ports.values() if net in nets.members})
+    joined = groups([*ports, GROUND], spice_edges(circuit, nets, ports=False))
+    return [net for net in ports if GROUND not in joined[net]]
 
 
 def groups(nets: Iterable[str], edges: Iterable[Edge]) -> dict[str, frozenset[str]]:

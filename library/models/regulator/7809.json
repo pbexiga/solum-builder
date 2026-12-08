@@ -1,0 +1,65 @@
+{
+  "id": "7809",
+  "type": "regulator",
+  "description": "7809 fixed 9 V regulator, 1 A, TO-220 (onsemi MC7809): 9 V where a 78L09 would run too hot",
+  "kind": "behavioural",
+  "manufacturer": "onsemi",
+  "source": {
+    "url": "https://www.onsemi.com/pdf/datasheet/mc7800-d.pdf",
+    "retrieved": "2026-12-07",
+    "licence": "values read from the manufacturer's data sheet",
+    "original": "onsemi"
+  },
+  "datasheet": "https://www.onsemi.com/pdf/datasheet/mc7800-d.pdf",
+  "note": "A behavioural model, not the chip's circuit: the sheet's typical figures (output voltage, dropout, bias current, line and load regulation) drive Solum Builder's own model of a regulator (D-227). Not modelled: its current limit and thermal shutdown, and ripple rejection falling at high frequencies (the sheet gives 120 Hz only). The tab is pin 2, ground. Its bias current, 3.4 mA, flows to ground whatever the load. Its heat, (input - output) x load plus input x bias current, is checked against what its package sheds in free air at 25 C, (TJ max - 25 C) / RthJA (D-472). The figure is with no heatsink; one bolted to the tab sheds far more.",
+  "ratings": {
+    "vi_max": 35.0,
+    "rth_ja": 65.0,
+    "tj_max": 150.0
+  },
+  "rating_sources": {
+    "vi_max": "onsemi MC7800/D, Rev. 29 (November 2021): Maximum Ratings, Input Voltage (5.0-18 V) 35 Vdc",
+    "rth_ja": "onsemi MC7800/D, Rev. 29 (November 2021): Maximum Ratings, Thermal Resistance, Junction-to-Ambient, case 221A (TO-220) 65 C/W (junction to case 5.0 C/W)",
+    "tj_max": "onsemi MC7800/D, Rev. 29 (November 2021): Maximum Ratings, Operating Junction Temperature +150 C"
+  },
+  "package": {
+    "name": "TO-220",
+    "pins": {
+      "in": 1,
+      "gnd": 2,
+      "out": 3
+    },
+    "source": "onsemi MC7800/D, Rev. 29 (November 2021), page 1: TO-220 (T suffix, case 221AB), Pin 1 Input, 2 Ground, 3 Output; the heatsink surface is connected to pin 2."
+  },
+  "params": {
+    "v_out": 9.0,
+    "v_in_ref": 15.0,
+    "line": 0.000891,
+    "r_out": 0.001,
+    "v_dropout": 2.0,
+    "i_bias": 0.0034
+  },
+  "param_sources": {
+    "v_out": "onsemi MC7800/D, Rev. 29 (November 2021), Electrical Characteristics MC7809B/C (Vin = 15 V, IO = 500 mA): Output Voltage 9.0 V typ (8.65 min, 9.35 max) at TJ = 25 C",
+    "v_in_ref": "the same table's test condition, Vin = 15 V, where the output voltage is given",
+    "line": "the same table: Ripple Rejection 61 dB typ (56 min) at 120 Hz over 11.5 V <= Vin <= 21.5 V, so 10^(-61/20) = 0.000891 V per input volt. Its Line Regulation, 6.2 mV typ over 11 V <= Vin <= 26 V (0.00041 V per volt, -68 dB), is 7 dB better: the ripple figure is used, since this value also sets how much input ripple passes",
+    "r_out": "the same table: Load Regulation 1.5 mV typ over 5.0 mA <= IO <= 1.5 A, so 0.0015 / 1.495 = 0.001 ohms",
+    "v_dropout": "the same table: Dropout Voltage (VI - VO) 2.0 V typ at IO = 1.0 A, TJ = 25 C (the only figure given; less at a pedal's few tens of mA); page 1: the input must stay typically 2.0 V above the output, ripple troughs included",
+    "i_bias": "the same table: Quiescent Current 3.4 mA typ (8.0 max)"
+  },
+  "validation": [
+    {
+      "quantity": "vout",
+      "conditions": {
+        "supply": 15.0,
+        "load": 0.5
+      },
+      "simulated": 8.9995,
+      "datasheet": {
+        "typ": 9.0,
+        "tol": 0.35,
+        "source": "onsemi MC7800/D, Rev. 29 (November 2021), Electrical Characteristics MC7809B/C: Output Voltage 8.65-9.35 V at Vin = 15 V, IO = 500 mA, TJ = 25 C"
+      }
+    }
+  ]
+}

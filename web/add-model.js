@@ -24,7 +24,7 @@ const SUBCKT_PINS = /** @type {Record<string, string[][]>} */ ({
 const PIN_HINT = /** @type {Record<string, string>} */ ({
   opamp: "They start in the usual order (+, −, V+, V−, out); makers' comments often say otherwise. The check wires it as a buffer and tells you if the order looks wrong.",
   mosfet: "They start from the nodes' names or the maker's comment, else drain, gate, source. A node left not connected (a thermal node) is held at 0 V: if the file has a plain three-pin version of the part, pick that one. The check holds it off and tells you if the order looks wrong.",
-  triode: "They start from the nodes' names or the maker's comment, else plate, grid, cathode (Koren's order). A fourth or fifth node (a heater's, a pentode's screen) is held at the cathode: Add a model takes triodes only. The check runs it at 9 V and tells you if the order looks wrong.",
+  triode: "They start from the nodes' names or the maker's comment, else plate, grid, cathode (Koren's order). A fourth or fifth node (a heater's) is held at the cathode. The check runs it at 9 V and tells you if the order looks wrong.",
 });
 
 /**

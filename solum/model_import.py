@@ -353,7 +353,7 @@ def _triode_guess(nodes: tuple[str, ...], comment: str) -> tuple[str, ...]:
     """Which triode pin each node is likely on: by the nodes' own names (P, A, plate,
     anode, G, grid, K, C, cathode), else by the order the comment names plate (or anode),
     grid and cathode in, else P, G, K on the first three (Koren's order). Any other node
-    is "" (a heater's, or a pentode's screen)."""
+    is "" (a heater's)."""
     spare = ("",) * (len(nodes) - len(TRIODE_PINS))
     first = [_TRIODE_NAMES.get(n.lower(), "") for n in nodes]
     if sorted(p for p in first if p) == sorted(TRIODE_PINS):
@@ -706,7 +706,7 @@ def _wrapper(model_id: str, found: Found, part_type: str, wired: dict[str, str],
     out; a MOSFET's D, G, S) around the user's `found` subcircuit, wired as they said, with
     the file's definitions inside it so none of its names can clash with another model's.
     A node with no pin is held to ground through 1 TΩ, so it never floats; a triode's at
-    its cathode (a heater's node, or a pentode's screen, D-481)."""
+    its cathode (a heater's node, D-481)."""
     usual, outer = _SUBCKT_PINS[part_type]
     held = "k" if part_type == "triode" else "0"
     pin_of = {node: pin for pin, node in wired.items()}

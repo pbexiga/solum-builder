@@ -382,9 +382,10 @@ export function refreshPins(el, part, drawn, onNet) {
  * are a column per value tried, with no device curve (D-318).
  * @param {HTMLElement} el @param {any} part /api/part result @param {(net: string) => void} onNet
  * @param {{values: string[], parts: any[]} | null} [tried] the sweep's values and the part's view at each
+ * @param {(model: string) => void} [onCharacteristics] *Characteristics…* pressed, for a part whose model has them
  * @returns {HTMLElement | null}
  */
-export function renderPartView(el, part, onNet, tried = null) {
+export function renderPartView(el, part, onNet, tried = null, onCharacteristics) {
   if (tried?.parts.length) return renderTriedPart(el, part, onNet, tried);
   // a part no current can reach is left out of the simulation (D-165): no readings to
   // show, so the pane says why in their place (D-318)
@@ -395,11 +396,15 @@ export function renderPartView(el, part, onNet, tried = null) {
       ? { rows: [], curve: false, hint: `No readings. ${part.no_power}` }
       : partDetail(part);
   const curveEl = detail.curve ? h("div", { class: "plot subplot", id: "device-plot" }) : null;
+  const model = part.characteristics;
+  const characteristics = model && onCharacteristics ? h("button", { type: "button", class: "link", id: "part-characteristics", title: `${model}'s own curves, as its datasheet draws them` }, ["Characteristics…"]) : null;
+  characteristics?.addEventListener("click", () => onCharacteristics?.(model));
   el.replaceChildren(
     h("div", { class: "probe-title" }, [h("span", { class: "name", "data-testid": "probe-name" }, [part.ref]), h("span", { class: "kind" }, [`${part.type} · ${part.text}`])]),
     ...noteBlock(part.note),
     table(detail.rows),
     ...(detail.hint ? [h("p", { class: "empty" }, [detail.hint])] : []),
+    ...(characteristics ? [h("p", { class: "part-characteristics-row" }, [characteristics])] : []),
     ...(curveEl ? [curveEl] : []),
     pinTable(part, onNet),
   );

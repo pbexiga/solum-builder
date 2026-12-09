@@ -93,3 +93,22 @@ def test_a_regulators_part_view_shows_its_heat(page: Page, base_url: str) -> Non
     expect(heat).to_contain_text("of 1.92 W (90")
     expect(heat).to_have_class(re.compile(r"\bflag-warn\b"))
     expect(page.locator('[data-field="current"]')).to_contain_text("mA")
+
+
+def test_a_tubes_characteristics_open_from_its_part_view_and_inspector(
+    page: Page, base_url: str
+) -> None:
+    """*Characteristics…* beside a triode's plate curves, and after the inspector's Model
+    hint: the model's own curves, the model as picked in the box."""
+    open_fixture(page, base_url, "tube-stage")
+    click_part(page, "V1A")
+    page.locator("#part-characteristics").click()
+    chars = page.locator("#model-characteristics")
+    expect(chars.locator(".sheet-title")).to_have_text("12AX7: characteristics")
+    expect(chars.locator("#characteristics-plot canvas")).to_have_count(1)
+    page.keyboard.press("Escape")
+    expect(chars).to_have_count(0)
+    page.locator('g.part[data-ref="V1A"]').dblclick()
+    page.locator("#field-model").select_option("ECC88")
+    page.locator('form.popup [data-help="characteristics"]').click()
+    expect(chars.locator(".sheet-title")).to_have_text("ECC88: characteristics")

@@ -7,10 +7,11 @@
  *   fills?: Record<string, Record<string, string>>, showIf?: {field: string, not?: string, is?: string}, readonly?: boolean,
  *   lockedWhile?: string[], lockedHint?: string, remove?: {label: string, fields: string[]},
  *   add?: {label: string, fields: string[], values?: Record<string, string>}, hidden?: boolean, range?: {min: number, max: number, message: string},
- *   divider?: boolean}} Field
+ *   divider?: boolean, link?: {text: string, page: string}}} Field
  *   `hint`: a few words under the box (what it means); `about`: the rest (how to measure
  *   it, the datasheet's range, the background), in the form's ⓘ under its label (9c);
  *   `help`: a Help page (`"capacitors"`): the hint is a link that opens it;
+ *   `link`: a link after the hint, handled as a Help page (`"characteristics"`: the model's);
  *   `readonly`: shown but not typed into (a targeted trimmer's solved rotation);
  *   `lockedWhile`: read-only only while all these fields have a value (its bias target), its
  *   value as it opened and `lockedHint` then, `hint` while free;
@@ -576,7 +577,7 @@ function tubeFields(part, ctx) {
     : `It draws ${Math.round(heat.amps * 1000)} mA at ${heat.volts} V, ${Math.round(heat.amps * 500)} mA at ${heat.volts * 2} V.`;
   return [
     { ...select("model", "Model", part.model, modelOptions(ctx.models.triode ?? [], part.model, ctx.models.yours)),
-      hint: `One model for the tube: changing it changes ${refs.join(", ")}.` },
+      hint: `One model for the tube: changing it changes ${refs.join(", ")}.`, link: { text: "Characteristics…", page: "characteristics" } },
     { ...readonly("chip", "Tube", `${name}, a dual triode: ${refs[0]} and ${refs[1]}, heater ${refs[2]}`,
       chip?.package ? `Pin numbers: its socket's, ${chip.package.name}.` : "No pin numbers: this model's datasheet couldn't be checked."),
       ...(chip?.package ? { about: `The pin numbers are from ${chip.package.source}.` } : {}) },

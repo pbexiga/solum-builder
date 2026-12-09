@@ -508,7 +508,8 @@ def _reading(quantity: Quantity, value: float, at: dict[str, float], plausible: 
     finite = math.isfinite(value)
     return {"quantity": quantity, "name": QUANTITY_NAMES[quantity],
             "value": value if finite else None,
-            "text": format_quantity(value, _UNITS[quantity]).strip() if finite else "infinite",
+            "text": format_quantity(value, _UNITS.get(quantity, "")).strip() if finite
+            else "infinite",
             "at": _at(at), "plausible": plausible and finite, **more}  # fmt: skip
 
 
@@ -546,16 +547,37 @@ def _tube(tube: TubeSpec, found: Found) -> TubeSpec:
     return TubeSpec(socket, ratings, tuple(points))
 
 
+_AS_OURS = "As the {socket}'s, chosen when it was added ({added}): "  # an added tube's socket
+
+
 def _socket(socket: str, models: ModelLibrary) -> tuple[Package, dict[str, float],
                                                         dict[str, str]]:  # fmt: skip
     """An added triode's socket (D-481, D-482): the stock tube's package, heater ratings and
     where each was read, as chosen when it was added."""
-    as_ours = f"As the {socket}'s, chosen when it was added ({ADDED}): "
+    as_ours = _AS_OURS.format(socket=socket, added=ADDED)
     stock = models.get(socket).info
     assert stock.package is not None  # every stock tube has its socket's pins
     heater = {k: stock.ratings[k] for k in ("heater_v", "heater_i")}
     read = {k: as_ours + stock.rating_sources.get(k, stock.source.url) for k in heater}
     return stock.package.model_copy(update={"source": as_ours + stock.package.source}), heater, read
+
+
+def added_socket(model: Model) -> str | None:
+    """The socket an added triode was put in (`_socket`: its package says so), or None."""
+    package = model.info.package
+    if not model.yours or package is None:
+        return None
+    head, _, rest = _AS_OURS.partition("{socket}")
+    before, _, _ = rest.partition("{added}")
+    found = re.match(re.escape(head) + r"(\S+?)" + re.escape(before), package.source)
+    return found.group(1) if found else None
+
+
+def added_readings(model: Model) -> list[dict[str, Any]]:
+    """An added model's readings from its quick check, as the dialog showed them (the parts
+    list's entry for a model you added, in place of *How it differs*)."""
+    return [_reading(v.quantity, v.simulated, v.conditions, True)
+            for v in model.info.validation if v.datasheet is None]  # fmt: skip
 
 
 def _as_tube(info: ModelInfo, tube: TubeSpec, models: ModelLibrary,
@@ -787,7 +809,8 @@ def _at(conditions: dict[str, float]) -> str:
         return f"on the {conditions['vcc']:g} V tester"
     return ", ".join(
         f"±{v:g} V" if k == "supply"
-        else f"{_COND_UNITS[k][0]} {format_quantity(v, _COND_UNITS[k][1])}"
+        else f"{_COND_UNITS[k][0]} {format_quantity(v, _COND_UNITS[k][1])}" if k in _COND_UNITS
+        else f"{k} {v:g}"
         for k, v in conditions.items()
     )  # fmt: skip
 

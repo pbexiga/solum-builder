@@ -16,6 +16,8 @@ from solum.model_import import (
     NOT_YET,
     TRIODE_CAVEAT,
     TubeSpec,
+    added_readings,
+    added_socket,
     cards_in,
     make_model,
     package_in,
@@ -451,6 +453,12 @@ def test_an_added_triode_is_wrapped_in_its_socket_with_its_record() -> None:
     ]  # fmt: skip
     assert [c["text"] for c in added.checks[:4]] == ["1.2 mA", "1.6 mA/V", "62 kΩ", "99.2"]
     assert len(m.info.validation) == 8  # the check points', not the starved readings
+    assert added_socket(m) == "12AX7" and added_socket(LIBRARY.get("12AX7")) is None
+    # the parts list's entry for it: its readings as the dialog showed them
+    assert [(r["name"], r["text"], r["at"]) for r in added_readings(m)[:2]] == [
+        ("Plate current", "1.2 mA", "plate 250 V, grid -2 V"),
+        ("Transconductance", "1.6 mA/V", "plate 250 V, grid -2 V"),
+    ]
     spare = make_model(TRIODES.replace(".SUBCKT ACMEAX7 1 2 3", ".SUBCKT ACMEAX7 1 2 3 4"),
                        "ACMEAX7", "triode", "A", "t.lib", LIBRARY, fake_measure)  # fmt: skip
     assert "R_nc1 nc1 k 1e12" in spare.model.card  # a fourth node held at the cathode

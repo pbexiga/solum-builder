@@ -16,6 +16,8 @@ from solum.netlist import Ac, Op, generate_netlist
 from solum.sim.engine import SimEngine
 from solum.units import format_value
 
+CURVE_POINTS = 200  # steps in a device curve (a part view's, a model's characteristics)
+
 
 def _op(engine: SimEngine, models: ModelLibrary, b: CircuitBuilder) -> dict[str, float]:
     netlist = generate_netlist(b.build(), models, Op())
@@ -560,16 +562,23 @@ def triode_ia(engine: SimEngine, models: ModelLibrary, model: Model, b_plus: flo
     return (b_plus - _op(engine, models, b)["p"]) / ra
 
 
+def triode_jig(model_id: str, plate: float, grid: float, name: str = "triode") -> CircuitBuilder:
+    """A triode's unit A with its plate on V1 and its grid on V2 (volts from the cathode),
+    its cathode at 0 V; unit B and the heater unwired. The one jig a triode is measured in:
+    its checks here, its part view's plate curves (`probe`) and its characteristics
+    (`model_characteristics`)."""
+    return (
+        CircuitBuilder(name).part("V1", "vsource", "p", "0", value=plate)
+        .part("V2", "vsource", "g", "0", value=grid)
+        .part("V3A", "triode", "p", "g", "0", model=model_id, half="a")
+        .part("V3B", "triode", model=model_id, half="b")
+        .part("V3C", "heater", model=model_id)
+    )  # fmt: skip
+
+
 def _triode_ia_at(engine: SimEngine, models: ModelLibrary, model: Model, va: float,
                   vgk: float) -> float:  # fmt: skip
-    b = (
-        CircuitBuilder("triode").part("V1", "vsource", "p", "0", value=va)
-        .part("V2", "vsource", "g", "0", value=vgk)
-        .part("V3A", "triode", "p", "g", "0", model=model.id, half="a")
-        .part("V3B", "triode", model=model.id, half="b")
-        .part("V3C", "heater", model=model.id)
-    )  # fmt: skip
-    return -_op(engine, models, b)["V1.i"]
+    return -_op(engine, models, triode_jig(model.id, va, vgk))["V1.i"]
 
 
 TRIODE_STEP = (0.01, 0.5)  # volts: the grid and plate steps of `triode_point`'s slopes

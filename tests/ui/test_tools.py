@@ -169,11 +169,15 @@ def test_parts_and_datasheets(page: Page, base_url: str, browser_errors: list[st
     expect(sheet.locator("h3").first).to_contain_text("Transistors (BJT)")
     n404 = sheet.locator('[data-part="2N404"]')
     expect(n404.locator(".part-origin")).to_have_text("Our fit")
-    expect(n404.locator("a.part-sheet")).to_have_attribute(
+    expect(n404.locator("summary a.part-sheet")).to_have_attribute(
         "href", re.compile(r"^https://bitsavers")
     )
     n404.locator(".part-desc").click()
-    expect(n404.locator(".part-note")).to_contain_text("held flat below 12 mA")
+    expect(n404.locator(".part-modelled")).to_contain_text("Modelled on RCA 2N404")
+    # the fitting detail is folded, closed (for the fitter, not for builders)
+    expect(n404.locator(".part-fit-note")).to_be_hidden()
+    n404.locator(".part-fit > summary").click()
+    expect(n404.locator(".part-fit-note")).to_contain_text("held flat below 12 mA")
     expect(n404.locator(".part-unchecked li").first).to_contain_text("VBE(sat):")
     page.locator("#parts-search").fill("germanium diode")
     expect(sheet.locator(".part-entry")).not_to_have_count(0)
@@ -205,6 +209,37 @@ def test_parts_and_datasheets(page: Page, base_url: str, browser_errors: list[st
     expect(sheet).to_have_count(0)
 
 
+def test_a_tubes_characteristics_open_over_the_parts_list(
+    page: Page, base_url: str, browser_errors: list[str]
+) -> None:
+    """A model's entry, for builders: modelled on, how it differs, then Characteristics:
+    its own curves over the parts list, a tab per figure, the pedal-voltage toggle, and
+    another tube drawn faint over them; closing it leaves the list as it was."""
+    open_circuit(page, base_url)
+    menu(page, "tools-menu", "menu-parts")
+    ecc88 = page.locator('#parts-datasheets [data-part="ECC88"]')
+    ecc88.locator(".part-desc").click()
+    expect(ecc88.locator(".part-differs")).to_contain_text("How it differs: Draws about 11 %")
+    ecc88.locator(".part-characteristics").click()
+    chars = page.locator("#model-characteristics")
+    expect(chars.locator(".sheet-title")).to_have_text("ECC88: characteristics")
+    expect(chars.locator('[role="tab"]')).to_have_text(["Plate curves", "Transfer", "Grid current"])
+    expect(chars.locator(".characteristics-conditions")).to_contain_text("Va to 300 V")
+    expect(chars.locator("#characteristics-plot canvas")).to_have_count(1)
+    chars.locator(".characteristics-toggle").click()
+    expect(chars.locator(".characteristics-conditions")).to_contain_text("pedal voltages")
+    chars.locator('[role="tab"][data-figure="transfer"]').click()
+    expect(chars.locator(".characteristics-toggle")).to_be_hidden()
+    expect(chars.locator(".characteristics-conditions")).to_contain_text("Va 45 V and 90 V")
+    chars.locator("#characteristics-compare").select_option("12AU7")
+    expect(chars.locator(".key-before")).to_have_text("12AU7")
+    expect(chars.locator('[role="tab"][aria-selected="true"]')).to_have_text("Transfer")
+    page.keyboard.press("Escape")
+    expect(chars).to_have_count(0)
+    expect(page.locator("#parts-datasheets")).to_be_visible()  # the list under it, as it was
+    assert not browser_errors
+
+
 def test_parts_list_words(js: Page) -> None:
     """The list's logic (web/parts.js): types in order, search over id, description and
     maker, and the origin and checks in words."""
@@ -232,6 +267,12 @@ def test_parts_list_words(js: Page) -> None:
           excludedOnly: p.partGroups([...all, e('BC109C', 'bjt', 'excluded')], '', ['excluded']).map((g) => g.entries.map((x) => x.origin)),
           words: p.excludedText(e('2N3904', 'bjt', 'excluded', { why: 'Whose terms.', get: 'the file BJT.lib', card: '2N3904' })),
           ota: p.excludedText(e('LM13700', 'ota', 'excluded', { why: 'W.', get: 'X', card: 'LM13700/NS' }))[2],
+          ours: p.originText(e('ECC88', 'triode', 'ours', { origin_detail: "JJ's E88CC sheet" })),
+          readings: p.readingsText(e('K', 'triode', 'user', { readings: [{ name: 'Plate current', text: '1.2 mA', at: 'plate 250 V, grid -2 V' }, { name: 'μ', text: '96', at: 'plate 250 V, grid -2 V' }] })),
+          noReadings: p.readingsText(all[0]),
+          folds: [p.foldName(all[3]), p.foldName(all[0])],
+          tabs: (await m('model-characteristics.js')).figureTabs([{ id: 'plate' }, { id: 'plate-pedal', toggle: { of: 'plate' } }, { id: 'grid' }])
+            .map((t) => [t.figure.id, t.alt?.id ?? null]),
         };
         """,
     )
@@ -260,6 +301,14 @@ def test_parts_list_words(js: Page) -> None:
         "this list instead.",
     ]
     assert r["ota"].startswith("Tools → Add a model doesn't take OTAs yet")
+    # an entry reads for builders first: what it's modelled on, a model you added's readings
+    assert r["ours"] == "Modelled on JJ's E88CC sheet: our own fit."
+    assert r["readings"] == ("Its readings when added: Plate current 1.2 mA (plate 250 V, grid -2 V); "
+                             "μ 96 (plate 250 V, grid -2 V).")  # fmt: skip
+    assert r["noReadings"] == ""
+    assert r["folds"] == ["Fit details", "Checks"]
+    # the Characteristics sheet's tabs: a toggled view rides on its figure's tab
+    assert r["tabs"] == [["plate", "plate-pedal"], ["grid", None]]
 
 
 def test_add_a_model(page: Page, base_url: str) -> None:

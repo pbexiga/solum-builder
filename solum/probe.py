@@ -27,6 +27,7 @@ from solum.analysis.dc import (
 from solum.analysis.measures import corner_3db, features, gain_at, peak, readings, to_db
 from solum.analysis.signal import NodeStats, last_cycles
 from solum.analysis.triode import (
+    TRIODE_GRID_LOW,
     cutoff_grid,
     grid_steps,
     limit_names,
@@ -75,7 +76,8 @@ from solum.circuit.schema import (
 )
 from solum.circuit.supply import drawable, no_power, no_power_refs, supply_volts
 from solum.circuit.timer import timer_wiring
-from solum.model_checks import triode_point
+from solum.model_characteristics import has_characteristics
+from solum.model_checks import CURVE_POINTS, triode_jig, triode_point
 from solum.models import ModelLibrary
 from solum.netlist import (
     Dc,
@@ -146,14 +148,12 @@ Array = npt.NDArray[np.float64]
 SCOPE_CYCLES = 2  # cycles of the 200 Hz tone shown on the scope
 SWEEP_MAX = 5  # "compare several values": most runs or renders at once (SPEC §2, D-096)
 SWEEP_FIELDS = ("value", "model", "rail")  # rail: `ref` names a supply rail (D-068)
-CURVE_POINTS = 200  # steps in a device curve
 DIODE_RANGE = {"diode": (-1.0, 1.0), "led": (-1.0, 3.0)}  # volts across, for the I-V curve
 BJT_VBE_BELOW, BJT_VBE_ABOVE = 0.25, 0.15  # transfer curve span around the operating Vbe
 MOSFET_VGS_ABOVE = 2.0  # transfer curve reaches this far past the gate (or VTO)
 # hertz: a triode's DC load line is read from what its plate and cathode see this slowly:
 # every capacitor open (a 1000 µF reservoir is 160 kΩ), every coil shut (D-428)
 TRIODE_DC_HZ = 1e-6
-TRIODE_GRID_LOW = 8.0  # a triode's cut-off is looked for down to Va / this (and 2 V) below K
 MOSFET_VGS_BELOW = 0.5  # a depletion MOSFET's starts this far below its VTO (or gate)
 SIGNAL_FLOOR = 1e-3  # a stage the tone reaches this much weaker than the guitar isn't on the path
 
@@ -805,15 +805,7 @@ def _seen(c: _Ctx, net: str, ref: str, freq: float) -> float:
 
 def _triode_jig(p: Triode, plate: float, grid: float) -> Circuit:
     """Triode `p`'s model with its plate on V1 and its grid on V2, its cathode at 0 V."""
-    return (
-        CircuitBuilder(f"{p.ref} plate curves")
-        .part("V1", "vsource", "p", "0", value=plate)
-        .part("V2", "vsource", "g", "0", value=grid)
-        .part("V3A", "triode", "p", "g", "0", model=p.model, half="a")
-        .part("V3B", "triode", model=p.model, half="b")
-        .part("V3C", "heater", model=p.model)
-        .build()
-    )
+    return triode_jig(p.model, plate, grid, f"{p.ref} plate curves").build()
 
 
 def _plate_curve(c: _Ctx, p: Triode, grid: float, top: float) -> tuple[Array, Array]:
@@ -1162,7 +1154,8 @@ def part_view(
         if not (isinstance(part, ChargePump) and pin in SPARE_PINS and ctx and net not in voltages)
     }
     numbered = any(p["number"] is not None for p in pins.values())  # only when it has a model
-    package = sim.models.get(getattr(part, "model", "")).info.package if numbered else None
+    model_id = getattr(part, "model", "")
+    package = sim.models.get(model_id).info.package if numbered else None
     view = _VIEWS.get(type(part))
     loose = ref in loose_parts(circuit, nets)
     return {
@@ -1178,6 +1171,10 @@ def part_view(
         "loose": loose,
         "detail": view(ctx, part) if view and ctx and not loose else {},
         "no_power": off,
+        # its model's id when the model has characteristics to open (*Characteristics…*)
+        "characteristics": model_id
+        if model_id in sim.models and has_characteristics(sim.models.get(model_id))
+        else None,
     }
 
 

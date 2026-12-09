@@ -904,3 +904,26 @@ def test_strip_neighbours_names_nets_side_by_side_on_the_next_strip() -> None:
 
     assert board({"1": "C5", "2": "C2"}) == {("GND", "V+"): ((0, 0), (0, 1))}
     assert board({"1": "C5", "2": "C3"}) == {}
+
+
+def test_an_ecc88s_pin_9_is_its_screen_in_the_boards_check() -> None:
+    """D-482: the board check names a tube's lugs as its socket does, so a loose wire from
+    an ECC88's pin 9 is from its screen, not a heater centre tap (a 12AX7's still is)."""
+    from solum.model_import import TRIODE_SOCKET_RECORDS
+    from solum.models import Model, ModelLibrary
+
+    package, heater, _ = TRIODE_SOCKET_RECORDS["ECC88"]
+    stock = MODELS.get("12AX7")
+    info = stock.info.model_copy(update={"id": "E88", "package": package,
+                                         "ratings": {**stock.info.ratings, **heater}})  # fmt: skip
+    models = ModelLibrary({i: MODELS.get(i) for i in MODELS.ids()})
+    models.add(Model(info, stock.card))
+    stage = load_circuit(REPO / "tests/fixtures/circuits/tube-stage.json")
+    e88 = stage.model_copy(update={"parts": [
+        p.model_copy(update={"model": "E88"}) if p.ref.startswith("V1") else p
+        for p in stage.parts]})  # fmt: skip
+    loose = layout_from_data({"size": [20, 10], "wires": [{"from": "V1C.CT"}]})
+    said = " ".join(check_layout(loose, e88, models, TABLE).faults)
+    assert "The wire from V1C screen is loose" in said and "centre tap" not in said
+    said = " ".join(check_layout(loose, stage, MODELS, TABLE).faults)
+    assert "The wire from V1C heater centre tap is loose" in said

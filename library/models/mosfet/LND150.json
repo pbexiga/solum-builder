@@ -275,7 +275,7 @@
         ]
       ]
     },
-    "differs": "Within 6 % of Microchip's output curves past the knee (IDSS 1.85 mA, cut-off at −1.74 V); with the gate above the source the knees run up to 35 % high, and the sheet's own samples differ by about 20 %."
+    "differs": "Within 6 % of Microchip's output curves past the knee (IDSS 1.85 mA, cut-off at −1.74 V); with the gate above the source the knees run up to 35 % high, and the sheet's own samples differ by about 20 %. Units run 1 to 3 mA IDSS and −1 to −3 V cut-off, a wider spread than the fit's error."
   },
   "validation": [
     {

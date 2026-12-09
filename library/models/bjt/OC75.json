@@ -239,7 +239,7 @@
     },
     "method": "see NOTES.md (germanium study): transfer, VBE-IE and Ico fitted together at Vc = -4.5 V, leakage included (the transfer curve is kept as read under curves.transfer, IB and IC; points are its (IC, IC/IB), leakage included, so the lowest-current gains are high; its one negative-IB point, where leakage outruns the base, has no gain and is only in the curve); RB 0 (no rbb' given). Fitted points within 6.6 % (IC at IB) and 1.9 mV (VBE); ICBO 4.71 µA. Curves read off the raster by pixel (.claude/skills/fit-model/worked/germanium/pix.py)",
     "note": "Our own fit by pixel from Mullard's curves (D-184); germanium units vary widely, so give a measured hFE and leakage.",
-    "differs": "Within 7 % of Mullard's transfer curve at 4.5 V and 2 mV of its VBE, leakage (4.7 µA) included, so its gain reads high at the lowest currents; germanium units vary widely: enter your own unit's measured gain and leakage."
+    "differs": "Within 7 % of Mullard's transfer curve at 4.5 V and 2 mV of its VBE, leakage (4.7 µA) included, so its gain reads high at the lowest currents; germanium units vary widely: enter your own unit's measured gain and leakage. Their VBE runs 100 to 210 mV at 3 mA (this one 141), a wider spread than the fit's error."
   },
   "validation": [
     {

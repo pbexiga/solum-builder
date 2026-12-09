@@ -460,21 +460,23 @@ def test_the_miller_calculator_reads_an_added_triodes_capacitors() -> None:
 
 
 def test_an_ecc88s_socket_has_one_filament_and_its_pin_9_the_screen() -> None:
-    """D-482: an ECC88 (6DJ8, 6922) goes in its own socket, read from JJ's and Philips'
-    sheets: the 12AX7's layout, 6.3 V at 365 mA across pins 4 and 5 only, pin 9 the screen
-    (the heater part's CT pin named as its own), so its heater is one 17.3 Ω filament with
-    the CT pin held by a leak, and the wire list and socket call pin 9 the screen."""
+    """D-482: an ECC88 (6DJ8, 6922) goes in our stock ECC88's socket (D-484, from JJ's and
+    Philips' sheets): the 12AX7's layout, 6.3 V at 365 mA across pins 4 and 5 only, pin 9
+    the screen (the heater part's CT pin named as its own), so its heater is one 17.3 Ω
+    filament with the CT pin held by a leak, and the wire list and socket call pin 9 the
+    screen."""
     assert cards_in(".subckt 6DJ8 1 2 3\nB1 1 2 I=0\n.ends\n")[0].socket == "ECC88"
     assert cards_in(".subckt ACME 1 2 3\nB1 1 2 I=0\n.ends\n")[0].socket == "12AX7"
     m = make_model(TRIODES, "ACMEAX7", "triode", "E88", "t.lib", LIBRARY, fake_measure,
                    tube=TubeSpec(socket="ECC88")).model  # fmt: skip
-    package, stock = m.info.package, LIBRARY.get("12AX7").info.package
+    package, stock = m.info.package, LIBRARY.get("ECC88").info.package
     assert package is not None and stock is not None and package.pins == stock.pins
+    assert package.pins == (LIBRARY.get("12AX7").info.package or package).pins
     assert package.spare["CT"].name == "S" and package.source.startswith("As the ECC88's")
     assert {k: m.info.ratings[k] for k in ("heater_v", "heater_i")} == {
         "heater_v": 6.3, "heater_i": 0.365,
     }  # fmt: skip
-    assert "If = 365 mA" in m.info.rating_sources["heater_i"]
+    assert "If 365 mA" in m.info.rating_sources["heater_i"]
     assert not m.heater_tap and LIBRARY.get("12AX7").heater_tap
     assert heater_ohms(m) == pytest.approx(6.3 / 0.365)
     assert (m.chip_spec() or {})["heater"] == {"volts": 6.3, "amps": 0.365, "tap": False}

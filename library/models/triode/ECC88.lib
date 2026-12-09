@@ -1,0 +1,11 @@
+* ECC88 triode, one section (our model, D-426: JJ Electronic E88CC (ECC88, 6922) data sheet (catalogue pages 12-13); Merlin Blencowe, Triodes at Low Voltages (valvewizard.co.uk))
+* Dempwolf-Holters-Zolzer cathode laws, low-voltage handed over to high by s = 1/(1+(Va/Vx)^2)
+* G=0.00438679, mu=29.8562, gamma=1.75588, C=2.37752, Gg=0.00859505, xi=3, Cg=2.5588, G_lo=0.0119917, mu_lo=19.9884, gamma_lo=1.83387, C_lo=2.98464, Vx=13.5886
+.subckt ECC88 P G K
+* pins: plate grid cathode
+Bp P K I = max((1/(1+(max(V(P,K),0)/13.5886)*(max(V(P,K),0)/13.5886)))*0.0119917*pwr(ln(1+exp(2.98464*(V(P,K)/19.9884+V(G,K))))/2.98464,1.83387)+(1-(1/(1+(max(V(P,K),0)/13.5886)*(max(V(P,K),0)/13.5886))))*0.00438679*pwr(ln(1+exp(2.37752*(V(P,K)/29.8562+V(G,K))))/2.37752,1.75588)-0.00859505*pwr(ln(1+exp(2.5588*V(G,K)))/2.5588,3),0)*(1-exp(-max(V(P,K),0)/0.1))
+Bg G K I = 0.00859505*pwr(ln(1+exp(2.5588*V(G,K)))/2.5588,3)
+Cgk G K 3.1e-12
+Cga G P 1.4e-12
+Cak P K 1.8e-13
+.ends ECC88

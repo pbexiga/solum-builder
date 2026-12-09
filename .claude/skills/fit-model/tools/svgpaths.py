@@ -23,8 +23,9 @@ def mul(a, b):  # a∘b
     )
 
 
-def points(d, m):
-    """On-curve points: M/L endpoints, and each cubic sampled at t = 1/4, 1/2, 3/4, 1."""
+def points(d, m, steps=4):
+    """On-curve points: M/L endpoints, and each cubic sampled at t = 1/steps, 2/steps … 1
+    (1/4, 1/2, 3/4, 1 unless asked for more)."""
     toks = re.findall(r"[MLCZmlcz]|-?\d*\.?\d+(?:e-?\d+)?", d)
     pts, cmd, k = [], "M", 0
     while k < len(toks):
@@ -39,7 +40,7 @@ def points(d, m):
             (x0, y0) = pts[-1]
             c = [float(t) for t in toks[k : k + 6]]
             k += 6
-            for t in (0.25, 0.5, 0.75, 1.0):
+            for t in (i / steps for i in range(1, steps + 1)):
                 u = 1 - t
                 pts.append(
                     (
@@ -89,8 +90,9 @@ if __name__ == "__main__":
             )
 
 
-def subpaths(svg):
-    """Like paths(), but each M...-started piece of a path on its own."""
+def subpaths(svg, steps=4):
+    """Like paths(), but each M...-started piece of a path on its own (`steps`: points per
+    cubic, as `points`)."""
     out = []
 
     def walk2(el, m):
@@ -99,7 +101,7 @@ def subpaths(svg):
             st = " ".join(str(el.get(k, "")) for k in ("stroke-width", "stroke", "fill"))
             for piece in re.split(r"(?=M)", el.get("d")):
                 if piece.strip():
-                    out.append((points(piece, m), st))
+                    out.append((points(piece, m, steps), st))
         for c in el:
             walk2(c, m)
 

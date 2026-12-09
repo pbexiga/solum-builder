@@ -49,6 +49,8 @@ OURS = "(our model from JJ's sheet and Blencowe's low-voltage curves)"
 JJ83 = "JJ Electronic ECC83S data sheet (2 pages, current production)"
 JJ81 = "JJ Electronic ECC81 data sheet (2 pages, current production)"
 JJ82 = "JJ Electronic ECC82 data sheet (2 pages, current production)"
+JJ88 = "JJ Electronic E88CC (ECC88, 6922) data sheet (catalogue pages 12-13)"
+PH88 = "Philips ECC88 data sheet (1.1.1958)"
 GE = "General Electric 12AX7 data sheet ET-T509B (6-53)"
 TAD = "Tube Amp Doctor 12AT7/ECC81 technical data RT002 (Version 1.0, 2011)"
 EH = "Electro-Harmonix 12AT7WCEH data sheet"
@@ -59,6 +61,12 @@ PINS = {"b.P": 1, "b.G": 2, "b.K": 3, "F1": 4, "F2": 5, "a.P": 6, "a.G": 7, "a.K
 RA_NOTE = (
     ": the model is 12 % under; JJ's own plate curves give about 59 kΩ here (6 % under this "
     "typical), and the model is 7 % under them: shown, not checked (the user, 2026-12-01)"
+)
+IA_NOTE_88 = (
+    ": the model is 11 % under; JJ's own charts disagree here (its transfer chart about "
+    "14.6 mA, its plate chart about 13.5-14 mA; 15.2 against about 18.6 mA at 121 V, -2 V), "
+    "Philips' plate chart sits with the transfer chart, and the fit takes every curve: shown, "
+    "not checked (the user, 2026-12-09, D-484)"
 )
 TEN = 0.1  # the checks' tolerance: 10 % of the sheet's figure
 
@@ -248,6 +256,57 @@ PARTS = {
         },
         checks=typical(JJ82, 250, -8.5, 10.5e-3, 2.2e-3, 7.7e3, 17, "page 1"),
     ),
+    "ECC88": dict(
+        desc=f"ECC88 (E88CC, 6DJ8, 6922) high-gm dual triode {OURS}",
+        maker="JJ Electronic",
+        url="https://www.audiophonics.fr/images2/6186/E88CC.pdf",
+        retrieved="2026-12-09",
+        sheet=f"{JJ88}; {BL}",
+        figure=f"JJ E88CC page 12, plate characteristics (Ug 0 to -6 V, Ua to 190 V) and "
+        f"transfer characteristics (Ua 60-120 V), printed turned a quarter; {BL_FIG}",
+        caps=(3.1e-12, 1.4e-12, 0.18e-12),
+        caps_source=f"{JJ88}, Capacitances (system I): cg/k 3.1 pF, cg/a 1.4 pF, ca 0.18 pF",
+        ratings={
+            "va_max": 220.0,
+            "pa_max": 1.5,
+            "vhk_max": 120.0,
+            "heater_v": 6.3,
+            "heater_i": 0.365,
+            "ik_max": 20e-3,
+            "rg_max": 1e6,
+        },
+        rating_sources={
+            "va_max": f"{JJ88}: Limiting values, Ua 220 V (Ua0 550 V cold, Ua(Ia=0) 400 V)",
+            "pa_max": f"{JJ88}: Limiting values, PaR 1.5 W",
+            "vhk_max": f"{JJ88}: Limiting values, U+k/f- 120 V (cathode above the heater, as a "
+            "follower on a grounded heater); U-k/f+ is 60 V, which the one rating doesn't carry",
+            "heater_v": f"{JJ88}: Uf 6.3 V; {PH88}, page 1: Vf 6.3 V, A.C. or D.C. parallel "
+            "supply (one filament across pins 4 and 5, no centre tap: no 12.6 V wiring)",
+            "heater_i": f"{JJ88}: If 365 mA; {PH88}, page 1: If 365 mA",
+            "ik_max": f"{JJ88}: Limiting values, Ik 20 mA",
+            "rg_max": f"{JJ88}: Limiting values, Rg 1 MΩ",
+        },
+        package={
+            "name": "9-pin noval",
+            "pins": PINS,
+            "source": f"{JJ88}, page 13's base diagram (noval, bottom view): pins 1-3 plate, "
+            "grid and cathode of the primed system, 4 and 5 heater, 6-8 the unprimed system, "
+            f"9 the screen between them ({PH88}, page 1, labels it s); unit A the unprimed on "
+            "6-8, as the 12AX7 (D-427)",
+            "spare": {
+                "CT": {
+                    "name": "S",
+                    "does": "the screen between the two systems, not a heater tap: wire it to "
+                    "ground (or leave it open)",
+                    "source": f"{PH88}, page 1: pin 9 labelled s, the capacitances given to "
+                    f"k+f+s; {JJ88} draws it joined to the screen between the systems (D-482)",
+                }
+            },
+        },
+        checks=typical(
+            JJ88, 90, -1.3, 15e-3, 12.5e-3, 2.6e3, 33, "page 13", shown={"ia": IA_NOTE_88}
+        ),
+    ),
 }
 PKG_SOURCE = {
     tube: f"{sheet}, page 1's base diagram (noval, bottom view): pins 1-3 plate, grid and "
@@ -429,7 +488,7 @@ def write(tube, t, errors):
         "manufacturer": p["maker"],
         "source": {
             "url": p["url"],
-            "retrieved": RETRIEVED,
+            "retrieved": p.get("retrieved", RETRIEVED),
             "licence": LIC,
             "original": "Solum Builder fit",
         },
@@ -438,7 +497,8 @@ def write(tube, t, errors):
         "ratings": p.get("ratings") or prev["ratings"],
         "rating_sources": p.get("rating_sources") or prev["rating_sources"],
         "channels": 2,
-        "package": prev.get("package")
+        "package": p.get("package")
+        or prev.get("package")
         or {"name": "9-pin noval", "pins": PINS, "source": PKG_SOURCE[tube]},
         "fit": {
             "sheet": p["sheet"],

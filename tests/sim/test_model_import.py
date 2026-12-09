@@ -236,6 +236,33 @@ def test_a_tube_in_the_ecc88_socket_heats_across_pins_4_and_5(engine: NativeNgsp
     assert not [p for p in checker.check(heated(6.3), sim)[0] if p.rule == "heater-over-voltage"]
 
 
+def test_an_added_card_named_as_a_stock_model_runs_beside_it(engine: NativeNgspice) -> None:
+    """D-483: Koren's card is a .subckt called 12AX7 with PARAMS:, as the stock 12AX7's is
+    called; one circuit with both tubes failed to load until the card's own subcircuits
+    were renamed inside its wrapper. Each now runs as it does alone."""
+    lib = ModelLibrary({i: LIBRARY.get(i) for i in LIBRARY.ids()})
+    koren = TRIODES.replace("ACMEAX7", "12AX7")
+    lib.add(make_model(koren, "12AX7", "triode", "K12AX7", "t.lib", lib,
+                       engine_measure(engine)).model)  # fmt: skip
+
+    def stage(*models: str) -> Circuit:
+        b = CircuitBuilder("both").rail("V+", 250.0)
+        for n, m in enumerate(models):
+            v, r = f"V{n + 1}", 2 * n + 1
+            b.part(f"R{r}", "resistor", "V+", f"p{n}", value="100k")
+            b.part(f"R{r + 1}", "resistor", f"k{n}", "0", value="1k5")
+            b.part(f"{v}A", "triode", f"p{n}", "0", f"k{n}", model=m, half="a")
+            b.part(f"{v}B", "triode", "V+", "0", "0", model=m, half="b")
+            b.part(f"{v}C", "heater", "0", "0", "0", model=m)
+        return b.build()
+
+    sim = Simulator(engine, lib)
+    both = sim.op(stage("12AX7", "K12AX7")).voltages
+    assert both["p0"] == pytest.approx(sim.op(stage("12AX7")).voltages["p0"], rel=1e-6)
+    assert both["p1"] == pytest.approx(sim.op(stage("K12AX7")).voltages["p0"], rel=1e-6)
+    assert abs(both["p0"] - both["p1"]) > 1.0  # two different tubes
+
+
 def test_the_fit_skills_tool_takes_a_published_triode_card(
     engine: NativeNgspice, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

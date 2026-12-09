@@ -86,13 +86,13 @@ def test_an_op_amp_is_wrapped_in_the_usual_pin_order() -> None:
     lines = m.card.splitlines()
     wrapper = lines.index(".subckt OPAX-mine inp inm vpos vneg out")
     assert lines[wrapper + 1 : wrapper + 3] == [
-        "X1 out inm inp vneg vpos nc1 OPAX",
+        "X1 out inm inp vneg vpos nc1 OPAX-mine__OPAX",
         "R_nc1 nc1 0 1e12",
     ]
     assert "* pins as the user set them (node pin): 1 out, 2 -, 3 +, 4 V-, 5 V+, 6 none" in lines
     assert lines[-1] == ".ends OPAX-mine"
     # the file's definitions go inside, cleaned; its commands stay out
-    assert ".subckt HELPER 1 2" in lines and ".param shared=2" in lines
+    assert ".subckt OPAX-mine__HELPER 1 2" in lines and ".param shared=2" in lines
     assert ".model QINNER NPN(is=1E-16)" in lines and m.info.manufacturer == "Acme"
     assert lines[0].startswith("* OPAX from acme.lib, added by the user")
     assert not any(ln.startswith((".tran", ".end ")) or ln == ".end" for ln in lines)
@@ -243,7 +243,7 @@ def test_a_mosfet_subcircuit_is_wrapped_in_drain_gate_source() -> None:
     lines = m.card.splitlines()
     wrapper = lines.index(".subckt ACME250-mine d g s")
     assert lines[wrapper + 1 : wrapper + 4] == [
-        "X1 s g d nc1 nc2 ACME250", "R_nc1 nc1 0 1e12", "R_nc2 nc2 0 1e12",
+        "X1 s g d nc1 nc2 ACME250-mine__ACME250", "R_nc1 nc1 0 1e12", "R_nc2 nc2 0 1e12",
     ]  # fmt: skip
     assert [(c["quantity"], c["at"]) for c in added.checks] == [
         ("id_off", "VGS 10 V, VDS -10 V"), ("ig_off", "VGS 10 V, VDS -10 V"),
@@ -382,9 +382,9 @@ def test_an_added_triode_is_wrapped_in_its_socket_with_its_record() -> None:
     assert m.info.type == "triode" and m.info.pins == ["P", "G", "K"] and m.halves == 2
     lines = m.card.splitlines()
     wrapper = lines.index(".subckt AX7-mine p g k")
-    assert lines[wrapper + 1] == "X1 p g k ACMEAX7"
+    assert lines[wrapper + 1] == "X1 p g k AX7-mine__ACMEAX7"
     assert (
-        ".SUBCKT ACMEAX7 1 2 3 PARAMS: MU=96 EX=1.35 KG1=1200 KP=500 KVB=250 RGI=2000 "
+        ".SUBCKT AX7-mine__ACMEAX7 1 2 3 PARAMS: MU=96 EX=1.35 KG1=1200 KP=500 KVB=250 RGI=2000 "
         "CCG=1.8P CGP=1.9P CCP=1P" in lines
     )  # the + lines joined, the comments gone
     assert "G1 1 3 VALUE={(PWR(V(7),EX)+(sgn(V(7))*pwr(V(7),EX)))/KG1}" in lines
@@ -494,3 +494,21 @@ def test_an_ecc88s_socket_has_one_filament_and_its_pin_9_the_screen() -> None:
     )
     assert tube_pin_word(c.part("V1C"), "CT", lib) == "screen"
     assert tube_pin_word(c.part("V1C"), "F1", lib) == "heater"
+
+
+def test_a_cards_own_subcircuits_are_renamed_inside_its_wrapper() -> None:
+    """D-483: ngspice keeps a subcircuit's PARAMS: by name across the netlist, so an added
+    card's own 12AX7 met the stock 12AX7 there; each subcircuit the file defines is renamed
+    `<id>__<name>`, with its .ends and every X line that calls it (before its parameters)."""
+    text = (
+        ".subckt INNER a b PARAMS: R=1k\nR1 a b {R}\n.ends INNER\n"
+        ".subckt Inner2 a b\nX1\ta b inner R=2k\n.ends\n"
+        ".subckt 12AX7 1 2 3\nX1 1 3 INNER PARAMS: R=5k\nX2 2 3 inner2\nB1 1 3 I=0\n.ends 12AX7\n"
+    )
+    card = make_model(text, "12AX7", "triode", "Mine", "t.lib", LIBRARY, fake_measure).model.card
+    lines = card.splitlines()
+    assert "X1 p g k Mine__12AX7" in lines and ".ends Mine__12AX7" in lines
+    assert ".subckt Mine__INNER a b PARAMS: R=1k" in lines and ".ends Mine__INNER" in lines
+    assert "X1\ta b Mine__INNER R=2k" in lines  # any case, a tab, a name=value after
+    assert "X1 1 3 Mine__INNER PARAMS: R=5k" in lines and "X2 2 3 Mine__Inner2" in lines
+    assert not [ln for ln in lines if ln.lower().startswith((".subckt 12ax7", ".subckt inner "))]

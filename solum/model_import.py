@@ -691,14 +691,51 @@ def _wrapper(model_id: str, found: Found, part_type: str, wired: dict[str, str],
         for n in found.nodes
     ]
     pins_said = ", ".join(f"{n} {pin_of.get(n, 'none')}" for n in found.nodes)
+    own = _own_names(model_id, body)
     return (
         f"* pins as the user set them (node pin): {pins_said}\n"
         f".subckt {model_id} {' '.join(outer)}\n"
-        f"X1 {' '.join(inner)} {found.name}\n"
+        f"X1 {' '.join(inner)} {own.get(found.name.lower(), found.name)}\n"
         + "".join(f"R_nc{i} nc{i} {held} 1e12\n" for i in range(1, len(free) + 1))
-        + body
+        + _renamed(body, own)
         + f".ends {model_id}\n"
     )
+
+
+def _own_names(model_id: str, body: str) -> dict[str, str]:
+    """Each `.subckt` the file defines, by its name in lower case, to `<id>__<name>`: nested
+    in the wrapper isn't enough, as ngspice keeps a subcircuit's `PARAMS:` by name across
+    the netlist, so a card's own 12AX7 met the stock 12AX7 there and neither ran (D-483)."""
+    names = (ln.split()[1] for ln in body.splitlines()
+             if ln.lower().startswith(".subckt ") and len(ln.split()) > 1)  # fmt: skip
+    return {n.lower(): f"{model_id}__{n}" for n in names}
+
+
+def _renamed(body: str, own: dict[str, str]) -> str:
+    """`body` with each of its own subcircuits renamed (`_own_names`): its `.subckt` and
+    `.ends` lines, and the X lines that call it (the name is the last word before any
+    `PARAMS:` or `name=value`)."""
+    out = []
+    for line in body.splitlines(keepends=True):
+        words = line.split()
+        low = words[0].lower() if words else ""
+        if low in (".subckt", ".ends") and len(words) > 1 and words[1].lower() in own:
+            line = line.replace(words[1], own[words[1].lower()], 1)
+        elif low.startswith("x") and len(words) > 2:
+            plain = [w for w in words[1:] if "=" not in w and w.lower() != "params:"]
+            name = plain[-1] if plain else ""
+            if name.lower() in own:
+                end = _params_at(line)
+                *_, last = re.finditer(rf"(?<=\s){re.escape(name)}(?=\s|$)", line[:end])
+                line = f"{line[: last.start()]}{own[name.lower()]}{line[last.end() :]}"
+        out.append(line)
+    return "".join(out)
+
+
+def _params_at(line: str) -> int:
+    """Where an X line's parameters start (`PARAMS:` or the first `name=value`), else its end."""
+    found = re.search(r"\sparams:|\s\S+\s*=", line, re.IGNORECASE)
+    return found.start() if found else len(line)
 
 
 _UNITS: dict[str, str] = {

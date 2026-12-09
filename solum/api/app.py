@@ -113,6 +113,8 @@ from solum.markings import (
     value_view,
 )
 from solum.model_import import (
+    IMPORT_KINDS,
+    NOT_YET,
     TRIODE_CAVEAT,
     TRIODE_RATINGS,
     TRIODE_SOCKETS,
@@ -854,6 +856,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         entries = [models.get(i).catalogue_entry() for i in models.ids()]
         entries += catalogue_entries(not_included, models)
         return sorted(entries, key=lambda e: (e["type"], e["id"], e["origin"] == "excluded"))
+
+    @app.get("/api/models/kinds")
+    def model_kinds() -> dict[str, Any]:
+        """What Add a model takes (D-485, `IMPORT_KINDS`): each kind, what its file must
+        hold and what's asked, and what isn't imported yet; the dialog's list."""
+        kinds = [{"name": k.name, "holds": k.holds, "asked": k.asked} for k in IMPORT_KINDS]
+        return {"kinds": kinds, "not_yet": NOT_YET}
 
     @app.post("/api/models/import")
     def import_model(req: ModelImportRequest) -> dict[str, Any]:

@@ -12,6 +12,8 @@ from solum.circuit.build import CircuitBuilder
 from solum.circuit.schema import Mosfet
 from solum.guides import footprint_table
 from solum.model_import import (
+    IMPORT_KINDS,
+    NOT_YET,
     TRIODE_CAVEAT,
     TubeSpec,
     cards_in,
@@ -69,8 +71,54 @@ def test_a_files_cards_are_its_discrete_cards_and_op_amp_subcircuits() -> None:
     assert opax.guesses is not None  # the usual order, then none
     assert opax.guesses["opamp"] == ("+", "-", "V+", "V-", "out", "")
     assert opax.comment == "* OPAX op-amp. Connections: out, in-, in+, V-, V+, offset null"
-    with pytest.raises(ModelError, match=r"MOSFET, op-amp or triode \.subckt"):
+    with pytest.raises(ModelError, match=r"looks for .* a triode \.subckt\. It holds X, a "
+                       r"\.subckt with 2 nodes\."):  # fmt: skip
         cards_in(".subckt X 1 2\n.ends\n")
+
+
+# Koren's 6550 (his `P G1 C G2` on the `.subckt` line's comment), Ayumi's 6L6 (a screen
+# among its nodes): pentodes, which Add a model doesn't take (D-485)
+KOREN_PENTODE = """* KT88-like beam power tube
+.SUBCKT 6550 1 2 3 4 ; P G1 C G2 (PENTODE)
+E1 7 0 VALUE={V(4,3)}
+R1 7 0 1G
+G1 1 3 VALUE={0}
+.ENDS
+"""
+AYUMI_PENTODE = ".SUBCKT 6L6GC A G2 G1 K\nR1 A K 1G\n.ENDS\n"
+
+
+@pytest.mark.parametrize(
+    "text", [KOREN_PENTODE, AYUMI_PENTODE, KOREN_PENTODE.replace("(PENTODE)", "")]
+)  # its number
+def test_a_pentode_is_refused_saying_why(text: str) -> None:
+    with pytest.raises(ModelError, match=r"a pentode's 4-node \.subckt \(Add a model takes "
+                       r"triodes only\)\. Not imported yet: pentodes"):  # fmt: skip
+        cards_in(text)
+
+
+def test_a_pentode_beside_a_triode_leaves_the_triode_to_add() -> None:
+    triode = ".SUBCKT 12AX7 1 2 3 ; P G C\nR1 1 3 1G\nR2 2 3 1G\n.ENDS\n"
+    assert [f.name for f in cards_in(KOREN_PENTODE + triode)] == ["12AX7"]
+
+
+def test_a_refusal_names_what_the_file_holds_that_isnt_a_part() -> None:
+    inner = ".subckt AMP 1 2\nQ1 1 2 0 QX\n.model QX NPN(BF=100)\n.ends\n"
+    with pytest.raises(ModelError) as caught:
+        cards_in(inner + ".model S1 SW(RON=1)\n")
+    said = str(caught.value)
+    assert said.startswith("Nothing in that file can be added. Add a model looks for a "
+                           "diode, LED, transistor or JFET .model card; ")  # fmt: skip
+    assert ("It holds a .model NPN card (QX) inside a .subckt only; AMP, a .subckt with 2 "
+            "nodes and a .model SW card (S1).") in said  # fmt: skip
+    with pytest.raises(ModelError, match=r"It holds no \.model or \.subckt at all"):
+        cards_in("* nothing but a comment\n")
+
+
+def test_an_elantec_op_amp_isnt_taken_for_a_pentode() -> None:
+    """EL84 is a pentode's number; EL2044 an op-amp's (four digits)."""
+    found = cards_in(".SUBCKT EL2044 1 2 3 4 5\nR1 1 2 1G\n.ENDS\n")
+    assert found[0].part_types[0] == "opamp"
 
 
 # OPAX's own order, as its comment says
@@ -517,3 +565,15 @@ def test_a_cards_own_subcircuits_are_renamed_inside_its_wrapper() -> None:
     assert not [ln for ln in lines if ln.lower().startswith((".subckt 12ax7", ".subckt inner "))]
     dashed = make_model(text, "12AX7", "triode", "My-1.2", "t.lib", LIBRARY, fake_measure)
     assert "X1 p g k My_1_2_" in dashed.model.card and ".subckt My-1.2 p g k" in dashed.model.card
+
+
+def test_the_guides_table_of_what_can_be_added_is_kinds() -> None:
+    """D-485: `models.md`'s table under *Adding a model* says what `IMPORT_KINDS` says, row
+    for row (backticks aside), and its *Not yet* line is `NOT_YET`, so the guide and the
+    dialog can't drift apart."""
+    guide = (Path(__file__).parents[2] / "docs" / "guide" / "models.md").read_text()
+    section = guide.split("## Adding a model", 1)[1].split("\n## ", 1)[0].replace("`", "")
+    rows = [[c.strip() for c in ln.strip("|").split("|")] for ln in section.splitlines()
+            if ln.startswith("|") and not ln.startswith("|---")][1:]  # fmt: skip
+    assert rows == [[k.name, k.holds, k.asked] for k in IMPORT_KINDS]
+    assert f"Not yet: {NOT_YET}." in section

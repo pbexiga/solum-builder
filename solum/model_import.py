@@ -37,9 +37,11 @@ from solum.models import (
     clean_card,
     logical_lines,
     parse_model_line,
+    strip_comment,
 )
 from solum.sim.engine import SimEngine, SimError
 from solum.units import format_quantity
+from solum.words import listed
 
 ADDED = "Tools → Add a model"
 SUBCKT = "SUBCKT"  # a found card's type when it's a subcircuit
@@ -85,6 +87,14 @@ TRIODE_SOCKETS = {
 }
 # the family a card's name says, to its socket: an ECC88's has no centre tap
 _SOCKET_FAMILY = re.compile(r"ECC88|E88CC|6DJ8|6922|7308|6N23P|6N11", re.IGNORECASE)
+# a pentode or beam tetrode, which Add a model doesn't take (D-485): the word on its
+# `.subckt` line or above it (Koren's `; P G1 C G2 (PENTODE)`), a screen grid among its
+# nodes (Ayumi's `A G2 G1 K`), or a power or pentode tube's number
+_PENTODE_WORD = re.compile(
+    r"pentode|tetrode|beam|\b(EL|EF|KT)\d\d(?!\d)|\b(6V6|6L6|6550|6AQ5|6BQ5|6CA7|5881|6P\d+P)",
+    re.IGNORECASE,
+)
+_SCREEN_NODES = {"g2", "g3", "sg", "screen", "scr"}
 STARVED = (9.0, 0.0)  # where any right triode conducts: the node-order test and the 9 V reading
 # the packages an added MOSFET may say it comes in, with their legs (D-442): TO-92 parts put
 # the gate in the middle and differ in which end is the drain; TO-220 power MOSFETs are
@@ -97,6 +107,35 @@ MOSFET_PACKAGES: dict[str, dict[str, int]] = {
 _PACKAGE_WORD = re.compile(r"\bTO-?(92|220)", re.IGNORECASE)
 _LEGS = re.compile(r"(?<![A-Za-z])([DGS])[\s,/-]*([DGS])[\s,/-]*([DGS])(?![A-Za-z])")
 _ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,39}$")
+
+
+@dataclass(frozen=True)
+class ImportKind:
+    """A kind of part Add a model takes (D-485): its name, what the file must hold for it,
+    what the dialog asks, and how a refusal names it as looked for."""
+
+    name: str
+    holds: str
+    asked: str
+    looked: str
+
+
+# what can be imported, said once: the dialog's list, the refusal and the guide's table
+# (a unit test holds `docs/guide/models.md` to it)
+IMPORT_KINDS = (
+    ImportKind("Diode, LED, transistor (BJT), JFET", "a .model card (D, NPN or PNP, NJF or PJF)",
+         "which part it is", "a diode, LED, transistor or JFET .model card"),
+    ImportKind("MOSFET", "a .model card (VDMOS, NMOS or PMOS), or a .subckt with drain, gate and "
+         "source", "its package, and for a .subckt its channel",
+         "a MOSFET .model card or .subckt"),
+    ImportKind("Op-amp", "a .subckt with +, −, V+, V− and out", "single, dual or quad",
+         "an op-amp .subckt"),
+    ImportKind("Triode", "a .subckt with plate, grid and cathode (Koren's and most published tube "
+         "models)", "its socket, its sheet's ratings and where to check it",
+         "a triode .subckt"),
+)  # fmt: skip
+NOT_YET = ("pentodes and beam tetrodes, chips other than op-amps (OTAs, the 4049, regulators, "
+           "timers), potentiometers, transformers and inductors")  # fmt: skip
 # what the quick check measures per part type: (quantity, conditions, plausible range)
 _TESTER = {"vcc": tester.VCC, "rc": tester.RC, "rb": tester.RB}
 CHECKS: dict[str, list[tuple[Quantity, dict[str, float], tuple[float, float]]]] = {
@@ -166,6 +205,12 @@ def cards_in(text: str) -> list[Found]:
     five or more, an op-amp too, D-441, D-481). Raises `ModelError` in plain words when
     there are none."""
     lines = logical_lines(text)
+    inline = {  # what a `.subckt` line says after its `;`, which `logical_lines` drops
+        raw.split()[1].lower(): raw[len(strip_comment(raw)):]
+        for raw in text.splitlines()
+        if raw.lstrip().lower().startswith(".subckt") and len(raw.split()) > 1
+    }  # fmt: skip
+    others: list[str] = []  # what the file holds that isn't a part to add, for the refusal
     types = {  # every card's type by name, wherever it is: a MOSFET's inner card says its channel
         (card := parse_model_line(ln.strip())).name.lower(): (card.type.upper(), ln.lower())
         for ln in lines if ln.strip().lower().startswith(".model ")
@@ -183,12 +228,24 @@ def cards_in(text: str) -> list[Found]:
             body.append(line)
         depth += word == ".subckt"
         depth -= word == ".ends"
-        if word == ".ends" and depth == 0 and len(_nodes(head)) >= len(MOSFET_PINS):
-            found.append(_subckt(head, said, body, types))
+        if word == ".ends" and depth == 0:
+            name, nodes = head.split()[1], _nodes(head)
+            if _pentode(name, nodes, f"{said}\n{inline.get(name.lower(), '')}"):
+                others.append(f"{name}, a pentode's {len(nodes)}-node .subckt (Add a model "
+                              "takes triodes only)")  # fmt: skip
+            elif len(nodes) < len(MOSFET_PINS):
+                others.append(f"{name}, a .subckt with {_count(len(nodes), 'node')}")
+            else:
+                found.append(_subckt(head, said, body, types))
+        if word == ".model" and depth > 0:
+            card = parse_model_line(line.strip())
+            others.append(f"a .model {card.type.upper()} card ({card.name}) inside a .subckt only")
         comment = [*comment, line.strip()] if line.strip().startswith("*") else []
         if word == ".model" and depth == 0:
             card = parse_model_line(line.strip())
-            if card.type.upper() in PART_TYPES:
+            if card.type.upper() not in PART_TYPES:
+                others.append(f"a .model {card.type.upper()} card ({card.name})")
+            else:
                 package, line_said = (
                     package_in(above) if card.type.upper() in MOSFET_CARDS else ("", "")
                 )  # fmt: skip
@@ -196,11 +253,31 @@ def cards_in(text: str) -> list[Found]:
                 found.append(Found(card.name, kind, PART_TYPES[kind], comment=above,
                                    package=package, package_said=line_said))  # fmt: skip
     if not found:
-        raise ModelError(
-            "No diode, transistor, JFET or MOSFET .model card, and no MOSFET, op-amp or "
-            "triode .subckt (one with three pins or more), in that file."
-        )
+        raise ModelError(refusal(others))
     return found
+
+
+def refusal(others: list[str]) -> str:
+    """Why a file has nothing to add (D-485): the kinds looked for (`IMPORT_KINDS`), what
+    it holds that isn't one, and what isn't imported yet."""
+    looked = "; ".join(k.looked for k in IMPORT_KINDS)
+    held = (f" It holds {listed(list(dict.fromkeys(others)), 4, '; ')}." if others
+            else " It holds no .model or .subckt at all.")  # fmt: skip
+    return (
+        f"Nothing in that file can be added. Add a model looks for {looked}.{held} "
+        f"Not imported yet: {NOT_YET}."
+    )
+
+
+def _count(n: int, noun: str) -> str:
+    return f"{n} {noun}" if n == 1 else f"{n} {noun}s"
+
+
+def _pentode(name: str, nodes: tuple[str, ...], said: str) -> bool:
+    """A `.subckt` that's a pentode or beam tetrode (D-485): a screen grid among its nodes,
+    or the word or a power tube's number in its name or what's said beside it."""
+    return bool({n.lower() for n in nodes} & _SCREEN_NODES) or bool(
+        _PENTODE_WORD.search(f"{name}\n{said}"))  # fmt: skip
 
 
 def _subckt(head: str, comment: str, body: list[str], types: dict[str, tuple[str, str]]) -> Found:

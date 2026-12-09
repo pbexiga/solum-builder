@@ -471,6 +471,19 @@ def calculators(page: Page, base: str) -> None:
     shoot(page, "calculators", "#calculators")
 
 
+def add_model(page: Page, base: str) -> None:
+    """Tools → Add a model with a triode card chosen (our own 12AU7 under another name, from
+    the tests' fixtures): what it takes, the nodes line, the socket, the check point and
+    the caveat (D-481, D-485)."""
+    opened(page, base, probe=None)
+    menu(page, "tools-menu", "menu-add-model")
+    lib = REPO / "tests" / "fixtures" / "models" / "triodes_own.lib"
+    page.locator("#model-file").set_input_files(str(lib))
+    page.locator("#model-card").select_option("A12AU7")
+    page.wait_for_selector("#model-caveat:not(:empty)")
+    shoot(page, "add-model", "#new-model")
+
+
 def audio_large(page: Page, base: str) -> None:
     """A made-up riff (plucked notes) through the TS808, no amp or cab: the pedal's output.
     Also readme-audio, the large view alone."""
@@ -729,6 +742,7 @@ SHOTS: dict[str, Callable[[Page, str], None]] = {
     "settings": settings,
     "settings-mac": settings_mac,
     "calculators": calculators,
+    "add-model": add_model,
     "audio-large": audio_large,
     "readme": readme,
     "readme-logo": readme_logo,

@@ -6,8 +6,9 @@
  * lays out the form and what the server answers.
  */
 
-import { postJson } from "./api.js";
+import { getJson, postJson } from "./api.js";
 import { sheet } from "./editor/form.js";
+import { manualSheet } from "./help.js";
 import { h } from "./panels.js";
 import { inputRow } from "./tools.js";
 
@@ -119,12 +120,25 @@ function triodeRows(terms, changed) {
 /** An added MOSFET's packages (D-442), as the server names them, and in words. */
 const PACKAGES = [["", "Choose from its datasheet…"], ["TO-92 (DGS)", "TO-92, legs D G S"], ["TO-92 (SGD)", "TO-92, legs S G D"], ["TO-220 (GDS)", "TO-220, legs G D S"], ["none", "None: not on the board"]];
 
+/** @typedef {{kinds: {name: string, holds: string, asked: string}[], not_yet: string}} Kinds what Add a model takes, as the server says it (D-485) */
+
+/**
+ * The kinds Add a model takes, a line each: what the file must hold and what's asked.
+ * @param {Kinds} kinds
+ */
+function kindList(kinds) {
+  return h("ul", { id: "model-kinds" }, kinds.kinds.map((k) => h("li", {}, [h("strong", {}, [k.name]), `: ${k.holds}; you say ${k.asked}.`])));
+}
+
 /**
  * Tools → Add a model (9c): pick a SPICE file, choose one of its `.model` cards and what
  * part it is, check it (the server cleans it and measures it), then add it to your models.
  * @param {() => Promise<void>} onAdded refreshes the app's model lists
  */
 export async function addModelSheet(onAdded) {
+  const kinds = /** @type {Kinds} */ (await getJson("api/models/kinds"));
+  const guide = h("button", { type: "button", class: "link-button", id: "model-guide" }, ["How Add a model works…"]);
+  guide.addEventListener("click", () => manualSheet("models#adding-a-model"));
   const file = /** @type {HTMLInputElement} */ (h("input", { type: "file", id: "model-file", accept: ".lib,.mod,.model,.txt,.cir,.sp,.spi" }));
   const card = /** @type {HTMLSelectElement} */ (h("select", { id: "model-card" }));
   const as = /** @type {HTMLSelectElement} */ (h("select", { id: "model-as" }));
@@ -265,7 +279,10 @@ export async function addModelSheet(onAdded) {
     title: "Add a model",
     id: "new-model",
     body: [
-      h("p", {}, ["Add a part from a maker's SPICE file (.lib, .mod): a diode, LED, transistor, JFET or MOSFET .model card, or a MOSFET, op-amp or triode .subckt. Solum Builder cleans it for the simulator and measures it, so you can see it behaves like the part. It's saved with your circuits and stays on this machine."]),
+      h("p", {}, ["Add a part from a maker's SPICE file (.lib, .mod). Solum Builder cleans it for the simulator and measures it, so you can see it behaves like the part. It's saved with your circuits and stays on this machine. It takes:"]),
+      kindList(kinds),
+      h("p", { class: "hint-text" }, [`Not yet: ${kinds.not_yet}.`]),
+      guide,
       h("div", { class: "form-row" }, [h("label", { for: "model-file" }, ["File"]), file, h("span", { class: "unit" }, [])]),
       error,
       choose,

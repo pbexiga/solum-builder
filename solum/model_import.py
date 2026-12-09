@@ -12,7 +12,7 @@ import math
 import multiprocessing as mp
 import re
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from itertools import count
 from multiprocessing.connection import Connection
@@ -395,6 +395,29 @@ def _nodes(line: str) -> tuple[str, ...]:
             break
         nodes.append(word)
     return tuple(nodes)
+
+
+_LINK = re.compile(r"https?://[^\s<>\"]+\Z", re.IGNORECASE)
+LINK_MAX = 2000  # characters: a datasheet link, not a page
+
+
+def is_web_link(link: str) -> bool:
+    """Whether `link` is a web address alone (http or https, no spaces), as a model's
+    `datasheet` must be: Add a model's field and `make links` both hold every record to it."""
+    return len(link) <= LINK_MAX and _LINK.match(link) is not None
+
+
+def with_datasheet(model: Model, link: str) -> Model:
+    """The added model with its datasheet's link (Add a model's *Datasheet link*, for the
+    parts list and its Characteristics), or as it is for none. Only a web address: it opens
+    in a new tab. Raises `ModelError` in plain words."""
+    link = link.strip()
+    if not link:
+        return model
+    if not is_web_link(link):
+        raise ModelError("The datasheet link must be a web address starting with https:// "
+                         "(or http://). Leave it empty if you have none.")  # fmt: skip
+    return replace(model, info=model.info.model_copy(update={"datasheet": link}))
 
 
 @dataclass(frozen=True)

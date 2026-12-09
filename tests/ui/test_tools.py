@@ -327,6 +327,7 @@ def test_add_a_model(page: Page, base_url: str) -> None:
     expect(page.locator("#model-as option")).to_have_text(["Diode", "LED"])
     expect(page.locator("#model-id")).to_have_value("D1N4148X")
     page.locator("#model-id").fill("D-ui-acme")
+    page.locator("#model-datasheet").fill("https://example.com/d1n4148x.pdf")  # D-489
     expect(page.locator("#model-add")).to_be_disabled()
     page.locator("#model-check").click()
     result = page.locator("#model-result")
@@ -349,6 +350,9 @@ def test_add_a_model(page: Page, base_url: str) -> None:
     menu(page, "tools-menu", "menu-parts")
     added = page.locator('[data-part="D-ui-acme"]')
     expect(added.locator(".part-origin")).to_have_text("Yours")
+    expect(added.locator("a.part-datasheet")).to_have_attribute(
+        "href", "https://example.com/d1n4148x.pdf"
+    )
     # toggles, all on to start: Stock and Not included off leave yours; Yours off too, none
     stock_toggle = page.locator('#parts-datasheets [data-show="stock"]')
     expect(stock_toggle).to_have_attribute("aria-pressed", "true")

@@ -229,3 +229,68 @@ def test_a_bjt_compared_with_another(sim: Simulator, models: ModelLibrary) -> No
     output = figures[2]
     ours = [s.label for s in output.series if s.model == "BC549C"]
     assert ours == [s.label for s in output.series if s.model == "2N5089"]
+
+
+# ---- chips (M3) --------------------------------------------------------------------------
+# By hand, from the records: the TL072's open-loop gain 105.6 dB, unity gain at 2.97 MHz
+# (phase margin 56°, its sheet's), 1.47 V short of each rail into 10 kΩ on ±15 V; the
+# LM308 compensated with its record's 30 pF (unity at 590 kHz); the LM13700's gm 9.76 mS
+# at 500 µA (sheet 6.7 to 13 mS); the CD4049UB's switching point 2.566 V at 5 V.
+
+CHIPS = ("opamp", "ota", "inverter")
+STOCK_CHIPS = [(t, i) for t in CHIPS for i in load_models([LIBRARY / "models"]).ids(t)]
+
+
+@pytest.mark.parametrize(("kind", "mid"), STOCK_CHIPS, ids=[i for _, i in STOCK_CHIPS])
+def test_every_stock_chip_draws(sim: Simulator, models: ModelLibrary, kind: str,
+                                mid: str) -> None:  # fmt: skip
+    """Each figure of each stock op-amp, OTA and CMOS inverter has its curves, finite, the
+    x rising; an op-amp's gain falls to 1 within the figure."""
+    figures = characteristics(sim, models.get(mid))
+    expected = {"opamp": ["gain", "phase", "swing"], "ota": ["transfer", "gm"],
+                "inverter": ["transfer"]}  # fmt: skip
+    assert [f.id for f in figures] == expected[kind]
+    for f in figures:
+        assert f.series and f.conditions.endswith(".")
+        for s in f.series:
+            assert len(s.x) == len(s.y) >= 2 and np.all(np.isfinite(s.y)), (f.id, s.label)
+            assert np.all(np.diff(s.x) > 0), (f.id, s.label)
+    if kind == "opamp":
+        assert "Gain falls to 1 at" in figures[0].conditions
+
+
+def test_an_op_amps_curves_are_its_records(sim: Simulator, models: ModelLibrary) -> None:
+    gain, phase, swing = characteristics(sim, models.get("TL072"))
+    assert gain.conditions.startswith("VS ±15 V, RL 10 kΩ")
+    assert gain.series[0].y[0] == pytest.approx(105.6, abs=0.1)  # dB at 1 Hz
+    assert "2.97 MHz, phase margin 56°" in gain.conditions
+    assert phase.series[0].y[-1] < -150.0  # past the crossing, the second pole's
+    top, bottom = swing.series
+    assert (top.label, bottom.label) == ("VOM+", "VOM−")
+    assert _at(top, 10e3, log=True) == pytest.approx(15 - 1.4695, abs=0.01)
+    assert _at(bottom, 10e3, log=True) == pytest.approx(1.4695 - 15, abs=0.01)
+    assert _at(top, 100.0, log=True) < 10.0  # a heavy load pulls it down
+    lm308 = characteristics(sim, models.get("LM308"))[0]
+    assert "590 kHz" in lm308.conditions  # its record's 30 pF compensates it
+
+
+def test_ota_and_inverter_curves_are_their_records(sim: Simulator, models: ModelLibrary) -> None:
+    transfer, gm = characteristics(sim, models.get("LM13700"))
+    assert [s.label for s in transfer.series] == [
+        "IABC 50 µA", "IABC 100 µA", "IABC 200 µA", "IABC 500 µA"]  # fmt: skip
+    assert transfer.series[-1].y[-1] == pytest.approx(500.0, rel=0.02)  # µA: it limits at IABC
+    bias, slope = np.log(gm.series[0].x), np.log(gm.series[0].y)  # log-log, as it's drawn
+    assert np.exp(np.interp(np.log(5e-4), bias, slope)) == pytest.approx(9.76e-3, rel=0.01)
+    assert [(b.x, b.low, b.high) for b in gm.bars] == [
+        (5e-4, pytest.approx(6.7e-3), pytest.approx(13e-3))]  # fmt: skip
+    (inverter,) = characteristics(sim, models.get("CD4049UB"))
+    at5 = inverter.series[0]
+    assert at5.label == "VCC 5 V" and inverter.series[-1].label == "VO = VI"
+    x, y = np.asarray(at5.x), np.asarray(at5.y)
+    assert float(np.interp(0.0, x - y, x)) == pytest.approx(2.566, abs=0.02)  # VO = VI
+
+
+def test_an_ota_compared_with_another(sim: Simulator, models: ModelLibrary) -> None:
+    figures = characteristics(sim, models.get("CA3080"), models.get("LM13700"))
+    for f in figures:
+        assert {s.model for s in f.series} == {"CA3080", "LM13700"}

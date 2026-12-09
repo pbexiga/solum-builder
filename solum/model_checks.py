@@ -316,24 +316,9 @@ def mosfet_rds_on(
 def opamp_open_loop(
     engine: SimEngine, models: ModelLibrary, model: Model, supply: float, comp: float = 0.0
 ) -> tuple[float, float]:
-    """(DC open-loop gain in dB, unity-gain frequency in Hz) on ±`supply`.
-
-    DC feedback through 10 MΩ keeps the output centred; 1 F decouples it for AC.
-    """
-    b = (
-        CircuitBuilder("aol")
-        .part("V1", "vsource", "VP", "0", value=supply)
-        .part("V2", "vsource", "VN", "0", value=-supply)
-        .part("IN", "guitar", "p")
-        .part("U1", "opamp", "p", "n", "out", model=model.id, supply=("VP", "VN"),
-              pins={"comp1": "cmp1", "comp2": "cmp2"})
-        .part("R1", "resistor", "out", "n", value=10e6)
-        .part("C1", "capacitor", "n", "0", value=1.0)
-        .part("R2", "resistor", "out", "0", value=10e3)
-    )  # fmt: skip
-    if comp:
-        b.part("C2", "capacitor", "cmp1", "cmp2", value=comp)
-    netlist = generate_netlist(b.build(), models, Ac(start=0.1, stop=100e6, per_decade=50))
+    """(DC open-loop gain in dB, unity-gain frequency in Hz) on ±`supply`."""
+    netlist = generate_netlist(opamp_aol_jig(model.id, supply, comp).build(), models,
+                               Ac(start=0.1, stop=100e6, per_decade=50))  # fmt: skip
     plot = engine.run(netlist.text).plot("ac")
     freq = plot.vectors["frequency"].real
     gain = np.abs(plot.vectors[netlist.node("out")])
@@ -341,6 +326,26 @@ def opamp_open_loop(
     f_unity = math.exp(np.interp(0.0, -np.log(gain[above - 1 : above + 1]),
                                  np.log(freq[above - 1 : above + 1])))  # fmt: skip
     return 20 * math.log10(gain[0]), f_unity
+
+
+def opamp_aol_jig(model_id: str, supply: float, comp: float = 0.0) -> CircuitBuilder:
+    """An op-amp open loop on ±`supply`, the AC source (the guitar input) on +, its output
+    at `out` into 10 kΩ: DC feedback through 10 MΩ keeps the output centred, 1 F
+    decouples it for AC. `comp`: a compensation capacitor across its comp pins (LM308)."""
+    b = (
+        CircuitBuilder("aol")
+        .part("V1", "vsource", "VP", "0", value=supply)
+        .part("V2", "vsource", "VN", "0", value=-supply)
+        .part("IN", "guitar", "p")
+        .part("U1", "opamp", "p", "n", "out", model=model_id, supply=("VP", "VN"),
+              pins={"comp1": "cmp1", "comp2": "cmp2"})
+        .part("R1", "resistor", "out", "n", value=10e6)
+        .part("C1", "capacitor", "n", "0", value=1.0)
+        .part("R2", "resistor", "out", "0", value=10e3)
+    )  # fmt: skip
+    if comp:
+        b.part("C2", "capacitor", "cmp1", "cmp2", value=comp)
+    return b
 
 
 def opamp_swing(
@@ -386,28 +391,46 @@ def _ota_out(
 ) -> float:
     """An OTA's output current (A) into 100 Ω to ground on ±`supply`, with `vd` volts across
     its inputs and its bias current set to `iabc` by a resistor from the positive supply
-    (resized until the current through it is `iabc`). An LM13700's half b is left unused."""
+    (resized until the current through it is `iabc`)."""
+    _, op = ota_biased(engine, models, model, supply, iabc, vd)
+    return op["out"] / OTA_LOAD
+
+
+OTA_LOAD = 100.0  # Ω: an OTA's output into this to ground: its current, at almost 0 V
+
+
+def ota_jig(model: Model, supply: float, rabc: float, vd: float) -> CircuitBuilder:
+    """An OTA on ±`supply`, `vd` volts across its inputs (V3, on +), its bias pin fed
+    from the positive supply through `rabc`, its output into `OTA_LOAD` to ground. An
+    LM13700's half b is left unused."""
+    b = (
+        CircuitBuilder("ota")
+        .part("V1", "vsource", "VP", "0", value=supply)
+        .part("V2", "vsource", "VN", "0", value=-supply)
+        .part("V3", "vsource", "p", "0", value=vd)
+        .part("R1", "resistor", "VP", "ib", value=rabc)
+        .part("R2", "resistor", "out", "0", value=OTA_LOAD)
+    )  # fmt: skip
+    if model.halves == 2:
+        b.part("U1A", "ota", "p", "0", "out", "ib", model=model.id, half="a", supply=("VP", "VN"))
+        b.part("U1B", "ota", model=model.id, half="b")
+    else:
+        b.part("U1", "ota", "p", "0", "out", "ib", model=model.id, supply=("VP", "VN"))
+    return b
+
+
+def ota_biased(
+    engine: SimEngine, models: ModelLibrary, model: Model, supply: float, iabc: float,
+    vd: float = 0.0,
+) -> tuple[float, dict[str, float]]:  # fmt: skip
+    """The bias resistor (Ω) that sets an OTA's bias current to `iabc` in `ota_jig`, with
+    `vd` across its inputs (resized as the bias pin settles), and that jig's operating point."""
     pin = -supply + 0.7  # where the bias pin sits, first guess
     for _ in range(4):
         rabc = (supply - pin) / iabc
-        b = (
-            CircuitBuilder("ota")
-            .part("V1", "vsource", "VP", "0", value=supply)
-            .part("V2", "vsource", "VN", "0", value=-supply)
-            .part("V3", "vsource", "p", "0", value=vd)
-            .part("R1", "resistor", "VP", "ib", value=rabc)
-            .part("R2", "resistor", "out", "0", value=100.0)
-        )  # fmt: skip
-        if model.halves == 2:
-            b.part(
-                "U1A", "ota", "p", "0", "out", "ib", model=model.id, half="a", supply=("VP", "VN")
-            )
-            b.part("U1B", "ota", model=model.id, half="b")
-        else:
-            b.part("U1", "ota", "p", "0", "out", "ib", model=model.id, supply=("VP", "VN"))
-        op = _op(engine, models, b)
+        op = _op(engine, models, ota_jig(model, supply, rabc, vd))
         pin = op["ib"]
-    return op["out"] / 100.0
+    return rabc, op
 
 
 def ota_gm(
@@ -426,7 +449,7 @@ def ota_iout_max(
     return _ota_out(engine, models, model, supply, iabc, 1.0)
 
 
-def _inverter(model: Model, supply: float, inp: str, out: str) -> CircuitBuilder:
+def inverter_jig(model: Model, supply: float, inp: str, out: str) -> CircuitBuilder:
     """One CMOS inverter of a hex chip (unit a, the rest unused) on `supply` volts."""
     b = CircuitBuilder("inverter").part("V1", "vsource", "VP", "0", value=supply)
     b.part("U1A", "inverter", inp, out, model=model.id, half="a", supply=("VP", "0"))
@@ -437,7 +460,7 @@ def _inverter(model: Model, supply: float, inp: str, out: str) -> CircuitBuilder
 
 def inverter_switch(engine: SimEngine, models: ModelLibrary, model: Model, supply: float) -> float:
     """The switching point (V): input tied to output, where VO = VI."""
-    return _op(engine, models, _inverter(model, supply, "x", "x"))["x"]
+    return _op(engine, models, inverter_jig(model, supply, "x", "x"))["x"]
 
 
 def inverter_drive(
@@ -448,7 +471,7 @@ def inverter_drive(
     through 1 Ω from a source moved until the output sits at `vout`."""
 
     def at(volts: float) -> float:
-        b = _inverter(model, supply, "VP" if sink else "0", "o")
+        b = inverter_jig(model, supply, "VP" if sink else "0", "o")
         b.part("V2", "vsource", "pull", "0", value=volts).part(
             "R1", "resistor", "pull", "o", value=1.0
         )

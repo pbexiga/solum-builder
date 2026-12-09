@@ -201,7 +201,8 @@ export function fieldProblem(f, value) {
   return null;
 }
 
-// the part types whose models have figures besides a tube's (solum/model_characteristics.py's CHARACTERISTICS_TYPES)
+// the part types whose models have figures besides a tube's and a chip's, whose forms link them
+// themselves (solum/model_characteristics.py's CHARACTERISTICS_TYPES)
 const CHARACTERISTICS_PARTS = ["diode", "led", "bjt", "jfet", "mosfet"];
 const CHARACTERISTICS_LINK = { text: "Characteristics…", page: "characteristics" };
 
@@ -546,7 +547,7 @@ function chipFields(part, ctx) {
   const others = grouped ? letters.filter((r) => r !== part.ref) : [];
   const fields = [
     { ...select("model", "Model", part.model, modelOptions(ids, part.model, ctx.models.yours)),
-      hint: grouped ? `One model for the chip: changing it changes ${letters.join(", ")} and ${power}.` : `A single ${noun}.` },
+      hint: grouped ? `One model for the chip: changing it changes ${letters.join(", ")} and ${power}.` : `A single ${noun}.`, link: CHARACTERISTICS_LINK },
     // the package under the box; the sheet the numbers come from is long, so it's in the ⓘ
     { ...readonly("chip", "Chip", grouped ? `${name}, a ${size}: ${whole}` : `${name}, a single`,
       chip?.package ? `Pin numbers: ${chip.package.name}.` : "No pin numbers: this model's datasheet couldn't be checked."),

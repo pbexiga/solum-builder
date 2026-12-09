@@ -20,7 +20,7 @@
     "licence": "Our own model built from the maker's data sheet (D-180): the values are Solum Builder's",
     "original": "Solum Builder fit"
   },
-  "datasheet": "https://www.renesas.com/en/document/dst/ca3080-ca3080a-datasheet",
+  "datasheet": "https://media.digikey.com/pdf/Data%20Sheets/Intersil%20PDFs/CA3080(A).pdf",
   "fixes": [],
   "ratings": {
     "vs_max": 36.0,
@@ -112,6 +112,7 @@
       ]
     ],
     "method": "Behavioural OTA: Iout = Iabc·tanh(Vd/2VT) split into source and sink halves, a 2 MHz pole, swing limits and Early term from the table, the bias pin a junction to V- fitted to the bias-voltage figure, base currents fitted to Figure 16. Build script .claude/skills/fit-model/worked/ota/build_ota.py; checks check_ota.py.",
-    "note": "Where a figure disagrees with the table (output resistance, supply current, peak current), the table wins (D-163). Offsets, CMRR and noise aren't modelled."
+    "note": "Where a figure disagrees with the table (output resistance, supply current, peak current), the table wins (D-163). Offsets, CMRR and noise aren't modelled.",
+    "differs": "Built from Intersil's figures: gm within 1 % of the typical 9.6 mS at 500 µA and the output current IABC × tanh, as a real OTA's; units run 6.7 to 13 mS there, a wider spread than the fit's error. Where a figure disagrees with the table the table wins; offsets and noise aren't modelled."
   }
 }

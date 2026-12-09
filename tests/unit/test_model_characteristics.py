@@ -4,6 +4,7 @@ figures says how it differs from its sheet."""
 
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from solum.model_characteristics import (
@@ -11,11 +12,13 @@ from solum.model_characteristics import (
     Series,
     _bars,
     _checked_at,
+    _condition,
     _mosfet_gates,
     _range_bars,
     _round_step,
     _steps,
     _transfer_voltages,
+    _unity,
     compare_choices,
     has_characteristics,
     stock_twin,
@@ -30,7 +33,8 @@ LIBRARY = load_models([Path(__file__).parents[2] / "library" / "models"])
 
 def test_which_models_have_characteristics() -> None:
     assert has_characteristics(LIBRARY.get("ECC88"))
-    for mid in ("BC549C", "J201", "2N7000", "1N4148", "WP7113SURDK"):
+    for mid in ("BC549C", "J201", "2N7000", "1N4148", "WP7113SURDK", "TL072", "LM13700",
+                "CD4049UB"):  # fmt: skip
         assert has_characteristics(LIBRARY.get(mid))
     assert not has_characteristics(LIBRARY.get("7809"))  # behavioural: none, ever
 
@@ -127,3 +131,18 @@ def test_what_a_model_is_compared_with() -> None:
     assert stock_twin(lib.get("Mine"), lib, "ECC88") == "ECC88"  # its socket's
     assert stock_twin(lib.get("Mine"), lib) is None
     assert stock_twin(ecc88, lib) is None
+
+
+def test_where_an_op_amps_gain_falls_to_one() -> None:
+    """Gain 20 dB a decade down through 0 dB between 1 and 10 MHz, phase −110° and −130°
+    there: it crosses at the log midpoint, √10 MHz, where the phase is −120°, a 60° margin."""
+    freq = np.array([1e5, 1e6, 1e7])
+    unity = _unity(freq, np.array([20.0, 10.0, -10.0]), np.array([-95.0, -110.0, -130.0]))
+    assert unity == pytest.approx((10**6.5, 60.0))
+    assert _unity(freq, np.array([30.0, 20.0, 10.0]), np.zeros(3)) is None  # never below 1
+
+
+def test_a_records_conditions_in_a_sheets_words() -> None:
+    assert _condition("supply", 15.0) == "VS ±15 V"
+    assert _condition("iabc", 5e-4) == "IABC 500 µA"
+    assert _condition("vce", 5.0) == "VCE 5 V"

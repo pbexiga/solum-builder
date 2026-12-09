@@ -13,7 +13,7 @@
     "licence": "Our own model fitted to the maker's data sheet (D-163): the values are Solum Builder's",
     "original": "Solum Builder fit"
   },
-  "datasheet": "https://www.alldatasheet.com",
+  "datasheet": "https://www.ibe.kagoshima-u.ac.jp/static/www1/edu/expII/theme08/2sc1815.pdf",
   "fixes": [],
   "ratings": {
     "vceo": 50.0,

@@ -14,6 +14,10 @@ const AMP_DECADES = new Map([
   [-12, "1p"], [-11, "10p"], [-10, "100p"], [-9, "1n"], [-8, "10n"], [-7, "100n"], [-6, "1µ"],
   [-5, "10µ"], [-4, "100µ"], [-3, "1m"], [-2, "10m"], [-1, "100m"], [0, "1"],
 ]);
+// a log axis's decades with SI prefixes, any unit (a model's characteristics: A, S, Hz, Ω)
+const SI_DECADES = new Map([
+  ...AMP_DECADES, [1, "10"], [2, "100"], [3, "1k"], [4, "10k"], [5, "100k"], [6, "1M"], [7, "10M"], [8, "100M"], [9, "1G"],
+]);
 const AXIS_FONT = "11px ui-monospace, monospace";
 const PLATE_HEIGHT = 260; // px: a triode's plate curves, a family of curves (D-428)
 const SWEEP_COLOURS = 12; // --plot-sweep-1..12 in theme.css
@@ -858,8 +862,8 @@ export function platePlot(el, plate) {
  * them: each curve on its own x values, the model's in `--plot-current` with its label at
  * the line's end (a plate curve's grid voltage), a model it's compared with in
  * `--plot-before` (D-123), a rating's limit (Pa max) dashed, and the sheet's min–max at
- * its test point as an upright bar with end ticks. A log axis of amps writes its decades
- * (`AMP_DECADES`).
+ * its test point as an upright bar with end ticks. A log axis writes its decades with SI
+ * prefixes (`SI_DECADES`: 1µ, 10k).
  * @param {HTMLElement} el
  * @param {import("./model-characteristics.js").Figure} figure
  * @param {string} first the model whose curves are in colour; the rest are compared with it
@@ -877,15 +881,14 @@ export function figurePlot(el, figure, first) {
     series.push({ label: `${s.model} ${s.label}`, ...style, ...plain });
     data.push([s.x, s.y]);
   }
-  const amps = (/** @type {import("./model-characteristics.js").Axis} */ a) => a.log && a.unit === "A";
+
   const scale = (/** @type {import("./model-characteristics.js").Axis} */ a) => ({
     ...(a.log ? { distr: 3, log: 10 } : {}),
     ...(a.range ? { range: (/** @type {uPlot} */ _u, /** @type {number} */ lo, /** @type {number} */ hi) => /** @type {[number, number]} */ ([a.range?.[0] ?? lo, a.range?.[1] ?? hi]) } : {}),
   });
   const ax = (/** @type {import("./model-characteristics.js").Axis} */ a) => {
     const label = a.unit ? `${a.label}, ${a.unit}` : a.label; // a ratio (hFE) has none
-    if (amps(a)) return decadeAxis(axis(label, (_u, splits) => splits.map((v) => AMP_DECADES.get(Math.round(Math.log10(v))) ?? "")), decadesOnly);
-    return a.log ? decadeAxis(axis(label), decadesOnly) : axis(label); // RDS(on)'s ohms: decades only too
+    return a.log ? decadeAxis(axis(label, (_u, splits) => splits.map((v) => SI_DECADES.get(Math.round(Math.log10(v))) ?? "")), decadesOnly) : axis(label);
   };
   const draw = (/** @type {uPlot} */ u) => {
     const ctx = u.ctx;

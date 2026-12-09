@@ -13,7 +13,7 @@
     "licence": "Our own model built from the maker's data sheet (D-159, D-161): the values are Solum Builder's",
     "original": "Solum Builder fit"
   },
-  "datasheet": "https://www.vishay.com/docs/91054/irf740.pdf",
+  "datasheet": "https://www.vishay.com/docs/91054/91054.pdf",
   "fixes": [],
   "ratings": {
     "vds_max": 400.0,

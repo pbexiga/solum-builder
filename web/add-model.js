@@ -143,6 +143,8 @@ export async function addModelSheet(onAdded) {
   const card = /** @type {HTMLSelectElement} */ (h("select", { id: "model-card" }));
   const as = /** @type {HTMLSelectElement} */ (h("select", { id: "model-as" }));
   const name = inputRow("model-id", "Name in Solum Builder", "e.g. 2N3904-mine");
+  const link = inputRow("model-datasheet", "Datasheet link", "https://… (optional)"); // the parts list's and Characteristics' Datasheet ↗ (D-489)
+  link.input.type = "url";
   const channels = /** @type {HTMLSelectElement} */ (h("select", { id: "model-channels" }));
   channels.replaceChildren(new Option("one (a single)", "1"), new Option("two (a dual)", "2"), new Option("four (a quad)", "4"));
   const channelRow = h("div", { class: "form-row", hidden: "" }, [h("label", { for: "model-channels" }, ["In a package"]), channels, h("span", { class: "unit" }, [])]);
@@ -173,6 +175,7 @@ export async function addModelSheet(onAdded) {
     pinsAt,
     triodeAt,
     name.row,
+    link.row,
     h("div", { class: "button-row" }, [check, add]),
   ]);
   /** @type {{text: string, filename: string, cards: Array<{name: string, spice_type: string, part_types: string[], nodes: string[], comment: string, guesses: Record<string, string[]>, polarity: string, package: string, package_said: string, point: number[], socket: string, suggested: string}>}} */
@@ -236,7 +239,7 @@ export async function addModelSheet(onAdded) {
   polarity.addEventListener("change", changed);
   pack.addEventListener("change", changed);
   name.input.addEventListener("input", changed);
-  const ask = (/** @type {boolean} */ save) => postJson("api/models/import", { text: upload.text, filename: upload.filename, card: card.value, part_type: as.value, id: name.input.value, save, ...(as.value === "mosfet" && pack.value !== "none" ? { package: pack.value } : {}), ...(pins ? { pins: pins(), ...(as.value === "mosfet" ? { polarity: polarity.value } : as.value === "triode" ? {} : { channels: Number(channels.value) }) } : {}), ...(as.value === "triode" && triode ? triode.asked() : {}) });
+  const ask = (/** @type {boolean} */ save) => postJson("api/models/import", { text: upload.text, filename: upload.filename, card: card.value, part_type: as.value, id: name.input.value, datasheet: link.input.value, save, ...(as.value === "mosfet" && pack.value !== "none" ? { package: pack.value } : {}), ...(pins ? { pins: pins(), ...(as.value === "mosfet" ? { polarity: polarity.value } : as.value === "triode" ? {} : { channels: Number(channels.value) }) } : {}), ...(as.value === "triode" && triode ? triode.asked() : {}) });
   check.addEventListener("click", async () => {
     changed();
     check.setAttribute("aria-busy", "true");

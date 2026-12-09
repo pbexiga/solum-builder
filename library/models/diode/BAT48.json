@@ -13,7 +13,7 @@
     "licence": "Our own fit to the maker's datasheet curve (D-156): the values are Solum Builder's",
     "original": "Solum Builder fit"
   },
-  "datasheet": "https://www.vishay.com/docs/88141/bat48.pdf",
+  "datasheet": "https://www.topelcom.gr/downloads/bat48.pdf",
   "fixes": [],
   "ratings": {
     "if_avg": 0.35,

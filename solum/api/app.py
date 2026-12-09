@@ -133,6 +133,7 @@ from solum.model_import import (
     check_apart,
     save_model,
     suggested_id,
+    with_datasheet,
 )
 from solum.models import CHIP_TYPES, Model, ModelError, ModelType, Quantity
 from solum.netlist import NetlistError
@@ -494,6 +495,7 @@ class ModelImportRequest(BaseModel):
     channels: int = 1  # an op-amp's: how many to a package
     polarity: Literal["n", "p"] | None = None  # a MOSFET .subckt's channel (D-441)
     package: str = ""  # a MOSFET's, one of `MOSFET_PACKAGES` ("" none, D-442)
+    datasheet: str = Limit("", max_length=4000)  # its sheet's web address, optional (D-489)
     # a triode's (D-481): its socket, its sheet's ratings, one or two (plate V, grid V) points
     socket: str = ""
     ratings: dict[str, float] | None = None
@@ -930,6 +932,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                             package=req.package,
                             tube=TubeSpec(req.socket, req.ratings, tuple(req.points))
                             if req.part_type == "triode" else None)  # fmt: skip
+        added = replace(added, model=with_datasheet(added.model, req.datasheet))
         if req.save:
             save_model(added.model, settings.data_dir)
             models.add(added.model)

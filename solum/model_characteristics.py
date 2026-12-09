@@ -25,19 +25,26 @@ from solum.analysis.triode import TRIODE_GRID_LOW, cutoff_grid, grid_steps, plat
 from solum.circuit.build import CircuitBuilder
 from solum.model_checks import (
     CURVE_POINTS,
+    OTA_LOAD,
     base_fed_jig,
     device_jig,
     diode_jig,
+    inverter_jig,
+    opamp_aol_jig,
+    opamp_swing,
+    ota_biased,
+    ota_jig,
     polarity_sign,
     triode_jig,
 )
 from solum.models import Model, ModelLibrary
-from solum.netlist import Dc
+from solum.netlist import Ac, Dc
 from solum.simulate import Simulator
 from solum.units import format_quantity
 
 # the model types that have figures
-CHARACTERISTICS_TYPES = ("triode", "bjt", "jfet", "mosfet", "diode", "led")
+CHARACTERISTICS_TYPES = ("triode", "bjt", "jfet", "mosfet", "diode", "led", "opamp", "ota",
+                         "inverter")  # fmt: skip
 PEDAL_VOLTS = 30.0  # a triode's plate curves at pedal voltages: 0 to this
 VA_DEFAULT = 300.0  # V: a triode's plate axis when its record has no `va_max`
 TRANSFER_VA = (100.0, 250.0)  # V: a triode's transfer curves when its record has no point
@@ -356,7 +363,17 @@ def _both(model: Model, compare: Model | None) -> list[Model]:
     return [m for m in (model, compare) if m is not None]
 
 
-RANGE_WORDS = {"hfe": ("hFE", ""), "vbe": ("VBE", "V"), "idss": ("IDSS", "A")}  # name, unit
+RANGE_WORDS = {"hfe": ("hFE", ""), "vbe": ("VBE", "V"), "idss": ("IDSS", "A"),
+               "gm": ("gm", "S")}  # name, unit  # fmt: skip
+CONDITION_WORDS = {"supply": "VS ±"}  # a test condition's name in a bar's words, else its own
+
+
+def _condition(key: str, value: float) -> str:
+    """A record's test condition as a sheet writes it: "IC 2 mA", "VS ±15 V"."""
+    unit = "A" if key[0] == "i" else "V"
+    name = CONDITION_WORDS.get(key)
+    return f"{name}{format_quantity(value, unit)}" if name else \
+        f"{key.upper()} {format_quantity(value, unit)}"  # fmt: skip
 
 
 def _range_bars(model: Model, quantity: str, key: str, at: float, x_key: str,
@@ -370,8 +387,7 @@ def _range_bars(model: Model, quantity: str, key: str, at: float, x_key: str,
         return format_quantity(v, u) if u else f"{v:g}"
 
     def text(r: dict[str, Any]) -> str:
-        where = ", ".join(f"{k.upper()} {value(v, 'A' if k[0] == 'i' else 'V')}"
-                          for k, v in r["at"].items())  # fmt: skip
+        where = ", ".join(_condition(k, v) for k, v in r["at"].items())
         spread = f"{value(r['min'], unit)} to {value(r['max'], unit)}"
         return f"{r['source']}: {name} {spread} at {where}"
 
@@ -619,6 +635,168 @@ def _diode(sim: Simulator, model: Model, compare: Model | None) -> list[Figure]:
     return figures
 
 
+# ---- op-amps, OTAs and CMOS inverters --------------------------------------------------
+
+OPAMP_SUPPLY = 15.0  # V: an op-amp's ± supply when its record checks it at none
+OPAMP_LOAD = 10e3  # Ω: its open-loop figures' load (`opamp_aol_jig`'s, its checks')
+OPAMP_AC = Ac(start=1.0, stop=100e6, per_decade=20)  # its open-loop figures' span
+OPAMP_GAIN_FLOOR = -20.0  # dB: its gain axis starts here, a sheet's usual floor
+SWING_LOADS = (100.0, 100e3, 13)  # Ω: its output swing at these loads, log-spaced
+OTA_SUPPLY = 15.0  # V: an OTA's ± supply when its record checks it at none
+OTA_BIAS = (50e-6, 100e-6, 200e-6, 500e-6)  # A: its transfer curves' bias currents
+OTA_VD = 0.15  # V: across its inputs, swept to either side (it limits by about 0.1 V)
+OTA_GM_BIAS = (0.1e-6, 1e-3, 13)  # A: its gm at these bias currents, log-spaced
+OTA_GM_VD = 1e-3  # V: gm read from this either side of zero (as `ota_gm`)
+INVERTER_SUPPLIES = (5.0, 9.0, 15.0)  # V: a CMOS inverter's transfer curves (to its rating)
+
+
+def _record_condition(model: Model, key: str, default: float) -> float:
+    """The first value of test condition `key` in the model's record, else `default`."""
+    return next((float(v.conditions[key]) for v in model.info.validation if key in v.conditions),
+                default)  # fmt: skip
+
+
+def _open_loop(sim: Simulator, model: Model, supply: float) -> tuple[np.ndarray, np.ndarray]:
+    """(frequency, response) of the op-amp open loop on ±`supply`, compensated as its record
+    checks it (an LM308's capacitor)."""
+    jig = opamp_aol_jig(model.id, supply, _record_condition(model, "comp", 0.0))
+    ac = sim.ac(jig.build(), OPAMP_AC)
+    return ac.freq, ac.responses["out"]
+
+
+def _unity(freq: np.ndarray, gain_db: np.ndarray, phase: np.ndarray) -> tuple[float, float] | None:
+    """(unity-gain frequency, phase margin in degrees), or None if the gain never falls to 1."""
+    below = np.nonzero(gain_db < 0.0)[0]
+    if not len(below) or below[0] == 0:
+        return None
+    k = int(below[0])
+    lf = np.log(freq[k - 1 : k + 1])
+    f = math.exp(np.interp(0.0, -gain_db[k - 1 : k + 1], lf))
+    return f, 180.0 + float(np.interp(math.log(f), lf, phase[k - 1 : k + 1]))
+
+
+def _opamp(sim: Simulator, model: Model, compare: Model | None) -> list[Figure]:
+    """An op-amp's figures: open-loop gain and phase against frequency on the supply its
+    record checks them at, into its checks' 10 kΩ; peak output swing against load (to
+    ground, on the supply it checks swing at)."""
+    supply = _checked_at(model, "supply", ("aol_db", "gbw"), OPAMP_SUPPLY)
+    gain, phase, notes = [], [], []
+    for m in _both(model, compare):
+        freq, h = _open_loop(sim, m, supply)
+        db = 20 * np.log10(np.maximum(np.abs(h), 1e-12))
+        deg = np.degrees(np.unwrap(np.angle(h)))
+        keep = db >= OPAMP_GAIN_FLOOR
+        gain.append(Series(m.id, m.id, _floats(freq[keep]), _floats(db[keep])))
+        phase.append(Series(m.id, m.id, _floats(freq), _floats(deg)))
+        if (crossing := _unity(freq, db, deg)) is not None and m is model:
+            f, margin = crossing
+            notes.append(f" Gain falls to 1 at {format_quantity(f, 'Hz')}, phase margin "
+                         f"{margin:.0f}° (180° plus the phase there).")  # fmt: skip
+    where = f"VS ±{format_quantity(supply, 'V')}, RL {format_quantity(OPAMP_LOAD, 'Ω')}; {TYPICAL}."
+    hz = Axis("f (frequency)", "Hz", log=True, range=(OPAMP_AC.start, OPAMP_AC.stop))
+    return [
+        Figure("gain", "Open-loop gain", hz, Axis("AVD (open-loop gain)", "dB"),
+               where + "".join(notes), gain),
+        Figure("phase", "Phase", hz, Axis("Phase (output against input)", "°"),
+               where + "".join(notes), phase),
+        _swing_figure(sim, model, compare),
+    ]  # fmt: skip
+
+
+def _swing_figure(sim: Simulator, model: Model, compare: Model | None) -> Figure:
+    supply = _checked_at(model, "supply", ("swing_pos", "swing_neg"), OPAMP_SUPPLY)
+    lo, hi, count = SWING_LOADS
+    loads = np.geomspace(lo, hi, count)
+    series = []
+    for m in _both(model, compare):
+        room = np.array([opamp_swing(sim.engine, sim.models, m, supply, r) for r in loads])
+        series += [Series("VOM+", m.id, _floats(loads), _floats(supply - room[:, 0])),
+                   Series("VOM−", m.id, _floats(loads), _floats(room[:, 1] - supply))]  # fmt: skip
+    return Figure(
+        "swing", "Output swing",
+        Axis("RL (load to ground)", "Ω", log=True, range=(lo, hi)),
+        Axis("VOM (peak output)", "V", range=(-supply, supply)),
+        f"VS ±{format_quantity(supply, 'V')}, driven hard each way; {TYPICAL}. The gap to "
+        "each rail is the headroom a stage loses.",
+        series,
+    )  # fmt: skip
+
+
+def _ota_out(sim: Simulator, model: Model, supply: float, iabc: float,
+             vd: float) -> tuple[np.ndarray, np.ndarray]:  # fmt: skip
+    """(volts across the inputs, output current in A): the inputs swept ±`vd` with the bias
+    current set to `iabc`."""
+    rabc, _ = ota_biased(sim.engine, sim.models, model, supply, iabc)
+    steps = CURVE_POINTS if vd > OTA_GM_VD else 2  # a gm reading: either side and 0
+    sweep = sim.sweep(ota_jig(model, supply, rabc, 0.0).build(), Dc("V3", -vd, vd, 2 * vd / steps))
+    return sweep.sweep, sweep.voltages["out"] / OTA_LOAD
+
+
+def _ota(sim: Simulator, model: Model, compare: Model | None) -> list[Figure]:
+    """An OTA's figures: output current against the volts across its inputs, a curve per
+    bias current; gm against bias current (log), with the sheet's min–max."""
+    supply = _checked_at(model, "supply", ("gm", "iout_max"), OTA_SUPPLY)
+    models = _both(model, compare)
+    transfer = []
+    for m in models:
+        for i in OTA_BIAS:
+            vd, out = _ota_out(sim, m, supply, i, OTA_VD)
+            transfer.append(Series(f"IABC {format_quantity(i, 'A')}", m.id, _floats(vd),
+                                   _floats(out, 1e6)))  # fmt: skip
+    lo, hi, count = OTA_GM_BIAS
+    biases = np.geomspace(lo, hi, count)
+    gm = []
+    for m in models:
+        slopes = []
+        for i in biases:
+            _, out = _ota_out(sim, m, supply, float(i), OTA_GM_VD)
+            slopes.append((out[-1] - out[0]) / (2 * OTA_GM_VD))
+        gm.append(Series(m.id, m.id, _floats(biases), _floats(np.array(slopes))))
+    where = f"VS ±{format_quantity(supply, 'V')}, output into {format_quantity(OTA_LOAD, 'Ω')}"
+    return [
+        Figure(
+            "transfer", "Output current",
+            Axis("VID (across the inputs)", "V", range=(-OTA_VD, OTA_VD)),
+            Axis("IOUT (output current)", "µA"),
+            f"{where}; IABC {format_quantity(OTA_BIAS[0], 'A')} to "
+            f"{format_quantity(OTA_BIAS[-1], 'A')}; {TYPICAL}. Linear only within a few "
+            "tens of millivolts: the rest is where an OTA's soft clipping comes from.",
+            transfer,
+        ),
+        Figure(
+            "gm", "gm",
+            Axis("IABC (bias current)", "A", log=True, range=(lo, hi)),
+            Axis("gm (transconductance)", "S", log=True),
+            f"{where}; read {format_quantity(OTA_GM_VD, 'V')} either side of 0; {TYPICAL}.",
+            gm, _range_bars(model, "gm", "supply", supply, "iabc"),
+        ),
+    ]  # fmt: skip
+
+
+def _inverter(sim: Simulator, model: Model, compare: Model | None) -> list[Figure]:
+    """A CMOS inverter's transfer (output against input, unloaded) at 5, 9 and 15 V (to its
+    rated supply): the 4049's figure, the one overdrive builders read."""
+    rated = model.info.ratings.get("vs_max", max(INVERTER_SUPPLIES))
+    supplies = [v for v in INVERTER_SUPPLIES if v <= rated]
+    series = []
+    for m in _both(model, compare):
+        for v in supplies:
+            jig = inverter_jig(m, v, "in", "o").part("V2", "vsource", "in", "0", value=0.0)
+            sweep = sim.sweep(jig.build(), Dc("V2", 0.0, v, v / CURVE_POINTS))
+            series.append(Series(f"VCC {_volts(v)}", m.id, _floats(sweep.sweep),
+                                 _floats(sweep.voltages["o"])))  # fmt: skip
+    top = supplies[-1]
+    series.append(Series("VO = VI", model.id, [0.0, top], [0.0, top], limit=True))
+    return [Figure(
+        "transfer", "Transfer",
+        Axis("VI (input)", "V", range=(0.0, top)), Axis("VO (output)", "V", range=(0.0, top)),
+        f"VCC {', '.join(f'{v:g}' for v in supplies[:-1])} and {_volts(top)}, no load, one "
+        f"inverter of the six; {TYPICAL}. Where a curve crosses VO = VI is its switching "
+        "point, where an inverter run as an amplifier sits.",
+        series,
+    )]  # fmt: skip
+
+
 FIGURES: dict[str, Callable[[Simulator, Model, Model | None], list[Figure]]] = {
     "triode": _triode,
     "bjt": _bjt,
@@ -626,4 +804,7 @@ FIGURES: dict[str, Callable[[Simulator, Model, Model | None], list[Figure]]] = {
     "mosfet": _mosfet,
     "diode": _diode,
     "led": _diode,
+    "opamp": _opamp,
+    "ota": _ota,
+    "inverter": _inverter,
 }

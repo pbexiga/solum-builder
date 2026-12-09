@@ -6,6 +6,7 @@ a model is added (Tools → Add a model, `solum.model_import`), to fill that rec
 
 import math
 from collections.abc import Callable
+from typing import Any
 
 import numpy as np
 
@@ -36,6 +37,45 @@ def _op(engine: SimEngine, models: ModelLibrary, b: CircuitBuilder) -> dict[str,
         if vec.endswith("#branch"):
             out[f"{vec.removesuffix('#branch').upper()}.i"] = float(vectors[vec][0].real)
     return out
+
+
+def diode_jig(model_id: str, kind: str, name: str = "diode") -> CircuitBuilder:
+    """A diode or LED (`kind`) straight across V3, anode on V3's + side: the one jig its I-V
+    curve is swept in, its part view's (`probe`) and its characteristics'."""
+    return (
+        CircuitBuilder(name).part("V3", "vsource", "a", "0", value=0)
+        .part("D1", kind, "a", "0", model=model_id)
+    )  # fmt: skip
+
+
+def device_jig(model_id: str, kind: str, fixed: float, name: str = "device", gate: float = 0.0,
+               measured: dict[str, Any] | None = None) -> CircuitBuilder:  # fmt: skip
+    """A BJT, JFET or MOSFET (`kind`) with its drain or collector on V1 at `fixed` volts and
+    its gate or base on V2 at `gate`, the source or emitter at 0 V: the one jig its transfer
+    and output curves are swept in, its part view's (`probe`) and its characteristics'.
+    `measured`: a JFET part's own measured Idss and Vp."""
+    extra = {"measured": measured} if measured else {}
+    return (
+        CircuitBuilder(name).part("V1", "vsource", "o", "0", value=fixed)
+        .part("V2", "vsource", "i", "0", value=gate)
+        .part("Q1", kind, "o", "i", "0", model=model_id, **extra)  # D G S / C B E
+    )  # fmt: skip
+
+
+BASE_FEED = 1000.0  # V: a BJT's base fed from this through a resistor is a current source
+
+
+def base_fed_jig(model_id: str, vce: float, ib: float, sign: float) -> CircuitBuilder:
+    """A BJT with its collector on V1 at `vce` and `ib` amps into its base, from
+    `BASE_FEED` volts through a resistor (to within a tenth of a per cent whatever its VBE):
+    its output curves, one per base current. `sign` −1 for a PNP, whose voltages are
+    turned round."""
+    return (
+        CircuitBuilder("output").part("V1", "vsource", "o", "0", value=sign * vce)
+        .part("V2", "vsource", "f", "0", value=sign * BASE_FEED)
+        .part("R1", "resistor", "f", "i", value=format_value(BASE_FEED / ib, 6))
+        .part("Q1", "bjt", "o", "i", "0", model=model_id)
+    )  # fmt: skip
 
 
 def diode_vf(
@@ -222,7 +262,7 @@ def _mosfet_id(
     return abs(_mosfet_op(engine, models, model, vgs, vds)["Q1.id"])
 
 
-def _sign(model: Model) -> float:
+def polarity_sign(model: Model) -> float:
     """1 for an N-channel (or NPN) part, -1 for a P-channel one: a condition written for
     N-channel, times this, is the same test of a P-channel part."""
     return -1.0 if model.polarity == "p" else 1.0
@@ -236,7 +276,7 @@ def mosfet_off(
     P-channel part's are turned round). A real part passes next to nothing at either; a
     subcircuit with its nodes in the wrong order conducts through its body diode or its
     channel at one of them (every wrong order of three was tried)."""
-    s = _sign(model)
+    s = polarity_sign(model)
     point = _mosfet_op(engine, models, model, s * vgs, s * vds)
     return abs(point["Q1.id"]), abs(point["V2.i"])
 
@@ -252,7 +292,7 @@ def _bisect(f: Callable[[float], float], lo: float, hi: float, target: float) ->
 def mosfet_vgs_th(engine: SimEngine, models: ModelLibrary, model: Model, id: float) -> float:
     """Gate threshold as sheets test it: drain tied to gate (VDS = VGS), at `id` amps;
     negative for a P-channel part."""
-    s = _sign(model)
+    s = polarity_sign(model)
     return s * _bisect(lambda v: _mosfet_id(engine, models, model, s * v, None), 0.0, 10.0, id)
 
 
@@ -269,7 +309,7 @@ def mosfet_rds_on(
     """On-resistance (ohms, D-441): `vds` over the drain current with the gate at `vgs`,
     both given for N-channel. A small `vds` keeps it in the ohmic region, where a sheet's
     RDS(on) is measured."""
-    s = _sign(model)
+    s = polarity_sign(model)
     return vds / _mosfet_id(engine, models, model, s * vgs, s * vds)
 
 

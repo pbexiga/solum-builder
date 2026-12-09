@@ -201,6 +201,10 @@ export function fieldProblem(f, value) {
   return null;
 }
 
+// the part types whose models have figures besides a tube's (solum/model_characteristics.py's CHARACTERISTICS_TYPES)
+const CHARACTERISTICS_PARTS = ["diode", "led", "bjt", "jfet", "mosfet"];
+const CHARACTERISTICS_LINK = { text: "Characteristics…", page: "characteristics" };
+
 /**
  * The inspector's fields for a part, in order. `ref` always comes first.
  * @param {any} part the part as stored in the circuit file
@@ -223,7 +227,10 @@ export function inspectorFields(part, ctx) {
   /** @type {Field[]} */
   const fixed = FIXED_REFS[part.type];
   const fields = [fixed ? readonly("ref", "Ref", part.ref, fixed) : text("ref", "Ref", part.ref)];
-  const model = () => select("model", "Model", part.model, modelOptions(ctx.models[part.type] ?? [], part.model, ctx.models.yours));
+  const model = () => ({
+    ...select("model", "Model", part.model, modelOptions(ctx.models[part.type] ?? [], part.model, ctx.models.yours)),
+    ...(CHARACTERISTICS_PARTS.includes(part.type) ? { link: CHARACTERISTICS_LINK } : {}),
+  });
   switch (part.type) {
     case "resistor":
       fields.push(text("value", "Value", part.value, { unit: "Ω" }), num("rating_w", "Rating", part.rating_w, { unit: "W" }),
@@ -577,7 +584,7 @@ function tubeFields(part, ctx) {
     : `It draws ${Math.round(heat.amps * 1000)} mA at ${heat.volts} V, ${Math.round(heat.amps * 500)} mA at ${heat.volts * 2} V.`;
   return [
     { ...select("model", "Model", part.model, modelOptions(ctx.models.triode ?? [], part.model, ctx.models.yours)),
-      hint: `One model for the tube: changing it changes ${refs.join(", ")}.`, link: { text: "Characteristics…", page: "characteristics" } },
+      hint: `One model for the tube: changing it changes ${refs.join(", ")}.`, link: CHARACTERISTICS_LINK },
     { ...readonly("chip", "Tube", `${name}, a dual triode: ${refs[0]} and ${refs[1]}, heater ${refs[2]}`,
       chip?.package ? `Pin numbers: its socket's, ${chip.package.name}.` : "No pin numbers: this model's datasheet couldn't be checked."),
       ...(chip?.package ? { about: `The pin numbers are from ${chip.package.source}.` } : {}) },

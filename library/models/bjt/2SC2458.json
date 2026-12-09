@@ -165,7 +165,8 @@
       ]
     },
     "method": "Gummel-Poon (scripts/fit_models.py). IS, NF, BF, ISE, NE, IKF, NKF and RE by least squares on the hFE and VBE(on) curves at VCE = 6 V together (points: the curves read at 1-2-5 steps); no Early voltage (VAF left out): the IC – VCE figures (page 2) draw the low-current lines flat; the h-parameter figures give hoe per grade but crowd too much to read, so none is set (ngspice's default). BR, ISC, NC and RC by least squares on the VCE(sat) curve, the hFE points held, NR = NF, at IC/IB = 10. CJC from Cobo (one point: VJC, MJC ngspice's defaults); no Cibo on the sheet, so CJE is left out. TF from fT 144 MHz at 1 mA (page 3, fT – IC (by pixel, .claude/skills/fit-model/worked/c2458/ft.py): 144 MHz at IC = 1 mA, VCE = 10 V; the table gives 80 MHz min), less the junctions' charging time. Fitted curves are matched within 0.9 % (hFE), 11.7 mV (VBE) and 7.2 mV (VCE(sat)). RB, VAR, TR and the temperature terms are ngspice's defaults: the sheet doesn't pin them",
-    "note": "The sheet draws one typical gain line (about 140 from 0.1 to 75 mA at VCE 6 V, falling to 115 at 150 mA), a Y-grade unit; the BD-2's 2SC2458-GR has 200-400. The VBE comes from the IB – VBE figure through that gain line."
+    "note": "The sheet draws one typical gain line (about 140 from 0.1 to 75 mA at VCE 6 V, falling to 115 at 150 mA), a Y-grade unit; the BD-2's 2SC2458-GR has 200-400. The VBE comes from the IB – VBE figure through that gain line.",
+    "differs": "A Y-grade unit, as Toshiba draws its typical line (gain about 140 from 0.1 to 75 mA), where the BD-2's 2SC2458-GR has 200-400; its VBE runs up to 12 mV off the sheet's curve."
   },
   "validation": [
     {

@@ -883,8 +883,9 @@ export function figurePlot(el, figure, first) {
     ...(a.range ? { range: (/** @type {uPlot} */ _u, /** @type {number} */ lo, /** @type {number} */ hi) => /** @type {[number, number]} */ ([a.range?.[0] ?? lo, a.range?.[1] ?? hi]) } : {}),
   });
   const ax = (/** @type {import("./model-characteristics.js").Axis} */ a) => {
-    const label = `${a.label}, ${a.unit}`;
-    return amps(a) ? decadeAxis(axis(label, (_u, splits) => splits.map((v) => AMP_DECADES.get(Math.round(Math.log10(v))) ?? "")), decadesOnly) : axis(label);
+    const label = a.unit ? `${a.label}, ${a.unit}` : a.label; // a ratio (hFE) has none
+    if (amps(a)) return decadeAxis(axis(label, (_u, splits) => splits.map((v) => AMP_DECADES.get(Math.round(Math.log10(v))) ?? "")), decadesOnly);
+    return a.log ? decadeAxis(axis(label), decadesOnly) : axis(label); // RDS(on)'s ohms: decades only too
   };
   const draw = (/** @type {uPlot} */ u) => {
     const ctx = u.ctx;

@@ -18,6 +18,7 @@ from solum.cache import CachedEngine, SimCache
 from solum.config import load_settings
 from solum.model_characteristics import (
     NoCharacteristics,
+    Series,
     characteristics,
     figures_json,
     stock_twin,
@@ -147,3 +148,84 @@ def test_the_endpoint(tmp_path: Path) -> None:
     assert none.status_code == 422 and "part view" in none.json()["message"]
     entry = next(e for e in client.get("/api/models/catalogue").json() if e["id"] == "ECC88")
     assert entry["characteristics"] is True and entry["differs"].startswith("Draws about 11 %")
+
+
+# ---- semiconductors (M2) -----------------------------------------------------------------
+# By hand, from the records: BC549C's gain 581.5 and VBE 0.659 V at 2 mA, VCE 5 V; the
+# 2N3906's gain 137 at 10 mA, VCE 1 V; the 2N5457's IDSS 3.149 mA at 15 V (sheet 1 to
+# 5 mA); the 1N4148's VF 0.6033 V at 1 mA; the 1N4742A's VZ at its 21 mA test current.
+
+SEMICONDUCTORS = ("bjt", "jfet", "mosfet", "diode", "led")
+STOCK = [(t, i) for t in SEMICONDUCTORS for i in load_models([LIBRARY / "models"]).ids(t)]
+
+
+@pytest.mark.parametrize(("kind", "mid"), STOCK, ids=[i for _, i in STOCK])
+def test_every_stock_semiconductor_draws(sim: Simulator, models: ModelLibrary, kind: str,
+                                         mid: str) -> None:  # fmt: skip
+    """Each figure of each stock BJT, JFET, MOSFET, diode and LED has its curves, finite
+    and smooth enough to read (20 points or more each)."""
+    figures = characteristics(sim, models.get(mid))
+    expected = {"bjt": ["gain", "vbe", "output"], "jfet": ["transfer", "output"],
+                "mosfet": ["transfer", "output", "rds"], "led": ["forward"]}  # fmt: skip
+    ids = [f.id for f in figures]
+    assert ids == expected.get(kind, ids[:1] + ["zener"][: len(ids) - 1])
+    for f in figures:
+        assert f.series and f.conditions.endswith(".")
+        for s in f.series:
+            assert len(s.x) == len(s.y) >= 20, (f.id, s.label)
+            assert np.all(np.isfinite(s.y)) and np.all(np.diff(s.x) > 0)
+
+
+def _at(series: Series, x: float, log: bool = False) -> float:
+    xs, ys = np.asarray(series.x), np.asarray(series.y)
+    return float(np.interp(np.log(x), np.log(xs), ys) if log else np.interp(x, xs, ys))
+
+
+def test_a_bjts_curves_are_its_records(sim: Simulator, models: ModelLibrary) -> None:
+    figures = {f.id: f for f in characteristics(sim, models.get("BC549C"))}
+    assert figures["gain"].conditions.startswith("VCE 5 V")
+    assert _at(figures["gain"].series[0], 2e-3, log=True) == pytest.approx(581.5, rel=0.01)
+    assert _at(figures["vbe"].series[0], 2e-3, log=True) == pytest.approx(0.659, abs=0.002)
+    assert [(b.x, b.low, b.high) for b in figures["gain"].bars] == [(0.002, 420.0, 800.0)]
+    output = figures["output"]
+    mid = [_at(s, 2.5) for s in output.series]  # IC at VCE 2.5 V, a curve per IB
+    assert mid == sorted(mid) and len(mid) >= 4  # more base current, more collector current
+    pnp = {f.id: f for f in characteristics(sim, models.get("2N3906"))}["gain"]
+    assert pnp.conditions.startswith("VCE 1 V") and "PNP" in pnp.conditions
+    assert _at(pnp.series[0], 0.01, log=True) == pytest.approx(137.0, rel=0.01)
+
+
+def test_a_germanium_gain_starts_past_its_leakage(sim: Simulator, models: ModelLibrary) -> None:
+    """Below where its base current passes its leakage, IC/IB is the leakage's: the curve
+    starts there, and says so."""
+    gain = {f.id: f for f in characteristics(sim, models.get("OC71"))}["gain"]
+    assert gain.series[0].x[0] > 1e-4 and "leakage" in gain.conditions
+    assert max(gain.series[0].y) < 3 * 69.7  # the record's 69.7 at 1 mA: no leakage spike
+
+
+def test_fet_and_diode_curves_are_their_records(sim: Simulator, models: ModelLibrary) -> None:
+    jfet = {f.id: f for f in characteristics(sim, models.get("2N5457"))}
+    transfer = jfet["transfer"]
+    assert transfer.conditions.startswith("VDS 15 V")
+    assert transfer.series[0].y[-1] == pytest.approx(3.149, rel=0.005)  # IDSS, mA, at 0 V
+    assert [(b.x, b.low, b.high) for b in transfer.bars] == [
+        (0.0, pytest.approx(1.0), pytest.approx(5.0))
+    ]
+    assert jfet["output"].series[0].label == "0 V"  # then down a round step at a time
+    forward = characteristics(sim, models.get("1N4148"))[0].series[0]
+    vf = np.interp(np.log(1e-3), np.log(forward.y), forward.x)  # VF at 1 mA
+    assert vf == pytest.approx(0.6033, abs=0.002)
+    zener = models.get("1N4742A")
+    knee = {f.id: f for f in characteristics(sim, zener)}["zener"].series[0]
+    vz = next(v.simulated for v in zener.info.validation if v.quantity == "vz")
+    assert np.interp(21.0, knee.y, knee.x) == pytest.approx(vz, abs=0.05)  # VR at IZ
+
+
+def test_a_bjt_compared_with_another(sim: Simulator, models: ModelLibrary) -> None:
+    """The 2N5089 over the BC549C: both on every figure, at the BC549C's conditions."""
+    figures = characteristics(sim, models.get("BC549C"), models.get("2N5089"))
+    for f in figures:
+        assert {s.model for s in f.series} == {"BC549C", "2N5089"}
+    output = figures[2]
+    ours = [s.label for s in output.series if s.model == "BC549C"]
+    assert ours == [s.label for s in output.series if s.model == "2N5089"]

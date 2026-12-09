@@ -73,7 +73,8 @@
       ]
     ],
     "method": "IS, N and RS by least squares on V = N·Vt·ln(I/IS) + RS·I (scripts/fit_models.py fit_diode, Vt at 27 °C) over every other curve point, the curve's last point always included; Below 2.4 mA, three points of onsemi 1N91x/1N4x48 data sheet, 1N914/D Rev. 6 (Sep 2024), Figures 3 and 4 (10 µA, 100 µA, 1 mA; read off the images, confirmed by the user on 2026-10-20) are fitted with the curve; CJO is the sheets' 4 pF at 0 V; BV 100 V at 100 µA, onsemi's breakdown test",
-    "note": "Two makers' typical curves for one part: Diotec's from 2.4 mA, onsemi's below. Fitted alone, Diotec's curve reads 35-49 mV low at onsemi's points; together every point lands within 14 mV, close to onsemi's own card (IS 2.5 nA, N 1.75)"
+    "note": "Two makers' typical curves for one part: Diotec's from 2.4 mA, onsemi's below. Fitted alone, Diotec's curve reads 35-49 mV low at onsemi's points; together every point lands within 14 mV, close to onsemi's own card (IS 2.5 nA, N 1.75)",
+    "differs": "Rests on two makers' typical curves together (onsemi's below 2.4 mA, Diotec's above), within 14 mV of every point: 0.60 V at 1 mA, 0.84 V at 100 mA."
   },
   "validation": [
     {

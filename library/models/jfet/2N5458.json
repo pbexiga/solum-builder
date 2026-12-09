@@ -39,7 +39,8 @@
       ]
     ],
     "method": "Idss the sheet's typical 6 mA; Vp -4.28 V from its typical VGS of -3.5 V at 200 µA (square law); BETA = Idss/Vp²; LAMBDA = typical |Yos| 10 µS / Idss; CGD = Crss 1.5 pF, CGS = Ciss − Crss = 3 pF (typical)",
-    "note": "Real units spread over the sheet's whole range; a circuit's measured Idss and Vp replace these (D-130)"
+    "note": "Real units spread over the sheet's whole range; a circuit's measured Idss and Vp replace these (D-130)",
+    "differs": "Built from the sheet's table, which draws no curve: IDSS 6.2 mA (typical 6 mA) and cut-off at −4.3 V, where units run 2 to 9 mA and −1 to −7 V; enter your own unit's measured Idss and Vp."
   },
   "validation": [
     {

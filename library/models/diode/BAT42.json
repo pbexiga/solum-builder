@@ -85,7 +85,8 @@
       ]
     ],
     "method": "IS, N and RS by least squares on V = N·Vt·ln(I/IS) + RS·I (scripts/fit_models.py fit_diode, Vt at 27 °C) over every other curve point; IS held under the sheet's 0.5 µA reverse-current limit at 25 V (it fits at 0.23 µA); CJO is the sheet's 7 pF typical at 1 V; BV 30 V at 100 µA, the sheet's breakdown test",
-    "note": "The fit takes every other point plus the curve's last (200 mA), so the sheet's 200 mA limit holds. Held-out points are within 22 mV up to 20 mA and 63 mV at 93 mA, where the sheet's curve bends more sharply than one diode does"
+    "note": "The fit takes every other point plus the curve's last (200 mA), so the sheet's 200 mA limit holds. Held-out points are within 22 mV up to 20 mA and 63 mV at 93 mA, where the sheet's curve bends more sharply than one diode does",
+    "differs": "One diode can't bend as sharply as Vishay's curve: within 22 mV of it up to 20 mA (0.37 V at 10 mA), and up to 63 mV low near 100 mA."
   },
   "package": {
     "name": "DO-35 (DO-204AH)",

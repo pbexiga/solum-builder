@@ -39,7 +39,8 @@
       ]
     ],
     "method": "Idss the sheet's typical 3 mA; Vp -3.06 V from its typical VGS of -2.5 V at 100 µA (square law); BETA = Idss/Vp²; LAMBDA = typical |Yos| 10 µS / Idss; CGD = Crss 1.5 pF, CGS = Ciss − Crss = 3 pF (typical). Its gm at VGS = 0 is 2 mS against the typical 3 mS: one square law can't meet both, and the bias point matters more in a pedal",
-    "note": "Real units spread over the sheet's whole range; a circuit's measured Idss and Vp replace these (D-130)"
+    "note": "Real units spread over the sheet's whole range; a circuit's measured Idss and Vp replace these (D-130)",
+    "differs": "Built from the sheet's table, which draws no curve: IDSS 3.1 mA (typical 3 mA) and cut-off at −3.1 V, where units run 1 to 5 mA and −0.5 to −6 V; enter your own unit's measured Idss and Vp."
   },
   "validation": [
     {

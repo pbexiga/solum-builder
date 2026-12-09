@@ -37,7 +37,7 @@ from solum.analysis.triode import (
 )
 from solum.calculators import battery_life
 from solum.circuit.boost import boost_divider, boost_wiring
-from solum.circuit.build import CircuitBuilder, guitar_into
+from solum.circuit.build import guitar_into
 from solum.circuit.chips import supply_nets, unused
 from solum.circuit.connectivity import GROUND, Nets, connect, loose_net, loose_parts
 from solum.circuit.pot import pot_resistances
@@ -77,7 +77,7 @@ from solum.circuit.schema import (
 from solum.circuit.supply import drawable, no_power, no_power_refs, supply_volts
 from solum.circuit.timer import timer_wiring
 from solum.model_characteristics import has_characteristics
-from solum.model_checks import CURVE_POINTS, triode_jig, triode_point
+from solum.model_checks import CURVE_POINTS, device_jig, diode_jig, triode_jig, triode_point
 from solum.models import ModelLibrary
 from solum.netlist import (
     Dc,
@@ -631,12 +631,7 @@ def _amps(*named: tuple[str, float | None]) -> dict[str, str | None]:
 
 def _diode(c: _Ctx, p: Diode | Led) -> dict[str, Any]:
     lo, hi = DIODE_RANGE[p.type]
-    jig = (
-        CircuitBuilder(f"{p.ref} I-V")
-        .part("V3", "vsource", "a", "0", value=0)
-        .part("D1", p.type, "a", "0", model=p.model)
-        .build()
-    )
+    jig = diode_jig(p.model, p.type, f"{p.ref} I-V").build()
     sweep = c.sim.sweep(jig, Dc("V3", lo, hi, (hi - lo) / CURVE_POINTS))
     volts, amps = sweep.sweep, sweep.currents["V3"]
     across = c.v(p, "A") - c.v(p, "K")
@@ -684,14 +679,8 @@ def _transfer(
 ) -> dict[str, list[float]]:
     """Drain/collector current vs gate/base voltage, both relative to the source/emitter,
     with the drain/collector held at `fixed` volts."""
-    extra = {"measured": p.measured.model_dump()} if isinstance(p, Jfet) and p.measured else {}
-    jig = (
-        CircuitBuilder(f"{p.ref} transfer")
-        .part("V1", "vsource", "o", "0", value=fixed)
-        .part("V2", "vsource", "i", "0", value=0)
-        .part("Q1", p.type, "o", "i", "0", model=p.model, **extra)  # D G S / C B E
-        .build()
-    )
+    measured = p.measured.model_dump() if isinstance(p, Jfet) and p.measured else None
+    jig = device_jig(p.model, p.type, fixed, f"{p.ref} transfer", measured=measured).build()
     lo, hi = sorted(span)
     sweep = c.sim.sweep(jig, Dc("V2", lo, hi, (hi - lo) / CURVE_POINTS))
     return {"v": floats(sweep.sweep), "i": floats(sweep.currents["V1"])}

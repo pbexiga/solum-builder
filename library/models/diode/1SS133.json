@@ -61,7 +61,8 @@
       ]
     ],
     "method": "IS, N and RS by least squares on V = N·Vt·ln(I/IS) + RS·I (scripts/fit_models.py fit_diode, Vt at 27 °C) over every other curve point, the curve's last point always included; IS held under the sheet's 0.5 µA reverse-current limit at 80 V; CJO is the sheet's 2 pF maximum at 0.5 V; BV 90 V, the peak reverse voltage",
-    "note": "The figure starts at 0.2 mA; below that the fit follows the diode equation"
+    "note": "The figure starts at 0.2 mA; below that the fit follows the diode equation",
+    "differs": "Within 13 mV of ROHM's typical curve from 0.2 to 50 mA (0.70 V at 9 mA); below 0.2 mA it follows the diode equation."
   },
   "validation": [
     {

@@ -384,7 +384,8 @@
           1.789
         ]
       ]
-    }
+    },
+    "differs": "Within about 12 % of Fairchild's output curves; near turn-on it follows the table's 2.1 V threshold, which the sheet's transfer figure disagrees with, so it passes more current there than the figure shows (+66 % at 10 mA)."
   },
   "validation": [
     {

@@ -112,3 +112,23 @@ def test_a_tubes_characteristics_open_from_its_part_view_and_inspector(
     page.locator("#field-model").select_option("ECC88")
     page.locator('form.popup [data-help="characteristics"]').click()
     expect(chars.locator(".sheet-title")).to_have_text("ECC88: characteristics")
+
+
+def test_a_jfets_characteristics_open_from_its_part_view_and_inspector(
+    page: Page, base_url: str
+) -> None:
+    """The same for a semiconductor (M2): a JFET's transfer and output curves, and the
+    inspector's Model row has the link too."""
+    open_fixture(page, base_url, "jfet-drive")
+    click_part(page, "Q1")
+    page.locator("#part-characteristics").click()
+    chars = page.locator("#model-characteristics")
+    expect(chars.locator(".sheet-title")).to_have_text("J201: characteristics")
+    expect(chars.locator('[role="tablist"] button')).to_have_text(["Transfer", "Output curves"])
+    expect(chars.locator(".characteristics-conditions")).to_contain_text("VDS 20 V")
+    expect(chars.locator("#characteristics-plot canvas")).to_have_count(1)
+    page.keyboard.press("Escape")
+    page.locator('g.part[data-ref="Q1"]').dblclick()
+    page.locator("#field-model").select_option("2N5457")
+    page.locator('form.popup [data-help="characteristics"]').click()
+    expect(chars.locator(".sheet-title")).to_have_text("2N5457: characteristics")

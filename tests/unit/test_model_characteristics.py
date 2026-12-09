@@ -4,9 +4,16 @@ figures says how it differs from its sheet."""
 
 from pathlib import Path
 
+import pytest
+
 from solum.model_characteristics import (
     CHARACTERISTICS_TYPES,
+    Series,
     _bars,
+    _checked_at,
+    _mosfet_gates,
+    _range_bars,
+    _round_step,
     _steps,
     _transfer_voltages,
     compare_choices,
@@ -23,6 +30,8 @@ LIBRARY = load_models([Path(__file__).parents[2] / "library" / "models"])
 
 def test_which_models_have_characteristics() -> None:
     assert has_characteristics(LIBRARY.get("ECC88"))
+    for mid in ("BC549C", "J201", "2N7000", "1N4148", "WP7113SURDK"):
+        assert has_characteristics(LIBRARY.get(mid))
     assert not has_characteristics(LIBRARY.get("7809"))  # behavioural: none, ever
 
 
@@ -31,7 +40,8 @@ def test_every_fit_of_a_type_with_figures_says_how_it_differs() -> None:
     that has characteristics; a maker's or a library card has none (its checks say it)."""
     fits = [LIBRARY.get(i) for t in CHARACTERISTICS_TYPES for i in LIBRARY.ids(t)
             if LIBRARY.get(i).info.source.original == FIT]  # fmt: skip
-    assert {m.id for m in fits} >= {"12AX7", "12AT7", "12AU7", "ECC88"}
+    assert {m.id for m in fits} >= {"12AX7", "12AT7", "12AU7", "ECC88", "BC549C", "J201",
+                                    "2N7000", "1N4148", "WP7113SURDK"}  # fmt: skip
     for m in fits:
         assert m.info.fit is not None and m.info.fit.differs.endswith("."), m.id
         assert "rms" not in m.info.fit.differs, m.id  # for builders, not the fit's errors
@@ -40,6 +50,50 @@ def test_every_fit_of_a_type_with_figures_says_how_it_differs() -> None:
 def test_the_grid_steps_in_a_sheets_words() -> None:
     assert _steps([0.0, -0.5, -1.0, -1.5]) == "Vgk 0 to −1.5 V in 0.5 V steps"
     assert _steps([0.0]) == "Vgk 0 V"
+    assert _steps([0.0, -0.25, -0.5], "VGS") == "VGS 0 to −0.5 V in 0.25 V steps"
+
+
+def test_round_steps() -> None:
+    """1, 2, 2.5 or 5 times a power of ten, at most `count` steps to the span."""
+    assert _round_step(48e-6, 8) == pytest.approx(10e-6)  # 4.8 steps of 10 µA
+    assert _round_step(52e-6, 8) == pytest.approx(10e-6)  # 5.2
+    assert _round_step(1.4, 8) == pytest.approx(0.2)  # 7
+    assert _round_step(3.0, 8) == pytest.approx(0.5)  # 6 (0.25 would make 12)
+
+
+def test_a_bjts_curves_are_at_the_vce_its_record_checks_it() -> None:
+    """The VCE its gain and VBE are checked at most often, from 1 V up (a check nearer
+    saturation isn't a gain curve's); 5 V when there's none."""
+    assert _checked_at(LIBRARY.get("BC549C"), "vce", ("hfe", "vbe"), 5.0, 1.0) == 5.0
+    assert _checked_at(LIBRARY.get("2N3906"), "vce", ("hfe", "vbe"), 5.0, 1.0) == 1.0
+    assert _checked_at(LIBRARY.get("2SC2240"), "vce", ("hfe", "vbe"), 5.0, 1.0) == 6.0
+    assert _checked_at(LIBRARY.get("2N404"), "vce", ("hfe", "vbe"), 5.0, 1.0) == 5.0  # 0.15 V
+    assert _checked_at(LIBRARY.get("J201"), "vds", ("idss",), 15.0) == 20.0
+
+
+def test_the_sheets_spread_at_a_bjts_curve() -> None:
+    """BC549C: hFE 420 to 800 at 2 mA, VCE 5 V (group C); none on a curve at another VCE."""
+    bars = _range_bars(LIBRARY.get("BC549C"), "hfe", "vce", 5.0, "ic")
+    assert [(b.x, b.low, b.high) for b in bars] == [(0.002, 420.0, 800.0)]
+    assert bars[0].text.endswith("hFE 420 to 800 at IC 2 mA, VCE 5 V")
+    assert _range_bars(LIBRARY.get("BC549C"), "hfe", "vce", 1.0, "ic") == []
+    idss = _range_bars(LIBRARY.get("J201"), "idss", "vds", 20.0, "vgs", 1e3)
+    assert [(b.x, b.low, b.high) for b in idss] == [(0.0, pytest.approx(0.2), pytest.approx(1.0))]
+    assert idss[0].text.endswith("IDSS 200 µA to 1 mA at VDS 20 V")
+
+
+def test_an_enhancement_mosfets_output_curves_gates() -> None:
+    """From a round step above its threshold to where its transfer curve stops (its rated
+    current): the 2N7000's VTO 2.40 V to 3.5 V in 0.2 V steps; a depletion part's 0 V down."""
+    mosfet = LIBRARY.get("2N7000")
+    transfer = Series("2N7000", "2N7000", [0.0, 1.0, 3.5], [0.0, 0.0, 200.0])
+    gates = _mosfet_gates(mosfet, transfer, None)
+    assert gates[0] > mosfet.threshold and gates[-1] <= 3.5 and len(gates) <= 8
+    assert mosfet.threshold == pytest.approx(2.3973)  # its card's VTO
+    assert gates == pytest.approx([2.4, 2.6, 2.8, 3.0, 3.2, 3.4])
+    assert _mosfet_gates(LIBRARY.get("LND150"), transfer, -1.8) == [0.0, -0.25, -0.5, -0.75,
+                                                                    -1.0, -1.25, -1.5, -1.75,
+                                                                    -2.0]  # fmt: skip
 
 
 def test_a_triodes_transfer_curves_are_at_its_records_points() -> None:

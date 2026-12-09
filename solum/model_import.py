@@ -1,11 +1,13 @@
 """Tools → Add a model (9c): a SPICE `.model` card from the user's own file, cleaned
 (`clean_card`, D-029), given a quick check through the real pipeline (`model_checks`) and
 saved with its record to `DATA_DIR/models/<type>/<ID>.json`. The file stays on the user's
-machine. Discrete parts (diodes and LEDs, BJTs, JFETs, MOSFETs) from a `.model` card; op-amps
-and MOSFETs from a `.subckt`, with the user's say on which node is which pin (D-195, D-441).
+machine. Discrete parts (diodes and LEDs, BJTs, JFETs, MOSFETs) from a `.model` card; op-amps,
+MOSFETs and triodes from a `.subckt`, with the user's say on which node is which pin (D-195,
+D-441, D-481).
 """
 
 import json
+import math
 import multiprocessing as mp
 import re
 from collections.abc import Callable
@@ -49,12 +51,36 @@ PART_TYPES: dict[str, tuple[ModelType, ...]] = {
 OPAMP_PINS = ("+", "-", "V+", "V-", "out")
 # a MOSFET's, D-441 (makers' cards mostly run drain, gate, source; thermal nodes after)
 MOSFET_PINS = ("D", "G", "S")
+# a triode's, D-481 (Koren's cards and most built on them run plate, grid, cathode)
+TRIODE_PINS = ("P", "G", "K")
 # a subcircuit part's pins, in the order its usual model gives them, and its wrapper's nodes
 _SUBCKT_PINS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "opamp": (OPAMP_PINS, ("inp", "inm", "vpos", "vneg", "out")),
     "mosfet": (MOSFET_PINS, ("d", "g", "s")),
+    "triode": (TRIODE_PINS, ("p", "g", "k")),
 }
 _PIN_WORDS = {"drain": "D", "gate": "G", "source": "S"}  # a MOSFET node's name or comment
+# a triode node's name (Koren's P G C, Duncan's A G K) or a word for it in the comment
+_TRIODE_NAMES = {"p": "P", "a": "P", "plate": "P", "anode": "P", "g": "G", "grid": "G",
+                 "k": "K", "c": "K", "cathode": "K"}  # fmt: skip
+_TRIODE_WORDS = re.compile(r"\b(plate|anode|grid|cathode)\b", re.IGNORECASE)
+# a name or comment that says tube: the words, or a small-signal triode's number (12AX7,
+# 12AT7A, ECC83, E88CC, 6N2P, 6DJ8, 6922, 5751, 7025)
+_TUBE_WORD = re.compile(
+    r"tube|triode|valve|12A[A-Z]7|ECC\d\d|E\d\dCC|6N\d+P|6DJ8|6922|5751|7025", re.IGNORECASE
+)
+# the sheet's typical point to check a triode at, by family, else the 12AX7's (T1, D-481):
+# past a tube's cut-off every reading is 0, and a 12AU7 at -2 V draws 30 mA
+TRIODE_POINTS: list[tuple[re.Pattern[str], tuple[float, float]]] = [
+    (re.compile(r"12AU7|ECC82|5814|6189", re.IGNORECASE), (250.0, -8.5)),
+    (re.compile(r"ECC88|E88CC|6DJ8|6922|7308", re.IGNORECASE), (90.0, -1.3)),
+]
+TRIODE_POINT = (250.0, -2.0)  # the 12AX7's and the 12AT7's
+# the sockets an added triode may be in, by the stock tube whose package and heater it takes
+TRIODE_SOCKETS = {
+    "12AX7": "as the 12AX7 (9-pin noval: heater 12.6 V, or 6.3 V with its centre tap)",
+}
+STARVED = (9.0, 0.0)  # where any right triode conducts: the node-order test and the 9 V reading
 # the packages an added MOSFET may say it comes in, with their legs (D-442): TO-92 parts put
 # the gate in the middle and differ in which end is the drain; TO-220 power MOSFETs are
 # G-D-S, the drain in the middle and on the tab
@@ -94,6 +120,11 @@ CHECKS: dict[str, list[tuple[Quantity, dict[str, float], tuple[float, float]]]] 
         ("aol_db", {"supply": 4.5}, (60.0, 160.0)), ("gbw", {"supply": 4.5}, (1e4, 1e9)),
     ],
 }  # fmt: skip
+# a triode's readings at a check point (its conditions are the user's), and their plausible
+# ranges over small-signal triodes at their sheets' points (D-481)
+TRIODE_READINGS: list[tuple[Quantity, tuple[float, float]]] = [
+    ("ia", (0.05e-3, 20e-3)), ("gm", (0.3e-3, 15e-3)), ("ra", (1e3, 150e3)), ("mu", (5.0, 120.0)),
+]  # fmt: skip
 
 
 Measure = Callable[[Model, ModelLibrary, Quantity, dict[str, float]], float]
@@ -119,12 +150,16 @@ class Found:
     # the line it was read from; "" when it doesn't say (then the user is asked)
     package: str = ""
     package_said: str = ""
+    # a triode's: where its sheet checks it (`TRIODE_POINTS`) and its socket (`TRIODE_SOCKETS`)
+    point: tuple[float, float] = TRIODE_POINT
+    socket: str = "12AX7"
 
 
 def cards_in(text: str) -> list[Found]:
     """The cards in a file that can be added: its top-level `.model` cards of a discrete
-    part, and its top-level `.subckt`s with three nodes or more (a MOSFET; with five or
-    more, an op-amp too, D-441). Raises `ModelError` in plain words when there are none."""
+    part, and its top-level `.subckt`s with three nodes or more (a MOSFET or a triode; with
+    five or more, an op-amp too, D-441, D-481). Raises `ModelError` in plain words when
+    there are none."""
     lines = logical_lines(text)
     types = {  # every card's type by name, wherever it is: a MOSFET's inner card says its channel
         (card := parse_model_line(ln.strip())).name.lower(): (card.type.upper(), ln.lower())
@@ -157,16 +192,18 @@ def cards_in(text: str) -> list[Found]:
                                    package=package, package_said=line_said))  # fmt: skip
     if not found:
         raise ModelError(
-            "No diode, transistor, JFET or MOSFET .model card, and no MOSFET or op-amp "
-            ".subckt (one with three pins or more), in that file."
+            "No diode, transistor, JFET or MOSFET .model card, and no MOSFET, op-amp or "
+            "triode .subckt (one with three pins or more), in that file."
         )
     return found
 
 
 def _subckt(head: str, comment: str, body: list[str], types: dict[str, tuple[str, str]]) -> Found:
     """A top-level `.subckt` (its line `head`, the `comment` above it and its `body`) as a
-    part to add: a MOSFET, or with five nodes or more an op-amp too, the likelier first (a
-    MOSFET when it holds an M element), each with its guess at the pins."""
+    part to add: a MOSFET or a triode, or with five nodes or more an op-amp too, the
+    likelier first (a MOSFET when it holds an M element; a triode when its name or comment
+    says tube, or it has three nodes and no transistor inside), each with its guess at the
+    pins."""
     nodes = _nodes(head)
     # the MOSFET cards its M elements use (or any it defines): their type says the channel
     mos = [
@@ -179,13 +216,21 @@ def _subckt(head: str, comment: str, body: list[str], types: dict[str, tuple[str
     kinds: tuple[ModelType, ...] = ("mosfet",)
     if len(nodes) >= len(OPAMP_PINS):
         kinds = ("mosfet", "opamp") if mos else ("opamp", "mosfet")
+    name = head.split()[1]
+    transistor = any(ln.strip()[:1].lower() in ("m", "q", "j") for ln in body)
+    tube = bool(_TUBE_WORD.search(f"{name}\n{comment}"))
+    kinds = ("triode", *kinds) if tube or (len(nodes) == 3 and not transistor) else (
+        *kinds, "triode")  # fmt: skip
     guesses = {
         "opamp": OPAMP_PINS + ("",) * (len(nodes) - len(OPAMP_PINS)),
         "mosfet": _mosfet_guess(nodes, comment),
+        "triode": _triode_guess(nodes, comment),
     }
     package, said = package_in(comment)
-    return Found(head.split()[1], SUBCKT, kinds, nodes, comment,
-                 {k: guesses[k] for k in kinds}, "p" if pchan else "n", package, said)  # fmt: skip
+    point = next((at for family, at in TRIODE_POINTS if family.search(name)), TRIODE_POINT)
+    socket = "12AX7"
+    return Found(name, SUBCKT, kinds, nodes, comment, {k: guesses[k] for k in kinds},
+                 "p" if pchan else "n", package, said, point, socket)  # fmt: skip
 
 
 def package_in(comment: str) -> tuple[str, str]:
@@ -220,6 +265,23 @@ def _mosfet_guess(nodes: tuple[str, ...], comment: str) -> tuple[str, ...]:
         order = sorted(_PIN_WORDS, key=said.index)
         return tuple(_PIN_WORDS[w] for w in order) + ("",) * (len(nodes) - len(MOSFET_PINS))
     return MOSFET_PINS + ("",) * (len(nodes) - len(MOSFET_PINS))
+
+
+def _triode_guess(nodes: tuple[str, ...], comment: str) -> tuple[str, ...]:
+    """Which triode pin each node is likely on: by the nodes' own names (P, A, plate,
+    anode, G, grid, K, C, cathode), else by the order the comment names plate (or anode),
+    grid and cathode in, else P, G, K on the first three (Koren's order). Any other node
+    is "" (a heater's, or a pentode's screen)."""
+    spare = ("",) * (len(nodes) - len(TRIODE_PINS))
+    first = [_TRIODE_NAMES.get(n.lower(), "") for n in nodes]
+    if sorted(p for p in first if p) == sorted(TRIODE_PINS):
+        return tuple(first)
+    said: dict[str, int] = {}
+    for word in _TRIODE_WORDS.finditer(comment):
+        said.setdefault(_TRIODE_NAMES[word.group(1).lower()], word.start())
+    if len(said) == len(TRIODE_PINS):
+        return tuple(sorted(said, key=said.__getitem__)) + spare
+    return TRIODE_PINS + spare
 
 
 def _taken(models: ModelLibrary) -> dict[str, str]:
@@ -266,14 +328,16 @@ def make_model(
     text: str, name: str, part_type: ModelType, model_id: str, filename: str,
     models: ModelLibrary, measure: Measure, pins: list[str] | None = None, channels: int = 1,
     polarity: Literal["n", "p"] | None = None, package: str = "",
+    tube: "TubeSpec | None" = None,
 ) -> Added:  # fmt: skip
     """The model for card `name` of `text` as part `part_type`, called `model_id`, checked
     with `measure`. Its card is renamed to the id, so it can't clash with another model's
     in a netlist. A subcircuit takes `pins`, the pin on each of its nodes ("" none); an
     op-amp `channels`, how many are in the package; a MOSFET subcircuit `polarity`, its
     channel (else as its inner cards say, D-441); a MOSFET `package`, one of
-    `MOSFET_PACKAGES` ("" none: it can't go on a board, D-442). Raises `ModelError` in
-    plain words."""
+    `MOSFET_PACKAGES` ("" none: it can't go on a board, D-442); a triode `tube`, its socket,
+    ratings and check points (else as the file's name suggests, D-481). Raises `ModelError`
+    in plain words."""
     model_id = model_id.strip()
     if not _ID.match(model_id):
         raise ModelError(
@@ -295,6 +359,8 @@ def make_model(
         raise ModelError("An op-amp comes one, two or four to a package; other parts one.")
     if package and (part_type != "mosfet" or package not in MOSFET_PACKAGES):
         raise ModelError(f"A MOSFET's package is one of {', '.join(MOSFET_PACKAGES)}.")
+    if part_type == "triode":
+        tube = _tube(tube or TubeSpec(), found_card)
     header = f"* {name} from {filename}, added by the user {date.today().isoformat()}\n"
     kind: Literal["model", "subckt"] = "subckt" if found_card.spice_type == SUBCKT else "model"
     channel = None
@@ -317,18 +383,28 @@ def make_model(
         pins=list(_SUBCKT_PINS[part_type][0]) if kind == "subckt" else [], polarity=channel,
         package=_package(package, found_card, filename),
     )  # fmt: skip
+    if part_type == "triode" and tube is not None:
+        info = _as_tube(info, tube, models, cleaned.ratings)
     model = Model(info=info, card=card_text)
     trial = ModelLibrary({**{i: models.get(i) for i in models.ids()}, model_id: model})
-    checks, records = [], []
-    for quantity, conditions, (lo, hi) in CHECKS[part_type]:
+
+    def read(quantity: Quantity, conditions: dict[str, float]) -> float:
         try:
-            value = measure(model, trial, quantity, conditions)
+            return measure(model, trial, quantity, conditions)
         except (SimError, ValueError, KeyError) as err:
             pins_hint = " The pin order may be wrong." if kind == "subckt" else ""
             raise ModelError(
                 f"The simulator couldn't run {name} as a {part_type}, so it can't be added."
                 f"{pins_hint} Check the card is complete and is the right type."
             ) from err
+
+    if part_type == "triode" and tube is not None:
+        checks, records = _triode_checks(read, name, tube.points)
+        info = info.model_copy(update={"validation": records})
+        return Added(Model(info=info, card=card_text), checks, cleaned.fixes)
+    checks, records = [], []
+    for quantity, conditions, (lo, hi) in CHECKS[part_type]:
+        value = read(quantity, conditions)
         if kind == "subckt" and (why := _wrong_pins(quantity, value, conditions, (lo, hi))):
             raise ModelError(
                 f"{why.format(name=name)}: the pin order is probably wrong. Check the "
@@ -336,14 +412,137 @@ def make_model(
                 + (" Or it's a P-channel part: say so." if part_type == "mosfet"
                    and model.polarity == "n" else "")
             )  # fmt: skip
-        checks.append({"quantity": quantity, "name": QUANTITY_NAMES[quantity], "value": value,
-                       "text": format_quantity(value, _UNITS[quantity]).strip(),
-                       "at": _at(_turned(conditions, model)),
-                       "plausible": lo <= value <= hi})  # fmt: skip
+        checks.append(_reading(quantity, value, _turned(conditions, model), lo <= value <= hi))
         records.append(Validation(quantity=quantity, conditions=conditions, simulated=value,
                                   note=f"Measured when it was added ({ADDED})"))  # fmt: skip
     info = info.model_copy(update={"validation": records})
     return Added(Model(info=info, card=card_text), checks, cleaned.fixes)
+
+
+def _reading(quantity: Quantity, value: float, at: dict[str, float], plausible: bool,
+             **more: Any) -> dict[str, Any]:  # fmt: skip
+    """A check's reading as the dialog shows it; an infinite one (a cut-off triode's plate
+    resistance) has no value, which JSON can't carry."""
+    finite = math.isfinite(value)
+    return {"quantity": quantity, "name": QUANTITY_NAMES[quantity],
+            "value": value if finite else None,
+            "text": format_quantity(value, _UNITS[quantity]).strip() if finite else "infinite",
+            "at": _at(at), "plausible": plausible and finite, **more}  # fmt: skip
+
+
+@dataclass(frozen=True)
+class TubeSpec:
+    """What Add a model asks of a triode (D-481): its `socket` (one of `TRIODE_SOCKETS`, ""
+    as the file's name suggests), the `ratings` from its sheet (`TRIODE_RATINGS`; any left
+    out leave the rules that need them silent for it), and one or two check `points`,
+    (plate V, grid V) with the cathode at 0 (none: its family's, `TRIODE_POINTS`)."""
+
+    socket: str = ""
+    ratings: dict[str, float] | None = None
+    points: tuple[tuple[float, float], ...] = ()
+
+
+# what a triode's sheet may give, and the rules that are silent for it without them
+TRIODE_RATINGS = {"va_max": "triode-over-rating (plate voltage)",
+                  "pa_max": "triode-over-rating (plate dissipation)",
+                  "vhk_max": "triode-heater-cathode"}  # fmt: skip
+
+
+def _tube(tube: TubeSpec, found: Found) -> TubeSpec:
+    """A triode's `TubeSpec` checked and filled in from `found`; `ModelError` in plain words."""
+    socket = tube.socket or found.socket
+    if socket not in TRIODE_SOCKETS:
+        raise ModelError(f"A triode's socket is one of {', '.join(TRIODE_SOCKETS)}.")
+    ratings = tube.ratings or {}
+    if any(k not in TRIODE_RATINGS or not 0 < v < 1e4 for k, v in ratings.items()):
+        raise ModelError("Give the sheet's ratings as positive numbers: plate volts, plate "
+                         "watts, heater–cathode volts.")  # fmt: skip
+    points = tube.points or (found.point,)
+    if len(points) > 2 or any(not (0 < va <= 600 and -100 <= vgk <= 5) for va, vgk in points):
+        raise ModelError("Check a triode at one or two points: plate 1 to 600 V, grid −100 "
+                         "to 5 V, as its sheet's typical characteristics give them.")  # fmt: skip
+    return TubeSpec(socket, ratings, tuple(points))
+
+
+def _as_tube(info: ModelInfo, tube: TubeSpec, models: ModelLibrary,
+             own: dict[str, float]) -> ModelInfo:  # fmt: skip
+    """An added triode's record: two sections and a heater in the stock tube's socket
+    (`TRIODE_SOCKETS`: its package and heater copied, so the board, the heater rules and
+    the wire list read it as ours), the sheet's ratings the user gave, and `va_min`, the
+    lowest plate voltage it was checked at: below it nothing says the card holds (D-481)."""
+    stock = models.get(tube.socket).info
+    heater = {k: stock.ratings[k] for k in ("heater_v", "heater_i")}
+    as_ours = f"As the {tube.socket}'s, chosen when it was added ({ADDED}): "
+    sources = {k: as_ours + stock.rating_sources.get(k, stock.source.url) for k in heater}
+    given = tube.ratings or {}
+    sources |= {k: f"From its data sheet, given when it was added ({ADDED})" for k in given}
+    assert stock.package is not None  # every stock tube has its socket's pins
+    package = stock.package.model_copy(update={"source": as_ours + stock.package.source})
+    low = min(va for va, _ in tube.points)
+    return info.model_copy(update={
+        "channels": 2, "package": package, "ratings": {**own, **heater, **given},
+        "rating_sources": sources, "params": {"va_min": low},
+        "param_sources": {"va_min": f"The lowest plate voltage it was checked at ({ADDED}): "
+                                    "below it nothing says the card holds"},
+        "note": TRIODE_CAVEAT.format(volts=f"{low:g} V"),
+    })  # fmt: skip
+
+
+# a published tube card's limits, said in the dialog before Add and kept in its record (D-481)
+TRIODE_CAVEAT = (
+    "A published tube model is usually fitted to the sheet's curves, at amp voltages (100–300 V)."
+    " Below about 100 V real triodes run at half their sheet μ and on a different curve "
+    "(Blencowe, Triodes at Low Voltages), and this model may not: trust it from {volts} up. For "
+    "a starved-plate pedal, fit our own model to the tube's data sheet with the fit-model skill."
+)
+
+
+def _triode_checks(
+    read: Callable[[Quantity, dict[str, float]], float], name: str,
+    points: tuple[tuple[float, float], ...],
+) -> tuple[list[dict[str, Any]], list[Validation]]:  # fmt: skip
+    """A triode's check (D-481): first its readings at `STARVED`, where any triode wired
+    right conducts and amplifies, so a wrong node order is refused there; then plate
+    current, gm, plate resistance and μ at each check point beside `TRIODE_READINGS`'
+    ranges, recorded; the starved readings last, shown and not judged (`starved`)."""
+    va, vgk = STARVED
+    at = {"va": va, "vgk": vgk}
+    starved = {q: read(q, at) for q in ("ia", "gm")}
+    if starved["ia"] >= 1e-6 and starved["gm"] > 0:
+        starved |= {q: read(q, at) for q in ("ra", "mu")}
+    if why := _triode_wrong(starved):
+        raise ModelError(
+            f"{why.format(name=name)}: the node order is probably wrong, or it isn't a "
+            "triode. Check the comments above its .subckt line for which node is the plate, "
+            "the grid and the cathode."
+        )
+    checks, records = [], []
+    for va, vgk in points:
+        at = {"va": va, "vgk": vgk}
+        for quantity, (lo, hi) in TRIODE_READINGS:
+            value = read(quantity, at)
+            checks.append(_reading(quantity, value, at, lo <= value <= hi))
+            if math.isfinite(value):
+                note = f"Measured when it was added ({ADDED})"
+                records.append(Validation(quantity=quantity, conditions=at, simulated=value,
+                                          note=note))  # fmt: skip
+    at = {"va": STARVED[0], "vgk": STARVED[1]}
+    checks += [_reading(q, starved[q], at, True, starved=True) for q in ("ia", "gm", "ra", "mu")]
+    return checks, records
+
+
+def _triode_wrong(starved: dict[str, float]) -> str:
+    """Why a triode's readings at `STARVED` say its nodes are in the wrong order, or "".
+    T1 (D-481): wired right, each of seven published cards conducts there with gm above 0
+    and μ 9.7 or more; each of their 35 wrong orders passes no plate current, has gm at
+    or below 0, or a μ of 1 or less."""
+    if starved["ia"] < 1e-6:
+        return "At 9 V on its plate and 0 V on its grid, {name} passes no plate current"
+    if starved["gm"] <= 0:
+        return "At 9 V on its plate, {name}'s plate current falls as its grid rises"
+    if starved.get("mu", 0.0) < 2:
+        return "At 9 V on its plate, {name} amplifies less than twice"
+    return ""
 
 
 def _wrong_pins(
@@ -417,8 +616,10 @@ def _wrapper(model_id: str, found: Found, part_type: str, wired: dict[str, str],
     """A `.subckt` called `model_id` with the part's usual pins (an op-amp's +, -, V+, V-,
     out; a MOSFET's D, G, S) around the user's `found` subcircuit, wired as they said, with
     the file's definitions inside it so none of its names can clash with another model's.
-    A node with no pin is held to ground through 1 TΩ, so it never floats."""
+    A node with no pin is held to ground through 1 TΩ, so it never floats; a triode's at
+    its cathode (a heater's node, or a pentode's screen, D-481)."""
     usual, outer = _SUBCKT_PINS[part_type]
+    held = "k" if part_type == "triode" else "0"
     pin_of = {node: pin for pin, node in wired.items()}
     free = [n for n in found.nodes if n not in pin_of]
     inner = [
@@ -430,7 +631,7 @@ def _wrapper(model_id: str, found: Found, part_type: str, wired: dict[str, str],
         f"* pins as the user set them (node pin): {pins_said}\n"
         f".subckt {model_id} {' '.join(outer)}\n"
         f"X1 {' '.join(inner)} {found.name}\n"
-        + "".join(f"R_nc{i} nc{i} 0 1e12\n" for i in range(1, len(free) + 1))
+        + "".join(f"R_nc{i} nc{i} {held} 1e12\n" for i in range(1, len(free) + 1))
         + body
         + f".ends {model_id}\n"
     )
@@ -440,11 +641,11 @@ _UNITS: dict[str, str] = {
     "vf": "V", "vbe": "V", "vp": "V", "vgs_th": "V", "iceo": "A", "idss": "A",
     "rds_on": "Ω", "id_off": "A", "ig_off": "A",
     "hfe": "", "tester_hfe": "", "buffer_out": "V", "aol_db": "dB", "gbw": "Hz",
-    "swing_pos": "V", "swing_neg": "V",
+    "swing_pos": "V", "swing_neg": "V", "ia": "A", "gm": "A/V", "ra": "Ω", "mu": "",
 }  # fmt: skip
 _COND_UNITS = {"if": ("IF", "A"), "ic": ("IC", "A"), "id": ("ID", "A"), "vce": ("VCE", "V"),
                "vds": ("VDS", "V"), "vgs": ("VGS", "V"), "vin": ("in", "V"),
-               "load": ("into", "Ω")}  # fmt: skip
+               "load": ("into", "Ω"), "va": ("plate", "V"), "vgk": ("grid", "V")}  # fmt: skip
 
 
 def _at(conditions: dict[str, float]) -> str:
@@ -471,7 +672,7 @@ def check_apart(
     text: str, name: str, part_type: ModelType, model_id: str, filename: str,
     models: ModelLibrary, pins: list[str] | None = None, channels: int = 1,
     library: str | None = None, timeout: float = CHECK_TIMEOUT,
-    polarity: Literal["n", "p"] | None = None, package: str = "",
+    polarity: Literal["n", "p"] | None = None, package: str = "", tube: TubeSpec | None = None,
 ) -> Added:  # fmt: skip
     """`make_model`, its quick check run by an ngspice of its own in a fresh process
     (`library`: libngspice's path, as in the settings), stopped when it's late. Some cards
@@ -481,7 +682,7 @@ def check_apart(
     receive, send = ctx.Pipe(duplex=False)
     snapshot = {i: models.get(i) for i in models.ids()}
     args = (send, library, text, name, part_type, model_id, filename, snapshot, pins, channels,
-            polarity, package)  # fmt: skip
+            polarity, package, tube)  # fmt: skip
     worker = ctx.Process(target=_check_in_worker, args=args, daemon=True)
     worker.start()
     send.close()
@@ -489,7 +690,7 @@ def check_apart(
         if not receive.poll(timeout):
             hint = (
                 "the pin order is probably wrong. Check the comments above its .subckt line "
-                "for which node is which." if pins is not None or part_type == "opamp"
+                "for which node is which." if pins is not None or part_type in ("opamp", "triode")
                 else "check the card is complete and is the right type."
             )  # fmt: skip
             raise ModelError(
@@ -514,7 +715,7 @@ def check_apart(
 def _check_in_worker(
     send: Connection, library: str | None, text: str, name: str, part_type: ModelType,
     model_id: str, filename: str, snapshot: dict[str, Model], pins: list[str] | None,
-    channels: int, polarity: Literal["n", "p"] | None, package: str,
+    channels: int, polarity: Literal["n", "p"] | None, package: str, tube: TubeSpec | None,
 ) -> None:  # fmt: skip
     """`check_apart`'s worker: the check, its `Added` (or the `ModelError`'s words) sent back."""
     from solum.sim.native import native_engine
@@ -522,7 +723,7 @@ def _check_in_worker(
     try:
         measure = engine_measure(native_engine(library))
         added = make_model(text, name, part_type, model_id, filename, ModelLibrary(snapshot),
-                           measure, pins, channels, polarity, package)  # fmt: skip
+                           measure, pins, channels, polarity, package, tube)  # fmt: skip
         send.send((True, added))
     except ModelError as err:
         send.send((False, str(err)))

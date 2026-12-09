@@ -48,6 +48,14 @@ dev image: `make run CMD="python <script> <args>"` (`make dev-image` builds it).
      `tools/fit_triodes.py`'s `PARTS`. It needs low-voltage curves as well as the sheet's:
      search for them; without any the model holds only from the sheet's lowest plate
      voltage (`va_min`, warned about). `worked/triode/NOTES.md` is the method.
+     **A published triode card** (Koren's, Duncan Amps', Ayumi's) can go in as a maker's
+     card instead, through `tools/add_model.py` with `extract: "subckt"`, `pins` in its
+     node order (Koren's `P G K`), `channels: 2`, the socket's `package` and heater ratings
+     (copy the 12AX7's): it reads the PSpice form (`;` comments, `+ PARAMS:`, `PWRS`,
+     `LIMIT{}`, D-481). Only if its licence lets us ship it (D-197), and with the caveat in
+     its `note`: such cards are fitted at amp voltages and are up to 4× apart below about
+     100 V (T1 of D-481), so a starved-plate tube still wants our own fit with low-voltage
+     curves. A user without the skill does the same in Tools → Add a model.
    - Checks: every min/max row of the sheet's table that `solum/model_checks.py` can
      measure, each citing its row. A typical figure's `tol` is in the quantity's own units
      (10 % of 1.2 mA is `tol: 0.00012`), never a fraction.

@@ -2,14 +2,24 @@
 renaming the chosen one, its quick check (a stand-in measure here; real ngspice in
 tests/sim/test_model_import.py), and saving it where the app loads user models."""
 
+import math
 from pathlib import Path
 
 import pytest
 
+from solum.calculators import miller_parts
 from solum.circuit.build import CircuitBuilder
 from solum.circuit.schema import Mosfet
 from solum.guides import footprint_table
-from solum.model_import import cards_in, make_model, package_in, save_model, suggested_id
+from solum.model_import import (
+    TRIODE_CAVEAT,
+    TubeSpec,
+    cards_in,
+    make_model,
+    package_in,
+    save_model,
+    suggested_id,
+)
 from solum.models import Model, ModelError, ModelLibrary, load_model, load_models
 from solum.netlist import Ac, Op, generate_netlist
 from solum.stripboard.footprints import one_board_part
@@ -41,21 +51,23 @@ def fake_measure(model: Model, models: ModelLibrary, quantity: str, c: dict[str,
         return c["vin"] - 1e-4
     return {"vf": 0.62, "tester_hfe": 250.0, "iceo": 0.0, "hfe": 280.0, "vbe": 0.66,
             "aol_db": 100.0, "gbw": 3e6, "swing_pos": 1.5, "swing_neg": 1.4,
-            "id_off": 1e-9, "ig_off": 0.0, "vgs_th": 2.2, "rds_on": 1.3}[quantity]  # fmt: skip
+            "id_off": 1e-9, "ig_off": 0.0, "vgs_th": 2.2, "rds_on": 1.3,
+            # a triode's, anywhere: a 12AX7's readings at 250 V, -2 V
+            "ia": 1.2e-3, "gm": 1.6e-3, "ra": 62e3, "mu": 99.2}[quantity]  # fmt: skip
 
 
 def test_a_files_cards_are_its_discrete_cards_and_op_amp_subcircuits() -> None:
     found = cards_in(FILE)
     assert [(f.name, f.spice_type, f.part_types) for f in found] == [
         ("Q2N3904X", "NPN", ("bjt",)), ("D1N4148X", "D", ("diode", "led")),
-        ("OPAX", "SUBCKT", ("opamp", "mosfet")),  # no M element in it: an op-amp first
+        ("OPAX", "SUBCKT", ("opamp", "mosfet", "triode")),  # no M element: an op-amp first
     ]  # fmt: skip
     opax = found[2]  # HELPER has two nodes: no part; the parameters aren't nodes
     assert opax.nodes == ("1", "2", "3", "4", "5", "6")
     assert opax.guesses is not None  # the usual order, then none
     assert opax.guesses["opamp"] == ("+", "-", "V+", "V-", "out", "")
     assert opax.comment == "* OPAX op-amp. Connections: out, in-, in+, V-, V+, offset null"
-    with pytest.raises(ModelError, match=r"MOSFET or op-amp \.subckt"):
+    with pytest.raises(ModelError, match=r"MOSFET, op-amp or triode \.subckt"):
         cards_in(".subckt X 1 2\n.ends\n")
 
 
@@ -199,11 +211,12 @@ def test_a_files_mosfets_are_its_nmos_pmos_cards_and_subcircuits() -> None:
     found = {f.name: f for f in cards_in(MOSFETS)}
     assert [(f.name, f.spice_type, f.part_types) for f in found.values()] == [
         ("NFET1", "NMOS", ("mosfet",)), ("PFET1", "PMOS", ("mosfet",)),
-        ("ACME7000", "SUBCKT", ("mosfet",)),  # three nodes: only a MOSFET
-        ("ACME250", "SUBCKT", ("mosfet", "opamp")),  # five, with an M element: a MOSFET first
+        ("ACME7000", "SUBCKT", ("mosfet", "triode")),  # three nodes, an M inside: a MOSFET first
+        ("ACME250", "SUBCKT", ("mosfet", "opamp", "triode")),  # five, with an M element
     ]  # fmt: skip
     acme = found["ACME7000"]  # numbered nodes: the comment names them, drain gate source
-    assert acme.guesses == {"mosfet": ("D", "G", "S")} and acme.polarity == "n"
+    assert acme.guesses == {"mosfet": ("D", "G", "S"), "triode": ("P", "G", "K")}
+    assert acme.polarity == "n"
     thermal = found["ACME250"]  # named nodes; its inner card is a PMOS
     assert thermal.guesses is not None and thermal.polarity == "p"
     assert thermal.guesses["mosfet"] == ("D", "G", "S", "", "")
@@ -329,3 +342,116 @@ def test_an_added_mosfets_package_goes_on_its_record_and_the_board() -> None:
     assert legs.package == "TO-92" and legs.order == ("S", "G", "D")
     power = one_board_part(part.model_copy(update={"model": "N1"}), lib, TABLE).footprint
     assert power.package == "TO-220" and power.order == ("G", "D", "S")
+
+
+TRIODES = (Path(__file__).parents[1] / "fixtures" / "models" / "triodes_own.lib").read_text()
+
+
+def test_a_files_triodes_are_offered_first_with_their_nodes_point_and_socket() -> None:
+    """D-481: a .subckt that says tube, or has three nodes and no transistor, is offered as
+    a triode first; its nodes by their names, else the comment's order, else Koren's."""
+    found = {f.name: f for f in cards_in(TRIODES)}
+    assert [(f.name, f.part_types) for f in found.values()] == [
+        ("ACMEAX7", ("triode", "mosfet")), ("A12AU7", ("triode", "mosfet")),
+        ("ACME3", ("triode", "mosfet")),
+    ]  # fmt: skip
+    koren = found["ACMEAX7"]  # the comment on its .subckt line isn't nodes (it was ten)
+    assert koren.nodes == ("1", "2", "3") and koren.guesses is not None
+    assert koren.guesses["triode"] == ("P", "G", "K")  # numbered: Koren's order
+    assert koren.point == (250.0, -2.0) and koren.socket == "12AX7"
+    named = found["A12AU7"]  # A G K by name; a 12AU7's sheet point
+    assert named.guesses == {"triode": ("P", "G", "K"), "mosfet": ("D", "G", "S")}
+    assert named.point == (250.0, -8.5)
+    assert (found["ACME3"].guesses or {})["triode"] == ("K", "G", "P")  # the comment's order
+
+    def guess(head: str, comment: str = "") -> tuple[str, ...]:
+        return (cards_in(f"{comment}\n{head}\nB1 1 2 I=0\n.ends\n")[0].guesses or {})["triode"]
+
+    assert guess(".subckt T plate grid cathode heater") == ("P", "G", "K", "")
+    assert guess(".subckt T 1 2 3 4", "* 1 anode 2 grid 3 cathode") == ("P", "G", "K", "")
+    assert cards_in(".subckt E88CC 1 2 3\nB1 1 2 I=0\n.ends\n")[0].point == (90.0, -1.3)
+
+
+def test_an_added_triode_is_wrapped_in_its_socket_with_its_record() -> None:
+    added = make_model(TRIODES, "ACMEAX7", "triode", "AX7-mine", "t.lib", LIBRARY, fake_measure,
+                       tube=TubeSpec(ratings={"va_max": 330.0, "pa_max": 1.2},
+                                     points=((250.0, -2.0), (100.0, -1.0))))  # fmt: skip
+    m = added.model
+    assert m.info.type == "triode" and m.info.pins == ["P", "G", "K"] and m.halves == 2
+    lines = m.card.splitlines()
+    wrapper = lines.index(".subckt AX7-mine p g k")
+    assert lines[wrapper + 1] == "X1 p g k ACMEAX7"
+    assert (
+        ".SUBCKT ACMEAX7 1 2 3 PARAMS: MU=96 EX=1.35 KG1=1200 KP=500 KVB=250 RGI=2000 "
+        "CCG=1.8P CGP=1.9P CCP=1P" in lines
+    )  # the + lines joined, the comments gone
+    assert "G1 1 3 VALUE={(PWR(V(7),EX)+(sgn(V(7))*pwr(V(7),EX)))/KG1}" in lines
+    assert "rewrote PSpice's PWRS(x,y) as sgn(x)*pwr(x,y), which ngspice reads" in added.fixes
+    stock = LIBRARY.get("12AX7").info  # its socket's: the board and heater rules read it
+    assert m.info.package is not None and stock.package is not None
+    assert m.info.package.pins == stock.package.pins
+    assert m.info.ratings == {"heater_v": 6.3, "heater_i": 0.3, "va_max": 330.0, "pa_max": 1.2}
+    assert m.info.rating_sources["heater_v"].startswith("As the 12AX7's, chosen when it was")
+    assert m.info.params == {"va_min": 100.0}  # the lowest point checked
+    assert m.info.note == TRIODE_CAVEAT.format(volts="100 V")
+    assert [(c["quantity"], c["at"], c.get("starved", False)) for c in added.checks] == [
+        *[(q, "plate 250 V, grid -2 V", False) for q in ("ia", "gm", "ra", "mu")],
+        *[(q, "plate 100 V, grid -1 V", False) for q in ("ia", "gm", "ra", "mu")],
+        *[(q, "plate 9 V, grid 0 V", True) for q in ("ia", "gm", "ra", "mu")],
+    ]  # fmt: skip
+    assert [c["text"] for c in added.checks[:4]] == ["1.2 mA", "1.6 mA/V", "62 kΩ", "99.2"]
+    assert len(m.info.validation) == 8  # the check points', not the starved readings
+    spare = make_model(TRIODES.replace(".SUBCKT ACMEAX7 1 2 3", ".SUBCKT ACMEAX7 1 2 3 4"),
+                       "ACMEAX7", "triode", "A", "t.lib", LIBRARY, fake_measure)  # fmt: skip
+    assert "R_nc1 nc1 k 1e12" in spare.model.card  # a fourth node held at the cathode
+
+
+def test_a_triodes_socket_ratings_and_points_must_make_sense() -> None:
+    for tube, said in ((TubeSpec(socket="EL84"), "socket is one of 12AX7"),
+                       (TubeSpec(ratings={"ik_max": 0.02}), "ratings as positive numbers"),
+                       (TubeSpec(ratings={"va_max": -5}), "ratings as positive numbers"),
+                       (TubeSpec(points=((250, -2), (100, -1), (9, 0))), "one or two points"),
+                       (TubeSpec(points=((900, -2),)), "one or two points")):  # fmt: skip
+        with pytest.raises(ModelError, match=said):
+            make_model(TRIODES, "ACMEAX7", "triode", "A", "t.lib", LIBRARY, fake_measure,
+                       tube=tube)  # fmt: skip
+
+
+def test_a_triode_that_doesnt_amplify_at_9_v_has_its_nodes_wrong() -> None:
+    """D-481: at 9 V on the plate and 0 V on the grid any triode wired right conducts with
+    gm above 0 and μ well above 2 (T1: 9.7 or more over seven cards); a wrong order doesn't."""
+    for wrong, said in (({"ia": 0.0}, "passes no plate current"),
+                        ({"gm": -0.5e-3}, "plate current falls as its grid rises"),
+                        ({"mu": 1.0}, "amplifies less than twice")):  # fmt: skip
+
+        def measure(m: Model, models: ModelLibrary, q: str, c: dict[str, float],
+                    wrong: dict[str, float] = wrong) -> float:  # fmt: skip
+            return wrong.get(q, fake_measure(m, models, q, c))
+
+        with pytest.raises(ModelError, match=rf"{said}: the node order is probably wrong"):
+            make_model(TRIODES, "ACMEAX7", "triode", "A", "t.lib", LIBRARY, measure)
+
+    def cut_off(m: Model, models: ModelLibrary, q: str, c: dict[str, float]) -> float:
+        if c["va"] == 9.0:  # fine at 9 V; past its cut-off at the point the user typed
+            return fake_measure(m, models, q, c)
+        return {"ia": 0.0, "gm": 0.0, "ra": math.inf, "mu": 0.0}[q]
+
+    added = make_model(TRIODES, "ACMEAX7", "triode", "A", "t.lib", LIBRARY, cut_off)
+    ra = added.checks[2]  # infinite: no value (JSON has none), not plausible, not recorded
+    assert ra["value"] is None and ra["text"] == "infinite" and not ra["plausible"]
+    assert [v.quantity for v in added.model.info.validation] == ["ia", "gm", "mu"]
+
+
+def test_the_miller_calculator_reads_an_added_triodes_capacitors() -> None:
+    """D-481: through the wrapper's X1, by the nodes they join in the user's subcircuit,
+    `{CGP}` from its PARAMS:; a card with none is listed, saying so."""
+    lib = ModelLibrary({i: LIBRARY.get(i) for i in LIBRARY.ids()})
+    for card, mid in (("ACMEAX7", "AX7-mine"), ("A12AU7", "AU7-mine"), ("ACME3", "T3-mine")):
+        lib.add(make_model(TRIODES, card, "triode", mid, "t.lib", lib, fake_measure).model)
+    parts = {p["id"]: p for p in miller_parts(lib)}
+    assert (parts["AX7-mine"]["across"], parts["AX7-mine"]["common"]) == ("1p9", "1p8")
+    assert (parts["AU7-mine"]["across"], parts["AU7-mine"]["common"]) == ("1p5", "1p6")
+    assert parts["AX7-mine"]["note"] == "from its card"
+    assert parts["T3-mine"]["across"] == "" and "type them from its data sheet" in (
+        parts["T3-mine"]["note"])  # fmt: skip
+    assert parts["12AX7"]["note"] == "from its data sheet"  # ours, as before

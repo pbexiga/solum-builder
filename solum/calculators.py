@@ -16,16 +16,18 @@ the numbers shown. Pure; values parsed and written by `units`.
 """
 
 import math
+import re
 from dataclasses import dataclass
 from itertools import pairwise
 from typing import Any, Literal
 
 from solum.circuit.pot import pot_resistances
 from solum.guides import BatteryGuide
-from solum.models import Model, ModelLibrary, ModelType
+from solum.models import Model, ModelLibrary, ModelType, logical_lines
 from solum.units import (
     format_quantity,
     format_value,
+    parse_spice_number,
     parse_value,
     series_values,
     signed_db,
@@ -731,18 +733,73 @@ def _card_farads(text: str) -> float | None:
     return value if value > 0 else None
 
 
+_Block = tuple[tuple[str, ...], dict[str, str], list[str]]  # a subcircuit's nodes, params, lines
+
+
 def _tube_capacitances(card: str) -> tuple[float | None, float | None]:
-    """A triode subcircuit's grid-plate and grid-cathode capacitors (`Cga G P 1.7e-12`)."""
-    across = common = None
-    for line in card.splitlines():
+    """A triode subcircuit's grid-plate and grid-cathode capacitors: ours name the nodes
+    (`Cga G P 1.7e-12`); an added card's are inside the user's subcircuit, which its
+    wrapper calls on p, g and k (D-481): read by the nodes they join there, a `{CCG}` value
+    from that subcircuit's `PARAMS:` or a `.param`. None for one the card doesn't give."""
+    blocks = _subcircuits(card)
+    if not blocks:
+        return None, None
+    params = {k.lower(): v for k, v in _PARAM_SET.findall(
+        "\n".join(ln for ln in logical_lines(card) if ln.strip().lower().startswith(".param"))
+    )}  # fmt: skip
+    found: dict[frozenset[str], float | None] = {}
+    outer = next(iter(blocks.values()))
+
+    def read(block: _Block, pins: dict[str, str]) -> None:
+        _, own, body = block
+        values = params | own
+        for line in body:
+            words = line.split()
+            if len(words) >= 4 and words[0][:1].upper() == "C":
+                joined = frozenset(pins.get(w, "") for w in words[1:3])
+                found.setdefault(joined, _capacitance(words[3], values))
+            elif words and words[0][:1].upper() == "X" and words[-1].lower() in blocks:
+                inner = blocks[words[-1].lower()]
+                wired = zip(inner[0], words[1:-1], strict=False)
+                read(inner, {n: pins.get(w, "") for n, w in wired})
+
+    read(outer, {n: n.upper() for n in outer[0]})
+    return found.get(frozenset({"G", "P"})), found.get(frozenset({"G", "K"}))
+
+
+_PARAM_SET = re.compile(r"([A-Za-z_]\w*)\s*=\s*([^\s=]+)")
+
+
+def _capacitance(text: str, params: dict[str, str]) -> float | None:
+    """A card's capacitor value, a SPICE number or `{NAME}` of one; None otherwise."""
+    if text.startswith("{") and text.endswith("}"):
+        text = params.get(text[1:-1].strip().lower(), "")
+    try:
+        value = parse_spice_number(text)
+    except ValueError:
+        return None
+    return value if value > 0 else None
+
+
+def _subcircuits(card: str) -> dict[str, _Block]:
+    """Each `.subckt` in a card, nested ones too, by its name in lower case, in the order
+    they open: its nodes, its `PARAMS:` (by lower-case name) and its own lines."""
+    blocks: dict[str, _Block] = {}
+    inside: list[str] = []
+    for line in logical_lines(card):
         words = line.split()
-        if len(words) == 4 and words[0].upper().startswith("C"):
-            nodes = {words[1].upper(), words[2].upper()}
-            if nodes == {"G", "P"}:
-                across = _card_farads(words[3])
-            elif nodes == {"G", "K"}:
-                common = _card_farads(words[3])
-    return across, common
+        word = words[0].lower() if words else ""
+        if word == ".subckt" and len(words) > 1:
+            head = re.split(r"(?i)\bparams:", line, maxsplit=1)
+            nodes = tuple(w for w in head[0].split()[2:] if "=" not in w)
+            own = {k.lower(): v for k, v in _PARAM_SET.findall(head[1])} if len(head) > 1 else {}
+            blocks[words[1].lower()] = (nodes, own, [])
+            inside.append(words[1].lower())
+        elif word == ".ends" and inside:
+            inside.pop()
+        elif inside and words and not line.lstrip().startswith("*"):
+            blocks[inside[-1]][2].append(line)
+    return blocks
 
 
 def miller_parts(models: ModelLibrary) -> list[dict[str, Any]]:
@@ -755,6 +812,11 @@ def miller_parts(models: ModelLibrary) -> list[dict[str, Any]]:
             model = models.get(model_id)
             if kind == "triode":
                 across, common = _tube_capacitances(model.card)
+                if across is None and model.yours:  # an added card without them: say so
+                    note = "not in its card: type them from its data sheet"
+                    parts.append({"id": model_id, "type": kind, "across": "", "common": "",
+                                  "names": list(MILLER_NAMES[kind]), "note": note})  # fmt: skip
+                    continue
             else:
                 card = model.statement
                 params = card.params if card else {}
@@ -771,7 +833,9 @@ def miller_parts(models: ModelLibrary) -> list[dict[str, Any]]:
                     "common": format_value(common, 3) if common else "",
                     "names": list(names),
                     "note": (
-                        "from its data sheet"
+                        "from its card"
+                        if kind == "triode" and model.yours
+                        else "from its data sheet"
                         if kind == "triode"
                         else "its card's, at 0 V: less at a working bias, so the answer is a "
                         "little high"

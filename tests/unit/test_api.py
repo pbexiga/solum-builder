@@ -10,12 +10,12 @@ from solum.api import app as app_module
 from solum.cache import cache_from_settings
 from solum.circuit.io import circuit_to_dict, load_circuit, parse_circuit
 from solum.config import load_settings
-from solum.model_import import Added, make_model
+from solum.model_import import Added, TubeSpec, make_model
 from solum.models import ModelLibrary, ModelType
 from solum.sim.engine import EngineUnavailable, SimError, SimResult
 from solum.yamlio import load_yaml
 from tests.jig import one_board
-from tests.unit.test_model_import import FILE, MOSFETS, fake_measure
+from tests.unit.test_model_import import FILE, MOSFETS, TRIODES, fake_measure
 
 
 class FakeEngine:
@@ -844,9 +844,9 @@ def test_adding_a_model_lists_checks_and_saves(
     def in_process(text: str, card: str, part: ModelType, mid: str, filename: str,
                    models: ModelLibrary, pins: list[str] | None, channels: int,
                    _library: str | None, polarity: Literal["n", "p"] | None,
-                   package: str = "") -> Added:  # fmt: skip
+                   package: str = "", tube: TubeSpec | None = None) -> Added:  # fmt: skip
         return make_model(text, card, part, mid, filename, models, fake_measure, pins, channels,
-                          polarity, package)  # fmt: skip
+                          polarity, package, tube)  # fmt: skip
 
     monkeypatch.setattr("solum.api.app.check_apart", in_process)
     c = client(monkeypatch, lambda _s: FakeEngine())
@@ -867,7 +867,7 @@ def test_adding_a_model_lists_checks_and_saves(
     again = c.post("/api/models/import", json={**ask, "save": True})
     assert again.status_code == 422 and "already a model" in again.json()["message"]
     bad = c.post("/api/models/import", json={"text": "* nothing", "filename": "x.lib"})
-    assert bad.status_code == 422 and "op-amp .subckt" in bad.json()["message"]
+    assert bad.status_code == 422 and "triode .subckt" in bad.json()["message"]
     opamp = {"text": FILE, "filename": "acme.lib", "card": "OPAX", "part_type": "opamp",
              "id": "OPAX-mine", "pins": ["out", "-", "+", "V-", "V+", ""], "channels": 2,
              "save": True}  # fmt: skip
@@ -876,7 +876,7 @@ def test_adding_a_model_lists_checks_and_saves(
     # a MOSFET .subckt (D-441): its guesses per part and its channel, then added as P-channel
     mos = c.post("/api/models/import", json={"text": MOSFETS, "filename": "m.lib"}).json()
     thermal = next(x for x in mos["cards"] if x["name"] == "ACME250")
-    assert thermal["part_types"] == ["mosfet", "opamp"] and thermal["polarity"] == "p"
+    assert thermal["part_types"] == ["mosfet", "opamp", "triode"] and thermal["polarity"] == "p"
     assert thermal["guesses"]["mosfet"] == ["D", "G", "S", "", ""]
     ask = {"text": MOSFETS, "filename": "m.lib", "card": "ACME250", "part_type": "mosfet",
            "id": "ACME250-mine", "pins": thermal["guesses"]["mosfet"], "polarity": "p",
@@ -885,6 +885,24 @@ def test_adding_a_model_lists_checks_and_saves(
     assert "ACME250-mine" in c.get("/api/models").json()["mosfet"]
     acme = next(x for x in mos["cards"] if x["name"] == "ACME7000")
     assert acme["package"] == "TO-92 (SGD)" and acme["package_said"].endswith("TO-92 (SGD)")
+    # a triode .subckt (D-481): its point and socket, what's asked of it, then added
+    tubes = c.post("/api/models/import", json={"text": TRIODES, "filename": "t.lib"}).json()
+    au7 = next(x for x in tubes["cards"] if x["name"] == "A12AU7")
+    assert au7["part_types"][0] == "triode" and au7["point"] == [250.0, -8.5]
+    assert au7["socket"] == "12AX7" and set(tubes["triode"]["ratings"]) == {
+        "va_max",
+        "pa_max",
+        "vhk_max",
+    }
+    assert "{volts}" in tubes["triode"]["caveat"]
+    ask = {"text": TRIODES, "filename": "t.lib", "card": "A12AU7", "part_type": "triode",
+           "id": "AU7-mine", "pins": au7["guesses"]["triode"], "socket": "12AX7",
+           "ratings": {"va_max": 330}, "points": [[250, -8.5], [100, 0]], "save": True}  # fmt: skip
+    added = c.post("/api/models/import", json=ask).json()
+    assert added["saved"] is True and len(added["checks"]) == 12  # two points and 9 V's
+    assert "AU7-mine" in c.get("/api/models").json()["triode"]
+    record = json.loads((tmp_path / "data" / "models" / "triode" / "AU7-mine.json").read_text())
+    assert record["params"] == {"va_min": 100.0} and record["ratings"]["va_max"] == 330
 
 
 def test_the_parts_list_has_every_model_by_type(monkeypatch: pytest.MonkeyPatch) -> None:

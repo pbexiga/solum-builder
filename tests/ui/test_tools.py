@@ -331,7 +331,7 @@ def test_add_an_op_amp(page: Page, base_url: str, browser_errors: list[str]) -> 
         {"name": "tl072.lib", "mimeType": "text/plain", "buffer": lib.read_bytes()}
     )
     expect(page.locator("#model-card option")).to_have_text(["TL072 (.subckt, 5 nodes)"])
-    expect(page.locator("#model-as option")).to_have_text(["Op-amp", "MOSFET"])  # D-441
+    expect(page.locator("#model-as option")).to_have_text(["Op-amp", "MOSFET", "Triode"])  # D-441
     expect(page.locator("#model-polarity")).to_be_hidden()
     expect(page.locator(".model-comment")).to_contain_text("NON-INVERTING INPUT")
     expect(page.locator("#model-pin-0")).to_have_value("+")
@@ -373,7 +373,7 @@ def test_add_a_mosfet_subcircuit(page: Page, base_url: str, browser_errors: list
     )
     expect(page.locator("#model-package")).to_have_value("")  # NFET1's file doesn't say
     page.locator("#model-card").select_option("ACME250")
-    expect(page.locator("#model-as option")).to_have_text(["MOSFET", "Op-amp"])
+    expect(page.locator("#model-as option")).to_have_text(["MOSFET", "Op-amp", "Triode"])
     expect(page.locator("#model-polarity")).to_have_value("p")
     expect(page.locator("#model-channels")).to_be_hidden()
     expect(page.locator("#model-pins summary")).to_have_text(
@@ -406,6 +406,49 @@ def test_add_a_mosfet_subcircuit(page: Page, base_url: str, browser_errors: list
     expect(page.locator("#model-result")).to_contain_text("On-resistance")
     page.locator("#model-add").click()
     expect(page.locator("#model-added")).to_contain_text("Added ACME7000")
+
+
+def test_add_a_triode(page: Page, base_url: str, browser_errors: list[str]) -> None:
+    """D-481: a triode .subckt offered as a triode first, its nodes folded, its socket, its
+    family's check point and the caveat naming it; empty ratings say which rules go
+    silent; a wrong order refused and the rows opened; the starved readings shown apart;
+    added, it's in the tube's model list."""
+    lib = Path(__file__).parents[1] / "fixtures" / "models" / "triodes_own.lib"
+    open_circuit(page, base_url)
+    menu(page, "tools-menu", "menu-add-model")
+    page.locator("#model-file").set_input_files(
+        {"name": "t.lib", "mimeType": "text/plain", "buffer": lib.read_bytes()}
+    )
+    page.locator("#model-card").select_option("A12AU7")
+    expect(page.locator("#model-as option")).to_have_text(["Triode", "MOSFET"])
+    expect(page.locator("#model-pins summary")).to_have_text("Nodes: A P, G G, K K (change)")
+    expect(page.locator("#model-va")).to_have_value("250")
+    expect(page.locator("#model-vgk")).to_have_value("-8.5")  # a 12AU7's sheet point
+    expect(page.locator("#model-caveat")).to_contain_text("trust it from 250 V up")
+    expect(page.locator("#model-unchecked")).to_contain_text("triode-heater-cathode")
+    page.locator("#model-va-max").fill("330")
+    expect(page.locator("#model-unchecked")).not_to_contain_text("plate voltage)")
+    page.locator("#model-va2").fill("100")
+    page.locator("#model-vgk2").fill("0")
+    expect(page.locator("#model-caveat")).to_contain_text("trust it from 100 V up")
+    page.locator("#model-pins summary").click()
+    page.locator("#model-pin-0").select_option("K")
+    page.locator("#model-pin-2").select_option("P")
+    page.locator("#model-pins summary").click()  # folded again: a refusal opens it
+    page.locator("#model-check").click()
+    expect(page.locator("#new-model .error")).to_contain_text("node order is probably wrong")
+    expect(page.locator("#model-pin-0")).to_be_visible()
+    browser_errors[:] = [e for e in browser_errors if "status of 422" not in e]  # the refusal
+    page.locator("#model-pin-0").select_option("P")
+    page.locator("#model-pin-2").select_option("K")
+    page.locator("#model-check").click()
+    expect(page.locator("#model-result")).to_contain_text("Amplification factor")
+    expect(page.locator("#model-result")).to_contain_text("plate 100 V, grid 0 V")
+    expect(page.locator("#model-starved")).to_contain_text("plate 9 V, grid 0 V")
+    page.locator("#model-add").click()
+    expect(page.locator("#model-added")).to_contain_text("Added A12AU7")
+    models = page.evaluate("fetch('api/models').then((r) => r.json())")
+    assert "A12AU7" in models["triode"]
 
 
 def test_guide_pages_change_without_reloading(page: Page, base_url: str) -> None:

@@ -14,6 +14,8 @@ from solum.models import (
     logical_lines,
     model_cards_text,
     parse_model_cards,
+    pspice_functions,
+    strip_comment,
 )
 
 LIBRARY = Path(__file__).parents[2] / "library" / "models"
@@ -58,6 +60,33 @@ def test_clean_card_drops_star_hash_and_ltspice_diode_labels() -> None:
     assert out.text == ".model 1N4148 D(is=2.52n)\n"
     assert out.ratings == {"if_avg": pytest.approx(0.2), "vr_max": 75.0}
     assert out.fixes[0].startswith("dropped a '*#' line")
+
+
+def test_an_inline_comment_is_dropped_before_continuations_join() -> None:
+    """Koren's cards (D-481): a `;` comment on the .subckt line must not swallow the
+    `+ PARAMS:` line after it; a `*` line is a comment whole, its `;` included."""
+    assert strip_comment(".SUBCKT 12AX7 1 2 3 ; P G C") == ".SUBCKT 12AX7 1 2 3"
+    assert strip_comment("R1 1 2 1k $ a note") == "R1 1 2 1k"
+    assert strip_comment("* pins; P G K") == "* pins; P G K"
+    assert strip_comment("V1 a$b 0 1") == "V1 a$b 0 1"  # a $ inside a word isn't one
+    text = ".SUBCKT T 1 2 3 ; P G C\n+ PARAMS: MU=100 ; mu\n+ KP=600\nRCP 1 3 1G ; leak\n"
+    assert logical_lines(text) == [".SUBCKT T 1 2 3 PARAMS: MU=100 KP=600", "RCP 1 3 1G"]
+
+
+def test_pspice_functions_ngspice_lacks_are_rewritten() -> None:
+    """D-481: PWRS(x,y) is sign(x)·|x|^y, ngspice's sgn(x)*pwr(x,y); LIMIT{x,lo,hi} is
+    min(max(x,lo),hi); nested ones and either bracket; anything else is left alone."""
+    assert pspice_functions("G1 1 3 VALUE={PWRS(V(7),EX)/K}") == (
+        "G1 1 3 VALUE={(sgn(V(7))*pwr(V(7),EX))/K}", {"pwrs"})  # fmt: skip
+    assert pspice_functions("E2 3 0 VALUE={LIMIT{V(P,K)/5,0,1}}") == (
+        "E2 3 0 VALUE={min(max(V(P,K)/5,0),1)}", {"limit"})  # fmt: skip
+    nested, names = pspice_functions("x={limit(pwrs(V(a),1.5), 0, 2)}")
+    assert nested == "x={min(max((sgn(V(a))*pwr(V(a),1.5)),0),2)}" and names == {"limit", "pwrs"}
+    for left in ("x={PWR(V(1),1.5)}", "x={pwrs(V(1))}", "x={limit(1,2}", "unlimited(1,2,3)"):
+        assert pspice_functions(left) == (left, set())
+    cleaned = clean_card(".subckt T a b\nB1 a b I=pwrs(V(a,b),1.5)\n.ends\n")
+    assert "B1 a b I=(sgn(V(a,b))*pwr(V(a,b),1.5))" in cleaned.text
+    assert cleaned.fixes == ["rewrote PSpice's PWRS(x,y) as sgn(x)*pwr(x,y), which ngspice reads"]
 
 
 def test_clean_card_keeps_subcircuits_and_wraps_long_cards() -> None:

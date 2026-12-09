@@ -579,13 +579,18 @@ def triode_point(engine: SimEngine, models: ModelLibrary, model: Model, va: floa
                  vgk: float) -> tuple[float, float, float, float]:  # fmt: skip
     """A triode at a fixed bias, as a sheet's typical characteristics give it: plate
     current (A), transconductance (S), plate resistance (Ω) and amplification factor, the
-    slopes by central differences (`TRIODE_STEP`). Plate and grid on sources, cathode at 0."""
+    slopes by central differences (`TRIODE_STEP`). Plate and grid on sources, cathode at 0.
+    A plate current that doesn't rise with the plate voltage (cut off, or a card with its
+    nodes astray, D-481) has an infinite plate resistance, and μ is then 0 unless gm isn't."""
     dg, da = TRIODE_STEP
     ia = _triode_ia_at(engine, models, model, va, vgk)
     gm = (_triode_ia_at(engine, models, model, va, vgk + dg)
           - _triode_ia_at(engine, models, model, va, vgk - dg)) / (2 * dg)  # fmt: skip
-    ra = 2 * da / (_triode_ia_at(engine, models, model, va + da, vgk)
-                   - _triode_ia_at(engine, models, model, va - da, vgk))  # fmt: skip
+    rise = (_triode_ia_at(engine, models, model, va + da, vgk)
+            - _triode_ia_at(engine, models, model, va - da, vgk))  # fmt: skip
+    if rise <= 0:
+        return ia, gm, math.inf, math.inf if gm > 0 else 0.0
+    ra = 2 * da / rise
     return ia, gm, ra, gm * ra
 
 

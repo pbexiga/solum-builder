@@ -539,15 +539,29 @@ def load_model(path: Path) -> Model:
     return Model(info=info, card=card)
 
 
+_INLINE_COMMENT = re.compile(r";|\s\$")  # where a line's own comment starts (ngspice's)
+
+
+def strip_comment(line: str) -> str:
+    """A SPICE line without its inline comment (after `;`, or ` $`), as ngspice reads it:
+    Koren's `.SUBCKT 12AX7 1 2 3 ; P G C` has three nodes. A `*` comment line is kept whole."""
+    if line.lstrip().startswith("*"):
+        return line
+    found = _INLINE_COMMENT.search(line)
+    return (line[: found.start()] if found else line).rstrip()
+
+
 def logical_lines(text: str) -> list[str]:
-    """SPICE lines with `+` continuations joined onto the line they continue."""
+    """SPICE lines with `+` continuations joined onto the line they continue, each physical
+    line's inline comment dropped first (`strip_comment`), so a comment on a `.subckt` line
+    can't swallow the `+ PARAMS:` line after it."""
     out: list[str] = []
     for raw in text.splitlines():
-        stripped = raw.strip()
+        stripped = strip_comment(raw).strip()
         if stripped.startswith("+") and out:
             out[-1] += " " + stripped[1:].strip()
         else:
-            out.append(raw.rstrip())
+            out.append(strip_comment(raw.rstrip()))
     return out
 
 
@@ -585,18 +599,22 @@ def clean_card(text: str) -> CleanedCard:
     """Apply the D-029 fixes so ngspice 44 loads a published card cleanly.
 
     Drops `*#` lines (ngspice runs them as commands), moves LTspice-only `mfg`, `Vceo`,
-    `Icrating`, `Iave` and `Vpk` into metadata, and drops params ngspice doesn't know.
+    `Icrating`, `Iave` and `Vpk` into metadata, drops params ngspice doesn't know, and
+    rewrites the PSpice functions ngspice's default mode lacks (`pspice_functions`, D-481).
     """
     fixes: list[str] = []
     manufacturer = ""
     ratings: dict[str, float] = {}
     out: list[str] = []
+    rewritten: set[str] = set()
     for line in logical_lines(text):
         stripped = line.strip()
         if stripped.startswith("*#"):
             fixes.append("dropped a '*#' line (ngspice runs those as commands)")
             continue
         if not stripped.lower().startswith(".model"):
+            line, names = pspice_functions(line) if not stripped.startswith("*") else (line, set())
+            rewritten |= names
             out.append(line)
             continue
         card = parse_model_line(stripped)
@@ -617,7 +635,60 @@ def clean_card(text: str) -> CleanedCard:
             if dropped:
                 fixes.append(f"dropped {', '.join(dropped)} (not supported by ngspice's JFET)")
         out.append(ModelCard(card.name, card.type, params).text())
+    fixes += [_PSPICE_SAID[n] for n in sorted(rewritten)]
     return CleanedCard("\n".join(out).strip() + "\n", fixes, manufacturer, ratings)
+
+
+# PSpice functions ngspice's default mode lacks (T1's spike on Koren's, Duncan's and Ayumi's
+# triode cards found these two), and what each becomes: `sgn` and `pwr` (|x|^y) are ngspice's
+_PSPICE_FUNCTION = re.compile(r"\b(pwrs|limit)\s*(?=[({])", re.IGNORECASE)
+_PSPICE_SAID = {
+    "pwrs": "rewrote PSpice's PWRS(x,y) as sgn(x)*pwr(x,y), which ngspice reads",
+    "limit": "rewrote PSpice's LIMIT{x,lo,hi} as min(max(x,lo),hi), which ngspice reads",
+}
+
+
+def pspice_functions(line: str) -> tuple[str, set[str]]:
+    """`line` with PSpice's `PWRS(x,y)` and `LIMIT{x,lo,hi}` (or with round brackets)
+    rewritten as ngspice reads them, nested ones too, and the names of those it rewrote.
+    Not `set ngbehavior=ps`: that changes how ngspice parses every card in the netlist."""
+    out, at, names = "", 0, set[str]()
+    while (found := _PSPICE_FUNCTION.search(line, at)) is not None:
+        args, end = _call_args(line, found.end())
+        if args is None or len(args) != (2 if found.group(1).lower() == "pwrs" else 3):
+            out, at = out + line[at : found.end()], found.end()  # not a call we know: as it is
+            continue
+        name = found.group(1).lower()
+        inner = [pspice_functions(x) for x in args]
+        a = [x for x, _ in inner]
+        names |= {name}.union(*(n for _, n in inner))
+        out += line[at : found.start()]
+        out += f"(sgn({a[0]})*pwr({a[0]},{a[1]}))" if name == "pwrs" else (
+            f"min(max({a[0]},{a[1]}),{a[2]})"
+        )  # fmt: skip
+        at = end
+    return out + line[at:], names
+
+
+def _call_args(text: str, start: int) -> tuple[list[str] | None, int]:
+    """The comma-separated arguments of the balanced `(...)` or `{...}` at `text[start]`,
+    and the index after it; (None, start) when it isn't closed."""
+    depth, args, current = 0, list[str](), ""
+    for i in range(start, len(text)):
+        ch = text[i]
+        if ch in "({":
+            depth += 1
+            if depth == 1:
+                continue
+        elif ch in ")}":
+            depth -= 1
+            if depth == 0:
+                return [*args, current.strip()], i + 1
+        elif ch == "," and depth == 1:
+            args, current = [*args, current.strip()], ""
+            continue
+        current += ch
+    return None, start
 
 
 def model_cards_text(models: Iterable[Model]) -> str:

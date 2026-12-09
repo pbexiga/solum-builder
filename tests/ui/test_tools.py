@@ -214,7 +214,8 @@ def test_parts_list_words(js: Page) -> None:
         const p = await m('parts.js');
         const e = (id, type, origin, extra = {}) => ({ id, type, description: id + ' part', maker: 'Philips', origin,
           origin_detail: 'BJT.lib', datasheet: '', package: '', sheet: '', figure: '', note: '', checks: 3, unchecked: [], ...extra });
-        const all = [e('1N34A', 'diode', 'library'), e('BC109C', 'bjt', 'library'), e('X1', 'widget', 'maker')];
+        const all = [e('1N34A', 'diode', 'library'), e('BC109C', 'bjt', 'library'), e('X1', 'widget', 'maker'),
+          e('ECC88', 'triode', 'ours')];
         return {
           order: p.partGroups(all, '').map((g) => g.name),
           search: p.partGroups(all, 'philips bc1').flatMap((g) => g.entries.map((x) => x.id)),
@@ -234,7 +235,7 @@ def test_parts_list_words(js: Page) -> None:
         };
         """,
     )
-    assert r["order"] == ["Transistors (BJT)", "Diodes", "widget"]
+    assert r["order"] == ["Transistors (BJT)", "Diodes", "Tubes", "widget"]  # tubes had no heading
     assert r["search"] == ["BC109C"]
     assert r["library"].startswith(
         "Philips' card, as published in a SPICE library (KiCad-Spice-Library, BJT.lib)"
@@ -244,7 +245,7 @@ def test_parts_list_words(js: Page) -> None:
                            "figure the sheet gives no limit for:")  # fmt: skip
     assert r["none"] == "No datasheet limits to check it against."
     # 9c: within a type, yours first; the filter buttons keep yours or the stock ones
-    assert r["yoursFirst"] == [["ZZ-mine", "BC109C"], ["1N34A"], ["X1"]]
+    assert r["yoursFirst"] == [["ZZ-mine", "BC109C"], ["1N34A"], ["ECC88"], ["X1"]]
     assert r["yours"] == [["ZZ-mine"]]
     assert r["stock"] == [["BC109C"]]
     assert r["nothing"] == 0

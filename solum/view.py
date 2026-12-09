@@ -327,8 +327,9 @@ def pin_number(part: Part, pin: str, models: ModelLibrary | None) -> int | None:
 
 def spare_pins(part: Part, models: ModelLibrary | None) -> dict[str, SparePin]:
     """The pins whose meaning is this chip's own within its family (a charge pump's 1, 6,
-    7), by pin, from its model's record (D-468); none for any other part."""
-    if not isinstance(part, ChargePump) or models is None or part.model not in models:
+    7; an ECC88's pin 9, the screen where a 12AX7 has its heater's centre tap, D-482), by
+    pin, from its model's record (D-468); none for any other part."""
+    if not isinstance(part, ChargePump | Heater) or models is None or part.model not in models:
         return {}
     package = models.get(part.model).info.package
     return package.spare if package else {}

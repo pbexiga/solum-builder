@@ -21,8 +21,10 @@ from solum.model_import import (
     suggested_id,
 )
 from solum.models import Model, ModelError, ModelLibrary, load_model, load_models
-from solum.netlist import Ac, Op, generate_netlist
+from solum.netlist import Ac, Op, generate_netlist, heater_ohms
 from solum.stripboard.footprints import one_board_part
+from solum.stripboard.offboard import tube_pin_word
+from solum.wiring import heater_step
 
 LIBRARY = load_models([Path(__file__).parents[2] / "library" / "models"])
 TABLE = footprint_table(Path(__file__).parents[2] / "library")
@@ -455,3 +457,40 @@ def test_the_miller_calculator_reads_an_added_triodes_capacitors() -> None:
     assert parts["T3-mine"]["across"] == "" and "type them from its data sheet" in (
         parts["T3-mine"]["note"])  # fmt: skip
     assert parts["12AX7"]["note"] == "from its data sheet"  # ours, as before
+
+
+def test_an_ecc88s_socket_has_one_filament_and_its_pin_9_the_screen() -> None:
+    """D-482: an ECC88 (6DJ8, 6922) goes in its own socket, read from JJ's and Philips'
+    sheets: the 12AX7's layout, 6.3 V at 365 mA across pins 4 and 5 only, pin 9 the screen
+    (the heater part's CT pin named as its own), so its heater is one 17.3 Ω filament with
+    the CT pin held by a leak, and the wire list and socket call pin 9 the screen."""
+    assert cards_in(".subckt 6DJ8 1 2 3\nB1 1 2 I=0\n.ends\n")[0].socket == "ECC88"
+    assert cards_in(".subckt ACME 1 2 3\nB1 1 2 I=0\n.ends\n")[0].socket == "12AX7"
+    m = make_model(TRIODES, "ACMEAX7", "triode", "E88", "t.lib", LIBRARY, fake_measure,
+                   tube=TubeSpec(socket="ECC88")).model  # fmt: skip
+    package, stock = m.info.package, LIBRARY.get("12AX7").info.package
+    assert package is not None and stock is not None and package.pins == stock.pins
+    assert package.spare["CT"].name == "S" and package.source.startswith("As the ECC88's")
+    assert {k: m.info.ratings[k] for k in ("heater_v", "heater_i")} == {
+        "heater_v": 6.3, "heater_i": 0.365,
+    }  # fmt: skip
+    assert "If = 365 mA" in m.info.rating_sources["heater_i"]
+    assert not m.heater_tap and LIBRARY.get("12AX7").heater_tap
+    assert heater_ohms(m) == pytest.approx(6.3 / 0.365)
+    assert (m.chip_spec() or {})["heater"] == {"volts": 6.3, "amps": 0.365, "tap": False}
+    lib = ModelLibrary({"E88": m})
+    c = (
+        CircuitBuilder("t").rail("V+", 6.3)
+        .part("V1A", "triode", "V+", "0", "0", model="E88", half="a")
+        .part("V1B", "triode", "V+", "0", "0", model="E88", half="b")
+        .part("V1C", "heater", "V+", "s", "0", model="E88")
+        .build()
+    )  # fmt: skip
+    lines = generate_netlist(c, lib, Op()).text.splitlines()
+    heater = [ln for ln in lines if ln.startswith("R_V1C")]
+    assert heater == ["R_V1C_1 v_ 0 17.2602739726", "R_V1C_S s 0 1e+12"]  # F1 on V+, F2 on 0
+    assert heater_step(c, "V1", {"F1": 4, "F2": 5, "CT": 9}, tap=False) == (
+        "Heater at 6.3 V: the supply across pins 4 and 5; pin 9, the screen, left open."
+    )
+    assert tube_pin_word(c.part("V1C"), "CT", lib) == "screen"
+    assert tube_pin_word(c.part("V1C"), "F1", lib) == "heater"

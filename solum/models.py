@@ -279,6 +279,15 @@ class Model:
         pins = self.info.package.pins if self.info.package else {}
         return self.info.type == "regulator" and "adj" in pins
 
+    @property
+    def heater_tap(self) -> bool:
+        """A tube whose heater has a centre tap (pin 9 on a 12AX7: 12.6 V across the ends,
+        or 6.3 V against the tap, D-427). False where the record names the heater part's
+        CT pin as something else of its own (`spare`): an ECC88's pin 9 is the screen
+        between its two systems, and its one filament takes 6.3 V across F1 and F2 (D-482)."""
+        package = self.info.package
+        return not (package and "CT" in package.spare)
+
     def part_pins(self) -> dict[str, int]:
         """The package's pin numbers under the part's own pin names: an adjustable
         regulator's `adj` is the part's `gnd` (D-436); everything else as the record has it."""
@@ -424,7 +433,8 @@ class Model:
         }
         ratings = self.info.ratings
         if "heater_v" in ratings and "heater_i" in ratings:  # a tube's, at 6.3 V (D-427)
-            spec["heater"] = {"volts": ratings["heater_v"], "amps": ratings["heater_i"]}
+            spec["heater"] = {"volts": ratings["heater_v"], "amps": ratings["heater_i"],
+                              "tap": self.heater_tap}  # fmt: skip
         return spec
 
     def pin_number(self, pin: str, half: str | None = None) -> int | None:

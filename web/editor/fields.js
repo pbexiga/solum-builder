@@ -572,14 +572,15 @@ function tubeFields(part, ctx) {
   const name = part.ref.slice(0, -1);
   const refs = [`${name}A`, `${name}B`, `${name}C`];
   const heat = chip?.heater;
-  const draws = heat ? `It draws ${Math.round(heat.amps * 1000)} mA at ${heat.volts} V, ${Math.round(heat.amps * 500)} mA at ${heat.volts * 2} V.` : "";
+  const draws = !heat ? "" : heat.tap === false ? `It draws ${Math.round(heat.amps * 1000)} mA at ${heat.volts} V.`
+    : `It draws ${Math.round(heat.amps * 1000)} mA at ${heat.volts} V, ${Math.round(heat.amps * 500)} mA at ${heat.volts * 2} V.`;
   return [
     { ...select("model", "Model", part.model, modelOptions(ctx.models.triode ?? [], part.model, ctx.models.yours)),
       hint: `One model for the tube: changing it changes ${refs.join(", ")}.` },
     { ...readonly("chip", "Tube", `${name}, a dual triode: ${refs[0]} and ${refs[1]}, heater ${refs[2]}`,
       chip?.package ? `Pin numbers: its socket's, ${chip.package.name}.` : "No pin numbers: this model's datasheet couldn't be checked."),
       ...(chip?.package ? { about: `The pin numbers are from ${chip.package.source}.` } : {}) },
-    ...(part.type === "heater" ? [readonly("wiring", "Heater", "12.6 V across pins 4 and 5, or 6.3 V with 4 and 5 joined against 9", draws)] : []),
+    ...(part.type === "heater" ? [readonly("wiring", "Heater", heat?.tap === false ? "6.3 V across pins 4 and 5 (one filament: pin 9 is the screen)" : "12.6 V across pins 4 and 5, or 6.3 V with 4 and 5 joined against 9", draws)] : []),
     ...chipPins(part, part.type === "heater" ? "heater" : "triode", chip, ctx.view),
   ];
 }
@@ -609,7 +610,10 @@ function chipPins(part, kind, chip, view) {
   return pins.map(({ pin, n }) => {
     const net = netOf(pin);
     const value = !net ? "not drawn" : joined(net, pin) ? net : "not connected";
-    const row = readonly(`pin_${pin}`, n ? `Pin ${n} · ${PIN_ROLES[/** @type {keyof typeof PIN_ROLES} */ (pin)]}` : PIN_ROLES[/** @type {keyof typeof PIN_ROLES} */ (pin)], value, pinHandling(pin, chip));
+    // a pin the model's record names as its own (an ECC88's pin 9, the screen, D-482)
+    const spare = part.type === "heater" ? chip?.package?.spare?.[pin] : undefined;
+    const role = spare ? "screen" : PIN_ROLES[/** @type {keyof typeof PIN_ROLES} */ (pin)];
+    const row = readonly(`pin_${pin}`, n ? `Pin ${n} · ${role}` : role, value, spare ? spare.does : pinHandling(pin, chip));
     return pin === "V+" ? { ...row, about: "The chip's power, V+ and V−, wired like any pin: its label names the supply (double-click the label to change it, e.g. to V+F)." } : row;
   });
 }

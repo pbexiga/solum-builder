@@ -32,6 +32,7 @@ from solum.models import (
     Package,
     Quantity,
     Source,
+    SparePin,
     Validation,
     clean_card,
     logical_lines,
@@ -76,10 +77,61 @@ TRIODE_POINTS: list[tuple[re.Pattern[str], tuple[float, float]]] = [
     (re.compile(r"ECC88|E88CC|6DJ8|6922|7308", re.IGNORECASE), (90.0, -1.3)),
 ]
 TRIODE_POINT = (250.0, -2.0)  # the 12AX7's and the 12AT7's
-# the sockets an added triode may be in, by the stock tube whose package and heater it takes
+# the sockets an added triode may be in: a stock tube's (its package and heater taken), or
+# one written here from its sheets when no stock tube has it (`TRIODE_SOCKET_RECORDS`)
 TRIODE_SOCKETS = {
     "12AX7": "as the 12AX7 (9-pin noval: heater 12.6 V, or 6.3 V with its centre tap)",
+    "ECC88": "as the ECC88, 6DJ8, 6922 (9-pin noval: heater 6.3 V, pin 9 the screen)",
 }
+_ECC88_JJ = (
+    "JJ Electronic E88CC (ECC88, 6922) data sheet, catalogue pages 12-13 "
+    "(https://www.audiophonics.fr/images2/6186/E88CC.pdf, retrieved 2026-12-09)"
+)
+_ECC88_PHILIPS = (
+    "Philips ECC88 data sheet (1.1.1958), page 1 "
+    "(https://frank.pocnet.net/sheets/030/e/ECC88.pdf, retrieved 2026-12-09)"
+)
+# an ECC88's socket (D-482): the 12AX7's layout (unit A the unprimed on 6-8), but one 6.3 V
+# filament across pins 4 and 5 and pin 9 the screen between its systems: the heater part's
+# CT pin, named as the screen (`Package.spare`), so nothing treats it as a centre tap
+TRIODE_SOCKET_RECORDS: dict[str, tuple[Package, dict[str, float], dict[str, str]]] = {
+    "ECC88": (
+        Package(
+            name="9-pin noval",
+            pins={
+                "b.P": 1,
+                "b.G": 2,
+                "b.K": 3,
+                "F1": 4,
+                "F2": 5,
+                "a.P": 6,
+                "a.G": 7,
+                "a.K": 8,
+                "CT": 9,
+            },
+            spare={
+                "CT": SparePin(
+                    name="S",
+                    does="the screen between the two systems, not a heater tap: "
+                    "wire it to ground (or leave it open)",
+                    source=f"{_ECC88_PHILIPS}: pin 9 labelled s, the capacitances given to "
+                    f"k+f+s; {_ECC88_JJ} draws it joined to the screen between the systems",
+                )
+            },
+            source=f"{_ECC88_JJ}, base diagram (noval, bottom view): pins 1-3 plate, grid "
+            "and cathode of the primed system, 4 and 5 heater, 6-8 the unprimed, 9 "
+            f"the screen ({_ECC88_PHILIPS}); unit A the unprimed on 6-8, as the 12AX7",
+        ),
+        {"heater_v": 6.3, "heater_i": 0.365},
+        {
+            "heater_v": f"{_ECC88_JJ}: Uf = 6.3 V; {_ECC88_PHILIPS}: Vf = 6.3 V, A.C. or D.C. "
+            "parallel supply (no 12.6 V wiring: one filament, no centre tap)",
+            "heater_i": f"{_ECC88_JJ}: If = 365 mA; {_ECC88_PHILIPS}: If = 365 mA",
+        },
+    ),
+}
+# the family a card's name says, to its socket: an ECC88's has no centre tap
+_SOCKET_FAMILY = re.compile(r"ECC88|E88CC|6DJ8|6922|7308|6N23P|6N11", re.IGNORECASE)
 STARVED = (9.0, 0.0)  # where any right triode conducts: the node-order test and the 9 V reading
 # the packages an added MOSFET may say it comes in, with their legs (D-442): TO-92 parts put
 # the gate in the middle and differ in which end is the drain; TO-220 power MOSFETs are
@@ -228,7 +280,7 @@ def _subckt(head: str, comment: str, body: list[str], types: dict[str, tuple[str
     }
     package, said = package_in(comment)
     point = next((at for family, at in TRIODE_POINTS if family.search(name)), TRIODE_POINT)
-    socket = "12AX7"
+    socket = "ECC88" if _SOCKET_FAMILY.search(name) else "12AX7"
     return Found(name, SUBCKT, kinds, nodes, comment, {k: guesses[k] for k in kinds},
                  "p" if pchan else "n", package, said, point, socket)  # fmt: skip
 
@@ -464,20 +516,32 @@ def _tube(tube: TubeSpec, found: Found) -> TubeSpec:
     return TubeSpec(socket, ratings, tuple(points))
 
 
+def _socket(socket: str, models: ModelLibrary) -> tuple[Package, dict[str, float],
+                                                        dict[str, str]]:  # fmt: skip
+    """An added triode's socket (D-481, D-482): its package, heater ratings and where each
+    was read, as chosen when it was added: the stock tube's, or `TRIODE_SOCKET_RECORDS`'."""
+    as_ours = f"As the {socket}'s, chosen when it was added ({ADDED}): "
+    if socket in TRIODE_SOCKET_RECORDS:
+        package, heater, read = TRIODE_SOCKET_RECORDS[socket]
+    else:
+        stock = models.get(socket).info
+        assert stock.package is not None  # every stock tube has its socket's pins
+        package = stock.package
+        heater = {k: stock.ratings[k] for k in ("heater_v", "heater_i")}
+        read = {k: stock.rating_sources.get(k, stock.source.url) for k in heater}
+    return (package.model_copy(update={"source": as_ours + package.source}), dict(heater),
+            {k: as_ours + v for k, v in read.items()})  # fmt: skip
+
+
 def _as_tube(info: ModelInfo, tube: TubeSpec, models: ModelLibrary,
              own: dict[str, float]) -> ModelInfo:  # fmt: skip
     """An added triode's record: two sections and a heater in the stock tube's socket
     (`TRIODE_SOCKETS`: its package and heater copied, so the board, the heater rules and
     the wire list read it as ours), the sheet's ratings the user gave, and `va_min`, the
     lowest plate voltage it was checked at: below it nothing says the card holds (D-481)."""
-    stock = models.get(tube.socket).info
-    heater = {k: stock.ratings[k] for k in ("heater_v", "heater_i")}
-    as_ours = f"As the {tube.socket}'s, chosen when it was added ({ADDED}): "
-    sources = {k: as_ours + stock.rating_sources.get(k, stock.source.url) for k in heater}
+    package, heater, sources = _socket(tube.socket, models)
     given = tube.ratings or {}
     sources |= {k: f"From its data sheet, given when it was added ({ADDED})" for k in given}
-    assert stock.package is not None  # every stock tube has its socket's pins
-    package = stock.package.model_copy(update={"source": as_ours + stock.package.source})
     low = min(va for va, _ in tube.points)
     return info.model_copy(update={
         "channels": 2, "package": package, "ratings": {**own, **heater, **given},

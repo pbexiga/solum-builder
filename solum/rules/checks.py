@@ -1580,17 +1580,46 @@ def triode_grid_leak_high(ctx: Context) -> Iterator[Hit]:
                                        "model": p.model})  # fmt: skip
 
 
+def _heater_words(volts: float, tap: bool) -> dict[str, str]:
+    """heater-over-voltage's sentences for a heater with a centre tap (a 12AX7's: 6.3 V a
+    half, or 12.6 V across) or without one (an ECC88's one filament, D-482)."""
+    rated, both = _q(volts), _q(2 * volts)
+    if not tap:
+        return {
+            "across": "its heater",
+            "made": f"The heater is one filament made for {rated}, give or take a tenth "
+                    "(pin 9 is the screen between its two systems, not a centre tap).",
+            "usually": "There's no 12.6 V wiring for this tube.",
+            "wire": f"Feed pins 4 and 5 from a {rated} supply: drop the supply to it with a "
+                    "regulator, or put two of these heaters in series across 12.6 V.",
+        }  # fmt: skip
+    return {
+        "across": "a heater half",
+        "made": f"Each half of the heater is made for {rated}, give or take a tenth.",
+        "usually": f"Usually the heater is wired for {rated} (pins 4 and 5 joined against 9) "
+                   f"on a supply that wants the {both} wiring.",
+        "wire": f"For a {both} supply, wire the heater across pins 4 and 5 and leave pin 9 "
+                f"open; for {rated}, join pins 4 and 5 and feed pin 9. Or drop the supply to "
+                "it with a regulator.",
+    }  # fmt: skip
+
+
 @check("operating_point")
 def heater_over_voltage(ctx: Context) -> Iterator[Hit]:
     """A heater half with more than its sheet's voltage plus `HEATER_TOLERANCE`: wired for
     6.3 V on a 12 V supply. Under it is a design choice (a 12.6 V heater on 9 V)."""
     for p in ctx.parts(Heater):
-        rated = ctx.model(p).info.ratings["heater_v"]
-        halves = [ctx.v(p, "F1") - ctx.v(p, "CT"), ctx.v(p, "CT") - ctx.v(p, "F2")]
+        model = ctx.model(p)
+        rated = model.info.ratings["heater_v"]
+        halves = (
+            [ctx.v(p, "F1") - ctx.v(p, "CT"), ctx.v(p, "CT") - ctx.v(p, "F2")]
+            if model.heater_tap
+            else [ctx.v(p, "F1") - ctx.v(p, "F2")]  # one filament (D-482)
+        )
         worst = max(abs(h) for h in halves)
         if worst > rated * (1 + HEATER_TOLERANCE):
-            yield Hit(p.ref, values={"volts": _q(worst), "rated": _q(rated),
-                                     "both": _q(2 * rated), "model": p.model})  # fmt: skip
+            yield Hit(p.ref, values={"volts": _q(worst), "rated": _q(rated), "model": p.model,
+                                     **_heater_words(rated, model.heater_tap)})  # fmt: skip
 
 
 @check("operating_point")

@@ -921,35 +921,44 @@ def _triode(c: _Ctx, p: Triode) -> dict[str, Any]:
 
 def _heater(c: _Ctx, p: Heater) -> dict[str, Any]:
     """A tube's heater (D-427): what it draws from the supply (the current into its pins),
-    its power, the volts across each half, and the sheet's rating."""
+    its power, the volts across each half (across its one filament when it has no centre
+    tap, D-482), and the sheet's rating."""
     model = c.sim.models.get(p.model)
     ohms = heater_ohms(model)
     f1, ct, f2 = (c.v(p, pin) for pin in ("F1", "CT", "F2"))
-    first, second = (f1 - ct) / ohms, (ct - f2) / ohms  # each half's current, F1 to F2
-    drawn = sum(i for i in (first, -second, second - first) if i > 0)  # into F1, F2, CT
     ratings = model.info.ratings
     volts, amps = ratings["heater_v"], ratings["heater_i"]
-    low = min(abs(f1 - ct), abs(ct - f2))
+    if model.heater_tap:
+        first, second = (f1 - ct) / ohms, (ct - f2) / ohms  # each half's current, F1 to F2
+        drawn = sum(i for i in (first, -second, second - first) if i > 0)  # into F1, F2, CT
+        halves = [f1 - ct, ct - f2]
+        power = ohms * (first**2 + second**2)
+        rated = (f"{format_quantity(volts, 'V')} at {format_quantity(amps, 'A')}, or "
+                 f"{format_quantity(2 * volts, 'V')} at {format_quantity(amps / 2, 'A')} across "
+                 "F1 and F2")  # fmt: skip
+    else:
+        drawn, halves = abs(f1 - f2) / ohms, [f1 - f2]
+        power = (f1 - f2) ** 2 / ohms
+        rated = f"{format_quantity(volts, 'V')} at {format_quantity(amps, 'A')} across F1 and F2"
+    low = min(abs(h) for h in halves)
     # under-heated past the sheet's tolerance: a design choice (a 12.6 V heater on 9 V), shown
     # here rather than in Problems; over it, heater-over-voltage (D-429)
     under = (
-        f"{format_quantity(low, 'V')} a half, {(1 - low / volts):.0%} under its "
-        f"{format_quantity(volts, 'V')}: it runs cooler than the sheet's figures assume (the "
-        "model doesn't follow it)"
+        f"{format_quantity(low, 'V')} {'a half' if len(halves) == 2 else 'across it'}, "
+        f"{(1 - low / volts):.0%} under its {format_quantity(volts, 'V')}: it runs cooler than "
+        "the sheet's figures assume (the model doesn't follow it)"
         if 0 < low < volts * (1 - HEATER_TOLERANCE)
         else None
     )
     return {
         "current": drawn,
-        "power": ohms * (first**2 + second**2),
-        "halves": [f1 - ct, ct - f2],
+        "power": power,
+        "halves": halves,
         "rated": {"v": volts, "i": amps},
         "display": {
             "current": format_quantity(drawn, "A"),
-            "power": format_quantity(ohms * (first**2 + second**2), "W"),
-            "rated": f"{format_quantity(volts, 'V')} at {format_quantity(amps, 'A')}, or "
-            f"{format_quantity(2 * volts, 'V')} at {format_quantity(amps / 2, 'A')} across "
-            "F1 and F2",
+            "power": format_quantity(power, "W"),
+            "rated": rated,
             "under": under,
         },
     }

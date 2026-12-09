@@ -12,10 +12,12 @@ import pytest
 
 from solum import model_checks
 from solum.circuit.build import CircuitBuilder
-from solum.model_import import check_apart, engine_measure, make_model
+from solum.circuit.schema import Circuit
+from solum.model_import import TubeSpec, check_apart, engine_measure, make_model
 from solum.models import ModelError, ModelLibrary, load_models
 from solum.netlist import Op, generate_netlist
 from solum.probe import part_view
+from solum.rules.run import Checker, rule_book
 from solum.sim.native import NativeNgspice
 from solum.simulate import Simulator
 from tests.unit.test_model_import import FILE
@@ -198,6 +200,40 @@ def test_a_stage_drawn_with_an_added_triode_runs_and_probes(engine: NativeNgspic
     assert d["ia"] == pytest.approx(ia, rel=0.01) and d["mu"] > 50
     on = np.interp(d["vak"], d["plate"]["bias"]["va"], d["plate"]["bias"]["ia"])
     assert on == pytest.approx(d["ia"], rel=0.02)
+
+
+def test_a_tube_in_the_ecc88_socket_heats_across_pins_4_and_5(engine: NativeNgspice) -> None:
+    """D-482: the ECC88's one filament, 6.3 V at 365 mA (JJ's and Philips' sheets), no
+    centre tap: 6.3 V across F1 and F2 draws 365 mA with pin 9 (the screen) on ground; the
+    part view reads one voltage across it; 12.6 V across it is over its voltage, worded
+    for a heater with no 12.6 V wiring. The screen left open still solves (its leak)."""
+    lib = ModelLibrary({i: LIBRARY.get(i) for i in LIBRARY.ids()})
+    lib.add(make_model(TRIODES, "ACMEAX7", "triode", "E88", "t.lib", lib, engine_measure(engine),
+                       tube=TubeSpec(socket="ECC88")).model)  # fmt: skip
+
+    def heated(volts: float, screen: str = "0") -> Circuit:
+        b = CircuitBuilder("ECC88 heater").rail("V+", 100.0)
+        b.part("R1", "resistor", "V+", "p", value="10k")
+        b.part("R2", "resistor", "k", "0", value="1k")
+        b.part("V2", "vsource", "vh", "0", value=str(volts))
+        b.part("V1A", "triode", "p", "0", "k", model="E88", half="a")
+        b.part("V1B", "triode", "V+", "0", "0", model="E88", half="b")
+        return b.part("V1C", "heater", pins={"F1": "vh", "CT": screen, "F2": "0"},
+                      model="E88").build()  # fmt: skip
+
+    sim = Simulator(engine, lib)
+    d = part_view(sim, heated(6.3), "V1C", "med")["detail"]
+    assert d["current"] == pytest.approx(0.365, rel=1e-6)
+    assert d["halves"] == [pytest.approx(6.3)] and d["display"]["under"] is None
+    assert d["display"]["rated"] == "6.3 V at 365 mA across F1 and F2"
+    assert part_view(sim, heated(6.3, "scr"), "V1C", "med")["detail"]["current"] == pytest.approx(
+        0.365, rel=1e-6
+    )
+    checker = Checker(rule_book(Path(__file__).parents[2] / "library"), lib)
+    over = [p for p in checker.check(heated(12.6), sim)[0] if p.rule == "heater-over-voltage"]
+    assert [p.message for p in over] == ["V1C has 12.6 V across its heater, over its 6.3 V (E88)."]
+    assert "no 12.6 V wiring" in over[0].why
+    assert not [p for p in checker.check(heated(6.3), sim)[0] if p.rule == "heater-over-voltage"]
 
 
 def test_the_fit_skills_tool_takes_a_published_triode_card(

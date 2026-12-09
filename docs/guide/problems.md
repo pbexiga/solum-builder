@@ -51,6 +51,7 @@ A tube stage has its own problems ([Tubes in pedals](tubes.md) explains the part
 - **Too much between heater and cathode**: the cathode sits further from the heater than the sheet allows (a cathode follower on a high-voltage supply, its heater at ground), which breaks down the insulation between them.
 - **Heater over its voltage**: usually a heater wired for 6.3 V on a 12 V supply. Under-heating isn't a problem (the Valvecaster does it on purpose); the heater's part view shows it.
 - **Spare triode**: one half of a tube wired to nothing. The fix says how to park it: grid and cathode to ground, plate open.
+- **Tube below where its model holds**: a tube model you added was checked from a plate voltage (often 250 V) and its stage runs below it. Its gain and clipping there may be well off ([Bringing your own tube model](models.md#bringing-your-own-tube-model)). The app's own tubes never get it.
 
 On a supply above 60 V DC, more is checked:
 

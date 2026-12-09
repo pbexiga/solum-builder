@@ -3,9 +3,10 @@ in `expect`, if any) and stays quiet on each `good` one (D-013, D-077)."""
 
 import pytest
 
+from solum.circuit.schema import Circuit
 from solum.rules.checks import CHECKS
 from solum.rules.rule import RuleBook
-from solum.rules.run import Checker, rule_book
+from solum.rules.run import Checker, Problem, rule_book
 from solum.simulate import Simulator
 from tests.rules.conftest import LIBRARY, fixture_circuit, fixture_problems
 
@@ -69,3 +70,24 @@ def test_a_board_rule_looks_at_the_board_showing_and_names_it(
     assert found and all(m.startswith("Board B (Build): ") for m in found)
     alone = [p.message for p in fixture_problems(bad, checker, sim) if p.rule == "strips-too-close"]
     assert alone and not alone[0].startswith("Board")
+
+
+def test_a_valvecaster_on_a_card_checked_at_250_v_warns_once_for_its_tube(
+    book: RuleBook, checker: Checker, sim: Simulator
+) -> None:
+    """T3's *Accept when* (D-485): the Valvecaster's one 12AU7 at 9 V, on a card known only
+    from 250 V, warns once naming both sections' plates; on our own 12AU7 it's silent."""
+    ours = fixture_circuit({"starter": "valvecaster"})
+    tubes = {"triode", "heater"}
+    added = ours.model_copy(update={"parts": [
+        p.model_copy(update={"model": "TESTTRIODE"}) if p.type in tubes else p
+        for p in ours.parts]})  # fmt: skip
+
+    def below(circuit: Circuit) -> list[Problem]:
+        return [p for p in checker.check(circuit, sim)[0] if p.rule == "triode-below-model"]
+
+    assert below(ours) == []
+    found = below(added)
+    assert len(found) == 1 and set(found[0].refs) == {"V1A", "V1B"}
+    assert "V1A's plate sits at" in found[0].message and "V1B's at" in found[0].message
+    assert "only known to hold from 250 V" in found[0].message

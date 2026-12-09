@@ -6,6 +6,7 @@ MOSFETs and triodes from a `.subckt`, with the user's say on which node is which
 D-441, D-481).
 """
 
+import hashlib
 import json
 import math
 import multiprocessing as mp
@@ -703,12 +704,18 @@ def _wrapper(model_id: str, found: Found, part_type: str, wired: dict[str, str],
 
 
 def _own_names(model_id: str, body: str) -> dict[str, str]:
-    """Each `.subckt` the file defines, by its name in lower case, to `<id>__<name>`: nested
+    """Each `.subckt` the file defines, by its name in lower case, to `<id>__<name>` (the
+    id made safe, below): nested
     in the wrapper isn't enough, as ngspice keeps a subcircuit's `PARAMS:` by name across
     the netlist, so a card's own 12AX7 met the stock 12AX7 there and neither ran (D-483)."""
     names = (ln.split()[1] for ln in body.splitlines()
              if ln.lower().startswith(".subckt ") and len(ln.split()) > 1)  # fmt: skip
-    return {n.lower(): f"{model_id}__{n}" for n in names}
+    # a `-` or `.` in a subcircuit with PARAMS: reads as arithmetic to ngspice: the id's
+    # other characters as `_`, and a few hex of its hash so two ids can't meet there
+    tag = re.sub(r"[^A-Za-z0-9_]", "_", model_id)
+    if tag != model_id:
+        tag += "_" + hashlib.sha256(model_id.encode()).hexdigest()[:6]
+    return {n.lower(): f"{tag}__{n}" for n in names}
 
 
 def _renamed(body: str, own: dict[str, str]) -> str:

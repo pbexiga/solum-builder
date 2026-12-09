@@ -239,10 +239,11 @@ def test_a_tube_in_the_ecc88_socket_heats_across_pins_4_and_5(engine: NativeNgsp
 def test_an_added_card_named_as_a_stock_model_runs_beside_it(engine: NativeNgspice) -> None:
     """D-483: Koren's card is a .subckt called 12AX7 with PARAMS:, as the stock 12AX7's is
     called; one circuit with both tubes failed to load until the card's own subcircuits
-    were renamed inside its wrapper. Each now runs as it does alone."""
+    were renamed inside its wrapper. Each now runs as it does alone. Its id has a `-`,
+    which ngspice reads as a minus in a subcircuit name with PARAMS:."""
     lib = ModelLibrary({i: LIBRARY.get(i) for i in LIBRARY.ids()})
     koren = TRIODES.replace("ACMEAX7", "12AX7")
-    lib.add(make_model(koren, "12AX7", "triode", "K12AX7", "t.lib", lib,
+    lib.add(make_model(koren, "12AX7", "triode", "K-12AX7", "t.lib", lib,
                        engine_measure(engine)).model)  # fmt: skip
 
     def stage(*models: str) -> Circuit:
@@ -257,9 +258,9 @@ def test_an_added_card_named_as_a_stock_model_runs_beside_it(engine: NativeNgspi
         return b.build()
 
     sim = Simulator(engine, lib)
-    both = sim.op(stage("12AX7", "K12AX7")).voltages
+    both = sim.op(stage("12AX7", "K-12AX7")).voltages
     assert both["p0"] == pytest.approx(sim.op(stage("12AX7")).voltages["p0"], rel=1e-6)
-    assert both["p1"] == pytest.approx(sim.op(stage("K12AX7")).voltages["p0"], rel=1e-6)
+    assert both["p1"] == pytest.approx(sim.op(stage("K-12AX7")).voltages["p0"], rel=1e-6)
     assert abs(both["p0"] - both["p1"]) > 1.0  # two different tubes
 
 

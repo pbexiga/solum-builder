@@ -1,18 +1,25 @@
 """Tools → Add a model through real ngspice (9c): an LTspice-style card from a maker's
 file is cleaned, renamed and measured, and its figures are a real part's."""
 
+import importlib.util
 import itertools
+import json
 import time
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from solum import model_checks
 from solum.circuit.build import CircuitBuilder
-from solum.model_import import check_apart, engine_measure, make_model
+from solum.circuit.schema import Circuit
+from solum.model_import import TubeSpec, check_apart, engine_measure, make_model
 from solum.models import ModelError, ModelLibrary, load_models
 from solum.netlist import Op, generate_netlist
+from solum.probe import part_view
+from solum.rules.run import Checker, rule_book
 from solum.sim.native import NativeNgspice
+from solum.simulate import Simulator
 from tests.unit.test_model_import import FILE
 
 pytestmark = pytest.mark.sim
@@ -129,3 +136,162 @@ def test_a_makers_mosfet_subcircuit_checks_and_refuses_a_wrong_order(
     assert got["vgs_th"] == pytest.approx(-2.2, abs=0.02)  # VTO -2, KP 0.05: 0.2 V past it
     with pytest.raises(ModelError, match="Or it's a P-channel part"):
         make_model(MOSFETS, "ACME250", "mosfet", "A", "m.lib", LIBRARY, measure, polarity="n")
+
+
+TRIODES = (Path(__file__).parents[1] / "fixtures" / "models" / "triodes_own.lib").read_text()
+
+
+def test_an_added_triode_reads_its_own_equations(engine: NativeNgspice) -> None:
+    """D-481: ACME3 is Child's law, Ia = 2 µA·(Va + 50·Vg)^1.5, so by hand at 250 V, -2 V:
+    2e-6 × 150^1.5 = 3.674 mA, gm = 1.5 × 2e-6 × √150 × 50 = 1.837 mA/V, μ = 50; at 9 V,
+    0 V: 2e-6 × 27 = 54 µA. A12AU7 (PSpice's LIMIT{} and PWRS, rewritten) at 250 V,
+    -8.5 V: 1e-5 × 105.5^1.5 = 10.84 mA, μ 17. Koren's form conducts as a 12AX7 does."""
+    measure = engine_measure(engine)
+    child = make_model(TRIODES, "ACME3", "triode", "T3", "t.lib", LIBRARY, measure)
+    got = {(c["quantity"], c.get("starved", False)): c["value"] for c in child.checks}
+    assert got[("ia", False)] == pytest.approx(3.674e-3, rel=1e-3)
+    assert got[("gm", False)] == pytest.approx(1.837e-3, rel=1e-3)
+    assert got[("mu", False)] == pytest.approx(50.0, rel=1e-3)
+    assert got[("ia", True)] == pytest.approx(54e-6, rel=1e-3)
+    au7 = make_model(TRIODES, "A12AU7", "triode", "AU7", "t.lib", LIBRARY, measure)
+    got = {c["quantity"]: c["value"] for c in au7.checks if not c.get("starved")}
+    assert got["ia"] == pytest.approx(10.84e-3, rel=1e-3)
+    assert got["mu"] == pytest.approx(17.0, rel=1e-3)
+    koren = make_model(TRIODES, "ACMEAX7", "triode", "AX7", "t.lib", LIBRARY, measure)
+    assert all(c["plausible"] for c in koren.checks)
+    got = {c["quantity"]: c["value"] for c in koren.checks if not c.get("starved")}
+    assert 0.5e-3 < got["ia"] < 2e-3 and 70 < got["mu"] < 100  # a 12AX7's 1.2 mA, μ 100
+
+
+def test_every_wrong_node_order_of_an_added_triode_is_refused(engine: NativeNgspice) -> None:
+    """D-481, as T1 found on seven published cards: at 9 V, 0 V each of the five wrong
+    orders of a triode's three nodes passes nothing, has gm at or below 0, or μ under 2."""
+    measure = engine_measure(engine)
+    for card in ("ACMEAX7", "A12AU7", "ACME3"):
+        right = {"ACME3": ("K", "G", "P")}.get(card, ("P", "G", "K"))
+        for order in itertools.permutations(right):
+            if order == right:
+                continue
+            with pytest.raises(ModelError, match="the node order is probably wrong"):
+                make_model(TRIODES, card, "triode", "T", "t.lib", LIBRARY, measure, list(order))
+
+
+def test_a_stage_drawn_with_an_added_triode_runs_and_probes(engine: NativeNgspice) -> None:
+    """The acceptance of T2: a common-cathode stage on 250 V with the added Koren-form
+    card in its socket runs, its heater draws the 12AX7's current, and its part view has
+    its bias point on its own plate curves."""
+    lib = ModelLibrary({i: LIBRARY.get(i) for i in LIBRARY.ids()})
+    lib.add(make_model(TRIODES, "ACMEAX7", "triode", "AX7", "t.lib", lib,
+                       engine_measure(engine)).model)  # fmt: skip
+    b = CircuitBuilder("250 V stage").rail("V+", 250.0).part("IN", "guitar", "in")
+    b.part("C1", "capacitor", "in", "g", value="22n").part("R1", "resistor", "g", "0", value="1M")
+    b.part("R2", "resistor", "V+", "p", value="100k").part("R3", "resistor", "k", "0", value="1k5")
+    b.part("C2", "capacitor", "p", "o", value="22n").part("R4", "resistor", "o", "0", value="330k")
+    b.part("V2", "vsource", "vh", "0", value="12.6")
+    b.part("V1A", "triode", "p", "g", "k", model="AX7", half="a")
+    b.part("V1B", "triode", "V+", "0", "0", model="AX7", half="b")
+    b.part("V1C", "heater", pins={"F1": "vh", "F2": "0"}, model="AX7")
+    circuit = b.part("OUT", "amp", "o").build()
+    sim = Simulator(engine, lib)
+    op = sim.op(circuit)
+    ia = (250.0 - op.voltages["p"]) / 100e3
+    assert 0.4e-3 < ia < 1.5e-3 and op.voltages["k"] == pytest.approx(ia * 1.5e3, rel=0.02)
+    d = part_view(sim, circuit, "V1A", "med")["detail"]
+    assert d["ia"] == pytest.approx(ia, rel=0.01) and d["mu"] > 50
+    on = np.interp(d["vak"], d["plate"]["bias"]["va"], d["plate"]["bias"]["ia"])
+    assert on == pytest.approx(d["ia"], rel=0.02)
+
+
+def test_a_tube_in_the_ecc88_socket_heats_across_pins_4_and_5(engine: NativeNgspice) -> None:
+    """D-482: the ECC88's one filament, 6.3 V at 365 mA (JJ's and Philips' sheets), no
+    centre tap: 6.3 V across F1 and F2 draws 365 mA with pin 9 (the screen) on ground; the
+    part view reads one voltage across it; 12.6 V across it is over its voltage, worded
+    for a heater with no 12.6 V wiring. The screen left open still solves (its leak)."""
+    lib = ModelLibrary({i: LIBRARY.get(i) for i in LIBRARY.ids()})
+    lib.add(make_model(TRIODES, "ACMEAX7", "triode", "E88", "t.lib", lib, engine_measure(engine),
+                       tube=TubeSpec(socket="ECC88")).model)  # fmt: skip
+
+    def heated(volts: float, screen: str = "0") -> Circuit:
+        b = CircuitBuilder("ECC88 heater").rail("V+", 100.0)
+        b.part("R1", "resistor", "V+", "p", value="10k")
+        b.part("R2", "resistor", "k", "0", value="1k")
+        b.part("V2", "vsource", "vh", "0", value=str(volts))
+        b.part("V1A", "triode", "p", "0", "k", model="E88", half="a")
+        b.part("V1B", "triode", "V+", "0", "0", model="E88", half="b")
+        return b.part("V1C", "heater", pins={"F1": "vh", "CT": screen, "F2": "0"},
+                      model="E88").build()  # fmt: skip
+
+    sim = Simulator(engine, lib)
+    d = part_view(sim, heated(6.3), "V1C", "med")["detail"]
+    assert d["current"] == pytest.approx(0.365, rel=1e-6)
+    assert d["halves"] == [pytest.approx(6.3)] and d["display"]["under"] is None
+    assert d["display"]["rated"] == "6.3 V at 365 mA across F1 and F2"
+    assert part_view(sim, heated(6.3, "scr"), "V1C", "med")["detail"]["current"] == pytest.approx(
+        0.365, rel=1e-6
+    )
+    checker = Checker(rule_book(Path(__file__).parents[2] / "library"), lib)
+    over = [p for p in checker.check(heated(12.6), sim)[0] if p.rule == "heater-over-voltage"]
+    assert [p.message for p in over] == ["V1C has 12.6 V across its heater, over its 6.3 V (E88)."]
+    assert "no 12.6 V wiring" in over[0].why
+    assert not [p for p in checker.check(heated(6.3), sim)[0] if p.rule == "heater-over-voltage"]
+
+
+def test_an_added_card_named_as_a_stock_model_runs_beside_it(engine: NativeNgspice) -> None:
+    """D-483: Koren's card is a .subckt called 12AX7 with PARAMS:, as the stock 12AX7's is
+    called; one circuit with both tubes failed to load until the card's own subcircuits
+    were renamed inside its wrapper. Each now runs as it does alone. Its id has a `-`,
+    which ngspice reads as a minus in a subcircuit name with PARAMS:."""
+    lib = ModelLibrary({i: LIBRARY.get(i) for i in LIBRARY.ids()})
+    koren = TRIODES.replace("ACMEAX7", "12AX7")
+    lib.add(make_model(koren, "12AX7", "triode", "K-12AX7", "t.lib", lib,
+                       engine_measure(engine)).model)  # fmt: skip
+
+    def stage(*models: str) -> Circuit:
+        b = CircuitBuilder("both").rail("V+", 250.0)
+        for n, m in enumerate(models):
+            v, r = f"V{n + 1}", 2 * n + 1
+            b.part(f"R{r}", "resistor", "V+", f"p{n}", value="100k")
+            b.part(f"R{r + 1}", "resistor", f"k{n}", "0", value="1k5")
+            b.part(f"{v}A", "triode", f"p{n}", "0", f"k{n}", model=m, half="a")
+            b.part(f"{v}B", "triode", "V+", "0", "0", model=m, half="b")
+            b.part(f"{v}C", "heater", "0", "0", "0", model=m)
+        return b.build()
+
+    sim = Simulator(engine, lib)
+    both = sim.op(stage("12AX7", "K-12AX7")).voltages
+    assert both["p0"] == pytest.approx(sim.op(stage("12AX7")).voltages["p0"], rel=1e-6)
+    assert both["p1"] == pytest.approx(sim.op(stage("K-12AX7")).voltages["p0"], rel=1e-6)
+    assert abs(both["p0"] - both["p1"]) > 1.0  # two different tubes
+
+
+def test_the_fit_skills_tool_takes_a_published_triode_card(
+    engine: NativeNgspice, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """D-481: `.claude/skills/fit-model/tools/add_model.py` reads a Koren-form card as
+    ngspice does (its `;` comments gone, the `+ PARAMS:` line joined, PWRS rewritten by
+    `clean_card`) and measures it in its own node order, P G K, without a wrapper."""
+    path = Path(__file__).parents[2] / ".claude" / "skills" / "fit-model" / "tools" / "add_model.py"
+    spec = importlib.util.spec_from_file_location("add_model", path)
+    assert spec is not None and spec.loader is not None
+    tool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tool)
+    fixture = Path(__file__).parents[1] / "fixtures" / "models" / "triodes_own.lib"
+    (tmp_path / "specs.py").write_text(f"""SPECS = [{{
+        "id": "AX7-koren", "type": "triode", "description": "a Koren-form test triode",
+        "src": {str(fixture)!r}, "url": "tests/fixtures", "retrieved": "2026-12-09",
+        "licence": "ours", "spice_name": "ACMEAX7", "pins": ["P", "G", "K"], "channels": 2,
+        "extract": "subckt", "ratings": {{"heater_v": 6.3, "heater_i": 0.3}},
+        "validation": [{{"quantity": "ia", "conditions": {{"va": 250, "vgk": -2}},
+                         "datasheet": {{"typ": 1.2e-3, "tol": 0.6e-3,
+                                       "source": "a 12AX7 sheet's typical"}}}}],
+    }}]
+""")
+    (tmp_path / "models").mkdir()
+    monkeypatch.setattr(tool, "ROOT", tmp_path / "models")
+    monkeypatch.setattr("sys.argv", ["add_model.py", str(tmp_path / "specs.py"), "AX7-koren"])
+    tool.main()
+    card = (tmp_path / "models" / "triode" / "AX7-koren.lib").read_text()
+    assert ".SUBCKT ACMEAX7 1 2 3 PARAMS: MU=96" in card and ";" not in card.split("\n", 2)[2]
+    assert "(sgn(V(7))*pwr(V(7),EX))" in card
+    record = json.loads((tmp_path / "models" / "triode" / "AX7-koren.json").read_text())
+    assert 0.5e-3 < record["validation"][0]["simulated"] < 2e-3

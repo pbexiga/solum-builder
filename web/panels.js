@@ -246,8 +246,9 @@ function partDetail(part) {
         rows: [
           ["Current", cell("current", d.display.current)],
           ["Power", cell("power", d.display.power)],
-          ["F1 to CT", cell("half-a", volts(d.halves[0]))],
-          ["CT to F2", cell("half-b", volts(d.halves[1]))],
+          // one filament without a centre tap (an ECC88's, D-482), else its two halves
+          ...(d.halves.length === 1 ? [["F1 to F2", cell("half-a", volts(d.halves[0]))]]
+            : [["F1 to CT", cell("half-a", volts(d.halves[0]))], ["CT to F2", cell("half-b", volts(d.halves[1]))]]),
           ["Rated", cell("rated", d.display.rated)],
           ...(d.display.under ? [["Under-heated", cell("under", d.display.under)]] : []),
         ],

@@ -97,6 +97,7 @@ from solum.simulate import OpResult, Simulator
 from solum.stripboard.board import BoardError, hole_name
 from solum.units import format_quantity, parse_value, series_values
 from solum.view import probe_nets, rail_nets, spare_pins
+from solum.words import listed
 
 # Design choices (D-077), not datasheet values:
 JFET_VDS_LOW = 1.0  # volts: less leaves a JFET stage almost no room to swing (SPEC §4)
@@ -247,13 +248,6 @@ def check(layer: Layer) -> Callable[[CheckFn], CheckFn]:
     return register
 
 
-def listing(items: list[str], shown: int = SHOWN_NETS) -> str:
-    """`a, b and c`; past `shown` items, `a, b, c and 2 more`."""
-    if len(items) > shown:
-        return f"{', '.join(items[:shown])} and {len(items) - shown} more"
-    return items[0] if len(items) == 1 else f"{', '.join(items[:-1])} and {items[-1]}"
-
-
 def _input_name(pin: str) -> str:
     """An op-amp input as printed: `+`, or a real minus sign (U+2212)."""
     return "+" if pin == "+" else chr(0x2212)
@@ -315,7 +309,7 @@ def _open_pins(ctx: Context, part: Part) -> str | None:
         found = [pin for pin in found if pin != "P"]  # a spare triode's plate, left open
     if not found:
         return None
-    return f"{'pin' if len(found) == 1 else 'pins'} {listing(found, 9)}"
+    return f"{'pin' if len(found) == 1 else 'pins'} {listed(found, 9)}"
 
 
 @check("topology")
@@ -355,7 +349,11 @@ def no_dc_path(ctx: Context) -> Iterator[Hit]:
     joined = graph.groups([*with_pins, GROUND], edges)
     floating = sorted(n for n in with_pins if GROUND not in joined[n])
     if floating:
-        which = f"net {floating[0]} has" if len(floating) == 1 else f"nets {listing(floating)} have"
+        which = (
+            f"net {floating[0]} has"
+            if len(floating) == 1
+            else f"nets {listed(floating, SHOWN_NETS)} have"
+        )
         yield Hit(nets=tuple(floating), values={"which": which})
 
 
@@ -694,7 +692,7 @@ def supply_sags(ctx: Context) -> Iterator[Hit]:
             parts = paths[net]
             yield Hit(parts[0], (net,), refs=parts[1:], values={
                 "net": net, "volts": _v(ctx.volts(net)), "rail": rail,
-                "rail_volts": _v(rail_volts), "parts": listing(list(parts), 9),
+                "rail_volts": _v(rail_volts), "parts": listed(list(parts), 9),
             })  # fmt: skip
 
 
@@ -1296,7 +1294,7 @@ def cap_no_kind(ctx: Context) -> Iterator[Hit]:
     """Capacitors with no type: one problem for them all."""
     found = _refs([p for p in ctx.circuit.parts if isinstance(p, Capacitor) and p.kind is None])
     if found:
-        which = f"{found[0]} has" if len(found) == 1 else f"{listing(list(found))} have"
+        which = f"{found[0]} has" if len(found) == 1 else f"{listed(list(found), SHOWN_NETS)} have"
         yield Hit(found[0], refs=found[1:], values={"which": which})
 
 
@@ -1320,7 +1318,7 @@ def cap_no_rating(ctx: Context) -> Iterator[Hit]:
     )  # fmt: skip
     if found:
         top = supply_top(ctx.circuit) or 9.0
-        which = f"{found[0]} has" if len(found) == 1 else f"{listing(list(found))} have"
+        which = f"{found[0]} has" if len(found) == 1 else f"{listed(list(found), SHOWN_NETS)} have"
         advice = cap_rating_advice(top)
         yield Hit(found[0], refs=found[1:], values={"which": which, "advice": advice})
 
@@ -1345,7 +1343,9 @@ def part_no_package(ctx: Context) -> Iterator[Hit]:
             by_model.setdefault(model, []).append(p)
     for model, parts in sorted(by_model.items()):
         refs = _refs(parts)
-        yield Hit(refs[0], refs=refs[1:], values={"model": model, "parts": listing(list(refs))})
+        yield Hit(
+            refs[0], refs=refs[1:], values={"model": model, "parts": listed(list(refs), SHOWN_NETS)}
+        )
 
 
 @check("topology")
@@ -1445,7 +1445,9 @@ def sim_no_dc_path(ctx: Context) -> Iterator[Hit]:
     by_node = {node.lower(): net for node, net in ctx.nodes.items()}
     found = [by_node[n.lower()] for n in singular_nodes(ctx.error.log) if n.lower() in by_node]
     if found:
-        which = f"net {found[0]} has" if len(found) == 1 else f"nets {listing(found)} have"
+        which = (
+            f"net {found[0]} has" if len(found) == 1 else f"nets {listed(found, SHOWN_NETS)} have"
+        )
         yield Hit(nets=tuple(found), values={"which": which})
 
 
@@ -1466,8 +1468,8 @@ def _stuck(ctx: Context) -> Hit:
     refs, nets = list(dict.fromkeys(refs)), list(dict.fromkeys(nets))
     places = list(refs)
     if nets:
-        places.append(f"net {nets[0]}" if len(nets) == 1 else f"nets {listing(nets)}")
-    where = f" It got stuck at {listing(places)}." if places else ""
+        places.append(f"net {nets[0]}" if len(nets) == 1 else f"nets {listed(nets, SHOWN_NETS)}")
+    where = f" It got stuck at {listed(places, SHOWN_NETS)}." if places else ""
     return Hit(refs[0] if refs else None, tuple(nets), {"where": where}, tuple(refs[1:]))
 
 
@@ -1538,7 +1540,7 @@ def triode_over_rating(ctx: Context) -> Iterator[Hit]:
             if limit is not None and value > limit
         ]
         if over:
-            yield Hit(p.ref, values={"model": p.model, "over": listing(over)})
+            yield Hit(p.ref, values={"model": p.model, "over": listed(over, SHOWN_NETS)})
 
 
 @check("operating_point")
@@ -1563,6 +1565,29 @@ def triode_heater_cathode(ctx: Context) -> Iterator[Hit]:
                                      "heater": heater.ref})  # fmt: skip
 
 
+@check("operating_point")
+def triode_below_model(ctx: Context) -> Iterator[Hit]:
+    """A tube whose plate sits at rest below where its model is known to hold (its
+    `va_min`: an added card's lowest check point, D-481; ours have none, D-426), plate to
+    cathode as a sheet measures it: one hit per tube naming each working section's plate,
+    a parked one left out (D-485)."""
+    tubes: dict[str, list[Triode]] = {}
+    for p in ctx.parts(Triode):
+        if not parked(ctx.circuit, ctx.n, p):
+            tubes.setdefault(p.chip, []).append(p)
+    for chip, sections in tubes.items():
+        floor = ctx.model(sections[0]).info.params.get("va_min")
+        plates = sorted((s.ref, ctx.v(s, "P") - ctx.v(s, "K")) for s in sections)
+        if floor is None or all(va >= floor for _, va in plates):
+            continue
+        words = [f"{ref}'s plate sits at {_q(va)}" if i == 0 else f"{ref}'s at {_q(va)}"
+                 for i, (ref, va) in enumerate(plates)]  # fmt: skip
+        refs = tuple(ref for ref, _ in plates)
+        yield Hit(refs[0], refs=refs[1:], values={
+            "tube": chip, "model": sections[0].model, "plates": " and ".join(words),
+            "volts": _q(floor)})  # fmt: skip
+
+
 @check("topology")
 def triode_grid_leak_high(ctx: Context) -> Iterator[Hit]:
     """A grid circuit's resistance past the sheet's limit (`rg_max`, cathode bias): the
@@ -1580,17 +1605,46 @@ def triode_grid_leak_high(ctx: Context) -> Iterator[Hit]:
                                        "model": p.model})  # fmt: skip
 
 
+def _heater_words(volts: float, tap: bool) -> dict[str, str]:
+    """heater-over-voltage's sentences for a heater with a centre tap (a 12AX7's: 6.3 V a
+    half, or 12.6 V across) or without one (an ECC88's one filament, D-482)."""
+    rated, both = _q(volts), _q(2 * volts)
+    if not tap:
+        return {
+            "across": "its heater",
+            "made": f"The heater is one filament made for {rated}, give or take a tenth "
+                    "(pin 9 is the screen between its two systems, not a centre tap).",
+            "usually": "There's no 12.6 V wiring for this tube.",
+            "wire": f"Feed pins 4 and 5 from a {rated} supply: drop the supply to it with a "
+                    "regulator, or put two of these heaters in series across 12.6 V.",
+        }  # fmt: skip
+    return {
+        "across": "a heater half",
+        "made": f"Each half of the heater is made for {rated}, give or take a tenth.",
+        "usually": f"Usually the heater is wired for {rated} (pins 4 and 5 joined against 9) "
+                   f"on a supply that wants the {both} wiring.",
+        "wire": f"For a {both} supply, wire the heater across pins 4 and 5 and leave pin 9 "
+                f"open; for {rated}, join pins 4 and 5 and feed pin 9. Or drop the supply to "
+                "it with a regulator.",
+    }  # fmt: skip
+
+
 @check("operating_point")
 def heater_over_voltage(ctx: Context) -> Iterator[Hit]:
     """A heater half with more than its sheet's voltage plus `HEATER_TOLERANCE`: wired for
     6.3 V on a 12 V supply. Under it is a design choice (a 12.6 V heater on 9 V)."""
     for p in ctx.parts(Heater):
-        rated = ctx.model(p).info.ratings["heater_v"]
-        halves = [ctx.v(p, "F1") - ctx.v(p, "CT"), ctx.v(p, "CT") - ctx.v(p, "F2")]
+        model = ctx.model(p)
+        rated = model.info.ratings["heater_v"]
+        halves = (
+            [ctx.v(p, "F1") - ctx.v(p, "CT"), ctx.v(p, "CT") - ctx.v(p, "F2")]
+            if model.heater_tap
+            else [ctx.v(p, "F1") - ctx.v(p, "F2")]  # one filament (D-482)
+        )
         worst = max(abs(h) for h in halves)
         if worst > rated * (1 + HEATER_TOLERANCE):
-            yield Hit(p.ref, values={"volts": _q(worst), "rated": _q(rated),
-                                     "both": _q(2 * rated), "model": p.model})  # fmt: skip
+            yield Hit(p.ref, values={"volts": _q(worst), "rated": _q(rated), "model": p.model,
+                                     **_heater_words(rated, model.heater_tap)})  # fmt: skip
 
 
 @check("operating_point")

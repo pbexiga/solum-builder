@@ -89,6 +89,12 @@ What to keep in mind:
 
 [Tube model study](tube-model-study.md) has the equations, every fitted number, the data, how far off each tube is and the checks.
 
+## Bringing your own tube model
+
+The app comes with the 12AX7, 12AT7, 12AU7 and ECC88, each fitted down to a few volts. For another tube (a 12AY7, a 5751, a 6N1P) or a published model you trust, Tools → **Add a model** takes a triode `.subckt` (plate, grid, cathode), Koren's and most others: you say its socket, its sheet's ratings and where to check it ([Adding a model](models.md#bringing-your-own-tube-model)).
+
+A published model is usually fitted at amp voltages only, and real triodes behave differently on a starved plate. It's trusted from the plate voltage it was checked at, and a stage below that gets a warning in Problems (*Tube below where its model holds*). For a starved-plate pedal, a model fitted to the tube's datasheet and to low-voltage curves is better: that's what the `fit-model` skill does, with an AI agent, from the tube's datasheet.
+
 ## Where to go next
 
 - [Shaping a tube gain stage](tube-stage.md): each part's effect, with numbers.

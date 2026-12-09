@@ -1,0 +1,45 @@
+id: triode-below-model
+layer: operating_point
+severity: warning
+check: triode_below_model
+title: Tube below where its model holds
+message: "{plates}, but tube {tube}'s model ({model}) is only known to hold from {volts}."
+why: >
+  A plate voltage here is measured from the cathode, as a tube's sheet measures it. A
+  published tube model is usually fitted to the sheet's curves at amp voltages (100-300 V),
+  and this one was only checked from {volts} up. Below about 100 V a real triode runs at
+  about half its sheet μ and on a different curve (Blencowe, Triodes at Low Voltages), and
+  a model fitted higher may not follow it: the gain, headroom and clipping shown here may
+  be well off.
+fix: >
+  For a starved-plate pedal, fit a model to the tube's data sheet with the fit-model skill
+  (Help → Tubes in pedals), or use one of the app's own tubes, which are fitted down to a
+  few volts. If you meant {tube} for a high-voltage supply, check what feeds its plates.
+fixtures:
+  bad:
+    - rails: {V+: 12}
+      parts:   # a starved 12 V stage on a card checked at 250 V
+        - {ref: V1A, type: triode, nets: [p, g, k], model: TESTTRIODE, half: a}
+        - {ref: V1B, type: triode, nets: [~, GND, GND], model: TESTTRIODE, half: b}
+        - {ref: V1C, type: heater, nets: [V+, ~, GND], model: TESTTRIODE}
+        - {ref: R1, type: resistor, nets: [V+, p], value: 100k}
+        - {ref: R2, type: resistor, nets: [g, GND], value: 1M}
+        - {ref: R3, type: resistor, nets: [k, GND], value: 1k5}
+      expect: [V1A]
+  good:
+    - rails: {V+: 12}
+      parts:   # the same stage on our own 12AU7, fitted down to a few volts: no va_min
+        - {ref: V1A, type: triode, nets: [p, g, k], model: 12AU7, half: a}
+        - {ref: V1B, type: triode, nets: [~, GND, GND], model: 12AU7, half: b}
+        - {ref: V1C, type: heater, nets: [V+, ~, GND], model: 12AU7}
+        - {ref: R1, type: resistor, nets: [V+, p], value: 100k}
+        - {ref: R2, type: resistor, nets: [g, GND], value: 1M}
+        - {ref: R3, type: resistor, nets: [k, GND], value: 1k5}
+    - rails: {V+: 300}
+      parts:   # the card near the voltage it was checked at: a follower, plate ~290 V
+        - {ref: V1A, type: triode, nets: [V+, g, k], model: TESTTRIODE, half: a}
+        - {ref: V1B, type: triode, nets: [~, GND, GND], model: TESTTRIODE, half: b}
+        - {ref: V1C, type: heater, nets: [h, ~, GND], model: TESTTRIODE}
+        - {ref: V2, type: vsource, nets: [h, GND], value: 12.6}
+        - {ref: R2, type: resistor, nets: [g, GND], value: 1M}
+        - {ref: R3, type: resistor, nets: [k, GND], value: 3k3}

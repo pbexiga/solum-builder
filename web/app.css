@@ -658,7 +658,7 @@ body[data-show="board"] .palette, body[data-show="board"] #schematic, body[data-
 .board-panels .dismissed li, .board-panels .dismissed .reason { color: var(--text-3); }
 .board-panels .board-note.out-of-date .note-line { color: var(--text-3); }
 .board-panels .note-why { color: var(--text-3); font-style: italic; }
-.board-panels .link-button { border: 0; background: none; padding: 0; color: var(--accent); cursor: pointer; text-decoration: underline; font: inherit; }
+.link-button { border: 0; background: none; padding: 0; color: var(--accent); cursor: pointer; text-decoration: underline; font: inherit; }
 .board .problem-mark { cursor: pointer; }
 .board .problem-mark > * { stroke: var(--surface-0); stroke-width: 0.6; fill: var(--warning); }
 .board-panels #board-sheet { display: block; width: 100%; height: 240px; background: var(--surface-0); border: 1px solid var(--border); touch-action: none; user-select: none; }
@@ -1083,6 +1083,8 @@ table.readout tr.rail th { color: var(--text-2); }
 /* Tools → Add a model (9c) */
 #new-model .button-row { display: flex; gap: 8px; justify-content: flex-end; margin: 4px 0 12px; }
 #new-model tr.odd td { color: var(--warning); }
+#new-model #model-kinds { margin: 4px 0 6px; padding-left: 18px; }
+#new-model #model-kinds li { margin: 2px 0; }
 #new-model .model-comment { font-family: var(--font-mono); font-size: 11px; color: var(--text-2); background: var(--surface-2); border: 1px solid var(--border); border-radius: 3px; padding: 6px 8px; margin: 0 0 10px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 12em; overflow-y: auto; }
 #new-model .ok { color: var(--text); border-left: 3px solid var(--accent); padding-left: 10px; }
 .sheet .form-row[hidden] { display: none; }
@@ -1511,7 +1513,6 @@ button.flip.cancel > [data-label="go"], button.flip:not(.cancel) > [data-label="
 /* over the middle of the drawing, in the dialogs' style (D-271) */
 .rename-notice { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 5; width: min(560px, calc(100% - 32px)); max-height: calc(100% - 32px); display: flex; }
 .rename-notice .sheet { max-height: 100%; box-shadow: 0 0 0 1px var(--accent); }
-.rename-notice .link-button { border: 0; background: none; padding: 0; color: var(--accent); cursor: pointer; text-decoration: underline; font: inherit; }
 .rename-notice .mentions { list-style: none; margin: 6px 0 0; padding: 0; }
 .rename-notice .mentions li { margin: 4px 0; }
 .rename-notice .mention-text { color: var(--text-3); }

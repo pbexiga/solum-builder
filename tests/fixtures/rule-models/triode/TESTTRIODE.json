@@ -1,0 +1,59 @@
+{
+  "id": "TESTTRIODE",
+  "type": "triode",
+  "description": "Test only: our 12AU7's card as if imported and checked at 250 V, so triode-below-model has a model with a va_min (D-485)",
+  "spice_name": "TESTTRIODE",
+  "kind": "subckt",
+  "pins": [
+    "P",
+    "G",
+    "K"
+  ],
+  "card": "TESTTRIODE.lib",
+  "source": {
+    "url": "https://github.com/pbexiga/solum-builder",
+    "retrieved": "2026-12-09",
+    "licence": "Made up for the tests: Solum Builder's own",
+    "original": "Solum Builder test fixture"
+  },
+  "ratings": {
+    "va_max": 300.0,
+    "pa_max": 2.75,
+    "vhk_max": 180.0,
+    "heater_v": 6.3,
+    "heater_i": 0.3,
+    "ik_max": 0.02,
+    "rg_max": 1000000.0
+  },
+  "rating_sources": {
+    "va_max": "JJ Electronic ECC82 data sheet (2 pages, current production): Limiting Values, Ua 300 V",
+    "pa_max": "JJ Electronic ECC82 data sheet (2 pages, current production): Limiting Values, Wa 2.75 W",
+    "vhk_max": "JJ Electronic ECC82 data sheet (2 pages, current production): Limiting Values, Uk/f 180 V",
+    "heater_v": "JJ Electronic ECC82 data sheet (2 pages, current production): Uf 6.3 / 12.6 V (pins 4 and 5 joined against 9, or 4 to 5)",
+    "heater_i": "JJ Electronic ECC82 data sheet (2 pages, current production): If 300 / 150 mA",
+    "ik_max": "JJ Electronic ECC82 data sheet (2 pages, current production): Limiting Values, Ik 20 mA",
+    "rg_max": "JJ Electronic ECC82 data sheet (2 pages, current production): Limiting Values, Rg 1 MΩ (grid circuit resistance, cathode bias)"
+  },
+  "channels": 2,
+  "package": {
+    "name": "9-pin noval",
+    "pins": {
+      "b.P": 1,
+      "b.G": 2,
+      "b.K": 3,
+      "F1": 4,
+      "F2": 5,
+      "a.P": 6,
+      "a.G": 7,
+      "a.K": 8,
+      "CT": 9
+    },
+    "source": "JJ Electronic ECC82 data sheet (2 pages, current production), page 1's base diagram (noval, bottom view): pins 1-3 plate, grid and cathode of the primed system, 4 and 5 heater, 6-8 the unprimed system, 9 heater centre tap; unit A the unprimed on 6-8, as the 12AX7 (D-427)"
+  },
+  "params": {
+    "va_min": 250.0
+  },
+  "param_sources": {
+    "va_min": "The lowest plate voltage it was checked at (test fixture)"
+  }
+}

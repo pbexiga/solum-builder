@@ -112,7 +112,18 @@ from solum.markings import (
     tables,
     value_view,
 )
-from solum.model_import import cards_in, check_apart, save_model, suggested_id
+from solum.model_import import (
+    IMPORT_KINDS,
+    NOT_YET,
+    TRIODE_CAVEAT,
+    TRIODE_RATINGS,
+    TRIODE_SOCKETS,
+    TubeSpec,
+    cards_in,
+    check_apart,
+    save_model,
+    suggested_id,
+)
 from solum.models import CHIP_TYPES, Model, ModelError, ModelType, Quantity
 from solum.netlist import NetlistError
 from solum.not_included import catalogue_entries, load_not_included
@@ -473,6 +484,10 @@ class ModelImportRequest(BaseModel):
     channels: int = 1  # an op-amp's: how many to a package
     polarity: Literal["n", "p"] | None = None  # a MOSFET .subckt's channel (D-441)
     package: str = ""  # a MOSFET's, one of `MOSFET_PACKAGES` ("" none, D-442)
+    # a triode's (D-481): its socket, its sheet's ratings, one or two (plate V, grid V) points
+    socket: str = ""
+    ratings: dict[str, float] | None = None
+    points: list[tuple[float, float]] = Limit(default_factory=list, max_length=2)
     save: bool = False
 
 
@@ -842,6 +857,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         entries += catalogue_entries(not_included, models)
         return sorted(entries, key=lambda e: (e["type"], e["id"], e["origin"] == "excluded"))
 
+    @app.get("/api/models/kinds")
+    def model_kinds() -> dict[str, Any]:
+        """What Add a model takes (D-485, `IMPORT_KINDS`): each kind, what its file must
+        hold and what's asked, and what isn't imported yet; the dialog's list."""
+        kinds = [{"name": k.name, "holds": k.holds, "asked": k.asked} for k in IMPORT_KINDS]
+        return {"kinds": kinds, "not_yet": NOT_YET}
+
     @app.post("/api/models/import")
     def import_model(req: ModelImportRequest) -> dict[str, Any]:
         """The cards in an uploaded file (a `.subckt` with its nodes and guesses, D-441); or,
@@ -854,13 +876,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                                "comment": f.comment, "polarity": f.polarity,
                                "package": f.package, "package_said": f.package_said,
                                "guesses": {k: list(v) for k, v in (f.guesses or {}).items()},
+                               "point": list(f.point), "socket": f.socket,
                                "suggested": suggested_id(f.name, models)}
-                              for f in found]}  # fmt: skip
+                              for f in found],
+                    "triode": {"sockets": TRIODE_SOCKETS, "ratings": TRIODE_RATINGS,
+                               "caveat": TRIODE_CAVEAT}}  # fmt: skip
         require_sim()
         added = check_apart(req.text, req.card, req.part_type, req.id or req.card,
                             req.filename, models, req.pins, req.channels,
                             settings.ngspice_library, polarity=req.polarity,
-                            package=req.package)  # fmt: skip
+                            package=req.package,
+                            tube=TubeSpec(req.socket, req.ratings, tuple(req.points))
+                            if req.part_type == "triode" else None)  # fmt: skip
         if req.save:
             save_model(added.model, settings.data_dir)
             models.add(added.model)

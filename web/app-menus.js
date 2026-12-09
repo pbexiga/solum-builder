@@ -11,7 +11,8 @@ import { exportSheet } from "./export.js";
 import { aboutSheet, capacitorSheet, hotkeysSheet, ledResistorSheet, loadingSheet, manualSheet, ohmsLawSheet, potTaperSheet, resistorGuideSheet } from "./help.js";
 import { menu, openMenu } from "./menus.js";
 import { isNamedNet, nameNet, setNetNote, setPartNote } from "./notes-logic.js";
-import { addModelSheet, converterSheet, partsSheet, calculatorsSheet, resistorSheet } from "./tools.js";
+import { addModelSheet } from "./add-model.js";
+import { converterSheet, partsSheet, calculatorsSheet, resistorSheet } from "./tools.js";
 
 /**
  * @typedef {import("./menus.js").MenuItem} MenuItem

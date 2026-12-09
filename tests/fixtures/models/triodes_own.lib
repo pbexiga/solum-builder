@@ -1,0 +1,38 @@
+* Triode cards for Tools -> Add a model's tests (D-481), written for these tests in the
+* forms published tube models take. Not real tubes: round numbers near a 12AX7's and a
+* 12AU7's, in Koren's equations (PSpice form) and Child's law (B sources, PSpice form).
+*
+* ACMEAX7 high-mu triode in Koren's PSpice form: a comment on the .subckt line, PARAMS: on
+* a + line, E and G VALUE= sources, PWRS, capacitors from the params, a grid diode
+.SUBCKT ACMEAX7 1 2 3 ; P G C (a high-mu triode)
++ PARAMS: MU=96 EX=1.35 KG1=1200 KP=500 KVB=250 RGI=2000
++ CCG=1.8P CGP=1.9P CCP=1P ; inter-electrode
+E1 7 0 VALUE=
++{V(1,3)/KP*LOG(1+EXP(KP*(1/MU+V(2,3)/SQRT(KVB+V(1,3)*V(1,3)))))}
+RE1 7 0 1G
+G1 1 3 VALUE={(PWR(V(7),EX)+PWRS(V(7),EX))/KG1}
+RCP 1 3 1G ; no floating plate
+C1 2 3 {CCG} ; cathode-grid
+C2 2 1 {CGP} ; grid-plate
+C3 1 3 {CCP} ; cathode-plate
+D3 5 3 DX ; grid current
+R1 2 5 {RGI}
+.MODEL DX D(IS=1N RS=1 CJO=10PF TT=1N)
+.ENDS
+*
+* A12AU7 medium-mu triode: Child's law with a LIMIT{} for the low-voltage roll-off
+* Pins: A anode, G grid, K cathode
+.SUBCKT A12AU7 A G K
+E1 2 0 VALUE={V(A,K)+17*V(G,K)}
+E2 3 0 VALUE={LIMIT{V(A,K)/5,0,1}}
+R1 2 0 1K
+Gp A K VALUE={V(3)*1E-5*(PWR(V(2),1.5)+PWRS(V(2),1.5))/2}
+Cgk G K 1.6P
+Cgp G A 1.5P
+.ENDS A12AU7
+*
+* ACME3 with its nodes in another order, as the comment says: cathode, grid, plate.
+* No capacitors.
+.SUBCKT ACME3 1 2 3
+Ba 3 1 I=2E-6*URAMP(V(3,1)+50*V(2,1))^1.5
+.ENDS ACME3

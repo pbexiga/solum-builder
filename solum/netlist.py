@@ -472,15 +472,26 @@ def _triode(e: _Emitter, p: Triode) -> None:
 def heater_ohms(model: Model) -> float:
     """Each half of a tube's heater as a resistor (D-427): the sheet's heater voltage over
     its current with the halves in parallel (6.3 V, 0.3 A: 42 ohm a half), so 12.6 V across
-    F1 and F2 or 6.3 V from F1 and F2 joined to CT draws the sheet's current. A hot
-    filament's resistance; a cold one's is lower, which only matters at switch-on."""
+    F1 and F2 or 6.3 V from F1 and F2 joined to CT draws the sheet's current. A heater with
+    no centre tap (`Model.heater_tap`, D-482) is one filament: its voltage over its current.
+    A hot filament's resistance; a cold one's is lower, which only matters at switch-on."""
     ratings = model.info.ratings
+    if not model.heater_tap:
+        return ratings["heater_v"] / ratings["heater_i"]
     return ratings["heater_v"] / (ratings["heater_i"] / 2)
 
 
 def _heater(e: _Emitter, p: Heater) -> None:
-    """A tube's heater (D-427): F1 to CT and CT to F2, each `heater_ohms`."""
-    ohms = spice_number(heater_ohms(e.models.get(p.model)))
+    """A tube's heater (D-427): F1 to CT and CT to F2, each `heater_ohms`; without a centre
+    tap (D-482) one filament F1 to F2, the CT pin (its screen) held to F2 by a leak so a
+    screen wired to nothing else still has a voltage."""
+    model = e.models.get(p.model)
+    ohms = spice_number(heater_ohms(model))
+    if not model.heater_tap:
+        e.add(element_name("R", p.ref, "1"), e.pin(p, "F1"), e.pin(p, "F2"), ohms)
+        e.add(element_name("R", p.ref, "S"), e.pin(p, "CT"), e.pin(p, "F2"),
+              spice_number(GMIN_LEAK))  # fmt: skip
+        return
     e.add(element_name("R", p.ref, "1"), e.pin(p, "F1"), e.pin(p, "CT"), ohms)
     e.add(element_name("R", p.ref, "2"), e.pin(p, "CT"), e.pin(p, "F2"), ohms)
 

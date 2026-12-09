@@ -6,7 +6,7 @@ import pytest
 
 from solum.circuit.build import CircuitBuilder
 from solum.models import load_models
-from solum.rules.checks import CHECKS, Context, cap_rating_advice, listing
+from solum.rules.checks import CHECKS, Context, cap_rating_advice
 from solum.rules.rule import RuleBook, RuleError, load_rule, load_rules
 from solum.rules.run import Checker, check_book, rule_book
 
@@ -71,12 +71,6 @@ def test_a_rule_must_name_a_check_of_its_layer(tmp_path: Path) -> None:
     write(tmp_path, "b", RULE.format(id="b").replace("part_shorted", "bjt_saturated"))
     with pytest.raises(RuleError, match="operating_point check"):
         check_book(load_rules(tmp_path))
-
-
-def test_listing_names_a_few_then_counts() -> None:
-    assert listing(["a"]) == "a"
-    assert listing(["a", "b"]) == "a and b"
-    assert listing(["a", "b", "c", "d", "e"]) == "a, b, c and 2 more"
 
 
 def test_contradictory_wiring_only_reports_the_wiring() -> None:

@@ -3,7 +3,7 @@
   pdfimages -png data/spec-sheets/Triodes_at_low_voltages_Blencowe.pdf scratch/bl/im
   make run CMD="python .claude/skills/fit-model/worked/triode/blencowe.py scratch/bl"
 (numpy and Pillow are in the dev image, pdfimages on the host). The figures are the PDF's
-embedded images: im-001 ECC81, im-002 ECC82, im-003 ECC83 (Fig. 2, anode curves at
+embedded images: im-001 ECC81, im-002 ECC82, im-003 ECC83, im-004 ECC88 (Fig. 2, anode curves at
 0-10 V, ten samples averaged), im-005 grid current at Va = 12 V (Fig. 3).
 
 Plate: per pixel column, the dark runs top to bottom are the curves from Vgk = 0 down; a
@@ -78,9 +78,10 @@ def main() -> None:
         "12AT7": plate(im(1), [0, -0.1, -0.2, -0.3, -0.4, -0.5], 62, 472, 282, 8, 600, 8.3),
         "12AU7": plate(im(2), [0, -0.25, -0.5, -0.75, -1.0], 66, 474, 282, 7, 600, 7.8),
         "12AX7": plate(im(3), [0, -0.1, -0.2, -0.3, -0.4, -0.5], 62, 473, 284, 8, 300, 8.3),
+        "ECC88": plate(im(4), [0, -0.1, -0.2, -0.3, -0.4, -0.5], 71, 479, 282, 9, 3000, 8.3),
     }
     g = grid(im(5), 63, 406, 336, 8, 200)
-    names = {"12AT7": "ECC81", "12AU7": "ECC82", "12AX7": "ECC83"}
+    names = {"12AT7": "ECC81", "12AU7": "ECC82", "12AX7": "ECC83", "ECC88": "ECC88"}
     out = {t: {"bl_plate": lv[t], "bl_grid": g[names[t]]} for t in lv}
     (HERE / "blencowe.json").write_text(json.dumps(out) + "\n")
     for t, d_ in out.items():

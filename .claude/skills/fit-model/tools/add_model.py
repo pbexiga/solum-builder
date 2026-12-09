@@ -1,5 +1,10 @@
 """Write library/models/<type>/<ID>.{lib,json} from a spec, measuring every validation.
 
+A published triode .subckt (Koren's PSpice form, Duncan's, Ayumi's) goes in as a maker's
+card: `extract` reads it as ngspice does (`logical_lines`: + lines joined, `;` comments
+dropped) and `clean_card` rewrites PSpice's PWRS and LIMIT{} (D-481); give `pins` in its
+node order (Koren's P G K) and `channels` 2.
+
 python add_model.py SPECS.py ID [ID...]   (in the dev image: make run CMD="python … add_model.py …")
 A spec (a dict in SPECS.py's SPECS) holds: id, type, description, src (local card file),
 url, retrieved, licence, original, manufacturer, spice_name, pins, channels, package,
@@ -25,10 +30,9 @@ def extract(text: str, name: str, how: str) -> str:
     text = text.replace("\r", "")
     if how == "file":
         return text
-    lines = text.splitlines()
-    if how == "subckt":
+    if how == "subckt":  # its lines as ngspice reads them: + lines joined, comments gone
         out, inside = [], False
-        for ln in lines:
+        for ln in logical_lines(text):
             w = ln.strip().split()
             if (
                 not inside

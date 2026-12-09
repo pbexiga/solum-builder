@@ -3,14 +3,11 @@ layer: operating_point
 severity: warning
 check: heater_over_voltage
 title: Heater over its voltage
-message: "{ref} has {volts} across a heater half, over its {rated} ({model})."
+message: "{ref} has {volts} across {across}, over its {rated} ({model})."
 why: >
-  Each half of the heater is made for {rated}, give or take a tenth. More burns it out
-  early. Usually the heater is wired for {rated} (pins 4 and 5 joined against 9) on a
-  supply that wants the {both} wiring.
+  {made} More burns it out early. {usually}
 fix: >
-  For a {both} supply, wire the heater across pins 4 and 5 and leave pin 9 open; for
-  {rated}, join pins 4 and 5 and feed pin 9. Or drop the supply to it with a regulator.
+  {wire}
 fixtures:
   bad:
     - rails: {V+: 12}

@@ -51,6 +51,7 @@ MARGIN = 3  # the free holes the page draws round the board (board-logic.js's MA
 ROW, STOMP, TOGGLE, ROTARY, SOCKET = "row", "stomp", "toggle", "rotary", "socket"  # drawn as
 TUBE_PIN_WORDS = {"P": "plate", "G": "grid", "K": "cathode", "F1": "heater", "F2": "heater",
                   "CT": "heater centre tap"}  # fmt: skip
+SCREEN = "screen"  # an ECC88's pin 9, where a 12AX7 has its heater's centre tap (D-482)
 SOCKET_PLACES = 10  # a noval socket's pins sit at 9 of 10 places round its ring, the gap the 10th
 Place = tuple[float, float]  # a lug's place in holes from its drawing's top-left hole
 
@@ -214,13 +215,23 @@ def _kind(parts: list[Part]) -> str:
     return part.type
 
 
+def tube_pin_word(part: Part, pin: str, models: ModelLibrary) -> str:
+    """A tube pin in words ("plate", "heater"); the heater's CT pin is the `SCREEN` on a
+    tube whose heater has no centre tap (D-482)."""
+    if (pin == "CT" and isinstance(part, Heater) and part.model in models
+            and not models.get(part.model).heater_tap):  # fmt: skip
+        return SCREEN
+    return TUBE_PIN_WORDS[pin]
+
+
 def _tube_lugs(parts: list[Part], nets: Nets, models: ModelLibrary) -> list[Lug] | None:
     """A tube's lugs by its socket's pin numbers, 1 to 9, each labelled with its number;
     None when its model has no pin numbers (then it's drawn as a row by pin name)."""
     numbered = [(pin_number(p, pin, models), p, pin) for p in parts for pin in pin_offsets(p)]
     if any(n is None for n, _, _ in numbered):
         return None
-    return [Lug(f"{p.ref}.{pin}", str(n), nets.net_of(p.ref, pin), f"{p.ref} {TUBE_PIN_WORDS[pin]}")
+    return [Lug(f"{p.ref}.{pin}", str(n), nets.net_of(p.ref, pin),
+                f"{p.ref} {tube_pin_word(p, pin, models)}")
             for n, p, pin in sorted(numbered, key=lambda x: x[0] or 0)]  # fmt: skip
 
 

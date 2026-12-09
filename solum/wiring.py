@@ -14,7 +14,7 @@ from solum.circuit.parts import pin_offsets
 from solum.circuit.schema import Circuit, Heater, Triode
 from solum.export import PRINT_COLOURS, page
 from solum.models import ModelLibrary
-from solum.stripboard.offboard import TUBE_PIN_WORDS, socket_angle
+from solum.stripboard.offboard import socket_angle, tube_pin_word
 from solum.view import pin_number
 
 
@@ -150,17 +150,26 @@ def socket_svg(pins: dict[int, str]) -> str:
     return "\n".join(out)
 
 
-def heater_step(circuit: Circuit, chip: str, numbers: dict[str, int]) -> str:
+def heater_step(circuit: Circuit, chip: str, numbers: dict[str, int], tap: bool = True) -> str:
     """How this circuit wires the tube's heater, by pin number: 12.6 V across the ends, or
-    6.3 V with the ends joined and the centre tap the other side."""
+    6.3 V with the ends joined and the centre tap the other side; a heater without a centre
+    tap (`tap` False, an ECC88's, D-482) 6.3 V across the ends, its pin 9 the screen."""
     nets = connect(circuit)
     f1, f2, ct = (nets.net_of(f"{chip}C", pin) for pin in ("F1", "F2", "CT"))
     a, b, c = numbers["F1"], numbers["F2"], numbers["CT"]
+    if not tap:
+        screen = ("left open" if len(nets.members[ct]) == 1
+                  else "wired as the circuit draws it (usually to ground)")  # fmt: skip
+        if f1 == f2:
+            return (f"Heater: pins {a} and {b} are joined, so the heater gets nothing: it takes "
+                    f"6.3 V across pins {a} and {b}. Pin {c} is the screen, {screen}.")  # fmt: skip
+        return (f"Heater at 6.3 V: the supply across pins {a} and {b}; pin {c}, the screen, "
+                f"{screen}.")  # fmt: skip
     if f1 == f2:
         return (f"Heater at 6.3 V: pins {a} and {b} joined to one side of the heater "
                 f"supply, pin {c} to the other.")  # fmt: skip
-    tap = "left open" if len(nets.members[ct]) == 1 else "wired as the circuit draws it"
-    return f"Heater at 12.6 V: the supply across pins {a} and {b}; pin {c} {tap}."
+    tap_words = "left open" if len(nets.members[ct]) == 1 else "wired as the circuit draws it"
+    return f"Heater at 12.6 V: the supply across pins {a} and {b}; pin {c} {tap_words}."
 
 
 def socket_section(circuit: Circuit, chip: str, models: ModelLibrary) -> str:
@@ -169,14 +178,14 @@ def socket_section(circuit: Circuit, chip: str, models: ModelLibrary) -> str:
     pins = _tube_pins(circuit, chip, models)
     if not pins or not any(isinstance(u, Heater) for u, _ in pins.values()):
         return ""
-    words = {n: f"{u.ref} {TUBE_PIN_WORDS[pin]}" for n, (u, pin) in pins.items()}
+    words = {n: f"{u.ref} {tube_pin_word(u, pin, models)}" for n, (u, pin) in pins.items()}
     numbers = {pin: n for n, (u, pin) in pins.items() if isinstance(u, Heater)}
     model = next(u for u, _ in pins.values()).model
     steps = (
         "Turn the socket over: from the wiring side, pin 1 is the first after the gap "
         "going clockwise, and the rest follow round. (On the tube itself, seen from below, "
         "it's the same.)",
-        heater_step(circuit, chip, numbers),
+        heater_step(circuit, chip, numbers, models.get(model).heater_tap),
         "Wire each pin as the stripboard's wire list says, or as the schematic's pin numbers show.",
     )
     items = "".join(f"<li>{html.escape(s)}</li>" for s in steps)

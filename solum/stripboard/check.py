@@ -70,9 +70,12 @@ class Checked:
         return not self.faults
 
 
-def end_words(end: str) -> str:
+def end_words(end: str, said: Mapping[str, str] | None = None) -> str:
     """An off-board lug in words: "the input", "the input jack's sleeve", "ground", "the V-
-    supply", "VR1 lug 1", "V1A plate"."""
+    supply", "VR1 lug 1", "V1A plate"; a tube's as its lug says it (`said`, `lug_words`:
+    an ECC88's pin 9 is its screen, D-482)."""
+    if said and end in said:
+        return said[end]
     named = {"IN.out": "the input", "OUT.in": "the output", GROUND: "ground",
              f"IN.{SLEEVE}": "the input jack's sleeve",
              f"OUT.{SLEEVE}": "the output jack's sleeve"}  # fmt: skip
@@ -89,7 +92,9 @@ def end_words(end: str) -> str:
 class _Words:
     """How the check names a terminal: the part's leg and its hole."""
 
-    def __init__(self, circuit: Circuit, board: dict[str, BoardPart], layout: Layout) -> None:
+    def __init__(self, circuit: Circuit, board: dict[str, BoardPart], layout: Layout,
+                 said: Mapping[str, str] | None = None) -> None:  # fmt: skip
+        self.said = dict(said or {})  # the tube lugs' words (`lug_words`)
         self.kinds = {p.ref: p for p in circuit.parts}
         self.board = board
         self.where: dict[Terminal, str] = {}
@@ -111,7 +116,8 @@ class _Words:
     def __call__(self, terminal: Terminal) -> str:
         at = self.where.get(terminal, "")
         if isinstance(terminal, str):
-            return f"{end_words(terminal)}'s wire at {at}" if at else end_words(terminal)
+            words = end_words(terminal, self.said)
+            return f"{words}'s wire at {at}" if at else words
         ref, pin = terminal
         board_ref, leg = self.leg_of.get(terminal, (ref, pin))
         part = self.board.get(board_ref)
@@ -130,9 +136,16 @@ class _Words:
         return f"{ref}'s leg at {at}"
 
 
-def occupants(layout: Layout) -> tuple[dict[Hole, list[str]], list[str]]:
+def lug_words(items: Iterable[OffItem]) -> dict[str, str]:
+    """Each tube lug's words as its model says them ("V1A plate", "V1C screen", D-482)."""
+    return {lug.end: lug.words for item in items for lug in item.lugs if lug.words}
+
+
+def occupants(layout: Layout, said: Mapping[str, str] | None = None
+              ) -> tuple[dict[Hole, list[str]], list[str]]:  # fmt: skip
     """Who has a wire or leg in each hole (a part by its ref, once per leg), and the faults
-    of where links and wires are: off the board, in a cut, a link not down a column."""
+    of where links and wires are: off the board, in a cut, a link not down a column
+    (`said`: the tube lugs' words, `lug_words`)."""
     used: dict[Hole, list[str]] = defaultdict(list)
     faults = []
     for placed in layout.parts:
@@ -146,7 +159,7 @@ def occupants(layout: Layout) -> tuple[dict[Hole, list[str]], list[str]]:
             used[hole].append(name)
     for wire in layout.wires:
         if wire.hole is not None:
-            used[wire.hole].append(f"the wire from {end_words(wire.lug)}")
+            used[wire.hole].append(f"the wire from {end_words(wire.lug, said)}")
     for hole, who in sorted(used.items(), key=lambda kv: (kv[0][1], kv[0][0])):
         if not layout.on_board(hole):
             faults.append(f"{_cap(who[0])} is at {hole_name(hole)}, off the board.")
@@ -268,8 +281,8 @@ def note_words(parts: Iterable[str], text: str) -> str:
     return f"{named}: {text}" if named else text
 
 
-def placement_faults(layout: Layout, board: dict[str, BoardPart],
-                     off_board: set[str]) -> list[str]:  # fmt: skip
+def placement_faults(layout: Layout, board: dict[str, BoardPart], off_board: set[str],
+                     said: Mapping[str, str] | None = None) -> list[str]:  # fmt: skip
     """What can't be built as it sits (D-410): parts missing or extra, legs not as the
     part's footprint allows, two legs of one part in a hole, a leg or link end in a cut,
     bodies on one hole, a body over another part's leg (a chip's excepted: a warning)."""
@@ -282,7 +295,7 @@ def placement_faults(layout: Layout, board: dict[str, BoardPart],
             faults.append(f"{ref} goes off the board: put it beside the board and wire it.")
         else:
             faults.append(f"{ref} is on the board but not in the circuit.")
-    return faults + _placement(layout, board)[0]
+    return faults + _placement(layout, board, said)[0]
 
 
 def placement_warnings(layout: Layout, board: Mapping[str, BoardPart]) -> list[str]:
@@ -292,9 +305,10 @@ def placement_warnings(layout: Layout, board: Mapping[str, BoardPart]) -> list[s
     return _placement(layout, board)[1]
 
 
-def _placement(layout: Layout, board: Mapping[str, BoardPart]) -> tuple[list[str], list[str]]:
+def _placement(layout: Layout, board: Mapping[str, BoardPart],
+               said: Mapping[str, str] | None = None) -> tuple[list[str], list[str]]:  # fmt: skip
     """`placement_faults`' holes and bodies, and `placement_warnings`."""
-    used, faults = occupants(layout)
+    used, faults = occupants(layout, said)
     warnings = []
     for hole, here in sorted(used.items(), key=lambda kv: (kv[0][1], kv[0][0])):
         name = hole_name(hole)
@@ -585,7 +599,7 @@ def read_layout(layout: Layout, circuit: Circuit, models: ModelLibrary,
     layout = _oriented(layout, board, circuit, nets, ends)
     groups = stripboard_nets(layout, board)
     return Reading(nets, board, unboardable, off_board, items, ends, needed, layout,
-                    _Words(circuit, board, layout), groups,
+                    _Words(circuit, board, layout, lug_words(items)), groups,
                     _expected(groups, ends, nets))  # fmt: skip
 
 
@@ -599,7 +613,7 @@ def _wire_faults(r: Reading) -> tuple[list[str], list[str], int]:
                 faults.append(f"A wire goes to {lug!r}, which isn't an off-board lug of this "
                               "circuit.")  # fmt: skip
         if wire.to == wire.lug:
-            faults.append(f"A wire runs from {end_words(wire.lug)} to itself.")
+            faults.append(f"A wire runs from {end_words(wire.lug, r.words.said)} to itself.")
     loose = sum(w.hole is None and w.to is None for w in r.layout.wires)
     unwired = [end for end in r.ends if end in r.needed and end not in r.groups]
     return faults, unwired, loose
@@ -639,10 +653,11 @@ def check_layout(layout: Layout, circuit: Circuit, models: ModelLibrary,
                  table: FootprintTable) -> Checked:  # fmt: skip
     """Check `layout` against `circuit`: every fault in plain English (D-367)."""
     r = read_layout(layout, circuit, models, table)
-    faults = [*r.unboardable, *placement_faults(r.layout, r.board, r.off_board)]
+    said = r.words.said
+    faults = [*r.unboardable, *placement_faults(r.layout, r.board, r.off_board, said)]
     wiring, unwired, _ = _wire_faults(r)
-    faults += wiring + [f"{_cap(end_words(end))} isn't wired yet." for end in unwired]
-    faults += [f"The wire from {end_words(w.lug)} is loose: solder its other end."
+    faults += wiring + [f"{_cap(end_words(end, said))} isn't wired yet." for end in unwired]
+    faults += [f"The wire from {end_words(w.lug, said)} is loose: solder its other end."
                for w in r.layout.wires if w.hole is None and w.to is None]  # fmt: skip
     by_net: dict[str, dict[int, list[Terminal]]] = defaultdict(lambda: defaultdict(list))
     seg = segments(r.layout)
@@ -896,7 +911,7 @@ def progress(layout: Layout, circuit: Circuit, models: ModelLibrary,
     in_circuit = r.board.keys() | r.off_board
     stale = _gone(r, circuit)
     kept = replace(r.layout, parts=tuple(p for p in r.layout.parts if p.ref in in_circuit))
-    faults = [f for f in placement_faults(kept, r.board, r.off_board)
+    faults = [f for f in placement_faults(kept, r.board, r.off_board, r.words.said)
               if not f.endswith(" isn't on the board.")]  # fmt: skip
     wiring, unwired, loose = _wire_faults(r)
     wiring = [f for f in wiring if "which isn't an off-board lug" not in f]  # stale, above

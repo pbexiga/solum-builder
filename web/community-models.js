@@ -83,10 +83,12 @@ export async function communitySection() {
   };
   /** @param {Downloaded} d */
   const after = (d) => {
-    const newer = h("span", { id: "community-newer" }, ["Checking for a newer copy…"]);
-    const remove = h("button", { type: "button", class: "link-button", id: "community-remove" }, ["Remove"]);
-    const row = h("p", { id: "community-downloaded", class: "hint-text" }, [`${downloadedText(d)} · `, newer, " · ", remove]);
+    const newer = h("span", { id: "community-newer" }, ["Checking for updates…"]);
+    const update = /** @type {HTMLButtonElement} */ (h("button", { type: "button", id: "community-update", hidden: "" }, ["Update"]));
+    const remove = h("button", { type: "button", id: "community-remove" }, ["Remove"]);
+    const row = h("div", { class: "community-status" }, [h("p", { id: "community-downloaded", class: "hint-text" }, [downloadedText(d), h("br", {}), newer]), h("div", { class: "button-row" }, [update, remove])]);
     const run = downloading(row);
+    update.addEventListener("click", run.start);
     remove.addEventListener("click", async () => {
       try {
         show(await deleteJson("api/models/community"));
@@ -96,10 +98,8 @@ export async function communitySection() {
     });
     getJson("api/models/community/newer").then(
       (got) => {
-        if (!got.newer) return void (newer.textContent = "Up to date");
-        const update = h("button", { type: "button", class: "link-button", id: "community-update" }, [`Update (${got.commit.slice(0, 7)})`]);
-        update.addEventListener("click", run.start);
-        newer.replaceChildren(update);
+        newer.textContent = got.newer ? "An updated library exists" : "Up to date";
+        update.hidden = !got.newer;
       },
       () => (newer.textContent = "Couldn't check for updates"), // offline: the kept copy still works
     );

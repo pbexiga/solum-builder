@@ -1100,6 +1100,9 @@ table.readout tr.rail th { color: var(--text-2); }
 #community-models .community-progress[hidden] { display: none; }
 #community-models progress { flex: 1; height: 6px; accent-color: var(--accent); }
 #community-models #community-step { flex: none; min-width: 9em; }
+#community-models .community-status { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin: 4px 0 12px; }
+#community-models .community-status[hidden] { display: none; }
+#community-models .community-status p, #community-models .community-status .button-row { margin: 0; }
 #new-model tr.odd td { color: var(--warning); }
 #new-model .model-comment { font-family: var(--font-mono); font-size: 11px; color: var(--text-2); background: var(--surface-2); border: 1px solid var(--border); border-radius: 3px; padding: 6px 8px; margin: 0 0 10px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 12em; overflow-y: auto; }
 #new-model .ok { color: var(--text); border-left: 3px solid var(--accent); padding-left: 10px; }

@@ -7,6 +7,7 @@
  */
 
 import { getJson, postJson } from "./api.js";
+import { communitySection } from "./community-models.js";
 import { sheet } from "./editor/form.js";
 import { manualSheet } from "./help.js";
 import { h } from "./panels.js";
@@ -137,6 +138,7 @@ function kindList(kinds) {
  */
 export async function addModelSheet(onAdded) {
   const kinds = /** @type {Kinds} */ (await getJson("api/models/kinds"));
+  const community = await communitySection();
   const guide = h("button", { type: "button", class: "link-button", id: "model-guide" }, ["How Add a model works…"]);
   guide.addEventListener("click", () => manualSheet("models#adding-a-model"));
   const file = /** @type {HTMLInputElement} */ (h("input", { type: "file", id: "model-file", accept: ".lib,.mod,.model,.txt,.cir,.sp,.spi" }));
@@ -164,7 +166,7 @@ export async function addModelSheet(onAdded) {
   let openPins = () => {};
   const check = h("button", { type: "button", id: "model-check" }, ["Check"]);
   const add = /** @type {HTMLButtonElement} */ (h("button", { type: "button", class: "primary", id: "model-add", disabled: "" }, ["Add to my models"]));
-  const error = h("p", { class: "error", role: "alert", hidden: "" });
+  const error = h("p", { class: "error", id: "model-error", role: "alert", hidden: "" });
   const result = h("div", { class: "tool-result", id: "model-result" });
   const choose = h("div", { hidden: "" }, [
     h("div", { class: "form-row" }, [h("label", { for: "model-card" }, ["Card"]), card, h("span", { class: "unit" }, [])]),
@@ -290,6 +292,7 @@ export async function addModelSheet(onAdded) {
       error,
       choose,
       result,
+      community,
     ],
   });
 }

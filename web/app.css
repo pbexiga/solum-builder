@@ -1096,6 +1096,10 @@ table.readout tr.rail th { color: var(--text-2); }
 #model-characteristics .characteristics-plot { min-height: 320px; }
 /* Tools → Add a model (9c) */
 #new-model .button-row { display: flex; gap: 8px; justify-content: flex-end; margin: 4px 0 12px; }
+#community-models .community-progress { display: flex; gap: 8px; align-items: center; margin: 4px 0 12px; }
+#community-models .community-progress[hidden] { display: none; }
+#community-models progress { flex: 1; height: 6px; accent-color: var(--accent); }
+#community-models #community-step { flex: none; min-width: 9em; }
 #new-model tr.odd td { color: var(--warning); }
 #new-model #model-kinds { margin: 4px 0 6px; padding-left: 18px; }
 #new-model #model-kinds li { margin: 2px 0; }

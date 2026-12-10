@@ -23,7 +23,7 @@ from pydantic import Field as Limit
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import Scope
 
-from solum import __version__
+from solum import __version__, community_models
 from solum.analysis.compare import CurveError, curves_from_db, influence
 from solum.analysis.measures import features, readings
 from solum.audio.assets import KINDS, AssetError, AssetLayer, AudioLibrary, Kind
@@ -67,6 +67,7 @@ from solum.circuit.ratings import RATING_RULES, rating_fill
 from solum.circuit.schema import BOARD_NAME_MAX, BOARDS_MAX, Circuit, Trimmer, turns
 from solum.circuit.supply import powered_off
 from solum.circuit.switches import catalogue
+from solum.community_models import CommunityError
 from solum.config import Settings, load_settings
 from solum.export import (
     OutFile,
@@ -202,7 +203,7 @@ SCHEMATIC_MAX = 8_000_000  # bytes: a drawn schematic is well under this (D-205)
 USER_ERRORS = (
     CircuitError, ConnectivityError, NetlistError, BiasError, ModelError, StoreError, SweepError,
     CantSimulate, LiveError, LinearError, AssetError, NamError, RenderError, WavError,
-    MarkingError, CurveError, FixError, SettingsError, FilterError, PickupError,
+    MarkingError, CurveError, FixError, SettingsError, FilterError, PickupError, CommunityError,
 )  # fmt: skip
 # what makes a render request fail; a lookup (`cached_only`) answers "not rendered" instead
 LOOKUP_MISSES = (*USER_ERRORS, SimError, HTTPException)
@@ -479,6 +480,13 @@ class PackageRequest(BaseModel):
     others: list[NamedBoardDrawing] | None = Limit(None, max_length=BOARDS_MAX)
     ready: list[ReadyRowRequest] = Limit(default_factory=list, max_length=500)
     dismissed: int = Limit(0, ge=0)
+
+
+class DownloadRequest(BaseModel):
+    """The community collection's download (`community_models`): step by step for its
+    progress bar (`progressing`)."""
+
+    progress: bool = False
 
 
 class ModelImportRequest(BaseModel):
@@ -903,6 +911,31 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         hold and what's asked, and what isn't imported yet; the dialog's list."""
         kinds = [{"name": k.name, "holds": k.holds, "asked": k.asked} for k in IMPORT_KINDS]
         return {"kinds": kinds, "not_yet": NOT_YET}
+
+    @app.get("/api/models/community")
+    def community_status() -> dict[str, Any]:
+        """The KiCad-Spice-Library's section (`community_models`): what it is, its size
+        before the download, and what's kept after it."""
+        return community_models.status(settings.cache_dir)
+
+    @app.post("/api/models/community/download")
+    def community_download(req: DownloadRequest) -> Any:
+        """Fetch, unpack and index the collection's newest commit (the app's only fetch
+        on the user's behalf, D-497), with its progress."""
+        return progressing(req.progress, lambda step: {"downloaded": asdict(
+            community_models.download(settings.cache_dir, step))})  # fmt: skip
+
+    @app.get("/api/models/community/newer")
+    def community_newer() -> dict[str, Any]:
+        """Whether the collection has a newer commit than the one kept (asked, never
+        automatic)."""
+        return community_models.check_newer(settings.cache_dir)
+
+    @app.delete("/api/models/community")
+    def community_remove() -> dict[str, Any]:
+        """Delete the download, freeing its space."""
+        community_models.remove(settings.cache_dir)
+        return community_models.status(settings.cache_dir)
 
     @app.post("/api/models/import")
     def import_model(req: ModelImportRequest) -> dict[str, Any]:

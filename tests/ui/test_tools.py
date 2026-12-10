@@ -362,7 +362,7 @@ def test_add_an_op_amp(page: Page, base_url: str, browser_errors: list[str]) -> 
     page.locator("#model-pin-0").select_option("-")
     page.locator("#model-pin-1").select_option("+")
     page.locator("#model-check").click()
-    expect(page.locator("#new-model .error")).to_contain_text("pin order is probably wrong")
+    expect(page.locator("#model-error")).to_contain_text("pin order is probably wrong")
     browser_errors[:] = [e for e in browser_errors if "status of 422" not in e]  # the refusal
     page.locator("#model-pin-0").select_option("+")
     page.locator("#model-pin-1").select_option("-")
@@ -404,7 +404,7 @@ def test_add_a_mosfet_subcircuit(page: Page, base_url: str, browser_errors: list
     page.locator("#model-check").click()
     expect(page.locator("#model-result")).to_contain_text("On-resistance")
     page.locator("#model-add").click()  # no package said: asked for one
-    expect(page.locator("#new-model .error")).to_contain_text("Choose its package")
+    expect(page.locator("#model-error")).to_contain_text("Choose its package")
     page.locator("#model-as").select_option("opamp")  # the rows follow the part, unfolded
     expect(page.locator("#model-pin-4")).to_have_value("out")
     expect(page.locator("#model-polarity")).to_be_hidden()
@@ -419,7 +419,7 @@ def test_add_a_mosfet_subcircuit(page: Page, base_url: str, browser_errors: list
     page.locator("#model-pin-2").select_option("D")
     page.locator("#model-pins summary").click()  # folded again: a refusal opens it
     page.locator("#model-check").click()
-    expect(page.locator("#new-model .error")).to_contain_text("pin order is probably wrong")
+    expect(page.locator("#model-error")).to_contain_text("pin order is probably wrong")
     expect(page.locator("#model-pin-0")).to_be_visible()
     browser_errors[:] = [e for e in browser_errors if "status of 422" not in e]  # the refusal
     page.locator("#model-pin-0").select_option("D")
@@ -458,7 +458,7 @@ def test_add_a_triode(page: Page, base_url: str, browser_errors: list[str]) -> N
     page.locator("#model-pin-2").select_option("P")
     page.locator("#model-pins summary").click()  # folded again: a refusal opens it
     page.locator("#model-check").click()
-    expect(page.locator("#new-model .error")).to_contain_text("node order is probably wrong")
+    expect(page.locator("#model-error")).to_contain_text("node order is probably wrong")
     expect(page.locator("#model-pin-0")).to_be_visible()
     browser_errors[:] = [e for e in browser_errors if "status of 422" not in e]  # the refusal
     page.locator("#model-pin-0").select_option("P")
@@ -488,7 +488,7 @@ def test_add_a_model_says_what_it_takes(
     page.locator("#model-file").set_input_files(
         {"name": "6550.lib", "mimeType": "text/plain", "buffer": pentode.encode()}
     )
-    expect(page.locator("#new-model .error")).to_contain_text(
+    expect(page.locator("#model-error")).to_contain_text(
         "6550, a pentode's 4-node .subckt (Add a model takes triodes only)"
     )
     browser_errors[:] = [e for e in browser_errors if "status of 422" not in e]  # the refusal

@@ -212,8 +212,8 @@ def cards_in(text: str) -> list[Found]:
     }  # fmt: skip
     others: list[str] = []  # what the file holds that isn't a part to add, for the refusal
     types = {  # every card's type by name, wherever it is: a MOSFET's inner card says its channel
-        (card := parse_model_line(ln.strip())).name.lower(): (card.type.upper(), ln.lower())
-        for ln in lines if ln.strip().lower().startswith(".model ")
+        card.name.lower(): (card.type.upper(), ln.lower())
+        for ln in lines if (card := _card(ln)) is not None
     }  # fmt: skip
     found = []
     depth = 0
@@ -237,12 +237,15 @@ def cards_in(text: str) -> list[Found]:
                 others.append(f"{name}, a .subckt with {_count(len(nodes), 'node')}")
             else:
                 found.append(_subckt(head, said, body, types))
-        if word == ".model" and depth > 0:
-            card = parse_model_line(line.strip())
+        card = _card(line) if word == ".model" else None
+        if word == ".model" and card is None:
+            unread = (line.split()[1:2] or ["no name"])[0]
+            if depth == 0:
+                others.append(f"a .model line it can't read ({unread})")
+        elif card is not None and depth > 0:
             others.append(f"a .model {card.type.upper()} card ({card.name}) inside a .subckt only")
         comment = [*comment, line.strip()] if line.strip().startswith("*") else []
-        if word == ".model" and depth == 0:
-            card = parse_model_line(line.strip())
+        if card is not None and depth == 0:
             if card.type.upper() not in PART_TYPES:
                 others.append(f"a .model {card.type.upper()} card ({card.name})")
             else:
@@ -255,6 +258,17 @@ def cards_in(text: str) -> list[Found]:
     if not found:
         raise ModelError(refusal(others))
     return found
+
+
+def _card(line: str) -> ModelCard | None:
+    """A `.model` line's card, or None when it isn't one or can't be read (published files
+    hold a few: `.MODEL RMOD 3 TC1=…`, `.MODEL Q (NPN …)`)."""
+    if not line.strip().lower().startswith(".model"):
+        return None
+    try:
+        return parse_model_line(line.strip())
+    except ValueError:
+        return None
 
 
 def refusal(others: list[str]) -> str:

@@ -118,6 +118,17 @@ def test_a_refusal_names_what_the_file_holds_that_isnt_a_part() -> None:
         cards_in("* nothing but a comment\n")
 
 
+def test_a_model_line_it_cant_read_is_named_not_a_crash() -> None:
+    """Found in the KiCad-Spice-Library (AD7.LIB, POWMOS2.LIB): a `.model` line with no
+    type it can read is passed over and named, never a raw ValueError."""
+    bad = ".MODEL RMOD 3 TC1=1.04E-6\n.MODEL DGDD ( CJO=1.7e-9 )\n"
+    assert [f.name for f in cards_in(bad + ".model D1 D(IS=1e-14)\n")] == ["D1"]
+    with pytest.raises(ModelError, match=r"a \.model line it can't read \(RMOD\)"):
+        cards_in(bad)
+    inner = ".subckt X 1 2 3\n.model Q (NPN BF=20)\nR1 1 2 1k\n.ends\n"
+    assert [f.name for f in cards_in(inner)] == ["X"]
+
+
 def test_an_elantec_op_amp_isnt_taken_for_a_pentode() -> None:
     """EL84 is a pentode's number; EL2044 an op-amp's (four digits)."""
     found = cards_in(".SUBCKT EL2044 1 2 3 4 5\nR1 1 2 1G\n.ENDS\n")

@@ -124,14 +124,6 @@ const PACKAGES = [["", "Choose from its datasheet…"], ["TO-92 (DGS)", "TO-92, 
 /** @typedef {{kinds: {name: string, holds: string, asked: string}[], not_yet: string}} Kinds what Add a model takes, as the server says it (D-485) */
 
 /**
- * The kinds Add a model takes, a line each: what the file must hold and what's asked.
- * @param {Kinds} kinds
- */
-function kindList(kinds) {
-  return h("ul", { id: "model-kinds" }, kinds.kinds.map((k) => h("li", {}, [h("strong", {}, [k.name]), `: ${k.holds}; you say ${k.asked}.`])));
-}
-
-/**
  * Tools → Add a model (9c): pick a SPICE file, choose one of its `.model` cards and what
  * part it is, check it (the server cleans it and measures it), then add it to your models.
  * @param {() => Promise<void>} onAdded refreshes the app's model lists
@@ -284,10 +276,7 @@ export async function addModelSheet(onAdded) {
     title: "Add a model",
     id: "new-model",
     body: [
-      h("p", {}, ["Add a part from a maker's SPICE file (.lib, .mod). Solum Builder cleans it for the simulator and measures it, so you can see it behaves like the part. It's saved with your circuits and stays on this machine. It takes:"]),
-      kindList(kinds),
-      h("p", { class: "hint-text" }, [`Not yet: ${kinds.not_yet}.`]),
-      guide,
+      h("p", { id: "model-kinds" }, [`A maker's SPICE file (.lib, .mod), checked before it's added. Takes: ${kinds.kinds.map((k) => (/^.[a-z]/.test(k.name) ? k.name[0].toLowerCase() + k.name.slice(1) : k.name)).join(", ")}. `, guide]),
       h("div", { class: "form-row" }, [h("label", { for: "model-file" }, ["File"]), file, h("span", { class: "unit" }, [])]),
       error,
       choose,

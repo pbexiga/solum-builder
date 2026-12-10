@@ -67,7 +67,7 @@ A model is one typical part. Real ones vary: a J201's Idss runs from 0.2 to 1 mA
 
 ## Adding a model
 
-Tools → **Add a model…** adds a part from a maker's SPICE file (`.lib`, `.mod`). It takes these kinds (the dialog lists them too, with a link to this section):
+Tools → **Add a model…** adds a part from a maker's SPICE file (`.lib`, `.mod`). It takes these kinds (the dialog names them, with a link to this section):
 
 | Kind | The file holds | You say |
 |---|---|---|

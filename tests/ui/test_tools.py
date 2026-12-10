@@ -476,14 +476,13 @@ def test_add_a_triode(page: Page, base_url: str, browser_errors: list[str]) -> N
 def test_add_a_model_says_what_it_takes(
     page: Page, base_url: str, browser_errors: list[str]
 ) -> None:
-    """D-485: the dialog lists the kinds it takes and what isn't imported yet; a file of
+    """D-485: the dialog names the kinds it takes (what each needs is in the guide); a file of
     only a pentode is refused saying so; the guide link opens Adding a model."""
     open_circuit(page, base_url)
     menu(page, "tools-menu", "menu-add-model")
-    kinds = page.locator("#model-kinds li")
-    expect(kinds).to_have_count(4)
-    expect(kinds.last).to_contain_text("Triode: a .subckt with plate, grid and cathode")
-    expect(page.locator("#new-model")).to_contain_text("Not yet: pentodes and beam tetrodes")
+    expect(page.locator("#model-kinds")).to_contain_text(
+        "Takes: diode, LED, transistor (BJT), JFET, MOSFET, op-amp, triode."
+    )
     pentode = ".SUBCKT 6550 1 2 3 4 ; P G1 C G2 (PENTODE)\nR1 1 3 1G\n.ENDS\n"
     page.locator("#model-file").set_input_files(
         {"name": "6550.lib", "mimeType": "text/plain", "buffer": pentode.encode()}

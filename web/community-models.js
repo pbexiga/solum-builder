@@ -12,17 +12,17 @@ import { h } from "./panels.js";
 /** @typedef {{name: string, home: string, licence: string, about: string, downloading: boolean, downloaded: Downloaded | null}} Status */
 
 /**
- * What's kept, in words: `Downloaded 10 Dec 2026 (3d7c89f), 51,792 cards in 2,056 files, 66 MB`.
+ * What's kept, in words: `Downloaded 10 Dec 2026 · 52,108 models · 63 MB`.
  * @param {Downloaded} d @returns {string}
  */
 export function downloadedText(d) {
   const day = new Date(d.fetched).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
-  const mb = Math.round(d.bytes / 1e6);
-  return `Downloaded ${day} (${d.commit.slice(0, 7)}): ${d.cards.toLocaleString("en-GB")} cards in ${d.files.toLocaleString("en-GB")} files, ${mb} MB.`;
+  return `Downloaded ${day} · ${d.cards.toLocaleString("en-GB")} models · ${Math.round(d.bytes / 1e6)} MB`;
 }
 
 /**
- * The section, filled from the server's status.
+ * The section, filled from the server's status; when the collection is kept, it asks
+ * GitHub at once whether there's a newer copy (the user, 2026-12-10, D-497).
  * @returns {Promise<HTMLElement>}
  */
 export async function communitySection() {
@@ -37,18 +37,20 @@ export async function communitySection() {
     error.hidden = true;
     body.replaceChildren(...(status.downloaded ? after(status.downloaded) : before(status)));
   };
-  /** @param {Status} status */
-  const before = (status) => {
-    const button = /** @type {HTMLButtonElement} */ (h("button", { type: "button", id: "community-download" }, [`Download the collection (${status.about}, from GitHub)`]));
+  /**
+   * A download (the first, or an update): `row` gives way to its progress bar; when it's
+   * done the section shows what's kept.
+   * @param {HTMLElement} row
+   */
+  const downloading = (row) => {
     const bar = /** @type {HTMLProgressElement} */ (h("progress", { id: "community-progress", max: "1", value: "0" }));
     const note = h("span", { class: "hint-text", id: "community-step" }, []);
-    const row = h("div", { class: "button-row" }, [button]);
     const going = h("div", { class: "community-progress", hidden: "" }, [bar, note]);
     const busy = (/** @type {boolean} */ on) => {
       row.hidden = on;
       going.hidden = !on;
     };
-    button.addEventListener("click", async () => {
+    const start = async () => {
       busy(true);
       error.hidden = true;
       try {
@@ -60,32 +62,31 @@ export async function communitySection() {
         show(await getJson("api/models/community"));
       } catch (err) {
         busy(false);
-        note.textContent = "";
         fail(err);
       }
-    });
-    if (status.downloading) {
+    };
+    const already = () => {
       busy(true);
       bar.removeAttribute("value"); // its progress is another page's
       note.textContent = "Downloading already…";
-    }
-    return [row, going];
+    };
+    return { going, start, already };
+  };
+  /** @param {Status} status */
+  const before = (status) => {
+    const button = /** @type {HTMLButtonElement} */ (h("button", { type: "button", id: "community-download" }, [`Download it (${status.about})`]));
+    const row = h("div", { class: "button-row" }, [button]);
+    const run = downloading(row);
+    button.addEventListener("click", run.start);
+    if (status.downloading) run.already();
+    return [row, run.going];
   };
   /** @param {Downloaded} d */
   const after = (d) => {
-    const newer = h("span", { class: "hint-text", id: "community-newer" }, []);
-    const check = h("button", { type: "button", class: "link-button", id: "community-check" }, ["Check for a newer copy"]);
-    const remove = h("button", { type: "button", class: "link-button", id: "community-remove" }, ["Remove the download"]);
-    check.addEventListener("click", async () => {
-      newer.textContent = "Asking GitHub…";
-      try {
-        const got = await getJson("api/models/community/newer");
-        newer.textContent = got.newer ? `A newer copy is there (${got.commit.slice(0, 7)}). Remove this one and download again to use it.` : "This is the newest copy.";
-      } catch (err) {
-        newer.textContent = "";
-        fail(err);
-      }
-    });
+    const newer = h("span", { id: "community-newer" }, ["Checking for a newer copy…"]);
+    const remove = h("button", { type: "button", class: "link-button", id: "community-remove" }, ["Remove"]);
+    const row = h("p", { id: "community-downloaded", class: "hint-text" }, [`${downloadedText(d)} · `, newer, " · ", remove]);
+    const run = downloading(row);
     remove.addEventListener("click", async () => {
       try {
         show(await deleteJson("api/models/community"));
@@ -93,7 +94,16 @@ export async function communitySection() {
         fail(err);
       }
     });
-    return [h("p", { id: "community-downloaded" }, [downloadedText(d)]), h("p", {}, [check, " · ", remove, " ", newer])];
+    getJson("api/models/community/newer").then(
+      (got) => {
+        if (!got.newer) return void (newer.textContent = "Up to date");
+        const update = h("button", { type: "button", class: "link-button", id: "community-update" }, [`Update (${got.commit.slice(0, 7)})`]);
+        update.addEventListener("click", run.start);
+        newer.replaceChildren(update);
+      },
+      () => (newer.textContent = "Couldn't check for updates"), // offline: the kept copy still works
+    );
+    return [row, run.going];
   };
   /** @type {Status} */
   const status = await getJson("api/models/community");
@@ -101,7 +111,7 @@ export async function communitySection() {
   show(status);
   return h("section", { id: "community-models" }, [
     h("h3", {}, ["From the KiCad-Spice-Library…"]),
-    h("p", {}, ["The ", home, ` is a community collection of about 2,000 SPICE model files on GitHub (${status.licence} as a collection; each model keeps its maker's terms). It isn't part of KiCad or of Solum Builder. Solum Builder downloads it only when you ask, into its cache folder; choosing a file above works without it.`]),
+    h("p", {}, ["Or pick from the ", home, `, a community collection of SPICE models on GitHub (${status.licence}; not part of KiCad).`]),
     body,
     error,
   ]);

@@ -1091,7 +1091,7 @@ table.readout tr.rail th { color: var(--text-2); }
 #model-characteristics .characteristics-key { display: inline-flex; gap: 12px; margin-left: 12px; font-family: var(--font-mono); font-size: 12px; }
 #model-characteristics .key-item::before { content: ""; display: inline-block; width: 18px; height: 0; border-top: 2px solid; vertical-align: middle; margin-right: 6px; }
 #model-characteristics .key-current::before { border-color: var(--plot-current); }
-#model-characteristics .key-before::before { border-color: var(--plot-before); }
+#model-characteristics .key-before::before { border-color: var(--plot-snapshot); }
 #model-characteristics .characteristics-tabs { display: flex; gap: 12px; align-items: center; margin: 8px 0; }
 #model-characteristics [role="tab"][aria-selected="true"] { background: var(--info-bg); border-color: var(--accent); color: var(--text); }
 #model-characteristics .characteristics-plot { min-height: 320px; }

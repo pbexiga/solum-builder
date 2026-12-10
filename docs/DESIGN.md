@@ -65,6 +65,7 @@ Defined once in `web/theme.css` as CSS custom properties. Nothing else in the co
 |---|---|---|
 | Current result | `#C9B98F` *(derived, light brass)* | solid 2 px |
 | Snapshot / A-B | `--cloud` | dashed |
+| A model compared in Characteristics (D-491) | `--plot-snapshot` (`--cloud`) | solid 1.25 px (dashed is the rating's); the first model's family labels on a patch of the plot's background |
 | Input overlay | `--text-3` | dashed, thin |
 | Sweep series (up to 12) | `--plot-sweep-1..12`: one ramp brass → light brass → silver → cloud → bone *(derived)*; n series take n evenly spaced steps (D-055) | solid 1.5 px, value written at each line's right end |
 | Grid | `--slate` at 50 % | 1 px |

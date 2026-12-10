@@ -858,6 +858,34 @@ export function platePlot(el, plate) {
 }
 
 /**
+ * The colour showing behind `el`: its first ancestor's background that isn't transparent.
+ * @param {Element} el @returns {string}
+ */
+function backdrop(el) {
+  for (let e = /** @type {Element | null} */ (el); e; e = e.parentElement) {
+    const bg = getComputedStyle(e).backgroundColor;
+    if (bg && bg !== "transparent" && !/rgba\(.*,\s*0\)$/.test(bg)) return bg;
+  }
+  return "transparent";
+}
+
+const LABEL_GAP = 11; // CSS px: curve labels closer than this (a line of 10 px text) overprint
+
+/**
+ * The labels to write, in order, leaving off any that would sit within `gap` of one
+ * already kept in the same column (x within `gap`): the first given is kept first. DOM-free.
+ * @template {{x: number, y: number}} T
+ * @param {T[]} spots @param {number} gap
+ * @returns {T[]}
+ */
+export function labelsApart(spots, gap) {
+  /** @type {T[]} */
+  const kept = [];
+  for (const s of spots) if (!kept.some((k) => Math.abs(k.x - s.x) < gap && Math.abs(k.y - s.y) < gap)) kept.push(s);
+  return kept;
+}
+
+/**
  * A model's characteristic figure (the Characteristics sheet), drawn as datasheets draw
  * them: each curve on its own x values, the model's in `--plot-current` with its label at
  * the line's end (a plate curve's grid voltage), a model it's compared with in
@@ -877,7 +905,7 @@ export function figurePlot(el, figure, first) {
   /** @type {any[]} */
   const data = [null];
   for (const s of figure.series) {
-    const style = s.limit ? { stroke: c.marker, width: 1.25, dash: [6, 4] } : s.model === first ? { stroke: c.current, width: 1.75 } : { stroke: c.before, width: 1.5 };
+    const style = s.limit ? { stroke: c.marker, width: 1.25, dash: [6, 4] } : s.model === first ? { stroke: c.current, width: 1.75 } : { stroke: c.snapshot, width: 1.25 };
     series.push({ label: `${s.model} ${s.label}`, ...style, ...plain });
     data.push([s.x, s.y]);
   }
@@ -897,14 +925,24 @@ export function figurePlot(el, figure, first) {
     ctx.font = `${10 * px}px ui-monospace, monospace`;
     ctx.textAlign = "right";
     const yMax = u.scales.y.max ?? Infinity;
-    // each curve of the model's own family labelled where it leaves the plot (a plate curve's grid voltage)
+    // each curve of the model's own family labelled where it leaves the plot (a plate curve's grid voltage),
+    // a label too close to one already written left off (curves bunched at the bottom)
     const own = figure.series.filter((s) => s.model === first && !s.limit);
     if (own.length > 1) {
-      ctx.fillStyle = c.axis;
-      for (const s of own) {
+      const spots = own.map((s) => {
         let k = s.y.findIndex((v) => v > yMax);
         if (k < 0) k = s.y.length - 1;
-        ctx.fillText(s.label, u.valToPos(s.x[k], "x", true) - 2 * px, u.valToPos(Math.min(s.y[k], yMax), "y", true) + (k === s.y.length - 1 ? -3 : 11) * px);
+        const x = u.valToPos(s.x[k], "x", true) - 2 * px;
+        return { text: s.label, x, y: u.valToPos(Math.min(s.y[k], yMax), "y", true) + (k === s.y.length - 1 ? -3 : 11) * px };
+      });
+      // on a patch of the colour behind the plot, so a compared model's lines don't run through the text
+      const behind = backdrop(u.root);
+      for (const spot of labelsApart(spots, LABEL_GAP * px)) {
+        const w = ctx.measureText(spot.text).width;
+        ctx.fillStyle = behind;
+        ctx.fillRect(spot.x - w - 2 * px, spot.y - 8 * px, w + 3 * px, 9 * px);
+        ctx.fillStyle = c.axis;
+        ctx.fillText(spot.text, spot.x, spot.y);
       }
     }
     ctx.strokeStyle = c.marker;

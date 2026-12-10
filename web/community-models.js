@@ -74,7 +74,7 @@ export async function communitySection() {
   };
   /** @param {Status} status */
   const before = (status) => {
-    const button = /** @type {HTMLButtonElement} */ (h("button", { type: "button", id: "community-download" }, [`Download it (${status.about})`]));
+    const button = /** @type {HTMLButtonElement} */ (h("button", { type: "button", id: "community-download" }, ["Download"]));
     const row = h("div", { class: "button-row" }, [button]);
     const run = downloading(row);
     button.addEventListener("click", run.start);
@@ -111,7 +111,7 @@ export async function communitySection() {
   show(status);
   return h("section", { id: "community-models" }, [
     h("h3", {}, ["From the KiCad-Spice-Library…"]),
-    h("p", {}, ["Or pick from the ", home, `, a community collection of SPICE models on GitHub (${status.licence}; not part of KiCad).`]),
+    h("p", {}, ["Or pick from the ", home, `, a community collection of SPICE models on GitHub (${status.licence}; not part of KiCad; ${status.about}).`]),
     body,
     error,
   ]);

@@ -8,20 +8,20 @@
   "card": "BS170.lib",
   "manufacturer": "Fairchild",
   "source": {
-    "url": "https://www.logosfoundation.org/instrum_gwr/display/BS170.pdf",
+    "url": "https://www.onsemi.com/download/data-sheet/pdf/mmbf170-d.pdf",
     "retrieved": "2026-11-02",
     "licence": "Our own model built from the maker's data sheet (D-159, D-161): the values are Solum Builder's",
     "original": "Solum Builder fit"
   },
-  "datasheet": "https://www.logosfoundation.org/instrum_gwr/display/BS170.pdf",
+  "datasheet": "https://www.onsemi.com/download/data-sheet/pdf/mmbf170-d.pdf",
   "fixes": [],
   "ratings": {
     "vds_max": 60.0,
     "id_max": 0.5
   },
   "rating_sources": {
-    "vds_max": "Fairchild BS170/MMBF170 data sheet, Rev. E2 (March 2010), Absolute Maximum Ratings: VDSS",
-    "id_max": "Fairchild BS170/MMBF170 data sheet, Rev. E2 (March 2010), Absolute Maximum Ratings: ID continuous"
+    "vds_max": "onsemi BS170/MMBF170 data sheet (MMBF170/D), Rev. 9 (February 2026), Absolute Maximum Ratings: VDSS",
+    "id_max": "onsemi BS170/MMBF170 data sheet (MMBF170/D), Rev. 9 (February 2026), Absolute Maximum Ratings: ID continuous"
   },
   "package": {
     "name": "TO-92 (DGS)",
@@ -30,7 +30,7 @@
       "G": 2,
       "S": 3
     },
-    "source": "Fairchild BS170/MMBF170 data sheet, Rev. E2 (March 2010), page 1 TO-92 drawing (D, G, S) and page 2 Ordering Information: pin array DGS"
+    "source": "onsemi BS170/MMBF170 data sheet (MMBF170/D), Rev. 9 (February 2026), page 1 TO-92 drawing (D, G, S) and page 8 Ordering Information: pin array DGS"
   },
   "fit": {
     "sheet": "Fairchild 2N7000/2N7002/NDS7002A data sheet, Rev. 2.10 (onsemi)",
@@ -399,7 +399,7 @@
         "typ": 2.1,
         "max": 3.0,
         "tol": 0.1,
-        "source": "Fairchild BS170/MMBF170 data sheet, Rev. E2 (March 2010), On Characteristics: VGS(th) at VDS = VGS, ID = 1 mA"
+        "source": "onsemi BS170/MMBF170 data sheet (MMBF170/D), Rev. 9 (February 2026), On Characteristics: VGS(th) at VDS = VGS, ID = 1 mA"
       }
     },
     {
@@ -413,7 +413,7 @@
         "typ": 0.24,
         "max": 1.0,
         "tol": 0.04,
-        "source": "Fairchild BS170/MMBF170 data sheet, Rev. E2 (March 2010), On Characteristics: RDS(on) 1.2 Ω typical, 5 Ω max at VGS = 10 V, ID = 200 mA (times 200 mA)"
+        "source": "onsemi BS170/MMBF170 data sheet (MMBF170/D), Rev. 9 (February 2026), On Characteristics: RDS(on) 1.2 Ω typical, 5 Ω max at VGS = 10 V, ID = 200 mA (times 200 mA)"
       }
     }
   ]

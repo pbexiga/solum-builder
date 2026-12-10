@@ -14,6 +14,10 @@ const AMP_DECADES = new Map([
   [-12, "1p"], [-11, "10p"], [-10, "100p"], [-9, "1n"], [-8, "10n"], [-7, "100n"], [-6, "1µ"],
   [-5, "10µ"], [-4, "100µ"], [-3, "1m"], [-2, "10m"], [-1, "100m"], [0, "1"],
 ]);
+// a log axis's decades with SI prefixes, any unit (a model's characteristics: A, S, Hz, Ω)
+const SI_DECADES = new Map([
+  ...AMP_DECADES, [1, "10"], [2, "100"], [3, "1k"], [4, "10k"], [5, "100k"], [6, "1M"], [7, "10M"], [8, "100M"], [9, "1G"],
+]);
 const AXIS_FONT = "11px ui-monospace, monospace";
 const PLATE_HEIGHT = 260; // px: a triode's plate curves, a family of curves (D-428)
 const SWEEP_COLOURS = 12; // --plot-sweep-1..12 in theme.css
@@ -850,5 +854,87 @@ export function platePlot(el, plate) {
     },
     data,
     PLATE_HEIGHT,
+  );
+}
+
+/**
+ * A model's characteristic figure (the Characteristics sheet), drawn as datasheets draw
+ * them: each curve on its own x values, the model's in `--plot-current` with its label at
+ * the line's end (a plate curve's grid voltage), a model it's compared with in
+ * `--plot-before` (D-123), a rating's limit (Pa max) dashed, and the sheet's min–max at
+ * its test point as an upright bar with end ticks. A log axis writes its decades with SI
+ * prefixes (`SI_DECADES`: 1µ, 10k).
+ * @param {HTMLElement} el
+ * @param {import("./model-characteristics.js").Figure} figure
+ * @param {string} first the model whose curves are in colour; the rest are compared with it
+ */
+export function figurePlot(el, figure, first) {
+  const c = colours();
+  const linear = uPlot.paths.linear?.();
+  const plain = { paths: linear, points: { show: false } };
+  /** @type {uPlot.Series[]} */
+  const series = [{}];
+  /** @type {any[]} */
+  const data = [null];
+  for (const s of figure.series) {
+    const style = s.limit ? { stroke: c.marker, width: 1.25, dash: [6, 4] } : s.model === first ? { stroke: c.current, width: 1.75 } : { stroke: c.before, width: 1.5 };
+    series.push({ label: `${s.model} ${s.label}`, ...style, ...plain });
+    data.push([s.x, s.y]);
+  }
+
+  const scale = (/** @type {import("./model-characteristics.js").Axis} */ a) => ({
+    ...(a.log ? { distr: 3, log: 10 } : {}),
+    ...(a.range ? { range: (/** @type {uPlot} */ _u, /** @type {number} */ lo, /** @type {number} */ hi) => /** @type {[number, number]} */ ([a.range?.[0] ?? lo, a.range?.[1] ?? hi]) } : {}),
+  });
+  const ax = (/** @type {import("./model-characteristics.js").Axis} */ a) => {
+    const label = a.unit ? `${a.label}, ${a.unit}` : a.label; // a ratio (hFE) has none
+    return a.log ? decadeAxis(axis(label, (_u, splits) => splits.map((v) => SI_DECADES.get(Math.round(Math.log10(v))) ?? "")), decadesOnly) : axis(label);
+  };
+  const draw = (/** @type {uPlot} */ u) => {
+    const ctx = u.ctx;
+    const px = devicePixelRatio;
+    ctx.save();
+    ctx.font = `${10 * px}px ui-monospace, monospace`;
+    ctx.textAlign = "right";
+    const yMax = u.scales.y.max ?? Infinity;
+    // each curve of the model's own family labelled where it leaves the plot (a plate curve's grid voltage)
+    const own = figure.series.filter((s) => s.model === first && !s.limit);
+    if (own.length > 1) {
+      ctx.fillStyle = c.axis;
+      for (const s of own) {
+        let k = s.y.findIndex((v) => v > yMax);
+        if (k < 0) k = s.y.length - 1;
+        ctx.fillText(s.label, u.valToPos(s.x[k], "x", true) - 2 * px, u.valToPos(Math.min(s.y[k], yMax), "y", true) + (k === s.y.length - 1 ? -3 : 11) * px);
+      }
+    }
+    ctx.strokeStyle = c.marker;
+    ctx.lineWidth = 2 * px;
+    for (const b of figure.bars) {
+      const x = u.valToPos(b.x, "x", true);
+      const [lo, hi] = [u.valToPos(b.low, "y", true), u.valToPos(b.high, "y", true)];
+      ctx.beginPath();
+      ctx.moveTo(x, lo);
+      ctx.lineTo(x, hi);
+      for (const y of [lo, hi]) {
+        ctx.moveTo(x - 4 * px, y);
+        ctx.lineTo(x + 4 * px, y);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  };
+  return replace(
+    el,
+    {
+      mode: 2,
+      scales: { x: { time: false, ...scale(figure.x) }, y: scale(figure.y) },
+      axes: [ax(figure.x), ax(figure.y)],
+      series,
+      hooks: { draw: [draw] },
+      legend: { show: false }, // the sheet has its own key: one entry a model
+      cursor: { drag: { x: false, y: false } },
+    },
+    data,
+    PLATE_HEIGHT + 60,
   );
 }

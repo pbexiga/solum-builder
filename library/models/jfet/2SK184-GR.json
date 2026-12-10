@@ -39,7 +39,8 @@
       ]
     ],
     "method": "Idss the geometric middle of the GR grade's 2.6-6.5 mA (4.11 mA). Vp -0.482 V from the typical |Yfs|-IDSS figure (17.1 mS at that Idss) by the square law, Vp = -2·Idss/|Yfs|, as the 2SK209-GR (D-216): the sheet's tables and figures are the 2SK209's, its |Yfs| line within 1 % of that one's. The VGS(OFF)-IDSS figure is read at 0.1 µA, in the tail a square law doesn't follow, so it isn't used. BETA = Idss/Vp². LAMBDA 0.006 as the 2SK209-GR's: the 2SK184's ID-VDS figure (low voltage region, VGS = 0) is as flat as that one's at the figure's resolution. CGD = Crss 3 pF, CGS = Ciss − Crss = 10 pF (typical).",
-    "note": "Real units spread over the grade's range; a circuit's measured Idss and Vp replace these (D-130)"
+    "note": "Real units spread over the grade's range; a circuit's measured Idss and Vp replace these (D-130)",
+    "differs": "Built from Toshiba's figures (the 2SK209's die): IDSS 4.4 mA, mid-grade for GR (2.6 to 6.5 mA), and cut-off at −0.48 V, where units run −0.2 to −1.5 V; enter your own unit's measured Idss and Vp."
   },
   "validation": [
     {

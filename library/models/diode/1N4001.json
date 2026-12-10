@@ -57,7 +57,8 @@
       ]
     ],
     "method": "IS, N and RS by least squares on V = N·Vt·ln(I/IS) + RS·I (scripts/fit_models.py fit_diode, Vt at 27 °C) over every other curve point, the curve's last point always included; IS held under the sheet's 5 µA leakage limit at VRRM; CJO is the sheet's typical 15 pF (at 4 V; a little under the zero-bias value); no breakdown modelled (50 V is never reached in a pedal)",
-    "note": "The figure starts at 10 mA; below that the fit follows the diode equation, not the sheet"
+    "note": "The figure starts at 10 mA; below that the fit follows the diode equation, not the sheet",
+    "differs": "Within 1 mV of Diotec's typical curve from 20 mA to 3 A (0.96 V at 1 A); below 10 mA, where the sheet stops, it follows the diode equation."
   },
   "validation": [
     {

@@ -13,7 +13,7 @@
     "licence": "Our own model built from the maker's data sheet (D-159, D-161): the values are Solum Builder's",
     "original": "Solum Builder fit"
   },
-  "datasheet": "https://www.vishay.com/docs/91054/irf740.pdf",
+  "datasheet": "https://www.vishay.com/docs/91054/91054.pdf",
   "fixes": [],
   "ratings": {
     "vds_max": 400.0,
@@ -278,7 +278,8 @@
           34.18
         ]
       ]
-    }
+    },
+    "differs": "Within 8 % of Vishay's output and transfer curves; its gate-drain capacitance can't follow the sheet's steep fall near 20 V (28 % low at 10 V, 51 % high at 25 V), which only matters to a switching edge. Units' threshold runs 2 to 4 V (this one 3.0 V), a wider spread than the fit's error."
   },
   "validation": [
     {

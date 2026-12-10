@@ -36,6 +36,7 @@ import { historyPane } from "./history-pane.js";
 import { actionFor, boardActionFor } from "./editor/keys.js";
 import { db, volts } from "./fixed.js";
 import { closeMenus } from "./menus.js";
+import { openCharacteristics } from "./model-characteristics.js";
 import { reorderable } from "./panes.js";
 import { boardView } from "./board/board-view.js";
 import { sidePanes } from "./side-panes.js";
@@ -1846,7 +1847,7 @@ function render(net) {
   const out = view.probes.out;
   if (part) {
     const tried = sweep?.ref === part.ref && sweep.parts?.length ? sweep : null; // its readings at each value tried (D-318)
-    const curveEl = renderPartView($("probe-body"), part, (n) => select({ kind: "net", id: n }), tried);
+    const curveEl = renderPartView($("probe-body"), part, (n) => select({ kind: "net", id: n }), tried, (model) => openCharacteristics(model));
     const curve = deviceCurve(part);
     const plate = plateCurves(part); // a triode's plate curves and load lines (D-428)
     if (curveEl && plate) platePlot(curveEl, plate);

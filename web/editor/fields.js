@@ -7,10 +7,11 @@
  *   fills?: Record<string, Record<string, string>>, showIf?: {field: string, not?: string, is?: string}, readonly?: boolean,
  *   lockedWhile?: string[], lockedHint?: string, remove?: {label: string, fields: string[]},
  *   add?: {label: string, fields: string[], values?: Record<string, string>}, hidden?: boolean, range?: {min: number, max: number, message: string},
- *   divider?: boolean}} Field
+ *   divider?: boolean, link?: {text: string, page: string}}} Field
  *   `hint`: a few words under the box (what it means); `about`: the rest (how to measure
  *   it, the datasheet's range, the background), in the form's ⓘ under its label (9c);
  *   `help`: a Help page (`"capacitors"`): the hint is a link that opens it;
+ *   `link`: a link after the hint, handled as a Help page (`"characteristics"`: the model's);
  *   `readonly`: shown but not typed into (a targeted trimmer's solved rotation);
  *   `lockedWhile`: read-only only while all these fields have a value (its bias target), its
  *   value as it opened and `lockedHint` then, `hint` while free;
@@ -200,6 +201,11 @@ export function fieldProblem(f, value) {
   return null;
 }
 
+// the part types whose models have figures besides a tube's and a chip's, whose forms link them
+// themselves (solum/model_characteristics.py's CHARACTERISTICS_TYPES)
+const CHARACTERISTICS_PARTS = ["diode", "led", "bjt", "jfet", "mosfet"];
+const CHARACTERISTICS_LINK = { text: "Characteristics…", page: "characteristics" };
+
 /**
  * The inspector's fields for a part, in order. `ref` always comes first.
  * @param {any} part the part as stored in the circuit file
@@ -222,7 +228,10 @@ export function inspectorFields(part, ctx) {
   /** @type {Field[]} */
   const fixed = FIXED_REFS[part.type];
   const fields = [fixed ? readonly("ref", "Ref", part.ref, fixed) : text("ref", "Ref", part.ref)];
-  const model = () => select("model", "Model", part.model, modelOptions(ctx.models[part.type] ?? [], part.model, ctx.models.yours));
+  const model = () => ({
+    ...select("model", "Model", part.model, modelOptions(ctx.models[part.type] ?? [], part.model, ctx.models.yours)),
+    ...(CHARACTERISTICS_PARTS.includes(part.type) ? { link: CHARACTERISTICS_LINK } : {}),
+  });
   switch (part.type) {
     case "resistor":
       fields.push(text("value", "Value", part.value, { unit: "Ω" }), num("rating_w", "Rating", part.rating_w, { unit: "W" }),
@@ -538,7 +547,7 @@ function chipFields(part, ctx) {
   const others = grouped ? letters.filter((r) => r !== part.ref) : [];
   const fields = [
     { ...select("model", "Model", part.model, modelOptions(ids, part.model, ctx.models.yours)),
-      hint: grouped ? `One model for the chip: changing it changes ${letters.join(", ")} and ${power}.` : `A single ${noun}.` },
+      hint: grouped ? `One model for the chip: changing it changes ${letters.join(", ")} and ${power}.` : `A single ${noun}.`, link: CHARACTERISTICS_LINK },
     // the package under the box; the sheet the numbers come from is long, so it's in the ⓘ
     { ...readonly("chip", "Chip", grouped ? `${name}, a ${size}: ${whole}` : `${name}, a single`,
       chip?.package ? `Pin numbers: ${chip.package.name}.` : "No pin numbers: this model's datasheet couldn't be checked."),
@@ -576,7 +585,7 @@ function tubeFields(part, ctx) {
     : `It draws ${Math.round(heat.amps * 1000)} mA at ${heat.volts} V, ${Math.round(heat.amps * 500)} mA at ${heat.volts * 2} V.`;
   return [
     { ...select("model", "Model", part.model, modelOptions(ctx.models.triode ?? [], part.model, ctx.models.yours)),
-      hint: `One model for the tube: changing it changes ${refs.join(", ")}.` },
+      hint: `One model for the tube: changing it changes ${refs.join(", ")}.`, link: CHARACTERISTICS_LINK },
     { ...readonly("chip", "Tube", `${name}, a dual triode: ${refs[0]} and ${refs[1]}, heater ${refs[2]}`,
       chip?.package ? `Pin numbers: its socket's, ${chip.package.name}.` : "No pin numbers: this model's datasheet couldn't be checked."),
       ...(chip?.package ? { about: `The pin numbers are from ${chip.package.source}.` } : {}) },

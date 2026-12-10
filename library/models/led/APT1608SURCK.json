@@ -57,7 +57,8 @@
       ]
     ],
     "method": "IS, N and RS by least squares on V = N·Vt·ln(I/IS) + RS·I (scripts/fit_models.py fit_diode, Vt at 27 °C) over every other curve point, the curve's last point always included; BV 5 V, IBV 10 µA: the sheet's reverse current limit at 5 V",
-    "note": "The figure is linear and starts near 2 mA; below that the fit follows the diode equation, not the sheet"
+    "note": "The figure is linear and starts near 2 mA; below that the fit follows the diode equation, not the sheet",
+    "differs": "Within 4 mV of Kingbright's typical curve from 3 to 25 mA (1.94 V at 20 mA); below 2 mA, where the sheet stops, it follows the diode equation."
   },
   "validation": [
     {

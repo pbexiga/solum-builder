@@ -6,6 +6,7 @@ a model is added (Tools → Add a model, `solum.model_import`), to fill that rec
 
 import math
 from collections.abc import Callable
+from typing import Any
 
 import numpy as np
 
@@ -15,6 +16,8 @@ from solum.models import Model, ModelLibrary
 from solum.netlist import Ac, Op, generate_netlist
 from solum.sim.engine import SimEngine
 from solum.units import format_value
+
+CURVE_POINTS = 200  # steps in a device curve (a part view's, a model's characteristics)
 
 
 def _op(engine: SimEngine, models: ModelLibrary, b: CircuitBuilder) -> dict[str, float]:
@@ -34,6 +37,45 @@ def _op(engine: SimEngine, models: ModelLibrary, b: CircuitBuilder) -> dict[str,
         if vec.endswith("#branch"):
             out[f"{vec.removesuffix('#branch').upper()}.i"] = float(vectors[vec][0].real)
     return out
+
+
+def diode_jig(model_id: str, kind: str, name: str = "diode") -> CircuitBuilder:
+    """A diode or LED (`kind`) straight across V3, anode on V3's + side: the one jig its I-V
+    curve is swept in, its part view's (`probe`) and its characteristics'."""
+    return (
+        CircuitBuilder(name).part("V3", "vsource", "a", "0", value=0)
+        .part("D1", kind, "a", "0", model=model_id)
+    )  # fmt: skip
+
+
+def device_jig(model_id: str, kind: str, fixed: float, name: str = "device", gate: float = 0.0,
+               measured: dict[str, Any] | None = None) -> CircuitBuilder:  # fmt: skip
+    """A BJT, JFET or MOSFET (`kind`) with its drain or collector on V1 at `fixed` volts and
+    its gate or base on V2 at `gate`, the source or emitter at 0 V: the one jig its transfer
+    and output curves are swept in, its part view's (`probe`) and its characteristics'.
+    `measured`: a JFET part's own measured Idss and Vp."""
+    extra = {"measured": measured} if measured else {}
+    return (
+        CircuitBuilder(name).part("V1", "vsource", "o", "0", value=fixed)
+        .part("V2", "vsource", "i", "0", value=gate)
+        .part("Q1", kind, "o", "i", "0", model=model_id, **extra)  # D G S / C B E
+    )  # fmt: skip
+
+
+BASE_FEED = 1000.0  # V: a BJT's base fed from this through a resistor is a current source
+
+
+def base_fed_jig(model_id: str, vce: float, ib: float, sign: float) -> CircuitBuilder:
+    """A BJT with its collector on V1 at `vce` and `ib` amps into its base, from
+    `BASE_FEED` volts through a resistor (to within a tenth of a per cent whatever its VBE):
+    its output curves, one per base current. `sign` −1 for a PNP, whose voltages are
+    turned round."""
+    return (
+        CircuitBuilder("output").part("V1", "vsource", "o", "0", value=sign * vce)
+        .part("V2", "vsource", "f", "0", value=sign * BASE_FEED)
+        .part("R1", "resistor", "f", "i", value=format_value(BASE_FEED / ib, 6))
+        .part("Q1", "bjt", "o", "i", "0", model=model_id)
+    )  # fmt: skip
 
 
 def diode_vf(
@@ -220,7 +262,7 @@ def _mosfet_id(
     return abs(_mosfet_op(engine, models, model, vgs, vds)["Q1.id"])
 
 
-def _sign(model: Model) -> float:
+def polarity_sign(model: Model) -> float:
     """1 for an N-channel (or NPN) part, -1 for a P-channel one: a condition written for
     N-channel, times this, is the same test of a P-channel part."""
     return -1.0 if model.polarity == "p" else 1.0
@@ -234,7 +276,7 @@ def mosfet_off(
     P-channel part's are turned round). A real part passes next to nothing at either; a
     subcircuit with its nodes in the wrong order conducts through its body diode or its
     channel at one of them (every wrong order of three was tried)."""
-    s = _sign(model)
+    s = polarity_sign(model)
     point = _mosfet_op(engine, models, model, s * vgs, s * vds)
     return abs(point["Q1.id"]), abs(point["V2.i"])
 
@@ -250,7 +292,7 @@ def _bisect(f: Callable[[float], float], lo: float, hi: float, target: float) ->
 def mosfet_vgs_th(engine: SimEngine, models: ModelLibrary, model: Model, id: float) -> float:
     """Gate threshold as sheets test it: drain tied to gate (VDS = VGS), at `id` amps;
     negative for a P-channel part."""
-    s = _sign(model)
+    s = polarity_sign(model)
     return s * _bisect(lambda v: _mosfet_id(engine, models, model, s * v, None), 0.0, 10.0, id)
 
 
@@ -267,31 +309,16 @@ def mosfet_rds_on(
     """On-resistance (ohms, D-441): `vds` over the drain current with the gate at `vgs`,
     both given for N-channel. A small `vds` keeps it in the ohmic region, where a sheet's
     RDS(on) is measured."""
-    s = _sign(model)
+    s = polarity_sign(model)
     return vds / _mosfet_id(engine, models, model, s * vgs, s * vds)
 
 
 def opamp_open_loop(
     engine: SimEngine, models: ModelLibrary, model: Model, supply: float, comp: float = 0.0
 ) -> tuple[float, float]:
-    """(DC open-loop gain in dB, unity-gain frequency in Hz) on ±`supply`.
-
-    DC feedback through 10 MΩ keeps the output centred; 1 F decouples it for AC.
-    """
-    b = (
-        CircuitBuilder("aol")
-        .part("V1", "vsource", "VP", "0", value=supply)
-        .part("V2", "vsource", "VN", "0", value=-supply)
-        .part("IN", "guitar", "p")
-        .part("U1", "opamp", "p", "n", "out", model=model.id, supply=("VP", "VN"),
-              pins={"comp1": "cmp1", "comp2": "cmp2"})
-        .part("R1", "resistor", "out", "n", value=10e6)
-        .part("C1", "capacitor", "n", "0", value=1.0)
-        .part("R2", "resistor", "out", "0", value=10e3)
-    )  # fmt: skip
-    if comp:
-        b.part("C2", "capacitor", "cmp1", "cmp2", value=comp)
-    netlist = generate_netlist(b.build(), models, Ac(start=0.1, stop=100e6, per_decade=50))
+    """(DC open-loop gain in dB, unity-gain frequency in Hz) on ±`supply`."""
+    netlist = generate_netlist(opamp_aol_jig(model.id, supply, comp).build(), models,
+                               Ac(start=0.1, stop=100e6, per_decade=50))  # fmt: skip
     plot = engine.run(netlist.text).plot("ac")
     freq = plot.vectors["frequency"].real
     gain = np.abs(plot.vectors[netlist.node("out")])
@@ -299,6 +326,26 @@ def opamp_open_loop(
     f_unity = math.exp(np.interp(0.0, -np.log(gain[above - 1 : above + 1]),
                                  np.log(freq[above - 1 : above + 1])))  # fmt: skip
     return 20 * math.log10(gain[0]), f_unity
+
+
+def opamp_aol_jig(model_id: str, supply: float, comp: float = 0.0) -> CircuitBuilder:
+    """An op-amp open loop on ±`supply`, the AC source (the guitar input) on +, its output
+    at `out` into 10 kΩ: DC feedback through 10 MΩ keeps the output centred, 1 F
+    decouples it for AC. `comp`: a compensation capacitor across its comp pins (LM308)."""
+    b = (
+        CircuitBuilder("aol")
+        .part("V1", "vsource", "VP", "0", value=supply)
+        .part("V2", "vsource", "VN", "0", value=-supply)
+        .part("IN", "guitar", "p")
+        .part("U1", "opamp", "p", "n", "out", model=model_id, supply=("VP", "VN"),
+              pins={"comp1": "cmp1", "comp2": "cmp2"})
+        .part("R1", "resistor", "out", "n", value=10e6)
+        .part("C1", "capacitor", "n", "0", value=1.0)
+        .part("R2", "resistor", "out", "0", value=10e3)
+    )  # fmt: skip
+    if comp:
+        b.part("C2", "capacitor", "cmp1", "cmp2", value=comp)
+    return b
 
 
 def opamp_swing(
@@ -344,28 +391,46 @@ def _ota_out(
 ) -> float:
     """An OTA's output current (A) into 100 Ω to ground on ±`supply`, with `vd` volts across
     its inputs and its bias current set to `iabc` by a resistor from the positive supply
-    (resized until the current through it is `iabc`). An LM13700's half b is left unused."""
+    (resized until the current through it is `iabc`)."""
+    _, op = ota_biased(engine, models, model, supply, iabc, vd)
+    return op["out"] / OTA_LOAD
+
+
+OTA_LOAD = 100.0  # Ω: an OTA's output into this to ground: its current, at almost 0 V
+
+
+def ota_jig(model: Model, supply: float, rabc: float, vd: float) -> CircuitBuilder:
+    """An OTA on ±`supply`, `vd` volts across its inputs (V3, on +), its bias pin fed
+    from the positive supply through `rabc`, its output into `OTA_LOAD` to ground. An
+    LM13700's half b is left unused."""
+    b = (
+        CircuitBuilder("ota")
+        .part("V1", "vsource", "VP", "0", value=supply)
+        .part("V2", "vsource", "VN", "0", value=-supply)
+        .part("V3", "vsource", "p", "0", value=vd)
+        .part("R1", "resistor", "VP", "ib", value=rabc)
+        .part("R2", "resistor", "out", "0", value=OTA_LOAD)
+    )  # fmt: skip
+    if model.halves == 2:
+        b.part("U1A", "ota", "p", "0", "out", "ib", model=model.id, half="a", supply=("VP", "VN"))
+        b.part("U1B", "ota", model=model.id, half="b")
+    else:
+        b.part("U1", "ota", "p", "0", "out", "ib", model=model.id, supply=("VP", "VN"))
+    return b
+
+
+def ota_biased(
+    engine: SimEngine, models: ModelLibrary, model: Model, supply: float, iabc: float,
+    vd: float = 0.0,
+) -> tuple[float, dict[str, float]]:  # fmt: skip
+    """The bias resistor (Ω) that sets an OTA's bias current to `iabc` in `ota_jig`, with
+    `vd` across its inputs (resized as the bias pin settles), and that jig's operating point."""
     pin = -supply + 0.7  # where the bias pin sits, first guess
     for _ in range(4):
         rabc = (supply - pin) / iabc
-        b = (
-            CircuitBuilder("ota")
-            .part("V1", "vsource", "VP", "0", value=supply)
-            .part("V2", "vsource", "VN", "0", value=-supply)
-            .part("V3", "vsource", "p", "0", value=vd)
-            .part("R1", "resistor", "VP", "ib", value=rabc)
-            .part("R2", "resistor", "out", "0", value=100.0)
-        )  # fmt: skip
-        if model.halves == 2:
-            b.part(
-                "U1A", "ota", "p", "0", "out", "ib", model=model.id, half="a", supply=("VP", "VN")
-            )
-            b.part("U1B", "ota", model=model.id, half="b")
-        else:
-            b.part("U1", "ota", "p", "0", "out", "ib", model=model.id, supply=("VP", "VN"))
-        op = _op(engine, models, b)
+        op = _op(engine, models, ota_jig(model, supply, rabc, vd))
         pin = op["ib"]
-    return op["out"] / 100.0
+    return rabc, op
 
 
 def ota_gm(
@@ -384,7 +449,7 @@ def ota_iout_max(
     return _ota_out(engine, models, model, supply, iabc, 1.0)
 
 
-def _inverter(model: Model, supply: float, inp: str, out: str) -> CircuitBuilder:
+def inverter_jig(model: Model, supply: float, inp: str, out: str) -> CircuitBuilder:
     """One CMOS inverter of a hex chip (unit a, the rest unused) on `supply` volts."""
     b = CircuitBuilder("inverter").part("V1", "vsource", "VP", "0", value=supply)
     b.part("U1A", "inverter", inp, out, model=model.id, half="a", supply=("VP", "0"))
@@ -395,7 +460,7 @@ def _inverter(model: Model, supply: float, inp: str, out: str) -> CircuitBuilder
 
 def inverter_switch(engine: SimEngine, models: ModelLibrary, model: Model, supply: float) -> float:
     """The switching point (V): input tied to output, where VO = VI."""
-    return _op(engine, models, _inverter(model, supply, "x", "x"))["x"]
+    return _op(engine, models, inverter_jig(model, supply, "x", "x"))["x"]
 
 
 def inverter_drive(
@@ -406,7 +471,7 @@ def inverter_drive(
     through 1 Ω from a source moved until the output sits at `vout`."""
 
     def at(volts: float) -> float:
-        b = _inverter(model, supply, "VP" if sink else "0", "o")
+        b = inverter_jig(model, supply, "VP" if sink else "0", "o")
         b.part("V2", "vsource", "pull", "0", value=volts).part(
             "R1", "resistor", "pull", "o", value=1.0
         )
@@ -560,16 +625,23 @@ def triode_ia(engine: SimEngine, models: ModelLibrary, model: Model, b_plus: flo
     return (b_plus - _op(engine, models, b)["p"]) / ra
 
 
+def triode_jig(model_id: str, plate: float, grid: float, name: str = "triode") -> CircuitBuilder:
+    """A triode's unit A with its plate on V1 and its grid on V2 (volts from the cathode),
+    its cathode at 0 V; unit B and the heater unwired. The one jig a triode is measured in:
+    its checks here, its part view's plate curves (`probe`) and its characteristics
+    (`model_characteristics`)."""
+    return (
+        CircuitBuilder(name).part("V1", "vsource", "p", "0", value=plate)
+        .part("V2", "vsource", "g", "0", value=grid)
+        .part("V3A", "triode", "p", "g", "0", model=model_id, half="a")
+        .part("V3B", "triode", model=model_id, half="b")
+        .part("V3C", "heater", model=model_id)
+    )  # fmt: skip
+
+
 def _triode_ia_at(engine: SimEngine, models: ModelLibrary, model: Model, va: float,
                   vgk: float) -> float:  # fmt: skip
-    b = (
-        CircuitBuilder("triode").part("V1", "vsource", "p", "0", value=va)
-        .part("V2", "vsource", "g", "0", value=vgk)
-        .part("V3A", "triode", "p", "g", "0", model=model.id, half="a")
-        .part("V3B", "triode", model=model.id, half="b")
-        .part("V3C", "heater", model=model.id)
-    )  # fmt: skip
-    return -_op(engine, models, b)["V1.i"]
+    return -_op(engine, models, triode_jig(model.id, va, vgk))["V1.i"]
 
 
 TRIODE_STEP = (0.01, 0.5)  # volts: the grid and plate steps of `triode_point`'s slopes

@@ -112,6 +112,14 @@ from solum.markings import (
     tables,
     value_view,
 )
+from solum.model_characteristics import (
+    NoCharacteristics,
+    characteristics,
+    compare_choices,
+    figures_json,
+    has_characteristics,
+    stock_twin,
+)
 from solum.model_import import (
     IMPORT_KINDS,
     NOT_YET,
@@ -119,10 +127,13 @@ from solum.model_import import (
     TRIODE_RATINGS,
     TRIODE_SOCKETS,
     TubeSpec,
+    added_readings,
+    added_socket,
     cards_in,
     check_apart,
     save_model,
     suggested_id,
+    with_datasheet,
 )
 from solum.models import CHIP_TYPES, Model, ModelError, ModelType, Quantity
 from solum.netlist import NetlistError
@@ -484,6 +495,7 @@ class ModelImportRequest(BaseModel):
     channels: int = 1  # an op-amp's: how many to a package
     polarity: Literal["n", "p"] | None = None  # a MOSFET .subckt's channel (D-441)
     package: str = ""  # a MOSFET's, one of `MOSFET_PACKAGES` ("" none, D-442)
+    datasheet: str = Limit("", max_length=4000)  # its sheet's web address, optional (D-489)
     # a triode's (D-481): its socket, its sheet's ratings, one or two (plate V, grid V) points
     socket: str = ""
     ratings: dict[str, float] | None = None
@@ -853,9 +865,41 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         """Every model the app knows, by type then id, with its datasheet link and caveats
         (Tools → Parts and datasheets, 9c: `Model.catalogue_entry`), then the cards we may
         not ship, each after a stock model of the same id (`not_included`)."""
-        entries = [models.get(i).catalogue_entry() for i in models.ids()]
+        entries = [catalogue_entry(models.get(i)) for i in models.ids()]
         entries += catalogue_entries(not_included, models)
         return sorted(entries, key=lambda e: (e["type"], e["id"], e["origin"] == "excluded"))
+
+    def catalogue_entry(model: Model) -> dict[str, Any]:
+        """A model's parts-list entry (`Model.catalogue_entry`), with whether it has
+        characteristics and, for a model you added, its quick check's readings."""
+        return model.catalogue_entry() | {
+            "characteristics": has_characteristics(model),
+            "readings": added_readings(model) if model.yours else [],
+        }
+
+    @app.get("/api/models/{mid}/characteristics")
+    def model_characteristics(mid: str, compare: str | None = None) -> dict[str, Any]:
+        """A model's characteristics (`solum.model_characteristics`): its figures, simulated
+        through the cached engine, with `compare`'s drawn over them; `compare` left out is
+        an added model's stock twin (`stock_twin`), and empty is none. `choices`: what it
+        can be compared with."""
+        runner = require_sim()
+        if mid not in models:
+            raise HTTPException(404, f"There's no model called {mid!r}.")
+        model = models.get(mid)
+        if not has_characteristics(model):
+            raise HTTPException(422, f"{mid} has no characteristics to draw: a {model.info.type}'s "
+                                     "readings are in its part view.")  # fmt: skip
+        other = stock_twin(model, models, added_socket(model)) if compare is None else compare
+        if other and other not in models:
+            raise HTTPException(404, f"There's no model called {other!r} to compare with.")
+        try:
+            figures = characteristics(runner, model, models.get(other) if other else None)
+        except NoCharacteristics as err:
+            raise HTTPException(422, str(err)) from err
+        return {"model": mid, "compare": other or None, "datasheet": model.info.datasheet,
+                "description": model.info.description, "choices": compare_choices(model, models),
+                "figures": figures_json(figures)}  # fmt: skip
 
     @app.get("/api/models/kinds")
     def model_kinds() -> dict[str, Any]:
@@ -888,10 +932,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                             package=req.package,
                             tube=TubeSpec(req.socket, req.ratings, tuple(req.points))
                             if req.part_type == "triode" else None)  # fmt: skip
+        added = replace(added, model=with_datasheet(added.model, req.datasheet))
         if req.save:
             save_model(added.model, settings.data_dir)
             models.add(added.model)
-        return {"model": added.model.catalogue_entry(), "checks": added.checks,
+        return {"model": catalogue_entry(added.model), "checks": added.checks,
                 "fixes": added.fixes, "saved": req.save}  # fmt: skip
 
     @app.get("/api/models/jfets")

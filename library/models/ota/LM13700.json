@@ -121,6 +121,7 @@
       ]
     ],
     "method": "Behavioural OTA as the CA3080's (Iout = Iabc·tanh(Vd/2VT)), the bias pin two junctions to V- fitted to Figure 10, base currents to Figure 3, Early term to Figure 12; linearising diodes and the Darlington buffer as junctions sized for the table's 0.5 µA buffer input current. Build script .claude/skills/fit-model/worked/ota/build_ota.py; checks check_ota.py.",
-    "note": "Input bias current follows Figures 3 and 9 (2 µA, inside the 5 µA max) rather than the table's 0.4 µA typical, which contradicts its own 26 kΩ input resistance. The linearising diodes cancel the tanh more exactly than Figure 13 shows. Offsets, noise and the buffer's 20 mA limit aren't modelled. 9 V is under the sheet's 9.5 V minimum single supply."
+    "note": "Input bias current follows Figures 3 and 9 (2 µA, inside the 5 µA max) rather than the table's 0.4 µA typical, which contradicts its own 26 kΩ input resistance. The linearising diodes cancel the tanh more exactly than Figure 13 shows. Offsets, noise and the buffer's 20 mA limit aren't modelled. 9 V is under the sheet's 9.5 V minimum single supply.",
+    "differs": "Built from TI's figures as the CA3080's: gm 9.8 mS at 500 µA against the typical 9.6 (units run 6.7 to 13 mS); its linearising diodes cancel the tanh more exactly than the sheet's figure, so a stage using them distorts a little less than a real chip. Offsets, noise and the buffer's 20 mA limit aren't modelled."
   }
 }

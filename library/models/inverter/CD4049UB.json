@@ -149,6 +149,7 @@
     ],
     "method": "Two ngspice VDMOS (N and P), each source on its rail, fitted to the typical sink and source curves at 5, 10 and 15 V with the thresholds started from Figure 5-7's switching points; capacitances from Figure 5-9's power at 100 kHz; input protection diodes as the p.1 schematic, at ngspice's defaults. Scripts .claude/skills/fit-model/worked/cd4049/ (fit.py, write_lib.py, check.py).",
     "note": "Figure 5-7 draws only −55 °C and 125 °C; 25 °C is taken 80/180 of the way between them. The table's typical IOH is ignored (it contradicts Figure 5-5 and the switching points). Every min/max line of the table is met; the typical curves within 20 % but at 5 V (sink −25 %, source +36 % at the ends). The small-signal gain (32 at 9 V) follows the drawn slope, the sheet has no gain figure; the model switches about twice as fast as the AC table's typicals (inside every max).",
-    "curves": {}
+    "curves": {},
+    "differs": "Fitted to TI's typical sink and source curves at 5, 10 and 15 V, within 20 % but at the ends at 5 V; its 25 °C transfer curve is taken between the sheet's −55 °C and 125 °C ones. Units switch anywhere from 1.1 to 4.0 V at 5 V (this one 2.57 V), a wider spread than the fit's error."
   }
 }

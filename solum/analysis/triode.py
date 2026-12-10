@@ -33,6 +33,7 @@ NICE_STEPS = (0.05, 0.1, 0.2, 0.25, 0.5, 1.0, 2.0, 2.5, 5.0, 10.0, 20.0)
 # current is under this fraction of the zero-grid curve's there
 CUTOFF_FRACTION = 0.02
 LIMITS = ("cut-off", "grid current")  # what stops a plate's swing up and down
+TRIODE_GRID_LOW = 8.0  # a triode's cut-off is looked for down to Va / this (and 2 V) below K
 
 
 def grid_steps(cutoff: float, bias: float) -> list[float]:

@@ -180,6 +180,9 @@ class Fit(_Strict):
     points: list[tuple[float, float]]
     method: str  # what was fitted and how, so it can be repeated
     note: str = ""
+    # how the model differs from its sheet, in one plain line for builders (the parts list's
+    # *How it differs*), written by whoever fitted it
+    differs: str = ""
     # further curves fitted, by name, where a fit takes more than one figure (a BJT's
     # VBE, VCE(sat) and capacitances beside its hFE, D-163)
     curves: dict[str, list[tuple[float, float]]] = {}
@@ -377,10 +380,12 @@ class Model:
     def catalogue_entry(self) -> dict[str, Any]:
         """What Tools → Parts and datasheets shows for this model (9c), read from its record
         and nothing else: whose card it is (`card_origin`), its maker, datasheet link and
-        package; for our own fit, the sheet and figures; its caveats (`note`, `fit.note`); how many
-        datasheet checks it passes (`tests/sim/test_models.py` holds every one), and the
-        comparisons the sheet gives no limit for, with their notes (a known miss, or a
-        typical with no spread: `unchecked`)."""
+        package; for our own fit, how it differs from its sheet (`differs`, for builders),
+        and in its fit details the sheet and figures, the method and the fit's own notes
+        (`fit_note`: its errors); a card's caveats (`note`); how many datasheet checks it
+        passes (`tests/sim/test_models.py` holds every one), and the comparisons the sheet
+        gives no limit for, with their notes (a known miss, or a typical with no spread:
+        `unchecked`)."""
         info, fit = self.info, self.info.fit
         origin, detail = card_origin(info.model_dump())
         compared = [v for v in info.validation if v.datasheet is not None]
@@ -396,7 +401,8 @@ class Model:
             "origin_detail": detail, "datasheet": info.datasheet,
             "package": info.package.name if info.package else "",
             "sheet": fit.sheet if fit else "", "figure": fit.figure if fit else "",
-            "note": " ".join(n for n in (info.note, fit.note if fit else "") if n),
+            "method": fit.method if fit else "", "differs": fit.differs if fit else "",
+            "note": info.note, "fit_note": fit.note if fit else "",
             "checks": sum(1 for v in compared if v.datasheet and _has_limit(v.datasheet)),
             "unchecked": unchecked,
         }  # fmt: skip
@@ -405,11 +411,19 @@ class Model:
         """The datasheet's min and max for `quantity` with its test conditions, from the
         first validation record that has both; None if no record does (a unit of this
         part can be anywhere in it; the card is one typical unit)."""
-        for v in self.info.validation:
-            d = v.datasheet
-            if v.quantity == quantity and d and d.min is not None and d.max is not None:
-                return {"min": d.min, "max": d.max, "at": v.conditions}
-        return None
+        found = next(iter(self.datasheet_ranges(quantity)), None)
+        return None if found is None else {k: found[k] for k in ("min", "max", "at")}
+
+    def datasheet_ranges(self, quantity: Quantity) -> list[dict[str, Any]]:
+        """Every validation record's min and max for `quantity`, with its test conditions
+        and the sheet it's from (`source`), in the record's order (the Characteristics
+        sheet's min–max bars)."""
+        return [
+            {"min": d.min, "max": d.max, "at": v.conditions, "source": d.source}
+            for v in self.info.validation
+            if v.quantity == quantity and (d := v.datasheet) and d.min is not None
+            and d.max is not None
+        ]  # fmt: skip
 
     @property
     def halves(self) -> int:

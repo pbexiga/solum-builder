@@ -6,8 +6,13 @@
  * A card we may not ship (origin `excluded`, `solum/not_included.py`) has no card here: it
  * adds why (`why`), what to download (`get`, `url`) and its name in that file (`card`).
  *
+ * An entry opened reads for builders first: what it's modelled on (`originText`), how it
+ * differs from its sheet (`differs`, our fits) or a model you added's readings
+ * (`readingsText`), its Characteristics and datasheet; the fitting detail is folded.
+ *
  * @typedef {{id: string, type: string, description: string, maker: string, origin: "ours" | "estimate" | "library" | "maker" | "user" | "excluded",
- *   origin_detail: string, datasheet: string, package: string, sheet: string, figure: string, note: string,
+ *   origin_detail: string, datasheet: string, package: string, sheet: string, figure: string, method?: string, differs?: string,
+ *   note: string, fit_note?: string, characteristics?: boolean, readings?: Array<{name: string, text: string, at: string}>,
  *   checks: number, unchecked: Array<{quantity: string, name: string, note: string}>,
  *   why?: string, get?: string, url?: string, card?: string}} PartEntry
  */
@@ -41,13 +46,13 @@ export const ORIGIN_TAGS = /** @type {Record<PartEntry["origin"], string>} */ ({
 });
 
 /**
- * Where a model's card came from, in a sentence.
+ * What a model is modelled on, in a sentence: whose data it rests on.
  * @param {PartEntry} e
  */
 export function originText(e) {
   switch (e.origin) {
     case "ours":
-      return `Our own model, fitted to ${e.origin_detail}.`;
+      return `Modelled on ${e.origin_detail}: our own fit.`;
     case "estimate":
       return `An estimate, not a fit: ${e.origin_detail}. Measure your part and give its gain and leakage.`;
     case "library":
@@ -55,8 +60,25 @@ export function originText(e) {
     case "user":
       return `Added by you from ${e.origin_detail} (Tools → Add a model); it's checked only by the readings it got then.`;
     default:
-      return `The maker's own model (${e.origin_detail}).`;
+      return `The maker's own card (${e.origin_detail}).`;
   }
+}
+
+/**
+ * A model you added: the readings its quick check gave, in a sentence ("" with none).
+ * @param {PartEntry} e
+ */
+export function readingsText(e) {
+  const r = e.readings ?? [];
+  return r.length ? `Its readings when added: ${r.map((x) => `${x.name} ${x.text} (${x.at})`).join("; ")}.` : "";
+}
+
+/**
+ * The fold's name: a fit's details, or a card's checks.
+ * @param {PartEntry} e
+ */
+export function foldName(e) {
+  return e.origin === "ours" || e.origin === "estimate" ? "Fit details" : "Checks";
 }
 
 /**

@@ -93,3 +93,42 @@ def test_a_regulators_part_view_shows_its_heat(page: Page, base_url: str) -> Non
     expect(heat).to_contain_text("of 1.92 W (90")
     expect(heat).to_have_class(re.compile(r"\bflag-warn\b"))
     expect(page.locator('[data-field="current"]')).to_contain_text("mA")
+
+
+def test_a_tubes_characteristics_open_from_its_part_view_and_inspector(
+    page: Page, base_url: str
+) -> None:
+    """*Characteristics…* beside a triode's plate curves, and after the inspector's Model
+    hint: the model's own curves, the model as picked in the box."""
+    open_fixture(page, base_url, "tube-stage")
+    click_part(page, "V1A")
+    page.locator("#part-characteristics").click()
+    chars = page.locator("#model-characteristics")
+    expect(chars.locator(".sheet-title")).to_have_text("12AX7: characteristics")
+    expect(chars.locator("#characteristics-plot canvas")).to_have_count(1)
+    page.keyboard.press("Escape")
+    expect(chars).to_have_count(0)
+    page.locator('g.part[data-ref="V1A"]').dblclick()
+    page.locator("#field-model").select_option("ECC88")
+    page.locator('form.popup [data-help="characteristics"]').click()
+    expect(chars.locator(".sheet-title")).to_have_text("ECC88: characteristics")
+
+
+def test_a_jfets_characteristics_open_from_its_part_view_and_inspector(
+    page: Page, base_url: str
+) -> None:
+    """The same for a semiconductor (M2): a JFET's transfer and output curves, and the
+    inspector's Model row has the link too."""
+    open_fixture(page, base_url, "jfet-drive")
+    click_part(page, "Q1")
+    page.locator("#part-characteristics").click()
+    chars = page.locator("#model-characteristics")
+    expect(chars.locator(".sheet-title")).to_have_text("J201: characteristics")
+    expect(chars.locator('[role="tablist"] button')).to_have_text(["Transfer", "Output curves"])
+    expect(chars.locator(".characteristics-conditions")).to_contain_text("VDS 20 V")
+    expect(chars.locator("#characteristics-plot canvas")).to_have_count(1)
+    page.keyboard.press("Escape")
+    page.locator('g.part[data-ref="Q1"]').dblclick()
+    page.locator("#field-model").select_option("2N5457")
+    page.locator('form.popup [data-help="characteristics"]').click()
+    expect(chars.locator(".sheet-title")).to_have_text("2N5457: characteristics")

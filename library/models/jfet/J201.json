@@ -39,7 +39,8 @@
       ]
     ],
     "method": "Idss and Vp the geometric middles of the sheets' ranges (0.2-1.0 mA, -0.3 to -1.5 V): 0.447 mA, -0.671 V; BETA = Idss/Vp²; LAMBDA from InterFET's typical output conductance, 1 µS / Idss; CGD = Crss 1 pF, CGS = Ciss − Crss = 3 pF (InterFET typical)",
-    "note": "Real units spread over the sheet's whole range; a circuit's measured Idss and Vp replace these (D-130)"
+    "note": "Real units spread over the sheet's whole range; a circuit's measured Idss and Vp replace these (D-130)",
+    "differs": "Built from the sheets' tables, which draw no curve: IDSS 0.47 mA and cut-off at −0.67 V, where units run 0.2 to 1 mA and −0.3 to −1.5 V; enter your own unit's measured Idss and Vp."
   },
   "validation": [
     {

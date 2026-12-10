@@ -49,7 +49,8 @@
       ]
     ],
     "method": "IS, N and RS by least squares on V = N·Vt·ln(I/IS) + RS·I (scripts/fit_models.py fit_diode, Vt at 27 °C) over every other curve point; IS held at 50 µA, half the sheet's 100 µA reverse-current limit at 10 V (IS is the model's reverse current): left free it came out at 118 µA, over the limit, while held at 50 µA the held-out points stay within 44 mV. The sheet's typical reverse curve reads about 5 µA at 10 V, so the model leaks more than a typical unit; CJO is the sheet's 1 pF maximum at −1 V; EG 0.67 eV (germanium); BV 45 V, the peak reverse voltage",
-    "note": "The figure is linear and starts at 0.8 mA, so below that the fit follows the diode equation, not the sheet. A crude, soft curve (N 4.3): a point-contact part, and the sheet's own drawing"
+    "note": "The figure is linear and starts at 0.8 mA, so below that the fit follows the diode equation, not the sheet. A crude, soft curve (N 4.3): a point-contact part, and the sheet's own drawing",
+    "differs": "Within 44 mV of the sheet's soft curve from 0.8 to 21 mA (0.49 V at 2.5 mA); below 0.8 mA it follows the diode equation, and it leaks more in reverse than the sheet's typical 5 µA at 10 V."
   },
   "package": {
     "name": "Axial glass",

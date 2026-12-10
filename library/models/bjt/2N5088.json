@@ -260,7 +260,8 @@
       ]
     },
     "method": "Gummel-Poon (scripts/fit_models.py). IS, NF, BF, ISE, NE, IKF, NKF and RE by least squares on the hFE and VBE(on) curves at VCE = 5 V together (points: the curves read at 1-2-5 steps; the hFE curve times 0.9466, see note); no Early voltage (VAF left out): the sheet gives no output admittance or output curves, so none is set (ngspice's default). BR, ISC, NC and RC by least squares on the VCE(sat) curve, the hFE points held, NR = NF, at IC/IB = 10. CJE, VJE, MJE from Cibo and CJC, VJC, MJC from Cobo against reverse voltage. TF from fT 175 MHz at 8.07 mA (Contours of Constant Gain Bandwidth Product: the 175 MHz contour's lowest point, 8 mA at VCE = 3.7 V), less the junctions' charging time. Fitted curves are matched within 1.6 % (hFE), 0.7 mV (VBE) and 4.8 mV (VCE(sat)). RB, VAR, TR and the temperature terms are ngspice's defaults: the sheet doesn't pin them",
-    "note": "The sheet draws one typical gain curve for both parts (548.9 at 100 µA). Its shape is kept and its level set to the geometric middle of this part's 100 µA range (300 to 900: 520), as for the JFETs' ranges (D-161, D-163). The curve falls steeply past 20 mA (44 at 100 mA, times the same factor); NKF, the knee's exponent, follows it"
+    "note": "The sheet draws one typical gain curve for both parts (548.9 at 100 µA). Its shape is kept and its level set to the geometric middle of this part's 100 µA range (300 to 900: 520), as for the JFETs' ranges (D-161, D-163). The curve falls steeply past 20 mA (44 at 100 mA, times the same factor); NKF, the knee's exponent, follows it",
+    "differs": "Follows the shape of Fairchild's one gain curve for the 2N5088/89, set to the middle of the 2N5088's range (520 at 100 µA, where units run 300 to 900); its VBE is within 1 mV of the sheet's curve."
   },
   "validation": [
     {

@@ -20,7 +20,10 @@ are theirs: merging, tagging, approving and publishing (D-331).
 4. **Format changes.** If the circuit schema changed, its migration and old-version
    fixture are in; `make schema` regenerates `docs/circuit.schema.json`.
 5. **Library.** `python3 scripts/models_index.py` leaves no diff; no model is flagged
-   *Decide*; `THIRD-PARTY-NOTICES.md` covers anything new.
+   *Decide*; `THIRD-PARTY-NOTICES.md` covers anything new. `make links` passes: every
+   model's datasheet link answers (open the ones it lists by hand in a browser). A dead link
+   is replaced by the maker's current page, else a copy of the revision the record cites
+   (D-489).
 6. **Docs.** The guide's pages and screenshots match the app; the README's install and
    update steps still work.
 7. **Build the image:** `make image`, then run it against an empty data folder and open a

@@ -37,7 +37,8 @@
     "figure": "transistor cross-reference book, page 242 (data/spec-sheets/Germanium_OC_crossref.pdf; datasheetarchive.com DSA841000-11): the OC75 and OC81D rows (hFE min and its bias, Cob max, fT min)",
     "points": [],
     "method": ".claude/skills/fit-model/worked/germanium/estimate_oc81d.py: the OC75 card with base current x 55/20 (BF x 20/55, ISE x 55/20: hFE min 20 at 5 mA against 55 at 10 mA), CJC x 40/50 (Cob max 40 pF against 50), TF x 1/2 (fT min 200 kHz against 100 kHz); VBE, leakage, VAF and RE kept",
-    "note": "Estimated, not fitted: no OC81D sheet with curves was found, so this is the OC75's shape at the OC81D's lower gain. Give a measured hFE and leakage (D-130)."
+    "note": "Estimated, not fitted: no OC81D sheet with curves was found, so this is the OC75's shape at the OC81D's lower gain. Give a measured hFE and leakage (D-130).",
+    "differs": "Not fitted: no OC81D sheet with curves was found, so it is our OC75 at the OC81D's lower gain (about 33 at 5 mA, its minimum 20); germanium units vary widely: enter your own unit's measured gain and leakage."
   },
   "validation": [
     {

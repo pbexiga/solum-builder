@@ -20,6 +20,7 @@ of a starter drawn by script is in `.claude/skills/draw-circuit/`.
 | `pre-commit` | The git hook: ruff, the browser code's check and the unit tests before each commit. `make hooks` installs it (once per clone). | host |
 | `jscheck.sh`, `jscheck.js` | The browser code's static check (`make jslint`): names never declared or imported, unused imports, imports that don't exist. | dev image |
 | `models_index.py` | Rewrites the Shipped table of `data/spec-sheets/README.md` from the model records, with each model's licence review. A unit test fails when the table is out of date. | host (plain Python) |
+| `check_links.py` | Checks every model record's datasheet link answers (`make links`, a release step); lists the sites that refuse scripts to open by hand. | dev container (`make links`) |
 | `fetch_spec_sheets.py` | Downloads every datasheet listed in `data/spec-sheets/README.md` that isn't on disk (the PDFs aren't in the repo). | host (plain Python) |
 | `fit_models.py` | The fitting sums for our own SPICE models (a diode's forward curve and the rest); imported by the fit scripts and tested in `tests/unit/`. | dev image |
 | `outline_svg_text.py` | One-off: turns the logo's `<text>` wordmark into font outlines. Needs fonttools and uharfbuzz in a throwaway venv. | venv |

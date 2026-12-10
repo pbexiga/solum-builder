@@ -16,11 +16,14 @@ from solum.model_import import (
     NOT_YET,
     TRIODE_CAVEAT,
     TubeSpec,
+    added_readings,
+    added_socket,
     cards_in,
     make_model,
     package_in,
     save_model,
     suggested_id,
+    with_datasheet,
 )
 from solum.models import Model, ModelError, ModelLibrary, load_model, load_models
 from solum.netlist import Ac, Op, generate_netlist, heater_ohms
@@ -197,6 +200,20 @@ def test_an_added_card_is_cleaned_renamed_and_checked() -> None:
     assert m.catalogue_entry()["origin"] == "user"
     assert m.info.source.card == "Q2N3904X"  # as the file spells it: the parts list matches it
     assert "2N3904-mine" not in LIBRARY  # the check never touches the app's library
+
+
+def test_an_added_models_datasheet_link() -> None:
+    """Optional (D-489): a web address goes on its record for the parts list and its
+    Characteristics; anything else is refused in words, so nothing but a page opens."""
+    m = make_model(FILE, "q2n3904x", "bjt", "2N3904-mine", "acme.lib", LIBRARY, fake_measure).model
+    assert with_datasheet(m, "") is m and with_datasheet(m, "  ").info.datasheet == ""
+    linked = with_datasheet(m, " https://example.com/2n3904.pdf ")
+    assert linked.info.datasheet == "https://example.com/2n3904.pdf"
+    assert linked.catalogue_entry()["datasheet"] == "https://example.com/2n3904.pdf"
+    for bad in ("javascript:alert(1)", "example.com/x.pdf", "https://a b", "ftp://x/y.pdf",
+                "https://" + "x" * 2000):  # fmt: skip
+        with pytest.raises(ModelError, match="must be a web address starting with https://"):
+            with_datasheet(m, bad)
 
 
 def test_an_added_card_must_fit_its_part_and_a_free_name() -> None:
@@ -451,6 +468,12 @@ def test_an_added_triode_is_wrapped_in_its_socket_with_its_record() -> None:
     ]  # fmt: skip
     assert [c["text"] for c in added.checks[:4]] == ["1.2 mA", "1.6 mA/V", "62 kΩ", "99.2"]
     assert len(m.info.validation) == 8  # the check points', not the starved readings
+    assert added_socket(m) == "12AX7" and added_socket(LIBRARY.get("12AX7")) is None
+    # the parts list's entry for it: its readings as the dialog showed them
+    assert [(r["name"], r["text"], r["at"]) for r in added_readings(m)[:2]] == [
+        ("Plate current", "1.2 mA", "plate 250 V, grid -2 V"),
+        ("Transconductance", "1.6 mA/V", "plate 250 V, grid -2 V"),
+    ]
     spare = make_model(TRIODES.replace(".SUBCKT ACMEAX7 1 2 3", ".SUBCKT ACMEAX7 1 2 3 4"),
                        "ACMEAX7", "triode", "A", "t.lib", LIBRARY, fake_measure)  # fmt: skip
     assert "R_nc1 nc1 k 1e12" in spare.model.card  # a fourth node held at the cathode

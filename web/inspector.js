@@ -13,6 +13,7 @@ import { chipRefs, groupRefs, movedTargets, renameChip, renamePart, setDrainTarg
 import { draftFrom, editFrom, inspectorFields, sweepField, sweepPrompt, targetNode, targetRotation } from "./editor/fields.js";
 import { closeForm, openForm, tryButton } from "./editor/form.js";
 import { capacitorSheet } from "./help.js";
+import { openCharacteristics } from "./model-characteristics.js";
 import { renamesOf } from "./notes-logic.js";
 import { h } from "./panels.js";
 import { pickupBoxes } from "./pickup-form.js";
@@ -112,6 +113,8 @@ export function inspector(host, app) {
       onHelp: (page) => {
         if (page === "capacitors") app.report(capacitorSheet());
         if (page === "custom-switch") editContacts(part, kindOf(part));
+        // the model as picked in the box, saved or not
+        if (page === "characteristics") openCharacteristics(/** @type {HTMLSelectElement | null} */ (handle?.form.querySelector('select[name="model"]'))?.value ?? part.model);
       },
       fields: inspectorFields(shownPart, { circuit: app.circuit(), models: lib.models, capKinds: lib.capKinds, pickups: lib.pickups, bias: app.run()?.op?.bias,
         jfets: lib.jfets, bjts: lib.bjts, chips: lib.chips, batteries: lib.batteries, inductors: lib.inductors, view: app.view(), target: part.type === "trimmer" && app.view() ? targetNode(part.ref, app.view(), app.run()?.op?.voltages) : null }),

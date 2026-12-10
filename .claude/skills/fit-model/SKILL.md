@@ -63,16 +63,22 @@ dev image: `make run CMD="python <script> <args>"` (`make dev-image` builds it).
    type's fitter). It writes `library/models/<type>/ID.lib` and `.json` and prints the card
    and its worst errors. Aim for hFE within a few percent, voltages within a few mV.
    **A fitter rewrites the whole record.** For a model already in the library, read the
-   `git diff` afterwards and put back fields added since (`datasheet`, the tester gain).
+   `git diff` afterwards and put back fields added since (`datasheet`, the tester gain,
+   `fit.differs`).
 5. **Measure in ngspice.**
    `make run CMD="python .claude/skills/fit-model/tools/add_model.py .claude/skills/fit-model/tools/remeasure.py ID"`
    fills the record's `simulated` values; every line must end `OK`.
    `tools/try_model.py` tries a card without writing anything.
-6. **Finish.** `python3 scripts/models_index.py` (the index's Shipped table),
+6. **Say how it differs.** Write `fit.differs` in the record: one plain line for builders
+   on how the model differs from its sheet, from the record's checks (*Draws about 11 % less
+   current than JJ's typical figure at 90 V …; below 10 V it follows Blencowe's average …*),
+   ending in a full stop, without the fit's error percentages (those stay in `fit.note`, under
+   the parts list's *Fit details*, D-487). The user reads it before it's committed.
+7. **Finish.** `python3 scripts/models_index.py` (the index's Shipped table),
    `make check` (the model tests run every record's checks; netlist snapshots that carry the
    card are reviewed, not blindly updated), a line in `THIRD-PARTY-NOTICES.md` if the maker
    is new, and the decision in `docs/DECISIONS.md` when a judgement was made.
-7. **Report.** Per part: the card, the worst fitted errors, any check not met and why, the
+8. **Report.** Per part: the card, the worst fitted errors, any check not met and why, the
    figures and pages used.
 
 ## What is here

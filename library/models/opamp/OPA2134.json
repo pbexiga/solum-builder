@@ -55,7 +55,8 @@
     "figure": "Electrical characteristics at ±15 V: AOL 120 dB typ, GBW 8 MHz, slew rate 20 V/µs, open-loop output impedance 10 Ω at 10 kHz, 4 mA per amplifier, swing limits (V+) − 1.2 V and (V−) + 0.5 V at 10 kΩ; phase margin about 45° read off Figure 5-9",
     "points": [],
     "method": "A small macromodel (scripts/fit_models.py opamp_card, D-162): a tanh transconductance stage limited to 10 µA into C1 sets the slew rate, gm the unity-gain crossing and R1 the open-loop gain; a second pole gives the phase margin; diode clamps and an output resistance set the swing; the supply current is drawn from the rails. Output resistance the sheet's 10 Ω, clamps 1.1 V under V+ and 0.4 V over V− so the swing sits inside the 10 kΩ and 2 kΩ limits (the sheet gives no typical). Checked: slews at 19.9 V/µs.",
-    "note": "Input bias, offset, noise, common-mode limits and the output's current limit are not modelled: the input stage is ideal (1 TΩ)."
+    "note": "Input bias, offset, noise, common-mode limits and the output's current limit are not modelled: the input stage is ideal (1 TΩ).",
+    "differs": "Built from TI's table at ±15 V: gain 120 dB, 8 MHz gain-bandwidth and about 45° phase margin read off its figure; swings to 1.1 V under V+ and 0.4 V over V− into 10 kΩ, inside the sheet's limits (it gives no typical). The output's current limit isn't modelled: into very heavy loads it falls through the sheet's 10 Ω instead."
   },
   "validation": [
     {

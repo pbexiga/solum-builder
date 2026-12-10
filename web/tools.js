@@ -10,7 +10,8 @@ import { getJson } from "./api.js";
 import { sheet } from "./editor/form.js";
 import { ohmsLawSheet, resistorDrawing, resistorGuideSheet } from "./help.js";
 import { h, infoPopup } from "./panels.js";
-import { ORIGIN_TAGS, SHOWS, checksText, excludedText, originText, partGroups } from "./parts.js";
+import { openCharacteristics } from "./model-characteristics.js";
+import { ORIGIN_TAGS, SHOWS, checksText, excludedText, foldName, originText, partGroups, readingsText } from "./parts.js";
 import { debounce, latestOnly } from "./state.js";
 import { remember, remembered } from "./storage.js";
 
@@ -495,19 +496,36 @@ function excludedEntry(e) {
 
 /**
  * One model in the parts list: its id, description, where its card came from and its
- * datasheet link; opened, its origin, the sheet it was fitted to, its caveats and checks.
+ * datasheet link; opened, for builders: what it's modelled on, how it differs from its
+ * sheet (or a model you added's readings), its caveats, Characteristics and datasheet,
+ * its package; then, folded, the fit's details and the checks.
  * A card not included has a row of its own (`excludedEntry`).
  * @param {import("./parts.js").PartEntry} e
  */
 function partEntry(e) {
   if (e.origin === "excluded") return excludedEntry(e);
-  const link = e.datasheet ? h("a", { href: e.datasheet, target: "_blank", rel: "noopener noreferrer", class: "part-sheet" }, ["Datasheet ↗"]) : h("span", {}, []);
-  const body = [h("p", {}, [originText(e)])];
-  if (e.figure) body.push(h("p", { class: "part-figure" }, [`From the sheet: ${e.figure}.`]));
+  const sheetLink = (cls = "part-sheet") => (e.datasheet ? h("a", { href: e.datasheet, target: "_blank", rel: "noopener noreferrer", class: cls }, ["Datasheet ↗"]) : h("span", {}, []));
+  const body = [h("p", { class: "part-modelled" }, [originText(e)])];
+  if (e.differs) body.push(h("p", { class: "part-differs" }, [h("strong", {}, ["How it differs: "]), e.differs]));
+  if (readingsText(e)) body.push(h("p", { class: "part-readings" }, [readingsText(e)]));
   if (e.note) body.push(h("p", { class: "part-note" }, [e.note]));
-  body.push(h("p", {}, [checksText(e)]));
-  if (e.unchecked.length) body.push(h("ul", { class: "part-unchecked" }, e.unchecked.map((u) => h("li", {}, [h("strong", {}, [`${u.name}: `]), u.note]))));
+  const actions = [];
+  if (e.characteristics) {
+    const open = h("button", { type: "button", class: "part-characteristics", "data-characteristics": e.id }, ["Characteristics"]);
+    open.addEventListener("click", () => openCharacteristics(e.id, { over: true }));
+    actions.push(open);
+  }
+  if (e.datasheet) actions.push(sheetLink("part-sheet part-datasheet")); // beside Characteristics; the row's own stays on top
+  if (actions.length) body.push(h("p", { class: "part-actions" }, actions));
   if (e.package) body.push(h("p", { class: "hint-text" }, [`Package and pin numbers: ${e.package}.`]));
+  const fold = [];
+  if (e.figure) fold.push(h("p", { class: "part-figure" }, [`From the sheet: ${e.figure}.`]));
+  if (e.method) fold.push(h("p", { class: "part-method" }, [`How: ${e.method}`]));
+  if (e.fit_note) fold.push(h("p", { class: "part-fit-note" }, [e.fit_note]));
+  fold.push(h("p", {}, [checksText(e)]));
+  if (e.unchecked.length) fold.push(h("ul", { class: "part-unchecked" }, e.unchecked.map((u) => h("li", {}, [h("strong", {}, [`${u.name}: `]), u.note]))));
+  body.push(h("details", { class: "part-fit" }, [h("summary", {}, [foldName(e)]), ...fold]));
+  const link = sheetLink();
   return h("details", { class: "part-entry", "data-part": e.id }, [
     h("summary", {}, [
       h("span", { class: "part-id" }, [e.id]),

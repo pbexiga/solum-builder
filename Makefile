@@ -28,7 +28,7 @@ ACCEPT_JOBS ?= 4
 PAR := -n $(JOBS)
 ACCEPT_PAR := -n $(ACCEPT_JOBS) --dist loadfile
 
-.PHONY: help dev-image image run test ruff jslint lint check accept layout perf bench hooks schema constraints mac-app
+.PHONY: help dev-image image run test ruff jslint lint check accept layout perf bench hooks schema constraints mac-app links
 
 help:
 	@echo "make dev-image  build the dev image (do this first, and after changing dependencies)"
@@ -97,6 +97,10 @@ accept:
 # after changing a footprint or the simulation.
 layout:
 	$(PYTEST) -q -m layout tests/acceptance
+
+# Every model record's datasheet link still answers (D-489): a step of every release.
+links:
+	$(RUN) python scripts/check_links.py
 
 # Timing tests only, one at a time, on an idle machine: check and accept never fail on a
 # busy one (D-405).

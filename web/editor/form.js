@@ -211,7 +211,10 @@ export function openForm(host, spec) {
       h("label", { for: `field-${f.name}` }, [f.label]),
       input(f),
       h("span", { class: "unit" }, [f.unit ?? ""]),
-      ...(f.hint ? [h("span", { class: "hint-text" }, [f.help && spec.onHelp ? helpLink(f.hint, f.help, spec.onHelp) : f.hint])] : []),
+      ...(f.hint || f.link ? [h("span", { class: "hint-text" }, [
+        ...(f.hint ? [f.help && spec.onHelp ? helpLink(f.hint, f.help, spec.onHelp) : f.hint] : []),
+        ...(f.link && spec.onHelp ? [" ", helpLink(f.link.text, f.link.page, spec.onHelp)] : []),
+      ])] : []),
       ...(f.remove ? [h("button", { type: "button", class: "field-remove", id: `field-${f.name}-remove` }, [f.remove.label])] : []),
       ...(f.add ? [h("button", { type: "button", class: "field-remove field-add", id: `field-${f.name}-add` }, [f.add.label])] : []),
     ]),
@@ -334,12 +337,17 @@ export async function confirmed(title, text, label, answer) {
 /**
  * A sheet: a wider modal for reading and small tools (Help pages, Tools), with a title and
  * a Close button. Escape, Close or a click on the shade around it closes it; keys typed
- * in it never reach the editor's hotkeys.
- * @param {{title: string, id?: string, body: Node[], wide?: boolean, head?: Node[]}} spec `head`: more buttons before Close
+ * in it never reach the editor's hotkeys. One sheet at a time, unless `over`: shown over
+ * the one open (the parts list under a model's Characteristics), which is back once it closes.
+ * @param {{title: string, id?: string, body: Node[], wide?: boolean, head?: Node[], over?: boolean}} spec `head`: more buttons before Close
  * @returns {{close: () => void, el: HTMLElement}}
  */
 export function sheet(spec) {
-  const close = () => shade.remove();
+  const under = /** @type {HTMLElement | null} */ (document.activeElement);
+  const close = () => {
+    shade.remove();
+    if (spec.over && under?.isConnected) under.focus(); // back in the sheet underneath
+  };
   const closeButton = h("button", { type: "button", class: "sheet-close", "aria-label": "Close" }, ["Close"]);
   closeButton.addEventListener("click", close);
   const el = h("div", { class: spec.wide ? "sheet wide" : "sheet", role: "dialog", "aria-modal": "true", "aria-labelledby": "sheet-title", ...(spec.id ? { id: spec.id } : {}) }, [
@@ -357,7 +365,7 @@ export function sheet(spec) {
     }
     e.stopPropagation();
   });
-  document.querySelector(".ask-shade .sheet")?.parentElement?.remove(); // one sheet at a time
+  if (!spec.over) document.querySelector(".ask-shade .sheet")?.parentElement?.remove(); // one sheet at a time
   document.body.append(shade);
   /** @type {HTMLElement | null} */ (el.querySelector("input, select") ?? closeButton)?.focus();
   return { close, el };

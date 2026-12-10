@@ -346,12 +346,18 @@ def test_every_model_links_its_datasheet() -> None:
 
 def test_a_catalogue_entry_says_whose_card_and_its_caveats() -> None:
     """9c: the parts list reads each record, nothing new written: whose card it is, the
-    sheet it was fitted to, its note, how many datasheet checks it passes, and the
-    comparisons the sheet gives no limit for (a known miss, or a typical with no spread)."""
+    sheet it was fitted to, how it differs (for builders), its fit's own note and method
+    (its fit details) apart from a card's caveats, how many datasheet checks it passes,
+    and the comparisons the sheet gives no limit for (a known miss, or a typical with no
+    spread)."""
     lib = load_models([LIBRARY])
     ours = lib.get("2N404").catalogue_entry()
     assert ours["origin"] == "ours" and ours["origin_detail"].startswith("RCA 2N404")
-    assert "held flat below 12 mA" in ours["note"]
+    assert "held flat below 12 mA" in ours["fit_note"] and ours["note"] == ""
+    assert ours["method"]
+    ecc88 = lib.get("ECC88").catalogue_entry()
+    assert ecc88["differs"].startswith("Draws about 11 % less current")
+    assert ecc88["fit_note"].startswith("Error of the fit")
     assert ours["datasheet"].startswith("https://bitsavers")
     assert ours["checks"] == 10  # its 12 sheet figures less the two VBE(sat) misses
     assert [u["quantity"] for u in ours["unchecked"]] == ["vbe_sat", "vbe_sat"]
@@ -361,6 +367,7 @@ def test_a_catalogue_entry_says_whose_card_and_its_caveats() -> None:
     assert pulled["maker"] == "Texas Instruments"
     assert "the 1989 model reflects the original" in pulled["unchecked"][0]["note"]
     assert pulled["note"].startswith("The card clips 2.0 V from each rail")
+    assert pulled["differs"] == pulled["fit_note"] == pulled["method"] == ""  # a maker's own claim
     assert lib.get("OC81D").catalogue_entry()["origin"] == "estimate"
     assert lib.get("TC1044S").catalogue_entry()["origin"] == "maker"
     assert lib.get("TL072").catalogue_entry()["package"] == "8-pin DIP"

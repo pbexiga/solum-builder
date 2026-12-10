@@ -55,7 +55,8 @@
     "figure": "onsemi electrical characteristics at ±15 V: AVOL 100 V/mV typ, GBW 10 MHz, slew rate 9 V/µs, follower overshoot 10 % (100 mVp-p, CL 100 pF, RL 600 Ω), supply current 8 mA for both amplifiers, VOUT ±13.5 V typ at RL ≥ 2 kΩ and ±13 V at 600 Ω",
     "points": [],
     "method": "A small macromodel (scripts/fit_models.py opamp_card, D-162): a tanh transconductance stage limited to 10 µA into C1 sets the slew rate, gm the unity-gain crossing and R1 the open-loop gain; a second pole gives the phase margin; diode clamps and an output resistance set the swing; the supply current is drawn from the rails. Phase margin 65.3° fitted so a follower at the sheet's load (600 Ω, 100 pF) overshoots 10 % (.claude/skills/fit-model/tools/opamp_pm_fit.py); output resistance 33.5 Ω and clamps 1.27 V from each rail fitted to both swing rows (simulated 1.47 V at 2 kΩ, 1.97 V at 600 Ω). Checked: slews at 8.85 V/µs.",
-    "note": "Input bias, offset, noise, common-mode limits and the output's current limit are not modelled: the input stage is ideal (1 TΩ)."
+    "note": "Input bias, offset, noise, common-mode limits and the output's current limit are not modelled: the input stage is ideal (1 TΩ).",
+    "differs": "Built from onsemi's table at ±15 V: gain 100 dB, 10 MHz gain-bandwidth with the phase margin that gives the sheet's 10 % overshoot, and its typical swing into 2 kΩ and 600 Ω. The output's current limit isn't modelled: into very heavy loads it falls through 34 Ω instead."
   },
   "validation": [
     {

@@ -39,7 +39,8 @@
       ]
     ],
     "method": "Idss and Vp the geometric middles of 5-30 mA and -0.5 to -3.0 V (12.2 mA, -1.22 V); BETA = Idss/Vp²; CGD = Crss 2.5 pF, CGS = Ciss − Crss = 3.5 pF (typical). Its gm at 5 mA is 12.8 mS against the sheet's typical 12 mS, and its on-resistance 50 Ω against 100 Ω max",
-    "note": "Real units spread over the sheet's whole range; a circuit's measured Idss and Vp replace these (D-130)"
+    "note": "Real units spread over the sheet's whole range; a circuit's measured Idss and Vp replace these (D-130)",
+    "differs": "Built from the sheet's table, which draws no curve: IDSS 12 mA and cut-off at −1.2 V, where units run 5 to 30 mA and −0.5 to −3 V; enter your own unit's measured Idss and Vp."
   },
   "validation": [
     {

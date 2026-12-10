@@ -39,7 +39,8 @@
       ]
     ],
     "method": "Idss and Vp the geometric middles of 4-20 mA and -0.7 to -1.6 V (8.94 mA, -1.06 V); BETA = Idss/Vp²; CGD = Crss 6 pF, CGS = Ciss − Crss = 10 pF (the sheet's maxima: no typicals); no LAMBDA (the sheet gives only a maximum output conductance). Its gm at VGS = 0 is 16.9 mS against 11 mS min",
-    "note": "Real units spread over the sheet's whole range; a circuit's measured Idss and Vp replace these (D-130)"
+    "note": "Real units spread over the sheet's whole range; a circuit's measured Idss and Vp replace these (D-130)",
+    "differs": "Built from the sheet's table, which draws no curve: IDSS 8.9 mA and cut-off at −1.06 V, where units run 4 to 20 mA and −0.7 to −1.6 V; enter your own unit's measured Idss and Vp."
   },
   "validation": [
     {

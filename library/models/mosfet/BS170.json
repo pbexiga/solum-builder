@@ -384,7 +384,8 @@
           1.789
         ]
       ]
-    }
+    },
+    "differs": "The 2N7000's die and card, which match the BS170 sheet's table (RDS(on) 1.31 Ω against 1.2 typical); within about 12 % of the output curves, and near turn-on it passes more current than the transfer figure shows, following the table's 2.1 V threshold. Units' threshold runs 0.8 to 3 V (this one 2.1 V), a wider spread than the fit's error."
   },
   "validation": [
     {

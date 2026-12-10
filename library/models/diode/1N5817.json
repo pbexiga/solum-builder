@@ -57,7 +57,8 @@
       ]
     ],
     "method": "IS, N and RS by least squares on V = N·Vt·ln(I/IS) + RS·I (scripts/fit_models.py fit_diode, Vt at 27 °C) over every other curve point, the curve's last point always included; IS held under the sheet's 1 mA leakage limit at VRRM; CJO is the sheet's typical 80 pF (at 4 V); no breakdown modelled",
-    "note": "The figure starts at 10 mA; below that the fit follows the diode equation, not the sheet. Diotec's part is slower than Diodes Incorporated's (0.75 V max at 3 A against Diodes' 0.45 V at 1 A; the fit reads about 0.58 V at 1 A); Diodes' curves are a raster image from 0.1 A, so Diotec's are the ones fitted"
+    "note": "The figure starts at 10 mA; below that the fit follows the diode equation, not the sheet. Diotec's part is slower than Diodes Incorporated's (0.75 V max at 3 A against Diodes' 0.45 V at 1 A; the fit reads about 0.58 V at 1 A); Diodes' curves are a raster image from 0.1 A, so Diotec's are the ones fitted",
+    "differs": "Within 4 mV of Diotec's typical curve from 16 mA to 1.2 A (0.58 V at 1 A: Diotec's part is slower than Diodes Incorporated's 0.45 V); below 10 mA it follows the diode equation."
   },
   "validation": [
     {

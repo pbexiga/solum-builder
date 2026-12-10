@@ -13,7 +13,7 @@
     "licence": "Our own fit to the maker's datasheet curve (D-156): the values are Solum Builder's",
     "original": "Solum Builder fit"
   },
-  "datasheet": "https://www.vishay.com/docs/88141/bat48.pdf",
+  "datasheet": "https://www.topelcom.gr/downloads/bat48.pdf",
   "fixes": [],
   "ratings": {
     "if_avg": 0.35,
@@ -49,7 +49,8 @@
       ]
     ],
     "method": "IS, N and RS by least squares on V = N·Vt·ln(I/IS) + RS·I (scripts/fit_models.py fit_diode, Vt at 27 °C) over every other curve point, the curve's last point always included; IS held under the sheet's 2 µA leakage limit at 10 V (it fits at 65 nA); CJO is the sheet's 12 pF typical at 1 V; BV 40 V at 100 µA, the sheet's breakdown test",
-    "note": "The sheet draws the curve as 9 straight segments; their corners are the points. It reads 0.92 V at 500 mA against the sheet's 0.90 V maximum there (a pulse test, above the 350 mA continuous rating and past the drawn curve's 395 mA), so that limit isn't a check"
+    "note": "The sheet draws the curve as 9 straight segments; their corners are the points. It reads 0.92 V at 500 mA against the sheet's 0.90 V maximum there (a pulse test, above the 350 mA continuous rating and past the drawn curve's 395 mA), so that limit isn't a check",
+    "differs": "Within 9 mV of Vishay's curve, drawn as straight segments, from 28 µA to 330 mA (0.32 V at 10 mA)."
   },
   "package": {
     "name": "DO-35 (DO-204AH)",

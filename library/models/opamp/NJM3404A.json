@@ -55,7 +55,8 @@
     "figure": "Electrical characteristics at ±15 V: AV 100 dB typ (88 min, RL > 2 kΩ), unity gain bandwidth 1.2 MHz, slew rate 1.2 V/µs, operating current 2.0 mA (both amplifiers), VOM ±14 V typ, ±13 min at RL = 2 kΩ, VICM −15 to +13 V; Maximum Output Voltage Swing vs. Load Resistance graph (V+ = 5 V): +VOM about 4.0 V from 1 kΩ to 10 kΩ, −VOM about 1 mV. No phase margin",
     "points": [],
     "method": "A small macromodel (scripts/fit_models.py opamp_card, D-162): a tanh transconductance stage limited to 10 µA into C1 sets the slew rate, gm the unity-gain crossing and R1 the open-loop gain; a second pole gives the phase margin; diode clamps and an output resistance set the swing; the supply current is drawn from the rails. Unity gain bandwidth 1.2 MHz as the table gives it, phase margin 60° assumed as for the other sheets without one (D-169). A single-supply output like the LM358's: the clamps are 0.95 V from V+ and 5 mV from V− (the 5 V graph: +VOM about 4.0 V, −VOM about 1 mV), with 10 Ω of output resistance, so ±15 V into 2 kΩ swings to 1.0 V of V+ (the table's ±14 V typ). The table's −14 V is the output sinking 7 mA into a load at the middle, which this output stage doesn't model: it swings nearer V−.",
-    "note": "Input bias, offset, noise, common-mode limits and the output's current limit are not modelled: the input stage is ideal (1 TΩ)."
+    "note": "Input bias, offset, noise, common-mode limits and the output's current limit are not modelled: the input stage is ideal (1 TΩ).",
+    "differs": "Built from Nisshinbo's table at ±15 V: gain 100 dB and 1.2 MHz, with 60° phase margin assumed (the sheet gives none). Like an LM358 its output reaches about 5 mV of V− and stops 1 V under V+; sinking into a load at mid-supply it swings nearer V− than the table's −14 V, which it doesn't model."
   },
   "validation": [
     {

@@ -9,9 +9,9 @@
 import { getJson } from "./api.js";
 import { sheet } from "./editor/form.js";
 import { ohmsLawSheet, resistorDrawing, resistorGuideSheet } from "./help.js";
-import { h, infoPopup } from "./panels.js";
+import { h } from "./panels.js";
 import { openCharacteristics } from "./model-characteristics.js";
-import { ORIGIN_TAGS, SHOWS, checksText, excludedText, foldName, originText, partGroups, readingsText } from "./parts.js";
+import { ORIGIN_TAGS, SHOWS, checksText, foldName, originText, partGroups, readingsText } from "./parts.js";
 import { debounce, latestOnly } from "./state.js";
 import { remember, remembered } from "./storage.js";
 
@@ -468,42 +468,14 @@ export async function resistorSheet() {
   ask();
 }
 
-/** @type {ReturnType<typeof infoPopup> | null} the ⓘ pop-up the parts list's rows share (made once) */
-let partInfo = null;
-
-/**
- * A card we may not ship in the parts list (9c): its id, description and *Not included*,
- * with an ⓘ that says why, what to get (with its link) and how to add it.
- * @param {import("./parts.js").PartEntry} e
- */
-function excludedEntry(e) {
-  partInfo ??= infoPopup({ inSheet: true });
-  const [why, get, add] = excludedText(e);
-  const info = partInfo.button(`${e.id}, not included`, () => [
-    why,
-    h("p", { class: "note" }, [get, " ", h("a", { href: e.url ?? "", target: "_blank", rel: "noopener noreferrer" }, [`${e.url} ↗`])]),
-    add,
-  ], "Why it isn't included, and where to get it");
-  return h("div", { class: "part-entry part-excluded", "data-part": e.id, "data-origin": "excluded" }, [
-    h("div", { class: "part-row" }, [
-      h("span", { class: "part-id" }, [e.id]),
-      h("span", { class: "part-desc" }, [e.description]),
-      h("span", { class: "part-origin origin-excluded" }, [ORIGIN_TAGS.excluded]),
-      info,
-    ]),
-  ]);
-}
-
 /**
  * One model in the parts list: its id, description, where its card came from and its
  * datasheet link; opened, for builders: what it's modelled on, how it differs from its
  * sheet (or a model you added's readings), its caveats, Characteristics and datasheet,
  * its package; then, folded, the fit's details and the checks.
- * A card not included has a row of its own (`excludedEntry`).
  * @param {import("./parts.js").PartEntry} e
  */
 function partEntry(e) {
-  if (e.origin === "excluded") return excludedEntry(e);
   const sheetLink = (cls = "part-sheet") => (e.datasheet ? h("a", { href: e.datasheet, target: "_blank", rel: "noopener noreferrer", class: cls }, ["Datasheet ↗"]) : h("span", {}, []));
   const body = [h("p", { class: "part-modelled" }, [originText(e)])];
   if (e.differs) body.push(h("p", { class: "part-differs" }, [h("strong", {}, ["How it differs: "]), e.differs]));
@@ -556,7 +528,7 @@ export async function partsSheet() {
     const on = filters.filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => /** @type {string} */ (b.dataset.show));
     const groups = partGroups(entries, search.value, on);
     list.replaceChildren(
-      ...(groups.length ? [] : [h("p", {}, [on.length ? "No part matches that." : "Turn on Yours, Stock or Not included to see parts."])]),
+      ...(groups.length ? [] : [h("p", {}, [on.length ? "No part matches that." : "Turn on Yours or Stock to see parts."])]),
       ...groups.flatMap((g) => [h("h3", {}, [`${g.name} · ${g.entries.length}`]), ...g.entries.map(partEntry)]),
     );
   };
@@ -567,7 +539,7 @@ export async function partsSheet() {
     id: "parts-datasheets",
     wide: true,
     body: [
-      h("p", {}, ["Every part model Solum Builder simulates with, and where each came from. Open one for what its datasheet covers and where the model is a guess. Datasheet links open the maker's (or an archive's) copy; most can't be shipped with the app. Cards marked Not included can't be shipped either: their ⓘ says where to get each."]),
+      h("p", {}, ["Every part model Solum Builder simulates with, and where each came from. Open one for what its datasheet covers. Any SPICE model, such as a part from LTspice's library or a maker's site, can be added with Tools → Add a model."]),
       h("div", { class: "form-row parts-find" }, [h("label", { for: "parts-search" }, ["Find"]), search, h("span", { class: "segmented", role: "group", "aria-label": "Show" }, filters)]),
       list,
     ],

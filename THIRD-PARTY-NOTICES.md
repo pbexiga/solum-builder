@@ -37,9 +37,8 @@ Every model's record (`<type>/<id>.json`) names its source, and
   `tests/fixtures/models/`), Diodes Incorporated's zeners (1N4738A, 1N4739A, 1N4742A),
   Philips' JFETs (2N5485, J113). They remain their makers'.
 
-Cards whose terms don't allow passing them on are not in this repository.
-`library/models/not-included.json` lists them, and the app says where to get each one
-(Tools → Parts and datasheets); you add them yourself with Tools → Add a model.
+Cards whose terms don't allow passing them on are not in this repository; you can add
+any card yourself with Tools → Add a model.
 
 ## Starter circuits (`library/starters/`) and their expected values (`tests/fixtures/acceptance/`)
 

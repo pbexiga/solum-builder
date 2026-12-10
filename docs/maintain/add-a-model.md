@@ -28,7 +28,7 @@ datasheet figures it is checked against with what the simulation gives).
    say why in the record.
 4. **The index.** `python3 scripts/models_index.py` rewrites the Shipped table in
    `data/spec-sheets/README.md`, with each model's licence review. A unit test fails when
-   it is stale. A model flagged *Decide* does not ship: it is listed in
-   `library/models/not-included.json` with where to get it.
+   it is stale. A model flagged *Decide* does not ship and is not listed
+   anywhere: fit our own instead (D-494).
 5. **`make check`.** The model tests run every record's checks through ngspice.
 6. **Notices.** A new maker gets a line in `THIRD-PARTY-NOTICES.md`.

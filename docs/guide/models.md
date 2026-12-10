@@ -20,9 +20,8 @@ Each model is tagged with where its card came from:
 - **Library card**: the maker's card as published in a SPICE library, checked here against the datasheet.
 - **Estimate**: not a fit (no datasheet curves to fit to). Measure your part and enter its figures.
 - **Yours**: one you added.
-- **Not included**: a card that can't be shipped with the app (its terms don't allow it). Its ⓘ says whose it is, which file to get and where, and to add it with Tools → Add a model.
 
-**Yours**, **Stock** and **Not included** show or hide each set.
+**Yours** and **Stock** show or hide each set. A part that isn't listed can still be used: any SPICE model, such as a part from LTspice's library or a maker's site, can be added with Tools → Add a model.
 
 ## Characteristics
 

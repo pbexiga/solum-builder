@@ -968,7 +968,7 @@ A MOSFET is a stage as a JFET is (`stages._OUT_PINS`: out D, common S, in G); it
 **D-182 — The battery-ring rule** (2026-11-03) — superseded by D-185: the rule (`battery-not-on-ring`) was dropped; a battery's − to ground is always fine. `power` `rules`
 
 **D-183 — National's LM13700 card is not shipped; ours stays** (2026-11-03) `models`
-- **National's card** (TI SNOM267, may be copied and distributed, not resold): single-pole (its header says AC bandwidth and phase margin are overstated over 2×) with a 0.6 mV input offset (its input pair differs 2.5 % in IS). It met the table's gm and peak current. Listed as *Not included* (D-197); ours is the only LM13700 in the library.
+- **National's card** (TI SNOM267, may be copied and distributed, not resold): single-pole (its header says AC bandwidth and phase margin are overstated over 2×) with a 0.6 mV input offset (its input pair differs 2.5 % in IS). It met the table's gm and peak current. Not shipped (once listed as *Not included*, dropped in D-494); ours is the only LM13700 in the library.
 - **Figure 13 (distortion with the diodes) is met by neither** (ours 0.0003–0.002 %, National's 0.2–1 %, the sheet 0.08–10 %). Accepted: the low-level difference is inaudible, and the sheet's steep rise likely depends on Figure 13's test circuit. Rebuild that circuit before changing the card, if an LM13700 circuit ever disagrees with a published measurement.
 - The OTA gm check takes the current from −1 mV to +1 mV across the inputs, so a card's input offset cancels.
 
@@ -1065,18 +1065,12 @@ A MOSFET is a stage as a JFET is (`stages._OUT_PINS`: out D, common S, in G); it
 **D-196 — Yours, then stock: the model dropdowns, the parts list and Add a model's name** (2026-11-03) `models`
 - **Which are yours**: `Model.yours` (`source.original` is `USER`); `GET /api/models` adds `yours` beside the ids by type.
 - **Model dropdowns**: `<optgroup>`s *Added by you* then *Stock*, only once you've added a model of that type; else one plain list. A model no list has (a file from another machine) stays on top, ungrouped. No search: typing in an open dropdown jumps to the name, enough for the list sizes.
-- **Parts and datasheets**: on/off toggles Yours · Stock · *Not included* beside Find, all on to start; within each type, yours first. *Not included* lives only in this list (D-197).
+- **Parts and datasheets**: on/off toggles Yours · Stock beside Find, all on to start; within each type, yours first (*Not included* dropped, D-494).
 - **Add a model's name** starts as the card's own, or `<card>-mine` when taken (then `-mine-2`…), cut to 40 characters (`model_import.suggested_id`). Names keep their case, but an id matching an existing one in any case is refused: ngspice reads names case-blind.
 - The Tone timing test (`test_tone_updates_the_curve_quickly`) times the curve itself, not the Bias & headroom pane's measuring after it.
 *Alternatives:* an All button with one filter at a time; always two groups (an empty *Added by you*); a Yours tag in each option's text.
 
-**D-197 — Cards we may not ship: listed as *Not included*, each with a "where to get it" ⓘ; nothing downloaded** (2026-11-04) `models`
-- **Which**: every card whose licence was *Decide* in D-156's index (LTspice's makers' cards in KiCad-Spice-Library files at the pinned commit; AC127 and 1N34A, which name no maker; Intusoft's J201; ElectroSmash's two AC128 cards; TI's TLC2262 download) and National's LM13700 (D-183). The list is `library/models/not-included.json` (`solum/not_included.py`): per source why it's out and what to get; per card the part, its card name, file and link. No `.lib` text.
-- **In the parts list**: a row per card, tagged *Not included*, last in its type; its ⓘ says why, what to get, and to add it with Tools → Add a model. Never in the model dropdowns or Add a model.
-- **Once it's in, the entry goes**: a user model added from a card of that name (`Source.card`), or a stock model from the same file under that name.
-- The LM13700 can't be added yet (Add a model takes no OTAs; its ⓘ says so). ElectroSmash's cards are printed on a page: copy the `.model` line into a text file first.
-- **One ⓘ pop-up for many buttons** (`panels.infoPopup`), so a list redrawn on each keystroke doesn't pile up listeners; `infoButton` is its one-button case. Over a sheet it sits above the shade; Esc shuts it first.
-*Alternatives:* a downloader (dropped); one entry per source file (the user looks for a part); hiding an entry by id alone (our own 2N3904 would hide Philips' card).
+**D-197 — Cards we may not ship: listed as *Not included*** (2026-11-04) — superseded by D-494: the list and its rows are gone; any card can be added with Tools → Add a model. `models`
 
 **D-198 — Trimmers in the Audio pane: a closed fold, three positions, each checked for a saturated stage first** (2026-11-04) `panes`
 - **Where**: a closed *Trimmers (advanced)* fold under the sweep row, only when the circuit has a trimmer. A row per trimmer: its name (lights it on the schematic) and Render. Trimmers stay out of Knobs & switches.
@@ -1427,7 +1421,7 @@ Both fitted from their sheets (Toshiba's 2SC2240, Nisshinbo's NJM3404A) by the u
 *Alternatives:* keeping the stand-ins; fitting hFE at a BL grade (the curve is the typical part).
 
 **D-253 — Our own 1N34A, fitted to a published typical curve** (2026-11-10) `models`
-- The makers' sheets give only limits (BKC: under 1.0 V at 5 mA, leakage under 30 µA at 10 V; NTE: at least 4 mA at 1 V; Taitron: 0.8 pF typical). The only typical curve found is MTM Scientific's (0 to 3 mA, 0.35 V at 1 mA, agreeing with builders' readings of 0.22 to 0.34 V). Fitted to it by pixel and checked against all three makers' limits: IS 5.0 µA, N 1.98, RS 75 Ω, CJO 0.8 pF, BV 65 V. Held-out points within 5 mV. LTspice's card shows as *not included* (D-197).
+- The makers' sheets give only limits (BKC: under 1.0 V at 5 mA, leakage under 30 µA at 10 V; NTE: at least 4 mA at 1 V; Taitron: 0.8 pF typical). The only typical curve found is MTM Scientific's (0 to 3 mA, 0.35 V at 1 mA, agreeing with builders' readings of 0.22 to 0.34 V). Fitted to it by pixel and checked against all three makers' limits: IS 5.0 µA, N 1.98, RS 75 Ω, CJO 0.8 pF, BV 65 V. Held-out points within 5 mV. LTspice's card isn't shipped (D-494).
 - Softer than the old card: 0.35 V at 1 mA, 0.73 V at 5 mA. In the Rat a 1N34A pair now clamps at 0.50 V, between the BAT46 and the 1N4148.
 *Alternatives:* waiting for a maker's sheet with a curve (none found in two searches); fitting to the limits alone (they don't fix the shape).
 
@@ -1607,7 +1601,7 @@ Found by Hypothesis: a power block's battery + wire lay along an op-amp input wi
 - No draft or auto-save: the Not saved chip is enough.
 
 **D-288 — Licence audit, the models: every model the starters and blocks use may ship; unused unshippable cards leave; a missing model is a Problem** (2026-11-11) `project` `models`
-- Every model the starters and blocks name may ship (all *Settled* in the index, D-156): our own fits to makers' sheets, one estimate (OC81D, D-186), behavioural values read from sheets (the charge pumps, the 78L12), and makers' own files with no notice (TI's LM308 and RC4558, Diodes' 1N4742A). The four cards still *Decide* (2N4123, 2N4125, BC109C: makers' cards inside LTspice's all-rights-reserved library; AC127, which names no maker), used by nothing, left the repo; Parts and datasheets lists them as *Not included* (D-197). No library model is flagged.
+- Every model the starters and blocks name may ship (all *Settled* in the index, D-156): our own fits to makers' sheets, one estimate (OC81D, D-186), behavioural values read from sheets (the charge pumps, the 78L12), and makers' own files with no notice (TI's LM308 and RC4558, Diodes' 1N4742A). The four cards still *Decide* (2N4123, 2N4125, BC109C: makers' cards inside LTspice's all-rights-reserved library; AC127, which names no maker), used by nothing, left the repo (listed as *Not included* until D-494). No library model is flagged.
 - **`model-missing`** (topology, error, stops the simulation): a part naming a model the library doesn't have (a card taken out, or one another person added) is named with the fix: "Can't simulate yet: Q1 names the model J999, which isn't in the library", then Tools → Add a model, Parts and datasheets for where to get it, or choose another. `ModelLibrary.get`'s own message says the same without listing every id. The rule book goes from 65 to 66 rules.
 
 **D-289 — Licence audit, the rest: `LICENSE` (MIT with the Commons Clause) and `THIRD-PARTY-NOTICES.md`** (2026-11-11) `project`
@@ -3151,3 +3145,8 @@ A sim test (`tests/sim/test_gto.py`) builds the GTO's audio section from its ser
 - **Why:** the user's hand testing of 1.5.0 (2026-12-10).
 - **A long board name** in Box view's and Compare's chips and Compare's panel heads is cut with an ellipsis at 220 px, as the boards' tabs cut it (D-478); the chip's title, or the panel's, names it whole (Compare's last chip too: *Board X: the last one shown*). The Build badge beside it never shrinks.
 *Alternatives:* the Calculators' centred-for-the-largest top (the parts list fills the window whenever most parts show, so its top is the shade's anyway); gaps between the segments (they're one control).
+
+**D-494 — No *Not included* list: Parts and datasheets shows only the models the app has** (2026-12-10) `models`
+- Tools → Parts and datasheets has no *Not included* rows or toggle. `library/models/not-included.json` and `solum/not_included.py` are gone; `/api/models/catalogue` returns the app's models only (stock and yours). The sheet's lead says any SPICE model (a part from LTspice's library, a maker's site) can be added with Tools → Add a model. A card flagged *Decide* in the licence index doesn't ship and isn't listed (`add-a-model.md`).
+- **Why:** the user (2026-12-10): "pointless, especially if we have the parts with our own models". 25 of its 29 rows were other people's cards for parts we ship our own fit of; the rest (BC109C, AC127, 2N4123, 2N4125) are better served by fitting our own where builders use them, and by saying once that any card can be added.
+*Alternatives:* keeping only the rows for parts we lack (four rows, two of them generic switching parts nobody asks for); a "where to find models" help page (Add a model already says which kinds it takes).

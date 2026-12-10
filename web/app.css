@@ -1069,8 +1069,6 @@ table.readout tr.rail th { color: var(--text-2); }
 .part-entry > summary { display: flex; gap: 10px; align-items: baseline; padding: 6px 2px; cursor: pointer; list-style: none; }
 .part-entry > summary::-webkit-details-marker { display: none; }
 .part-entry[open] > summary { background: var(--surface-2); }
-.part-entry > .part-row { display: flex; gap: 10px; align-items: baseline; padding: 6px 2px; } /* a card not included: no body, an ⓘ (9c) */
-.part-row .info-button { margin: 0; align-self: center; }
 .part-id { font-family: var(--font-mono); font-size: 12px; color: var(--text); min-width: 96px; }
 .part-desc { flex: 1; font-size: 13px; }
 .part-origin { font-size: 11px; color: var(--text-3); white-space: nowrap; }
@@ -1085,7 +1083,7 @@ table.readout tr.rail th { color: var(--text-2); }
 .part-fit > summary { cursor: pointer; color: var(--text-2); font-size: 12px; margin: 4px 0; }
 .part-fit[open] > summary { margin-bottom: 8px; }
 .part-method { font-size: 12px; color: var(--text-2); }
-@media (max-width: 640px) { .part-entry > summary, .part-entry > .part-row { flex-wrap: wrap; } .part-body { padding-left: 2px; } }
+@media (max-width: 640px) { .part-entry > summary { flex-wrap: wrap; } .part-body { padding-left: 2px; } }
 /* a model's Characteristics: its own curves, as its datasheet draws them */
 #model-characteristics .characteristics-bar { display: flex; gap: 12px; align-items: center; }
 #model-characteristics .characteristics-bar select { width: auto; min-width: 14em; flex: 0 0 auto; }

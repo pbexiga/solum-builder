@@ -48,6 +48,7 @@ import { desktopMenus, desktopUnsaved } from "./desktop.js";
 import { settingsSheet } from "./settings.js";
 import { Schematic, supplyKind } from "./schematic/render.js";
 import { setSwitchKinds } from "./schematic/symbols.js";
+import { holdDuringResize } from "./schematic/hold-size.js";
 import {
   capacitorSeries, deviceCurve, frequencySeries, harmonicBars, plateCurves, scopeSeries, snapshotOf, sweepSummary, valueSweepSeries,
 } from "./series.js";
@@ -1344,15 +1345,21 @@ function editLabel(index) {
  * @returns {Promise<string | null>} the error, if refused
  */
 async function tryEdit(next, label, source = "", stack = undoStack) {
-  let view;
+  // <html data-editing> while the edit is with the server (the UI tests wait for it; the Board view's check starts before it goes)
+  document.documentElement.toggleAttribute("data-editing", true);
   try {
-    view = await postJson("api/view", { circuit: next });
-  } catch (err) {
-    return /** @type {Error} */ (err).message;
+    let view;
+    try {
+      view = await postJson("api/view", { circuit: next });
+    } catch (err) {
+      return /** @type {Error} */ (err).message;
+    }
+    await edit(next, label, view, source, true, stack); // checked first, so one edit on its own: no wait
+    sessionRerun(); // in Edit curve, Auto-run off: re-run as undo does, so it shows Keep and Discard
+    return null;
+  } finally {
+    document.documentElement.toggleAttribute("data-editing", false);
   }
-  await edit(next, label, view, source, true, stack); // checked first, so one edit on its own: no wait
-  sessionRerun(); // in Edit curve, Auto-run off: re-run as undo does, so it shows Keep and Discard
-  return null;
 }
 
 // ---- live curves (D-081) -------------------------------------------------------------
@@ -2201,6 +2208,8 @@ function wireControls() {
   window.addEventListener("resize", debounce(() => {
     if (state.run) render(currentNet());
   }, 200));
+  // the drawings held still while the window resizes, so the right column doesn't jitter (D-496)
+  for (const id of ["schematic", "board"]) holdDuringResize(/** @type {SVGSVGElement} */ (/** @type {unknown} */ ($(id))), $("canvas-body"));
 }
 
 /** Set while Back/Forward is being undone (the user cancelled the save prompt). */

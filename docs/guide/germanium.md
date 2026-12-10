@@ -2,7 +2,7 @@
 
 Germanium transistors vary a lot from one unit to the next: two AC128s from the same bag can differ in gain by three times, and leak very different currents. A germanium fuzz is biased around the units in it, so in Solum Builder each transistor has two things you can set:
 
-- **Model**: the card that gives the transistor's shape: how its base voltage, its gain at different currents and its treble behave. The germanium cards are the AC128, OC71, OC44, OC75 and OC81D (the OC81D is an estimate: its form says so), plus the 2N404 and 2N1308.
+- **Model**: the card that gives the transistor's shape: how its base voltage, its gain at different currents and its treble behave. The germanium cards are the AC128, OC71, OC44, OC75 and OC81D, plus the 2N404 and 2N1308, and the AC127 (an NPN, the AC128's complement). The OC81D and AC127 are estimates: their forms say so.
 - **Gain and leakage**: *the model's (typical)*, or *your unit's (measured)*: the hFE and leakage you read off your own transistor.
 
 The figures below were simulated on the starters; every one, per card and per starter, is in the [germanium study](germanium-study.md).

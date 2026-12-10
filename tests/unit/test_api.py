@@ -915,15 +915,15 @@ def test_adding_a_model_lists_checks_and_saves(
 
 
 def test_the_parts_list_has_every_model_by_type(monkeypatch: pytest.MonkeyPatch) -> None:
-    """9c, Tools → Parts and datasheets: every model, ordered by type then id, and the cards
-    we may not ship, each after a stock model of the same id."""
+    """9c, Tools → Parts and datasheets: every model, ordered by type then id, each once;
+    no cards we may not ship (D-494)."""
     c = client(monkeypatch, lambda _s: FakeEngine())
     body = c.get("/api/models/catalogue").json()
-    ids = [m["id"] for m in body if m["origin"] != "excluded"]
+    ids = [m["id"] for m in body]
     assert len(ids) == len(set(ids)) and "2N404" in ids and "TL072" in ids
-    keys = [(m["type"], m["id"], m["origin"] == "excluded") for m in body]
+    keys = [(m["type"], m["id"]) for m in body]
     assert keys == sorted(keys)
-    assert ("bjt", "2N3904", True) in keys and ("ota", "LM13700", True) in keys
+    assert all(m["origin"] in {"ours", "estimate", "library", "maker", "user"} for m in body)
     assert next(m for m in body if m["id"] == "OC81D")["origin"] == "estimate"
 
 

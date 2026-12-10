@@ -2,7 +2,8 @@
 
 The same steps every time, whoever does them. An agent asked to release follows this page
 in order, does the steps marked *(agent)*, and stops for the maintainer at the ones that
-are theirs: merging, tagging, approving and publishing (D-331).
+are theirs: merging, approving and publishing (D-331). The agent tags only when the
+maintainer says to (D-490).
 
 1. **Clean tree on `main`,** everything merged that is going in.
 2. **`make check` and `make accept`** both green. Go through the user's test list for
@@ -43,7 +44,7 @@ are theirs: merging, tagging, approving and publishing (D-331).
    `docker compose up --build`, open the app. The release run's Linux check builds and runs
    the image on a clean machine (D-346); do it by hand when the check is off, or after a
    change to `compose.yaml` or `.env.example`, which it doesn't use.
-10. **Tag** `vX.Y.Z` on `main`'s merged commit and push the tag (`git tag vX.Y.Z`,
+10. **Tag** *(agent, when the maintainer says; D-490)* `vX.Y.Z` on `main`'s merged commit and push the tag (`git tag vX.Y.Z`,
    `git push origin vX.Y.Z`).
 11. **Approve the release build.** The tag starts the **Release** workflow
    (`.github/workflows/release.yml`, D-330, D-346). The Linux check starts at once

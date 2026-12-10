@@ -182,26 +182,11 @@ def test_parts_and_datasheets(page: Page, base_url: str, browser_errors: list[st
     page.locator("#parts-search").fill("germanium diode")
     expect(sheet.locator(".part-entry")).not_to_have_count(0)
     expect(sheet.locator('[data-part="2N404"]')).to_have_count(0)
-    # our own 1N34A (D-253); LTspice's card beside it, not included
-    expect(sheet.locator('details[data-part="1N34A"] .part-origin')).to_have_text("Our fit")
-    expect(sheet.locator('[data-part="1N34A"][data-origin="excluded"]')).to_have_count(1)
-    # a card we may not ship (9c): listed with an ⓘ saying why and where to get it
-    page.locator("#parts-search").fill("AC128")
-    excluded = sheet.locator('[data-part="AC128-B120"]')
-    expect(excluded.locator(".part-origin")).to_have_text("Not included")
-    expect(sheet.locator('[data-part="AC128"] .part-origin')).to_have_text("Our fit")
-    excluded.locator(".info-button").click()
-    pop = page.locator(".info-pop.in-sheet")
-    expect(pop).to_be_visible()
-    expect(pop).to_contain_text("CC BY-NC")
-    expect(pop).to_contain_text("GERPNP_HIGHGAIN, with Tools → Add a model")
-    expect(pop.locator("a")).to_have_attribute("href", "https://www.electrosmash.com/fuzz-face")
-    page.keyboard.press("Escape")  # the pop-up first, then the sheet
-    expect(pop).to_be_hidden()
-    expect(sheet).to_have_count(1)
-    # taken out in 9e's licence audit (D-288): listed once, as not included
-    page.locator("#parts-search").fill("BC109C")
-    expect(sheet.locator('[data-part="BC109C"] .part-origin')).to_have_text("Not included")
+    # our own 1N34A (D-253), listed once: no *Not included* cards any more (D-494)
+    expect(sheet.locator('[data-part="1N34A"]')).to_have_count(1)
+    expect(sheet.locator('[data-part="1N34A"] .part-origin')).to_have_text("Our fit")
+    expect(sheet.locator(".info-button")).to_have_count(0)
+    expect(sheet).to_contain_text("Tools → Add a model")
     page.locator("#parts-search").fill("zzz")
     expect(sheet).to_contain_text("No part matches that.")
     assert not browser_errors
@@ -262,11 +247,6 @@ def test_parts_list_words(js: Page) -> None:
           yours: p.partGroups([...all, e('ZZ-mine', 'bjt', 'user')], '', ['yours']).map((g) => g.entries.map((x) => x.id)),
           stock: p.partGroups([...all, e('ZZ-mine', 'bjt', 'user')], 'bc', ['stock']).map((g) => g.entries.map((x) => x.id)),
           nothing: p.partGroups(all, '', []).length,
-          excluded: p.partGroups([...all, e('BC109C', 'bjt', 'excluded'), e('ZZ-mine', 'bjt', 'user')], '')[0].entries.map((x) => x.origin),
-          stockOnly: p.partGroups([...all, e('BC109C', 'bjt', 'excluded')], 'bc', ['stock']).map((g) => g.entries.map((x) => x.origin)),
-          excludedOnly: p.partGroups([...all, e('BC109C', 'bjt', 'excluded')], '', ['excluded']).map((g) => g.entries.map((x) => x.origin)),
-          words: p.excludedText(e('2N3904', 'bjt', 'excluded', { why: 'Whose terms.', get: 'the file BJT.lib', card: '2N3904' })),
-          ota: p.excludedText(e('LM13700', 'ota', 'excluded', { why: 'W.', get: 'X', card: 'LM13700/NS' }))[2],
           ours: p.originText(e('ECC88', 'triode', 'ours', { origin_detail: "JJ's E88CC sheet" })),
           readings: p.readingsText(e('K', 'triode', 'user', { readings: [{ name: 'Plate current', text: '1.2 mA', at: 'plate 250 V, grid -2 V' }, { name: 'μ', text: '96', at: 'plate 250 V, grid -2 V' }] })),
           noReadings: p.readingsText(all[0]),
@@ -290,17 +270,6 @@ def test_parts_list_words(js: Page) -> None:
     assert r["yours"] == [["ZZ-mine"]]
     assert r["stock"] == [["BC109C"]]
     assert r["nothing"] == 0
-    # 9c: the cards not included come last in their type, behind their own toggle
-    assert r["excluded"] == ["user", "library", "excluded"]
-    assert r["stockOnly"] == [["library"]]
-    assert r["excludedOnly"] == [["excluded"]]
-    assert r["words"] == [
-        "Not included with Solum Builder. Whose terms.",
-        "To use it, get the file BJT.lib:",
-        "Then add its card, 2N3904, with Tools → Add a model; once added, your copy shows in "
-        "this list instead.",
-    ]
-    assert r["ota"].startswith("Tools → Add a model doesn't take OTAs yet")
     # an entry reads for builders first: what it's modelled on, a model you added's readings
     assert r["ours"] == "Modelled on JJ's E88CC sheet: our own fit."
     assert r["readings"] == ("Its readings when added: Plate current 1.2 mA (plate 250 V, grid -2 V); "
@@ -353,17 +322,16 @@ def test_add_a_model(page: Page, base_url: str) -> None:
     expect(added.locator("a.part-datasheet")).to_have_attribute(
         "href", "https://example.com/d1n4148x.pdf"
     )
-    # toggles, all on to start: Stock and Not included off leave yours; Yours off too, none
+    # toggles, all on to start: Stock off leaves yours; Yours off too, none
     stock_toggle = page.locator('#parts-datasheets [data-show="stock"]')
     expect(stock_toggle).to_have_attribute("aria-pressed", "true")
-    page.locator('#parts-datasheets [data-show="excluded"]').click()
     stock_toggle.click()
     expect(stock_toggle).to_have_attribute("aria-pressed", "false")
     expect(page.locator("#parts-datasheets .part-origin:not(.origin-user)")).to_have_count(0)
     expect(added).to_have_count(1)
     page.locator('#parts-datasheets [data-show="yours"]').click()
     expect(added).to_have_count(0)
-    expect(page.locator("#parts-list")).to_contain_text("Turn on Yours, Stock or Not included")
+    expect(page.locator("#parts-list")).to_contain_text("Turn on Yours or Stock")
     page.keyboard.press("Escape")
     # its name is taken now: the same card starts as D1N4148X, a different id, but a
     # stock name starts as <card>-mine (a stock model is never replaced)

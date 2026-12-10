@@ -108,7 +108,7 @@ export function openCompare(app) {
     chips.replaceChildren(...panels.map((p) => {
       const on = shown.has(p.name);
       const last = on && shown.size === 1;
-      const chip = /** @type {HTMLButtonElement} */ (h("button", { type: "button", class: "board-chip", "data-board": p.name, "aria-pressed": String(on), title: last ? "The last board shown" : on ? `Hide board ${p.name}` : `Show board ${p.name}` }, [
+      const chip = /** @type {HTMLButtonElement} */ (h("button", { type: "button", class: "board-chip", "data-board": p.name, "aria-pressed": String(on), title: last ? `Board ${p.name}: the last one shown` : on ? `Hide board ${p.name}` : `Show board ${p.name}` }, [
         h("span", { class: "board-chip-name" }, [p.name]), ...(circuit?.build === p.name ? [h("span", { class: "board-build" }, ["Build"])] : []),
       ]));
       chip.disabled = last;

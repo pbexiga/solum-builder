@@ -137,7 +137,6 @@ from solum.model_import import (
 )
 from solum.models import CHIP_TYPES, Model, ModelError, ModelType, Quantity
 from solum.netlist import NetlistError
-from solum.not_included import catalogue_entries, load_not_included
 from solum.package import BoardPage, ReadyRow, Simulated, build_package
 from solum.probe import (
     SWEEP_MAX,
@@ -572,7 +571,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     sim = simulator_from_settings(settings, engine, renders) if engine else None
     models = sim.models if sim else model_library(settings)
     starters = starter_paths(settings.library_dir)
-    not_included = load_not_included(settings.library_dir / "models")
     store = CircuitStore(settings.data_dir, settings.cache_dir)
     store.sync()  # files edited while the app was off are re-indexed now
     library = BlockLibrary(settings.library_dir / "blocks", settings.data_dir, settings.cache_dir)
@@ -863,11 +861,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/api/models/catalogue")
     def model_catalogue() -> list[dict[str, Any]]:
         """Every model the app knows, by type then id, with its datasheet link and caveats
-        (Tools → Parts and datasheets, 9c: `Model.catalogue_entry`), then the cards we may
-        not ship, each after a stock model of the same id (`not_included`)."""
+        (Tools → Parts and datasheets, 9c: `Model.catalogue_entry`)."""
         entries = [catalogue_entry(models.get(i)) for i in models.ids()]
-        entries += catalogue_entries(not_included, models)
-        return sorted(entries, key=lambda e: (e["type"], e["id"], e["origin"] == "excluded"))
+        return sorted(entries, key=lambda e: (e["type"], e["id"]))
 
     def catalogue_entry(model: Model) -> dict[str, Any]:
         """A model's parts-list entry (`Model.catalogue_entry`), with whether it has

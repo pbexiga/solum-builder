@@ -1,0 +1,168 @@
+{
+  "id": "BC109C",
+  "type": "bjt",
+  "description": "BC109C low-noise NPN, gain group C (hFE 420-800 at 2 mA; VCEO 20 V, TO-18), estimated: our BC549C at Philips' BC109C figures",
+  "spice_name": "BC109C",
+  "kind": "model",
+  "pins": [],
+  "card": "BC109C.lib",
+  "manufacturer": "Philips",
+  "source": {
+    "url": "https://web.iitd.ac.in/~shouri/ell304/labs/datasheets/bc107.pdf",
+    "retrieved": "2026-12-10",
+    "licence": "Our own estimate (D-186, D-495): the values are Solum Builder's",
+    "original": "Solum Builder estimate"
+  },
+  "datasheet": "https://web.iitd.ac.in/~shouri/ell304/labs/datasheets/bc107.pdf",
+  "fixes": [],
+  "ratings": {
+    "vceo": 20.0,
+    "ic": 0.1
+  },
+  "rating_sources": {
+    "vceo": "Philips BC107; BC108; BC109 product specification (1997 Sep 03), page 3 Limiting values: VCEO 20 V (BC108; BC109)",
+    "ic": "Philips BC107; BC108; BC109 product specification (1997 Sep 03), page 3 Limiting values: IC 100 mA (DC)"
+  },
+  "package": {
+    "name": "TO-18 (EBC)",
+    "pins": {
+      "E": 1,
+      "B": 2,
+      "C": 3
+    },
+    "source": "Philips BC107; BC108; BC109 product specification (1997 Sep 03), page 2 Pinning: 1 emitter, 2 base, 3 collector (connected to the case)"
+  },
+  "fit": {
+    "sheet": "no BC109C curve sheet: our BC549C fit (onsemi's curves) set to Philips BC107; BC108; BC109 product specification (1997 Sep 03)'s typical figures",
+    "figure": "Philips BC107; BC108; BC109 product specification (1997 Sep 03), page 4 Characteristics: hFE, VBE, VCEsat, Cc and Ce typicals (BC108C; BC109C)",
+    "points": [],
+    "method": ".claude/skills/fit-model/worked/estimates/estimate.py: the BC549C card with BF, ISE and IS by least squares on hFE 270 at 10 µA, 520 at 2 mA and VBE 620 mV at 2 mA (VCE = 5 V); BR, ISC, NC and RC on VCEsat 90 and 200 mV at IC/IB = 20, those hFE held (scripts/fit_models.py fit_bjt_saturation); CJC set to Cc 2.5 pF at 10 V, CJE to Ce 9 pF at 0.5 V, the BC549C's grading kept; NF, NE, IKF and TF kept (the sheet gives fT only as at least 100 MHz)",
+    "note": "Estimated, not fitted: no BC109C sheet with curves was found (Philips' and Central's give tables only), so this is our BC549C's shape set to Philips' typical figures. Nexperia's BC847 group C curves were not used: their table differs (hFE 420 against 270 at 10 µA). Give a measured hFE (D-130).",
+    "differs": "Not fitted: no BC109C sheet with curves was found, so it is our BC549C set to Philips' typical figures (gain 270 at 10 µA and 520 at 2 mA, where units run 420 to 800; VBE 620 mV); between and beyond those points the shape is the BC549C's."
+  },
+  "validation": [
+    {
+      "quantity": "hfe",
+      "conditions": {
+        "ic": 1e-05,
+        "vce": 5.0
+      },
+      "simulated": 270.011,
+      "datasheet": {
+        "min": 100.0,
+        "typ": 270.0,
+        "tol": 13.5,
+        "source": "Philips BC107; BC108; BC109 product specification (1997 Sep 03), page 4 Characteristics: hFE BC108C; BC109C at IC = 10 µA, VCE = 5 V"
+      }
+    },
+    {
+      "quantity": "hfe",
+      "conditions": {
+        "ic": 0.002,
+        "vce": 5.0
+      },
+      "simulated": 519.98,
+      "datasheet": {
+        "min": 420.0,
+        "typ": 520.0,
+        "max": 800.0,
+        "tol": 26.0,
+        "source": "Philips BC107; BC108; BC109 product specification (1997 Sep 03), page 4 Characteristics: hFE BC108C; BC109C at IC = 2 mA, VCE = 5 V"
+      }
+    },
+    {
+      "quantity": "vbe",
+      "conditions": {
+        "ic": 0.002,
+        "vce": 5.0
+      },
+      "simulated": 0.620001,
+      "datasheet": {
+        "min": 0.55,
+        "typ": 0.62,
+        "max": 0.7,
+        "tol": 0.01,
+        "source": "Philips BC107; BC108; BC109 product specification (1997 Sep 03), page 4 Characteristics: VBE at IC = 2 mA, VCE = 5 V"
+      }
+    },
+    {
+      "quantity": "vbe",
+      "conditions": {
+        "ic": 0.01,
+        "vce": 5.0
+      },
+      "simulated": 0.671567,
+      "datasheet": {
+        "max": 0.77,
+        "source": "Philips BC107; BC108; BC109 product specification (1997 Sep 03), page 4 Characteristics: VBE at IC = 10 mA, VCE = 5 V"
+      }
+    },
+    {
+      "quantity": "vce_sat",
+      "conditions": {
+        "ic": 0.01,
+        "ib": 0.0005
+      },
+      "simulated": 0.0899998,
+      "datasheet": {
+        "typ": 0.09,
+        "max": 0.25,
+        "tol": 0.005,
+        "source": "Philips BC107; BC108; BC109 product specification (1997 Sep 03), page 4 Characteristics: VCEsat at IC = 10 mA, IB = 0.5 mA"
+      }
+    },
+    {
+      "quantity": "vce_sat",
+      "conditions": {
+        "ic": 0.1,
+        "ib": 0.005
+      },
+      "simulated": 0.200024,
+      "datasheet": {
+        "typ": 0.2,
+        "max": 0.6,
+        "tol": 0.014,
+        "source": "Philips BC107; BC108; BC109 product specification (1997 Sep 03), page 4 Characteristics: VCEsat at IC = 100 mA, IB = 5 mA"
+      }
+    },
+    {
+      "quantity": "icbo",
+      "conditions": {
+        "vcb": 20.0
+      },
+      "simulated": 6.98392e-10,
+      "datasheet": {
+        "max": 1.5e-08,
+        "source": "Philips BC107; BC108; BC109 product specification (1997 Sep 03), page 4 Characteristics: ICBO at VCB = 20 V"
+      }
+    },
+    {
+      "quantity": "tester_hfe",
+      "conditions": {
+        "vcc": 9.0,
+        "rc": 2400.0,
+        "rb": 2200000.0
+      },
+      "simulated": 519.802,
+      "note": "Gain on the Geofex tester (D-130, D-153): 9 V, collector through 2.4 kΩ, 2.2 MΩ from base to supply; collector current less the leakage, over the base current. Where a measured transistor's form starts."
+    },
+    {
+      "quantity": "vbe_sat",
+      "conditions": {
+        "ic": 0.01,
+        "ib": 0.0005
+      },
+      "simulated": 0.675966,
+      "note": "Philips BC107; BC108; BC109 product specification (1997 Sep 03), page 4 Characteristics: VBEsat 700 mV typical at IC = 10 mA, IB = 0.5 mA; compared, not fitted (no limit on the sheet)"
+    },
+    {
+      "quantity": "vbe_sat",
+      "conditions": {
+        "ic": 0.1,
+        "ib": 0.005
+      },
+      "simulated": 0.753318,
+      "note": "Philips BC107; BC108; BC109 product specification (1997 Sep 03), page 4 Characteristics: VBEsat 900 mV typical at IC = 100 mA, IB = 5 mA; compared, not fitted (no limit on the sheet)"
+    }
+  ]
+}

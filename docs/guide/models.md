@@ -20,9 +20,8 @@ Each model is tagged with where its card came from:
 - **Library card**: the maker's card as published in a SPICE library, checked here against the datasheet.
 - **Estimate**: not a fit (no datasheet curves to fit to). Measure your part and enter its figures.
 - **Yours**: one you added.
-- **Not included**: a card that can't be shipped with the app (its terms don't allow it). Its ⓘ says whose it is, which file to get and where, and to add it with Tools → Add a model.
 
-**Yours**, **Stock** and **Not included** show or hide each set.
+**Yours** and **Stock** show or hide each set. A part that isn't listed can still be used: any SPICE model, such as a part from LTspice's library or a maker's site, can be added with Tools → Add a model.
 
 ## Characteristics
 
@@ -34,7 +33,7 @@ Open it from any of three places:
 - **Characteristics…** in a part's view, when you click a part on the schematic;
 - **Characteristics…** after the **Model** row in a part's form, for the model picked in the box (saved or not), so you can look before you change it.
 
-![The ECC88's plate curves to 300 V with its dissipation limit dashed, the 12AU7's faint over them](img/characteristics.png)
+![The ECC88's plate curves to 300 V with its dissipation limit dashed, the 12AU7's in grey over them](img/characteristics.png)
 
 Each figure is a tab, with its conditions under it in the sheet's own terms (*VCE 5 V; one typical unit, 25 °C.*) so you can find the matching figure in the datasheet. Where the record holds the sheet's spread at a test point (a transistor's hFE, a JFET's IDSS, a tube's plate current, an OTA's gm), it's drawn as a bar, and said under the plot.
 
@@ -51,7 +50,7 @@ Each figure is a tab, with its conditions under it in the sheet's own terms (*VC
 
 PNP transistors and P-channel parts are drawn with their signs turned round, as their sheets draw them; the conditions line says so. A germanium transistor's gain starts where its base current passes its leakage (the line names it): below that, a tester reads the leakage, not the gain.
 
-**Compare with** draws another model of the same kind faint over it, at the first model's conditions, with a key naming both: a 2N5089 over a BC549C, a 12AU7 over an ECC88. A model you added opens compared with ours of the same part (an added 12AX7A with our 12AX7) already.
+**Compare with** draws another model of the same kind over it in grey, at the first model's conditions, with a key naming both: a 2N5089 over a BC549C, a 12AU7 over an ECC88. A model you added opens compared with ours of the same part (an added 12AX7A with our 12AX7) already.
 
 Parts simulated from a few numbers (charge pumps, regulators, the 34063 boost, the high-voltage module) have no characteristics: their part view already shows what they do.
 

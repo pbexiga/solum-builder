@@ -2,6 +2,7 @@
 headless Chromium page (`UI_BROWSER=firefox` for Firefox, which isn't in the
 image). Runs with `make accept`."""
 
+import contextlib
 import itertools
 import json
 import os
@@ -13,6 +14,7 @@ from typing import Any
 
 import pytest
 from playwright.sync_api import Browser, Page, expect, sync_playwright
+from playwright.sync_api import Error as PlaywrightError
 
 from solum.api.serving import serving
 from solum.config import Settings, load_settings
@@ -92,8 +94,21 @@ def page(browser: Browser, browser_errors: list[str]) -> Iterator[Page]:
     page.on("pageerror", lambda e: browser_errors.append(str(e)))
     page.on("console", lambda m: browser_errors.append(m.text) if m.type == "error" else None)
     yield page
+    settle_preferences(page)
     page.close()
     assert browser_errors == [], f"Browser errors: {browser_errors}"
+
+
+def settle_preferences(page: Page, timeout: float = 5_000) -> None:
+    """Wait until no preference is on its way to the server (`<html data-saving>`, D-311)
+    before the page closes. Closing sends what's waiting with keepalive, so it could land
+    after the next test has deleted the settings file (`_no_kept_settings`) and that test
+    would start with this one's Flip, pane folds and Board settings: the Board view tests
+    failed so, now and then, under the parallel run."""
+    with contextlib.suppress(PlaywrightError):  # closed already, or never one of ours
+        page.wait_for_function(
+            "!document.documentElement.hasAttribute('data-saving')", timeout=timeout
+        )
 
 
 @pytest.fixture

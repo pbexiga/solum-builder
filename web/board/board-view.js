@@ -1169,6 +1169,7 @@ export function boardView(host, app) {
     const circuit = app.circuit();
     if (!active || !circuit || circuit === checked) return;
     const token = requests.next();
+    svg.toggleAttribute("data-checking", true); // a check on its way: its answer redraws the board and refills the panes (the UI tests wait for it)
     try {
       const found = /** @type {Progress} */ (await postJson("api/stripboard", { circuit, showing: app.showing() }));
       if (!requests.isCurrent(token)) return;
@@ -1178,11 +1179,13 @@ export function boardView(host, app) {
       if (!requests.isCurrent(token)) return;
       progress = null;
       checked = null;
+      svg.toggleAttribute("data-checking", false);
       $("board-warnings-body").replaceChildren(h("p", { class: "error" }, [`Couldn't check the board: ${/** @type {Error} */ (err).message}`]));
       return;
     }
     draw();
     fillPanes();
+    svg.toggleAttribute("data-checking", false);
   }
 
   function fillPanes() {

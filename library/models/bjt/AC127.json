@@ -1,0 +1,212 @@
+{
+  "id": "AC127",
+  "type": "bjt",
+  "description": "AC127 germanium NPN (B 65-200 at 50 mA; the AC128's complement), estimated: our AC128 as an NPN at Siemens' AC127 figures",
+  "spice_name": "AC127",
+  "kind": "model",
+  "pins": [],
+  "card": "AC127.lib",
+  "manufacturer": "Siemens",
+  "source": {
+    "url": "https://alltransistors.com/adv/pdfview.php?doc=ac127.pdf&dire=_siemens",
+    "retrieved": "2026-12-10",
+    "licence": "Our own estimate (D-186, D-495): the values are Solum Builder's",
+    "original": "Solum Builder estimate"
+  },
+  "datasheet": "https://alltransistors.com/adv/pdfview.php?doc=ac127.pdf&dire=_siemens",
+  "fixes": [],
+  "ratings": {
+    "vceo": 12.0,
+    "ic": 0.3
+  },
+  "rating_sources": {
+    "vceo": "Siemens AC 127 data sheet (one page, npn-Transistor): UCER against RBE, 12 V with the base open (high RBE); UCER 32 V only with RBE ≤ 50 Ω",
+    "ic": "Siemens AC 127 data sheet (one page, npn-Transistor): Grenzdaten, IC 300 mA"
+  },
+  "package": {
+    "name": "TO-1 (EBC)",
+    "pins": {
+      "E": 1,
+      "B": 2,
+      "C": 3
+    },
+    "source": "Siemens AC 127 data sheet (one page, npn-Transistor): outline, E B C in a line (Normgehäuse TO-1)"
+  },
+  "fit": {
+    "sheet": "no AC127 curve sheet: our AC128 fit (Valvo's curves, D-170) as an NPN, set to Siemens AC 127 data sheet (one page, npn-Transistor)'s static table",
+    "figure": "Siemens AC 127 data sheet (one page, npn-Transistor): Statische Kenndaten (B at 20, 50, 200 and 300 mA, UCBO = 0; UBE at 2 mA), Dynamische Kenndaten (fT 2.5 MHz at 10 mA, 2 V), Cb'c 70 pF at 5 V",
+    "points": [],
+    "method": ".claude/skills/fit-model/worked/estimates/estimate.py: the AC128 card as an NPN with BF times k and ISE over k (the low-current shape kept), IKF and NKF by least squares on B 120, 115, 90 and 75 at 20, 50, 200 and 300 mA (UCB = 0) and IS on UBE 0.12 V at 2 mA (UCB = 5 V); CJC set to Cb'c 70 pF at 5 V; TF from fT 2.5 MHz at 10 mA (scripts/fit_models.py bjt_tf); NF, NE, BR, VAF, RB and EG kept",
+    "note": "Estimated, not fitted: Siemens' sheet gives the gain from 20 mA up only and no curves of it, so below 20 mA this is the AC128's shape (Valvo measured it the same way, at UCB = 0). Germanium units vary widely: give a measured hFE and leakage (D-130).",
+    "differs": "Not fitted: Siemens' sheet gives the gain only from 20 mA up, so it is our AC128 turned NPN and set to Siemens' figures (about 115 at 50 mA, where units run 65 to 200); below 20 mA, where a fuzz runs (about 100 at 1 mA), the shape is the AC128's; germanium units vary widely: enter your own unit's measured gain and leakage."
+  },
+  "validation": [
+    {
+      "quantity": "hfe",
+      "conditions": {
+        "ic": 0.02,
+        "vcb": 0.0
+      },
+      "simulated": 119.083,
+      "datasheet": {
+        "typ": 120.0,
+        "tol": 6.0,
+        "source": "Siemens AC 127 data sheet (one page, npn-Transistor): Statische Kenndaten (25 °C), B = IC/IB 120 at IC = 20 mA, UCBO = 0"
+      }
+    },
+    {
+      "quantity": "hfe",
+      "conditions": {
+        "ic": 0.05,
+        "vcb": 0.0
+      },
+      "simulated": 116.2,
+      "datasheet": {
+        "min": 65.0,
+        "typ": 115.0,
+        "max": 200.0,
+        "tol": 5.75,
+        "source": "Siemens AC 127 data sheet (one page, npn-Transistor): Statische Kenndaten (25 °C), B 115 (65 … 200) at IC = 50 mA, UCBO = 0"
+      }
+    },
+    {
+      "quantity": "hfe",
+      "conditions": {
+        "ic": 0.2,
+        "vcb": 0.0
+      },
+      "simulated": 89.5143,
+      "datasheet": {
+        "typ": 90.0,
+        "tol": 4.5,
+        "source": "Siemens AC 127 data sheet (one page, npn-Transistor): Statische Kenndaten (25 °C), B 90 at IC = 200 mA, UCBO = 0"
+      }
+    },
+    {
+      "quantity": "hfe",
+      "conditions": {
+        "ic": 0.3,
+        "vcb": 0.0
+      },
+      "simulated": 75.1582,
+      "datasheet": {
+        "typ": 75.0,
+        "tol": 3.75,
+        "source": "Siemens AC 127 data sheet (one page, npn-Transistor): Statische Kenndaten (25 °C), B 75 at IC = 300 mA, UCBO = 0"
+      }
+    },
+    {
+      "quantity": "vbe",
+      "conditions": {
+        "ic": 0.002,
+        "vcb": 5.0
+      },
+      "simulated": 0.119724,
+      "datasheet": {
+        "typ": 0.12,
+        "tol": 0.01,
+        "source": "Siemens AC 127 data sheet (one page, npn-Transistor): Statische Kenndaten (25 °C), UBE 0.12 V at IC = 2 mA, UCBO = 5 V"
+      }
+    },
+    {
+      "quantity": "vbe",
+      "conditions": {
+        "ic": 0.2,
+        "vcb": 0.0
+      },
+      "simulated": 0.318204,
+      "datasheet": {
+        "max": 0.6,
+        "source": "Siemens AC 127 data sheet (one page, npn-Transistor): Statische Kenndaten (25 °C), UBE < 0.6 V at IC = 200 mA, UCBO = 0"
+      }
+    },
+    {
+      "quantity": "vbe",
+      "conditions": {
+        "ic": 0.3,
+        "vcb": 0.0
+      },
+      "simulated": 0.378548,
+      "datasheet": {
+        "max": 0.8,
+        "source": "Siemens AC 127 data sheet (one page, npn-Transistor): Statische Kenndaten (25 °C), UBE < 0.8 V at IC = 300 mA, UCBO = 0"
+      }
+    },
+    {
+      "quantity": "vce_sat",
+      "conditions": {
+        "ic": 0.2,
+        "ib": 0.00222
+      },
+      "simulated": 0.440325,
+      "datasheet": {
+        "max": 0.45,
+        "source": "Siemens AC 127 data sheet (one page, npn-Transistor): Statische Kenndaten (25 °C), UCE sat < 0.45 V at IC = 200 mA, IB = 2.22 mA"
+      }
+    },
+    {
+      "quantity": "vce_sat",
+      "conditions": {
+        "ic": 0.3,
+        "ib": 0.004
+      },
+      "simulated": 0.334518,
+      "datasheet": {
+        "max": 0.5,
+        "source": "Siemens AC 127 data sheet (one page, npn-Transistor): Statische Kenndaten (25 °C), UCE sat < 0.5 V at IC = 300 mA, IB = 4 mA"
+      }
+    },
+    {
+      "quantity": "icbo",
+      "conditions": {
+        "vcb": 0.5
+      },
+      "simulated": 2.73461e-06,
+      "datasheet": {
+        "max": 1e-05,
+        "source": "Siemens AC 127 data sheet (one page, npn-Transistor): Restströme, ICBO ≤ 10 µA at UCBO = 0.5 V, 25 °C"
+      }
+    },
+    {
+      "quantity": "icbo",
+      "conditions": {
+        "vcb": 10.0
+      },
+      "simulated": 2.7372e-06,
+      "datasheet": {
+        "max": 1.4e-05,
+        "source": "Siemens AC 127 data sheet (one page, npn-Transistor): Restströme, ICBO ≤ 14 µA at UCBO = 10 V, 25 °C"
+      }
+    },
+    {
+      "quantity": "icbo",
+      "conditions": {
+        "vcb": 32.0
+      },
+      "simulated": 2.7394e-06,
+      "datasheet": {
+        "max": 0.0005,
+        "source": "Siemens AC 127 data sheet (one page, npn-Transistor): Restströme, ICBO ≤ 500 µA at UCBO = 32 V, 25 °C"
+      }
+    },
+    {
+      "quantity": "iceo",
+      "conditions": {
+        "vcc": 9.0,
+        "rc": 2400.0
+      },
+      "simulated": 0.000315758,
+      "note": "Leakage on the Geofex tester (D-130): base open, collector through 2.4 kΩ to 9 V. The model's own; a measured leakage replaces it."
+    },
+    {
+      "quantity": "tester_hfe",
+      "conditions": {
+        "vcc": 9.0,
+        "rc": 2400.0,
+        "rb": 2200000.0
+      },
+      "simulated": 126.187,
+      "note": "Gain on the Geofex tester (D-130, D-153): 9 V, collector through 2.4 kΩ, 2.2 MΩ from base to supply; collector current less the leakage, over the base current. Where a measured transistor's form starts."
+    }
+  ]
+}

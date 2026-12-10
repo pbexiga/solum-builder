@@ -2082,3 +2082,19 @@ def test_a_mosfet_draws_as_kicad_9s_n_or_p_channel(js: Page) -> None:
     bars = [[sh["line"] for sh in sym["shapes"] if "line" in sh][-1] for sym in (n, p)]
     assert bars == [[23.5, -2, 28.5, -2], [23.5, 2, 28.5, 2]]  # toward D (N), S (P)
     assert unknown["shapes"] == n["shapes"]
+
+
+def test_curve_labels_closer_than_a_line_are_left_off(js: Page) -> None:
+    """A family's curve labels bunched at the plot's foot (a triode at pedal voltages): one
+    within the gap of a label already kept in its column is left off, the first kept first;
+    another column's label is kept however close in height."""
+    got = run(
+        js,
+        """
+        const p = await m('plots.js');
+        const spot = (text, x, y) => ({ text, x, y });
+        return p.labelsApart([spot('0 V', 100, 10), spot('-1.2 V', 100, 200), spot('-1.4 V', 100, 208),
+          spot('-1.6 V', 100, 216), spot('-2 V', 40, 208)], 11).map((s) => s.text);
+        """,
+    )
+    assert got == ["0 V", "-1.2 V", "-1.6 V", "-2 V"]

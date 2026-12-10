@@ -484,6 +484,22 @@ def add_model(page: Page, base: str) -> None:
     shoot(page, "add-model", "#new-model")
 
 
+def characteristics(page: Page, base: str) -> None:
+    """Parts and datasheets → ECC88 → Characteristics: its plate curves to 300 V, the
+    12AU7 compared faint over them (D-486)."""
+    opened(page, base, probe=None)
+    menu(page, "tools-menu", "menu-parts")
+    ecc88 = page.locator('#parts-datasheets [data-part="ECC88"]')
+    ecc88.locator(".part-desc").click()
+    ecc88.locator(".part-characteristics").click()
+    chars = page.locator("#model-characteristics")
+    chars.locator("#characteristics-plot canvas").wait_for()
+    chars.locator("#characteristics-compare").select_option("12AU7")
+    chars.locator(".key-before").wait_for()
+    page.wait_for_timeout(800)
+    shoot(page, "characteristics", "#model-characteristics")
+
+
 def audio_large(page: Page, base: str) -> None:
     """A made-up riff (plucked notes) through the TS808, no amp or cab: the pedal's output.
     Also readme-audio, the large view alone."""
@@ -743,6 +759,7 @@ SHOTS: dict[str, Callable[[Page, str], None]] = {
     "settings-mac": settings_mac,
     "calculators": calculators,
     "add-model": add_model,
+    "characteristics": characteristics,
     "audio-large": audio_large,
     "readme": readme,
     "readme-logo": readme_logo,

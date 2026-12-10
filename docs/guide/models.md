@@ -4,7 +4,14 @@ Every diode, LED, transistor, JFET, MOSFET, op-amp and chip is simulated from a 
 
 ## Parts and datasheets
 
-Tools → **Parts and datasheets…** lists every model the app simulates with, grouped by kind (transistors, JFETs, diodes, op-amps…), each with a one-line description and a link to its datasheet (**Datasheet ↗**, the maker's or an archive's copy). Type in **Find** to narrow the list. Open one for where it came from, what its datasheet covers, where the model is a guess, its package and pin numbers, and the checks it passed.
+Tools → **Parts and datasheets…** lists every model the app simulates with, grouped by kind (transistors, JFETs, diodes, op-amps…), each with a one-line description and a link to its datasheet (**Datasheet ↗**, the maker's or an archive's copy). Type in **Find** to narrow the list. Open one and it reads, in order:
+
+- what it's **modelled on**: the datasheet our own fit was made from (*Modelled on JJ Electronic E88CC …: our own fit*), the maker's own card, a library card, or the file you added it from;
+- **How it differs**: one plain line on where our fit departs from its sheet and what it doesn't model, often with the spread between units beside it (a J201's IDSS from 0.2 to 1 mA), so you can see whether the model's error matters next to the part you'll actually buy. A model you added shows **Its readings when added** instead: what its quick check measured;
+- any caveats about the card;
+- **Characteristics** (the model's own curves, [below](#characteristics)) and **Datasheet ↗**, to open side by side;
+- its package and pin numbers;
+- a closed fold, **Fit details** for our fits or **Checks** for a card: the sheet's figures it was fitted to, how, the fit's errors, and the datasheet limits it meets.
 
 Each model is tagged with where its card came from:
 
@@ -16,6 +23,37 @@ Each model is tagged with where its card came from:
 - **Not included**: a card that can't be shipped with the app (its terms don't allow it). Its ⓘ says whose it is, which file to get and where, and to add it with Tools → Add a model.
 
 **Yours**, **Stock** and **Not included** show or hide each set.
+
+## Characteristics
+
+A model's **Characteristics** are its own curves, simulated the way its datasheet draws them, so you can hold the sheet beside them and see where they agree. Each is one typical unit; real parts vary. The app doesn't store or redraw the sheet's curves: open **Datasheet ↗** at the top of the sheet for those.
+
+Open it from any of three places:
+
+- **Characteristics** on a model's entry in Tools → Parts and datasheets (Escape takes you back to the list where you were);
+- **Characteristics…** in a part's view, when you click a part on the schematic;
+- **Characteristics…** after the **Model** row in a part's form, for the model picked in the box (saved or not), so you can look before you change it.
+
+![The ECC88's plate curves to 300 V with its dissipation limit dashed, the 12AU7's faint over them](img/characteristics.png)
+
+Each figure is a tab, with its conditions under it in the sheet's own terms (*VCE 5 V; one typical unit, 25 °C.*) so you can find the matching figure in the datasheet. Where the record holds the sheet's spread at a test point (a transistor's hFE, a JFET's IDSS, a tube's plate current, an OTA's gm), it's drawn as a bar, and said under the plot.
+
+| Part | Figures |
+|---|---|
+| Triode | **Plate curves** to 300 V with the plate dissipation limit dashed (**Pedal voltages (0–30 V)** shows them at the voltages a pedal runs at), **Transfer**, **Grid current** |
+| Transistor (BJT) | **DC gain** and **VBE** against collector current, **Output curves** |
+| JFET | **Transfer**, **Output curves** |
+| MOSFET | **Transfer**, **Output curves**, **RDS(on)** |
+| Diode, LED | **Forward**; a zener also its **Zener knee** |
+| Op-amp | **Open-loop gain** and **Phase** against frequency (where gain falls to 1, and the phase margin, said under it), **Output swing** against load |
+| OTA | **Output current** against the volts across its inputs, at four bias currents; **gm** against bias |
+| CMOS inverter (4049) | **Transfer** at 5, 9 and 15 V |
+
+PNP transistors and P-channel parts are drawn with their signs turned round, as their sheets draw them; the conditions line says so. A germanium transistor's gain starts where its base current passes its leakage (the line names it): below that, a tester reads the leakage, not the gain.
+
+**Compare with** draws another model of the same kind faint over it, at the first model's conditions, with a key naming both: a 2N5089 over a BC549C, a 12AU7 over an ECC88. A model you added opens compared with ours of the same part (an added 12AX7A with our 12AX7) already.
+
+Parts simulated from a few numbers (charge pumps, regulators, the 34063 boost, the high-voltage module) have no characteristics: their part view already shows what they do.
 
 ## A part is more than its model
 
@@ -44,7 +82,7 @@ Not yet: pentodes and beam tetrodes, chips other than op-amps (OTAs, the 4049, r
 ![Add a model with a triode card chosen: the kinds it takes, its nodes, socket, ratings, where to check it and the caveat](img/add-model.png)
 
 1. Choose the **File**. If it holds several models, pick one.
-2. Say what it is (diode, LED, transistor, JFET, MOSFET, op-amp or triode) and give it a **Name in Solum Builder** (*2N3904-mine*).
+2. Say what it is (diode, LED, transistor, JFET, MOSFET, op-amp or triode) and give it a **Name in Solum Builder** (*2N3904-mine*). If you have the datasheet online, give its address as the **Datasheet link** (optional; it must start with `https://` or `http://`): the parts list and the Characteristics sheet link it as **Datasheet ↗**.
 3. For an op-amp, say which pin is on each of its nodes, in the order its `.subckt` line gives them. They start in the usual order (+, −, V+, V−, out); the maker's comment above the line is shown, since makers often say otherwise. The check wires it as a buffer and tells you if the order looks wrong.
    For a MOSFET `.subckt`, the same for drain, gate and source, and say whether it's **N-channel** or **P-channel** (it starts as the file's inner card says). The pins start from the nodes' names or the maker's comment, else drain, gate, source; they're folded into a *Nodes: … (change)* line, which opens if the check says the order is wrong. The check holds the MOSFET off: one that conducts there has its nodes in the wrong order (or is the other channel), and is refused. A node left *not connected*, such as a thermal model's temperature node, is held at 0 V: if the file has a plain three-pin version of the part, pick that.
    For any MOSFET, say its **Package**: TO-92 with legs D G S or S G D, or TO-220 (G D S), as the datasheet's package drawing shows. A model doesn't say which leg is which, so this is what lets it go on a board; if the maker's comment names the package and its legs, it starts filled in (check it). *None* keeps it off the board.

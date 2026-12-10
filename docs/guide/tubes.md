@@ -52,6 +52,8 @@ The heater is the part beginners forget, and it draws more current than the rest
 - **12.6 V**: across pins 4 and 5, pin 9 left open. About 150 mA. This is the usual way in a pedal, run from a 12 V adapter.
 - **6.3 V**: pins 4 and 5 joined, against pin 9. About 300 mA, from a regulator (an LM317 set to 6.3 V or so, as in the Archibald2022).
 
+An **ECC88** (6DJ8, 6922) is different: its heater is one filament, 6.3 V at 365 mA across pins 4 and 5 only, and its pin 9 is the screen between its two triodes, not a centre tap. Its heater's form and part view say so, the wiring page calls pin 9 *screen*, and Problems warns of more than 6.3 V across it. Its two triodes sit on the same pins as a 12AX7's.
+
 The heater's form says how it's wired and what it draws, and its part view gives its current, its power, the voltage on each half and, when it gets less than its rating, how far under it is (*Under-heated*). The Power chip's current and battery life include it: a tube pedal won't run long on a battery. Problems warns of a heater over its voltage (12 V across a heater wired for 6.3 V, say). An under-heated tube still works, with less gain, less headroom and a shorter life: the Valvecaster runs its 12.6 V heater on 9 V on purpose.
 
 The heater also sits right inside the cathode, insulated by a thin coating. On a high-voltage supply a cathode can sit a long way above the heater (a cathode follower's at half the supply), and past the sheet's limit the coating breaks down: hum, then a short. Problems checks it (*Too much between heater and cathode*).

@@ -48,6 +48,8 @@ Click a part's body. Probe shows what matters for that kind of part:
 - **Regulator**: its output voltage, the current it delivers, and its **Heat** against what its package sheds in free air (*774 mW of 625 mW (124 %)*), flagged past half: see [Charge pumps and regulators](power.md#charge-pumps-and-regulators).
 - **Triode, heater, boost converter, 555 timer, high-voltage module**: see [Tubes and supplies](#tubes-and-supplies), below.
 
+A part with a model (a diode, LED, transistor, JFET, MOSFET, op-amp, OTA, 4049 or triode) has **Characteristics…** in its view: its model's own curves, as its datasheet draws them (see [Characteristics](models.md#characteristics)).
+
 Every part's view ends with its pins: which net each is on and its DC. Click a pin's row to probe that net. A chip's pins are listed by their number on the chip, as you count them on the one in your hand (*3 (+)*, under *Pin, 8-pin DIP*). The list follows the drawing as soon as you change it (a pin drawn or a wire moved), and a pin's DC comes back with the next run.
 
 With [no power](power.md#no-power), Probe says *No readings.* and why, and its pins have no DC.

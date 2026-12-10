@@ -96,7 +96,7 @@ Blocks that bias from a mid-supply voltage have a **vref** port: wire it to the 
 
 ## Models
 
-Tools → **Parts and datasheets…** lists every model the app simulates with: transistors, JFETs, MOSFETs, diodes, LEDs, op-amps, OTAs, CMOS inverters, charge pumps, regulators, boost converters, the 555 timer, the high-voltage module and the tubes (12AX7, 12AT7, 12AU7), each with its datasheet and where the model came from. Most are the app's own, fitted to the maker's datasheet; some are the maker's own models. A few well-known models can't be shipped because of their terms; the list names them and where to get them. See [Models](models.md).
+Tools → **Parts and datasheets…** lists every model the app simulates with: transistors, JFETs, MOSFETs, diodes, LEDs, op-amps, OTAs, CMOS inverters, charge pumps, regulators, boost converters, the 555 timer, the high-voltage module and the tubes (12AX7, 12AT7, 12AU7, ECC88), each with its datasheet and where the model came from. Most are the app's own, fitted to the maker's datasheet; some are the maker's own models. A few well-known models can't be shipped because of their terms; the list names them and where to get them. See [Models](models.md).
 
 ## Help sheets
 

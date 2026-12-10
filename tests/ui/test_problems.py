@@ -171,6 +171,7 @@ def test_a_refused_runs_error_shows_the_part_to_blame(
     error.click()
     expect(page.locator("#schematic .part.selected[data-ref='Q1']")).not_to_have_count(0)
     expect(error).to_contain_text("Q1 names the model NOSUCH1")  # still there, still says why
+    page.close()  # no run refused after this: one still on its way logged after a clear
     assert all("422" in e for e in browser_errors)  # the refused runs, expected
     browser_errors.clear()
 

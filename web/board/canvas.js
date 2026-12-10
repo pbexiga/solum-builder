@@ -129,6 +129,10 @@ export function boardCanvas(svg, app) {
   let mirrored = false; // either side turned over, as you hold the board to solder (Flip)
   const turned = () => mirrored;
   let flipping = false;
+  /** @type {{ref: string, until: number} | null} the part Find part rings, until when (performance.now()) */
+  let ringed = null;
+  /** @type {[boolean, boolean, ((copper: boolean) => void) | undefined] | null} the side asked for while turning: shown once it lands */
+  let queued = null;
   /** @type {Parameters<typeof draw> | null} the last drawing, drawn again when the board turns over */
   let drawn = null;
   /** The board's middle column, in board units: what it turns over about. */
@@ -354,6 +358,19 @@ export function boardCanvas(svg, app) {
     lightNets(litNets);
     lightWires(litWires);
     ghost(ghosted);
+    if (ringed && performance.now() < ringed.until) ring(ringed.ref); // Find's ring outlives a redraw (a check's answer)
+  }
+
+  /** Ring the part `ref` (Find part) where it's drawn now; false when it isn't drawn (still in the tray). @param {string} ref */
+  function ring(ref) {
+    const found = svg.querySelector(`.board-parts .board-part[data-ref="${CSS.escape(ref)}"]`)
+      ?? svg.querySelector(`.off-items .off-item[data-refs~="${CSS.escape(ref)}"]`);
+    if (!(found instanceof SVGGraphicsElement)) return null;
+    const box = found.getBBox();
+    const pad = STEP * 0.4;
+    svg.querySelector(".found-ring")?.remove();
+    el("rect", { x: box.x - pad, y: box.y - pad, width: box.width + 2 * pad, height: box.height + 2 * pad, rx: STEP * 0.3, class: "found-ring", "data-found": ref }, /** @type {Element} */ (found.parentElement));
+    return box;
   }
 
   /** Light the off-board wires `indexes` (the selected net's, D-406). @param {Set<number>} indexes */
@@ -411,11 +428,12 @@ export function boardCanvas(svg, app) {
    * Show the parts side or the copper side (`up`, Hide parts), either turned over or not
    * (`mirror`: Flip shows the back, the copper side turned over, D-406). A change of mirroring is a
    * short animation turning the board over, none when the system asks for less motion; the
-   * rest is at once. Holes are picked through the mirror.
+   * rest is at once. Holes are picked through the mirror. Asked again while it turns (Flip
+   * pressed twice), the last side asked for is shown once it lands, never dropped.
    * @param {boolean} up @param {boolean} mirror @param {(copper: boolean) => void} [done] told the side now up
    */
   function show(up, mirror, done) {
-    if (flipping) return;
+    if (flipping) return void (queued = [up, mirror, done]);
     const before = turned();
     const land = () => {
       flipping = false;
@@ -423,6 +441,9 @@ export function boardCanvas(svg, app) {
       mirrored = mirror;
       if (drawn) draw(...drawn);
       done?.(copper);
+      const next = queued;
+      queued = null;
+      if (next) show(...next);
     };
     const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     if (still || !drawn || before === mirror) return land();
@@ -614,17 +635,18 @@ export function boardCanvas(svg, app) {
      * @returns {boolean}
      */
     reveal(ref) {
-      const found = svg.querySelector(`.board-parts .board-part[data-ref="${CSS.escape(ref)}"]`)
-        ?? svg.querySelector(`.off-items .off-item[data-refs~="${CSS.escape(ref)}"]`);
-      if (!(found instanceof SVGGraphicsElement)) return false;
-      const box = found.getBBox();
+      const box = ring(ref);
+      if (!box) return false;
       const cx = box.x + box.width / 2;
       vb = revealPoint(vb, turned() ? 2 * middle() - cx : cx, box.y + box.height / 2);
       apply();
-      const pad = STEP * 0.4;
-      svg.querySelector(".found-ring")?.remove();
-      const ring = el("rect", { x: box.x - pad, y: box.y - pad, width: box.width + 2 * pad, height: box.height + 2 * pad, rx: STEP * 0.3, class: "found-ring", "data-found": ref }, /** @type {Element} */ (found.parentElement));
-      setTimeout(() => ring.remove(), FOUND_MS);
+      const these = { ref, until: performance.now() + FOUND_MS };
+      ringed = these;
+      setTimeout(() => {
+        if (ringed !== these) return; // another part found since: its own ring
+        ringed = null;
+        svg.querySelector(".found-ring")?.remove();
+      }, FOUND_MS);
       return true;
     },
     /** @param {number} factor */

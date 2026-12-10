@@ -859,6 +859,7 @@ def test_bias_to_by_dragging_the_mark(page: Page, base_url: str) -> None:
     page.locator("#stages-expand").click()
     card = open_card(page, "Q4")
     bar = card.locator(".bias-bar.aimable")
+    expect(bar).to_be_visible()  # the card fills in after its measure
     box = bar.bounding_box()
     assert box
     y = box["y"] + box["height"] / 2

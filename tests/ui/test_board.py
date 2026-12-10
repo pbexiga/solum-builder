@@ -42,9 +42,20 @@ def expect_matches(page: Page) -> None:
     expect(page.locator("#board-warnings-body")).to_contain_text("The board matches the circuit.")
 
 
+def board_settled(page: Page) -> None:
+    """Wait until no edit is with the server and the board's check has answered (D-492):
+    the answer draws the board again and refills its panes, which under load came in the
+    middle of a test's next step (a ring wiped, a drag cut short, Settings still empty)."""
+    page.wait_for_function(
+        "!document.documentElement.hasAttribute('data-editing')"
+        " && !document.getElementById('board')?.hasAttribute('data-checking')"
+    )
+
+
 def show_board(page: Page) -> None:
     page.locator("#board-button").click()
     expect(page.locator("#board .board-part").first).to_be_visible()
+    board_settled(page)
 
 
 def test_the_board_view_shows_the_board_and_its_own_panes(page: Page, base_url: str) -> None:
@@ -398,11 +409,13 @@ def hole_point(page: Page, column: int, strip: int) -> tuple[float, float]:
 
 
 def drag_to(page: Page, start: tuple[float, float], end: tuple[float, float]) -> None:
+    """A drag and its edit, the board checked again after it."""
     page.mouse.move(*start)
     page.mouse.down()
     page.mouse.move((start[0] + end[0]) / 2, (start[1] + end[1]) / 2, steps=4)
     page.mouse.move(*end, steps=4)
     page.mouse.up()
+    board_settled(page)
 
 
 def test_parts_are_placed_turned_moved_cut_and_linked_by_hand(
@@ -677,7 +690,9 @@ def test_a_body_slides_along_its_legs(page: Page, base_url: str) -> None:
 
 
 def lug_point(page: Page, end: str) -> tuple[float, float]:
-    box = page.locator(f"#board .off-items .lug[data-lug='{end}'] .lug-ring").bounding_box()
+    ring = page.locator(f"#board .off-items .lug[data-lug='{end}'] .lug-ring")
+    expect(ring).to_be_visible()  # drawn again after the last edit's run
+    box = ring.bounding_box()
     assert box
     return box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
 
@@ -974,7 +989,7 @@ def test_flip_shows_the_back_and_hide_parts_the_front_s_copper(page: Page, base_
     expect(link).to_be_visible()
     expect(page.locator("#board .cut")).to_have_count(1)
     expect(hide).to_be_disabled()
-    page.reload()
+    reload_kept(page)  # the setting kept by the server first (D-311)
     show_board(page)
     expect(flip).to_have_attribute("aria-pressed", "true")
     expect(page.locator("#board g.board.copper")).to_have_count(1)
@@ -989,6 +1004,22 @@ def test_flip_shows_the_back_and_hide_parts_the_front_s_copper(page: Page, base_
     expect(board).not_to_have_attribute("transform", re.compile("scale"))
     hide.click()
     expect(page.locator("#board g.board.copper")).to_have_count(0)
+
+
+def test_flip_pressed_twice_while_the_board_turns_comes_back_to_the_front(
+    page: Page, base_url: str
+) -> None:
+    """Flip pressed again before the board has finished turning over (FLIP_MS) isn't lost:
+    the board turns back once it lands, and shows the front with its parts, as Flip says.
+    (The Hide parts test below flipped twice quickly and, under load, found R1 hidden.)"""
+    open_with_board(page, base_url, load_yaml(REPO / "tests/fixtures/stripboard/rangemaster.yaml"))
+    show_board(page)
+    flip = page.locator("#board-flip")
+    flip.evaluate("(b) => { b.click(); b.click(); }")  # the second within the turn
+    expect(flip).to_have_attribute("aria-pressed", "false")
+    expect(page.locator("#board g.board.copper")).to_have_count(0)
+    expect(page.locator("#board g.board")).not_to_have_attribute("transform", re.compile("scale"))
+    expect(page.locator("#board .board-part[data-ref='R1'] .body").first).to_be_visible()
 
 
 def test_hide_parts_keeps_the_off_board_parts_and_the_setting_hides_them(
@@ -1020,13 +1051,13 @@ def test_hide_parts_keeps_the_off_board_parts_and_the_setting_hides_them(
     expect(vr1).to_have_count(0)
     expect(page.locator("#board .off-wire")).to_have_count(0)
     expect(r1).to_be_visible()
-    page.reload()
+    reload_kept(page)  # the setting kept by the server first (D-311)
     show_board(page)
     expect(vr1).to_have_count(0)
     hide.click()
     expect(vr1).to_have_count(0)
     hide.click()
-    if not toggle.is_visible():  # the pane's fold may be remembered
+    if not page.locator("#board-settings").evaluate("(e) => e.open"):  # its fold is remembered
         page.locator("#board-settings > summary").click()
     toggle.click()
     expect(vr1).to_be_visible()

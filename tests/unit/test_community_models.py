@@ -277,20 +277,21 @@ def test_search_groups_a_parts_versions_ranked_with_copies_folded(searched: Path
             ("2N3904", "spice_complete", 0),  # then spice_complete: another card, kept
             ("2n3904-OnSemi", "Bordodynovs/cmp", 0),  # then the rest, the shorter name first
             ("2N3904_Cordell", "Bordodynovs/cmp", 0),
-            ("2N3904_avalanche", "Operational", 0),
         ]),
         ("2N3904C", None, [("2N3904C", "Bordodynovs/cmp", 0)]),  # a part of its own
     ]  # fmt: skip
     parts = found["parts"]
     assert isinstance(parts, list)
-    assert [c["suggested"] for c in parts[0]["cards"]] == [True, False, False, False, False]
+    assert [c["suggested"] for c in parts[0]["cards"]] == [True, False, False, False]
     assert found["downloaded"] is True and found["more"] is False
+    assert found["hidden"] == 1  # 2N3904_avalanche: nothing says its kind (D-500)
 
 
 def test_search_by_kind_and_substring(searched: Path) -> None:
     assert [p for p, _o, _c in listed(cm.search(searched, "3904", "other"))] == ["2N3904"]
     assert listed(cm.search(searched, "3904", "other"))[0][2] == [
         ("2N3904_avalanche", "Operational", 0)]  # fmt: skip
+    assert cm.search(searched, "3904", "other")["hidden"] == 0  # shown, so none hidden
     assert [p for p, _o, _c in listed(cm.search(searched, "07", "opamp"))] == ["TL072"]
     assert listed(cm.search(searched, "549"))[0][:2] == ("BC549C", None)
     assert listed(cm.search(searched, "50%")) == [
@@ -303,9 +304,10 @@ def test_search_by_kind_and_substring(searched: Path) -> None:
 def test_search_answers_nothing_before_two_characters_or_a_download(
     searched: Path, tmp_path_factory: pytest.TempPathFactory
 ) -> None:
-    assert cm.search(searched, " 2 ") == {"downloaded": True, "parts": [], "more": False}
+    nothing = {"parts": [], "more": False, "hidden": 0}
+    assert cm.search(searched, " 2 ") == {"downloaded": True, **nothing}
     empty = tmp_path_factory.mktemp("none")
-    assert cm.search(empty, "2n3904") == {"downloaded": False, "parts": [], "more": False}
+    assert cm.search(empty, "2n3904") == {"downloaded": False, **nothing}
 
 
 def test_search_stops_after_whole_parts_past_its_limit(
@@ -313,7 +315,7 @@ def test_search_stops_after_whole_parts_past_its_limit(
 ) -> None:
     monkeypatch.setattr(cm, "SEARCH_MAX", 2)
     found = cm.search(searched, "2n3904")
-    assert [p for p, _o, _c in listed(found)] == ["2N3904"]  # its five versions all kept
+    assert [p for p, _o, _c in listed(found)] == ["2N3904"]  # its four versions all kept
     assert found["more"] is True
 
 

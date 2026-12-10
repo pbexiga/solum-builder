@@ -390,17 +390,19 @@ def search(
     cache_dir: Path, query: str, kind: str = "", ours: Iterable[str] = ()
 ) -> dict[str, object]:
     """The kept collection's cards whose name holds `query` (any case), of `kind` (one of
-    `kind_of`'s; "" any, "other" only the unknown `.subckt`s), grouped by part (`part_of`):
+    `kind_of`'s; "" any but the unknown `.subckt`s, "other" only those, D-500), grouped by
+    part (`part_of`):
     the parts named `query` first, then those starting with it, then the rest; a part's
     versions ranked by folder (`_folder_rank`), its own name before a suffixed one, the
     first *suggested*. A part one of `ours` (our stock models' names) is a version of says
-    which. At most `SEARCH_MAX` cards; `more` when there were others."""
+    which. At most `SEARCH_MAX` cards; `more` when there were others; `hidden`, with any
+    kind, how many unknown `.subckt`s also matched (names, copies counted once)."""
     here = folder(cache_dir)
     if here is None:
-        return {"downloaded": False, "parts": [], "more": False}
+        return {"downloaded": False, "parts": [], "more": False, "hidden": 0}
     query = query.strip()
     if len(query) < SEARCH_MIN:
-        return {"downloaded": True, "parts": [], "more": False}
+        return {"downloaded": True, "parts": [], "more": False, "hidden": 0}
     like = "%" + re.sub(r"([%_\\])", r"\\\1", query) + "%"
     sql = ("SELECT name, spice_type, kind, nodes, file, digest FROM cards "
            "WHERE name LIKE ? ESCAPE '\\'")  # fmt: skip
@@ -413,6 +415,10 @@ def search(
         rows = db.execute(sql, args).fetchall()
     finally:
         db.close()
+    hidden = 0
+    if not kind:
+        hidden = len({(r[0].lower(), r[5]) for r in rows if not r[2]})
+        rows = [r for r in rows if r[2]]
     q = query.lower()
     mine = {part_of(i): i for i in sorted(ours, key=len, reverse=True)}
     parts: dict[str, list[tuple[str, str, str, int, str, str]]] = {}
@@ -442,7 +448,8 @@ def search(
                                   "copies": copies[(n.lower(), d)]}
                                  for i, (n, t, k, nodes, f, d)
                                  in enumerate(versions)]})  # fmt: skip
-    return {"downloaded": True, "parts": listed, "more": len(listed) < len(order)}
+    return {"downloaded": True, "parts": listed, "more": len(listed) < len(order),
+            "hidden": hidden}  # fmt: skip
 
 
 def card_file(cache_dir: Path, file: str) -> tuple[str, str]:

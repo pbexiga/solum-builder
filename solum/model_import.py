@@ -203,6 +203,9 @@ class Found:
     # element, a tube's name, or five to seven nodes and no MOSFET: an op-amp), None when
     # only its node count suggests one (the community collection's kind, D-498)
     likely: ModelType | None = None
+    # a `.subckt` built from bipolar transistors and no MOSFET: never offered as a MOSFET
+    # (one switches much as a MOSFET does, so its checks would pass, D-500)
+    bipolar: bool = False
 
 
 def cards_in(text: str) -> list[Found]:
@@ -321,6 +324,10 @@ def _subckt(head: str, comment: str, body: list[str], types: dict[str, tuple[str
         kinds = ("mosfet", "opamp") if mos else ("opamp", "mosfet")
     name = head.split()[1]
     transistor = any(ln.strip()[:1].lower() in ("m", "q", "j") for ln in body)
+    bipolar = not mos and any(ln.strip()[:1].lower() == "q" for ln in body) and not any(
+        ln.strip()[:1].lower() == "m" for ln in body)  # fmt: skip
+    if bipolar:
+        kinds = tuple(k for k in kinds if k != "mosfet")
     tube = bool(_TUBE_WORD.search(f"{name}\n{comment}"))
     kinds = ("triode", *kinds) if tube or (len(nodes) == 3 and not transistor) else (
         *kinds, "triode")  # fmt: skip
@@ -337,7 +344,8 @@ def _subckt(head: str, comment: str, body: list[str], types: dict[str, tuple[str
         else "opamp" if len(OPAMP_PINS) <= len(nodes) <= OPAMP_NODES_MAX else None
     )  # fmt: skip
     return Found(name, SUBCKT, kinds, nodes, comment, {k: guesses[k] for k in kinds},
-                 "p" if pchan else "n", package, said, point, socket, likely)  # fmt: skip
+                 "p" if pchan else "n", package, said, point, socket, likely,
+                 bipolar)  # fmt: skip
 
 
 def package_in(comment: str) -> tuple[str, str]:
@@ -492,6 +500,10 @@ def make_model(
         raise ModelError(f"There's no card called {name} in that file.")
     found_card = found[name.lower()]
     name = found_card.name  # as the file spells it
+    if part_type == "mosfet" and found_card.bipolar:
+        raise ModelError(
+            f"{name} is built from bipolar transistors, not a MOSFET; it can't be added as one."
+        )
     if part_type not in found_card.part_types:
         kind_said = (
             ".subckt" if found_card.spice_type == SUBCKT else f"{found_card.spice_type} card"

@@ -12,6 +12,20 @@ import { h } from "./panels.js";
 /** @typedef {{name: string, spice_type: string, kind: string, nodes: number, file: string, folder: string, suggested: boolean, copies: number}} CommunityCard */
 /** @typedef {{part: string, ours: string | null, cards: CommunityCard[]}} CommunityPart */
 
+/**
+ * The line under a search for the cards it hides (D-500).
+ * @param {number} n how many unrecognised cards also matched
+ * @param {string} query what was typed, when nothing else matched ("" when something did)
+ * @returns {string}
+ */
+export function hiddenText(n, query = "") {
+  if (!n) return "";
+  const cards = `${n.toLocaleString("en-GB")} ${n === 1 ? "card" : "cards"}`;
+  const which = "(triacs, logic, regulators and the like): choose Unrecognised to see";
+  if (query) return `${cards} ${n === 1 ? "is" : "are"} called something like “${query}”, but we can't tell what kind of part ${n === 1 ? "it is" : "they are"} ${which} ${n === 1 ? "it" : "them"}.`;
+  return ` Also ${cards} we can't tell the kind of ${which} ${n === 1 ? "it" : "them"}.`;
+}
+
 /** The kind filter: the server's kind (`kind_of`), and in words. */
 export const KINDS = [
   ["", "Any kind"],
@@ -21,7 +35,7 @@ export const KINDS = [
   ["mosfet", "MOSFETs"],
   ["opamp", "Op-amps"],
   ["triode", "Triodes"],
-  ["other", "Other .subckt"],
+  ["other", "Unrecognised"],
 ];
 
 const CARD_KINDS = /** @type {Record<string, string>} */ ({ D: "diode", NPN: "NPN", PNP: "PNP", NJF: "N-JFET", PJF: "P-JFET", VDMOS: "MOSFET", NMOS: "MOSFET", PMOS: "MOSFET" });
@@ -86,7 +100,7 @@ export function communitySearch(onPick, query = "") {
       /** @type {CommunityPart[]} */
       const parts = got.parts;
       const cards = parts.reduce((sum, p) => sum + p.cards.length, 0);
-      said.textContent = !got.downloaded ? "The collection isn't downloaded." : !parts.length ? `No model in the collection is called anything like “${q}”.` : `${cards.toLocaleString("en-GB")} ${cards === 1 ? "model" : "models"}${got.more ? " (the first; type more to narrow it)" : ""}.`;
+      said.textContent = !got.downloaded ? "The collection isn't downloaded." : parts.length ? `${cards.toLocaleString("en-GB")} ${cards === 1 ? "model" : "models"}${got.more ? " (the first; type more to narrow it)" : ""}.${hiddenText(got.hidden)}` : got.hidden ? hiddenText(got.hidden, q) : `No model in the collection is called anything like “${q}”.`;
       list.replaceChildren(
         ...parts.map((p) =>
           h("div", { class: "community-part", "data-part": p.part }, [

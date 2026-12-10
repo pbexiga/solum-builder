@@ -303,6 +303,21 @@ def test_a_cards_likely_kind_is_what_its_own_lines_say() -> None:
         "12AX7": "triode", "REG": None}  # fmt: skip
 
 
+def test_a_subcircuit_of_bipolar_transistors_is_never_a_mosfet() -> None:
+    """D-500: a BJT wrapped in a .subckt (the community collection's Q2SC2740) switches much
+    as a MOSFET does, so a MOSFET's checks passed it; it isn't offered as one, and asking
+    says why. A MOSFET subcircuit with a bipolar part beside its M element still is one."""
+    text = (".subckt Q2SC2740 c b e\nQ1 c b e QX\n.model QX NPN(BF=100)\n.ends\n"
+            ".subckt IGBTISH d g s\nM1 d g s s NM\nQ1 s d g QX\n.model NM NMOS(VTO=2)\n"
+            ".model QX PNP(BF=10)\n.ends\n")  # fmt: skip
+    found = {f.name: f for f in cards_in(text)}
+    assert found["Q2SC2740"].part_types == ("triode",) and found["Q2SC2740"].likely is None
+    assert "mosfet" in found["IGBTISH"].part_types and not found["IGBTISH"].bipolar
+    with pytest.raises(ModelError, match="built from bipolar transistors, not a MOSFET"):
+        make_model(text, "Q2SC2740", "mosfet", "Q2SC2740-kicad", "POWBJT.LIB", LIBRARY,
+                   fake_measure)  # fmt: skip
+
+
 def test_an_added_subcircuit_keeps_only_the_definitions_it_uses() -> None:
     """D-498: a community library file holds thousands of cards; an added .subckt carries
     only what it reaches (its own subcircuits and models, theirs in turn), with every

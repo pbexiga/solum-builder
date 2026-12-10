@@ -13,8 +13,8 @@ CARD = {"vto": 2.3973, "kp": 0.4838, "ksubthres": 0.24488, "mtriode": 1.1919, "l
         "rb": 0.12828}
 SHEET_2N = "Fairchild 2N7000/2N7002/NDS7002A data sheet, Rev. 2.10 (onsemi)"
 URL_2N = "https://www.farnell.com/datasheets/2304304.pdf"
-SHEET_BS = "Fairchild BS170/MMBF170 data sheet, Rev. E2 (March 2010)"
-URL_BS = "https://www.logosfoundation.org/instrum_gwr/display/BS170.pdf"
+SHEET_BS = "onsemi BS170/MMBF170 data sheet (MMBF170/D), Rev. 9 (February 2026)"
+URL_BS = "https://www.onsemi.com/download/data-sheet/pdf/mmbf170-d.pdf"
 METHOD = (
     "ngspice VDMOS fitted through ngspice itself with the project's Levenberg-Marquardt "
     "(scripts/fit_models.py): VTO, KP, KSUBTHRES, MTRIODE, LAMBDA, RS, RD to Figure 1 (output "
@@ -75,7 +75,7 @@ n7 = record("2N7000", SHEET_2N, URL_2N,
     "2N7000 N-channel enhancement MOSFET, 60 V 200 mA (our model from Fairchild's sheet)")
 bs = record("BS170", SHEET_BS, URL_BS,
     {"name": "TO-92 (DGS)", "pins": {"D": 1, "G": 2, "S": 3},
-     "source": f"{SHEET_BS}, page 1 TO-92 drawing (D, G, S) and page 2 Ordering Information: pin array DGS"},
+     "source": f"{SHEET_BS}, page 1 TO-92 drawing (D, G, S) and page 8 Ordering Information: pin array DGS"},
     NOTE_2N + ". The BS170 is the same Fairchild die: its sheet's figures are the 2N7000's "
     "(drawn as images, so not read again) and its table agrees with this card: VGS(th), "
     "RDS(on) 1.31 Ω against 1.2 typical, gFS 294 mS against 320, Ciss/Coss/Crss at 10 V "

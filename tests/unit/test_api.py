@@ -11,6 +11,7 @@ from solum.api import app as app_module
 from solum.cache import cache_from_settings
 from solum.circuit.io import circuit_to_dict, load_circuit, parse_circuit
 from solum.config import load_settings
+from solum.model_compare import Compared
 from solum.model_import import Added, TubeSpec, make_model
 from solum.models import ModelLibrary, ModelType
 from solum.sim.engine import EngineUnavailable, SimError, SimResult
@@ -949,6 +950,20 @@ def test_a_card_from_the_community_collection_is_found_added_and_sourced(
     assert record["source"]["card"] == "BC109C"
     wrong = c.post("/api/models/import", json={**picked, "collection": "../downloaded.json"})
     assert wrong.status_code == 422 and "Search again" in wrong.json()["message"]
+    # D-499: a part we have, beside ours first; never a model of the user's own as "ours"
+    got: list[tuple[str, str, str]] = []
+
+    def compared(text: str, card: str, theirs: str, ours: str, *_a: Any) -> Any:
+        got.append((card, theirs, ours))
+        return Compared(ours, theirs)
+
+    monkeypatch.setattr("solum.api.app.compare_apart", compared)
+    side = {"collection": "Models/Transistor/BJT/BJT.lib", "card": "2N3904", "ours": "2N3904"}
+    assert c.post("/api/models/community/compare", json=side).json() == {
+        "ours": "2N3904", "theirs": "2N3904-kicad", "rows": [], "figures": []}  # fmt: skip
+    assert got == [("2N3904", "2N3904-kicad", "2N3904")]
+    mine = c.post("/api/models/community/compare", json={**side, "ours": "BC109C-kicad"})
+    assert mine.status_code == 404
     missing = c.post("/api/models/import", json={**ask, "card": "NOPE", "id": "x"})
     assert missing.status_code == 422
     assert missing.json()["message"].endswith(

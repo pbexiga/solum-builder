@@ -30,27 +30,28 @@ export function figureTabs(figures) {
 }
 
 /**
- * Open a model's Characteristics. `over`: shown over the sheet already open (the parts
- * list), which comes back when this one closes.
- * @param {string} id @param {{over?: boolean}} [opts]
+ * The key's items: the model drawn, and the one compared over it (DOM).
+ * @param {string} model @param {string | null} other
  */
-export function openCharacteristics(id, opts = {}) {
-  const status = h("p", { class: "empty", role: "status" }, ["Simulating…"]);
-  const error = h("p", { class: "error", role: "alert", hidden: "" });
-  const compare = /** @type {HTMLSelectElement} */ (h("select", { id: "characteristics-compare" }));
-  const key = h("span", { class: "characteristics-key" });
+export function figureKey(model, other) {
+  return [h("span", { class: "key-item key-current" }, [model]), ...(other ? [h("span", { class: "key-item key-before" }, [other])] : [])];
+}
+
+/**
+ * A model's figures (DOM): the tabs, a triode's pedal-voltages toggle, the plot, its
+ * conditions and the sheet's bars. Filled by `show` with the server's figures; the
+ * Characteristics sheet's and a community card's comparison's (D-499).
+ */
+export function figurePanel() {
   const tabs = h("span", { class: "segmented", role: "tablist", "aria-label": "Figures" });
   const toggle = h("button", { type: "button", class: "characteristics-toggle", "aria-pressed": "false", hidden: "" });
   const plot = h("div", { class: "plot characteristics-plot", id: "characteristics-plot" });
   const conditions = h("p", { class: "hint-text characteristics-conditions" });
   const bars = h("p", { class: "note characteristics-bars", hidden: "" });
-  const link = h("a", { target: "_blank", rel: "noopener noreferrer", class: "part-sheet", hidden: "" }, ["Datasheet ↗"]);
-  const about = h("p", {}, []);
-  /** @type {Characteristics | null} */
+  /** @type {{model: string, figures: Figure[]} | null} */
   let shown = null;
   let tab = 0;
   let pedal = false;
-
   const draw = () => {
     if (!shown) return;
     const all = figureTabs(shown.figures);
@@ -65,9 +66,45 @@ export function openCharacteristics(id, opts = {}) {
     bars.textContent = f.bars.length ? `The bar is the sheet's spread at its test point: ${f.bars.map((b) => b.text).join("; ")}.` : "";
     figurePlot(plot, f, shown.model);
   };
+  toggle.addEventListener("click", () => {
+    pedal = !pedal;
+    draw();
+  });
+  return {
+    tabs: h("div", { class: "characteristics-tabs" }, [tabs, toggle]),
+    figure: h("div", {}, [plot, conditions, bars]),
+    /** @param {{model: string, figures: Figure[]}} c */
+    show(c) {
+      shown = c;
+      // the tabs once: another model compared has the same figures, and the tab pressed keeps its focus
+      if (!tabs.children.length) tabs.replaceChildren(...figureTabs(c.figures).map(({ figure }, i) => {
+        const b = h("button", { type: "button", role: "tab", "data-figure": figure.id }, [figure.name]);
+        b.addEventListener("click", () => {
+          tab = i;
+          draw();
+        });
+        return b;
+      }));
+      draw();
+    },
+  };
+}
+
+/**
+ * Open a model's Characteristics. `over`: shown over the sheet already open (the parts
+ * list), which comes back when this one closes.
+ * @param {string} id @param {{over?: boolean}} [opts]
+ */
+export function openCharacteristics(id, opts = {}) {
+  const status = h("p", { class: "empty", role: "status" }, ["Simulating…"]);
+  const error = h("p", { class: "error", role: "alert", hidden: "" });
+  const compare = /** @type {HTMLSelectElement} */ (h("select", { id: "characteristics-compare" }));
+  const key = h("span", { class: "characteristics-key" });
+  const panel = figurePanel();
+  const link = h("a", { target: "_blank", rel: "noopener noreferrer", class: "part-sheet", hidden: "" }, ["Datasheet ↗"]);
+  const about = h("p", {}, []);
 
   const show = (/** @type {Characteristics} */ c) => {
-    shown = c;
     status.hidden = true;
     error.hidden = true;
     about.textContent = c.description;
@@ -75,20 +112,8 @@ export function openCharacteristics(id, opts = {}) {
     link.setAttribute("href", c.datasheet);
     compare.replaceChildren(new Option("Nothing", ""), ...c.choices.map((m) => new Option(m, m)));
     compare.value = c.compare ?? "";
-    key.replaceChildren(
-      h("span", { class: "key-item key-current" }, [c.model]),
-      ...(c.compare ? [h("span", { class: "key-item key-before" }, [c.compare])] : []),
-    );
-    // the tabs once: another model compared has the same figures, and the tab pressed keeps its focus
-    if (!tabs.children.length) tabs.replaceChildren(...figureTabs(c.figures).map(({ figure }, i) => {
-      const b = h("button", { type: "button", role: "tab", "data-figure": figure.id }, [figure.name]);
-      b.addEventListener("click", () => {
-        tab = i;
-        draw();
-      });
-      return b;
-    }));
-    draw();
+    key.replaceChildren(...figureKey(c.model, c.compare));
+    panel.show(c);
   };
 
   const load = async (/** @type {string | null} */ other) => {
@@ -105,10 +130,6 @@ export function openCharacteristics(id, opts = {}) {
   };
 
   compare.addEventListener("change", () => void load(compare.value));
-  toggle.addEventListener("click", () => {
-    pedal = !pedal;
-    draw();
-  });
   sheet({
     title: `${id}: characteristics`,
     id: "model-characteristics",
@@ -119,12 +140,10 @@ export function openCharacteristics(id, opts = {}) {
       about,
       h("p", { class: "hint-text" }, ["The model's own curves, simulated as its datasheet draws them: hold the sheet beside them. Each is one typical unit; real parts vary."]),
       h("div", { class: "form-row characteristics-bar" }, [h("label", { for: "characteristics-compare" }, ["Compare with"]), compare, key]),
-      h("div", { class: "characteristics-tabs" }, [tabs, toggle]),
+      panel.tabs,
       status,
       error,
-      plot,
-      conditions,
-      bars,
+      panel.figure,
     ],
   });
   void load(null);

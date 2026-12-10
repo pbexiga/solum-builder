@@ -1085,15 +1085,15 @@ table.readout tr.rail th { color: var(--text-2); }
 .part-method { font-size: 12px; color: var(--text-2); }
 @media (max-width: 640px) { .part-entry > summary { flex-wrap: wrap; } .part-body { padding-left: 2px; } }
 /* a model's Characteristics: its own curves, as its datasheet draws them */
-#model-characteristics .characteristics-bar { display: flex; gap: 12px; align-items: center; }
+#model-characteristics .characteristics-bar, #community-compare .characteristics-bar { display: flex; gap: 12px; align-items: center; }
 #model-characteristics .characteristics-bar select { width: auto; min-width: 14em; flex: 0 0 auto; }
-#model-characteristics .characteristics-key { display: inline-flex; gap: 12px; margin-left: 12px; font-family: var(--font-mono); font-size: 12px; }
-#model-characteristics .key-item::before { content: ""; display: inline-block; width: 18px; height: 0; border-top: 2px solid; vertical-align: middle; margin-right: 6px; }
-#model-characteristics .key-current::before { border-color: var(--plot-current); }
-#model-characteristics .key-before::before { border-color: var(--plot-snapshot); }
-#model-characteristics .characteristics-tabs { display: flex; gap: 12px; align-items: center; margin: 8px 0; }
-#model-characteristics [role="tab"][aria-selected="true"] { background: var(--info-bg); border-color: var(--accent); color: var(--text); }
-#model-characteristics .characteristics-plot { min-height: 320px; }
+#model-characteristics .characteristics-key, #community-compare .characteristics-key { display: inline-flex; gap: 12px; margin-left: 12px; font-family: var(--font-mono); font-size: 12px; }
+#model-characteristics .key-item::before, #community-compare .key-item::before { content: ""; display: inline-block; width: 18px; height: 0; border-top: 2px solid; vertical-align: middle; margin-right: 6px; }
+#model-characteristics .key-current::before, #community-compare .key-current::before { border-color: var(--plot-current); }
+#model-characteristics .key-before::before, #community-compare .key-before::before { border-color: var(--plot-snapshot); }
+#model-characteristics .characteristics-tabs, #community-compare .characteristics-tabs { display: flex; gap: 12px; align-items: center; margin: 8px 0; }
+#model-characteristics [role="tab"][aria-selected="true"], #community-compare [role="tab"][aria-selected="true"] { background: var(--info-bg); border-color: var(--accent); color: var(--text); }
+#model-characteristics .characteristics-plot, #community-compare .characteristics-plot { min-height: 320px; }
 /* Tools → Add a model (9c) */
 #new-model .button-row { display: flex; gap: 8px; justify-content: flex-end; margin: 4px 0 12px; }
 #community-models .community-progress { display: flex; gap: 8px; align-items: center; margin: 4px 0 12px; }
@@ -1116,6 +1116,10 @@ table.readout tr.rail th { color: var(--text-2); }
 #community-models .community-folder { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); }
 #community-models .community-tag { color: var(--accent-hi); text-align: right; }
 #new-model tr.odd td { color: var(--warning); }
+/* a community card beside ours (D-499) */
+#community-compare .compare-table td.misses { color: var(--warning); }
+#community-compare .button-row { display: flex; gap: 8px; justify-content: flex-end; margin: 12px 0 4px; }
+#community-compare #compare-curves { margin-top: 12px; }
 #new-model .model-comment { font-family: var(--font-mono); font-size: 11px; color: var(--text-2); background: var(--surface-2); border: 1px solid var(--border); border-radius: 3px; padding: 6px 8px; margin: 0 0 10px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 12em; overflow-y: auto; }
 #new-model .ok { color: var(--text); border-left: 3px solid var(--accent); padding-left: 10px; }
 .sheet .form-row[hidden] { display: none; }

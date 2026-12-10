@@ -24,6 +24,7 @@ from solum.model_origin import USER
 from solum.models import (
     MOSFET_CARDS,
     QUANTITY_NAMES,
+    QUANTITY_UNITS,
     Model,
     ModelCard,
     ModelError,
@@ -567,9 +568,9 @@ def _reading(quantity: Quantity, value: float, at: dict[str, float], plausible: 
     finite = math.isfinite(value)
     return {"quantity": quantity, "name": QUANTITY_NAMES[quantity],
             "value": value if finite else None,
-            "text": format_quantity(value, _UNITS.get(quantity, "")).strip() if finite
+            "text": format_quantity(value, QUANTITY_UNITS.get(quantity, "")).strip() if finite
             else "infinite",
-            "at": _at(at), "plausible": plausible and finite, **more}  # fmt: skip
+            "at": conditions_text(at), "plausible": plausible and finite, **more}  # fmt: skip
 
 
 @dataclass(frozen=True)
@@ -872,18 +873,13 @@ def _params_at(line: str) -> int:
     return found.start() if found else len(line)
 
 
-_UNITS: dict[str, str] = {
-    "vf": "V", "vbe": "V", "vp": "V", "vgs_th": "V", "iceo": "A", "idss": "A",
-    "rds_on": "Ω", "id_off": "A", "ig_off": "A",
-    "hfe": "", "tester_hfe": "", "buffer_out": "V", "aol_db": "dB", "gbw": "Hz",
-    "swing_pos": "V", "swing_neg": "V", "ia": "A", "gm": "A/V", "ra": "Ω", "mu": "",
-}  # fmt: skip
 _COND_UNITS = {"if": ("IF", "A"), "ic": ("IC", "A"), "id": ("ID", "A"), "vce": ("VCE", "V"),
+               "ib": ("IB", "A"), "iz": ("IZ", "A"), "vr": ("VR", "V"), "vcb": ("VCB", "V"),
                "vds": ("VDS", "V"), "vgs": ("VGS", "V"), "vin": ("in", "V"),
                "load": ("into", "Ω"), "va": ("plate", "V"), "vgk": ("grid", "V")}  # fmt: skip
 
 
-def _at(conditions: dict[str, float]) -> str:
+def conditions_text(conditions: dict[str, float]) -> str:
     """Where a check was made, in words: "IC 1 mA, VCE 5 V", "on the 9 V tester", or
     "±4.5 V, in 500 mV"."""
     if "rb" in conditions:

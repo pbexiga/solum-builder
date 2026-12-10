@@ -7,6 +7,7 @@
  */
 
 import { getJson, postJson } from "./api.js";
+import { openCompare } from "./community-compare.js";
 import { communitySection } from "./community-models.js";
 import { sheet } from "./editor/form.js";
 import { manualSheet } from "./help.js";
@@ -130,7 +131,7 @@ const PACKAGES = [["", "Choose from its datasheet…"], ["TO-92 (DGS)", "TO-92, 
  */
 export async function addModelSheet(onAdded) {
   const kinds = /** @type {Kinds} */ (await getJson("api/models/kinds"));
-  const community = await communitySection((c) => picked(c));
+  const community = await communitySection((c, part) => picked(c, part));
   const guide = h("button", { type: "button", class: "link-button", id: "model-guide" }, ["How Add a model works…"]);
   guide.addEventListener("click", () => manualSheet("models#adding-a-model"));
   const file = /** @type {HTMLInputElement} */ (h("input", { type: "file", id: "model-file", accept: ".lib,.mod,.model,.txt,.cir,.sp,.spi" }));
@@ -239,10 +240,22 @@ export async function addModelSheet(onAdded) {
     if (f) await load({ text: await f.text(), filename: f.name, collection: "" });
   });
   /** A card picked in the collection's search: its file, read by the server, in Card as a chosen file's (D-498). @param {import("./community-search.js").CommunityCard} c */
-  const picked = async (c) => {
+  const take = async (c) => {
     file.value = "";
     await load({ text: "", filename: c.file.split("/").pop() ?? c.file, collection: c.file }, c.name);
     choose.scrollIntoView({ block: "nearest" });
+  };
+  /**
+   * A pick: a part we have is shown beside ours first, imported only if asked (D-499).
+   * @param {import("./community-search.js").CommunityCard} c @param {import("./community-search.js").CommunityPart} part
+   */
+  const picked = (c, part) => {
+    if (!part.ours) return void take(c);
+    const ours = part.ours;
+    openCompare({ file: c.file, card: c.name, ours }, () => void take(c), () => {
+      changed();
+      result.replaceChildren(h("p", { class: "ok", id: "model-use-ours" }, [`Nothing imported: our ${ours} is in every Model list already.`]));
+    });
   };
   card.addEventListener("change", pickCard);
   as.addEventListener("change", pickType);

@@ -78,6 +78,16 @@ QUANTITY_NAMES: dict[str, str] = {
     "ra": "Plate resistance", "mu": "Amplification factor",
 }  # fmt: skip
 
+# Each quantity's unit (`format_quantity`'s): a reading in Add a model's check and in a
+# community card's comparison with ours (D-499). "" a plain number.
+QUANTITY_UNITS: dict[str, str] = {
+    "vf": "V", "vz": "V", "ir": "A", "hfe": "", "vbe": "V", "vce_sat": "V", "vbe_sat": "V",
+    "icbo": "A", "iceo": "A", "tester_hfe": "", "idss": "A", "vp": "V", "vgs_th": "V",
+    "vds_on": "V", "rds_on": "Ω", "id_off": "A", "ig_off": "A", "aol_db": "dB", "gbw": "Hz",
+    "swing_pos": "V", "swing_neg": "V", "buffer_out": "V", "vout": "V", "gm": "A/V",
+    "iout_max": "A", "v_switch": "V", "iol": "A", "ioh": "A", "ia": "A", "ra": "Ω", "mu": "",
+}  # fmt: skip
+
 # LTspice-only params that ngspice 44 rejects (D-029), kept as metadata instead:
 # mfg → manufacturer; the rest → ratings (Vceo, Icrating, diode Iave and Vpk).
 _METADATA_PARAMS = {

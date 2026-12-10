@@ -121,6 +121,7 @@ from solum.model_characteristics import (
     has_characteristics,
     stock_twin,
 )
+from solum.model_compare import compare_apart
 from solum.model_import import (
     IMPORT_KINDS,
     NOT_YET,
@@ -487,6 +488,15 @@ class DownloadRequest(BaseModel):
     progress bar (`progressing`)."""
 
     progress: bool = False
+
+
+class CommunityCompareRequest(BaseModel):
+    """A community card beside our model of the part (D-499): its file under the download,
+    its name, and ours."""
+
+    collection: str = Limit(max_length=1000)
+    card: str = Limit(max_length=200)
+    ours: str = Limit(max_length=40)
 
 
 class ModelImportRequest(BaseModel):
@@ -946,6 +956,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         named (D-498)."""
         stock = [i for i in models.ids() if not models.get(i).yours]
         return community_models.search(settings.cache_dir, q, kind, stock)
+
+    @app.post("/api/models/community/compare")
+    def community_compare(req: CommunityCompareRequest) -> dict[str, Any]:
+        """A collection card beside our model of the part, before it's imported: our
+        record's datasheet figures measured on it, and the Characteristics with theirs over
+        ours (`model_compare`, D-499)."""
+        require_sim()
+        if req.ours not in models or models.get(req.ours).yours:
+            raise HTTPException(404, f"There's no stock model called {req.ours!r}.")
+        text, _commit = community_models.card_file(settings.cache_dir, req.collection)
+        theirs = suggested_id(req.card, models, community_models.TAIL)
+        try:
+            found = compare_apart(text, req.card, theirs, req.ours, models,
+                                  settings.ngspice_library)  # fmt: skip
+        except ModelError as err:
+            raise ModelError(f"{err} (In the {community_models.NAME}'s "
+                             f"{req.collection}.)") from err  # fmt: skip
+        return asdict(found)
 
     @app.post("/api/models/import")
     def import_model(req: ModelImportRequest) -> dict[str, Any]:

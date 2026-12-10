@@ -48,6 +48,7 @@ import { desktopMenus, desktopUnsaved } from "./desktop.js";
 import { settingsSheet } from "./settings.js";
 import { Schematic, supplyKind } from "./schematic/render.js";
 import { setSwitchKinds } from "./schematic/symbols.js";
+import { holdDuringResize } from "./schematic/hold-size.js";
 import {
   capacitorSeries, deviceCurve, frequencySeries, harmonicBars, plateCurves, scopeSeries, snapshotOf, sweepSummary, valueSweepSeries,
 } from "./series.js";
@@ -2207,6 +2208,8 @@ function wireControls() {
   window.addEventListener("resize", debounce(() => {
     if (state.run) render(currentNet());
   }, 200));
+  // the drawings held still while the window resizes, so the right column doesn't jitter (D-496)
+  for (const id of ["schematic", "board"]) holdDuringResize(/** @type {SVGSVGElement} */ (/** @type {unknown} */ ($(id))), $("canvas-body"));
 }
 
 /** Set while Back/Forward is being undone (the user cancelled the save prompt). */

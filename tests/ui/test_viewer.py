@@ -589,6 +589,36 @@ def test_a_window_resize_never_shrinks_the_drawing(page: Page, base_url: str) ->
     assert page.evaluate(scale) == pytest.approx(before, rel=1e-3)
 
 
+def test_the_drawing_is_held_still_while_the_window_resizes(page: Page, base_url: str) -> None:
+    """D-496: while the window resizes, the schematic is held at the screen's size and only
+    moved (no redraw at each step, which made the right column jitter), its middle on the
+    canvas's middle; once the resize stops it fills the canvas again with every part
+    where it was."""
+    page.set_viewport_size({"width": 1400, "height": 900})
+    open_circuit(page, base_url)
+    probe = """() => { const s = document.getElementById('schematic');
+        const parts = s.querySelectorAll('.part-hit');
+        const r = parts[parts.length >> 1].getBoundingClientRect();
+        const c = document.getElementById('canvas-body').getBoundingClientRect();
+        return { at: [r.left - c.left, r.top - c.top], held: s.style.position === 'absolute',
+                 middle: [c.width / 2, c.height / 2], width: s.getBoundingClientRect().width,
+                 canvas: c.width }; }"""
+    before = page.evaluate(probe)
+    page.set_viewport_size({"width": 1300, "height": 900})
+    page.wait_for_timeout(50)  # inside the 200 ms the hold lasts
+    held = page.evaluate(probe)
+    assert held["held"]
+    assert held["width"] > held["canvas"]  # held larger than the canvas, cut at its edges
+    # the canvas is 100 px narrower: its middle, and the drawing with it, 50 px left
+    assert held["at"][0] == pytest.approx(before["at"][0] - 50, abs=0.5)
+    assert held["at"][1] == pytest.approx(before["at"][1], abs=0.5)
+    page.wait_for_timeout(400)
+    after = page.evaluate(probe)
+    assert not after["held"]
+    assert after["width"] == pytest.approx(after["canvas"], abs=1)
+    assert after["at"] == pytest.approx(held["at"], abs=0.5)
+
+
 def test_a_cable_out_keeps_the_curves_and_no_power_says_why(page: Page, base_url: str) -> None:
     """D-358: a TS jack on IN's net gets a cable switch in Knobs; with its cable out a
     powered circuit keeps its curve (only a render is refused). With the battery on a

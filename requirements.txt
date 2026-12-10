@@ -19,13 +19,13 @@ coverage==7.18.0
 cssselect2==0.10.1
 defusedxml==0.7.1
 execnet==2.1.2
-fastapi==0.165.2
+fastapi==0.166.0
 fonttools==4.69.1
 greenlet==3.5.6
 h11==0.16.0
 httpcore==1.0.9
 httpx==0.29.0
-hypothesis==6.170.33
+hypothesis==6.170.40
 idna==3.21
 iniconfig==2.3.1
 librt==0.17.0 ; platform_python_implementation != 'PyPy'

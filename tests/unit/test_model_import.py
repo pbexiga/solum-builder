@@ -276,6 +276,48 @@ def test_a_cards_name_starts_as_its_own_or_mine_when_taken() -> None:
     assert suggested_id(long, lib) == "B" * 35 + "-mine"  # still a valid name (40 at most)
 
 
+def test_a_community_cards_name_ends_kicad_and_is_a_valid_name() -> None:
+    """D-498: a card from the community collection starts as `<card>-kicad`, had or not;
+    `-mine` only when that's taken too; a name a model can't have is made one."""
+    lib = ModelLibrary({k: LIBRARY.get(k) for k in ("2N3904",)})
+    assert suggested_id("2N3904", lib, "-kicad") == "2N3904-kicad"
+    assert suggested_id("BC109C", lib, "-kicad") == "BC109C-kicad"
+    lib.add(Model(info=LIBRARY.get("2N3904").info.model_copy(update={"id": "2n3904-KICAD"}),
+                  card=""))  # fmt: skip
+    assert suggested_id("2N3904", lib, "-kicad") == "2N3904-kicad-mine"
+    assert suggested_id("TL072/301/TI", lib, "-kicad") == "TL072-301-TI-kicad"
+    assert suggested_id("C" * 40, lib, "-kicad") == "C" * 34 + "-kicad"
+
+
+def test_a_cards_likely_kind_is_what_its_own_lines_say() -> None:
+    """D-498: the community search's kind: a .model card's type; a .subckt's tube name, M
+    element or five to seven nodes; else None (only its node count speaks for it)."""
+    text = (".model Q1 NPN(BF=100)\n.model D1 D(IS=1n)\n.model J1 NJF(VTO=-1)\n"
+            ".subckt OPA 1 2 3 4 5\nR1 1 2 1G\n.ends\n"
+            ".subckt BIG 1 2 3 4 5 6 7 8\nR1 1 2 1G\n.ends\n"
+            ".subckt FET d g s\nM1 d g s s NM\n.model NM NMOS(VTO=2)\n.ends\n"
+            ".subckt 12AX7 p g k\nB1 p k I=0\n.ends\n"
+            ".subckt REG in out gnd\nR1 in out 1\n.ends\n")  # fmt: skip
+    assert {f.name: f.likely for f in cards_in(text)} == {
+        "Q1": "bjt", "D1": "diode", "J1": "jfet", "OPA": "opamp", "BIG": None, "FET": "mosfet",
+        "12AX7": "triode", "REG": None}  # fmt: skip
+
+
+def test_an_added_subcircuit_keeps_only_the_definitions_it_uses() -> None:
+    """D-498: a community library file holds thousands of cards; an added .subckt carries
+    only what it reaches (its own subcircuits and models, theirs in turn), with every
+    .param and .func."""
+    text = (".param GAIN=2\n.model UNUSED NPN(BF=1)\n.model DX D(IS=1n)\n"
+            ".subckt OTHER a b\nR1 a b 1\n.ends\n"
+            ".subckt HELP a b\nD1 a b DX\n.ends\n"
+            ".subckt OPA 1 2 3 4 5\nX1 1 2 HELP\nE1 5 0 1 2 {GAIN}\n.ends\n"
+            ".subckt LOOP a b\nX1 a b LOOP\n.ends\n")  # fmt: skip
+    card = make_model(text, "OPA", "opamp", "Mine", "big.lib", LIBRARY, fake_measure).model.card
+    low = card.lower()
+    assert "dx d(" in low and "__help" in low and ".param gain=2" in low
+    assert "unused" not in low and "other" not in low and "loop" not in low
+
+
 def test_a_user_model_is_yours() -> None:
     added = make_model(FILE, "D1N4148X", "diode", "1N4148-acme", "acme.lib", LIBRARY, fake_measure)
     assert added.model.yours and not LIBRARY.get("1N4148").yours

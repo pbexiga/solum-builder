@@ -52,6 +52,7 @@ PART_TYPES: dict[str, tuple[ModelType, ...]] = {
 }  # fmt: skip
 # an op-amp's pins in the order its usual model gives them, and the wrapper's nodes for them
 OPAMP_PINS = ("+", "-", "V+", "V-", "out")
+OPAMP_NODES_MAX = 7  # an op-amp macro-model's nodes: its five, and offset-null or compensation
 # a MOSFET's, D-441 (makers' cards mostly run drain, gate, source; thermal nodes after)
 MOSFET_PINS = ("D", "G", "S")
 # a triode's, D-481 (Koren's cards and most built on them run plate, grid, cathode)
@@ -197,6 +198,10 @@ class Found:
     # a triode's: where its sheet checks it (`TRIODE_POINTS`) and its socket (`TRIODE_SOCKETS`)
     point: tuple[float, float] = TRIODE_POINT
     socket: str = "12AX7"
+    # the part type its own lines say it is (a `.model` card's type; in a `.subckt`, a MOSFET
+    # element, a tube's name, or five to seven nodes and no MOSFET: an op-amp), None when
+    # only its node count suggests one (the community collection's kind, D-498)
+    likely: ModelType | None = None
 
 
 def cards_in(text: str) -> list[Found]:
@@ -254,7 +259,8 @@ def cards_in(text: str) -> list[Found]:
                 )  # fmt: skip
                 kind = card.type.upper()
                 found.append(Found(card.name, kind, PART_TYPES[kind], comment=above,
-                                   package=package, package_said=line_said))  # fmt: skip
+                                   package=package, package_said=line_said,
+                                   likely=PART_TYPES[kind][0]))  # fmt: skip
     if not found:
         raise ModelError(refusal(others))
     return found
@@ -325,8 +331,12 @@ def _subckt(head: str, comment: str, body: list[str], types: dict[str, tuple[str
     package, said = package_in(comment)
     point = next((at for family, at in TRIODE_POINTS if family.search(name)), TRIODE_POINT)
     socket = "ECC88" if _SOCKET_FAMILY.search(name) else "12AX7"
+    likely: ModelType | None = (
+        "triode" if tube else "mosfet" if mos
+        else "opamp" if len(OPAMP_PINS) <= len(nodes) <= OPAMP_NODES_MAX else None
+    )  # fmt: skip
     return Found(name, SUBCKT, kinds, nodes, comment, {k: guesses[k] for k in kinds},
-                 "p" if pchan else "n", package, said, point, socket)  # fmt: skip
+                 "p" if pchan else "n", package, said, point, socket, likely)  # fmt: skip
 
 
 def package_in(comment: str) -> tuple[str, str]:
@@ -386,19 +396,31 @@ def _taken(models: ModelLibrary) -> dict[str, str]:
     return {i.lower(): i for i in models.ids()}
 
 
-def suggested_id(card: str, models: ModelLibrary) -> str:
-    """The name Add a model starts with for `card` (9c): its own, or `<card>-mine` when a
-    model has it (then `-mine-2`, …), cut to stay a valid name. A stock model is never
-    replaced (D-192)."""
+def suggested_id(card: str, models: ModelLibrary, tail: str = "") -> str:
+    """The name Add a model starts with for `card` (9c): its own with `tail` (a community
+    card's `-kicad`, D-498), or with `-mine` when a model has that (then `-mine-2`, …),
+    cut to stay a valid name. A stock model is never replaced (D-192)."""
     taken = _taken(models)
-    if card.lower() not in taken:
-        return card
+    first = _fitted(_id_safe(card), tail)
+    if first.lower() not in taken:
+        return first
+    card = first
     for n in count(1):
         tail = "-mine" if n == 1 else f"-mine-{n}"
-        name = card[: 40 - len(tail)] + tail
+        name = _fitted(card, tail)
         if name.lower() not in taken:
             return name
     raise AssertionError("unreachable")  # count() never ends
+
+
+def _fitted(name: str, tail: str) -> str:
+    return name[: 40 - len(tail)] + tail
+
+
+def _id_safe(card: str) -> str:
+    """A card's name as a model's name can be: characters a name can't hold (a community
+    card's `TL072/301/TI`) become `-`."""
+    return re.sub(r"[^A-Za-z0-9_.-]", "-", card).lstrip("-_.") or "model"
 
 
 def _nodes(line: str) -> tuple[str, ...]:
@@ -485,7 +507,7 @@ def make_model(
     channel = None
     if kind == "subckt":
         wired = _pin_nodes(found_card, part_type, pins)
-        cleaned = clean_card(_definitions(text))
+        cleaned = clean_card(_definitions(text, name))
         card_text = header + _wrapper(model_id, found_card, part_type, wired, cleaned.text)
         channel = (polarity or found_card.polarity) if part_type == "mosfet" else None
     else:
@@ -747,17 +769,39 @@ def _pin_nodes(found: Found, part_type: str, pins: list[str] | None) -> dict[str
     return {pin: node for pin, node in zip(pins, found.nodes, strict=True) if pin}
 
 
-def _definitions(text: str) -> str:
-    """A file's definitions, to go inside the wrapper: every top-level `.subckt` block,
-    `.model`, `.param` and `.func`. Commands, includes and stray elements are left out."""
-    kept, depth = [], 0
+def _definitions(text: str, root: str) -> str:
+    """The file's definitions the `.subckt` called `root` needs, to go inside the wrapper:
+    it, and every top-level `.subckt` and `.model` a needed one names, with every `.param`
+    and `.func`. Commands, includes, stray elements and the rest of a library are left out
+    (a community library file holds thousands of cards, D-498)."""
+    blocks: list[tuple[str, list[str]]] = []  # (name in lower case, "" for a .param/.func)
+    depth = 0
     for line in logical_lines(text):
-        word = line.strip().split(maxsplit=1)[0].lower() if line.strip() else ""
+        words = line.split()
+        word = words[0].lower() if words else ""
+        if depth == 0 and word in (".subckt", ".model") and len(words) > 1:
+            blocks.append((words[1].lower(), [line]))
+        elif depth == 0 and word in (".param", ".func"):
+            blocks.append(("", [line]))
+        elif depth > 0:
+            blocks[-1][1].append(line)
         depth += word == ".subckt"
-        if depth > 0 or word in (".model", ".param", ".func"):
-            kept.append(line)
         depth -= word == ".ends" and depth > 0
+    named: dict[str, list[str]] = {}
+    for own, lines in blocks:
+        named.setdefault(own, []).extend(lines[1:])  # past its head: what it uses
+    needed, todo = set(), [root.lower()]
+    while todo:
+        name = todo.pop()
+        if name in needed or name not in named:
+            continue
+        needed.add(name)
+        todo.extend(w for ln in named[name] for w in _WORD.findall(ln.lower()))
+    kept = [ln for own, lines in blocks if own == "" or own in needed for ln in lines]
     return "\n".join(kept) + "\n"
+
+
+_WORD = re.compile(r"[^\s()=,{}']+")  # a name a definition's lines may refer to
 
 
 def _wrapper(model_id: str, found: Found, part_type: str, wired: dict[str, str], body: str) -> str:

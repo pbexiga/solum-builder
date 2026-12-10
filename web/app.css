@@ -1103,6 +1103,18 @@ table.readout tr.rail th { color: var(--text-2); }
 #community-models .community-status { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin: 4px 0 12px; }
 #community-models .community-status[hidden] { display: none; }
 #community-models .community-status p, #community-models .community-status .button-row { margin: 0; }
+/* the collection's search (D-498): Find and the kind, then a part's versions under it */
+.sheet .form-row.community-find { grid-template-columns: 130px minmax(0, 1fr) auto; }
+#community-models .community-find select { width: auto; }
+#community-models .community-list { max-height: 22em; overflow-y: auto; border: 1px solid var(--border); border-radius: 3px; margin: 0 0 12px; }
+#community-models .community-list:empty, #community-models .community-list[hidden] { display: none; }
+#community-models .community-part h4 { margin: 0; padding: 6px 8px 2px; font-size: 12px; font-weight: 600; color: var(--text); display: flex; gap: 10px; align-items: baseline; }
+#community-models .community-ours { font-weight: 400; color: var(--accent-hi); }
+#community-models .community-card { display: grid; grid-template-columns: minmax(8em, 1.2fr) 8.5em minmax(0, 2fr) 5.5em; gap: 10px; width: 100%; text-align: left; padding: 3px 8px 3px 18px; border: 0; border-radius: 0; background: none; color: var(--text-2); font-size: 12px; cursor: pointer; }
+#community-models .community-card:hover, #community-models .community-card:focus-visible { background: var(--surface-2); color: var(--text); }
+#community-models .community-name { font-family: var(--font-mono); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#community-models .community-folder { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); }
+#community-models .community-tag { color: var(--accent-hi); text-align: right; }
 #new-model tr.odd td { color: var(--warning); }
 #new-model .model-comment { font-family: var(--font-mono); font-size: 11px; color: var(--text-2); background: var(--surface-2); border: 1px solid var(--border); border-radius: 3px; padding: 6px 8px; margin: 0 0 10px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 12em; overflow-y: auto; }
 #new-model .ok { color: var(--text); border-left: 3px solid var(--accent); padding-left: 10px; }

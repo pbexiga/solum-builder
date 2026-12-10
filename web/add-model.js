@@ -130,7 +130,7 @@ const PACKAGES = [["", "Choose from its datasheet…"], ["TO-92 (DGS)", "TO-92, 
  */
 export async function addModelSheet(onAdded) {
   const kinds = /** @type {Kinds} */ (await getJson("api/models/kinds"));
-  const community = await communitySection();
+  const community = await communitySection((c) => picked(c));
   const guide = h("button", { type: "button", class: "link-button", id: "model-guide" }, ["How Add a model works…"]);
   guide.addEventListener("click", () => manualSheet("models#adding-a-model"));
   const file = /** @type {HTMLInputElement} */ (h("input", { type: "file", id: "model-file", accept: ".lib,.mod,.model,.txt,.cir,.sp,.spi" }));
@@ -160,7 +160,9 @@ export async function addModelSheet(onAdded) {
   const add = /** @type {HTMLButtonElement} */ (h("button", { type: "button", class: "primary", id: "model-add", disabled: "" }, ["Add to my models"]));
   const error = h("p", { class: "error", id: "model-error", role: "alert", hidden: "" });
   const result = h("div", { class: "tool-result", id: "model-result" });
+  const from = h("p", { class: "hint-text", id: "model-from", hidden: "" }, []); // a community card's file (D-498)
   const choose = h("div", { hidden: "" }, [
+    from,
     h("div", { class: "form-row" }, [h("label", { for: "model-card" }, ["Card"]), card, h("span", { class: "unit" }, [])]),
     h("div", { class: "form-row" }, [h("label", { for: "model-as" }, ["It's a"]), as, h("span", { class: "unit" }, [])]),
     channelRow,
@@ -172,8 +174,8 @@ export async function addModelSheet(onAdded) {
     link.row,
     h("div", { class: "button-row" }, [check, add]),
   ]);
-  /** @type {{text: string, filename: string, cards: Array<{name: string, spice_type: string, part_types: string[], nodes: string[], comment: string, guesses: Record<string, string[]>, polarity: string, package: string, package_said: string, point: number[], socket: string, suggested: string}>}} */
-  let upload = { text: "", filename: "", cards: [] };
+  /** @type {{text: string, filename: string, collection: string, cards: Array<{name: string, spice_type: string, part_types: string[], nodes: string[], comment: string, guesses: Record<string, string[]>, polarity: string, package: string, package_said: string, point: number[], socket: string, suggested: string}>}} */
+  let upload = { text: "", filename: "", collection: "", cards: [] }; // `collection`: a community card's file, read by the server (D-498)
   const fail = (/** @type {unknown} */ err) => {
     error.hidden = false;
     error.textContent = /** @type {Error} */ (err).message;
@@ -209,31 +211,46 @@ export async function addModelSheet(onAdded) {
     name.input.value = f?.suggested ?? card.value; // `<card>-mine` when the name's taken
     pickType();
   };
-  file.addEventListener("change", async () => {
-    const f = file.files?.[0];
-    if (!f) return;
+  /**
+   * A file's cards, from the server, into Card (`chosen` picked, else the first).
+   * @param {{text: string, filename: string, collection: string}} source
+   * @param {string} [chosen]
+   */
+  const load = async (source, chosen) => {
     changed();
     choose.hidden = true;
     try {
-      const text = await f.text();
-      const body = await postJson("api/models/import", { text, filename: f.name });
-      upload = { text, filename: f.name, cards: body.cards };
+      const body = await postJson("api/models/import", source);
+      upload = { ...source, cards: body.cards };
+      from.hidden = !source.collection;
+      from.textContent = source.collection ? `From the KiCad-Spice-Library's ${source.collection.replace(/^Models\//, "")}.` : "";
       triode = triodeRows(body.triode, changed);
       triodeAt.replaceChildren(triode.el);
       card.replaceChildren(...body.cards.map((/** @type {any} */ c) => new Option(c.spice_type === "SUBCKT" ? `${c.name} (.subckt, ${c.nodes.length} nodes)` : `${c.name} (${c.spice_type})`, c.name)));
+      if (chosen) card.value = chosen;
       choose.hidden = false;
       pickCard();
     } catch (err) {
       fail(err);
     }
+  };
+  file.addEventListener("change", async () => {
+    const f = file.files?.[0];
+    if (f) await load({ text: await f.text(), filename: f.name, collection: "" });
   });
+  /** A card picked in the collection's search: its file, read by the server, in Card as a chosen file's (D-498). @param {import("./community-search.js").CommunityCard} c */
+  const picked = async (c) => {
+    file.value = "";
+    await load({ text: "", filename: c.file.split("/").pop() ?? c.file, collection: c.file }, c.name);
+    choose.scrollIntoView({ block: "nearest" });
+  };
   card.addEventListener("change", pickCard);
   as.addEventListener("change", pickType);
   channels.addEventListener("change", changed);
   polarity.addEventListener("change", changed);
   pack.addEventListener("change", changed);
   name.input.addEventListener("input", changed);
-  const ask = (/** @type {boolean} */ save) => postJson("api/models/import", { text: upload.text, filename: upload.filename, card: card.value, part_type: as.value, id: name.input.value, datasheet: link.input.value, save, ...(as.value === "mosfet" && pack.value !== "none" ? { package: pack.value } : {}), ...(pins ? { pins: pins(), ...(as.value === "mosfet" ? { polarity: polarity.value } : as.value === "triode" ? {} : { channels: Number(channels.value) }) } : {}), ...(as.value === "triode" && triode ? triode.asked() : {}) });
+  const ask = (/** @type {boolean} */ save) => postJson("api/models/import", { text: upload.text, filename: upload.filename, collection: upload.collection, card: card.value, part_type: as.value, id: name.input.value, datasheet: link.input.value, save, ...(as.value === "mosfet" && pack.value !== "none" ? { package: pack.value } : {}), ...(pins ? { pins: pins(), ...(as.value === "mosfet" ? { polarity: polarity.value } : as.value === "triode" ? {} : { channels: Number(channels.value) }) } : {}), ...(as.value === "triode" && triode ? triode.asked() : {}) });
   check.addEventListener("click", async () => {
     changed();
     check.setAttribute("aria-busy", "true");

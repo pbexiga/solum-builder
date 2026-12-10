@@ -136,7 +136,7 @@ from solum.model_import import (
     suggested_id,
     with_datasheet,
 )
-from solum.models import CHIP_TYPES, Model, ModelError, ModelType, Quantity
+from solum.models import CHIP_TYPES, Model, ModelError, ModelType, Quantity, Source
 from solum.netlist import NetlistError
 from solum.package import BoardPage, ReadyRow, Simulated, build_package
 from solum.probe import (
@@ -508,6 +508,9 @@ class ModelImportRequest(BaseModel):
     ratings: dict[str, float] | None = None
     points: list[tuple[float, float]] = Limit(default_factory=list, max_length=2)
     save: bool = False
+    # a card picked from the community collection (D-498): its file under the download, read
+    # by the server in place of `text`
+    collection: str = Limit("", max_length=1000)
 
 
 class RenderSweepRequest(RenderRequest):
@@ -937,31 +940,57 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         community_models.remove(settings.cache_dir)
         return community_models.status(settings.cache_dir)
 
+    @app.get("/api/models/community/search")
+    def community_search(q: str = "", kind: str = "") -> dict[str, Any]:
+        """The kept collection's cards by name, grouped by part and ranked, a part we have
+        named (D-498)."""
+        stock = [i for i in models.ids() if not models.get(i).yours]
+        return community_models.search(settings.cache_dir, q, kind, stock)
+
     @app.post("/api/models/import")
     def import_model(req: ModelImportRequest) -> dict[str, Any]:
         """The cards in an uploaded file (a `.subckt` with its nodes and guesses, D-441); or,
         for one of them, its quick check, and with `save` it joins the user's models
-        (`DATA_DIR/models`) and this library."""
+        (`DATA_DIR/models`) and this library. A card from the community collection
+        (`collection`) is read from the download, named `<card>-kicad` and keeps where it
+        came from; its failures name its file (D-498)."""
+        if not req.collection:
+            return _imported(req, req.text, req.filename)
+        text, commit = community_models.card_file(settings.cache_dir, req.collection)
+        source = community_models.record_source(req.collection, req.card, commit)
+        try:
+            return _imported(req, text, community_models.NAME, community_models.TAIL, source)
+        except ModelError as err:
+            raise ModelError(f"{err} (In the {community_models.NAME}'s "
+                             f"{req.collection}.)") from err  # fmt: skip
+
+    def _imported(
+        req: ModelImportRequest, text: str, filename: str, tail: str = "",
+        source: Source | None = None,
+    ) -> dict[str, Any]:  # fmt: skip
         if not req.card:
-            found = cards_in(req.text)
+            found = cards_in(text)
             return {"cards": [{"name": f.name, "spice_type": f.spice_type,
                                "part_types": list(f.part_types), "nodes": list(f.nodes),
                                "comment": f.comment, "polarity": f.polarity,
                                "package": f.package, "package_said": f.package_said,
                                "guesses": {k: list(v) for k, v in (f.guesses or {}).items()},
                                "point": list(f.point), "socket": f.socket,
-                               "suggested": suggested_id(f.name, models)}
+                               "suggested": suggested_id(f.name, models, tail)}
                               for f in found],
                     "triode": {"sockets": TRIODE_SOCKETS, "ratings": TRIODE_RATINGS,
                                "caveat": TRIODE_CAVEAT}}  # fmt: skip
         require_sim()
-        added = check_apart(req.text, req.card, req.part_type, req.id or req.card,
-                            req.filename, models, req.pins, req.channels,
+        added = check_apart(text, req.card, req.part_type, req.id or req.card,
+                            filename, models, req.pins, req.channels,
                             settings.ngspice_library, polarity=req.polarity,
                             package=req.package,
                             tube=TubeSpec(req.socket, req.ratings, tuple(req.points))
                             if req.part_type == "triode" else None)  # fmt: skip
         added = replace(added, model=with_datasheet(added.model, req.datasheet))
+        if source is not None:  # where a community card came from, in place of a file's name
+            info = added.model.info.model_copy(update={"source": source})
+            added = replace(added, model=replace(added.model, info=info))
         if req.save:
             save_model(added.model, settings.data_dir)
             models.add(added.model)

@@ -1,0 +1,116 @@
+/**
+ * The search of the downloaded KiCad-Spice-Library (D-498): a Find box, a kind filter and
+ * the list, a part's versions grouped under it, ranked by the server (its maker's folder
+ * first, as the collection's own search window does), the first *suggested*, a part we
+ * have marked. One module for every way in: Add a model's section (and, in K3, the parts
+ * list). A pick is handed to the caller; this module never imports.
+ */
+
+import { getJson } from "./api.js";
+import { h } from "./panels.js";
+
+/** @typedef {{name: string, spice_type: string, kind: string, nodes: number, file: string, folder: string, suggested: boolean, copies: number}} CommunityCard */
+/** @typedef {{part: string, ours: string | null, cards: CommunityCard[]}} CommunityPart */
+
+/** The kind filter: the server's kind (`kind_of`), and in words. */
+export const KINDS = [
+  ["", "Any kind"],
+  ["diode", "Diodes and LEDs"],
+  ["bjt", "Transistors (BJT)"],
+  ["jfet", "JFETs"],
+  ["mosfet", "MOSFETs"],
+  ["opamp", "Op-amps"],
+  ["triode", "Triodes"],
+  ["other", "Other .subckt"],
+];
+
+const CARD_KINDS = /** @type {Record<string, string>} */ ({ D: "diode", NPN: "NPN", PNP: "PNP", NJF: "N-JFET", PJF: "P-JFET", VDMOS: "MOSFET", NMOS: "MOSFET", PMOS: "MOSFET" });
+const SUBCKT_KINDS = /** @type {Record<string, string>} */ ({ opamp: "op-amp", mosfet: "MOSFET", triode: "triode" });
+
+/**
+ * What a card is, in a few words: `NPN`, `diode`, `op-amp .subckt`, `.subckt, 3 nodes`.
+ * @param {CommunityCard} c @returns {string}
+ */
+export function kindText(c) {
+  if (c.spice_type !== "SUBCKT") return CARD_KINDS[c.spice_type] ?? c.spice_type;
+  return SUBCKT_KINDS[c.kind] ? `${SUBCKT_KINDS[c.kind]} .subckt` : `.subckt, ${c.nodes} nodes`;
+}
+
+/**
+ * The search's address.
+ * @param {string} query @param {string} kind @returns {string}
+ */
+export function searchUrl(query, kind) {
+  return `api/models/community/search?${new URLSearchParams({ q: query.trim(), kind })}`;
+}
+
+/**
+ * The search (DOM): `onPick` gets the card picked and its part; the list closes then
+ * and opens again when Find is typed in.
+ * @param {(card: CommunityCard, part: CommunityPart) => void} onPick
+ * @param {string} [query] what Find starts with
+ */
+export function communitySearch(onPick, query = "") {
+  const find = /** @type {HTMLInputElement} */ (h("input", { id: "community-find", type: "search", autocomplete: "off", spellcheck: "false", placeholder: "e.g. 2N3904, TL072, BS170", value: query }));
+  const kind = /** @type {HTMLSelectElement} */ (h("select", { id: "community-kind", "aria-label": "Kind" }));
+  kind.replaceChildren(...KINDS.map(([value, text]) => new Option(text, value)));
+  const said = h("p", { class: "hint-text", id: "community-said" }, []);
+  const list = h("div", { class: "community-list", id: "community-list", role: "list" });
+  let asked = 0; // the newest search: an older answer arriving late is dropped
+  let timer = 0;
+  /** @param {CommunityPart} part @param {CommunityCard} c */
+  const row = (part, c) => {
+    const b = h("button", { type: "button", class: "community-card", role: "listitem", "data-card": c.name, "data-file": c.file }, [
+      h("span", { class: "community-name" }, [c.name]),
+      h("span", { class: "community-kind" }, [kindText(c)]),
+      h("span", { class: "community-folder", title: c.copies ? `${c.file}, and the same card in ${c.copies} other ${c.copies === 1 ? "file" : "files"}` : c.file }, [c.folder]),
+      h("span", { class: "community-tag" }, [c.suggested ? "suggested" : ""]),
+    ]);
+    b.addEventListener("click", () => {
+      list.hidden = true;
+      onPick(c, part);
+    });
+    return b;
+  };
+  const ask = async () => {
+    const n = ++asked;
+    const q = find.value.trim();
+    if (q.length < 2) {
+      list.replaceChildren();
+      said.textContent = "Type two characters or more of a part's name.";
+      return;
+    }
+    try {
+      const got = await getJson(searchUrl(q, kind.value));
+      if (n !== asked) return;
+      /** @type {CommunityPart[]} */
+      const parts = got.parts;
+      const cards = parts.reduce((sum, p) => sum + p.cards.length, 0);
+      said.textContent = !got.downloaded ? "The collection isn't downloaded." : !parts.length ? `No model in the collection is called anything like “${q}”.` : `${cards.toLocaleString("en-GB")} ${cards === 1 ? "model" : "models"}${got.more ? " (the first; type more to narrow it)" : ""}.`;
+      list.replaceChildren(
+        ...parts.map((p) =>
+          h("div", { class: "community-part", "data-part": p.part }, [
+            h("h4", {}, [p.part, ...(p.ours ? [h("span", { class: "community-ours" }, [`we have our own (${p.ours})`])] : [])]),
+            ...p.cards.map((c) => row(p, c)),
+          ]),
+        ),
+      );
+      list.hidden = false;
+    } catch (err) {
+      if (n === asked) said.textContent = /** @type {Error} */ (err).message;
+    }
+  };
+  const soon = () => {
+    clearTimeout(timer);
+    timer = window.setTimeout(ask, 150);
+  };
+  find.addEventListener("input", soon);
+  find.addEventListener("focus", () => (list.hidden = !list.childElementCount));
+  kind.addEventListener("change", ask);
+  if (query) ask();
+  else said.textContent = "Type two characters or more of a part's name.";
+  return {
+    el: h("div", { class: "community-search", id: "community-search" }, [h("div", { class: "form-row community-find" }, [h("label", { for: "community-find" }, ["Find"]), find, kind]), said, list]),
+    focus: () => find.focus(),
+  };
+}

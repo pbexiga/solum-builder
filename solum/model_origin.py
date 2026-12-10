@@ -13,6 +13,7 @@ FIT = "Solum Builder fit"  # a record's source.original for our own fit (D-156)
 ESTIMATE = "Solum Builder estimate"  # ... for a card estimated with no sheet to fit (D-186)
 USER = "Added by you"  # ... for a card the user added from their own file (9c)
 LIBRARY = "kicad-spice-library"  # in a source URL: a card pulled from that collection
+COLLECTION = "kicad-spice-library/KiCad-Spice-Library"  # its repository, in a card's URL
 
 Origin = Literal["ours", "estimate", "library", "maker", "user"]
 
@@ -28,7 +29,17 @@ def card_origin(record: Mapping[str, Any]) -> tuple[Origin, str]:
     if original == ESTIMATE:
         return "estimate", record["fit"]["sheet"]
     if original == USER:
-        return "user", source["url"]
+        return "user", _added_from(source["url"])
     if LIBRARY in source["url"]:
         return "library", source["url"].rsplit("/", 1)[-1].replace("%20", " ")
     return "maker", original or record.get("manufacturer") or source["url"]
+
+
+def _added_from(url: str) -> str:
+    """Where a card the user added came from: their file's name, or a community card's
+    file in the collection and the commit it was downloaded at (D-498)."""
+    _head, blob, rest = url.partition(f"/{COLLECTION}/blob/")
+    if not blob or "/" not in rest:
+        return url
+    commit, file = rest.split("/", 1)
+    return f"the KiCad-Spice-Library's {file.replace('%20', ' ')} at {commit[:7]}"

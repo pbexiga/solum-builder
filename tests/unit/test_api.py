@@ -6,6 +6,7 @@ from typing import Any, Literal
 import pytest
 from fastapi.testclient import TestClient
 
+from solum import community_models
 from solum.api import app as app_module
 from solum.cache import cache_from_settings
 from solum.circuit.io import circuit_to_dict, load_circuit, parse_circuit
@@ -15,6 +16,7 @@ from solum.models import ModelLibrary, ModelType
 from solum.sim.engine import EngineUnavailable, SimError, SimResult
 from solum.yamlio import load_yaml
 from tests.jig import one_board
+from tests.unit.test_community_models import COMMIT, github, quiet, tarball
 from tests.unit.test_model_import import FILE, MOSFETS, TRIODES, fake_measure
 
 
@@ -912,6 +914,45 @@ def test_adding_a_model_lists_checks_and_saves(
     assert "AU7-mine" in c.get("/api/models").json()["triode"]
     record = json.loads((tmp_path / "data" / "models" / "triode" / "AU7-mine.json").read_text())
     assert record["params"] == {"va_min": 100.0} and record["ratings"]["va_max"] == 330
+
+
+def test_a_card_from_the_community_collection_is_found_added_and_sourced(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """D-498: the kept collection searched (our part named), a card picked from it read by
+    the server, named `<card>-kicad`, saved with where it came from; a file the download
+    doesn't hold refused; a card's failure names its file."""
+    top = f"KiCad-Spice-Library-{COMMIT}"
+    lib = ".model 2N3904 NPN(IS=1E-14 BF=300)\n.model BC109C NPN(IS=1f BF=400)\n"
+    community_models.download(tmp_path / "cache", quiet, github(body=tarball(
+        {f"{top}/Models/Transistor/BJT/BJT.lib": lib.encode()})))  # fmt: skip
+
+    def in_process(text: str, card: str, part: ModelType, mid: str, filename: str,
+                   models: ModelLibrary, *args: Any, **kwargs: Any) -> Added:  # fmt: skip
+        return make_model(text, card, part, mid, filename, models, fake_measure)
+
+    monkeypatch.setattr("solum.api.app.check_apart", in_process)
+    c = client(monkeypatch, lambda _s: FakeEngine())
+    found = c.get("/api/models/community/search", params={"q": "2n39", "kind": "bjt"}).json()
+    assert [(p["part"], p["ours"]) for p in found["parts"]] == [("2N3904", "2N3904")]
+    assert found["parts"][0]["cards"][0]["file"] == "Models/Transistor/BJT/BJT.lib"
+    picked = {"text": "", "filename": "BJT.lib", "collection": "Models/Transistor/BJT/BJT.lib"}
+    listed = c.post("/api/models/import", json=picked).json()
+    assert [x["suggested"] for x in listed["cards"]] == ["2N3904-kicad", "BC109C-kicad"]
+    ask = {**picked, "card": "BC109C", "part_type": "bjt", "id": "BC109C-kicad", "save": True}
+    saved = c.post("/api/models/import", json=ask).json()
+    assert saved["model"]["origin"] == "user"
+    assert saved["model"]["origin_detail"] == (
+        f"the KiCad-Spice-Library's Models/Transistor/BJT/BJT.lib at {COMMIT[:7]}")  # fmt: skip
+    record = json.loads((tmp_path / "data" / "models" / "bjt" / "BC109C-kicad.json").read_text())
+    assert record["source"]["url"].endswith(f"/blob/{COMMIT}/Models/Transistor/BJT/BJT.lib")
+    assert record["source"]["card"] == "BC109C"
+    wrong = c.post("/api/models/import", json={**picked, "collection": "../downloaded.json"})
+    assert wrong.status_code == 422 and "Search again" in wrong.json()["message"]
+    missing = c.post("/api/models/import", json={**ask, "card": "NOPE", "id": "x"})
+    assert missing.status_code == 422
+    assert missing.json()["message"].endswith(
+        "(In the KiCad-Spice-Library's Models/Transistor/BJT/BJT.lib.)")  # fmt: skip
 
 
 def test_the_parts_list_has_every_model_by_type(monkeypatch: pytest.MonkeyPatch) -> None:

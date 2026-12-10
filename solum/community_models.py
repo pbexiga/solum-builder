@@ -8,7 +8,9 @@ fetched again when asked. The app's only fetch on the user's behalf (D-497).
 
 import contextlib
 import errno
+import hashlib
 import json
+import re
 import shutil
 import sqlite3
 import tarfile
@@ -17,15 +19,17 @@ import threading
 import urllib.error
 import urllib.request
 import zlib
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from typing import IO
 
 from solum import __version__
-from solum.model_import import cards_in
-from solum.models import ModelError
+from solum.model_import import Found, cards_in
+from solum.model_origin import USER
+from solum.models import ModelError, logical_lines
+from solum.models import Source as RecordSource
 from solum.probe import Progress
 
 NAME = "KiCad-Spice-Library"
@@ -34,6 +38,7 @@ LICENCE = "GPL-3.0"
 ABOUT = "about 13 MB"  # the tarball, as the section says before the download
 ESTIMATE = 13_000_000  # bytes, for the progress bar: codeload sends no length
 FOLDER = "kicad-spice"  # under CACHE_DIR
+TAIL = "-kicad"  # an added card's name: `<card>-kicad`, told from ours and a file's (D-498)
 MAX_DOWNLOAD = 64_000_000  # the tarball (13 MB on 2026-12-10)
 MAX_FILE = 16_000_000  # one file unpacked (the largest is 7 MB)
 MAX_UNPACKED = 256_000_000  # every file unpacked (66 MB)
@@ -51,6 +56,8 @@ MOVED = (f"The {NAME} isn't where it was ({HOME.removeprefix('https://')}): it m
 BROKEN = ("The download was incomplete or not what was expected; nothing was kept. "
           "Try again.")  # fmt: skip
 BUSY = "The collection is already downloading. Wait for it to finish."
+GONE = (f"That card isn't in the downloaded {NAME} any more (it was removed or updated). "
+        "Search again.")  # fmt: skip
 
 
 class CommunityError(Exception):
@@ -264,16 +271,46 @@ def unpack(tarball: Path, models: Path) -> list[Path]:
     return written
 
 
-# the index: one row per card Add a model takes (D-008: rebuilt from the files when gone)
+# the index: one row per card Add a model takes (D-008: rebuilt from the files when gone
+# or older than this code's, `INDEX_VERSION`)
+INDEX_VERSION = 2  # 2: the kind and digest columns (D-498)
 _TABLE = ("CREATE TABLE cards (name TEXT NOT NULL, spice_type TEXT NOT NULL, "
-          "part_types TEXT NOT NULL, nodes INTEGER NOT NULL, file TEXT NOT NULL)")  # fmt: skip
+          "part_types TEXT NOT NULL, nodes INTEGER NOT NULL, file TEXT NOT NULL, "
+          "kind TEXT NOT NULL, digest TEXT NOT NULL)")  # fmt: skip
+_MAKER = re.compile(r"\bmfg\s*=\s*[^\s)]+")
+
+
+def digests(text: str) -> dict[str, str]:
+    """Each top-level card's text, by its name in lower case, as the search tells copies
+    apart: lower case, spaces closed up, the maker's name (`mfg=`) left out, so the same
+    card copied into several files with another maker named is one."""
+    said: dict[str, list[str]] = {}
+    depth, name = 0, ""
+    for line in logical_lines(text):
+        words = line.lower().split()
+        word = words[0] if words else ""
+        if depth == 0 and word in (".model", ".subckt") and len(words) > 1:
+            name = words[1]
+            said[name] = []
+        if depth > 0 or word in (".model", ".subckt"):
+            said.setdefault(name, []).append(" ".join(_MAKER.sub("", line.lower()).split()))
+        depth += word == ".subckt"
+        depth -= word == ".ends" and depth > 0
+    return {n: "\n".join(lines) for n, lines in said.items()}
+
+
+def kind_of(found: Found) -> str:
+    """What a card is, for the search's kind filter: the part type its own lines say
+    (`Found.likely`: diode, bjt, jfet, mosfet, opamp, triode), else "" (a `.subckt` only
+    its node count speaks for)."""
+    return found.likely or ""
 
 
 def index(work: Path, files: list[Path], progress: Progress) -> int:
     """Every card Add a model takes in `files` (Add a model's own parser), in
     `work/index.sqlite`: name, SPICE type, the part types it can be, a subcircuit's node
-    count and its file under `Models/`. Files with nothing to add are passed over.
-    Returns how many cards."""
+    count, its file under `Models/` and its kind (`kind_of`). Files with nothing to add are
+    passed over. Returns how many cards."""
     db_path = work / "index.sqlite"
     db_path.unlink(missing_ok=True)
     db = sqlite3.connect(db_path)
@@ -284,21 +321,158 @@ def index(work: Path, files: list[Path], progress: Progress) -> int:
             for done, path in enumerate(files):
                 if done % 50 == 0:
                     progress(done, len(files), "Indexing")
+                text = path.read_text("utf-8", errors="replace")
                 try:
-                    found = cards_in(path.read_text("utf-8", errors="replace"))
+                    found = cards_in(text)
                 except ModelError:
                     continue
                 file = path.relative_to(work).as_posix()
-                db.executemany("INSERT INTO cards VALUES (?, ?, ?, ?, ?)", [
-                    (f.name, f.spice_type, ",".join(f.part_types), len(f.nodes), file)
+                said = digests(text)
+                db.executemany("INSERT INTO cards VALUES (?, ?, ?, ?, ?, ?, ?)", [
+                    (f.name, f.spice_type, ",".join(f.part_types), len(f.nodes), file,
+                     kind_of(f), hashlib.sha1(said.get(f.name.lower(), f.name).encode(),
+                                              usedforsecurity=False).hexdigest()[:16])
                     for f in found
                 ])  # fmt: skip
                 rows += len(found)
             db.execute("CREATE INDEX cards_name ON cards (name COLLATE NOCASE)")
+            db.execute(f"PRAGMA user_version = {INDEX_VERSION}")
         progress(len(files), len(files), "Indexing")
     finally:
         db.close()
     return rows
+
+
+def _index_of(here: Path) -> sqlite3.Connection:
+    """The kept download's index, rebuilt from its files first when it's gone or older
+    than this code's (a download made by an earlier version)."""
+    db_path = here / "index.sqlite"
+    if db_path.exists():
+        db = sqlite3.connect(db_path)
+        if db.execute("PRAGMA user_version").fetchone()[0] == INDEX_VERSION:
+            return db
+        db.close()
+    files = sorted(p for p in (here / "Models").rglob("*") if p.is_file())
+    index(here, files, lambda _done, _of, _note="": None)
+    return sqlite3.connect(db_path)
+
+
+# a part's versions, by name: `2N3904`, `2n3904-OnSemi`, `2N3904_Cordell`, `TL072/301/TI`
+_SUFFIX = re.compile(r"[-_/ ]")
+SEARCH_MIN = 2  # characters typed before the search answers
+SEARCH_MAX = 200  # cards listed (whole parts: the last part's versions are all kept)
+
+
+def part_of(name: str) -> str:
+    """The part a card's name is a version of, in lower case: the name up to its first
+    `-`, `_`, `/` or space (`2n3904-OnSemi` → `2n3904`)."""
+    return _SUFFIX.split(name.lower(), maxsplit=1)[0] or name.lower()
+
+
+def _folder_rank(file: str) -> int:
+    """Where a version ranks by its folder, as the collection's own search window does
+    (`Scripts/form_spice.py`): a maker's folder, then `spice_complete`, then the rest."""
+    if file.startswith("Models/Manufacturer/"):
+        return 0
+    return 1 if file.startswith("Models/uncategorized/spice_complete/") else 2
+
+
+def folder_hint(file: str) -> str:
+    """A card's folder as a hint of its source: `Manufacturer/Texas Instruments`,
+    `spice_complete`, `Bordodynovs/cmp`."""
+    folder = PurePosixPath(file).parent.as_posix().removeprefix("Models/")
+    return folder.removeprefix("uncategorized/").replace(
+        "Bordodynovs Electronics Lib", "Bordodynovs"
+    )
+
+
+def search(
+    cache_dir: Path, query: str, kind: str = "", ours: Iterable[str] = ()
+) -> dict[str, object]:
+    """The kept collection's cards whose name holds `query` (any case), of `kind` (one of
+    `kind_of`'s; "" any, "other" only the unknown `.subckt`s), grouped by part (`part_of`):
+    the parts named `query` first, then those starting with it, then the rest; a part's
+    versions ranked by folder (`_folder_rank`), its own name before a suffixed one, the
+    first *suggested*. A part one of `ours` (our stock models' names) is a version of says
+    which. At most `SEARCH_MAX` cards; `more` when there were others."""
+    here = folder(cache_dir)
+    if here is None:
+        return {"downloaded": False, "parts": [], "more": False}
+    query = query.strip()
+    if len(query) < SEARCH_MIN:
+        return {"downloaded": True, "parts": [], "more": False}
+    like = "%" + re.sub(r"([%_\\])", r"\\\1", query) + "%"
+    sql = ("SELECT name, spice_type, kind, nodes, file, digest FROM cards "
+           "WHERE name LIKE ? ESCAPE '\\'")  # fmt: skip
+    args: list[str] = [like]
+    if kind:
+        sql += " AND kind = ?"
+        args.append("" if kind == "other" else kind)
+    db = _index_of(here)
+    try:
+        rows = db.execute(sql, args).fetchall()
+    finally:
+        db.close()
+    q = query.lower()
+    mine = {part_of(i): i for i in sorted(ours, key=len, reverse=True)}
+    parts: dict[str, list[tuple[str, str, str, int, str, str]]] = {}
+    for row in rows:
+        parts.setdefault(part_of(row[0]), []).append(row)
+    order = sorted(parts, key=lambda p: (p != q, not p.startswith(q), len(p), p))
+    listed: list[dict[str, object]] = []
+    count = 0
+    for part in order:
+        if count >= SEARCH_MAX:
+            break
+        ranked = sorted(parts[part], key=lambda r: (
+            _folder_rank(r[4]), r[0].lower() != part, len(r[0]), r[0].lower(), r[4]))  # fmt: skip
+        copies: dict[tuple[str, str], int] = {}  # one card in several files: listed once
+        versions = []
+        for row in ranked:
+            same = (row[0].lower(), row[5])
+            if same not in copies:
+                versions.append(row)
+            copies[same] = copies.get(same, -1) + 1
+        count += len(versions)
+        first = versions[0][0]
+        listed.append({"part": first if first.lower() == part else part.upper(),
+                       "ours": mine.get(part),
+                       "cards": [{"name": n, "spice_type": t, "kind": k, "nodes": nodes,
+                                  "file": f, "folder": folder_hint(f), "suggested": i == 0,
+                                  "copies": copies[(n.lower(), d)]}
+                                 for i, (n, t, k, nodes, f, d)
+                                 in enumerate(versions)]})  # fmt: skip
+    return {"downloaded": True, "parts": listed, "more": len(listed) < len(order)}
+
+
+def card_file(cache_dir: Path, file: str) -> tuple[str, str]:
+    """A picked card's file text (`file` under the download, as the search gave it: a
+    file the index doesn't hold is refused, so no other path is ever read) and the kept
+    commit, for the record's source (`record_source`)."""
+    here = folder(cache_dir)
+    kept = downloaded(cache_dir)
+    if here is None or kept is None:
+        raise CommunityError(GONE)
+    db = _index_of(here)
+    try:
+        hit = db.execute("SELECT 1 FROM cards WHERE file = ? LIMIT 1", (file,)).fetchone()
+    finally:
+        db.close()
+    if hit is None:
+        raise CommunityError(GONE)
+    try:
+        return (here / file).read_text("utf-8", errors="replace"), kept.commit
+    except OSError as err:
+        raise CommunityError(GONE) from err
+
+
+def record_source(file: str, name: str, commit: str) -> RecordSource:
+    """Where an added card came from, as its record keeps it: the file at the commit on
+    GitHub (the parts list says *the KiCad-Spice-Library's <file> at <commit>*)."""
+    return RecordSource(url=f"{HOME}/blob/{commit}/{file.replace(' ', '%20')}",
+                        retrieved=datetime.now(UTC).date().isoformat(),
+                        licence=f"{NAME} ({LICENCE} as a collection; the card its maker's terms)",
+                        original=USER, card=name)  # fmt: skip
 
 
 def remove(cache_dir: Path) -> None:

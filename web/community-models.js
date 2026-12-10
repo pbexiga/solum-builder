@@ -6,6 +6,7 @@
  */
 
 import { deleteJson, getJson, postProgress } from "./api.js";
+import { communitySearch } from "./community-search.js";
 import { h } from "./panels.js";
 
 /** @typedef {{commit: string, date: string, fetched: string, bytes: number, files: number, cards: number}} Downloaded */
@@ -22,10 +23,12 @@ export function downloadedText(d) {
 
 /**
  * The section, filled from the server's status; when the collection is kept, it asks
- * GitHub at once whether there's a newer copy (the user, 2026-12-10, D-497).
+ * GitHub at once whether there's a newer copy (the user, 2026-12-10, D-497); under it, the
+ * search (D-498), whose pick goes to `onPick`.
+ * @param {(card: import("./community-search.js").CommunityCard, part: import("./community-search.js").CommunityPart) => void} onPick
  * @returns {Promise<HTMLElement>}
  */
-export async function communitySection() {
+export async function communitySection(onPick) {
   const error = h("p", { class: "error", id: "community-error", role: "alert", hidden: "" });
   const body = h("div", { id: "community-body" });
   const fail = (/** @type {unknown} */ err) => {
@@ -103,7 +106,7 @@ export async function communitySection() {
       },
       () => (newer.textContent = "Couldn't check for updates"), // offline: the kept copy still works
     );
-    return [row, run.going];
+    return [row, run.going, communitySearch(onPick).el];
   };
   /** @type {Status} */
   const status = await getJson("api/models/community");

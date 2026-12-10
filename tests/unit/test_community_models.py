@@ -103,11 +103,12 @@ def test_download_keeps_the_models_text_files_and_indexes_their_cards(tmp_path: 
     assert files == ["Models/Diode/diodes.lib", "Models/Operational/TL072.sub",
                      "Models/Operational/notes.txt", "downloaded.json", "index.sqlite"]  # fmt: skip
     with sqlite3.connect(where / "index.sqlite") as db:
-        rows = db.execute("SELECT * FROM cards ORDER BY name").fetchall()
-    assert rows == [("1N4148", "D", "diode,led", 0, "Models/Diode/diodes.lib"),
-                    ("1N914", "D", "diode,led", 0, "Models/Diode/diodes.lib"),
+        rows = db.execute("SELECT name, spice_type, part_types, nodes, file, kind FROM cards "
+                          "ORDER BY name").fetchall()  # fmt: skip
+    assert rows == [("1N4148", "D", "diode,led", 0, "Models/Diode/diodes.lib", "diode"),
+                    ("1N914", "D", "diode,led", 0, "Models/Diode/diodes.lib", "diode"),
                     ("TL072", "SUBCKT", "opamp,mosfet,triode", 5,
-                     "Models/Operational/TL072.sub")]  # fmt: skip
+                     "Models/Operational/TL072.sub", "opamp")]  # fmt: skip
     assert {n for _d, _o, n in steps} == {"Downloading", "Unpacking", "Indexing"}
     assert all(0 <= d <= o for d, o, _n in steps)
 
@@ -225,3 +226,141 @@ def test_check_newer_compares_the_branch_with_the_kept_commit(tmp_path: Path) ->
     assert cm.check_newer(tmp_path, github(NEWER))["newer"] is True
     with pytest.raises(cm.CommunityError, match="Couldn't reach GitHub"):
         cm.check_newer(tmp_path, faked({cm.GITHUB.commit_url: OSError("down")}))
+
+
+# the search and the pick (K2, D-498): a collection with a part in several versions and copies
+BJTS = """.model 2N3904 NPN(IS=1E-14 BF=300 mfg=NXP)
+.model 2n3904-OnSemi npn IS=1.26e-10 BF=206
+.model 2N3904_Cordell NPN(IS=7f BF=416)
+.model 2N3904C NPN(IS=5f BF=500)
+.model BC549C NPN(IS=1f BF=500)
+.model 50%_part NPN(IS=1f)
+"""
+COPY = ".model 2N3904 NPN(IS=1E-14  BF=300 mfg=Philips)\n"  # the same card, another maker named
+OTHER = ".model 2N3904 NPN(IS=2E-14 BF=250)\n"  # another card of that name
+SUBCKTS = """* a 3-node subcircuit nothing says the kind of
+.subckt 2N3904_avalanche c b e
+R1 c e 1k
+.ends
+.subckt TL072 1 2 3 4 5
+R1 1 2 1G
+.ends
+"""
+BORDODYNOVS = f"{TOP}/Models/uncategorized/Bordodynovs Electronics Lib/cmp"
+SEARCHED = tarball({
+    f"{BORDODYNOVS}/standard.bjt": BJTS.encode(),
+    f"{BORDODYNOVS}/Original/standard.bjt": COPY.encode(),
+    f"{TOP}/Models/Manufacturer/NXP/bjt.lib": COPY.encode(),
+    f"{TOP}/Models/uncategorized/spice_complete/bjt.lib": OTHER.encode(),
+    f"{TOP}/Models/Operational/subs.lib": SUBCKTS.encode(),
+})  # fmt: skip
+
+
+@pytest.fixture
+def searched(tmp_path: Path) -> Path:
+    cm.download(tmp_path, quiet, github(body=SEARCHED))
+    return tmp_path
+
+
+def listed(found: dict[str, object]) -> list[tuple[str, str | None, list[tuple[str, str, int]]]]:
+    parts = found["parts"]
+    assert isinstance(parts, list)
+    return [(p["part"], p["ours"], [(c["name"], c["folder"], c["copies"]) for c in p["cards"]])
+            for p in parts]  # fmt: skip
+
+
+def test_search_groups_a_parts_versions_ranked_with_copies_folded(searched: Path) -> None:
+    found = cm.search(searched, "2n3904", ours=["2N3904", "BC549C", "TL072"])
+    assert listed(found) == [
+        ("2N3904", "2N3904", [
+            ("2N3904", "Manufacturer/NXP", 2),  # a maker's folder first; its two copies folded in
+            ("2N3904", "spice_complete", 0),  # then spice_complete: another card, kept
+            ("2n3904-OnSemi", "Bordodynovs/cmp", 0),  # then the rest, the shorter name first
+            ("2N3904_Cordell", "Bordodynovs/cmp", 0),
+            ("2N3904_avalanche", "Operational", 0),
+        ]),
+        ("2N3904C", None, [("2N3904C", "Bordodynovs/cmp", 0)]),  # a part of its own
+    ]  # fmt: skip
+    parts = found["parts"]
+    assert isinstance(parts, list)
+    assert [c["suggested"] for c in parts[0]["cards"]] == [True, False, False, False, False]
+    assert found["downloaded"] is True and found["more"] is False
+
+
+def test_search_by_kind_and_substring(searched: Path) -> None:
+    assert [p for p, _o, _c in listed(cm.search(searched, "3904", "other"))] == ["2N3904"]
+    assert listed(cm.search(searched, "3904", "other"))[0][2] == [
+        ("2N3904_avalanche", "Operational", 0)]  # fmt: skip
+    assert [p for p, _o, _c in listed(cm.search(searched, "07", "opamp"))] == ["TL072"]
+    assert listed(cm.search(searched, "549"))[0][:2] == ("BC549C", None)
+    assert listed(cm.search(searched, "50%")) == [
+        ("50%", None, [("50%_part", "Bordodynovs/cmp", 0)])
+    ]
+    assert listed(cm.search(searched, "%_p")) == listed(cm.search(searched, "50%"))
+    assert listed(cm.search(searched, "x%x")) == []  # % and _ are letters, not wildcards
+
+
+def test_search_answers_nothing_before_two_characters_or_a_download(
+    searched: Path, tmp_path_factory: pytest.TempPathFactory
+) -> None:
+    assert cm.search(searched, " 2 ") == {"downloaded": True, "parts": [], "more": False}
+    empty = tmp_path_factory.mktemp("none")
+    assert cm.search(empty, "2n3904") == {"downloaded": False, "parts": [], "more": False}
+
+
+def test_search_stops_after_whole_parts_past_its_limit(
+    searched: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(cm, "SEARCH_MAX", 2)
+    found = cm.search(searched, "2n3904")
+    assert [p for p, _o, _c in listed(found)] == ["2N3904"]  # its five versions all kept
+    assert found["more"] is True
+
+
+def test_an_index_from_an_older_version_is_rebuilt(searched: Path) -> None:
+    where = cm.folder(searched)
+    assert where is not None
+    with sqlite3.connect(where / "index.sqlite") as db:
+        db.execute("DROP TABLE cards")
+        db.execute("CREATE TABLE cards (name TEXT)")
+        db.execute("PRAGMA user_version = 0")
+    db.close()
+    assert listed(cm.search(searched, "bc549"))[0][0] == "BC549C"
+    (where / "index.sqlite").unlink()
+    assert listed(cm.search(searched, "bc549"))[0][0] == "BC549C"
+
+
+def test_card_file_reads_only_a_file_the_index_holds(searched: Path) -> None:
+    text, commit = cm.card_file(searched, "Models/Operational/subs.lib")
+    assert text == SUBCKTS and commit == COMMIT
+    for wrong in ("../downloaded.json", "Models/Operational/../../downloaded.json",
+                  "/etc/passwd", "index.sqlite", "Models/Operational/none.lib"):  # fmt: skip
+        with pytest.raises(cm.CommunityError, match="isn't in the downloaded"):
+            cm.card_file(searched, wrong)
+    cm.remove(searched)
+    with pytest.raises(cm.CommunityError, match="Search again"):
+        cm.card_file(searched, "Models/Operational/subs.lib")
+
+
+def test_record_source_names_the_file_at_the_commit() -> None:
+    from solum.model_origin import card_origin
+
+    source = cm.record_source("Models/Transistor/BJT/BJT.lib", "2N3904", COMMIT)
+    assert source.url == f"{cm.HOME}/blob/{COMMIT}/Models/Transistor/BJT/BJT.lib"
+    assert (source.original, source.card) == ("Added by you", "2N3904")
+    assert "GPL-3.0" in source.licence
+    spaced = cm.record_source("Models/uncategorized/Bordodynovs Electronics Lib/a.lib", "X", COMMIT)
+    assert card_origin({"source": spaced.model_dump()}) == (
+        "user", "the KiCad-Spice-Library's Models/uncategorized/Bordodynovs Electronics Lib/a.lib"
+        " at aaaaaaa")  # fmt: skip
+    assert card_origin({"source": {"url": "mine.lib", "original": "Added by you"}}) == (
+        "user", "mine.lib")  # fmt: skip
+
+
+def test_part_of_and_digests() -> None:
+    names = ("2n3904-OnSemi", "2N3904_Cordell", "TL072/301/TI", "BC549C", "-odd")
+    assert [cm.part_of(n) for n in names] == ["2n3904", "2n3904", "tl072", "bc549c", "-odd"]
+    said = cm.digests(BJTS + COPY + SUBCKTS)
+    # the last card of that name, its maker left out
+    assert said["2n3904"] == ".model 2n3904 npn(is=1e-14 bf=300 )"
+    assert said["tl072"] == ".subckt tl072 1 2 3 4 5\nr1 1 2 1g\n.ends"

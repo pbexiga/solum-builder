@@ -273,7 +273,7 @@ def unpack(tarball: Path, models: Path) -> list[Path]:
 
 # the index: one row per card Add a model takes (D-008: rebuilt from the files when gone
 # or older than this code's, `INDEX_VERSION`)
-INDEX_VERSION = 2  # 2: the kind and digest columns (D-498)
+INDEX_VERSION = 3  # 2: the kind and digest columns (D-498); 3: kinds of D-501
 _TABLE = ("CREATE TABLE cards (name TEXT NOT NULL, spice_type TEXT NOT NULL, "
           "part_types TEXT NOT NULL, nodes INTEGER NOT NULL, file TEXT NOT NULL, "
           "kind TEXT NOT NULL, digest TEXT NOT NULL)")  # fmt: skip
@@ -301,8 +301,8 @@ def digests(text: str) -> dict[str, str]:
 
 def kind_of(found: Found) -> str:
     """What a card is, for the search's kind filter: the part type its own lines say
-    (`Found.likely`: diode, bjt, jfet, mosfet, opamp, triode), else "" (a `.subckt` only
-    its node count speaks for)."""
+    (`Found.likely`: diode, bjt, jfet, mosfet, opamp, triode, ota, inverter), else "" (a
+    `.subckt` only its node count speaks for, or a part Add a model doesn't take)."""
     return found.likely or ""
 
 
@@ -357,6 +357,10 @@ def _index_of(here: Path) -> sqlite3.Connection:
     return sqlite3.connect(db_path)
 
 
+# parts we have under another name (D-501): the same chip in another number, compared with
+# ours first as a part we have is: an unbuffered hex inverter of the same process, the
+# LM13700 without its diode bias
+OURS_ALSO = {"cd4069ub": "CD4049UB", "mc14069ub": "CD4049UB", "lm13600": "LM13700"}
 # a part's versions, by name: `2N3904`, `2n3904-OnSemi`, `2N3904_Cordell`, `TL072/301/TI`
 _SUFFIX = re.compile(r"[-_/ ]")
 SEARCH_MIN = 2  # characters typed before the search answers
@@ -394,9 +398,10 @@ def search(
     part (`part_of`):
     the parts named `query` first, then those starting with it, then the rest; a part's
     versions ranked by folder (`_folder_rank`), its own name before a suffixed one, the
-    first *suggested*. A part one of `ours` (our stock models' names) is a version of says
-    which. At most `SEARCH_MAX` cards; `more` when there were others; `hidden`, with any
-    kind, how many unknown `.subckt`s also matched (names, copies counted once)."""
+    first *suggested*. A part one of `ours` (our stock models' names) is a version of, or
+    has under another name (`OURS_ALSO`), says which. At most `SEARCH_MAX` cards; `more`
+    when there were others; `hidden`, with any kind, how many unknown `.subckt`s also
+    matched (names, copies counted once)."""
     here = folder(cache_dir)
     if here is None:
         return {"downloaded": False, "parts": [], "more": False, "hidden": 0}
@@ -420,7 +425,9 @@ def search(
         hidden = len({(r[0].lower(), r[5]) for r in rows if not r[2]})
         rows = [r for r in rows if r[2]]
     q = query.lower()
-    mine = {part_of(i): i for i in sorted(ours, key=len, reverse=True)}
+    stock = sorted(ours, key=len, reverse=True)
+    mine = {part: i for part, i in OURS_ALSO.items() if i in stock}
+    mine |= {part_of(i): i for i in stock}
     parts: dict[str, list[tuple[str, str, str, int, str, str]]] = {}
     for row in rows:
         parts.setdefault(part_of(row[0]), []).append(row)

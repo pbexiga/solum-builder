@@ -841,7 +841,7 @@ def test_influence_route(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_model_kinds_say_what_add_a_model_takes(monkeypatch: pytest.MonkeyPatch) -> None:
     """D-485: the dialog's list, from `IMPORT_KINDS`, and what isn't imported yet."""
     body = client(monkeypatch, lambda _s: FakeEngine()).get("/api/models/kinds").json()
-    assert [k["name"] for k in body["kinds"]][-1] == "Triode"
+    assert [k["name"] for k in body["kinds"]][-1] == "CMOS inverter"
     assert body["kinds"][2] == {"name": "Op-amp", "holds": "a .subckt with +, −, V+, V− and out",
                                 "asked": "single, dual or quad"}  # fmt: skip
     assert body["not_yet"].startswith("pentodes and beam tetrodes")

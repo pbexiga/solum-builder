@@ -21,7 +21,7 @@ import { h } from "./panels.js";
 export function hiddenText(n, query = "") {
   if (!n) return "";
   const cards = `${n.toLocaleString("en-GB")} ${n === 1 ? "card" : "cards"}`;
-  const which = "(triacs, logic, regulators and the like): choose Unrecognised to see";
+  const which = "(triacs, logic, regulators, 555s and the like): choose Unrecognised to see";
   if (query) return `${cards} ${n === 1 ? "is" : "are"} called something like “${query}”, but we can't tell what kind of part ${n === 1 ? "it is" : "they are"} ${which} ${n === 1 ? "it" : "them"}.`;
   return ` Also ${cards} we can't tell the kind of ${which} ${n === 1 ? "it" : "them"}.`;
 }
@@ -35,11 +35,13 @@ export const KINDS = [
   ["mosfet", "MOSFETs"],
   ["opamp", "Op-amps"],
   ["triode", "Triodes"],
+  ["ota", "OTAs"],
+  ["inverter", "CMOS inverters"],
   ["other", "Unrecognised"],
 ];
 
 const CARD_KINDS = /** @type {Record<string, string>} */ ({ D: "diode", NPN: "NPN", PNP: "PNP", NJF: "N-JFET", PJF: "P-JFET", VDMOS: "MOSFET", NMOS: "MOSFET", PMOS: "MOSFET" });
-const SUBCKT_KINDS = /** @type {Record<string, string>} */ ({ opamp: "op-amp", mosfet: "MOSFET", triode: "triode" });
+const SUBCKT_KINDS = /** @type {Record<string, string>} */ ({ opamp: "op-amp", mosfet: "MOSFET", triode: "triode", bjt: "transistor", ota: "OTA", inverter: "CMOS inverter" });
 
 /**
  * What a card is, in a few words: `NPN`, `diode`, `op-amp .subckt`, `.subckt, 3 nodes`.

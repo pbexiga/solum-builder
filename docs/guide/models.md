@@ -71,12 +71,14 @@ Tools → **Add a model…** adds a part from a maker's SPICE file (`.lib`, `.mo
 
 | Kind | The file holds | You say |
 |---|---|---|
-| Diode, LED, transistor (BJT), JFET | a `.model` card (D, NPN or PNP, NJF or PJF) | which part it is |
+| Diode, LED, transistor (BJT), JFET | a `.model` card (D, NPN or PNP, NJF or PJF); for a transistor, a `.subckt` with collector, base and emitter too (one or two inside: a Darlington) | which part it is, and for a `.subckt` NPN or PNP |
 | MOSFET | a `.model` card (VDMOS, NMOS or PMOS), or a `.subckt` with drain, gate and source | its package, and for a `.subckt` its channel |
 | Op-amp | a `.subckt` with +, −, V+, V− and out | single, dual or quad |
 | Triode | a `.subckt` with plate, grid and cathode (Koren's and most published tube models) | its socket, its sheet's ratings and where to check it |
+| OTA | a `.subckt` with +, −, out, bias current in, V+ and V− (a dual's half: its diode bias and buffer too) | single or dual |
+| CMOS inverter | a `.subckt` of one inverter with in, out, V+ and V− (a 4049 or 4069) | nothing more: six to a package |
 
-Not yet: pentodes and beam tetrodes, chips other than op-amps (OTAs, the 4049, regulators, timers), potentiometers, transformers and inductors. A file with none of the kinds above is refused, saying what it looked for and what it found instead (*a `.model NPN` card inside a `.subckt` only*, *a pentode's 4-node `.subckt`*).
+Not yet: pentodes and beam tetrodes, regulators and 555 timers (ours run from the sheet's figures), logic, optocouplers, potentiometers, transformers and inductors. A file with none of the kinds above is refused, saying what it looked for and what it found instead (*a `.model NPN` card inside a `.subckt` only*, *a pentode's 4-node `.subckt`*).
 
 ![Add a model with a triode card chosen: the kinds it takes, its nodes, socket, ratings, where to check it and the caveat](img/add-model.png)
 

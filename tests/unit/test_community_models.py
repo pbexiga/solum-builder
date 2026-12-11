@@ -19,7 +19,7 @@ COMMIT = "a" * 40
 NEWER = "b" * 40
 TOP = f"KiCad-Spice-Library-{COMMIT}"
 DIODES = "* diodes\n.model 1N4148 D(IS=2.52n RS=0.568 N=1.752)\n.model 1N914 D(IS=2.52n)\n"
-OPAMP = ".SUBCKT TL072 1 2 3 4 5\nR1 1 2 1G\n.ENDS\n"
+OPAMP = ".SUBCKT TL072 1 2 3 4 5\nE1 5 0 1 2 1e5\n.ENDS\n"
 
 
 def tarball(files: dict[str, bytes], links: tuple[str, ...] = ()) -> bytes:
@@ -243,7 +243,17 @@ SUBCKTS = """* a 3-node subcircuit nothing says the kind of
 R1 c e 1k
 .ends
 .subckt TL072 1 2 3 4 5
-R1 1 2 1G
+E1 5 0 1 2 1e5
+.ends
+.subckt CD4069UB in out vdd vss
+M1 out in vss vss NI
+M2 out in vdd vdd PI
+.model NI NMOS
+.model PI PMOS
+.ends
+.subckt BC109_ZX 1 2 3
+Q1 1 2 3 Q109Z
+.model Q109Z NPN(BF=300)
 .ends
 """
 BORDODYNOVS = f"{TOP}/Models/uncategorized/Bordodynovs Electronics Lib/cmp"
@@ -365,4 +375,16 @@ def test_part_of_and_digests() -> None:
     said = cm.digests(BJTS + COPY + SUBCKTS)
     # the last card of that name, its maker left out
     assert said["2n3904"] == ".model 2n3904 npn(is=1e-14 bf=300 )"
-    assert said["tl072"] == ".subckt tl072 1 2 3 4 5\nr1 1 2 1g\n.ends"
+    assert said["tl072"] == ".subckt tl072 1 2 3 4 5\ne1 5 0 1 2 1e5\n.ends"
+
+
+def test_search_lists_transistor_and_inverter_subcircuits_and_ours_by_another_name(
+    searched: Path,
+) -> None:
+    """D-501: a wrapped transistor is a BJT; a 4069 an inverter, and a part we have (our
+    CD4049UB, `OURS_ALSO`)."""
+    assert [(p, [c[0] for c in cards]) for p, _o, cards in listed(
+        cm.search(searched, "zx", "bjt"))] == [("BC109", ["BC109_ZX"])]  # fmt: skip
+    assert listed(cm.search(searched, "4069", "inverter", ours=["CD4049UB"])) == [
+        ("CD4069UB", "CD4049UB", [("CD4069UB", "Operational", 0)])]  # fmt: skip
+    assert listed(cm.search(searched, "4069", "inverter"))[0][1] is None  # without ours, no

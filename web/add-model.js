@@ -15,19 +15,34 @@ import { h } from "./panels.js";
 import { inputRow } from "./tools.js";
 
 /** Part types a card can be added as, in words. */
-const ADD_AS = /** @type {Record<string, string>} */ ({ diode: "Diode", led: "LED", bjt: "Transistor (BJT)", jfet: "JFET", mosfet: "MOSFET", opamp: "Op-amp", triode: "Triode" });
-/** A subcircuit part's pins, as the server names them, and in words (op-amps D-195, MOSFETs D-441). */
+const ADD_AS = /** @type {Record<string, string>} */ ({ diode: "Diode", led: "LED", bjt: "Transistor (BJT)", jfet: "JFET", mosfet: "MOSFET", opamp: "Op-amp", triode: "Triode", ota: "OTA", inverter: "CMOS inverter" });
+/** A subcircuit part's pins, as the server names them, and in words (op-amps D-195, MOSFETs D-441, transistors, OTAs and inverters D-501). */
 const SUBCKT_PINS = /** @type {Record<string, string[][]>} */ ({
   opamp: [["+", "+ (non-inverting in)"], ["-", "− (inverting in)"], ["V+", "V+ (positive supply)"], ["V-", "V− (negative supply)"], ["out", "out"], ["", "not connected"]],
   mosfet: [["D", "D (drain)"], ["G", "G (gate)"], ["S", "S (source)"], ["", "not connected"]],
   triode: [["P", "P (plate)"], ["G", "G (grid)"], ["K", "K (cathode)"], ["", "not connected"]],
+  bjt: [["C", "C (collector)"], ["B", "B (base)"], ["E", "E (emitter)"], ["", "not connected"]],
+  ota: [["+", "+ (non-inverting in)"], ["-", "− (inverting in)"], ["out", "out"], ["iabc", "bias current in (IABC)"], ["V+", "V+ (positive supply)"], ["V-", "V− (negative supply)"], ["dbias", "diode bias (a dual's)"], ["bufin", "buffer in (a dual's)"], ["bufout", "buffer out (a dual's)"], ["", "not connected"]],
+  inverter: [["in", "in"], ["out", "out"], ["V+", "V+ (VDD)"], ["V-", "V− (VSS)"], ["", "not connected"]],
 });
 /** What the pin rows say about each part's check. */
 const PIN_HINT = /** @type {Record<string, string>} */ ({
   opamp: "They start in the usual order (+, −, V+, V−, out); makers' comments often say otherwise. The check wires it as a buffer and tells you if the order looks wrong.",
   mosfet: "They start from the nodes' names or the maker's comment, else drain, gate, source. A node left not connected (a thermal node) is held at 0 V: if the file has a plain three-pin version of the part, pick that one. The check holds it off and tells you if the order looks wrong.",
   triode: "They start from the nodes' names or the maker's comment, else plate, grid, cathode (Koren's order). A fourth or fifth node (a heater's) is held at the cathode. The check runs it at 9 V and tells you if the order looks wrong.",
+  bjt: "They start from the nodes' names or the maker's comment (TERMINALS: C B E), else collector, base, emitter. A fourth node (a substrate's) is held at 0 V. The check reads its gain at 1 mA, and again with collector and emitter swapped, and tells you if the order looks wrong.",
+  ota: "They start from the nodes' names, or the chip's pin numbers when its nodes are numbered so (an LM13700's), else +, −, out, bias, V+, V−. A dual's half has its diode bias and buffer too: put all nine and choose two to a package. The check runs it at ±15 V with 500 µA bias and tells you if the order looks wrong.",
+  inverter: "They start from the nodes' names or the maker's comment (Connections: In Out Vdd Vss), else in, out, V+, V−. It comes six to a package, as a 4049 or 4069. The check ties its input to its output on 9 V, reads its drive at 5 V, and tells you if the order looks wrong.",
 });
+/** Parts whose guessed pins are folded away, opened to change them (D-442, D-481, D-501). */
+const FOLDED = ["mosfet", "triode", "bjt"];
+/** How many to a package, per chip that asks (D-501: an inverter is always six). */
+const CHANNELS = /** @type {Record<string, string[][]>} */ ({
+  opamp: [["1", "one (a single)"], ["2", "two (a dual)"], ["4", "four (a quad)"]],
+  ota: [["1", "one (a single)"], ["2", "two (a dual)"]],
+});
+/** The polarity row per part: its label and its two choices. */
+const POLARITY = /** @type {Record<string, string[]>} */ ({ mosfet: ["Channel", "N-channel", "P-channel"], bjt: ["Type", "NPN", "PNP"] });
 
 /**
  * A subcircuit card's pin dropdowns as part `type`, one per node of its `.subckt`,
@@ -48,8 +63,8 @@ function pinRows(found, type, changed) {
   const rows = found.nodes.map((node, i) => h("div", { class: "form-row" }, [h("label", { for: `model-pin-${i}` }, [`Node ${node}`]), selects[i], h("span", { class: "unit" }, [])]));
   const said = found.comment ? [h("p", {}, ["The maker's comment above the .subckt line:"]), h("pre", { class: "model-comment" }, [found.comment])] : [];
   const inner = [h("p", {}, [`Which pin is on each of ${found.name}'s nodes, in the order its .subckt line gives them. ${PIN_HINT[type] ?? ""}`]), ...said, ...rows];
-  if (type !== "mosfet" && type !== "triode") return { pins: () => selects.map((s) => s.value), open: () => {}, el: h("div", { id: "model-pins" }, inner) };
-  // a MOSFET's nodes are nearly always drain, gate, source, a triode's named or Koren's order: folded, opened to change them or when the check refuses the order (D-442, D-481)
+  if (!FOLDED.includes(type)) return { pins: () => selects.map((s) => s.value), open: () => {}, el: h("div", { id: "model-pins" }, inner) };
+  // a MOSFET's nodes are nearly always drain, gate, source, a triode's named or Koren's order, a transistor's C B E: folded, opened to change them or when the check refuses the order (D-442, D-481, D-501)
   const summary = h("summary", {}, []);
   const sum = () => (summary.textContent = `Nodes: ${found.nodes.map((n, i) => `${n} ${selects[i].value || "not connected"}`).join(", ")} (change)`);
   sum();
@@ -141,11 +156,10 @@ export async function addModelSheet(onAdded) {
   const link = inputRow("model-datasheet", "Datasheet link", "https://… (optional)"); // the parts list's and Characteristics' Datasheet ↗ (D-489)
   link.input.type = "url";
   const channels = /** @type {HTMLSelectElement} */ (h("select", { id: "model-channels" }));
-  channels.replaceChildren(new Option("one (a single)", "1"), new Option("two (a dual)", "2"), new Option("four (a quad)", "4"));
   const channelRow = h("div", { class: "form-row", hidden: "" }, [h("label", { for: "model-channels" }, ["In a package"]), channels, h("span", { class: "unit" }, [])]);
   const polarity = /** @type {HTMLSelectElement} */ (h("select", { id: "model-polarity" }));
-  polarity.replaceChildren(new Option("N-channel", "n"), new Option("P-channel", "p"));
-  const polarityRow = h("div", { class: "form-row", hidden: "" }, [h("label", { for: "model-polarity" }, ["Channel"]), polarity, h("span", { class: "unit" }, [])]);
+  const polarityLabel = h("label", { for: "model-polarity" }, ["Channel"]);
+  const polarityRow = h("div", { class: "form-row", hidden: "" }, [polarityLabel, polarity, h("span", { class: "unit" }, [])]);
   const pack = /** @type {HTMLSelectElement} */ (h("select", { id: "model-package" }));
   pack.replaceChildren(...PACKAGES.map(([value, text]) => new Option(text, value)));
   const packSaid = h("p", { class: "hint-text", id: "model-package-said" }, []);
@@ -195,8 +209,17 @@ export async function addModelSheet(onAdded) {
     pins = rows?.pins ?? null;
     openPins = rows?.open ?? (() => {});
     pinsAt.replaceChildren(...(rows ? [rows.el] : []));
-    channelRow.hidden = !subckt || as.value !== "opamp";
-    polarityRow.hidden = !subckt || as.value !== "mosfet";
+    const sizes = CHANNELS[as.value];
+    channelRow.hidden = !subckt || !sizes;
+    channels.replaceChildren(...(sizes ?? []).map(([value, text]) => new Option(text, value)));
+    channels.value = as.value === "ota" && f?.guesses.ota?.includes("dbias") ? "2" : "1"; // a dual's half when its nine pins were found
+    const said = POLARITY[as.value];
+    polarityRow.hidden = !subckt || !said;
+    if (said) {
+      polarityLabel.textContent = said[0];
+      polarity.replaceChildren(new Option(said[1], "n"), new Option(said[2], "p"));
+      polarity.value = f?.polarity ?? "n"; // as its inner cards say
+    }
     packRow.hidden = as.value !== "mosfet";
     triodeAt.hidden = as.value !== "triode";
     if (f && triode && as.value === "triode") triode.fill(f);
@@ -205,8 +228,6 @@ export async function addModelSheet(onAdded) {
   const pickCard = () => {
     const f = found();
     as.replaceChildren(...(f?.part_types ?? []).map((t) => new Option(ADD_AS[t] ?? t, t)));
-    channels.value = "1";
-    polarity.value = f?.polarity ?? "n";
     pack.value = f?.package ?? "";
     packSaid.textContent = f?.package ? `Read from the file: “${f.package_said}”. Check it against the datasheet.` : "The file doesn't say which leg is which: the datasheet's package drawing does. Needed to put it on a board.";
     name.input.value = f?.suggested ?? card.value; // `<card>-mine` when the name's taken
@@ -263,7 +284,7 @@ export async function addModelSheet(onAdded) {
   polarity.addEventListener("change", changed);
   pack.addEventListener("change", changed);
   name.input.addEventListener("input", changed);
-  const ask = (/** @type {boolean} */ save) => postJson("api/models/import", { text: upload.text, filename: upload.filename, collection: upload.collection, card: card.value, part_type: as.value, id: name.input.value, datasheet: link.input.value, save, ...(as.value === "mosfet" && pack.value !== "none" ? { package: pack.value } : {}), ...(pins ? { pins: pins(), ...(as.value === "mosfet" ? { polarity: polarity.value } : as.value === "triode" ? {} : { channels: Number(channels.value) }) } : {}), ...(as.value === "triode" && triode ? triode.asked() : {}) });
+  const ask = (/** @type {boolean} */ save) => postJson("api/models/import", { text: upload.text, filename: upload.filename, collection: upload.collection, card: card.value, part_type: as.value, id: name.input.value, datasheet: link.input.value, save, ...(as.value === "mosfet" && pack.value !== "none" ? { package: pack.value } : {}), ...(pins ? { pins: pins(), ...(POLARITY[as.value] ? { polarity: polarity.value } : {}), ...(CHANNELS[as.value] ? { channels: Number(channels.value) } : {}) } : {}), ...(as.value === "triode" && triode ? triode.asked() : {}) });
   check.addEventListener("click", async () => {
     changed();
     check.setAttribute("aria-busy", "true");

@@ -430,6 +430,42 @@ def test_add_a_mosfet_subcircuit(page: Page, base_url: str, browser_errors: list
     expect(page.locator("#model-added")).to_contain_text("Added ACME7000")
 
 
+def test_add_a_transistor_ota_and_inverter_subcircuit(
+    page: Page, base_url: str, browser_errors: list[str]
+) -> None:
+    """D-501: a wrapped transistor offered only as one, NPN or PNP from its inner card, its
+    nodes folded as its TERMINALS line says; checked and added. An OTA numbered by its
+    chip's pins starts as a dual; a CMOS inverter asks neither type nor package size."""
+    lib = Path(__file__).parents[1] / "fixtures" / "models" / "subckts_own.lib"
+    open_circuit(page, base_url)
+    menu(page, "tools-menu", "menu-add-model")
+    page.locator("#model-file").set_input_files(
+        {"name": "s.lib", "mimeType": "text/plain", "buffer": lib.read_bytes()}
+    )
+    page.locator("#model-card").select_option("ACME125")
+    expect(page.locator("#model-as option")).to_have_text(["Transistor (BJT)"])
+    expect(page.locator("#model-polarity option")).to_have_text(["NPN", "PNP"])
+    expect(page.locator("#model-polarity")).to_have_value("p")
+    expect(page.locator("#model-pins summary")).to_have_text("Nodes: 1 E, 2 B, 3 C (change)")
+    expect(page.locator("#model-channels")).to_be_hidden()
+    page.locator("#model-card").select_option("AC109_ZX")
+    expect(page.locator("#model-polarity")).to_have_value("n")
+    page.locator("#model-check").click()
+    expect(page.locator("#model-result")).to_contain_text("VBE(on)")
+    page.locator("#model-add").click()
+    expect(page.locator("#model-added")).to_contain_text("Added AC109_ZX")
+    page.locator("#model-card").select_option("LM13700/ACME")
+    expect(page.locator("#model-as option").first).to_have_text("OTA")
+    expect(page.locator("#model-channels option")).to_have_text(["one (a single)", "two (a dual)"])
+    expect(page.locator("#model-channels")).to_have_value("2")
+    expect(page.locator("#model-pin-1")).to_have_value("dbias")
+    page.locator("#model-card").select_option("CD4069UBX")
+    expect(page.locator("#model-as option").first).to_have_text("CMOS inverter")
+    expect(page.locator("#model-channels")).to_be_hidden()
+    expect(page.locator("#model-polarity")).to_be_hidden()
+    expect(page.locator("#model-pin-3")).to_have_value("V-")
+
+
 def test_add_a_triode(page: Page, base_url: str, browser_errors: list[str]) -> None:
     """D-481: a triode .subckt offered as a triode first, its nodes folded, its socket, its
     family's check point and the caveat naming it; empty ratings say which rules go
@@ -481,7 +517,7 @@ def test_add_a_model_says_what_it_takes(
     open_circuit(page, base_url)
     menu(page, "tools-menu", "menu-add-model")
     expect(page.locator("#model-kinds")).to_contain_text(
-        "Takes: diode, LED, transistor (BJT), JFET, MOSFET, op-amp, triode."
+        "Takes: diode, LED, transistor (BJT), JFET, MOSFET, op-amp, triode, OTA, CMOS inverter."
     )
     pentode = ".SUBCKT 6550 1 2 3 4 ; P G1 C G2 (PENTODE)\nR1 1 3 1G\n.ENDS\n"
     page.locator("#model-file").set_input_files(

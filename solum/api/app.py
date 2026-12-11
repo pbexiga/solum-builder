@@ -509,8 +509,8 @@ class ModelImportRequest(BaseModel):
     part_type: ModelType = "bjt"
     id: str = ""
     pins: list[str] | None = None  # a .subckt's: the pin on each of its nodes
-    channels: int = 1  # an op-amp's: how many to a package
-    polarity: Literal["n", "p"] | None = None  # a MOSFET .subckt's channel (D-441)
+    channels: int | None = None  # a chip's: how many to a package (none: its usual, D-501)
+    polarity: Literal["n", "p"] | None = None  # a MOSFET or BJT .subckt's (D-441, D-501)
     package: str = ""  # a MOSFET's, one of `MOSFET_PACKAGES` ("" none, D-442)
     datasheet: str = Limit("", max_length=4000)  # its sheet's web address, optional (D-489)
     # a triode's (D-481): its socket, its sheet's ratings, one or two (plate V, grid V) points

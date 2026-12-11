@@ -223,7 +223,7 @@
         "ic": 0.2,
         "vce": 0.35
       },
-      "simulated": 79.4881,
+      "simulated": 73.7993,
       "datasheet": {
         "min": 20.0,
         "source": "TI 2N1302-2N1309 data sheet (bulletin DL-S 1136, August 1959), page 2: N-P-N design characteristics at 25 °C, 2N1308, hFE at IC 200 mA, VCE 0.35 V: 20 min"

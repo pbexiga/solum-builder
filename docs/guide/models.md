@@ -21,7 +21,7 @@ Each model is tagged with where its card came from:
 - **Estimate**: not a fit (no datasheet curves to fit to). Measure your part and enter its figures.
 - **Yours**: one you added.
 
-**Yours** and **Stock** show or hide each set. A part that isn't listed can still be used: any SPICE model, such as a part from LTspice's library or a maker's site, can be added with Tools → Add a model.
+**Yours** and **Stock** show or hide each set. A part that isn't listed can still be used: any SPICE model, such as a part from LTspice's library or a maker's site, can be added with Tools → Add a model. **Not here? Search the KiCad-Spice-Library**, under Find, opens Add a model's [search of that collection](#from-the-kicad-spice-library) with what you typed.
 
 ## Characteristics
 
@@ -67,7 +67,7 @@ A model is one typical part. Real ones vary: a J201's Idss runs from 0.2 to 1 mA
 
 ## Adding a model
 
-Tools → **Add a model…** adds a part from a maker's SPICE file (`.lib`, `.mod`). It takes these kinds (the dialog names them, with a link to this section):
+Tools → **Add a model…** adds a part from a maker's SPICE file (`.lib`, `.mod`), on the tab **From a file**, or from a community collection of models, on **From the KiCad-Spice-Library** ([below](#from-the-kicad-spice-library)). It takes these kinds (the dialog names them, with a link to this section):
 
 | Kind | The file holds | You say |
 |---|---|---|
@@ -80,7 +80,7 @@ Tools → **Add a model…** adds a part from a maker's SPICE file (`.lib`, `.mo
 
 Not yet: pentodes and beam tetrodes, regulators and 555 timers (ours run from the sheet's figures), logic, optocouplers, potentiometers, transformers and inductors. A file with none of the kinds above is refused, saying what it looked for and what it found instead (*a `.model NPN` card inside a `.subckt` only*, *a pentode's 4-node `.subckt`*).
 
-![Add a model with a triode card chosen: the kinds it takes, its nodes, socket, ratings, where to check it and the caveat](img/add-model.png)
+![Add a model on From a file, a triode card chosen: the kinds it takes, checked as a triode (suggested) and a MOSFET, its nodes, socket, ratings and where to check it](img/add-model.png)
 
 1. On **From a file**, choose the **File**; if it holds several models, pick one. Or, on **From the KiCad-Spice-Library**, find the part and pick one of its cards: it opens on its own page (**Back** returns to the results as you left them). A part we have our own of says so first, with **Compare with ours**.
 2. It's checked at once as every kind it could be: a `.model` card as the kind it names, a diode card as a diode and as an LED, a `.subckt` as each kind its nodes and what's inside fit. If only one fits, a line says what it is and whether it passed; if more, each is listed with its result and the one that passed is *suggested*: pick another if you know better. Give it a **Name in Solum Builder** (*2N3904-mine*). If you have the datasheet online, give its address as the **Datasheet link** (optional; it must start with `https://` or `http://`): the parts list and the Characteristics sheet link it as **Datasheet ↗**.
@@ -92,6 +92,20 @@ Not yet: pentodes and beam tetrodes, regulators and 555 timers (ours run from th
 5. **Add to my models**. It's in the model lists at once, and in Parts and datasheets as *Yours*.
 
 Your models are kept in the data folder with your circuits, on this machine. A model you add (other than a MOSFET given its package, or a triode in its socket) has no package or pin numbers, so the parts list can't say which leg is which (Problems notes it under *Before you build*).
+
+### From the KiCad-Spice-Library
+
+The [KiCad-Spice-Library](https://github.com/kicad-spice-library/KiCad-Spice-Library) is a community collection of about 50,000 SPICE models on GitHub, gathered from makers' sites and older libraries. It isn't part of KiCad, and it's GPL-3.0 as a collection (each card keeps its maker's terms). Solum Builder doesn't ship it: it's fetched only when you ask.
+
+![Add a model's KiCad-Spice-Library tab: the download's date and size, Up to date, and a search for TIP120 with its two versions, the first suggested](img/add-model-kicad.png)
+
+- **Download** fetches it from GitHub (about 13 MB, about 63 MB unpacked in the cache folder), with its progress; it takes a few seconds. This is the only time the app goes online on your behalf: nothing is sent but the request. Offline, it says so, and **From a file** still works.
+- Once it's here, opening the tab asks GitHub whether there's a newer copy: *Up to date*, or *An updated library exists* with **Update**. **Remove** deletes the download and frees the space (so does emptying the cache folder; download it again any time).
+- Type two letters or more of a part's name in **Find**, and narrow it by kind if you like. A part's versions are listed together (the collection often has several: `2N3904`, `2N3904-OnSemi`, `2N3904_Cordell`), a maker's own folder first, the first *suggested*; a card the collection holds in several files is listed once. Subcircuits whose kind can't be told (triacs, logic, regulators, 555s) are left out unless you choose **Unrecognised**: the line under Find says how many matched.
+- Pick a card and it opens on its own page, checked at once, as a chosen file is ([steps](#adding-a-model) 2 to 5). Its name starts as the card's with `-kicad` (*TIP120-kicad*), so it's told from ours at a glance. **Back** returns to the results as you left them.
+- A part we have our own of is marked *we have our own*. Its page says how theirs compares, and **Compare with ours** opens the two side by side: our record's datasheet checks run on their card too (the sheet's figure, ours, theirs, which meets it), and Characteristics draws theirs over ours. Then **Use ours** (nothing is added) or **Import theirs**. The collection's quality varies: a generic germanium card standing in for an AC127 shows up here.
+
+A model added from the collection says where it came from in Parts and datasheets: *Added by you from the KiCad-Spice-Library's Models/…/BJT.lib at 3d7c89f*, with a link to that file on GitHub at that copy.
 
 ### Bringing your own tube model
 

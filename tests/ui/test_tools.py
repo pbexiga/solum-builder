@@ -5,7 +5,9 @@ check the pages show it."""
 
 import re
 import shutil
+import threading
 from collections.abc import Iterator
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
@@ -17,7 +19,7 @@ from solum.config import Settings
 from solum.settings_file import SETTINGS_FILE
 from tests.ui.conftest import open_circuit, reload_kept, run, wait_for_update
 from tests.ui.test_editor import menu
-from tests.unit.test_community_models import COMMIT, github, quiet, tarball
+from tests.unit.test_community_models import COMMIT, GOOD, commit_json, github, quiet, tarball
 
 
 def test_unit_converter(page: Page, base_url: str, browser_errors: list[str]) -> None:
@@ -559,6 +561,11 @@ def test_add_a_model_says_what_it_takes(
     page.locator("#model-guide").click()
     frame = page.frame_locator("#manual .manual-frame")
     expect(frame.locator("h2#adding-a-model")).to_be_visible()
+    # the guide opens over Add a model, and closing it goes back there (the user, 2026-12-11)
+    page.locator("#manual .sheet-close").click()
+    expect(page.locator("#manual")).to_have_count(0)
+    expect(page.locator("#new-model")).to_be_visible()
+    expect(page.locator("#model-error")).to_contain_text("6550")
 
 
 @pytest.fixture
@@ -616,6 +623,70 @@ def test_add_a_model_from_the_kicad_spice_library(
     expect(page.locator("#model-from-file #model-form")).to_have_count(1)
     expect(page.locator("#model-card")).to_be_hidden()
     browser_errors[:] = [e for e in browser_errors if "status of 422" not in e]
+
+
+def test_parts_and_datasheets_searches_the_kicad_spice_library(
+    page: Page, base_url: str, collection: None
+) -> None:
+    """K3: the parts list's *Not here?* opens Add a model's own search of the collection
+    (one module, D-498), on its tab, with what was typed in Find."""
+    page.route("**/api/models/community/newer", lambda r: r.fulfill(json={"newer": False}))
+    open_circuit(page, base_url)
+    menu(page, "tools-menu", "menu-parts")
+    page.locator("#parts-search").fill("bc109")
+    page.locator("#parts-kicad").click()
+    expect(page.locator("#parts-datasheets")).to_have_count(0)
+    expect(page.locator("#model-tab-kicad")).to_have_attribute("aria-selected", "true")
+    expect(page.locator("#community-find")).to_have_value("bc109")
+    expect(page.locator("#community-find")).to_be_focused()
+    page.locator('.community-card[data-card="BC109C"]').click()
+    expect(page.locator("#model-id")).to_have_value("BC109C-kicad")
+
+
+@pytest.fixture
+def local_github(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """GitHub's two addresses served from this machine (D-497): the commit and the small
+    tarball the unit tests use; nothing touches the network."""
+    answers = {"/commit": commit_json(COMMIT), f"/tarball/{COMMIT}": GOOD}
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            body = answers.get(self.path)
+            self.send_response(200 if body else 404)
+            self.end_headers()
+            self.wfile.write(body or b"")
+
+        def log_message(self, *_: Any) -> None:
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    at = f"http://127.0.0.1:{server.server_port}"
+    monkeypatch.setattr(community_models, "GITHUB", community_models.Source(
+        commit_url=f"{at}/commit", tarball_url=at + "/tarball/{commit}"))  # fmt: skip
+    yield
+    server.shutdown()
+
+
+def test_the_kicad_spice_library_downloads_and_is_removed(
+    page: Page, base_url: str, ui_settings: Settings, local_github: None
+) -> None:
+    """K1, through the browser (D-497): Download fetches, unpacks and indexes the
+    collection with its progress, *Up to date* against the commit served; the search then
+    finds its cards; Remove gives the Download button back."""
+    open_circuit(page, base_url)
+    menu(page, "tools-menu", "menu-add-model")
+    page.locator("#model-tab-kicad").click()
+    page.locator("#community-download").click()
+    expect(page.locator("#community-downloaded")).to_contain_text("3 models", timeout=30000)
+    expect(page.locator("#community-newer")).to_have_text("Up to date")
+    expect(page.locator("#community-update")).to_be_hidden()
+    page.locator("#community-find").fill("1n41")
+    expect(page.locator('.community-card[data-card="1N4148"]')).to_be_visible()
+    page.locator("#community-remove").click()
+    expect(page.locator("#community-download")).to_be_visible()
+    expect(page.locator("#community-find")).to_have_count(0)
+    assert community_models.downloaded(ui_settings.cache_dir) is None
 
 
 def test_the_add_a_model_window_grows_downwards(page: Page, base_url: str) -> None:

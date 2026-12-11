@@ -509,8 +509,12 @@ function partEntry(e) {
   ]);
 }
 
-/** Tools → Parts and datasheets (9c): every model the app knows, by type. */
-export async function partsSheet() {
+/**
+ * Tools → Parts and datasheets (9c): every model the app knows, by type; *Not here?* opens
+ * Add a model's search of the KiCad-Spice-Library with what was typed in Find (K3).
+ * @param {(query: string) => void} searchKicad
+ */
+export async function partsSheet(searchKicad) {
   /** @type {import("./parts.js").PartEntry[]} */
   const entries = await getJson("api/models/catalogue");
   const search = /** @type {HTMLInputElement} */ (h("input", { id: "parts-search", type: "search", autocomplete: "off", spellcheck: "false", placeholder: "e.g. 2N5089, germanium, op-amp" }));
@@ -534,6 +538,8 @@ export async function partsSheet() {
   };
   search.addEventListener("input", show);
   show();
+  const kicad = h("button", { type: "button", class: "link-button", id: "parts-kicad" }, ["Search the KiCad-Spice-Library"]);
+  kicad.addEventListener("click", () => searchKicad(search.value.trim()));
   sheet({
     title: "Parts and datasheets",
     id: "parts-datasheets",
@@ -541,6 +547,7 @@ export async function partsSheet() {
     body: [
       h("p", {}, ["Every part model Solum Builder simulates with, and where each came from. Open one for what its datasheet covers. Any SPICE model, such as a part from LTspice's library or a maker's site, can be added with Tools → Add a model."]),
       h("div", { class: "form-row parts-find" }, [h("label", { for: "parts-search" }, ["Find"]), search, h("span", { class: "segmented", role: "group", "aria-label": "Show" }, filters)]),
+      h("p", { class: "hint-text parts-kicad" }, ["Not here? ", kicad]),
       list,
     ],
   });

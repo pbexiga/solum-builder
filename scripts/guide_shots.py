@@ -481,7 +481,25 @@ def add_model(page: Page, base: str) -> None:
     page.locator("#model-file").set_input_files(str(lib))
     page.locator("#model-card").select_option("A12AU7")
     page.wait_for_selector("#model-caveat:not(:empty)")
+    checking = page.locator("#new-model").get_by_text("Checking…").first
+    checking.wait_for(state="detached", timeout=60_000)
     shoot(page, "add-model", "#new-model")
+
+
+def add_model_kicad(page: Page, base: str) -> None:
+    """Add a model's KiCad-Spice-Library tab with a search for TIP120 (D-497, D-498): the
+    collection downloaded from GitHub first, through the app's own endpoint (a network
+    fetch of about 13 MB, once per run)."""
+    page.goto(base)
+    if not page.request.get(f"{base}api/models/community").json()["downloaded"]:
+        page.request.post(f"{base}api/models/community/download", data={}, timeout=300_000)
+    opened(page, base, probe=None)
+    menu(page, "tools-menu", "menu-add-model")
+    page.locator("#model-tab-kicad").click()
+    page.locator("#community-find").fill("tip120")
+    page.wait_for_selector('.community-card[data-card="TIP120"]')
+    page.wait_for_selector("#community-newer:not(:text('Checking'))")
+    shoot(page, "add-model-kicad", "#new-model")
 
 
 def characteristics(page: Page, base: str) -> None:
@@ -759,6 +777,7 @@ SHOTS: dict[str, Callable[[Page, str], None]] = {
     "settings-mac": settings_mac,
     "calculators": calculators,
     "add-model": add_model,
+    "add-model-kicad": add_model_kicad,
     "characteristics": characteristics,
     "audio-large": audio_large,
     "readme": readme,

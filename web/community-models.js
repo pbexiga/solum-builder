@@ -24,11 +24,13 @@ export function downloadedText(d) {
 /**
  * The section, filled from the server's status; when the collection is kept, it asks
  * GitHub at once whether there's a newer copy (the user, 2026-12-10, D-497); under it, the
- * search (D-498), whose pick goes to `onPick`.
+ * search (D-498), whose pick goes to `onPick`, its Find starting with `query` (the parts
+ * list's way in, K3).
  * @param {(card: import("./community-search.js").CommunityCard, part: import("./community-search.js").CommunityPart) => void} onPick
+ * @param {string} [query]
  * @returns {Promise<HTMLElement>}
  */
-export async function communitySection(onPick) {
+export async function communitySection(onPick, query = "") {
   const error = h("p", { class: "error", id: "community-error", role: "alert", hidden: "" });
   const body = h("div", { id: "community-body" });
   const fail = (/** @type {unknown} */ err) => {
@@ -106,7 +108,7 @@ export async function communitySection(onPick) {
       },
       () => (newer.textContent = "Couldn't check for updates"), // offline: the kept copy still works
     );
-    return [row, run.going, communitySearch(onPick).el];
+    return [row, run.going, communitySearch(onPick, query).el];
   };
   /** @type {Status} */
   const status = await getJson("api/models/community");

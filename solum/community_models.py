@@ -67,7 +67,8 @@ class CommunityError(Exception):
 @dataclass(frozen=True)
 class Source:
     """Where the collection is fetched from: the branch's newest commit (one GitHub API
-    call) and a commit's tarball (codeload). Tests point it at a local server."""
+    call) and a commit's tarball (codeload). Read when a fetch starts (`GITHUB`, unless
+    one is given), so the UI tests point it at a local server."""
 
     commit_url: str = (
         "https://api.github.com/repos/kicad-spice-library/KiCad-Spice-Library/commits/master"
@@ -125,9 +126,9 @@ def _opened(fetch: Fetch, url: str) -> Iterator[IO[bytes]]:
         yield body
 
 
-def newest(fetch: Fetch = open_url, source: Source = GITHUB) -> Commit:
+def newest(fetch: Fetch = open_url, source: Source | None = None) -> Commit:
     """The branch's newest commit, from GitHub's API (one call of its 60 an hour)."""
-    with _opened(fetch, source.commit_url) as body:
+    with _opened(fetch, (source or GITHUB).commit_url) as body:
         try:
             answer = json.loads(body.read(1_000_000))
             return Commit(str(answer["sha"]), str(answer["commit"]["committer"]["date"]))
@@ -160,7 +161,7 @@ _busy = threading.Lock()
 
 
 def download(
-    cache_dir: Path, progress: Progress, fetch: Fetch = open_url, source: Source = GITHUB
+    cache_dir: Path, progress: Progress, fetch: Fetch = open_url, source: Source | None = None
 ) -> Downloaded:
     """Fetch the branch's newest commit, unpack and index it, and keep it in place of any
     older one. Written in a temporary folder and renamed when whole: nothing is kept from a
@@ -168,6 +169,7 @@ def download(
     if not _busy.acquire(blocking=False):
         raise CommunityError(BUSY)
     try:
+        source = source or GITHUB
         commit = newest(fetch, source)
         top = root(cache_dir)
         try:
@@ -506,7 +508,7 @@ def status(cache_dir: Path) -> dict[str, object]:
 
 
 def check_newer(
-    cache_dir: Path, fetch: Fetch = open_url, source: Source = GITHUB
+    cache_dir: Path, fetch: Fetch = open_url, source: Source | None = None
 ) -> dict[str, object]:
     """Whether the branch has moved past the kept commit (one API call, never automatic)."""
     commit = newest(fetch, source)

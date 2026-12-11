@@ -22,12 +22,14 @@ import { h } from "./panels.js";
  * Tools → Add a model (9c): a card from a file or the collection, checked, then added to
  * your models.
  * @param {() => Promise<void>} onAdded refreshes the app's model lists
+ * @param {string | null} [kicad] open on *From the KiCad-Spice-Library*, its Find starting
+ *   with this (the parts list's *Not here?*, K3); null opens on *From a file*
  */
-export async function addModelSheet(onAdded) {
+export async function addModelSheet(onAdded, kicad = null) {
   const kinds = /** @type {Kinds} */ (await getJson("api/models/kinds"));
   const form = cardForm(onAdded, () => /** @type {HTMLElement | null} */ (view.el.querySelector(".sheet-close"))?.focus()); // Add is spent: keep Esc working
   const guide = h("button", { type: "button", class: "link-button", id: "model-guide" }, ["How Add a model works…"]);
-  guide.addEventListener("click", () => manualSheet("models#adding-a-model"));
+  guide.addEventListener("click", () => manualSheet("models#adding-a-model", { over: true }));
   // From a file
   const file = /** @type {HTMLInputElement} */ (h("input", { type: "file", id: "model-file", accept: ".lib,.mod,.model,.txt,.cir,.sp,.spi" }));
   const fileSlot = h("div", {});
@@ -42,7 +44,7 @@ export async function addModelSheet(onAdded) {
   });
   // From the KiCad-Spice-Library: the list, or a card's page
   const usedOurs = h("p", { class: "ok", id: "model-use-ours", hidden: "" }, []);
-  const list = await communitySection((c, part) => open(c, part));
+  const list = await communitySection((c, part) => open(c, part), kicad ?? "");
   const head = h("div", { id: "community-card-head" });
   const ours = h("div", { id: "community-ours", hidden: "" });
   const kicadSlot = h("div", {});
@@ -109,5 +111,6 @@ export async function addModelSheet(onAdded) {
     body: [h("div", { class: "segmented model-tabs", role: "tablist", "aria-label": "Where from" }, [fileTab, kicadTab]), filePane, kicadPane],
     foot: form.buttons,
   });
-  show(false);
+  show(kicad !== null);
+  if (kicad !== null) /** @type {HTMLElement | null} */ (kicadPane.querySelector("#community-find, #community-download"))?.focus();
 }

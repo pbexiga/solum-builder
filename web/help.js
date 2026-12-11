@@ -21,8 +21,10 @@ const SVG = "http://www.w3.org/2000/svg";
  * name, D-312) shows the page it is on in a tab of its own, or in the Mac app outside
  * its window. Escape closes it from inside the page too.
  * @param {string} [page] the page to open on (the first page when left out)
+ * @param {{over?: boolean}} [opts] `over`: opened from another sheet (Add a model's link),
+ *   which it opens over and closing goes back to
  */
-export function manualSheet(page = "") {
+export function manualSheet(page = "", { over = false } = {}) {
   const frame = /** @type {HTMLIFrameElement} */ (h("iframe", { class: "manual-frame", src: `manual/${page}`, title: "Solum Builder guide" }));
   // shown once its page has drawn: an empty frame is painted white over a dark theme (D-333)
   frame.addEventListener("load", () => frame.classList.add("loaded"), { once: true });
@@ -31,7 +33,7 @@ export function manualSheet(page = "") {
   const popOut = /** @type {HTMLAnchorElement} */ (h("a", { id: "manual-pop-out", class: "button icon-button", href: frame.src, target: "_blank", rel: "noopener", title: "Open this page in its own tab or window", "aria-label": "Open this page in its own tab or window" }, [popOutIcon()]));
   const onPage = () => (popOut.href = frame.contentWindow?.location.href ?? frame.src); // the page shown now
   for (const type of ["pointerdown", "focus", "click", "auxclick"]) popOut.addEventListener(type, onPage);
-  const { close } = sheet({ title: "Documentation", id: "manual", wide: true, head: [popOut], body: [frame] });
+  const { close } = sheet({ title: "Documentation", id: "manual", wide: true, over, head: [popOut], body: [frame] });
   const onMessage = (/** @type {MessageEvent} */ e) => {
     if (!frame.isConnected) return window.removeEventListener("message", onMessage);
     if (e.source === frame.contentWindow && e.data === "manual-close") close();

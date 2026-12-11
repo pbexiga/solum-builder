@@ -164,7 +164,7 @@ export function appMenus(host, schematic, app) {
       "-",
       { label: "Stripboard layout", id: "menu-board", hint: "the Board button", checked: app.boardShown(), run: () => app.toggleBoard() },
       "-",
-      { label: "Parts and datasheets…", id: "menu-parts", hint: "every model, its sheet and caveats", run: () => app.report(partsSheet()) },
+      { label: "Parts and datasheets…", id: "menu-parts", hint: "every model, its sheet and caveats", run: () => app.report(partsSheet((q) => app.report(addModelSheet(app.refreshModels, q)))) },
       { label: "Add a model…", id: "menu-add-model", hint: "from a maker's SPICE file", run: () => app.report(addModelSheet(app.refreshModels)) },
     ];
   }

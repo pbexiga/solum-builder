@@ -1160,7 +1160,7 @@ table.readout tr.rail th { color: var(--text-2); }
 #calculators .sheet-body { overflow-x: hidden; }
 /* Parts and datasheets: its top held, growing downwards as parts are shown, so the filters
    don't move when a toggle shows fewer (centred, the whole sheet jumped). */
-#parts-datasheets.sheet { align-self: flex-start; }
+#parts-datasheets.sheet { align-self: flex-start; height: calc(100vh - 32px); } /* full height: the list changes inside a still frame as Find narrows it */
 .calculator > p:first-child { margin-top: 0; }
 .calculator > .explain { margin-bottom: 12px; }
 #calculators .tool-result h3 { margin: 10px 0 2px; font-size: inherit; color: var(--text); }

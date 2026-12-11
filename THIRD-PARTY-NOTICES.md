@@ -93,6 +93,16 @@ starter follows. Solum Builder is not connected with any of them.
 - `tests/fixtures/nam/`: random-weight test models made for this project with
   neural-amp-modeler (MIT); no amp capture or recording ships.
 
+## Not in this repository, downloaded only when you ask
+
+**The KiCad-Spice-Library** (https://github.com/kicad-spice-library/KiCad-Spice-Library),
+a community collection of SPICE models: GPL-3.0 as a collection, each card under its
+maker's terms. Not part of KiCad, and not shipped with Solum Builder: Tools → Add a model
+→ **From the KiCad-Spice-Library** downloads its `Models/` folder from GitHub into the
+cache folder when you press **Download**, and **Remove** deletes it. A card you add from
+it is copied into your models with its source (the file on GitHub at the copy you
+downloaded) and keeps its terms.
+
 ## Not in this repository, installed when the image is built
 
 ngspice 44.2 (BSD-3-Clause; built from the project's source release, as for the Mac app below), and from PyPI: FastAPI (MIT), Uvicorn

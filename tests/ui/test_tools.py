@@ -200,6 +200,22 @@ def test_parts_and_datasheets(page: Page, base_url: str, browser_errors: list[st
     expect(sheet).to_have_count(0)
 
 
+def test_the_parts_list_holds_its_height_as_find_narrows(page: Page, base_url: str) -> None:
+    """D-504: Parts and datasheets is full height, so the list changes inside a still
+    frame as Find narrows it."""
+    page.set_viewport_size({"width": 1280, "height": 900})
+    open_circuit(page, base_url)
+    menu(page, "tools-menu", "menu-parts")
+    box = page.locator("#parts-datasheets")
+    expect(box).to_be_visible()
+    full = box.bounding_box()
+    page.locator("#parts-search").fill("2n5089")
+    expect(page.locator("#parts-datasheets .part-entry")).not_to_have_count(0)
+    narrowed = box.bounding_box()
+    assert full and narrowed and full == narrowed
+    assert full["height"] == pytest.approx(900 - 32, abs=1)
+
+
 def test_a_tubes_characteristics_open_over_the_parts_list(
     page: Page, base_url: str, browser_errors: list[str]
 ) -> None:
@@ -689,26 +705,60 @@ def test_the_kicad_spice_library_downloads_and_is_removed(
     assert community_models.downloaded(ui_settings.cache_dir) is None
 
 
-def test_the_add_a_model_window_grows_downwards(page: Page, base_url: str) -> None:
-    """K2c: Add a model's top stays put as it grows (as the Calculators', D-361): its two
-    tabs and a file's card filled in all start at the same height."""
+def test_add_a_model_is_one_height_with_its_buttons_at_the_foot(
+    page: Page, base_url: str, collection: None
+) -> None:
+    """D-504: Add a model keeps one height on both tabs, empty, with a list and with a
+    card, its buttons always at the foot: Check again and Add greyed with no card, Back on
+    the KiCad tab only (greyed on the list, live on a card's page)."""
+    page.route("**/api/models/community/newer", lambda r: r.fulfill(json={"newer": False}))
     page.set_viewport_size({"width": 1280, "height": 1000})
     open_circuit(page, base_url)
     menu(page, "tools-menu", "menu-add-model")
-    box = page.locator("#new-model")
-    empty = box.bounding_box()
-    page.locator("#model-tab-kicad").click()
-    other = box.bounding_box()
-    page.locator("#model-tab-file").click()
+    box, foot = page.locator("#new-model"), page.locator("#new-model > .sheet-foot")
+    check, add, back = (page.locator(f"#model-{b}") for b in ("check", "add", "back"))
+    boxes = {}
+
+    def seen(name: str) -> None:
+        boxes[name] = box.bounding_box()
+        sheet, under = boxes[name], foot.bounding_box()
+        assert (
+            sheet
+            and under
+            and under["y"] + under["height"] == pytest.approx(sheet["y"] + sheet["height"], abs=1.5)
+        ), name  # the foot at the bottom
+
+    expect(check).to_be_disabled()
+    expect(add).to_be_disabled()
+    expect(back).to_be_hidden()  # not on From a file at all
+    seen("file, empty")
     lib = Path(__file__).parents[1] / "fixtures" / "models" / "subckts_own.lib"
     page.locator("#model-file").set_input_files(
         {"name": "s.lib", "mimeType": "text/plain", "buffer": lib.read_bytes()}
     )
     expect(page.locator("#model-card")).to_be_visible()
-    filled = box.bounding_box()
-    assert empty and other and filled
-    assert empty["y"] == other["y"] == filled["y"]
-    assert filled["height"] > empty["height"]
+    expect(check).to_be_enabled()
+    expect(back).to_be_hidden()
+    seen("file, a card")
+    page.locator("#model-tab-kicad").click()
+    expect(back).to_be_visible()
+    expect(back).to_be_disabled()
+    expect(check).to_be_disabled()
+    expect(add).to_be_disabled()
+    seen("kicad, empty")
+    page.locator("#community-find").fill("bc")
+    expect(page.locator(".community-card")).not_to_have_count(0)
+    seen("kicad, a list")
+    page.locator('.community-card[data-card="BC109C"]').click()
+    expect(page.locator("#model-add")).to_be_enabled()
+    expect(back).to_be_enabled()
+    expect(check).to_be_enabled()
+    seen("kicad, a card")
+    back.click()
+    expect(back).to_be_disabled()
+    expect(add).to_be_disabled()
+    assert len({(round(b["y"]), round(b["height"])) for b in boxes.values() if b}) == 1, boxes
+    assert boxes["file, empty"] and boxes["file, empty"]["height"] == pytest.approx(636, abs=1)
 
 
 def test_action_buttons_stay_in_view_as_a_form_scrolls(page: Page, base_url: str) -> None:

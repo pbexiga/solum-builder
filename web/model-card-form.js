@@ -174,8 +174,9 @@ export function suggestedType(types, checks) {
 
 /**
  * The form. `load` fills it with a file's cards (`chosen` picked, else the first; a
- * collection's card alone, without the Card row); `back`, when given, puts a Back button
- * at its foot.
+ * collection's card alone, without the Card row); `goBack`, when given, makes the foot's
+ * Back live. The foot's buttons are always there, greyed with no card; Back only where
+ * `backShown` says (the KiCad tab, D-504).
  * @param {() => Promise<void>} onAdded refreshes the app's model lists
  * @param {() => void} spent after Add (focus somewhere that keeps Esc working)
  */
@@ -202,16 +203,16 @@ export function cardForm(onAdded, spent) {
   /** @type {(() => string[]) | null} */
   let pins = null;
   let openPins = () => {};
-  const back = h("button", { type: "button", class: "aside", id: "model-back", hidden: "" }, ["Back"]);
-  const check = h("button", { type: "button", id: "model-check" }, ["Check again"]);
+  const back = /** @type {HTMLButtonElement} */ (h("button", { type: "button", class: "aside", id: "model-back", hidden: "", disabled: "" }, ["Back"]));
+  const check = /** @type {HTMLButtonElement} */ (h("button", { type: "button", id: "model-check", disabled: "" }, ["Check again"]));
   const add = /** @type {HTMLButtonElement} */ (h("button", { type: "button", class: "primary", id: "model-add", disabled: "" }, ["Add to my models"]));
   const error = h("p", { class: "error", id: "model-error", role: "alert", hidden: "" });
   const result = h("div", { class: "tool-result", id: "model-result" });
   const choose = h("div", { hidden: "" }, [cardRow, typesAt, channelRow, polarityRow, packRow, pinsAt, triodeAt, name.row, link.row, result]);
-  const buttons = h("div", { id: "model-buttons", hidden: "" }, [back, check, add]); // the sheet's foot: in view as the form scrolls
+  const buttons = h("div", { id: "model-buttons" }, [back, check, add]); // the sheet's foot, always shown: greyed with no card (D-504)
   const shown = (/** @type {boolean} */ on) => {
     choose.hidden = !on;
-    buttons.hidden = !on;
+    check.disabled = !on;
   };
   /** @type {CardSource & {cards: FoundCard[]}} */
   let upload = { text: "", filename: "", collection: "", cards: [] };
@@ -423,7 +424,7 @@ export function cardForm(onAdded, spent) {
       clear();
       shown(false);
       onBack = goBack ?? null;
-      back.hidden = !goBack;
+      back.disabled = !goBack;
       try {
         const body = await postJson("api/models/import", source);
         upload = { ...source, cards: body.cards };
@@ -438,11 +439,17 @@ export function cardForm(onAdded, spent) {
         fail(err);
       }
     },
+    /** Back in the foot or not (the KiCad tab only, D-504). @param {boolean} on */
+    backShown(on) {
+      back.hidden = !on;
+    },
     /** Empty again (another tab, or Back). */
     reset() {
       round++;
       clear();
       shown(false);
+      onBack = null;
+      back.disabled = true;
       upload = { text: "", filename: "", collection: "", cards: [] };
     },
   };

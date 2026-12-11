@@ -3,8 +3,8 @@
  * yours) and *From the KiCad-Spice-Library* (the collection's download and search, D-497,
  * D-498; a card picked opens its page in the tab, with Back to the results). Both fill the
  * one card form (`model-card-form.js`): checked as every part type the card fits, then
- * added. A part we have shows *Compare with ours* first (D-499). The window's top holds
- * still as it grows (as the Calculators', D-361).
+ * added. A part we have shows *Compare with ours* first (D-499). One fixed height on both
+ * tabs, the buttons always at its foot (D-504).
  */
 
 import { getJson, postJson } from "./api.js";
@@ -101,6 +101,7 @@ export async function addModelSheet(onAdded, kicad = null) {
     file.value = "";
     usedOurs.hidden = true;
     results();
+    form.backShown(kicad);
     (kicad ? kicadSlot : fileSlot).append(form.el);
   };
   fileTab.addEventListener("click", () => show(false));

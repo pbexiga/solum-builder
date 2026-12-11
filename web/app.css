@@ -1102,8 +1102,10 @@ table.readout tr.rail th { color: var(--text-2); }
 #model-characteristics .characteristics-plot, #community-compare .characteristics-plot { min-height: 320px; }
 /* Tools → Add a model (9c) */
 /* its top held still as it grows, as the Calculators' (D-361; K2c) */
-#new-model.sheet { align-self: flex-start; margin-top: max(0px, calc((100vh - 832px) / 2)); max-height: min(800px, calc(100vh - 32px)); }
-#new-model .sheet-body { overflow-x: hidden; }
+/* Add a model: one fixed height on both tabs (the KiCad list's plus the foot), the body filling it
+   and the buttons always at the foot; a long card scrolls inside (D-504). */
+#new-model.sheet { height: min(636px, calc(100vh - 32px)); }
+#new-model .sheet-body { flex: 1; min-height: 0; overflow-x: hidden; }
 #new-model .model-tabs { margin: 0 0 14px; }
 #new-model .model-tabs [aria-selected="true"] { background: var(--info-bg); border-color: var(--accent); color: var(--text); }
 #new-model [role="tabpanel"][hidden], #new-model #community-card[hidden], #new-model #community-ours[hidden] { display: none; }

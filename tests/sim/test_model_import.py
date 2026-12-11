@@ -13,7 +13,13 @@ import pytest
 from solum import model_checks
 from solum.circuit.build import CircuitBuilder
 from solum.circuit.schema import Circuit
-from solum.model_import import TubeSpec, check_apart, engine_measure, make_model
+from solum.model_import import (
+    CHECKS,
+    TubeSpec,
+    check_apart,
+    engine_measure,
+    make_model,
+)
 from solum.models import ModelError, ModelLibrary, load_models
 from solum.netlist import Op, generate_netlist
 from solum.probe import part_view
@@ -295,3 +301,69 @@ def test_the_fit_skills_tool_takes_a_published_triode_card(
     assert "(sgn(V(7))*pwr(V(7),EX))" in card
     record = json.loads((tmp_path / "models" / "triode" / "AX7-koren.json").read_text())
     assert 0.5e-3 < record["validation"][0]["simulated"] < 2e-3
+
+
+# D-501: transistors (a Darlington too), OTAs and CMOS inverters from a .subckt
+SUBCKTS = (Path(__file__).parents[1] / "fixtures" / "models" / "subckts_own.lib").read_text()
+MODELS = Path(__file__).parents[2] / "library" / "models"
+
+
+def test_a_wrapped_transistor_measures_as_its_card_and_refuses_a_wrong_order(
+    engine: NativeNgspice,
+) -> None:
+    """D-501: Zetex's style, one Q in a .subckt, measures as its card added plainly; every
+    wrong order of its three nodes is refused (the base astray gains under 5 or can't be
+    held at 1 mA; collector and emitter swapped gains less than turned round); a PNP
+    Darlington checks, its readings plausible; a circuit with it runs, its currents read
+    through the meters."""
+    measure = engine_measure(engine)
+    added = make_model(SUBCKTS, "AC109_ZX", "bjt", "AC109-kicad", "z.lib", LIBRARY, measure)
+    assert all(c["plausible"] for c in added.checks)
+    card = next(ln for ln in SUBCKTS.splitlines() if ln.startswith(".MODEL AC109 "))
+    plain = make_model(card + "\n", "AC109", "bjt", "AC109-card", "z.lib", LIBRARY, measure)
+    wrapped = {c["quantity"]: c["value"] for c in added.checks}
+    for c in plain.checks:
+        assert wrapped[c["quantity"]] == pytest.approx(c["value"], rel=1e-3, abs=1e-9)
+    for order in itertools.permutations("CBE"):
+        if order == ("C", "B", "E"):
+            continue
+        with pytest.raises(ModelError, match=r"pin order (is probably|may be) wrong"):
+            make_model(SUBCKTS, "AC109_ZX", "bjt", "A", "z.lib", LIBRARY, measure, list(order))
+    darl = make_model(SUBCKTS, "ACME125", "bjt", "A125", "d.lib", LIBRARY, measure)
+    got = {c["quantity"]: c["value"] for c in darl.checks}
+    assert darl.model.polarity == "p" and all(c["plausible"] for c in darl.checks)
+    # at 1 mA its 150 Ω holds the output transistor off: one transistor's gain over its
+    # base resistor's load (a TIP125's card reads 15); the tester's few µA don't turn it on
+    assert 10 < got["hfe"] < 30 and got["tester_hfe"] < 1
+    lib = ModelLibrary({**{i: LIBRARY.get(i) for i in LIBRARY.ids()}, "AC109-kicad": added.model})
+    b = (
+        CircuitBuilder("stage").part("V1", "vsource", "vc", "0", value=9)
+        .part("R1", "resistor", "vc", "c", value=1e3).part("R2", "resistor", "vc", "b", value=2e6)
+        .part("Q1", "bjt", "c", "b", "0", model="AC109-kicad")
+    )  # fmt: skip
+    op = Simulator(engine, lib).op(b.build())
+    assert op.currents["Q1.ic"] / op.currents["Q1.ib"] == pytest.approx(wrapped["hfe"], rel=0.25)
+
+
+def test_our_own_ota_and_inverter_cards_added_as_a_users_measure_as_ours(
+    engine: NativeNgspice,
+) -> None:
+    """D-501: our CA3080 and CD4049UB subcircuits, added from their files as a user's
+    would be, read what our records do; the CA3080 with its inputs swapped is refused."""
+    measure = engine_measure(engine)
+    chips = (("ota", "CA3080", "CA3080"), ("inverter", "CD4049UB", "CD4049UB_INV"))
+    for kind, stock, card in chips:
+        text = (MODELS / kind / f"{stock}.lib").read_text()
+        added = make_model(text, card, kind, f"{stock}-mine", "ours.lib", LIBRARY, measure)
+        assert all(c["plausible"] for c in added.checks), added.checks
+        ours = {(v.quantity, tuple(v.conditions.items())): v.simulated
+                for v in LIBRARY.get(stock).info.validation}  # fmt: skip
+        for check, (quantity, at, _range) in zip(added.checks, CHECKS[kind], strict=True):
+            if (quantity, tuple(at.items())) in ours:
+                assert check["value"] == pytest.approx(
+                    ours[(quantity, tuple(at.items()))], rel=0.01
+                )
+    text = (MODELS / "ota" / "CA3080.lib").read_text()
+    with pytest.raises(ModelError, match="flows the other way"):
+        make_model(text, "CA3080", "ota", "X", "ours.lib", LIBRARY, measure,
+                   ["-", "+", "out", "iabc", "V+", "V-"])  # fmt: skip

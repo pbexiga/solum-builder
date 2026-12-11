@@ -1,0 +1,53 @@
+* Subcircuits for Tools -> Add a model's tests (D-501), written for these tests in the
+* styles makers' files use (Zetex's wrapped transistors, the TI Darlington library's
+* TERMINALS line). Not real parts: the values are round numbers near a BC109's and a TIP120's.
+*
+*   ACME  AC109 Spice model
+*
+.SUBCKT AC109_ZX 1 2 3
+*
+Q1 1 2 3 AC109
+*
+.MODEL AC109 NPN IS=1.8E-14 BF=400 BR=35 NF=1 VAF=80 IKF=.14 RB=.5 RE=.6 RC=.25
+.ENDS
+*
+* A PNP Darlington, emitter first on its line
+.SUBCKT ACME125 1 2 3
+*    TERMINALS:  E B C
+Q1 3 2 4 QPWR .1
+Q2 3 4 1 QPWR
+R1 2 4  10K
+R2 4 1  150
+.MODEL QPWR PNP (IS=6P BF=100 VAF=100 BR=4 RE=.3 RB=1.3 RC=.13)
+.ENDS
+*
+* An NPN Darlington whose inner card shares the PNP one's name
+.SUBCKT ACME120 1 2 3
+*    TERMINALS:  C B E
+Q1 1 2 4 QPWR .1
+Q2 1 4 3 QPWR
+R1 2 4  10K
+R2 4 3  150
+.MODEL QPWR NPN (IS=6P BF=100 VAF=100 BR=4 RE=.3 RB=1.3 RC=.13)
+.ENDS
+*
+* A hex inverter's one gate, as a CMOS library writes it
+.SUBCKT CD4069UBX 6  1   4   3
+*Connections     In Out Vdd Vss
+M2 1 6 3 3 INVN
+M3 1 6 4 4 INVP
+.MODEL INVN NMOS (LEVEL=1 VTO=1.5 KP=2.9M LAMBDA=1.87M)
+.MODEL INVP PMOS (LEVEL=1 VTO=-1.5 KP=2M LAMBDA=1.87M)
+.ENDS
+*
+* An OTA numbered by its chip's pins, half A of a dual
+.SUBCKT LM13700/ACME 1 2 3 4 5 6 7 8 11
+R1 1 6 1G
+R2 2 6 1G
+R3 3 4 1G
+R4 5 6 1G
+R5 7 8 1G
+R6 11 6 1G
+Q1 11 7 8 QN
+.MODEL QN NPN (BF=100)
+.ENDS

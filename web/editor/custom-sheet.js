@@ -68,8 +68,8 @@ export function openCustomSwitch(spec) {
       h("p", { class: "hint" }, ["Each position joins each pole's common to one throw, or leaves it open. The lugs are named as the schematic draws them."]),
       row("Name", nameBox), row("Poles", poles), row("Throws", throws), row("Positions", count), row("Drawn as", look),
       grid, error,
-      h("div", { class: "popup-buttons" }, [cancel, apply]),
     ],
+    foot: h("div", {}, [cancel, apply]),
   });
   cancel.addEventListener("click", () => opened.close());
   apply.addEventListener("click", async () => {

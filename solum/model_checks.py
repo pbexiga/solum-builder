@@ -116,13 +116,16 @@ def _bjt_held(
 ) -> dict[str, float]:
     """The operating point with the collector held at `vce`, or at `vcb` above the base
     (old sheets: "VCB = 0"), and exactly `ic` flowing (the base resistor from 10 V is
-    trimmed until it does)."""
+    trimmed until it does: scaled by how far the current is off, inside the bracket the
+    tries so far give, so a Darlington, barely on until its base-emitter resistor is
+    overcome, can't send it swinging between off and flat out; D-501)."""
     sign = 1.0 if model.polarity == "n" else -1.0
     if (vce is None) == (vcb is None):
         raise ValueError("give vce or vcb")
     plus, minus, volts = ("VC", "0", vce) if vcb is None else ("VC", "b", vcb)
     rb = (10.0 - 0.65) / (ic / 250.0 if vcb is None else ic)
-    for _ in range(12):
+    low, high = 0.0, math.inf  # base resistors found too small (too much current), too large
+    for _ in range(HELD_STEPS):
         b = (
             CircuitBuilder("held")
             .part("V1", "vsource", plus, minus, value=sign * float(volts or 0.0))
@@ -131,8 +134,20 @@ def _bjt_held(
             .part("Q1", "bjt", "VC", "b", "0", model=model.id)
         )  # fmt: skip
         op = _op(engine, models, b)
-        rb *= abs(op["Q1.ic"]) / ic
+        got = abs(op["Q1.ic"])
+        if abs(got - ic) <= HELD_RTOL * ic:
+            break
+        low, high = (max(low, rb), high) if got > ic else (low, min(high, rb))
+        step = rb * got / ic
+        if not low < step < high:  # past what's known: halve the bracket (in log)
+            step = math.sqrt(low * high) if low > 0 and high < math.inf else (
+                rb * 100 if high == math.inf else rb / 100)  # fmt: skip
+        rb = step
     return {"vbe": sign * op["b"], "hfe": op["Q1.ic"] / op["Q1.ib"]}
+
+
+HELD_STEPS = 60  # tries at most to hold a transistor's collector current
+HELD_RTOL = 1e-7  # held when this close (a plain transistor: in three or four tries)
 
 
 def bjt_hfe(

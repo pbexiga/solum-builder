@@ -4,16 +4,22 @@ code, Parts and datasheets (9c), and About. Every number comes from the server; 
 check the pages show it."""
 
 import re
+import shutil
+import threading
+from collections.abc import Iterator
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
 import pytest
 from playwright.sync_api import Page, Route, expect
 
+from solum import community_models
 from solum.config import Settings
 from solum.settings_file import SETTINGS_FILE
 from tests.ui.conftest import open_circuit, reload_kept, run, wait_for_update
 from tests.ui.test_editor import menu
+from tests.unit.test_community_models import COMMIT, GOOD, commit_json, github, quiet, tarball
 
 
 def test_unit_converter(page: Page, base_url: str, browser_errors: list[str]) -> None:
@@ -194,6 +200,22 @@ def test_parts_and_datasheets(page: Page, base_url: str, browser_errors: list[st
     expect(sheet).to_have_count(0)
 
 
+def test_the_parts_list_holds_its_height_as_find_narrows(page: Page, base_url: str) -> None:
+    """D-504: Parts and datasheets is full height, so the list changes inside a still
+    frame as Find narrows it."""
+    page.set_viewport_size({"width": 1280, "height": 900})
+    open_circuit(page, base_url)
+    menu(page, "tools-menu", "menu-parts")
+    box = page.locator("#parts-datasheets")
+    expect(box).to_be_visible()
+    full = box.bounding_box()
+    page.locator("#parts-search").fill("2n5089")
+    expect(page.locator("#parts-datasheets .part-entry")).not_to_have_count(0)
+    narrowed = box.bounding_box()
+    assert full and narrowed and full == narrowed
+    assert full["height"] == pytest.approx(900 - 32, abs=1)
+
+
 def test_a_tubes_characteristics_open_over_the_parts_list(
     page: Page, base_url: str, browser_errors: list[str]
 ) -> None:
@@ -280,7 +302,7 @@ def test_parts_list_words(js: Page) -> None:
     assert r["tabs"] == [["plate", "plate-pedal"], ["grid", None]]
 
 
-def test_add_a_model(page: Page, base_url: str) -> None:
+def test_add_a_model(page: Page, base_url: str, browser_errors: list[str]) -> None:
     """9c: a maker's file uploaded, a card checked, then added: it's in the parts list."""
     open_circuit(page, base_url)
     menu(page, "tools-menu", "menu-add-model")
@@ -293,12 +315,18 @@ def test_add_a_model(page: Page, base_url: str) -> None:
     )
     expect(page.locator("#model-card option")).to_have_count(2)
     page.locator("#model-card").select_option("D1N4148X")
-    expect(page.locator("#model-as option")).to_have_text(["Diode", "LED"])
+    # K2c: checked as both at once; an LED's forward voltage isn't a 1N4148's
+    expect(page.locator("#model-types .model-type-name")).to_have_text(["Diode", "LED"])
+    expect(page.locator('#model-types [data-type="diode"] .model-verdict')).to_have_text(
+        "✓ Checks pass"
+    )
+    expect(page.locator('#model-types [data-type="led"] .model-verdict')).to_contain_text("wrong")
+    expect(page.locator(".model-suggested")).to_have_count(1)
+    expect(page.locator('#model-types [data-type="diode"] .model-suggested')).to_be_visible()
+    expect(page.locator('#model-types input[value="diode"]')).to_be_checked()
     expect(page.locator("#model-id")).to_have_value("D1N4148X")
     page.locator("#model-id").fill("D-ui-acme")
     page.locator("#model-datasheet").fill("https://example.com/d1n4148x.pdf")  # D-489
-    expect(page.locator("#model-add")).to_be_disabled()
-    page.locator("#model-check").click()
     result = page.locator("#model-result")
     expect(result).to_contain_text("Forward voltage")
     expect(result).to_contain_text("Cleaned for the simulator: moved iave=200m")
@@ -341,6 +369,9 @@ def test_add_a_model(page: Page, base_url: str) -> None:
         {"name": "x.lib", "mimeType": "text/plain", "buffer": stock.encode()}
     )
     expect(page.locator("#model-id")).to_have_value("1N4148-mine")
+    browser_errors[:] = [
+        e for e in browser_errors if "status of 422" not in e
+    ]  # refused types (K2c)
 
 
 def test_add_an_op_amp(page: Page, base_url: str, browser_errors: list[str]) -> None:
@@ -353,7 +384,10 @@ def test_add_an_op_amp(page: Page, base_url: str, browser_errors: list[str]) -> 
         {"name": "tl072.lib", "mimeType": "text/plain", "buffer": lib.read_bytes()}
     )
     expect(page.locator("#model-card option")).to_have_text(["TL072 (.subckt, 5 nodes)"])
-    expect(page.locator("#model-as option")).to_have_text(["Op-amp", "MOSFET", "Triode"])  # D-441
+    expect(page.locator("#model-types .model-type-name")).to_have_text(["Op-amp", "MOSFET"])
+    expect(page.locator('#model-types [data-type="mosfet"] .model-verdict')).to_contain_text(
+        "✗ Refused: Held off"
+    )  # checked as a MOSFET too (K2c)
     expect(page.locator("#model-polarity")).to_be_hidden()
     expect(page.locator(".model-comment")).to_contain_text("NON-INVERTING INPUT")
     expect(page.locator("#model-pin-0")).to_have_value("+")
@@ -362,7 +396,7 @@ def test_add_an_op_amp(page: Page, base_url: str, browser_errors: list[str]) -> 
     page.locator("#model-pin-0").select_option("-")
     page.locator("#model-pin-1").select_option("+")
     page.locator("#model-check").click()
-    expect(page.locator("#new-model .error")).to_contain_text("pin order is probably wrong")
+    expect(page.locator("#model-error")).to_contain_text("pin order is probably wrong")
     browser_errors[:] = [e for e in browser_errors if "status of 422" not in e]  # the refusal
     page.locator("#model-pin-0").select_option("+")
     page.locator("#model-pin-1").select_option("-")
@@ -371,6 +405,9 @@ def test_add_an_op_amp(page: Page, base_url: str, browser_errors: list[str]) -> 
     expect(page.locator("#model-result")).to_contain_text("Output as a buffer")
     page.locator("#model-add").click()
     expect(page.locator("#model-added")).to_contain_text("Added TL072-ui")
+    browser_errors[:] = [
+        e for e in browser_errors if "status of 422" not in e
+    ]  # refused types (K2c)
 
 
 def test_add_a_mosfet_subcircuit(page: Page, base_url: str, browser_errors: list[str]) -> None:
@@ -395,7 +432,7 @@ def test_add_a_mosfet_subcircuit(page: Page, base_url: str, browser_errors: list
     )
     expect(page.locator("#model-package")).to_have_value("")  # NFET1's file doesn't say
     page.locator("#model-card").select_option("ACME250")
-    expect(page.locator("#model-as option")).to_have_text(["MOSFET", "Op-amp", "Triode"])
+    expect(page.locator("#model-types .model-type-name")).to_have_text(["MOSFET", "Op-amp"])
     expect(page.locator("#model-polarity")).to_have_value("p")
     expect(page.locator("#model-channels")).to_be_hidden()
     expect(page.locator("#model-pins summary")).to_have_text(
@@ -404,8 +441,8 @@ def test_add_a_mosfet_subcircuit(page: Page, base_url: str, browser_errors: list
     page.locator("#model-check").click()
     expect(page.locator("#model-result")).to_contain_text("On-resistance")
     page.locator("#model-add").click()  # no package said: asked for one
-    expect(page.locator("#new-model .error")).to_contain_text("Choose its package")
-    page.locator("#model-as").select_option("opamp")  # the rows follow the part, unfolded
+    expect(page.locator("#model-error")).to_contain_text("Choose its package")
+    page.locator('#model-types input[value="opamp"]').check()  # the rows follow it, unfolded
     expect(page.locator("#model-pin-4")).to_have_value("out")
     expect(page.locator("#model-polarity")).to_be_hidden()
     expect(page.locator("#model-package")).to_be_hidden()
@@ -419,7 +456,7 @@ def test_add_a_mosfet_subcircuit(page: Page, base_url: str, browser_errors: list
     page.locator("#model-pin-2").select_option("D")
     page.locator("#model-pins summary").click()  # folded again: a refusal opens it
     page.locator("#model-check").click()
-    expect(page.locator("#new-model .error")).to_contain_text("pin order is probably wrong")
+    expect(page.locator("#model-error")).to_contain_text("pin order is probably wrong")
     expect(page.locator("#model-pin-0")).to_be_visible()
     browser_errors[:] = [e for e in browser_errors if "status of 422" not in e]  # the refusal
     page.locator("#model-pin-0").select_option("D")
@@ -428,6 +465,48 @@ def test_add_a_mosfet_subcircuit(page: Page, base_url: str, browser_errors: list
     expect(page.locator("#model-result")).to_contain_text("On-resistance")
     page.locator("#model-add").click()
     expect(page.locator("#model-added")).to_contain_text("Added ACME7000")
+    browser_errors[:] = [
+        e for e in browser_errors if "status of 422" not in e
+    ]  # refused types (K2c)
+
+
+def test_add_a_transistor_ota_and_inverter_subcircuit(
+    page: Page, base_url: str, browser_errors: list[str]
+) -> None:
+    """D-501: a wrapped transistor offered only as one, NPN or PNP from its inner card, its
+    nodes folded as its TERMINALS line says; checked and added. An OTA numbered by its
+    chip's pins starts as a dual; a CMOS inverter asks neither type nor package size."""
+    lib = Path(__file__).parents[1] / "fixtures" / "models" / "subckts_own.lib"
+    open_circuit(page, base_url)
+    menu(page, "tools-menu", "menu-add-model")
+    page.locator("#model-file").set_input_files(
+        {"name": "s.lib", "mimeType": "text/plain", "buffer": lib.read_bytes()}
+    )
+    page.locator("#model-card").select_option("ACME125")
+    expect(page.locator("#model-type")).to_contain_text("Transistor (BJT)")  # one: no choice
+    expect(page.locator("#model-polarity option")).to_have_text(["NPN", "PNP"])
+    expect(page.locator("#model-polarity")).to_have_value("p")
+    expect(page.locator("#model-pins summary")).to_have_text("Nodes: 1 E, 2 B, 3 C (change)")
+    expect(page.locator("#model-channels")).to_be_hidden()
+    page.locator("#model-card").select_option("AC109_ZX")
+    expect(page.locator("#model-polarity")).to_have_value("n")
+    page.locator("#model-check").click()
+    expect(page.locator("#model-result")).to_contain_text("VBE(on)")
+    page.locator("#model-add").click()
+    expect(page.locator("#model-added")).to_contain_text("Added AC109_ZX")
+    page.locator("#model-card").select_option("LM13700/ACME")
+    expect(page.locator("#model-types .model-type-name").first).to_contain_text("OTA")
+    expect(page.locator("#model-channels option")).to_have_text(["one (a single)", "two (a dual)"])
+    expect(page.locator("#model-channels")).to_have_value("2")
+    expect(page.locator("#model-pin-1")).to_have_value("dbias")
+    page.locator("#model-card").select_option("CD4069UBX")
+    expect(page.locator("#model-types .model-type-name").first).to_contain_text("CMOS inverter")
+    expect(page.locator("#model-channels")).to_be_hidden()
+    expect(page.locator("#model-polarity")).to_be_hidden()
+    expect(page.locator("#model-pin-3")).to_have_value("V-")
+    browser_errors[:] = [
+        e for e in browser_errors if "status of 422" not in e
+    ]  # refused types (K2c)
 
 
 def test_add_a_triode(page: Page, base_url: str, browser_errors: list[str]) -> None:
@@ -442,7 +521,8 @@ def test_add_a_triode(page: Page, base_url: str, browser_errors: list[str]) -> N
         {"name": "t.lib", "mimeType": "text/plain", "buffer": lib.read_bytes()}
     )
     page.locator("#model-card").select_option("A12AU7")
-    expect(page.locator("#model-as option")).to_have_text(["Triode", "MOSFET"])
+    expect(page.locator("#model-types .model-type-name").nth(0)).to_contain_text("Triode")
+    expect(page.locator("#model-types .model-type-name").nth(1)).to_have_text("MOSFET")
     expect(page.locator("#model-pins summary")).to_have_text("Nodes: A P, G G, K K (change)")
     expect(page.locator("#model-va")).to_have_value("250")
     expect(page.locator("#model-vgk")).to_have_value("-8.5")  # a 12AU7's sheet point
@@ -458,7 +538,7 @@ def test_add_a_triode(page: Page, base_url: str, browser_errors: list[str]) -> N
     page.locator("#model-pin-2").select_option("P")
     page.locator("#model-pins summary").click()  # folded again: a refusal opens it
     page.locator("#model-check").click()
-    expect(page.locator("#new-model .error")).to_contain_text("node order is probably wrong")
+    expect(page.locator("#model-error")).to_contain_text("node order is probably wrong")
     expect(page.locator("#model-pin-0")).to_be_visible()
     browser_errors[:] = [e for e in browser_errors if "status of 422" not in e]  # the refusal
     page.locator("#model-pin-0").select_option("P")
@@ -471,30 +551,238 @@ def test_add_a_triode(page: Page, base_url: str, browser_errors: list[str]) -> N
     expect(page.locator("#model-added")).to_contain_text("Added A12AU7")
     models = page.evaluate("fetch('api/models').then((r) => r.json())")
     assert "A12AU7" in models["triode"]
+    browser_errors[:] = [
+        e for e in browser_errors if "status of 422" not in e
+    ]  # refused types (K2c)
 
 
 def test_add_a_model_says_what_it_takes(
     page: Page, base_url: str, browser_errors: list[str]
 ) -> None:
-    """D-485: the dialog lists the kinds it takes and what isn't imported yet; a file of
+    """D-485: the dialog names the kinds it takes (what each needs is in the guide); a file of
     only a pentode is refused saying so; the guide link opens Adding a model."""
     open_circuit(page, base_url)
     menu(page, "tools-menu", "menu-add-model")
-    kinds = page.locator("#model-kinds li")
-    expect(kinds).to_have_count(4)
-    expect(kinds.last).to_contain_text("Triode: a .subckt with plate, grid and cathode")
-    expect(page.locator("#new-model")).to_contain_text("Not yet: pentodes and beam tetrodes")
+    expect(page.locator("#model-kinds")).to_contain_text(
+        "Takes: diode, LED, transistor (BJT), JFET, MOSFET, op-amp, triode, OTA, CMOS inverter."
+    )
     pentode = ".SUBCKT 6550 1 2 3 4 ; P G1 C G2 (PENTODE)\nR1 1 3 1G\n.ENDS\n"
     page.locator("#model-file").set_input_files(
         {"name": "6550.lib", "mimeType": "text/plain", "buffer": pentode.encode()}
     )
-    expect(page.locator("#new-model .error")).to_contain_text(
+    expect(page.locator("#model-error")).to_contain_text(
         "6550, a pentode's 4-node .subckt (Add a model takes triodes only)"
     )
     browser_errors[:] = [e for e in browser_errors if "status of 422" not in e]  # the refusal
     page.locator("#model-guide").click()
     frame = page.frame_locator("#manual .manual-frame")
     expect(frame.locator("h2#adding-a-model")).to_be_visible()
+    # the guide opens over Add a model, and closing it goes back there (the user, 2026-12-11)
+    page.locator("#manual .sheet-close").click()
+    expect(page.locator("#manual")).to_have_count(0)
+    expect(page.locator("#new-model")).to_be_visible()
+    expect(page.locator("#model-error")).to_contain_text("6550")
+
+
+@pytest.fixture
+def collection(ui_settings: Settings) -> Iterator[None]:
+    """A small KiCad-Spice-Library kept, as if downloaded (D-497): a transistor card we
+    don't have and one we do; gone again after the test."""
+    top = f"KiCad-Spice-Library-{COMMIT}"
+    lib = (".model 2N3904 NPN(IS=1E-14 VAF=100 BF=300 IKF=0.4)\n"
+           ".model BC109C NPN(IS=1E-14 VAF=100 BF=400 IKF=0.2)\n")  # fmt: skip
+    community_models.download(ui_settings.cache_dir, quiet, github(body=tarball(
+        {f"{top}/Models/Transistor/BJT/BJT.lib": lib.encode()})))  # fmt: skip
+    yield
+    shutil.rmtree(community_models.root(ui_settings.cache_dir))
+
+
+def test_add_a_model_from_the_kicad_spice_library(
+    page: Page, base_url: str, collection: None, browser_errors: list[str]
+) -> None:
+    """K2c: the collection is a tab of its own; a card picked opens its page in the tab,
+    checked as the one type its card names (no choice); Back returns to the results as
+    they were. A part we have says so, and Compare with ours opens the comparison (D-499);
+    Use ours goes back saying nothing was imported."""
+    page.route("**/api/models/community/newer", lambda r: r.fulfill(json={"newer": False}))
+    open_circuit(page, base_url)
+    menu(page, "tools-menu", "menu-add-model")
+    expect(page.locator("#model-tab-file")).to_have_attribute("aria-selected", "true")
+    expect(page.locator("#community-find")).to_be_hidden()
+    page.locator("#model-tab-kicad").click()
+    expect(page.locator("#model-file")).to_be_hidden()
+    page.locator("#community-find").fill("bc109")
+    page.locator('.community-card[data-card="BC109C"]').click()
+    expect(page.locator("#community-find")).to_be_hidden()
+    expect(page.locator("#community-card-head")).to_contain_text("Transistor/BJT/BJT.lib · NPN")
+    expect(page.locator("#model-card")).to_be_hidden()  # the card picked, alone
+    expect(page.locator("#model-type")).to_contain_text("Transistor (BJT) · ✓ Checks pass")
+    expect(page.locator("#model-types [type=radio]")).to_have_count(0)
+    expect(page.locator("#model-result")).to_contain_text("hFE")
+    expect(page.locator("#model-add")).to_be_enabled()
+    expect(page.locator("#model-id")).to_have_value("BC109C-kicad")
+    page.locator("#model-back").click()
+    expect(page.locator("#community-find")).to_have_value("bc109")
+    expect(page.locator('.community-card[data-card="BC109C"]')).to_be_visible()
+    expect(page.locator("#model-form")).to_be_hidden()
+    page.locator("#community-find").fill("2n3904")
+    page.locator('.community-card[data-card="2N3904"]').click()
+    expect(page.locator("#community-ours-said")).to_contain_text("We have our own 2N3904")
+    page.locator("#community-compare-open").click()
+    expect(page.locator("#community-compare #compare-rows table")).to_be_visible(timeout=60000)
+    page.locator("#compare-use-ours").click()
+    expect(page.locator("#model-use-ours")).to_have_text(
+        "Nothing imported: our 2N3904 is in every Model list already."
+    )
+    expect(page.locator("#community-find")).to_be_visible()
+    page.locator("#model-tab-file").click()  # the other tab: the form empty again
+    expect(page.locator("#model-from-file #model-form")).to_have_count(1)
+    expect(page.locator("#model-card")).to_be_hidden()
+    browser_errors[:] = [e for e in browser_errors if "status of 422" not in e]
+
+
+def test_parts_and_datasheets_searches_the_kicad_spice_library(
+    page: Page, base_url: str, collection: None
+) -> None:
+    """K3: the parts list's *Not here?* opens Add a model's own search of the collection
+    (one module, D-498), on its tab, with what was typed in Find."""
+    page.route("**/api/models/community/newer", lambda r: r.fulfill(json={"newer": False}))
+    open_circuit(page, base_url)
+    menu(page, "tools-menu", "menu-parts")
+    page.locator("#parts-search").fill("bc109")
+    page.locator("#parts-kicad").click()
+    expect(page.locator("#parts-datasheets")).to_have_count(0)
+    expect(page.locator("#model-tab-kicad")).to_have_attribute("aria-selected", "true")
+    expect(page.locator("#community-find")).to_have_value("bc109")
+    expect(page.locator("#community-find")).to_be_focused()
+    page.locator('.community-card[data-card="BC109C"]').click()
+    expect(page.locator("#model-id")).to_have_value("BC109C-kicad")
+
+
+@pytest.fixture
+def local_github(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """GitHub's two addresses served from this machine (D-497): the commit and the small
+    tarball the unit tests use; nothing touches the network."""
+    answers = {"/commit": commit_json(COMMIT), f"/tarball/{COMMIT}": GOOD}
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            body = answers.get(self.path)
+            self.send_response(200 if body else 404)
+            self.end_headers()
+            self.wfile.write(body or b"")
+
+        def log_message(self, *_: Any) -> None:
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    at = f"http://127.0.0.1:{server.server_port}"
+    monkeypatch.setattr(community_models, "GITHUB", community_models.Source(
+        commit_url=f"{at}/commit", tarball_url=at + "/tarball/{commit}"))  # fmt: skip
+    yield
+    server.shutdown()
+
+
+def test_the_kicad_spice_library_downloads_and_is_removed(
+    page: Page, base_url: str, ui_settings: Settings, local_github: None
+) -> None:
+    """K1, through the browser (D-497): Download fetches, unpacks and indexes the
+    collection with its progress, *Up to date* against the commit served; the search then
+    finds its cards; Remove gives the Download button back."""
+    open_circuit(page, base_url)
+    menu(page, "tools-menu", "menu-add-model")
+    page.locator("#model-tab-kicad").click()
+    page.locator("#community-download").click()
+    expect(page.locator("#community-downloaded")).to_contain_text("3 models", timeout=30000)
+    expect(page.locator("#community-newer")).to_have_text("Up to date")
+    expect(page.locator("#community-update")).to_be_hidden()
+    page.locator("#community-find").fill("1n41")
+    expect(page.locator('.community-card[data-card="1N4148"]')).to_be_visible()
+    page.locator("#community-remove").click()
+    expect(page.locator("#community-download")).to_be_visible()
+    expect(page.locator("#community-find")).to_have_count(0)
+    assert community_models.downloaded(ui_settings.cache_dir) is None
+
+
+def test_add_a_model_is_one_height_with_its_buttons_at_the_foot(
+    page: Page, base_url: str, collection: None
+) -> None:
+    """D-504: Add a model keeps one height on both tabs, empty, with a list and with a
+    card, its buttons always at the foot: Check again and Add greyed with no card, Back on
+    the KiCad tab only (greyed on the list, live on a card's page)."""
+    page.route("**/api/models/community/newer", lambda r: r.fulfill(json={"newer": False}))
+    page.set_viewport_size({"width": 1280, "height": 1000})
+    open_circuit(page, base_url)
+    menu(page, "tools-menu", "menu-add-model")
+    box, foot = page.locator("#new-model"), page.locator("#new-model > .sheet-foot")
+    check, add, back = (page.locator(f"#model-{b}") for b in ("check", "add", "back"))
+    boxes = {}
+
+    def seen(name: str) -> None:
+        boxes[name] = box.bounding_box()
+        sheet, under = boxes[name], foot.bounding_box()
+        assert (
+            sheet
+            and under
+            and under["y"] + under["height"] == pytest.approx(sheet["y"] + sheet["height"], abs=1.5)
+        ), name  # the foot at the bottom
+
+    expect(check).to_be_disabled()
+    expect(add).to_be_disabled()
+    expect(back).to_be_hidden()  # not on From a file at all
+    seen("file, empty")
+    lib = Path(__file__).parents[1] / "fixtures" / "models" / "subckts_own.lib"
+    page.locator("#model-file").set_input_files(
+        {"name": "s.lib", "mimeType": "text/plain", "buffer": lib.read_bytes()}
+    )
+    expect(page.locator("#model-card")).to_be_visible()
+    expect(check).to_be_enabled()
+    expect(back).to_be_hidden()
+    seen("file, a card")
+    page.locator("#model-tab-kicad").click()
+    expect(back).to_be_visible()
+    expect(back).to_be_disabled()
+    expect(check).to_be_disabled()
+    expect(add).to_be_disabled()
+    seen("kicad, empty")
+    page.locator("#community-find").fill("bc")
+    expect(page.locator(".community-card")).not_to_have_count(0)
+    seen("kicad, a list")
+    page.locator('.community-card[data-card="BC109C"]').click()
+    expect(page.locator("#model-add")).to_be_enabled()
+    expect(back).to_be_enabled()
+    expect(check).to_be_enabled()
+    seen("kicad, a card")
+    back.click()
+    expect(back).to_be_disabled()
+    expect(add).to_be_disabled()
+    assert len({(round(b["y"]), round(b["height"])) for b in boxes.values() if b}) == 1, boxes
+    assert boxes["file, empty"] and boxes["file, empty"]["height"] == pytest.approx(636, abs=1)
+
+
+def test_action_buttons_stay_in_view_as_a_form_scrolls(page: Page, base_url: str) -> None:
+    """A short window: Add a model's buttons sit in the sheet's foot, under the scrolling
+    body, and a part form's Cancel and Apply stick to its foot as it scrolls."""
+    page.set_viewport_size({"width": 1280, "height": 420})
+    open_circuit(page, base_url)
+    page.locator('g.part[data-ref="IC1A"]').dblclick()  # the TS808's op-amp: a long form
+    form = page.locator("form.popup")
+    assert form.evaluate("f => f.scrollHeight > f.clientHeight")  # it scrolls here
+    buttons = form.locator(".popup-buttons")
+    for scrolled in (0, 40):
+        form.evaluate(f"f => f.scrollTop = {scrolled}")
+        box, inside = buttons.bounding_box(), form.bounding_box()
+        assert box and inside and box["y"] + box["height"] <= inside["y"] + inside["height"] + 1
+    page.keyboard.press("Escape")
+    menu(page, "tools-menu", "menu-add-model")
+    lib = Path(__file__).parents[1] / "fixtures" / "models" / "TL072_TI_1989.lib"
+    page.locator("#model-file").set_input_files(
+        {"name": "tl072.lib", "mimeType": "text/plain", "buffer": lib.read_bytes()}
+    )
+    expect(page.locator("#new-model > .sheet-foot #model-add")).to_be_in_viewport()
+    body = page.locator("#new-model .sheet-body")
+    assert body.evaluate("b => b.scrollHeight > b.clientHeight")
 
 
 def test_guide_pages_change_without_reloading(page: Page, base_url: str) -> None:

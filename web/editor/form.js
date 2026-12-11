@@ -339,7 +339,8 @@ export async function confirmed(title, text, label, answer) {
  * a Close button. Escape, Close or a click on the shade around it closes it; keys typed
  * in it never reach the editor's hotkeys. One sheet at a time, unless `over`: shown over
  * the one open (the parts list under a model's Characteristics), which is back once it closes.
- * @param {{title: string, id?: string, body: Node[], wide?: boolean, head?: Node[], over?: boolean}} spec `head`: more buttons before Close
+ * `foot`: its action buttons, kept in view under the body as it scrolls (hidden with it).
+ * @param {{title: string, id?: string, body: Node[], wide?: boolean, head?: Node[], over?: boolean, foot?: HTMLElement}} spec `head`: more buttons before Close
  * @returns {{close: () => void, el: HTMLElement}}
  */
 export function sheet(spec) {
@@ -353,7 +354,9 @@ export function sheet(spec) {
   const el = h("div", { class: spec.wide ? "sheet wide" : "sheet", role: "dialog", "aria-modal": "true", "aria-labelledby": "sheet-title", ...(spec.id ? { id: spec.id } : {}) }, [
     h("div", { class: "sheet-head" }, [h("h2", { class: "sheet-title", id: "sheet-title" }, [spec.title]), h("span", { class: "sheet-tools" }, [...(spec.head ?? []), closeButton])]),
     h("div", { class: "sheet-body" }, spec.body),
+    ...(spec.foot ? [spec.foot] : []),
   ]);
+  spec.foot?.classList.add("sheet-foot");
   const shade = h("div", { class: "ask-shade" }, [el]);
   shade.addEventListener("pointerdown", (e) => {
     if (e.target === shade) close();

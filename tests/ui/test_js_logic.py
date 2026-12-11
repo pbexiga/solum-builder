@@ -2098,3 +2098,30 @@ def test_curve_labels_closer_than_a_line_are_left_off(js: Page) -> None:
         """,
     )
     assert got == ["0 V", "-1.2 V", "-1.6 V", "-2 V"]
+
+
+def test_add_a_models_part_types_in_words(js: Page) -> None:
+    """K2c: each type's check in a few words, a refusal's gist beside a type not chosen,
+    and the suggestion: the first that passes with every reading plausible."""
+    got = run(
+        js,
+        """
+        const { verdictText, refusalGist, suggestedType } = await m('model-card-form.js');
+        const checks = new Map([["opamp", {state: "refused", message: "x"}], ["ota", {state: "ok", odd: 1}], ["mosfet", {state: "ok", odd: 0}]]);
+        return {
+          words: [undefined, {state: "checking"}, {state: "changed"}, {state: "refused", message: "x"}, {state: "ok", odd: 0}, {state: "ok", odd: 1}, {state: "ok", odd: 2}].map(verdictText),
+          gists: ["Wired as a buffer, ca3080's output doesn't follow its input (0.5 V in, 0.00 V out): the pin order is probably wrong.",
+                  "The simulator couldn't run TIP120 as a bjt, so it can't be added. The pin order may be wrong.",
+                  "Held off, TL072 passes 1.44 mA at its gate: the pin order is probably wrong."].map(refusalGist),
+          best: suggestedType(["opamp", "ota", "mosfet"], checks),
+          odd: suggestedType(["opamp", "ota"], checks),
+          none: suggestedType(["opamp"], checks),
+        };
+        """,
+    )
+    assert got["words"] == ["Checking…", "Checking…", "Changed: check it again", "✗ Refused",
+                            "✓ Checks pass", "⚠ One reading looks wrong", "⚠ Some readings look wrong"]  # fmt: skip
+    assert got["gists"] == ["Wired as a buffer, ca3080's output doesn't follow its input",
+                            "The simulator couldn't run TIP120 as a bjt, so it can't be added",
+                            "Held off, TL072 passes 1.44 mA at its gate"]  # fmt: skip
+    assert (got["best"], got["odd"], got["none"]) == ("mosfet", "ota", None)

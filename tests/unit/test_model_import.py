@@ -9,11 +9,12 @@ import pytest
 
 from solum.calculators import miller_parts
 from solum.circuit.build import CircuitBuilder
-from solum.circuit.schema import Mosfet
+from solum.circuit.schema import Bjt, MeasuredBjt, Mosfet
 from solum.guides import footprint_table
 from solum.model_import import (
     IMPORT_KINDS,
     NOT_YET,
+    NUMBERED_PINS,
     TRIODE_CAVEAT,
     TubeSpec,
     added_readings,
@@ -26,7 +27,7 @@ from solum.model_import import (
     with_datasheet,
 )
 from solum.models import Model, ModelError, ModelLibrary, load_model, load_models
-from solum.netlist import Ac, Op, generate_netlist, heater_ohms
+from solum.netlist import Ac, NetlistError, Op, generate_netlist, heater_ohms
 from solum.stripboard.footprints import one_board_part
 from solum.stripboard.offboard import tube_pin_word
 from solum.wiring import heater_step
@@ -67,14 +68,14 @@ def test_a_files_cards_are_its_discrete_cards_and_op_amp_subcircuits() -> None:
     found = cards_in(FILE)
     assert [(f.name, f.spice_type, f.part_types) for f in found] == [
         ("Q2N3904X", "NPN", ("bjt",)), ("D1N4148X", "D", ("diode", "led")),
-        ("OPAX", "SUBCKT", ("opamp", "mosfet", "triode")),  # no M element: an op-amp first
+        ("OPAX", "SUBCKT", ("opamp", "mosfet", "triode", "ota")),  # no M element: an op-amp first
     ]  # fmt: skip
     opax = found[2]  # HELPER has two nodes: no part; the parameters aren't nodes
     assert opax.nodes == ("1", "2", "3", "4", "5", "6")
     assert opax.guesses is not None  # the usual order, then none
     assert opax.guesses["opamp"] == ("+", "-", "V+", "V-", "out", "")
     assert opax.comment == "* OPAX op-amp. Connections: out, in-, in+, V-, V+, offset null"
-    with pytest.raises(ModelError, match=r"looks for .* a triode \.subckt\. It holds X, a "
+    with pytest.raises(ModelError, match=r"looks for .* a CMOS inverter \.subckt\. It holds X, a "
                        r"\.subckt with 2 nodes\."):  # fmt: skip
         cards_in(".subckt X 1 2\n.ends\n")
 
@@ -111,11 +112,23 @@ def test_a_refusal_names_what_the_file_holds_that_isnt_a_part() -> None:
         cards_in(inner + ".model S1 SW(RON=1)\n")
     said = str(caught.value)
     assert said.startswith("Nothing in that file can be added. Add a model looks for a "
-                           "diode, LED, transistor or JFET .model card; ")  # fmt: skip
+                           "diode, LED, transistor or JFET .model card, or a transistor "
+                           ".subckt; ")  # fmt: skip
     assert ("It holds a .model NPN card (QX) inside a .subckt only; AMP, a .subckt with 2 "
             "nodes and a .model SW card (S1).") in said  # fmt: skip
     with pytest.raises(ModelError, match=r"It holds no \.model or \.subckt at all"):
         cards_in("* nothing but a comment\n")
+
+
+def test_a_model_line_it_cant_read_is_named_not_a_crash() -> None:
+    """Found in the KiCad-Spice-Library (AD7.LIB, POWMOS2.LIB): a `.model` line with no
+    type it can read is passed over and named, never a raw ValueError."""
+    bad = ".MODEL RMOD 3 TC1=1.04E-6\n.MODEL DGDD ( CJO=1.7e-9 )\n"
+    assert [f.name for f in cards_in(bad + ".model D1 D(IS=1e-14)\n")] == ["D1"]
+    with pytest.raises(ModelError, match=r"a \.model line it can't read \(RMOD\)"):
+        cards_in(bad)
+    inner = ".subckt X 1 2 3\n.model Q (NPN BF=20)\nR1 1 2 1k\n.ends\n"
+    assert [f.name for f in cards_in(inner)] == ["X"]
 
 
 def test_an_elantec_op_amp_isnt_taken_for_a_pentode() -> None:
@@ -265,6 +278,64 @@ def test_a_cards_name_starts_as_its_own_or_mine_when_taken() -> None:
     assert suggested_id(long, lib) == "B" * 35 + "-mine"  # still a valid name (40 at most)
 
 
+def test_a_community_cards_name_ends_kicad_and_is_a_valid_name() -> None:
+    """D-498: a card from the community collection starts as `<card>-kicad`, had or not;
+    `-mine` only when that's taken too; a name a model can't have is made one."""
+    lib = ModelLibrary({k: LIBRARY.get(k) for k in ("2N3904",)})
+    assert suggested_id("2N3904", lib, "-kicad") == "2N3904-kicad"
+    assert suggested_id("BC109C", lib, "-kicad") == "BC109C-kicad"
+    lib.add(Model(info=LIBRARY.get("2N3904").info.model_copy(update={"id": "2n3904-KICAD"}),
+                  card=""))  # fmt: skip
+    assert suggested_id("2N3904", lib, "-kicad") == "2N3904-kicad-mine"
+    assert suggested_id("TL072/301/TI", lib, "-kicad") == "TL072-301-TI-kicad"
+    assert suggested_id("C" * 40, lib, "-kicad") == "C" * 34 + "-kicad"
+
+
+def test_a_cards_likely_kind_is_what_its_own_lines_say() -> None:
+    """D-498: the community search's kind: a .model card's type; a .subckt's tube name, M
+    element or five to seven nodes; else None (only its node count speaks for it)."""
+    text = (".model Q1 NPN(BF=100)\n.model D1 D(IS=1n)\n.model J1 NJF(VTO=-1)\n"
+            ".subckt OPA 1 2 3 4 5\nE1 5 0 1 2 1e5\n.ends\n"
+            ".subckt BIG 1 2 3 4 5 6 7 8\nR1 1 2 1G\n.ends\n"
+            ".subckt FET d g s\nM1 d g s s NM\n.model NM NMOS(VTO=2)\n.ends\n"
+            ".subckt 12AX7 p g k\nB1 p k I=0\n.ends\n"
+            ".subckt REG in out gnd\nR1 in out 1\n.ends\n")  # fmt: skip
+    assert {f.name: f.likely for f in cards_in(text)} == {
+        "Q1": "bjt", "D1": "diode", "J1": "jfet", "OPA": "opamp", "BIG": None, "FET": "mosfet",
+        "12AX7": "triode", "REG": None}  # fmt: skip
+
+
+def test_a_subcircuit_of_bipolar_transistors_is_never_a_mosfet() -> None:
+    """D-500: a BJT wrapped in a .subckt (the community collection's Q2SC2740) switches much
+    as a MOSFET does, so a MOSFET's checks passed it; it isn't offered as one, and asking
+    says why: it's a transistor (D-501). A MOSFET subcircuit with a bipolar part beside its
+    M element still is one."""
+    text = (".subckt Q2SC2740 c b e\nQ1 c b e QX\n.model QX NPN(BF=100)\n.ends\n"
+            ".subckt IGBTISH d g s\nM1 d g s s NM\nQ1 s d g QX\n.model NM NMOS(VTO=2)\n"
+            ".model QX PNP(BF=10)\n.ends\n")  # fmt: skip
+    found = {f.name: f for f in cards_in(text)}
+    assert found["Q2SC2740"].part_types == ("bjt",) and found["Q2SC2740"].likely == "bjt"
+    assert "mosfet" in found["IGBTISH"].part_types and not found["IGBTISH"].bipolar
+    with pytest.raises(ModelError, match="built from bipolar transistors, not a MOSFET"):
+        make_model(text, "Q2SC2740", "mosfet", "Q2SC2740-kicad", "POWBJT.LIB", LIBRARY,
+                   fake_measure)  # fmt: skip
+
+
+def test_an_added_subcircuit_keeps_only_the_definitions_it_uses() -> None:
+    """D-498: a community library file holds thousands of cards; an added .subckt carries
+    only what it reaches (its own subcircuits and models, theirs in turn), with every
+    .param and .func."""
+    text = (".param GAIN=2\n.model UNUSED NPN(BF=1)\n.model DX D(IS=1n)\n"
+            ".subckt OTHER a b\nR1 a b 1\n.ends\n"
+            ".subckt HELP a b\nD1 a b DX\n.ends\n"
+            ".subckt OPA 1 2 3 4 5\nX1 1 2 HELP\nE1 5 0 1 2 {GAIN}\n.ends\n"
+            ".subckt LOOP a b\nX1 a b LOOP\n.ends\n")  # fmt: skip
+    card = make_model(text, "OPA", "opamp", "Mine", "big.lib", LIBRARY, fake_measure).model.card
+    low = card.lower()
+    assert "dx d(" in low and "__help" in low and ".param gain=2" in low
+    assert "unused" not in low and "other" not in low and "loop" not in low
+
+
 def test_a_user_model_is_yours() -> None:
     added = make_model(FILE, "D1N4148X", "diode", "1N4148-acme", "acme.lib", LIBRARY, fake_measure)
     assert added.model.yours and not LIBRARY.get("1N4148").yours
@@ -278,11 +349,11 @@ def test_a_files_mosfets_are_its_nmos_pmos_cards_and_subcircuits() -> None:
     found = {f.name: f for f in cards_in(MOSFETS)}
     assert [(f.name, f.spice_type, f.part_types) for f in found.values()] == [
         ("NFET1", "NMOS", ("mosfet",)), ("PFET1", "PMOS", ("mosfet",)),
-        ("ACME7000", "SUBCKT", ("mosfet", "triode")),  # three nodes, an M inside: a MOSFET first
-        ("ACME250", "SUBCKT", ("mosfet", "opamp", "triode")),  # five, with an M element
+        ("ACME7000", "SUBCKT", ("mosfet",)),  # three nodes, an M inside: a MOSFET, no tube
+        ("ACME250", "SUBCKT", ("mosfet", "opamp")),  # five, with an M element
     ]  # fmt: skip
     acme = found["ACME7000"]  # numbered nodes: the comment names them, drain gate source
-    assert acme.guesses == {"mosfet": ("D", "G", "S"), "triode": ("P", "G", "K")}
+    assert acme.guesses == {"mosfet": ("D", "G", "S")}
     assert acme.polarity == "n"
     thermal = found["ACME250"]  # named nodes; its inner card is a PMOS
     assert thermal.guesses is not None and thermal.polarity == "p"
@@ -420,7 +491,7 @@ def test_a_files_triodes_are_offered_first_with_their_nodes_point_and_socket() -
     found = {f.name: f for f in cards_in(TRIODES)}
     assert [(f.name, f.part_types) for f in found.values()] == [
         ("ACMEAX7", ("triode", "mosfet")), ("A12AU7", ("triode", "mosfet")),
-        ("ACME3", ("triode", "mosfet")),
+        ("ACME3", ("triode", "mosfet", "bjt")),  # no tube word: a transistor too
     ]  # fmt: skip
     koren = found["ACMEAX7"]  # the comment on its .subckt line isn't nodes (it was ten)
     assert koren.nodes == ("1", "2", "3") and koren.guesses is not None
@@ -600,3 +671,228 @@ def test_the_guides_table_of_what_can_be_added_is_kinds() -> None:
             if ln.startswith("|") and not ln.startswith("|---")][1:]  # fmt: skip
     assert rows == [[k.name, k.holds, k.asked] for k in IMPORT_KINDS]
     assert f"Not yet: {NOT_YET}." in section
+
+
+# D-501: transistors (a Darlington too), OTAs and CMOS inverters from a .subckt
+SUBCKTS = (Path(__file__).parents[1] / "fixtures" / "models" / "subckts_own.lib").read_text()
+
+
+def test_a_subcircuits_kind_comes_from_its_name_family_and_what_it_holds() -> None:
+    """D-501: logic, bridges, optocouplers, timers and regulators aren't op-amps or MOSFETs
+    by their nodes (unrecognised); five nodes or more holding M elements are an op-amp
+    unless the nodes are named for a MOSFET; a CMOS inverter by its family or a 4-node
+    N-and-P pair; an OTA by its family; `optional:` isn't a node."""
+
+    def likely(head: str, body: str = "R1 1 2 1G", comment: str = "") -> str | None:
+        return cards_in(f"{comment}\n{head}\n{body}\n.ends\n")[0].likely
+
+    for name in (
+        "74HCT4002",
+        "DB3504",
+        "4N25",
+        "H11D1",
+        "NE555",
+        "TLC555",
+        "LM317",
+        "7809",
+        "ALVTT827",
+        "NAND4",
+        "PL4046B",
+        "750370024_B",
+        "XFMR2_ON",
+        "REF194",
+        "MCR3898",
+    ):
+        assert likely(f".subckt {name} 1 2 3 4 5") is None, name
+    assert likely(".subckt X 1 2 3 4 5", comment="* a full-wave bridge") is None
+    mos = "M1 1 2 3 3 NM\n.model NM NMOS(VTO=2)"
+    assert likely(".subckt OP413E 3 2 7 4 6", f"{mos}\nE1 6 0 3 2 1e5") == "opamp"
+    assert likely(".subckt BCR135UPN 1 2 3 4 5 6", "Q1 1 2 3 QN\nQ2 4 5 6 QN") is None  # a pair
+    assert likely(".subckt IPP 1 2 3 tj tcase", mos) == "mosfet"  # a power MOSFET's thermal nodes
+    assert likely(".subckt F d g s a b", mos) == "mosfet"
+    pair = "M1 2 1 4 4 NM\nM2 2 1 3 3 PM\n.model NM NMOS\n.model PM PMOS"
+    assert likely(".subckt INVDN 1 2 3 4", pair) == "inverter"
+    assert likely(".subckt CD4049UB 1 2 3 4") == "inverter"
+    assert likely(".subckt CA3080 1 2 3 4 5 6") == "ota"
+    scr = "Q1 a g k QN\nQ2 g a k QP\n.model QN NPN\n.model QP PNP"  # a thyristor's pair
+    assert likely(".subckt X0405 a g k", scr) is None
+    one = "Q1 1 2 3 QN\n.model QN NPN"
+    assert [likely(f".subckt {n} 1 2 3", one) for n in ("2N5088_ZX", "S8050", "BC109_ZX")] == [
+        "bjt", "bjt", "bjt"]  # not a thyristor's number  # fmt: skip
+    amp = "E1 5 0 1 2 1e5"
+    assert likely(".subckt TL072 1 2 3 4 5", amp) == likely(".subckt OPA4134 1 2 3 4 5", amp)
+    assert likely(".subckt OPA4134 1 2 3 4 5", amp) == "opamp"
+    assert likely(".subckt LM339 1 2 3 4 5", amp) is None  # a comparator
+    two = cards_in(".subckt CD4069 A ABAR\n+ optional: VDD=$G_VDD VSS=$G_VSS\n.ends\n"
+                   ".model D1 D(IS=1n)\n")  # fmt: skip
+    assert [f.name for f in two] == ["D1"]
+
+
+def test_a_transistor_subcircuit_is_a_bjt_with_its_pins_and_type() -> None:
+    """D-501: one or two Q elements on three nodes are a transistor (`transistors` 2 a
+    Darlington); its pins from a TERMINALS line, else C, B, E; its type from its own inner
+    card, not one of the same name elsewhere in the file."""
+    found = {f.name: f for f in cards_in(SUBCKTS)}
+    zx, pnp, npn = found["AC109_ZX"], found["ACME125"], found["ACME120"]
+    assert zx.part_types == ("bjt",) and zx.likely == "bjt" and zx.polarity == "n"
+    assert zx.guesses == {"bjt": ("C", "B", "E")} and zx.transistors == 1
+    assert zx.comment.endswith("\n*   ACME  AC109 Spice model")  # the bare `*` lines left out
+    assert "*" not in zx.comment.splitlines()
+    assert pnp.guesses == {"bjt": ("E", "B", "C")} and pnp.polarity == "p"
+    assert pnp.transistors == 2 and npn.polarity == "n"
+
+
+def test_a_subcircuit_is_offered_as_every_type_its_nodes_fit() -> None:
+    """D-501: the user may say what an unrecognised card is: every subcircuit type its node
+    count fits, the likely one first; not a transistor from MOSFETs or a tube, not a triode
+    from transistors."""
+
+    def kinds(head: str, body: str = "") -> tuple[str, ...]:
+        return cards_in(f"{head}\n{body}\n.ends\n")[0].part_types
+
+    q = "Q1 1 2 3 QN\n.model QN NPN"
+    assert kinds(".subckt TIP120 1 2 3", q) == ("bjt",)
+    assert kinds(".subckt MCR100 1 2 3", q) == ("bjt",)  # a thyristor's name: unrecognised
+    assert kinds(".subckt X 1 2 3 4", "E1 4 0 1 2 1") == ("mosfet", "triode", "bjt", "inverter")
+    assert kinds(".subckt X 1 2 3 4 5 6", "E1 4 0 1 2 1") == ("opamp", "mosfet", "triode", "ota")
+    assert kinds(".subckt X 1 2 3", "M1 1 2 3 3 NM\n.model NM NMOS") == ("mosfet",)
+
+
+def test_a_transistor_subcircuits_pins_follow_its_wiring() -> None:
+    """D-501: each node on the terminal it reaches first through the resistors and leads
+    inside: NXP's digital PDTA143ET runs base, emitter, collector with nothing saying so;
+    Infineon's BCR148 its leads' inductors and base resistors; a Darlington's base its
+    driver's, its emitter the output transistor's."""
+    pdta = (".SUBCKT PDTA143ET 1 2 3\nR1 1 22 4.7E+03\nCres1 1 3 4.3E-13\nR21 22 11 2.35E+03\n"
+            "R22 11 2 2.35E+03\nQ1 3 22 2 QP\n.MODEL QP PNP\n.ENDS\n")  # fmt: skip
+    bcr = (".subckt BCR148_IN 3 1 2\nLBO 1 11 0.4n\nLBI 11 12 0.5n\nR1 12 111 47k\nLEO 2 22 0.4n\n"
+           "LEI 22 222 0.5n\nR2 111 222 47k\nLCO 3 33 0.4n\nCEB 11 22 0.05p\nQ1 33 111 22 QN\n"
+           ".model QN NPN\n.ends\n")  # fmt: skip
+    darl = (
+        ".subckt D 9 8 7\nQ1 7 8 4 QN\nQ2 7 4 9 QN\nR1 8 4 10k\nR2 4 9 150\n.model QN NPN\n.ends\n"
+    )
+    assert [(cards_in(t)[0].guesses or {})["bjt"] for t in (pdta, bcr, darl)] == [
+        ("B", "E", "C"), ("C", "B", "E"), ("E", "B", "C")]  # fmt: skip
+
+
+def test_pins_come_from_names_numbers_and_comment_runs() -> None:
+    """D-501: a CMOS library's `Connections In Out Vdd Vss` line; an OTA's named nodes, or
+    numbered by its chip's pins (a dual's half when all nine are found)."""
+    found = {f.name: f for f in cards_in(SUBCKTS)}
+    inv = found["CD4069UBX"]
+    assert inv.likely == "inverter" and (inv.guesses or {})["inverter"] == ("in", "out", "V+", "V-")
+    ota = found["LM13700/ACME"]
+    assert ota.likely == "ota" and (ota.guesses or {})["ota"] == (
+        "iabc", "dbias", "+", "-", "out", "V-", "bufin", "bufout", "V+")  # fmt: skip
+    named = cards_in(".subckt ca3080 in- in+ vee bias out vcc\nQ1 out in+ vee QN\n"
+                     ".model QN NPN\n.ends\n")[0]  # fmt: skip
+    assert (named.guesses or {})["ota"] == ("-", "+", "V-", "iabc", "out", "V+")
+
+
+def test_the_numbered_otas_pins_are_our_stock_packages() -> None:
+    """`NUMBERED_PINS` are the stock records' pin numbers (half a of a dual)."""
+    for family, pins in NUMBERED_PINS:
+        stock = next(LIBRARY.get(i) for i in LIBRARY.ids("ota") if family.search(i))
+        assert stock.info.package is not None
+        package = {k.removeprefix("a."): str(v) for k, v in stock.info.package.pins.items()
+                   if not k.startswith("b.")}  # fmt: skip
+        assert {pin: number for number, pin in pins.items()} == package
+
+
+TRUE_PINS = {"AC109_ZX": "c b e", "ACME120": "c b e", "ACME125": "e b c"}  # the files' own
+
+
+def bjt_measure(model: Model, models: ModelLibrary, quantity: str, c: dict[str, float]) -> float:
+    """A transistor's readings: its gain 400 when its wrapper's X1 line wires its nodes as
+    the file has them, its reverse gain 35 with collector and emitter swapped, else 3."""
+    x1 = next(ln for ln in model.card.splitlines() if ln.startswith("X1 ")).split()
+    card = model.info.source.card
+    wired = " ".join(x1[1:4])
+    swapped = TRUE_PINS[card].replace("c", "_").replace("e", "c").replace("_", "e")
+    if quantity not in ("tester_hfe", "hfe"):
+        return fake_measure(model, models, quantity, c)
+    return 400.0 if wired == TRUE_PINS[card] else 35.0 if wired == swapped else 3.0
+
+
+def test_an_added_transistor_subcircuit_is_wrapped_and_checked() -> None:
+    """D-501: wrapped on c, b, e with its type; a Darlington's gain is plausible to 100,000;
+    a gain under 5 at 1 mA, or more with the collector and emitter swapped, says the pin
+    order is wrong; the tester reads a Darlington's gain as about 0, and that's plausible."""
+    added = make_model(SUBCKTS, "AC109_ZX", "bjt", "AC109-kicad", "z.lib", LIBRARY, bjt_measure)
+    m = added.model
+    assert m.info.kind == "subckt" and m.info.pins == ["C", "B", "E"] and m.polarity == "n"
+    assert ".subckt AC109-kicad c b e" in m.card and "X1 c b e AC109_kicad_" in m.card
+    assert [c["quantity"] for c in added.checks] == ["tester_hfe", "iceo", "hfe", "vbe"]
+    assert m.bjt_spec() is None  # no card: no measured gain (the netlist says so)
+    pnp = make_model(SUBCKTS, "ACME125", "bjt", "A125", "d.lib", LIBRARY, bjt_measure)
+    assert pnp.model.polarity == "p" and "X1 e b c" in pnp.model.card
+    big = lambda *a: 8000.0 if a[2] in ("tester_hfe", "hfe") else bjt_measure(*a)  # noqa: E731
+    darl = make_model(SUBCKTS, "ACME120", "bjt", "A120", "d.lib", LIBRARY, big)
+    assert all(c["plausible"] for c in darl.checks)
+    off = lambda *a: 0.0 if a[2] == "tester_hfe" else big(*a)  # noqa: E731
+    assert all(c["plausible"] for c in make_model(SUBCKTS, "ACME120", "bjt", "A", "d.lib",
+                                                  LIBRARY, off).checks)  # fmt: skip
+    one = make_model(SUBCKTS, "AC109_ZX", "bjt", "A1", "z.lib", LIBRARY, big)
+    assert not one.checks[0]["plausible"]  # one transistor: 8,000 isn't
+    one = make_model(SUBCKTS, "AC109_ZX", "bjt", "A1", "z.lib", LIBRARY, off)
+    assert not one.checks[0]["plausible"]  # nor 0 on the tester
+    with pytest.raises(ModelError, match="On the tester AC109_ZX gains 400 with its "
+                       "collector and emitter swapped, 35 as set: the pin order"):  # fmt: skip
+        make_model(SUBCKTS, "AC109_ZX", "bjt", "A2", "z.lib", LIBRARY, bjt_measure,
+                   ["E", "B", "C"])  # fmt: skip
+    with pytest.raises(ModelError, match=r"VCE 5 V, AC109_ZX gains only 3\.0: the pin order is "
+                       r"probably wrong.* Or it's a PNP part: say so"):  # fmt: skip
+        make_model(SUBCKTS, "AC109_ZX", "bjt", "A3", "z.lib", LIBRARY, bjt_measure,
+                   ["B", "C", "E"])  # fmt: skip
+
+
+def chip_measure(model: Model, models: ModelLibrary, quantity: str, c: dict[str, float]) -> float:
+    return {"gm": 9.6e-3, "iout_max": 5e-4, "v_switch": 4.4, "iol": 6e-3, "ioh": 2e-3}[quantity]
+
+
+def test_an_added_ota_or_inverter_is_a_chip_of_its_usual_size() -> None:
+    """D-501: an OTA's dual's half (all nine pins found) comes two to a package; a CMOS
+    inverter six; each wrapped on our stock records' pins, checked as they are."""
+    ota = make_model(SUBCKTS, "LM13700/ACME", "ota", "LM13700-kicad", "o.lib", LIBRARY,
+                     chip_measure)  # fmt: skip
+    assert ota.model.halves == 2 and ota.model.info.pins == list(LIBRARY.get("LM13700").info.pins)
+    assert [(c["quantity"], c["at"]) for c in ota.checks] == [
+        ("gm", "±15 V, IABC 500 µA"), ("iout_max", "±15 V, IABC 500 µA")]  # fmt: skip
+    inv = make_model(SUBCKTS, "CD4069UBX", "inverter", "CD4069UB-kicad", "c.lib", LIBRARY,
+                     chip_measure)  # fmt: skip
+    assert inv.model.halves == 6 and inv.model.info.pins == ["in", "out", "V+", "V-"]
+    assert ".subckt CD4069UB-kicad in out vpos vneg" in inv.model.card
+    assert [c["at"] for c in inv.checks] == [
+        "on 9 V", "on 5 V, out at 400 mV", "on 5 V, out at 4.6 V"]  # fmt: skip
+    with pytest.raises(ModelError, match="a CMOS inverter six"):
+        make_model(SUBCKTS, "CD4069UBX", "inverter", "X", "c.lib", LIBRARY, chip_measure,
+                   channels=2)  # fmt: skip
+    stuck = lambda *a: 0.2 if a[2] == "v_switch" else chip_measure(*a)  # noqa: E731
+    with pytest.raises(ModelError, match=r"sits at 0\.20 V on a 9 V supply: the pin order"):
+        make_model(SUBCKTS, "CD4069UBX", "inverter", "X", "c.lib", LIBRARY, stuck)
+    backwards = lambda *a: -9e-3 if a[2] == "gm" else chip_measure(*a)  # noqa: E731
+    with pytest.raises(ModelError, match="output current flows the other way"):
+        make_model(SUBCKTS, "LM13700/ACME", "ota", "X", "o.lib", LIBRARY, backwards)
+
+
+def test_an_added_transistor_subcircuit_netlists_with_its_meters() -> None:
+    """D-501: its collector and base currents read through 0 V sources at the operating
+    point (`Q1.ic`, `Q1.ib`), none in an AC run; a measured gain is refused plainly."""
+    sub = make_model(SUBCKTS, "AC109_ZX", "bjt", "A1", "z.lib", LIBRARY, bjt_measure).model
+    lib = ModelLibrary({"A1": sub})
+    b = (
+        CircuitBuilder("q").part("V1", "vsource", "vc", "0", value=9)
+        .part("R1", "resistor", "vc", "b", value=1e6).part("Q1", "bjt", "vc", "b", "0", model="A1")
+    )  # fmt: skip
+    op = generate_netlist(b.build(), lib, Op())
+    lines = op.text.splitlines()
+    assert "X_Q1 m_q1_c m_q1_b 0 A1" in lines
+    assert op.meters == {"Q1.ic": "V_MQ1_C", "Q1.ib": "V_MQ1_B"}
+    assert f"X_Q1 {op.node('vc')} {op.node('b')} 0 A1" in generate_netlist(
+        b.build(), lib, Ac(inject="vc")).text.splitlines()  # fmt: skip
+    measured = b.build().model_copy(deep=True)
+    q = next(p for p in measured.parts if p.ref == "Q1")
+    assert isinstance(q, Bjt)
+    q.measured = MeasuredBjt(hfe=300.0)
+    with pytest.raises(NetlistError, match="a measured gain needs a transistor model card"):
+        generate_netlist(measured, lib, Op())

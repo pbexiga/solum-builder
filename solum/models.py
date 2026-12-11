@@ -78,6 +78,16 @@ QUANTITY_NAMES: dict[str, str] = {
     "ra": "Plate resistance", "mu": "Amplification factor",
 }  # fmt: skip
 
+# Each quantity's unit (`format_quantity`'s): a reading in Add a model's check and in a
+# community card's comparison with ours (D-499). "" a plain number.
+QUANTITY_UNITS: dict[str, str] = {
+    "vf": "V", "vz": "V", "ir": "A", "hfe": "", "vbe": "V", "vce_sat": "V", "vbe_sat": "V",
+    "icbo": "A", "iceo": "A", "tester_hfe": "", "idss": "A", "vp": "V", "vgs_th": "V",
+    "vds_on": "V", "rds_on": "Ω", "id_off": "A", "ig_off": "A", "aol_db": "dB", "gbw": "Hz",
+    "swing_pos": "V", "swing_neg": "V", "buffer_out": "V", "vout": "V", "gm": "A/V",
+    "iout_max": "A", "v_switch": "V", "iol": "A", "ioh": "A", "ia": "A", "ra": "Ω", "mu": "",
+}  # fmt: skip
+
 # LTspice-only params that ngspice 44 rejects (D-029), kept as metadata instead:
 # mfg → manufacturer; the rest → ratings (Vceo, Icrating, diode Iave and Vpk).
 _METADATA_PARAMS = {
@@ -87,6 +97,9 @@ _DROPPED_PARAMS = ("type",)  # LTspice diode "type=silicon": a label, not a para
 _JFET_UNSUPPORTED = ("isr", "nr", "alpha", "vk")
 _MODEL_LINE = re.compile(r"\.model\s+(\S+)\s+([A-Za-z]+)\s*\(?(.*?)\)?\s*$", re.I | re.S)
 _PARAM = re.compile(r"([A-Za-z_]\w*)\s*=\s*([^\s,()=]+)")
+# a card's bare flags, a parameter with no value: VDMOS's channel (D-501: dropped, a
+# P-channel card ran as N-channel)
+_FLAGS = {"pchan", "nchan"}
 
 
 EG_GERMANIUM_MAX = 0.9  # eV: a BJT card's bandgap below this is germanium (0.67; silicon 1.11)
@@ -221,14 +234,14 @@ class ModelCard:
 
     name: str
     type: str
-    params: dict[str, str]
+    params: dict[str, str]  # a bare flag (VDMOS's `pchan`) has the value ""
 
     def text(self, width: int = 90) -> str:
         """The statement as SPICE text, wrapped with `+` continuation lines."""
         lines: list[str] = []
         current = f".model {self.name} {self.type}("
         for key, value in self.params.items():
-            item = f"{key}={value}"
+            item = f"{key}={value}" if value else key
             sep = "" if current.endswith("(") else " "
             if len(current) + len(sep) + len(item) > width and not current.endswith("("):
                 lines.append(current)
@@ -607,8 +620,10 @@ def parse_model_line(line: str) -> ModelCard:
     if match is None:
         raise ValueError(f"Not a .model line: {line!r}")
     name, kind, body = match.groups()
+    flags = {w.lower(): "" for w in re.findall(r"[A-Za-z]+", _PARAM.sub(" ", body))
+             if w.lower() in _FLAGS}  # fmt: skip
     params = {k.lower(): v for k, v in _PARAM.findall(body)}
-    return ModelCard(name=name, type=kind.upper(), params=params)
+    return ModelCard(name=name, type=kind.upper(), params=flags | params)
 
 
 @dataclass(frozen=True)

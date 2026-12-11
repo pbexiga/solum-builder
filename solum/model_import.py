@@ -2,11 +2,12 @@
 (`clean_card`, D-029), given a quick check through the real pipeline (`model_checks`) and
 saved with its record to `DATA_DIR/models/<type>/<ID>.json`. The file stays on the user's
 machine. Discrete parts (diodes and LEDs, BJTs, JFETs, MOSFETs) from a `.model` card; op-amps,
-MOSFETs and triodes from a `.subckt`, with the user's say on which node is which pin (D-195,
-D-441, D-481).
+MOSFETs, triodes, BJTs (a Darlington too), OTAs and CMOS inverters from a `.subckt`, with the
+user's say on which node is which pin (D-195, D-441, D-481, D-501).
 """
 
 import hashlib
+import itertools
 import json
 import math
 import multiprocessing as mp
@@ -24,6 +25,7 @@ from solum.model_origin import USER
 from solum.models import (
     MOSFET_CARDS,
     QUANTITY_NAMES,
+    QUANTITY_UNITS,
     Model,
     ModelCard,
     ModelError,
@@ -52,21 +54,80 @@ PART_TYPES: dict[str, tuple[ModelType, ...]] = {
 }  # fmt: skip
 # an op-amp's pins in the order its usual model gives them, and the wrapper's nodes for them
 OPAMP_PINS = ("+", "-", "V+", "V-", "out")
+OPAMP_NODES_MAX = 7  # an op-amp macro-model's nodes: its five, and offset-null or compensation
 # a MOSFET's, D-441 (makers' cards mostly run drain, gate, source; thermal nodes after)
 MOSFET_PINS = ("D", "G", "S")
 # a triode's, D-481 (Koren's cards and most built on them run plate, grid, cathode)
 TRIODE_PINS = ("P", "G", "K")
+BJT_PINS = ("C", "B", "E")  # D-501: a transistor's, as makers' subcircuits mostly run
+# an OTA's (D-501), in our stock records' order: a single's, and a dual's half's (an
+# LM13700's linearising diodes' bias and its buffer, D-180)
+OTA_PINS = ("+", "-", "out", "iabc", "V+", "V-")
+OTA_DUAL_PINS = ("+", "-", "out", "iabc", "dbias", "bufin", "bufout", "V+", "V-")
+INVERTER_PINS = ("in", "out", "V+", "V-")  # one of a CMOS hex inverter's six (D-180, D-501)
 # a subcircuit part's pins, in the order its usual model gives them, and its wrapper's nodes
 _SUBCKT_PINS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "opamp": (OPAMP_PINS, ("inp", "inm", "vpos", "vneg", "out")),
     "mosfet": (MOSFET_PINS, ("d", "g", "s")),
     "triode": (TRIODE_PINS, ("p", "g", "k")),
-}
-_PIN_WORDS = {"drain": "D", "gate": "G", "source": "S"}  # a MOSFET node's name or comment
-# a triode node's name (Koren's P G C, Duncan's A G K) or a word for it in the comment
-_TRIODE_NAMES = {"p": "P", "a": "P", "plate": "P", "anode": "P", "g": "G", "grid": "G",
-                 "k": "K", "c": "K", "cathode": "K"}  # fmt: skip
-_TRIODE_WORDS = re.compile(r"\b(plate|anode|grid|cathode)\b", re.IGNORECASE)
+    "bjt": (BJT_PINS, ("c", "b", "e")),
+    "ota": (OTA_PINS, ("inp", "inm", "out", "iabc", "vpos", "vneg")),
+    "ota2": (OTA_DUAL_PINS, ("inp", "inm", "out", "iabc", "dbias", "bufin", "bufout", "vpos",
+                             "vneg")),
+    "inverter": (INVERTER_PINS, ("in", "out", "vpos", "vneg")),
+}  # fmt: skip
+CHANNELS: dict[str, tuple[int, ...]] = {"opamp": (1, 2, 4), "ota": (1, 2), "inverter": (6,)}
+# per part type, the words a node's name, or a maker's comment, uses for each pin (D-501):
+# Koren's triode P G C, Duncan's A G K; a 4069's In Out Vdd Vss; the CA3080's in- in+ bias
+_PIN_NAMES: dict[str, dict[str, str]] = {
+    "mosfet": {"d": "D", "drain": "D", "g": "G", "gate": "G", "s": "S", "source": "S"},
+    "triode": {"p": "P", "a": "P", "plate": "P", "anode": "P", "g": "G", "grid": "G",
+               "k": "K", "c": "K", "cathode": "K"},
+    "bjt": {"c": "C", "col": "C", "collector": "C", "b": "B", "base": "B", "e": "E",
+            "emitter": "E"},
+    "inverter": {"in": "in", "a": "in", "i": "in", "input": "in", "vin": "in", "out": "out",
+                 "y": "out", "o": "out", "output": "out", "abar": "out", "vout": "out",
+                 "vdd": "V+", "vcc": "V+", "v+": "V+", "vp": "V+", "vss": "V-", "gnd": "V-",
+                 "v-": "V-", "vn": "V-", "vee": "V-"},
+    "ota": {"in+": "+", "+in": "+", "inp": "+", "+": "+", "in-": "-", "-in": "-", "inn": "-",
+            "inm": "-", "-": "-", "out": "out", "output": "out", "bias": "iabc", "iabc": "iabc",
+            "abc": "iabc", "vcc": "V+", "v+": "V+", "vp": "V+", "vee": "V-", "v-": "V-",
+            "vn": "V-", "dbias": "dbias", "diode": "dbias", "bufin": "bufin", "bufout": "bufout"},
+}  # fmt: skip
+# an OTA subcircuit numbered by its chip's pins (National's LM13700/NS: 1 2 3 4 5 6 7 8 11),
+# each family's pin numbers as our stock record's package gives them (a unit test holds
+# them to it)
+NUMBERED_PINS: list[tuple[re.Pattern[str], dict[str, str]]] = [
+    (re.compile(r"^LM13[67]00", re.IGNORECASE),
+     {"1": "iabc", "2": "dbias", "3": "+", "4": "-", "5": "out", "6": "V-", "7": "bufin",
+      "8": "bufout", "11": "V+"}),
+    (re.compile(r"^(CA|LM)3080", re.IGNORECASE),
+     {"2": "-", "3": "+", "4": "V-", "5": "iabc", "6": "out", "7": "V+"}),
+]  # fmt: skip
+# D-501: a `.subckt`'s family by its name: parts Add a model doesn't take, never guessed as
+# an op-amp or a MOSFET by their nodes (logic, bridges, optocouplers, timers, regulators);
+# and the OTAs and CMOS inverters it does
+_LOGIC = re.compile(r"^(74|54)[A-Z]{0,6}\d|^(CD|MC1|HEF|HCF|PL)4\d{3}|^A?LVT|^ABT"
+                    r"|^(N?AND|N?OR|XN?OR)\d", re.IGNORECASE)  # fmt: skip
+_BRIDGE = re.compile(r"^(DB|KBP?|KBU|KBL|GBU|GBJ|GBPC|W0|DF)\d", re.IGNORECASE)
+_OPTO = re.compile(r"^(4N\d\d|6N13\d|H11|PC8\d\d|TLP|MOC|CNY|IL\d|PS2\d|SFH6)", re.IGNORECASE)
+_TIMER = re.compile(r"^(NE|SE|SA|NA|LM|TLC|ICM7|LMC|XR-?|MC1)?55[56]|^7555", re.IGNORECASE)
+_REGULATOR = re.compile(
+    r"^(LM|MC|UA|L|KA|AN)?7[89][LM]?\d\d|^(LM|LT|TL)?(317|337|1117|1085|1086|2931|2940|431)"
+    r"|^(AMS|LD)1117|^REF\d|^AD(58\d|78\d)|^LM(4040|4041|336|385)", re.IGNORECASE)  # fmt: skip
+# thyristors (an SCR is a pair of transistors on three nodes), transformers (Würth's 750…),
+# sensors and digital pots
+_OTHER = re.compile(r"^(MCR|TIC1|BT1[3-5]\d|BTA|BTB|TYN|S\d{4}[A-Z]|2N506[0-4]|C10[36])"
+                    r"|^750\d{6}|^XFMR|^MPX|^X9C", re.IGNORECASE)  # fmt: skip
+# comparators: not op-amps (their outputs are open-collector or logic; no comparator part)
+_COMPARATOR = re.compile(r"^(LM|LP|LMV|TLC|TL|TS|MC|UA|LT|KA)?(139|239|339|393|311|111|2901|2903"
+                         r"|352|372|3302|1016|1720|1011)(?!\d)", re.IGNORECASE)  # fmt: skip
+_NOT_TAKEN_WORD = re.compile(r"bridge|opto|photo-?coupler|isolator|regulator|timer|transformer"
+                             r"|thyristor|\bscr\b|triac|reference|comparator|multiplier"
+                             r"|dc-?dc|converter", re.IGNORECASE)  # fmt: skip
+_OTA_FAMILY = re.compile(r"^(CA3080|CA3280|LM3080|LM13[67]00|NE5517|AU5517)", re.IGNORECASE)
+_INVERTER_FAMILY = re.compile(r"^(CD|MC1|HEF|HCF)?40(49|69)", re.IGNORECASE)
+_THERMAL_NODES = {"tj", "tcase", "tc", "tamb", "temp", "thermal"}  # a power MOSFET's
 # a name or comment that says tube: the words, or a small-signal triode's number (12AX7,
 # 12AT7A, ECC83, E88CC, 6N2P, 6DJ8, 6922, 5751, 7025)
 _TUBE_WORD = re.compile(
@@ -123,8 +184,10 @@ class ImportKind:
 # what can be imported, said once: the dialog's list, the refusal and the guide's table
 # (a unit test holds `docs/guide/models.md` to it)
 IMPORT_KINDS = (
-    ImportKind("Diode, LED, transistor (BJT), JFET", "a .model card (D, NPN or PNP, NJF or PJF)",
-         "which part it is", "a diode, LED, transistor or JFET .model card"),
+    ImportKind("Diode, LED, transistor (BJT), JFET", "a .model card (D, NPN or PNP, NJF or PJF); "
+         "for a transistor, a .subckt with collector, base and emitter too (one or two inside: a "
+         "Darlington)", "which part it is, and for a .subckt NPN or PNP",
+         "a diode, LED, transistor or JFET .model card, or a transistor .subckt"),
     ImportKind("MOSFET", "a .model card (VDMOS, NMOS or PMOS), or a .subckt with drain, gate and "
          "source", "its package, and for a .subckt its channel",
          "a MOSFET .model card or .subckt"),
@@ -133,9 +196,13 @@ IMPORT_KINDS = (
     ImportKind("Triode", "a .subckt with plate, grid and cathode (Koren's and most published tube "
          "models)", "its socket, its sheet's ratings and where to check it",
          "a triode .subckt"),
+    ImportKind("OTA", "a .subckt with +, −, out, bias current in, V+ and V− (a dual's half: "
+         "its diode bias and buffer too)", "single or dual", "an OTA .subckt"),
+    ImportKind("CMOS inverter", "a .subckt of one inverter with in, out, V+ and V− (a 4049 or "
+         "4069)", "nothing more: six to a package", "a CMOS inverter .subckt"),
 )  # fmt: skip
-NOT_YET = ("pentodes and beam tetrodes, chips other than op-amps (OTAs, the 4049, regulators, "
-           "timers), potentiometers, transformers and inductors")  # fmt: skip
+NOT_YET = ("pentodes and beam tetrodes, regulators and 555 timers (ours run from the sheet's "
+           "figures), logic, optocouplers, potentiometers, transformers and inductors")  # fmt: skip
 # what the quick check measures per part type: (quantity, conditions, plausible range)
 _TESTER = {"vcc": tester.VCC, "rc": tester.RC, "rb": tester.RB}
 CHECKS: dict[str, list[tuple[Quantity, dict[str, float], tuple[float, float]]]] = {
@@ -163,7 +230,20 @@ CHECKS: dict[str, list[tuple[Quantity, dict[str, float], tuple[float, float]]]] 
         ("swing_neg", {"supply": 4.5, "load": 10e3}, (0.0, 3.0)),
         ("aol_db", {"supply": 4.5}, (60.0, 160.0)), ("gbw", {"supply": 4.5}, (1e4, 1e9)),
     ],
+    # as our stock OTAs are checked (D-501): at ±15 V and 500 µA bias, the sheets' point
+    "ota": [
+        ("gm", {"supply": 15.0, "iabc": 500e-6}, (1e-3, 0.05)),
+        ("iout_max", {"supply": 15.0, "iabc": 500e-6}, (1e-4, 2e-3)),
+    ],
+    # as our CD4049UB (D-501): its switching point on a pedal's 9 V, its drive at 5 V
+    "inverter": [
+        ("v_switch", {"supply": 9.0}, (1.0, 8.0)),
+        ("iol", {"supply": 5.0, "vout": 0.4}, (1e-4, 0.1)),
+        ("ioh", {"supply": 5.0, "vout": 4.6}, (1e-4, 0.1)),
+    ],
 }  # fmt: skip
+DARLINGTON_HFE_MAX = 1e5  # a two-transistor subcircuit's plausible gain (an MPSA13's is 5,000+)
+SINGLE_SUPPLY = {"v_switch", "iol", "ioh"}  # read on one supply, not ±
 # a triode's readings at a check point (its conditions are the user's), and their plausible
 # ranges over small-signal triodes at their sheets' points (D-481)
 TRIODE_READINGS: list[tuple[Quantity, tuple[float, float]]] = [
@@ -180,8 +260,8 @@ class Found:
     likeliest first). A subcircuit's `nodes` are in its order, with `comment`, the comment
     lines just above it (where makers name the pins), `guesses`, per part type the pin on
     each node ("" not connected: an op-amp's in the usual order, a MOSFET's from its nodes'
-    names or the comment, else D, G, S), and `polarity`, a MOSFET's channel as its inner
-    cards say ("n" when they don't)."""
+    names or the comment, else D, G, S; `_guess`), and `polarity`, a MOSFET's channel or a
+    transistor's type as its inner cards say ("n" when they don't)."""
 
     name: str
     spice_type: str
@@ -197,13 +277,22 @@ class Found:
     # a triode's: where its sheet checks it (`TRIODE_POINTS`) and its socket (`TRIODE_SOCKETS`)
     point: tuple[float, float] = TRIODE_POINT
     socket: str = "12AX7"
+    # the part type its own lines say it is (a `.model` card's type; a `.subckt`'s by
+    # `_likely`), None when only its node count suggests one, or its name says it's a part
+    # Add a model doesn't take (the community collection's kind, D-498, D-501)
+    likely: ModelType | None = None
+    # a `.subckt` built from bipolar transistors and no MOSFET: never offered as a MOSFET
+    # (one switches much as a MOSFET does, so its checks would pass, D-500)
+    bipolar: bool = False
+    transistors: int = 0  # a `.subckt`'s Q elements: two, a Darlington's gain (D-501)
+    resistors: bool = False  # a `.subckt` with an R inside (a Darlington's, a digital transistor's)
 
 
 def cards_in(text: str) -> list[Found]:
     """The cards in a file that can be added: its top-level `.model` cards of a discrete
-    part, and its top-level `.subckt`s with three nodes or more (a MOSFET or a triode; with
-    five or more, an op-amp too, D-441, D-481). Raises `ModelError` in plain words when
-    there are none."""
+    part, and its top-level `.subckt`s with three nodes or more (a MOSFET, a triode or a
+    transistor; with four or more, a CMOS inverter; five or more, an op-amp; six, an OTA;
+    D-441, D-481, D-501). Raises `ModelError` in plain words when there are none."""
     lines = logical_lines(text)
     inline = {  # what a `.subckt` line says after its `;`, which `logical_lines` drops
         raw.split()[1].lower(): raw[len(strip_comment(raw)):]
@@ -212,8 +301,8 @@ def cards_in(text: str) -> list[Found]:
     }  # fmt: skip
     others: list[str] = []  # what the file holds that isn't a part to add, for the refusal
     types = {  # every card's type by name, wherever it is: a MOSFET's inner card says its channel
-        (card := parse_model_line(ln.strip())).name.lower(): (card.type.upper(), ln.lower())
-        for ln in lines if ln.strip().lower().startswith(".model ")
+        card.name.lower(): (card.type.upper(), ln.lower())
+        for ln in lines if (card := _card(ln)) is not None
     }  # fmt: skip
     found = []
     depth = 0
@@ -237,12 +326,15 @@ def cards_in(text: str) -> list[Found]:
                 others.append(f"{name}, a .subckt with {_count(len(nodes), 'node')}")
             else:
                 found.append(_subckt(head, said, body, types))
-        if word == ".model" and depth > 0:
-            card = parse_model_line(line.strip())
+        card = _card(line) if word == ".model" else None
+        if word == ".model" and card is None:
+            unread = (line.split()[1:2] or ["no name"])[0]
+            if depth == 0:
+                others.append(f"a .model line it can't read ({unread})")
+        elif card is not None and depth > 0:
             others.append(f"a .model {card.type.upper()} card ({card.name}) inside a .subckt only")
         comment = [*comment, line.strip()] if line.strip().startswith("*") else []
-        if word == ".model" and depth == 0:
-            card = parse_model_line(line.strip())
+        if card is not None and depth == 0:
             if card.type.upper() not in PART_TYPES:
                 others.append(f"a .model {card.type.upper()} card ({card.name})")
             else:
@@ -251,10 +343,22 @@ def cards_in(text: str) -> list[Found]:
                 )  # fmt: skip
                 kind = card.type.upper()
                 found.append(Found(card.name, kind, PART_TYPES[kind], comment=above,
-                                   package=package, package_said=line_said))  # fmt: skip
+                                   package=package, package_said=line_said,
+                                   likely=PART_TYPES[kind][0]))  # fmt: skip
     if not found:
         raise ModelError(refusal(others))
     return found
+
+
+def _card(line: str) -> ModelCard | None:
+    """A `.model` line's card, or None when it isn't one or can't be read (published files
+    hold a few: `.MODEL RMOD 3 TC1=…`, `.MODEL Q (NPN …)`)."""
+    if not line.strip().lower().startswith(".model"):
+        return None
+    try:
+        return parse_model_line(line.strip())
+    except ValueError:
+        return None
 
 
 def refusal(others: list[str]) -> str:
@@ -282,11 +386,19 @@ def _pentode(name: str, nodes: tuple[str, ...], said: str) -> bool:
 
 def _subckt(head: str, comment: str, body: list[str], types: dict[str, tuple[str, str]]) -> Found:
     """A top-level `.subckt` (its line `head`, the `comment` above it and its `body`) as a
-    part to add: a MOSFET or a triode, or with five nodes or more an op-amp too, the
-    likelier first (a MOSFET when it holds an M element; a triode when its name or comment
-    says tube, or it has three nodes and no transistor inside), each with its guess at the
-    pins."""
+    part to add: the part types it can be, the likeliest first (`_likely`), each with its
+    guess at the pins (`_guess`)."""
     nodes = _nodes(head)
+    name = head.split()[1]
+    letters = [ln.strip()[:1].lower() for ln in body]
+    # the comment lines just inside it count as above it (TI's `*    TERMINALS:  C B E`)
+    inside = list(itertools.takewhile(lambda ln: ln.strip().startswith("*"), body))
+    comment = "\n".join(ln.strip() for ln in [*comment.splitlines(), *inside]
+                        if ln.strip().lstrip("*").strip())  # a bare `*` says nothing  # fmt: skip
+    # its own cards first: a library may define one name in many subcircuits (BJTDAR.LIB's
+    # QPWR, NPN in the TIP120 and PNP in the TIP125)
+    types = types | {card.name.lower(): (card.type.upper(), ln.lower())
+                     for ln in body if (card := _card(ln)) is not None}  # fmt: skip
     # the MOSFET cards its M elements use (or any it defines): their type says the channel
     mos = [
         types[w.lower()] for ln in body if ln.strip()[:1].lower() == "m"
@@ -295,24 +407,84 @@ def _subckt(head: str, comment: str, body: list[str], types: dict[str, tuple[str
           for c in ln.split()[1:2] if c.lower() in types]  # fmt: skip
     mos = [(kind, ln) for kind, ln in mos if kind in ("NMOS", "PMOS", "VDMOS")]
     pchan = bool(mos) and (mos[0][0] == "PMOS" or (mos[0][0] == "VDMOS" and "pchan" in mos[0][1]))
+    # its Q elements' cards: the first one's type says NPN or PNP (a Sziklai pair's driver)
+    # (a Q line's card comes after its nodes: its last word that names one)
+    bjts = [cards[-1] for ln in body if ln.strip()[:1].lower() == "q" and (cards := [
+        types[w.lower()][0] for w in ln.split()[1:]
+        if types.get(w.lower(), ("",))[0] in ("NPN", "PNP")])]  # fmt: skip
+    bipolar = not mos and "q" in letters and "m" not in letters
+    tube = bool(_TUBE_WORD.search(f"{name}\n{comment}"))
+    likely = _likely(name, comment, nodes, letters, {k for k, _ in mos}, bjts, tube)
     kinds: tuple[ModelType, ...] = ("mosfet",)
     if len(nodes) >= len(OPAMP_PINS):
-        kinds = ("mosfet", "opamp") if mos else ("opamp", "mosfet")
-    name = head.split()[1]
-    transistor = any(ln.strip()[:1].lower() in ("m", "q", "j") for ln in body)
-    tube = bool(_TUBE_WORD.search(f"{name}\n{comment}"))
+        kinds = ("mosfet", "opamp") if likely == "mosfet" else ("opamp", "mosfet")
+    if bipolar:
+        kinds = tuple(k for k in kinds if k != "mosfet")
+    transistor = any(c in ("m", "q", "j") for c in letters)
     kinds = ("triode", *kinds) if tube or (len(nodes) == 3 and not transistor) else (
         *kinds, "triode")  # fmt: skip
-    guesses = {
-        "opamp": OPAMP_PINS + ("",) * (len(nodes) - len(OPAMP_PINS)),
-        "mosfet": _mosfet_guess(nodes, comment),
-        "triode": _triode_guess(nodes, comment),
-    }
+    # every other subcircuit type its node count fits, for the user to say (D-501): the
+    # likely one first
+    n = len(nodes)
+    fits: dict[ModelType, bool] = {
+        "bjt": n in (len(BJT_PINS), len(BJT_PINS) + 1) and not mos and not tube,
+        "ota": n in (len(OTA_PINS), len(OTA_DUAL_PINS)),
+        "inverter": n == len(INVERTER_PINS),
+    }  # what it holds rules some out: no transistor from MOSFETs or a tube
+    others = tuple(k for k, ok in fits.items() if ok and k != likely)
+    kinds = (likely, *kinds, *others) if likely in fits else (*kinds, *others)
+    # no tube from transistors
+    if transistor and not tube:
+        kinds = tuple(k for k in kinds if k != "triode")
+    guesses: dict[str, tuple[str, ...]] = {
+        k: _bjt_wired(nodes, body) or _guess(k, name, nodes, comment) if k == "bjt"
+        else _guess(k, name, nodes, comment) for k in kinds
+    }  # fmt: skip
     package, said = package_in(comment)
     point = next((at for family, at in TRIODE_POINTS if family.search(name)), TRIODE_POINT)
     socket = "ECC88" if _SOCKET_FAMILY.search(name) else "12AX7"
-    return Found(name, SUBCKT, kinds, nodes, comment, {k: guesses[k] for k in kinds},
-                 "p" if pchan else "n", package, said, point, socket)  # fmt: skip
+    polarity: Literal["n", "p"] = "p" if pchan or (not mos and bjts[:1] == ["PNP"]) else "n"
+    return Found(name, SUBCKT, kinds, nodes, comment, guesses, polarity, package, said, point,
+                 socket, likely, bipolar, letters.count("q"), "r" in letters)  # fmt: skip
+
+
+def _likely(name: str, comment: str, nodes: tuple[str, ...], letters: list[str],
+            mos: set[str], bjts: list[str], tube: bool) -> ModelType | None:  # fmt: skip
+    """The part type a `.subckt`'s own lines say it is (D-498, D-501), or None: a tube by
+    its name; nothing for a family Add a model doesn't take (logic, bridges, optocouplers,
+    timers, regulators and references, thyristors, transformers, comparators: their nodes
+    aren't an op-amp's, nor an SCR's pair a transistor); an OTA or a CMOS inverter by its
+    family's name, an inverter also by four nodes holding both an N and a P MOSFET; a
+    transistor from one or two Q elements of one type (`bjts`, their cards' NPN or PNP;
+    both, an SCR) on three or four nodes (a substrate or thermal node); a MOSFET from an M
+    element, with five nodes or more only when they're named for one; else five to seven
+    nodes holding controlled sources or three transistors or more, an op-amp's."""
+    said = f"{name}\n{comment}"
+    if tube:
+        return "triode"
+    families = (_LOGIC, _BRIDGE, _OPTO, _TIMER, _REGULATOR, _OTHER, _COMPARATOR)
+    if (any(f.search(name) for f in families) and not (
+            _INVERTER_FAMILY.search(name))) or _NOT_TAKEN_WORD.search(said):  # fmt: skip
+        return None
+    if _OTA_FAMILY.search(name) and len(nodes) >= len(OTA_PINS):
+        return "ota"
+    complementary = {"NMOS", "PMOS"} <= mos
+    if len(nodes) >= len(INVERTER_PINS) and (
+            _INVERTER_FAMILY.search(name) or (len(nodes) == 4 and complementary)):  # fmt: skip
+        return "inverter"
+    q = letters.count("q")
+    if 3 <= len(nodes) <= 4 and 1 <= q <= 2 and len(set(bjts)) < 2 and not {"m", "j"} & set(
+            letters):  # an NPN and a PNP: an SCR's pair, not a transistor  # fmt: skip
+        return "bjt"
+    named = {n.lower() for n in nodes}
+    if mos and (len(nodes) < len(OPAMP_PINS) or named & _THERMAL_NODES or
+                {"D", "G", "S"} <= {_PIN_NAMES["mosfet"].get(n, "") for n in named}):  # fmt: skip
+        return "mosfet"
+    # an op-amp's macro-model has controlled sources, or three transistors or more (a dual
+    # transistor or a pair of digital ones on six nodes isn't one)
+    amplifies = bool({"e", "g", "b", "f", "h"} & set(letters)) or sum(
+        c in ("q", "m", "j") for c in letters) >= 3  # fmt: skip
+    return "opamp" if amplifies and len(OPAMP_PINS) <= len(nodes) <= OPAMP_NODES_MAX else None
 
 
 def package_in(comment: str) -> tuple[str, str]:
@@ -334,36 +506,95 @@ def package_in(comment: str) -> tuple[str, str]:
     return "", ""
 
 
-def _mosfet_guess(nodes: tuple[str, ...], comment: str) -> tuple[str, ...]:
-    """Which MOSFET pin each node is likely on: by the nodes' own names (D, drain, G, …),
-    else by the order the comment names drain, gate and source in, else D, G, S on the
-    first three. Any other node is "" (a thermal node, say)."""
-    first = {n: _PIN_WORDS.get(n.lower(), n.upper() if n.upper() in MOSFET_PINS else "")
-             for n in nodes}  # fmt: skip
-    if sorted(p for p in first.values() if p) == sorted(MOSFET_PINS):
-        return tuple(first[n] for n in nodes)
-    said = comment.lower()
-    if all(w in said for w in _PIN_WORDS):
-        order = sorted(_PIN_WORDS, key=said.index)
-        return tuple(_PIN_WORDS[w] for w in order) + ("",) * (len(nodes) - len(MOSFET_PINS))
-    return MOSFET_PINS + ("",) * (len(nodes) - len(MOSFET_PINS))
+def _guess(part_type: str, name: str, nodes: tuple[str, ...], comment: str) -> tuple[str, ...]:
+    """Which pin of a `part_type` each node is likely on (D-441, D-481, D-501), "" none:
+    an op-amp's in the usual order; else by the nodes' own names (`_PIN_NAMES`: D, drain,
+    in-, Vdd, …), then a chip's pin numbers (`NUMBERED_PINS`), then a run of pin names on
+    one comment line (`TERMINALS: C B E`, `Connections In Out Vdd Vss`; not a package's
+    leg order), then the order the comment's whole words name them in (drain, gate,
+    source; plate, grid, cathode; collector, base, emitter), else the usual order on the
+    first nodes. An OTA's is a dual's half's when its nine pins are all found, else a
+    single's."""
+    if part_type == "opamp":
+        return OPAMP_PINS + ("",) * (len(nodes) - len(OPAMP_PINS))
+    words = _PIN_NAMES[part_type]
+    sets = [OTA_DUAL_PINS, OTA_PINS] if part_type == "ota" else [_SUBCKT_PINS[part_type][0]]
+    spare = ("",) * len(nodes)
+    for usual in sets:
+        by_name = [words.get(n.lower(), "") for n in nodes]
+        numbered = next((pins for family, pins in NUMBERED_PINS if family.search(name)), {})
+        by_number = [numbered.get(n, "") for n in nodes]
+        for found in (by_name, by_number):
+            if sorted(p for p in found if p) == sorted(usual):
+                return tuple(found)
+        for line in comment.splitlines():
+            if _PACKAGE_WORD.search(line) or "pinout" in line.lower():
+                continue
+            run = _pin_run(line, words, usual)
+            if run and len(run) <= len(nodes):
+                return run + spare[len(run) :]
+        said: dict[str, int] = {}
+        for word in re.finditer(r"[A-Za-z]{4,}", comment):
+            if (pin := words.get(word.group().lower())) in usual:
+                said.setdefault(pin, word.start())
+        if len(said) == len(usual) and len(usual) <= len(nodes):
+            return tuple(sorted(said, key=said.__getitem__)) + spare[len(usual) :]
+    usual = sets[-1]
+    return usual[: len(nodes)] + spare[len(usual) :]
 
 
-def _triode_guess(nodes: tuple[str, ...], comment: str) -> tuple[str, ...]:
-    """Which triode pin each node is likely on: by the nodes' own names (P, A, plate,
-    anode, G, grid, K, C, cathode), else by the order the comment names plate (or anode),
-    grid and cathode in, else P, G, K on the first three (Koren's order). Any other node
-    is "" (a heater's)."""
-    spare = ("",) * (len(nodes) - len(TRIODE_PINS))
-    first = [_TRIODE_NAMES.get(n.lower(), "") for n in nodes]
-    if sorted(p for p in first if p) == sorted(TRIODE_PINS):
-        return tuple(first)
-    said: dict[str, int] = {}
-    for word in _TRIODE_WORDS.finditer(comment):
-        said.setdefault(_TRIODE_NAMES[word.group(1).lower()], word.start())
-    if len(said) == len(TRIODE_PINS):
-        return tuple(sorted(said, key=said.__getitem__)) + spare
-    return TRIODE_PINS + spare
+def _bjt_wired(nodes: tuple[str, ...], body: list[str]) -> tuple[str, ...]:
+    """A transistor subcircuit's pins by its wiring (D-501), or () when it doesn't say: each
+    of its nodes on the terminal it reaches first through the resistors and inductors
+    inside (a digital transistor's base resistor, a package's leads; not the capacitors
+    and diodes across them). A Darlington's base is its driver's, its emitter its output
+    transistor's (the emitter that isn't the other's base). Every pin on one node, once."""
+    qs, edges = [], dict[str, set[str]]()
+    for line in body:
+        words = line.split()
+        letter = words[0][:1].lower() if words else ""
+        if letter == "q" and len(words) >= 4:
+            qs.append(tuple(w.lower() for w in words[1:4]))
+        elif letter in ("r", "l") and len(words) >= 3:
+            a, b = words[1].lower(), words[2].lower()
+            edges.setdefault(a, set()).add(b)
+            edges.setdefault(b, set()).add(a)
+    linked = {e for _c, _b, e in qs} & {b for _c, b, _e in qs}  # one's emitter, another's base
+    ends = {"C": {c for c, _b, _e in qs}, "B": {b for _c, b, _e in qs} - linked,
+            "E": {e for _c, _b, e in qs} - linked}  # fmt: skip
+    pins = []
+    for node in nodes:
+        far, seen, step = {node.lower(): 0}, [node.lower()], 0
+        while step < len(seen):
+            here = seen[step]
+            step += 1
+            for there in edges.get(here, ()):
+                if there not in far:
+                    far[there] = far[here] + 1
+                    seen.append(there)
+        near = {pin: min((far[n] for n in at if n in far), default=math.inf)
+                for pin, at in ends.items()}  # fmt: skip
+        best = min(near.values())
+        found = [pin for pin, d in near.items() if d == best]
+        pins.append(found[0] if best < math.inf and len(found) == 1 else "")
+    if sorted(p for p in pins if p) != sorted(BJT_PINS):
+        return ()
+    return tuple(pins)
+
+
+def _pin_run(line: str, words: dict[str, str], usual: tuple[str, ...]) -> tuple[str, ...]:
+    """The pins a comment line names one after another, each once and every one of
+    `usual` (`* TERMINALS: C B E`), or ()."""
+    run: list[str] = []
+    for token in [*re.split(r"[\s,;:/()|*]+", line), ""]:
+        pin = words.get(token.lower(), "")
+        if pin in usual and pin not in run:
+            run.append(pin)
+            continue
+        if sorted(run) == sorted(usual):
+            return tuple(run)
+        run = [pin] if pin in usual else []
+    return ()
 
 
 def _taken(models: ModelLibrary) -> dict[str, str]:
@@ -372,26 +603,38 @@ def _taken(models: ModelLibrary) -> dict[str, str]:
     return {i.lower(): i for i in models.ids()}
 
 
-def suggested_id(card: str, models: ModelLibrary) -> str:
-    """The name Add a model starts with for `card` (9c): its own, or `<card>-mine` when a
-    model has it (then `-mine-2`, …), cut to stay a valid name. A stock model is never
-    replaced (D-192)."""
+def suggested_id(card: str, models: ModelLibrary, tail: str = "") -> str:
+    """The name Add a model starts with for `card` (9c): its own with `tail` (a community
+    card's `-kicad`, D-498), or with `-mine` when a model has that (then `-mine-2`, …),
+    cut to stay a valid name. A stock model is never replaced (D-192)."""
     taken = _taken(models)
-    if card.lower() not in taken:
-        return card
+    first = _fitted(_id_safe(card), tail)
+    if first.lower() not in taken:
+        return first
+    card = first
     for n in count(1):
         tail = "-mine" if n == 1 else f"-mine-{n}"
-        name = card[: 40 - len(tail)] + tail
+        name = _fitted(card, tail)
         if name.lower() not in taken:
             return name
     raise AssertionError("unreachable")  # count() never ends
+
+
+def _fitted(name: str, tail: str) -> str:
+    return name[: 40 - len(tail)] + tail
+
+
+def _id_safe(card: str) -> str:
+    """A card's name as a model's name can be: characters a name can't hold (a community
+    card's `TL072/301/TI`) become `-`."""
+    return re.sub(r"[^A-Za-z0-9_.-]", "-", card).lstrip("-_.") or "model"
 
 
 def _nodes(line: str) -> tuple[str, ...]:
     """A `.subckt` line's nodes: the words after its name, up to its parameters."""
     nodes = []
     for word in line.split()[2:]:
-        if "=" in word or word.lower().rstrip(":") == "params":
+        if "=" in word or word.lower().rstrip(":") in ("params", "optional"):
             break
         nodes.append(word)
     return tuple(nodes)
@@ -431,15 +674,16 @@ class Added:
 
 def make_model(
     text: str, name: str, part_type: ModelType, model_id: str, filename: str,
-    models: ModelLibrary, measure: Measure, pins: list[str] | None = None, channels: int = 1,
-    polarity: Literal["n", "p"] | None = None, package: str = "",
+    models: ModelLibrary, measure: Measure, pins: list[str] | None = None,
+    channels: int | None = None, polarity: Literal["n", "p"] | None = None, package: str = "",
     tube: "TubeSpec | None" = None,
 ) -> Added:  # fmt: skip
     """The model for card `name` of `text` as part `part_type`, called `model_id`, checked
     with `measure`. Its card is renamed to the id, so it can't clash with another model's
-    in a netlist. A subcircuit takes `pins`, the pin on each of its nodes ("" none); an
-    op-amp `channels`, how many are in the package; a MOSFET subcircuit `polarity`, its
-    channel (else as its inner cards say, D-441); a MOSFET `package`, one of
+    in a netlist. A subcircuit takes `pins`, the pin on each of its nodes ("" none); a chip
+    `channels`, how many are in the package (`CHANNELS`; none: `channels_of`); a MOSFET or
+    transistor subcircuit `polarity`, its channel or type (else as its inner cards say,
+    D-441, D-501); a MOSFET `package`, one of
     `MOSFET_PACKAGES` ("" none: it can't go on a board, D-442); a triode `tube`, its socket,
     ratings and check points (else as the file's name suggests, D-481). Raises `ModelError`
     in plain words."""
@@ -455,13 +699,21 @@ def make_model(
         raise ModelError(f"There's no card called {name} in that file.")
     found_card = found[name.lower()]
     name = found_card.name  # as the file spells it
+    if part_type == "mosfet" and found_card.bipolar:
+        raise ModelError(
+            f"{name} is built from bipolar transistors, not a MOSFET; it can't be added as one."
+        )
     if part_type not in found_card.part_types:
         kind_said = (
             ".subckt" if found_card.spice_type == SUBCKT else f"{found_card.spice_type} card"
         )
         raise ModelError(f"{name} is a {kind_said}; it can't be a {part_type}.")
-    if channels not in (1, 2, 4) or (channels != 1 and part_type != "opamp"):
-        raise ModelError("An op-amp comes one, two or four to a package; other parts one.")
+    if found_card.spice_type == SUBCKT and pins is None:
+        pins = list((found_card.guesses or {}).get(part_type, ()))
+    channels = channels or channels_of(part_type, pins or [])
+    if channels not in CHANNELS.get(part_type, (1,)):
+        raise ModelError("An op-amp comes one, two or four to a package, an OTA one or two, a "
+                         "CMOS inverter six; other parts one.")  # fmt: skip
     if package and (part_type != "mosfet" or package not in MOSFET_PACKAGES):
         raise ModelError(f"A MOSFET's package is one of {', '.join(MOSFET_PACKAGES)}.")
     if part_type == "triode":
@@ -469,11 +721,12 @@ def make_model(
     header = f"* {name} from {filename}, added by the user {date.today().isoformat()}\n"
     kind: Literal["model", "subckt"] = "subckt" if found_card.spice_type == SUBCKT else "model"
     channel = None
+    shape = "ota2" if part_type == "ota" and channels == 2 else part_type
     if kind == "subckt":
-        wired = _pin_nodes(found_card, part_type, pins)
-        cleaned = clean_card(_definitions(text))
-        card_text = header + _wrapper(model_id, found_card, part_type, wired, cleaned.text)
-        channel = (polarity or found_card.polarity) if part_type == "mosfet" else None
+        wired = _pin_nodes(found_card, shape, pins)
+        cleaned = clean_card(_definitions(text, name))
+        card_text = header + _wrapper(model_id, found_card, shape, wired, cleaned.text)
+        channel = (polarity or found_card.polarity) if part_type in ("mosfet", "bjt") else None
     else:
         line = next(ln.strip() for ln in logical_lines(text) if _names(ln, name))
         cleaned = clean_card(line)
@@ -485,7 +738,7 @@ def make_model(
         source=Source(url=filename, retrieved=date.today().isoformat(), original=USER,
                       licence="Your own file; it stays on this machine", card=name),
         fixes=cleaned.fixes, ratings=cleaned.ratings, channels=channels,
-        pins=list(_SUBCKT_PINS[part_type][0]) if kind == "subckt" else [], polarity=channel,
+        pins=list(_SUBCKT_PINS[shape][0]) if kind == "subckt" else [], polarity=channel,
         package=_package(package, found_card, filename),
     )  # fmt: skip
     if part_type == "triode" and tube is not None:
@@ -509,19 +762,66 @@ def make_model(
         return Added(Model(info=info, card=card_text), checks, cleaned.fixes)
     checks, records = [], []
     for quantity, conditions, (lo, hi) in CHECKS[part_type]:
+        darlington = found_card.transistors == 2
+        if quantity in ("tester_hfe", "hfe") and darlington:
+            hi = DARLINGTON_HFE_MAX
+        if quantity == "vbe" and (darlington or found_card.resistors):
+            hi = 2.0  # two junctions, or a digital transistor's base resistor's drop too
+        if quantity in ("tester_hfe", "hfe") and (darlington or found_card.resistors):
+            # a base-emitter resistor inside (a Darlington's, a digital transistor's) takes the
+            # tester's few µA (it reads ~0) and holds it nearly off at 1 mA: a TIP102 gains 3
+            lo = 0.0 if quantity == "tester_hfe" else 1.0
         value = read(quantity, conditions)
-        if kind == "subckt" and (why := _wrong_pins(quantity, value, conditions, (lo, hi))):
+        why = _wrong_pins(quantity, value, conditions, (lo, hi)) if kind == "subckt" else ""
+        if not why and kind == "subckt" and part_type == "bjt" and quantity == "tester_hfe":
+            why = _turned_round(model, trial, header + _wrapper(
+                model_id, found_card, "bjt", {**wired, "C": wired["E"], "E": wired["C"]},
+                cleaned.text), value, measure)  # fmt: skip
+        if why:
+            other = {"mosfet": "a P-channel part", "bjt": "a PNP part"}.get(part_type)
             raise ModelError(
                 f"{why.format(name=name)}: the pin order is probably wrong. Check the "
                 "comments above its .subckt line for which node is which."
-                + (" Or it's a P-channel part: say so." if part_type == "mosfet"
-                   and model.polarity == "n" else "")
+                + (f" Or it's {other}: say so." if other and model.polarity == "n" else "")
             )  # fmt: skip
         checks.append(_reading(quantity, value, _turned(conditions, model), lo <= value <= hi))
         records.append(Validation(quantity=quantity, conditions=conditions, simulated=value,
                                   note=f"Measured when it was added ({ADDED})"))  # fmt: skip
     info = info.model_copy(update={"validation": records})
     return Added(Model(info=info, card=card_text), checks, cleaned.fixes)
+
+
+def channels_of(part_type: str, pins: list[str] | tuple[str, ...]) -> int:
+    """How many of a chip come to a package when not said (D-501): a CMOS inverter six,
+    an OTA two when its pins have a dual's diode bias, else one."""
+    if part_type == "inverter":
+        return 6
+    return 2 if part_type == "ota" and "dbias" in pins else 1
+
+
+def _turned_round(model: Model, trial: ModelLibrary, turned_card: str, gain: float,
+                  measure: Measure) -> str:  # fmt: skip
+    """Why a transistor subcircuit's collector and emitter look swapped (D-501), or "": the
+    tester reads half as much again or more from `turned_card`, the same wrapper with them
+    turned round. Wired backwards a transistor still gains (its reverse gain: a BC109's is
+    35, inside the plausible range), so the range alone can't tell. The tester's same base
+    drive both ways: a gain held at 1 mA divides by the base current, near nothing turned
+    round when a resistor inside feeds the base (Infineon's digital BCR148 read 3,800).
+    No verdict when the tester reads under `SWAPPED_MIN` as set: it can't see the part."""
+    turned = replace(model, card=turned_card)
+    back = ModelLibrary({**{i: trial.get(i) for i in trial.ids()}, model.id: turned})
+    try:
+        other = measure(turned, back, "tester_hfe", _TESTER)
+    except (SimError, ValueError, KeyError, ZeroDivisionError):
+        return ""
+    if gain < SWAPPED_MIN or other <= SWAPPED_MARGIN * gain:
+        return ""  # the tester can't see it (a resistor inside takes its base drive), or right
+    return (f"On the tester {{name}} gains {other:.0f} with its collector and emitter "
+            f"swapped, {gain:.0f} as set")  # fmt: skip
+
+
+SWAPPED_MARGIN = 1.5  # turned round, a transistor must gain this much more to say swapped
+SWAPPED_MIN = 5.0  # a tester reading under this can't judge (a Darlington's ~0 either way)
 
 
 def _reading(quantity: Quantity, value: float, at: dict[str, float], plausible: bool,
@@ -531,9 +831,10 @@ def _reading(quantity: Quantity, value: float, at: dict[str, float], plausible: 
     finite = math.isfinite(value)
     return {"quantity": quantity, "name": QUANTITY_NAMES[quantity],
             "value": value if finite else None,
-            "text": format_quantity(value, _UNITS.get(quantity, "")).strip() if finite
+            "text": format_quantity(value, QUANTITY_UNITS.get(quantity, "")).strip() if finite
             else "infinite",
-            "at": _at(at), "plausible": plausible and finite, **more}  # fmt: skip
+            "at": conditions_text(at, single=quantity in SINGLE_SUPPLY),
+            "plausible": plausible and finite, **more}  # fmt: skip
 
 
 @dataclass(frozen=True)
@@ -696,6 +997,20 @@ def _wrong_pins(
         where = "drain" if quantity == "id_off" else "gate"
         return (f"Held off, {{name}} passes {format_quantity(value, 'A').strip()} at its "
                 f"{where}")  # fmt: skip
+    # D-501: a transistor's base off its node, an OTA's inputs swapped or astray, an
+    # inverter's input and output or supplies astray
+    if quantity == "hfe" and value < plausible[0]:
+        return f"At {conditions_text(conditions)}, {{name}} gains only {value:.1f}"
+    if quantity == "gm" and value <= 0:
+        return "With + above −, {name}'s output current flows the other way"
+    if quantity in ("gm", "iout_max") and value < 1e-6:
+        return "{name} gives almost no output current for its inputs"
+    supply = conditions.get("supply", 0.0)
+    if quantity == "v_switch" and not 0.05 * supply < value < 0.95 * supply:
+        return (f"With its input tied to its output, {{name}} sits at {value:.2f} V on a "
+                f"{supply:g} V supply")  # fmt: skip
+    if quantity in ("iol", "ioh") and value < 1e-5:
+        return f"{{name}}'s output {'sinks' if quantity == 'iol' else 'sources'} almost no current"
     return ""
 
 
@@ -724,7 +1039,8 @@ def _pin_nodes(found: Found, part_type: str, pins: list[str] | None) -> dict[str
     each node in order, "" for none; the guess if not given). Each pin must be on exactly
     one node."""
     usual = _SUBCKT_PINS[part_type][0]
-    pins = list((found.guesses or {}).get(part_type, ())) if pins is None else pins
+    guessed = (found.guesses or {}).get(part_type.removesuffix("2"), ())  # an "ota2": an OTA
+    pins = list(guessed) if pins is None else pins
     if len(pins) != len(found.nodes) or sorted(p for p in pins if p) != sorted(usual):
         said = ", ".join(p.replace("-", "−") for p in usual[:-1])
         raise ModelError(
@@ -733,17 +1049,39 @@ def _pin_nodes(found: Found, part_type: str, pins: list[str] | None) -> dict[str
     return {pin: node for pin, node in zip(pins, found.nodes, strict=True) if pin}
 
 
-def _definitions(text: str) -> str:
-    """A file's definitions, to go inside the wrapper: every top-level `.subckt` block,
-    `.model`, `.param` and `.func`. Commands, includes and stray elements are left out."""
-    kept, depth = [], 0
+def _definitions(text: str, root: str) -> str:
+    """The file's definitions the `.subckt` called `root` needs, to go inside the wrapper:
+    it, and every top-level `.subckt` and `.model` a needed one names, with every `.param`
+    and `.func`. Commands, includes, stray elements and the rest of a library are left out
+    (a community library file holds thousands of cards, D-498)."""
+    blocks: list[tuple[str, list[str]]] = []  # (name in lower case, "" for a .param/.func)
+    depth = 0
     for line in logical_lines(text):
-        word = line.strip().split(maxsplit=1)[0].lower() if line.strip() else ""
+        words = line.split()
+        word = words[0].lower() if words else ""
+        if depth == 0 and word in (".subckt", ".model") and len(words) > 1:
+            blocks.append((words[1].lower(), [line]))
+        elif depth == 0 and word in (".param", ".func"):
+            blocks.append(("", [line]))
+        elif depth > 0:
+            blocks[-1][1].append(line)
         depth += word == ".subckt"
-        if depth > 0 or word in (".model", ".param", ".func"):
-            kept.append(line)
         depth -= word == ".ends" and depth > 0
+    named: dict[str, list[str]] = {}
+    for own, lines in blocks:
+        named.setdefault(own, []).extend(lines[1:])  # past its head: what it uses
+    needed, todo = set(), [root.lower()]
+    while todo:
+        name = todo.pop()
+        if name in needed or name not in named:
+            continue
+        needed.add(name)
+        todo.extend(w for ln in named[name] for w in _WORD.findall(ln.lower()))
+    kept = [ln for own, lines in blocks if own == "" or own in needed for ln in lines]
     return "\n".join(kept) + "\n"
+
+
+_WORD = re.compile(r"[^\s()=,{}']+")  # a name a definition's lines may refer to
 
 
 def _wrapper(model_id: str, found: Found, part_type: str, wired: dict[str, str], body: str) -> str:
@@ -814,24 +1152,21 @@ def _params_at(line: str) -> int:
     return found.start() if found else len(line)
 
 
-_UNITS: dict[str, str] = {
-    "vf": "V", "vbe": "V", "vp": "V", "vgs_th": "V", "iceo": "A", "idss": "A",
-    "rds_on": "Ω", "id_off": "A", "ig_off": "A",
-    "hfe": "", "tester_hfe": "", "buffer_out": "V", "aol_db": "dB", "gbw": "Hz",
-    "swing_pos": "V", "swing_neg": "V", "ia": "A", "gm": "A/V", "ra": "Ω", "mu": "",
-}  # fmt: skip
 _COND_UNITS = {"if": ("IF", "A"), "ic": ("IC", "A"), "id": ("ID", "A"), "vce": ("VCE", "V"),
+               "ib": ("IB", "A"), "iz": ("IZ", "A"), "vr": ("VR", "V"), "vcb": ("VCB", "V"),
                "vds": ("VDS", "V"), "vgs": ("VGS", "V"), "vin": ("in", "V"),
-               "load": ("into", "Ω"), "va": ("plate", "V"), "vgk": ("grid", "V")}  # fmt: skip
+               "load": ("into", "Ω"), "va": ("plate", "V"), "vgk": ("grid", "V"),
+               "iabc": ("IABC", "A"), "vout": ("out at", "V")}  # fmt: skip
 
 
-def _at(conditions: dict[str, float]) -> str:
+def conditions_text(conditions: dict[str, float], single: bool = False) -> str:
     """Where a check was made, in words: "IC 1 mA, VCE 5 V", "on the 9 V tester", or
-    "±4.5 V, in 500 mV"."""
+    "±4.5 V, in 500 mV"; a `single` supply's "on 9 V" (an inverter's, D-501)."""
     if "rb" in conditions:
         return f"on the {conditions['vcc']:g} V tester"
     return ", ".join(
-        f"±{v:g} V" if k == "supply"
+        f"on {v:g} V" if k == "supply" and single
+        else f"±{v:g} V" if k == "supply"
         else f"{_COND_UNITS[k][0]} {format_quantity(v, _COND_UNITS[k][1])}" if k in _COND_UNITS
         else f"{k} {v:g}"
         for k, v in conditions.items()
@@ -848,7 +1183,7 @@ CHECK_TIMEOUT = 30.0  # s for a whole quick check; a good card takes well under 
 
 def check_apart(
     text: str, name: str, part_type: ModelType, model_id: str, filename: str,
-    models: ModelLibrary, pins: list[str] | None = None, channels: int = 1,
+    models: ModelLibrary, pins: list[str] | None = None, channels: int | None = None,
     library: str | None = None, timeout: float = CHECK_TIMEOUT,
     polarity: Literal["n", "p"] | None = None, package: str = "", tube: TubeSpec | None = None,
 ) -> Added:  # fmt: skip
@@ -868,7 +1203,8 @@ def check_apart(
         if not receive.poll(timeout):
             hint = (
                 "the pin order is probably wrong. Check the comments above its .subckt line "
-                "for which node is which." if pins is not None or part_type in ("opamp", "triode")
+                "for which node is which." if pins is not None or part_type in (
+                    "opamp", "triode", "ota", "inverter")
                 else "check the card is complete and is the right type."
             )  # fmt: skip
             raise ModelError(
@@ -893,7 +1229,8 @@ def check_apart(
 def _check_in_worker(
     send: Connection, library: str | None, text: str, name: str, part_type: ModelType,
     model_id: str, filename: str, snapshot: dict[str, Model], pins: list[str] | None,
-    channels: int, polarity: Literal["n", "p"] | None, package: str, tube: TubeSpec | None,
+    channels: int | None, polarity: Literal["n", "p"] | None, package: str,
+    tube: TubeSpec | None,
 ) -> None:  # fmt: skip
     """`check_apart`'s worker: the check, its `Added` (or the `ModelError`'s words) sent back."""
     from solum.sim.native import native_engine

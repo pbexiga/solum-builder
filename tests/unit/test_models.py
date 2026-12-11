@@ -14,6 +14,7 @@ from solum.models import (
     logical_lines,
     model_cards_text,
     parse_model_cards,
+    parse_model_line,
     pspice_functions,
     strip_comment,
 )
@@ -45,6 +46,15 @@ def test_clean_card_moves_ltspice_bjt_params_to_metadata() -> None:
     assert out.text == ".model 2N5089 NPN(is=5.911f bf=1.434K)\n"
     assert out.manufacturer == "Fairchild"
     assert out.ratings == {"vceo": 25.0, "ic": pytest.approx(0.1)}
+
+
+def test_clean_card_keeps_a_vdmos_cards_channel_flag() -> None:
+    """VDMOS says P-channel with a bare `pchan` (no `=`): cleaning a card kept only its
+    `name=value` parameters, so an added P-channel VDMOS card ran as N-channel (D-501)."""
+    cleaned = clean_card(".model PF VDMOS(pchan vto=-2 kp=0.1)\n.model NF VDMOS(nchan Vto=2)\n")
+    assert cleaned.text.splitlines() == [".model PF VDMOS(pchan vto=-2 kp=0.1)",
+                                         ".model NF VDMOS(nchan vto=2)"]  # fmt: skip
+    assert parse_model_line(".model PF VDMOS (pchan vto=-2)").params == {"pchan": "", "vto": "-2"}
 
 
 def test_clean_card_strips_unsupported_jfet_params() -> None:

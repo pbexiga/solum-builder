@@ -424,8 +424,21 @@ def _meter(e: _Emitter, p: Part, pin: str, node: str, key: str) -> str:
 
 
 def _bjt(e: _Emitter, p: Bjt) -> None:
+    """A transistor: ngspice's Q on its card, or a user's subcircuit in its wrapper (D-501),
+    its collector and base currents read through 0 V sources at the operating point, as
+    a MOSFET subcircuit's drain is (`Q1.ic`, `Q1.ib`: what the tester and the rules read)."""
     model = e.model(p, "bjt")
     pins = {k: e.pin(p, k) for k in ("C", "B", "E")}
+    if model.info.kind == "subckt":
+        if p.measured is not None:
+            raise NetlistError(
+                f"{p.ref}: a measured gain needs a transistor model card; {model.id} is a "
+                "subcircuit. Pick another model or use the model's gain.",
+                p.ref,
+            )
+        if e.meter:
+            pins["C"] = _meter(e, p, "C", pins["C"], "ic")
+            pins["B"] = _meter(e, p, "B", pins["B"], "ib")
     e.device(p, "Q", model, pins)
     if p.measured is not None and p.measured.leakage is not None:
         icbo = e.models.bjt_fit(model, p.measured.hfe, p.measured.leakage).icbo

@@ -16,6 +16,7 @@ from typing import Any
 from solum.model_characteristics import characteristics, figures_json, has_characteristics
 from solum.model_checks import measure
 from solum.model_import import (
+    SINGLE_SUPPLY,
     SUBCKT,
     cards_in,
     conditions_text,
@@ -113,7 +114,7 @@ def compare(
         except (SimError, ModelError, ValueError, KeyError, ZeroDivisionError):
             got = None
         rows.append({"quantity": v.quantity, "name": QUANTITY_NAMES[v.quantity],
-                     "at": conditions_text(v.conditions),
+                     "at": conditions_text(v.conditions, single=v.quantity in SINGLE_SUPPLY),
                      "sheet": sheet_text(v.datasheet, unit[v.quantity]),
                      "ours": _text(v.simulated, unit[v.quantity]),
                      "theirs": _text(got, unit[v.quantity]),

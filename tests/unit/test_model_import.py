@@ -736,6 +736,8 @@ def test_a_transistor_subcircuit_is_a_bjt_with_its_pins_and_type() -> None:
     zx, pnp, npn = found["AC109_ZX"], found["ACME125"], found["ACME120"]
     assert zx.part_types == ("bjt",) and zx.likely == "bjt" and zx.polarity == "n"
     assert zx.guesses == {"bjt": ("C", "B", "E")} and zx.transistors == 1
+    assert zx.comment.endswith("\n*   ACME  AC109 Spice model")  # the bare `*` lines left out
+    assert "*" not in zx.comment.splitlines()
     assert pnp.guesses == {"bjt": ("E", "B", "C")} and pnp.polarity == "p"
     assert pnp.transistors == 2 and npn.polarity == "n"
 

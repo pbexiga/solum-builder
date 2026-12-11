@@ -35,3 +35,16 @@ def test_their_card_measured_as_ours_was(engine: NativeNgspice) -> None:
 def test_a_card_that_cant_be_our_parts_type_is_refused_apart() -> None:
     with pytest.raises(ModelError, match="can't be a bjt"):
         compare_apart(".model D9 D(IS=1n)\n", "D9", "D9-kicad", "AC127", LIBRARY)
+
+
+def test_an_inverter_subcircuit_compared_on_one_supply(engine: NativeNgspice) -> None:
+    """D-501: a CMOS inverter `.subckt` (here our own CD4049UB card as a user's) beside ours,
+    its pins as first guessed, six to a package; an inverter's checks run on one supply,
+    said so (not ±)."""
+    text = (
+        Path(__file__).parents[2] / "library" / "models" / "inverter" / "CD4049UB.lib"
+    ).read_text()
+    found = compare(text, "CD4049UB_INV", "CD4049UB-kicad", LIBRARY.get("CD4049UB"), LIBRARY,
+                    Simulator(engine, LIBRARY))  # fmt: skip
+    assert [r["at"] for r in found.rows][:2] == ["on 5 V", "on 5 V, out at 400 mV"]
+    assert all(r["theirs_meets"] in (True, None) for r in found.rows)  # the same card

@@ -393,7 +393,8 @@ def _subckt(head: str, comment: str, body: list[str], types: dict[str, tuple[str
     letters = [ln.strip()[:1].lower() for ln in body]
     # the comment lines just inside it count as above it (TI's `*    TERMINALS:  C B E`)
     inside = list(itertools.takewhile(lambda ln: ln.strip().startswith("*"), body))
-    comment = "\n".join(ln.strip() for ln in [*comment.splitlines(), *inside] if ln.strip())
+    comment = "\n".join(ln.strip() for ln in [*comment.splitlines(), *inside]
+                        if ln.strip().lstrip("*").strip())  # a bare `*` says nothing  # fmt: skip
     # its own cards first: a library may define one name in many subcircuits (BJTDAR.LIB's
     # QPWR, NPN in the TIP120 and PNP in the TIP125)
     types = types | {card.name.lower(): (card.type.upper(), ln.lower())

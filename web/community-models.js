@@ -1,5 +1,5 @@
 /**
- * Add a model's section *From the KiCad-Spice-Library…* (DOM): the community collection,
+ * Add a model's tab *From the KiCad-Spice-Library* (DOM, K2c): the community collection,
  * downloaded only when the user presses Download (D-497), with its progress; then when and
  * which commit, *Check for a newer copy* and *Remove the download*. The server fetches,
  * unpacks and indexes it (solum/community_models.py); this module shows what it answers.
@@ -113,8 +113,7 @@ export async function communitySection(onPick) {
   const home = h("a", { href: status.home, target: "_blank", rel: "noopener" }, [status.name]);
   show(status);
   return h("section", { id: "community-models" }, [
-    h("h3", {}, ["From the KiCad-Spice-Library…"]),
-    h("p", {}, ["Or pick from the ", home, `, a community collection of SPICE models on GitHub (${status.licence}; not part of KiCad; ${status.about}).`]),
+    h("p", {}, ["The ", home, `, a community collection of SPICE models on GitHub (${status.licence}; not part of KiCad; ${status.about}).`]),
     body,
     error,
   ]);

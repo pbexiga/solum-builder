@@ -267,7 +267,9 @@ body.dragging-part, body.dragging-part * { cursor: grabbing !important; }
 .slider-row.running .slider-ends { opacity: 0.5; }
 .slider-row .slider-snap { grid-column: 2; justify-self: start; font-family: var(--font-mono); font-size: 12px; padding: 0 4px; color: var(--accent-hi); }
 .popup .error { margin: 0 0 10px; }
-.popup-buttons { display: flex; justify-content: flex-end; gap: 8px; }
+/* a part form's buttons stay in view as a long form scrolls */
+.popup-buttons { display: flex; justify-content: flex-end; gap: 8px; position: sticky; bottom: -12px; padding: 8px 0 12px; background: var(--surface-2); }
+.popup > .popup-buttons:last-child { margin-bottom: -12px; } /* its padding is the form's own at the foot */
 .sweep-row { display: grid; grid-template-columns: 1fr auto; gap: 6px 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
 .sweep-row label { grid-column: 1 / -1; color: var(--text-2); }
 .sweep-tools { color: var(--text-2); }
@@ -1052,6 +1054,10 @@ table.readout tr.rail th { color: var(--text-2); }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px 10px; border-bottom: 1px solid var(--border); }
 .sheet-title { margin: 0; font-family: var(--font-display); font-weight: 300; text-transform: uppercase; letter-spacing: 0.2em; font-size: 14px; color: var(--text); }
 .sheet-body { padding: 14px 18px 18px; overflow-y: auto; color: var(--text-2); }
+/* a sheet's action buttons: under the body, in view however far it scrolls */
+.sheet-foot { flex: none; display: flex; gap: 8px; justify-content: flex-end; padding: 10px 18px 14px; border-top: 1px solid var(--border); }
+.sheet-foot[hidden] { display: none; }
+.sheet-foot .aside { margin-right: auto; }
 .sheet-body p { margin: 0 0 10px; }
 .sheet-body h3 { margin: 16px 0 8px; font-size: 13px; color: var(--text); font-weight: 600; }
 .sheet-body table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 10px; }
@@ -1095,13 +1101,34 @@ table.readout tr.rail th { color: var(--text-2); }
 #model-characteristics [role="tab"][aria-selected="true"], #community-compare [role="tab"][aria-selected="true"] { background: var(--info-bg); border-color: var(--accent); color: var(--text); }
 #model-characteristics .characteristics-plot, #community-compare .characteristics-plot { min-height: 320px; }
 /* Tools → Add a model (9c) */
-#new-model .button-row { display: flex; gap: 8px; justify-content: flex-end; margin: 4px 0 12px; }
+/* its top held still as it grows, as the Calculators' (D-361; K2c) */
+#new-model.sheet { align-self: flex-start; margin-top: max(0px, calc((100vh - 832px) / 2)); max-height: min(800px, calc(100vh - 32px)); }
+#new-model .sheet-body { overflow-x: hidden; }
+#new-model .model-tabs { margin: 0 0 14px; }
+#new-model .model-tabs [aria-selected="true"] { background: var(--info-bg); border-color: var(--accent); color: var(--text); }
+#new-model [role="tabpanel"][hidden], #new-model #community-card[hidden], #new-model #community-ours[hidden] { display: none; }
+#new-model #community-card-head h3 { margin: 0 0 2px; font-family: var(--font-mono); }
+#new-model #community-ours { display: flex; gap: 10px; align-items: center; justify-content: space-between; background: var(--info-bg); color: var(--text); padding: 8px 10px; border-radius: 3px; margin: 0 0 12px; }
+/* the part types a card is checked as (K2c): a line when it's one, a choice when more */
+#new-model .model-type-line .label { color: var(--text-2); }
+#new-model .model-types { display: grid; gap: 6px; margin: 4px 0 12px; }
+#new-model .model-type { display: grid; grid-template-columns: 18px 14em minmax(0, 1fr); gap: 8px; align-items: start; padding: 8px 10px; border: 1px solid var(--border); border-radius: 3px; cursor: pointer; }
+#new-model .model-type.on { border-color: var(--accent); background: var(--surface-2); }
+#new-model .model-type input { margin: 2px 0 0; accent-color: var(--accent); }
+#new-model .model-type-name { color: var(--text); font-weight: 600; }
+#new-model .model-suggested { margin-left: 6px; padding: 0 5px; border-radius: 3px; font-size: 10px; font-weight: 400; letter-spacing: 0.06em; text-transform: uppercase; color: var(--surface-0); background: var(--accent-hi); }
+#new-model .model-verdict { font-size: 13px; }
+#new-model .model-verdict.ok { color: var(--ok); border: 0; padding: 0; }
+#new-model .model-verdict.ok.odd { color: var(--warning); }
+#new-model .model-verdict.refused { color: var(--error); }
+#new-model .model-verdict.checking, #new-model .model-verdict.changed { color: var(--text-3); }
 #community-models .community-progress { display: flex; gap: 8px; align-items: center; margin: 4px 0 12px; }
 #community-models .community-progress[hidden] { display: none; }
 #community-models progress { flex: 1; height: 6px; accent-color: var(--accent); }
 #community-models #community-step { flex: none; min-width: 9em; }
 #community-models .community-status { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin: 4px 0 12px; }
 #community-models .community-status[hidden] { display: none; }
+#community-models .button-row { display: flex; gap: 8px; justify-content: flex-end; margin: 4px 0 12px; }
 #community-models .community-status p, #community-models .community-status .button-row { margin: 0; }
 /* the collection's search (D-498): Find and the kind, then a part's versions under it */
 .sheet .form-row.community-find { grid-template-columns: 130px minmax(0, 1fr) auto; }
@@ -1118,7 +1145,6 @@ table.readout tr.rail th { color: var(--text-2); }
 #new-model tr.odd td { color: var(--warning); }
 /* a community card beside ours (D-499) */
 #community-compare .compare-table td.misses { color: var(--warning); }
-#community-compare .button-row { display: flex; gap: 8px; justify-content: flex-end; margin: 12px 0 4px; }
 #community-compare #compare-curves { margin-top: 12px; }
 #new-model .model-comment { font-family: var(--font-mono); font-size: 11px; color: var(--text-2); background: var(--surface-2); border: 1px solid var(--border); border-radius: 3px; padding: 6px 8px; margin: 0 0 10px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 12em; overflow-y: auto; }
 #new-model .ok { color: var(--text); border-left: 3px solid var(--accent); padding-left: 10px; }

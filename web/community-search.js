@@ -61,8 +61,8 @@ export function searchUrl(query, kind) {
 }
 
 /**
- * The search (DOM): `onPick` gets the card picked and its part; the list closes then
- * and opens again when Find is typed in.
+ * The search (DOM): `onPick` gets the card picked and its part (Add a model shows its
+ * page in place of the search, K2c).
  * @param {(card: CommunityCard, part: CommunityPart) => void} onPick
  * @param {string} [query] what Find starts with
  */
@@ -82,10 +82,7 @@ export function communitySearch(onPick, query = "") {
       h("span", { class: "community-folder", title: c.copies ? `${c.file}, and the same card in ${c.copies} other ${c.copies === 1 ? "file" : "files"}` : c.file }, [c.folder]),
       h("span", { class: "community-tag" }, [c.suggested ? "suggested" : ""]),
     ]);
-    b.addEventListener("click", () => {
-      list.hidden = true;
-      onPick(c, part);
-    });
+    b.addEventListener("click", () => onPick(c, part));
     return b;
   };
   const ask = async () => {

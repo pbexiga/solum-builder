@@ -2,8 +2,8 @@
  * A community card beside our own model of the part, before it's imported (DOM, D-499):
  * our record's datasheet figures measured on their card (the sheet, ours, theirs, which
  * meets it) and the Characteristics with theirs drawn over ours; then **Use ours** (nothing
- * imported) or **Import theirs** (on into Add a model). A sheet over Add a model; the
- * server measures (solum/model_compare.py).
+ * imported) or **Import theirs** (back to the card's page in Add a model, K2c). A sheet over
+ * Add a model; the server measures (solum/model_compare.py).
  */
 
 import { postJson } from "./api.js";
@@ -34,8 +34,9 @@ const verdict = (ok) => (ok === null ? "" : ok ? "meets" : "misses");
  * @param {{file: string, card: string, ours: string}} picked
  * @param {() => void} importTheirs on into Add a model with their card
  * @param {() => void} useOurs nothing imported
+ * @param {Promise<Compared>} [asked] the comparison already asked for (the card's page asks as it opens)
  */
-export function openCompare(picked, importTheirs, useOurs) {
+export function openCompare(picked, importTheirs, useOurs, asked) {
   const status = h("p", { class: "empty", role: "status" }, ["Measuring their card as ours was measured…"]);
   const error = h("p", { class: "error", role: "alert", hidden: "" });
   const summary = h("p", { id: "compare-summary" }, []);
@@ -57,8 +58,8 @@ export function openCompare(picked, importTheirs, useOurs) {
       summary,
       table,
       curves,
-      h("div", { class: "button-row" }, [ours, theirs]),
     ],
+    foot: h("div", {}, [ours, theirs]),
   });
   ours.addEventListener("click", () => {
     view.close();
@@ -68,7 +69,7 @@ export function openCompare(picked, importTheirs, useOurs) {
     view.close();
     importTheirs();
   });
-  postJson("api/models/community/compare", { collection: picked.file, card: picked.card, ours: picked.ours }).then(
+  (asked ?? postJson("api/models/community/compare", { collection: picked.file, card: picked.card, ours: picked.ours })).then(
     (/** @type {Compared} */ c) => {
       status.hidden = true;
       summary.textContent = compareSummary(c.rows);

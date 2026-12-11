@@ -353,7 +353,7 @@ def test_add_an_op_amp(page: Page, base_url: str, browser_errors: list[str]) -> 
         {"name": "tl072.lib", "mimeType": "text/plain", "buffer": lib.read_bytes()}
     )
     expect(page.locator("#model-card option")).to_have_text(["TL072 (.subckt, 5 nodes)"])
-    expect(page.locator("#model-as option")).to_have_text(["Op-amp", "MOSFET", "Triode"])  # D-441
+    expect(page.locator("#model-as option")).to_have_text(["Op-amp", "MOSFET"])  # D-441
     expect(page.locator("#model-polarity")).to_be_hidden()
     expect(page.locator(".model-comment")).to_contain_text("NON-INVERTING INPUT")
     expect(page.locator("#model-pin-0")).to_have_value("+")
@@ -395,7 +395,7 @@ def test_add_a_mosfet_subcircuit(page: Page, base_url: str, browser_errors: list
     )
     expect(page.locator("#model-package")).to_have_value("")  # NFET1's file doesn't say
     page.locator("#model-card").select_option("ACME250")
-    expect(page.locator("#model-as option")).to_have_text(["MOSFET", "Op-amp", "Triode"])
+    expect(page.locator("#model-as option")).to_have_text(["MOSFET", "Op-amp"])
     expect(page.locator("#model-polarity")).to_have_value("p")
     expect(page.locator("#model-channels")).to_be_hidden()
     expect(page.locator("#model-pins summary")).to_have_text(

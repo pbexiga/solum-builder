@@ -68,7 +68,7 @@ def test_a_files_cards_are_its_discrete_cards_and_op_amp_subcircuits() -> None:
     found = cards_in(FILE)
     assert [(f.name, f.spice_type, f.part_types) for f in found] == [
         ("Q2N3904X", "NPN", ("bjt",)), ("D1N4148X", "D", ("diode", "led")),
-        ("OPAX", "SUBCKT", ("opamp", "mosfet", "triode")),  # no M element: an op-amp first
+        ("OPAX", "SUBCKT", ("opamp", "mosfet", "triode", "ota")),  # no M element: an op-amp first
     ]  # fmt: skip
     opax = found[2]  # HELPER has two nodes: no part; the parameters aren't nodes
     assert opax.nodes == ("1", "2", "3", "4", "5", "6")
@@ -349,11 +349,11 @@ def test_a_files_mosfets_are_its_nmos_pmos_cards_and_subcircuits() -> None:
     found = {f.name: f for f in cards_in(MOSFETS)}
     assert [(f.name, f.spice_type, f.part_types) for f in found.values()] == [
         ("NFET1", "NMOS", ("mosfet",)), ("PFET1", "PMOS", ("mosfet",)),
-        ("ACME7000", "SUBCKT", ("mosfet", "triode")),  # three nodes, an M inside: a MOSFET first
-        ("ACME250", "SUBCKT", ("mosfet", "opamp", "triode")),  # five, with an M element
+        ("ACME7000", "SUBCKT", ("mosfet",)),  # three nodes, an M inside: a MOSFET, no tube
+        ("ACME250", "SUBCKT", ("mosfet", "opamp")),  # five, with an M element
     ]  # fmt: skip
     acme = found["ACME7000"]  # numbered nodes: the comment names them, drain gate source
-    assert acme.guesses == {"mosfet": ("D", "G", "S"), "triode": ("P", "G", "K")}
+    assert acme.guesses == {"mosfet": ("D", "G", "S")}
     assert acme.polarity == "n"
     thermal = found["ACME250"]  # named nodes; its inner card is a PMOS
     assert thermal.guesses is not None and thermal.polarity == "p"
@@ -491,7 +491,7 @@ def test_a_files_triodes_are_offered_first_with_their_nodes_point_and_socket() -
     found = {f.name: f for f in cards_in(TRIODES)}
     assert [(f.name, f.part_types) for f in found.values()] == [
         ("ACMEAX7", ("triode", "mosfet")), ("A12AU7", ("triode", "mosfet")),
-        ("ACME3", ("triode", "mosfet")),
+        ("ACME3", ("triode", "mosfet", "bjt")),  # no tube word: a transistor too
     ]  # fmt: skip
     koren = found["ACMEAX7"]  # the comment on its .subckt line isn't nodes (it was ten)
     assert koren.nodes == ("1", "2", "3") and koren.guesses is not None
@@ -740,6 +740,22 @@ def test_a_transistor_subcircuit_is_a_bjt_with_its_pins_and_type() -> None:
     assert "*" not in zx.comment.splitlines()
     assert pnp.guesses == {"bjt": ("E", "B", "C")} and pnp.polarity == "p"
     assert pnp.transistors == 2 and npn.polarity == "n"
+
+
+def test_a_subcircuit_is_offered_as_every_type_its_nodes_fit() -> None:
+    """D-501: the user may say what an unrecognised card is: every subcircuit type its node
+    count fits, the likely one first; not a transistor from MOSFETs or a tube, not a triode
+    from transistors."""
+
+    def kinds(head: str, body: str = "") -> tuple[str, ...]:
+        return cards_in(f"{head}\n{body}\n.ends\n")[0].part_types
+
+    q = "Q1 1 2 3 QN\n.model QN NPN"
+    assert kinds(".subckt TIP120 1 2 3", q) == ("bjt",)
+    assert kinds(".subckt MCR100 1 2 3", q) == ("bjt",)  # a thyristor's name: unrecognised
+    assert kinds(".subckt X 1 2 3 4", "E1 4 0 1 2 1") == ("mosfet", "triode", "bjt", "inverter")
+    assert kinds(".subckt X 1 2 3 4 5 6", "E1 4 0 1 2 1") == ("opamp", "mosfet", "triode", "ota")
+    assert kinds(".subckt X 1 2 3", "M1 1 2 3 3 NM\n.model NM NMOS") == ("mosfet",)
 
 
 def test_a_transistor_subcircuits_pins_follow_its_wiring() -> None:

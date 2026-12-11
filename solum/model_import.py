@@ -423,10 +423,19 @@ def _subckt(head: str, comment: str, body: list[str], types: dict[str, tuple[str
     transistor = any(c in ("m", "q", "j") for c in letters)
     kinds = ("triode", *kinds) if tube or (len(nodes) == 3 and not transistor) else (
         *kinds, "triode")  # fmt: skip
-    if likely == "bjt":
-        kinds = ("bjt",)
-    elif likely in ("ota", "inverter"):
-        kinds = (likely, *kinds)
+    # every other subcircuit type its node count fits, for the user to say (D-501): the
+    # likely one first
+    n = len(nodes)
+    fits: dict[ModelType, bool] = {
+        "bjt": n in (len(BJT_PINS), len(BJT_PINS) + 1) and not mos and not tube,
+        "ota": n in (len(OTA_PINS), len(OTA_DUAL_PINS)),
+        "inverter": n == len(INVERTER_PINS),
+    }  # what it holds rules some out: no transistor from MOSFETs or a tube
+    others = tuple(k for k, ok in fits.items() if ok and k != likely)
+    kinds = (likely, *kinds, *others) if likely in fits else (*kinds, *others)
+    # no tube from transistors
+    if transistor and not tube:
+        kinds = tuple(k for k in kinds if k != "triode")
     guesses: dict[str, tuple[str, ...]] = {
         k: _bjt_wired(nodes, body) or _guess(k, name, nodes, comment) if k == "bjt"
         else _guess(k, name, nodes, comment) for k in kinds

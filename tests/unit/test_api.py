@@ -888,7 +888,7 @@ def test_adding_a_model_lists_checks_and_saves(
     # a MOSFET .subckt (D-441): its guesses per part and its channel, then added as P-channel
     mos = c.post("/api/models/import", json={"text": MOSFETS, "filename": "m.lib"}).json()
     thermal = next(x for x in mos["cards"] if x["name"] == "ACME250")
-    assert thermal["part_types"] == ["mosfet", "opamp", "triode"] and thermal["polarity"] == "p"
+    assert thermal["part_types"] == ["mosfet", "opamp"] and thermal["polarity"] == "p"
     assert thermal["guesses"]["mosfet"] == ["D", "G", "S", "", ""]
     ask = {"text": MOSFETS, "filename": "m.lib", "card": "ACME250", "part_type": "mosfet",
            "id": "ACME250-mine", "pins": thermal["guesses"]["mosfet"], "polarity": "p",

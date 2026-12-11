@@ -3234,3 +3234,8 @@ A sim test (`tests/sim/test_gto.py`) builds the GTO's audio section from its ser
 - **Parts and datasheets** is full height (`calc(100vh − 32px)`, still top-held as D-493 put it): the list changes inside a still frame as Find narrows it.
 - **The guide over Add a model:** *How Add a model works…* opens the guide over the sheet (`manualSheet(page, {over: true})`); closing it goes back to Add a model as it was (it used to close Add a model).
 *Alternatives:* grow downwards from a fixed top (D-502; the buttons moved); hide the buttons until a card is picked (an empty foot, then buttons appearing); Back on both tabs (nothing to go back to on *From a file*).
+
+**D-505 — 1.6.0, and 1.5.1 never tagged** (2026-12-11) `project`
+- **What:** the release after 1.5.0 is **1.6.0**. 1.5.1's release pull request (#99) was merged, but the user chose not to tag it. Its fixes go out in 1.6.0 with the KiCad-Spice-Library import (#100), and 1.6.0's notes list them. There is no `v1.5.1` tag, image or `.dmg`.
+- **Why 1.6.0:** downloading and adding models from the community KiCad-Spice-Library is a feature users would look for in the notes, so the middle number moves (D-328). Nothing changed in the circuit format since 1.5.0.
+*Alternatives:* tag 1.5.1 on #99's commit and then release 1.6.0 (two releases a day apart, for no gain); 1.5.2 (the plan's number while the import looked small).

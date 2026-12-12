@@ -67,7 +67,7 @@ from solum.circuit.ratings import RATING_RULES, rating_fill
 from solum.circuit.schema import BOARD_NAME_MAX, BOARDS_MAX, Circuit, Trimmer, turns
 from solum.circuit.supply import powered_off
 from solum.circuit.switches import catalogue
-from solum.community_models import CommunityError
+from solum.community_models import CommunityError, same_part
 from solum.config import Settings, load_settings
 from solum.export import (
     OutFile,
@@ -133,10 +133,12 @@ from solum.model_import import (
     added_socket,
     cards_in,
     check_apart,
+    delete_model,
     save_model,
     suggested_id,
     with_datasheet,
 )
+from solum.model_origin import collection_file
 from solum.models import CHIP_TYPES, Model, ModelError, ModelType, Quantity, Source
 from solum.netlist import NetlistError
 from solum.package import BoardPage, ReadyRow, Simulated, build_package
@@ -165,7 +167,7 @@ from solum.simulate import (
     model_library,
     simulator_from_settings,
 )
-from solum.store import CircuitStore, StoreError, blank_circuit, split_id
+from solum.store import CircuitStore, StoreError, blank_circuit, part_models, split_id
 from solum.stripboard import compact_job
 from solum.stripboard.board import (
     PITCH,
@@ -497,6 +499,15 @@ class CommunityCompareRequest(BaseModel):
     collection: str = Limit(max_length=1000)
     card: str = Limit(max_length=200)
     ours: str = Limit(max_length=40)
+
+
+class ModelDeleteRequest(BaseModel):
+    """Delete an added model (D-506), first saving the ticked circuits and blocks that
+    use it with `stand_in` in its place."""
+
+    stand_in: str | None = Limit(None, max_length=200)
+    circuits: list[str] = Limit([], max_length=1000)
+    blocks: list[str] = Limit([], max_length=1000)
 
 
 class ModelImportRequest(BaseModel):
@@ -918,6 +929,60 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "description": model.info.description, "choices": compare_choices(model, models),
                 "figures": figures_json(figures)}  # fmt: skip
 
+    def added_model(mid: str) -> Model:
+        """An added model by id; a stock one or an unknown id refused."""
+        if mid not in models:
+            raise HTTPException(404, f"There's no model called {mid!r}.")
+        model = models.get(mid)
+        if not model.yours:
+            raise HTTPException(422, f"{mid} comes with the app, so it can't be deleted.")
+        return model
+
+    def stand_ins(model: Model) -> list[str]:
+        """What can take an added model's place (`ModelLibrary.stand_ins`), its stock twin
+        first."""
+        found = models.stand_ins(model.id)
+        twin = stock_twin(model, models, added_socket(model))
+        return sorted(found, key=lambda i: i != twin)
+
+    @app.get("/api/models/{mid}/uses")
+    def model_uses(mid: str) -> dict[str, Any]:
+        """Before an added model is deleted (D-506): the saved circuits and blocks naming it
+        (each with its version and whether it's final) and what could take its place."""
+        model = added_model(mid)
+        return {"model": mid, "circuits": [asdict(e) for e in store.using(mid)],
+                "blocks": [asdict(e) for e in library.user.using(mid)],
+                "stand_ins": stand_ins(model)}  # fmt: skip
+
+    @app.post("/api/models/{mid}/delete")
+    def model_delete(mid: str, req: ModelDeleteRequest) -> dict[str, Any]:
+        """Delete an added model for good (D-506): the ticked circuits and blocks are first
+        saved with `stand_in` in its place (ordinary saves); everything is checked before
+        anything is written, so a refusal changes nothing."""
+        model = added_model(mid)
+        chosen = [(store, cid) for cid in req.circuits] + [(library.user, b) for b in req.blocks]
+        if chosen and req.stand_in not in stand_ins(model):
+            raise HTTPException(422, f"Choose a model that can take {mid}'s place.")
+        for own, cid in chosen:
+            c = own.load(cid)
+            if mid not in part_models(c):
+                raise HTTPException(422, f"{c.name} {c.version} doesn't use {mid}.")
+            if c.final:
+                raise HTTPException(422, f"{c.name} {c.version} is a final version, so it's "
+                                         "read-only: unlock it in Properties first.")  # fmt: skip
+        saved = [saved_view(own.replace_model(cid, mid, str(req.stand_in)), own)
+                 for own, cid in chosen]  # fmt: skip
+        delete_model(model, settings.data_dir)
+        models.remove(mid)
+        return {"deleted": mid, "saved": saved}
+
+    @app.get("/api/models/same-part")
+    def model_same_part(name: str = "") -> dict[str, str | None]:
+        """Our own model of the part a missing model `name` is a version of (`same_part`
+        over the stock models), or null: where its Use another model starts (D-508)."""
+        stock = [i for i in models.ids() if not models.get(i).yours]
+        return {"model": same_part(name, stock)}
+
     @app.get("/api/models/kinds")
     def model_kinds() -> dict[str, Any]:
         """What Add a model takes (D-485, `IMPORT_KINDS`): each kind, what its file must
@@ -953,9 +1018,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/api/models/community/search")
     def community_search(q: str = "", kind: str = "") -> dict[str, Any]:
         """The kept collection's cards by name, grouped by part and ranked, a part we have
-        named (D-498)."""
+        named (D-498), a card already added named as what (D-507)."""
         stock = [i for i in models.ids() if not models.get(i).yours]
-        return community_models.search(settings.cache_dir, q, kind, stock)
+        mine = [m for m in map(models.get, models.ids()) if m.yours]
+        added = {(found[1], m.info.source.card): m.id for m in mine
+                 if (found := collection_file(m.info.source.url))}  # fmt: skip
+        yours = {m.id: m.info.source.card or m.id for m in mine}
+        return community_models.search(settings.cache_dir, q, kind, stock, added, yours)
 
     @app.post("/api/models/community/compare")
     def community_compare(req: CommunityCompareRequest) -> dict[str, Any]:
@@ -981,7 +1050,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         for one of them, its quick check, and with `save` it joins the user's models
         (`DATA_DIR/models`) and this library. A card from the community collection
         (`collection`) is read from the download, named `<card>-kicad` and keeps where it
-        came from; its failures name its file (D-498)."""
+        came from; its failures name its file (D-498). A file's card already added from a file of
+        that name names the model it became (`added`, D-507)."""
         if not req.collection:
             return _imported(req, req.text, req.filename)
         text, commit = community_models.card_file(settings.cache_dir, req.collection)
@@ -998,13 +1068,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ) -> dict[str, Any]:  # fmt: skip
         if not req.card:
             found = cards_in(text)
+            mine = {(m.info.source.url, m.info.source.card): m.id
+                    for m in map(models.get, models.ids()) if m.yours}  # fmt: skip
             return {"cards": [{"name": f.name, "spice_type": f.spice_type,
                                "part_types": list(f.part_types), "nodes": list(f.nodes),
                                "comment": f.comment, "polarity": f.polarity,
                                "package": f.package, "package_said": f.package_said,
                                "guesses": {k: list(v) for k, v in (f.guesses or {}).items()},
                                "point": list(f.point), "socket": f.socket,
-                               "suggested": suggested_id(f.name, models, tail)}
+                               "suggested": suggested_id(f.name, models, tail),
+                               "added": mine.get((filename, f.name))}
                               for f in found],
                     "triode": {"sockets": TRIODE_SOCKETS, "ratings": TRIODE_RATINGS,
                                "caveat": TRIODE_CAVEAT}}  # fmt: skip

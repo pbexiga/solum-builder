@@ -136,6 +136,13 @@ def part_models(circuit: Circuit) -> list[str]:
     return sorted({m for p in circuit.parts if isinstance(m := getattr(p, "model", None), str)})
 
 
+def swap_model(circuit: Circuit, old: str, new: str) -> Circuit:
+    """The circuit with every part naming model `old` on `new` instead (D-506)."""
+    parts = [p.model_copy(update={"model": new}) if getattr(p, "model", None) == old else p
+             for p in circuit.parts]  # fmt: skip
+    return circuit.model_copy(update={"parts": parts})
+
+
 def _content(circuit: Circuit) -> dict[str, object]:
     """What a save compares to decide whether the file changed: all but the tag and `final`."""
     data = circuit_to_dict(circuit)
@@ -320,6 +327,16 @@ class CircuitStore:
             for e, r in zip(found, rows, strict=True)
         ]
         return sorted((e for e in found if matches(e, query)), key=entry_order)
+
+    def using(self, model_id: str) -> list[CircuitEntry]:
+        """Every stored file whose parts name `model_id`, from the index (only files
+        changed since it last looked are read), by name (D-506)."""
+        return [e for e in self.entries() if model_id in e.models]
+
+    def replace_model(self, circuit_id: str, old: str, new: str) -> Circuit:
+        """Save the circuit with `old` swapped for `new` in every part naming it, as any
+        save (one more on the minor; a final version refused), D-506."""
+        return self.save(swap_model(self.load(circuit_id), old, new))
 
     def load(self, circuit_id: str) -> Circuit:
         """A saved circuit by id; a short id gives its current version."""

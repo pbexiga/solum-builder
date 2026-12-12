@@ -651,8 +651,10 @@ const BUILD_OPEN = "#build"; // and the Before you build section (D-203)
  * @param {(problem: import("./problems.js").Problem) => void} onPick a click on a problem
  * @param {Set<string>} opened keys of the rows left open, and of the Dismissed section (kept up to date here)
  * @param {{dismissed?: import("./problems.js").Dismissal[], onDismiss?: (p: import("./problems.js").Problem) => void,
- *   onRestore?: (p: import("./problems.js").Problem) => void, onRatings?: (ratings: Record<string, number>) => void}} [dismissal]
- *   the circuit's dismissals, and what the buttons do (`onRatings`: Use suggested ratings, D-360)
+ *   onRestore?: (p: import("./problems.js").Problem) => void, onRatings?: (ratings: Record<string, number>) => void,
+ *   onFindModel?: (p: import("./problems.js").Problem) => void, onAddModel?: (p: import("./problems.js").Problem) => void}} [dismissal]
+ *   the circuit's dismissals, and what the buttons do (`onRatings`: Use suggested ratings, D-360;
+ *   `onFindModel`, `onAddModel`: a missing model's Find it in the KiCad-Spice-Library and Add a model…, D-508)
  * @returns {string}
  */
 export function renderProblems(el, result, onPick, opened, dismissal = {}) {
@@ -687,16 +689,26 @@ export function renderProblems(el, result, onPick, opened, dismissal = {}) {
     return item;
   };
   /** @param {string} label @param {string} cls @param {() => void} [run] */
-  const action = (label, cls, run) => {
+  const actionButton = (label, cls, run) => {
     const b = h("button", { type: "button", class: `link ${cls}` }, [label]);
     b.addEventListener("click", () => run?.());
-    return h("p", { class: "problem-actions" }, [b]);
+    return b;
   };
+  /** @param {string} label @param {string} cls @param {() => void} [run] */
+  const action = (label, cls, run) => h("p", { class: "problem-actions" }, [actionButton(label, cls, run)]);
   // a missing or wrong capacitor rating: fill every one the server suggests, as one edit (D-360)
   const fill = result.ratings && Object.keys(result.ratings.set).length ? result.ratings : null;
   const ratingsFor = (/** @type {import("./problems.js").Problem} */ p) =>
     fill && dismissal.onRatings && fill.rules.includes(p.rule) ? [action("Use suggested ratings", "problem-ratings", () => dismissal.onRatings?.(fill.set))] : [];
-  const dismissable = (/** @type {import("./problems.js").Problem} */ p) => [...ratingsFor(p), ...(dismissal.onDismiss ? [action("Dismiss\u2026", "problem-dismiss", () => dismissal.onDismiss?.(p))] : [])];
+  // a model the library hasn't got: find its card, or add one under its name (D-508)
+  const modelFor = (/** @type {import("./problems.js").Problem} */ p) =>
+    p.rule === "model-missing" && dismissal.onFindModel && dismissal.onAddModel
+      ? [h("p", { class: "problem-actions" }, [
+          actionButton("Find it in the KiCad-Spice-Library", "problem-find-model", () => dismissal.onFindModel?.(p)),
+          actionButton("Add a model\u2026", "problem-add-model", () => dismissal.onAddModel?.(p)),
+        ])]
+      : [];
+  const dismissable = (/** @type {import("./problems.js").Problem} */ p) => [...ratingsFor(p), ...modelFor(p), ...(dismissal.onDismiss ? [action("Dismiss\u2026", "problem-dismiss", () => dismissal.onDismiss?.(p))] : [])];
   const rows = active.map((p) => row(p, dismissable(p)));
   const gone = dismissed.map(({ problem: p, reason }) =>
     row(p, [

@@ -864,6 +864,7 @@ body:has(.panels details.moving, .board-panels details.moving) { cursor: grabbin
 .problem-body .note { margin-bottom: 6px; }
 .problem-body b { font-style: normal; font-weight: 600; color: var(--text-2); }
 .problem-actions { margin: 0 0 4px; font-size: 12px; }
+.problem-actions .link + .link { margin-left: 12px; }
 /* dismissed problems (D-176): under the list, quieter */
 .dismissed { margin-top: 8px; }
 .dismissed > summary { cursor: pointer; color: var(--text-2); font-size: 12px; margin-bottom: 6px; }
@@ -1086,6 +1087,11 @@ table.readout tr.rail th { color: var(--text-2); }
 .part-unchecked strong { color: var(--text); font-weight: 600; }
 .part-differs strong { color: var(--text); font-weight: 600; }
 .part-actions { display: flex; gap: 12px; align-items: baseline; }
+.part-actions .part-delete { margin-left: auto; }
+/* Delete… on a model you added (D-506): what uses it, finals greyed */
+.delete-uses { list-style: none; margin: 0 0 12px; padding: 0; max-height: 40vh; overflow-y: auto; }
+.delete-uses li { padding: 3px 0; }
+.delete-uses li.locked { color: var(--text-3); }
 .part-fit > summary { cursor: pointer; color: var(--text-2); font-size: 12px; margin: 4px 0; }
 .part-fit[open] > summary { margin-bottom: 8px; }
 .part-method { font-size: 12px; color: var(--text-2); }
@@ -1139,11 +1145,13 @@ table.readout tr.rail th { color: var(--text-2); }
 #community-models .community-list:empty, #community-models .community-list[hidden] { display: none; }
 #community-models .community-part h4 { margin: 0; padding: 6px 8px 2px; font-size: 12px; font-weight: 600; color: var(--text); display: flex; gap: 10px; align-items: baseline; }
 #community-models .community-ours { font-weight: 400; color: var(--accent-hi); }
+#community-models .community-yours { color: var(--ok); }
 #community-models .community-card { display: grid; grid-template-columns: minmax(8em, 1.2fr) 8.5em minmax(0, 2fr) 5.5em; gap: 10px; width: 100%; text-align: left; padding: 3px 8px 3px 18px; border: 0; border-radius: 0; background: none; color: var(--text-2); font-size: 12px; cursor: pointer; }
 #community-models .community-card:hover, #community-models .community-card:focus-visible { background: var(--surface-2); color: var(--text); }
 #community-models .community-name { font-family: var(--font-mono); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #community-models .community-folder { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); }
 #community-models .community-tag { color: var(--accent-hi); text-align: right; }
+#community-models .community-tag.community-added { color: var(--ok); }
 #new-model tr.odd td { color: var(--warning); }
 /* a community card beside ours (D-499) */
 #community-compare .compare-table td.misses { color: var(--warning); }
@@ -1583,6 +1591,24 @@ button.flip.cancel > [data-label="go"], button.flip:not(.cancel) > [data-label="
 .rename-notice .mentions li { margin: 4px 0; }
 .rename-notice .mention-text { color: var(--text-3); }
 .rename-notice mark { background: none; color: var(--text); font-weight: 600; }
+
+/* A model the opened circuit names and this copy hasn't got, and the ways back, over the canvas's top (D-508) */
+.missing-notice {
+  position: absolute; left: 50%; top: 12px; transform: translateX(-50%); z-index: 6;
+  width: max-content; max-width: min(680px, calc(100% - 32px));
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: 8px 8px 8px 12px; border-radius: 3px;
+  background: var(--info-bg); color: var(--text); border-left: 3px solid var(--error);
+  box-shadow: 0 0 0 1px var(--border);
+}
+.missing-notice[hidden] { display: none; }
+.missing-models { list-style: none; margin: 0; padding: 0; }
+.missing-models li + li { margin-top: 8px; }
+.missing-models p { margin: 0; }
+.missing-models strong { font-family: var(--font-mono); font-weight: 600; }
+.missing-ways { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 6px !important; font-size: 12px; }
+.missing-pick select, .missing-ways button { font-size: 12px; }
+.missing-pick { margin-right: 6px; }
 
 /* An edit the server refused: why, over the canvas's foot, for a few seconds (D-335) */
 .refusal {

@@ -9,8 +9,10 @@
 import { getJson } from "./api.js";
 import { h } from "./panels.js";
 
-/** @typedef {{name: string, spice_type: string, kind: string, nodes: number, file: string, folder: string, suggested: boolean, copies: number}} CommunityCard */
-/** @typedef {{part: string, ours: string | null, cards: CommunityCard[]}} CommunityPart */
+/** @typedef {{name: string, spice_type: string, kind: string, nodes: number, file: string, folder: string, suggested: boolean, copies: number, added: string | null}} CommunityCard
+ *   `added`: the model it was added as already, its copies' too (D-507) */
+/** @typedef {{part: string, ours: string | null, yours: string[], cards: CommunityCard[]}} CommunityPart
+ *   `yours`: the models of the part you've added, however (D-507) */
 
 /**
  * The line under a search for the cards it hides (D-500).
@@ -80,7 +82,7 @@ export function communitySearch(onPick, query = "") {
       h("span", { class: "community-name" }, [c.name]),
       h("span", { class: "community-kind" }, [kindText(c)]),
       h("span", { class: "community-folder", title: c.copies ? `${c.file}, and the same card in ${c.copies} other ${c.copies === 1 ? "file" : "files"}` : c.file }, [c.folder]),
-      h("span", { class: "community-tag" }, [c.suggested ? "suggested" : ""]),
+      h("span", { class: c.added ? "community-tag community-added" : "community-tag", title: c.added ? `Already in your models as ${c.added}` : "" }, [c.added ? `added (${c.added})` : c.suggested ? "suggested" : ""]),
     ]);
     b.addEventListener("click", () => onPick(c, part));
     return b;
@@ -103,7 +105,11 @@ export function communitySearch(onPick, query = "") {
       list.replaceChildren(
         ...parts.map((p) =>
           h("div", { class: "community-part", "data-part": p.part }, [
-            h("h4", {}, [p.part, ...(p.ours ? [h("span", { class: "community-ours" }, [`we have our own (${p.ours})`])] : [])]),
+            h("h4", {}, [
+              p.part,
+              ...(p.ours ? [h("span", { class: "community-ours" }, [`we have our own (${p.ours})`])] : []),
+              ...(p.yours?.length ? [h("span", { class: "community-ours community-yours" }, [`you've added ${p.yours.join(", ")}`])] : []),
+            ]),
             ...p.cards.map((c) => row(p, c)),
           ]),
         ),

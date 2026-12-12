@@ -334,8 +334,8 @@ def part_not_simulated(ctx: Context) -> Iterator[Hit]:
 
 @check("topology")
 def model_missing(ctx: Context) -> Iterator[Hit]:
-    """A part naming a model the library doesn't have (a card that isn't included, or one
-    another user added): the circuit opens and draws, and this says which model to add."""
+    """A part naming a model the library doesn't have (one added on another computer, or
+    deleted since): the circuit opens and draws, and this says which model to add (D-508)."""
     for part in ctx.circuit.parts:
         model = getattr(part, "model", None)
         if model and model not in ctx.models:

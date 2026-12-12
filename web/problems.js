@@ -4,6 +4,8 @@
  * the sheet (D-176). Problems come from `POST /api/problems`, already in plain English.
  */
 
+import { modelChoices } from "./editor/fields.js";
+
 /** @typedef {{rule: string, layer: string, severity: "error" | "warning" | "info", title: string,
  *   message: string, why: string, fix: string, refs: string[], nets: string[], build?: boolean, at?: number[][]}} Problem
  *   `build`: a build check, also in File → Export's Ready to build (D-203); `at`: spots on the
@@ -152,3 +154,45 @@ export function problemMarks(problems, dismissed, view) {
     return spot ? [{ key: problemKey(p), severity: p.severity, message: p.message, spot }] : [];
   });
 }
+
+// ---- a model the library doesn't have (D-288, D-508) ------------------------------
+
+/** @typedef {{model: string, refs: string[]}} Missing a model the circuit names and the library hasn't got, and the parts naming it */
+
+/**
+ * The models the circuit names that the library hasn't got, from its `model-missing`
+ * problems: each with the parts naming it, in the circuit's order (the notice on open).
+ * @param {Problem[]} problems @param {{parts: any[]}} circuit
+ * @returns {Missing[]}
+ */
+export function missingModels(problems, circuit) {
+  const named = new Set(problems.filter((p) => p.rule === "model-missing").flatMap((p) => p.refs));
+  /** @type {Map<string, string[]>} */ const by = new Map();
+  for (const part of circuit.parts) if (named.has(part.ref) && part.model) by.set(part.model, [...(by.get(part.model) ?? []), part.ref]);
+  return [...by].map(([model, refs]) => ({ model, refs }));
+}
+
+/**
+ * What can take a missing model's place in every part naming it, as their Model boxes
+ * offer (`modelChoices`): a diode keeps its ref, so a D only plain diodes, a Z only zeners
+ * (D-229). Nothing is known of the missing card, so a transistor's NPN or PNP is the
+ * user's to match. Yours first, as the Model box lists them.
+ * @param {Missing} missing @param {{circuit: any, models: Record<string, string[]>, chips?: Record<string, any>}} ctx
+ * @returns {string[]}
+ */
+export function missingChoices(missing, ctx) {
+  const part = ctx.circuit.parts.find((/** @type {any} */ p) => p.ref === missing.refs[0]);
+  if (!part) return [];
+  const zeners = ctx.models.zeners ?? [];
+  const fits = (/** @type {string} */ id) => part.type !== "diode" || /^Z\d+$/.test(part.ref) === zeners.includes(id);
+  const ids = modelChoices(part, ctx).filter((id) => id !== missing.model && fits(id));
+  const yours = ctx.models.yours ?? [];
+  return [...ids.filter((id) => yours.includes(id)), ...ids.filter((id) => !yours.includes(id))];
+}
+
+/**
+ * The name to search the KiCad-Spice-Library for: a model added from it is named
+ * `<card>-kicad` (D-498), so the tail is dropped.
+ * @param {string} model @returns {string}
+ */
+export const kicadQuery = (model) => model.replace(/-kicad$/i, "");

@@ -24,10 +24,29 @@ import { h } from "./panels.js";
  * @param {() => Promise<void>} onAdded refreshes the app's model lists
  * @param {string | null} [kicad] open on *From the KiCad-Spice-Library*, its Find starting
  *   with this (the parts list's *Not here?*, K3); null opens on *From a file*
+ * @param {string} [named] a missing model's name: a card picked starts with it as its name,
+ *   until one is added (the Problem's buttons, D-508)
  */
-export async function addModelSheet(onAdded, kicad = null) {
+export async function addModelSheet(onAdded, kicad = null, named = "") {
   const kinds = /** @type {Kinds} */ (await getJson("api/models/kinds"));
-  const form = cardForm(onAdded, () => /** @type {HTMLElement | null} */ (view.el.querySelector(".sheet-close"))?.focus()); // Add is spent: keep Esc working
+  // added: back to the search's list, its rows saying what's added now; or to the file's
+  // cards with the next one not added picked, or an empty file box when none is left (D-507)
+  const form = cardForm(onAdded, async () => {
+    if (kicadPane.hidden) {
+      const f = file.files?.[0];
+      const cards = f ? await form.load({ text: await f.text(), filename: f.name, collection: "" }) : [];
+      if (cards.every((c) => c.added)) {
+        file.value = "";
+        form.reset();
+      }
+      file.focus();
+      return;
+    }
+    results();
+    const find = /** @type {HTMLInputElement | null} */ (list.querySelector("#community-find"));
+    find?.dispatchEvent(new Event("input")); // the same search again
+    find?.focus();
+  }, named);
   const guide = h("button", { type: "button", class: "link-button", id: "model-guide" }, ["How Add a model works…"]);
   guide.addEventListener("click", () => manualSheet("models#adding-a-model", { over: true }));
   // From a file
@@ -109,7 +128,9 @@ export async function addModelSheet(onAdded, kicad = null) {
   const view = sheet({
     title: "Add a model",
     id: "new-model",
-    body: [h("div", { class: "segmented model-tabs", role: "tablist", "aria-label": "Where from" }, [fileTab, kicadTab]), filePane, kicadPane],
+    body: [
+      ...(named ? [h("p", { class: "hint-text", id: "model-named" }, [`For ${named}, which a circuit names: the card you add is named ${named}, so every circuit naming it simulates again.`])] : []),
+      h("div", { class: "segmented model-tabs", role: "tablist", "aria-label": "Where from" }, [fileTab, kicadTab]), filePane, kicadPane],
     foot: form.buttons,
   });
   show(kicad !== null);

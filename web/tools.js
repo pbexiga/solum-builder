@@ -474,8 +474,9 @@ export async function resistorSheet() {
  * sheet (or a model you added's readings), its caveats, Characteristics and datasheet,
  * its package; then, folded, the fit's details and the checks.
  * @param {import("./parts.js").PartEntry} e
+ * @param {((e: import("./parts.js").PartEntry) => void) | null} remove a model you added's Delete… (D-506)
  */
-function partEntry(e) {
+function partEntry(e, remove) {
   const sheetLink = (cls = "part-sheet") => (e.datasheet ? h("a", { href: e.datasheet, target: "_blank", rel: "noopener noreferrer", class: cls }, ["Datasheet ↗"]) : h("span", {}, []));
   const body = [h("p", { class: "part-modelled" }, [originText(e)])];
   if (e.differs) body.push(h("p", { class: "part-differs" }, [h("strong", {}, ["How it differs: "]), e.differs]));
@@ -488,6 +489,11 @@ function partEntry(e) {
     actions.push(open);
   }
   if (e.datasheet) actions.push(sheetLink("part-sheet part-datasheet")); // beside Characteristics; the row's own stays on top
+  if (remove && e.origin === "user") {
+    const del = h("button", { type: "button", class: "part-delete", "data-delete": e.id }, ["Delete\u2026"]);
+    del.addEventListener("click", () => remove(e));
+    actions.push(del);
+  }
   if (actions.length) body.push(h("p", { class: "part-actions" }, actions));
   if (e.package) body.push(h("p", { class: "hint-text" }, [`Package and pin numbers: ${e.package}.`]));
   const fold = [];
@@ -512,9 +518,12 @@ function partEntry(e) {
 /**
  * Tools → Parts and datasheets (9c): every model the app knows, by type; *Not here?* opens
  * Add a model's search of the KiCad-Spice-Library with what was typed in Find (K3).
+ * A model you added has Delete… (D-506): `deleting` opens its sheet over this one, and
+ * calls back once it's gone so its row goes too.
  * @param {(query: string) => void} searchKicad
+ * @param {((e: import("./parts.js").PartEntry, gone: () => void) => void) | null} [deleting]
  */
-export async function partsSheet(searchKicad) {
+export async function partsSheet(searchKicad, deleting = null) {
   /** @type {import("./parts.js").PartEntry[]} */
   const entries = await getJson("api/models/catalogue");
   const search = /** @type {HTMLInputElement} */ (h("input", { id: "parts-search", type: "search", autocomplete: "off", spellcheck: "false", placeholder: "e.g. 2N5089, germanium, op-amp" }));
@@ -528,12 +537,21 @@ export async function partsSheet(searchKicad) {
     });
     return b;
   });
+  /** @param {import("./parts.js").PartEntry} e */
+  const remove = deleting
+    ? (e) =>
+        deleting(e, () => {
+          entries.splice(entries.indexOf(e), 1);
+          show();
+          search.focus(); // its row, and the Delete… button focus went back to, are gone
+        })
+    : null;
   const show = () => {
     const on = filters.filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => /** @type {string} */ (b.dataset.show));
     const groups = partGroups(entries, search.value, on);
     list.replaceChildren(
       ...(groups.length ? [] : [h("p", {}, [on.length ? "No part matches that." : "Turn on Yours or Stock to see parts."])]),
-      ...groups.flatMap((g) => [h("h3", {}, [`${g.name} · ${g.entries.length}`]), ...g.entries.map(partEntry)]),
+      ...groups.flatMap((g) => [h("h3", {}, [`${g.name} · ${g.entries.length}`]), ...g.entries.map((e) => partEntry(e, remove))]),
     );
   };
   search.addEventListener("input", show);

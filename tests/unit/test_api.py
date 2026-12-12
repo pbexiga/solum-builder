@@ -642,9 +642,13 @@ def test_a_model_that_isnt_there_opens_draws_and_says_which_to_add(
     first = body["problems"][0]
     line = "Can't simulate yet: Q1 names the model J999, which isn't in the library."
     assert (first["rule"], first["refs"], first["message"]) == ("model-missing", ["Q1"], line)
-    assert "Tools \u2192 Add a model" in first["fix"] and body["checked_op"] is False
+    assert "under the name J999" in first["fix"] and body["checked_op"] is False
     res = c.post("/api/run", json={"circuit": circuit, "nodes": []})
     assert (res.status_code, res.json()["message"]) == (422, line)
+    # D-508: where its Use another model starts: our own model of the same part, or none
+    same = [c.get(f"/api/models/same-part?name={n}").json()["model"]
+            for n in ("1N4148-kicad", "J201_mine", "J999", "1N4148")]  # fmt: skip
+    assert same == ["1N4148", "J201", None, None]
 
 
 def test_the_guide_is_served_as_pages_with_a_search(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -875,6 +879,8 @@ def test_adding_a_model_lists_checks_and_saves(
     assert saved["saved"] is True
     listed_now = c.get("/api/models").json()
     assert "1N4148-acme" in listed_now["diode"] and listed_now["yours"] == ["1N4148-acme"]
+    relisted = c.post("/api/models/import", json={"text": FILE, "filename": "acme.lib"}).json()
+    assert [x["added"] for x in relisted["cards"]] == [None, "1N4148-acme", None]  # D-507
     assert (tmp_path / "data" / "models" / "diode" / "1N4148-acme.json").exists()
     again = c.post("/api/models/import", json={**ask, "save": True})
     assert again.status_code == 422 and "already a model" in again.json()["message"]
@@ -915,6 +921,67 @@ def test_adding_a_model_lists_checks_and_saves(
     assert "AU7-mine" in c.get("/api/models").json()["triode"]
     record = json.loads((tmp_path / "data" / "models" / "triode" / "AU7-mine.json").read_text())
     assert record["params"] == {"va_min": 100.0} and record["ratings"]["va_max"] == 330
+
+
+def test_an_added_model_is_deleted_after_the_chosen_files_move_to_a_stand_in(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """D-506: what uses an added model (current and final versions, circuits and blocks)
+    and what can stand in, its stock twin first; the ticked files saved on the stand-in as
+    any save, the rest untouched; then its files gone and it out of every list. A stock
+    model, a final version, a file not using it and a stand-in that can't fit refused,
+    changing nothing."""
+
+    def in_process(text: str, card: str, part: ModelType, mid: str, filename: str,
+                   models: ModelLibrary, *args: Any, **kwargs: Any) -> Added:  # fmt: skip
+        return make_model(text, card, part, mid, filename, models, fake_measure)
+
+    monkeypatch.setattr("solum.api.app.check_apart", in_process)
+    c = client(monkeypatch, lambda _s: FakeEngine())
+    ask = {"text": FILE, "filename": "acme.lib", "card": "D1N4148X", "part_type": "diode",
+           "id": "1N4148-acme", "save": True}  # fmt: skip
+    assert c.post("/api/models/import", json=ask).json()["saved"] is True
+    blank = c.get("/api/blank").json()["circuit"]
+    diode = {"ref": "D1", "type": "diode", "model": "1N4148-acme", "pos": [0, 0]}
+    using = {**blank, "parts": [*blank["parts"], diode]}
+    for name in ("Alpha", "Beta", "Gamma"):
+        c.post("/api/circuits", json={"circuit": using, "name": name})
+    c.post("/api/circuits", json={"circuit": blank, "name": "Plain"})
+    c.post("/api/circuits/gamma/major")  # gamma-v1 is final now; gamma-v2 current
+    c.post("/api/blocks", json={"circuit": using, "name": "Clip"})
+    uses = c.get("/api/models/1N4148-acme/uses").json()
+    assert [(e["id"], e["final"], e["current"]) for e in uses["circuits"]] == [
+        ("alpha-v1", False, True), ("beta-v1", False, True),
+        ("gamma-v2", False, True), ("gamma-v1", True, False)]  # fmt: skip
+    assert [e["id"] for e in uses["blocks"]] == ["clip-v1"]
+    assert uses["stand_ins"][0] == "1N4148" and "1N4001" in uses["stand_ins"]
+    assert not {"1N4148-acme", "1N4742A"} & set(uses["stand_ins"])  # itself; a zener
+
+    def delete(**body: Any) -> Any:
+        return c.post("/api/models/1N4148-acme/delete", json=body)
+
+    refused = [delete(stand_in="1N4148", circuits=["gamma-v1"]),
+               delete(stand_in="1N4148", circuits=["plain-v1"]),
+               delete(stand_in="1N4742A", circuits=["alpha-v1"]),
+               delete(circuits=["alpha-v1"])]  # fmt: skip
+    assert [r.status_code for r in refused] == [422] * 4
+    assert "read-only" in refused[0].json()["message"]
+    assert "doesn't use" in refused[1].json()["message"]
+    assert c.get("/api/circuits/alpha").json()["circuit"]["version"]["minor"] == 0
+    stock = c.post("/api/models/1N4148/delete", json={})
+    assert stock.status_code == 422 and "comes with the app" in stock.json()["message"]
+    done = delete(stand_in="1N4148", circuits=["alpha-v1", "gamma-v2"], blocks=["clip-v1"]).json()
+    assert [(s["id"], s["version"]) for s in done["saved"]] == [
+        ("alpha-v1", "v1.1"), ("gamma-v2", "v2.1"), ("clip-v1", "v1.1")]  # fmt: skip
+    model_of = {cid: next(p["model"] for p in c.get(f"/api/circuits/{cid}").json()["circuit"]
+                          ["parts"] if p["type"] == "diode")
+                for cid in ("alpha", "beta", "gamma-v1", "gamma")}  # fmt: skip
+    assert model_of == {"alpha": "1N4148", "beta": "1N4148-acme", "gamma-v1": "1N4148-acme",
+                        "gamma": "1N4148"}  # fmt: skip
+    assert "1N4148-acme" not in c.get("/api/models").json()["diode"]
+    assert not list((tmp_path / "data" / "models" / "diode").iterdir())
+    gone = c.get("/api/models/1N4148-acme/uses")
+    assert gone.status_code == 404
 
 
 def test_a_card_from_the_community_collection_is_found_added_and_sourced(

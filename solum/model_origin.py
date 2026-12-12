@@ -35,11 +35,21 @@ def card_origin(record: Mapping[str, Any]) -> tuple[Origin, str]:
     return "maker", original or record.get("manufacturer") or source["url"]
 
 
+def collection_file(url: str) -> tuple[str, str] | None:
+    """A community card's source URL as the commit and the file in the collection
+    (`community_models.record_source` writes it, D-498); None for any other source."""
+    _head, blob, rest = url.partition(f"/{COLLECTION}/blob/")
+    if not blob or "/" not in rest:
+        return None
+    commit, file = rest.split("/", 1)
+    return commit, file.replace("%20", " ")
+
+
 def _added_from(url: str) -> str:
     """Where a card the user added came from: their file's name, or a community card's
     file in the collection and the commit it was downloaded at (D-498)."""
-    _head, blob, rest = url.partition(f"/{COLLECTION}/blob/")
-    if not blob or "/" not in rest:
+    found = collection_file(url)
+    if found is None:
         return url
-    commit, file = rest.split("/", 1)
-    return f"the KiCad-Spice-Library's {file.replace('%20', ' ')} at {commit[:7]}"
+    commit, file = found
+    return f"the KiCad-Spice-Library's {file} at {commit[:7]}"

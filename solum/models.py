@@ -529,6 +529,24 @@ class ModelLibrary:
         self._models[model.id] = model
         self._memo.clear()
 
+    def remove(self, model_id: str) -> None:
+        """A model taken out while the app runs (an added one deleted, D-506); the
+        fingerprint moves on with it. An id the library hasn't got is ignored."""
+        self._models.pop(model_id, None)
+        self._memo.clear()
+
+    def stand_ins(self, model_id: str) -> list[str]:
+        """The other models that can take `model_id`'s place in a drawn part with nothing
+        else changed (D-506): the same type and polarity, as many halves, a zener for a
+        zener, an adjustable regulator for one, a tube whose heater is wired the same."""
+        model = self.get(model_id)
+
+        def shape(m: Model) -> tuple[object, ...]:
+            return (m.info.type, m.polarity, m.halves, m.zener, m.adjustable, m.heater_tap)
+
+        return [i for i in self.ids(model.info.type)
+                if i != model_id and shape(self._models[i]) == shape(model)]  # fmt: skip
+
     def bjt_fit(self, model: Model, hfe: float, leakage: float | None) -> BjtFit:
         return self._fitter(model, hfe, leakage)
 

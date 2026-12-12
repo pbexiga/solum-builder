@@ -21,6 +21,7 @@ from solum.store import (
     resolve_id,
     split_id,
     strip_version,
+    swap_model,
 )
 
 
@@ -43,6 +44,22 @@ def fuzz(circuit: Callable[[str], CircuitBuilder]) -> Circuit:
 
 def test_part_models_are_sorted_and_unique(fuzz: Circuit) -> None:
     assert part_models(fuzz) == ["2N5089", "AC128"]
+
+
+def test_swapping_a_model_changes_only_the_parts_naming_it(fuzz: Circuit) -> None:
+    swapped = swap_model(fuzz, "AC128", "OC44")
+    assert [getattr(p, "model", None) for p in swapped.parts] == ["OC44", "2N5089", None]
+    assert swap_model(fuzz, "J201", "2N5457") == fuzz
+
+
+def test_using_a_model_lists_every_file_naming_it(store: CircuitStore, fuzz: Circuit) -> None:
+    """D-506: from the index; a replace is an ordinary save, a final version refused."""
+    made = store.create(fuzz, "Fuzz")
+    store.create(fuzz.model_copy(update={"parts": fuzz.parts[1:]}), "Other")
+    assert [e.id for e in store.using("AC128")] == [made.id]
+    saved = store.replace_model(made.id, "AC128", "OC44")
+    assert (str(saved.version), store.using("AC128")) == ("v1.1", [])
+    assert [e.id for e in store.using("OC44")] == [made.id]
 
 
 @pytest.mark.parametrize(

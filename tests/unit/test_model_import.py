@@ -20,6 +20,7 @@ from solum.model_import import (
     added_readings,
     added_socket,
     cards_in,
+    delete_model,
     make_model,
     package_in,
     save_model,
@@ -261,6 +262,25 @@ def test_a_saved_model_loads_back_and_joins_the_library(tmp_path: Path) -> None:
     before = lib.fingerprint
     lib.add(Model(info=back.info.model_copy(update={"id": "X"}), card=back.card))
     assert "X" in shared and shared.fingerprint != before  # one library, one fingerprint
+    # deleted (D-506): its two files gone, out of both libraries, the fingerprint moved on
+    added_fp = shared.fingerprint
+    delete_model(back, tmp_path)
+    lib.remove("LED-acme")
+    assert not list((tmp_path / "models" / "led").iterdir())
+    assert "LED-acme" not in shared and shared.fingerprint != added_fp
+    with pytest.raises(ModelError, match="comes with the app"):
+        delete_model(LIBRARY.get("1N4148"), tmp_path)
+
+
+def test_stand_ins_are_models_that_fit_the_part_unchanged() -> None:
+    """D-506: the same type and polarity, as many halves, a zener only for a zener."""
+    assert {"2N5088", "BC549C", "AC127"} <= set(LIBRARY.stand_ins("2N3904"))
+    assert not {"2N3904", "2N3906", "AC128", "2N5087"} & set(LIBRARY.stand_ins("2N3904"))
+    duals = LIBRARY.stand_ins("TL072")
+    assert "JRC4580" in duals and "LM308" not in duals  # a single
+    assert "1N4742A" not in LIBRARY.stand_ins("1N4148")
+    assert set(LIBRARY.stand_ins("1N4742A")) <= {i for i in LIBRARY.ids("diode")
+                                                 if LIBRARY.get(i).zener}  # fmt: skip
 
 
 def test_a_cards_name_starts_as_its_own_or_mine_when_taken() -> None:

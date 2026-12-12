@@ -14,6 +14,7 @@ from typing import IO
 import pytest
 
 from solum import community_models as cm
+from solum.model_origin import collection_file
 
 COMMIT = "a" * 40
 NEWER = "b" * 40
@@ -297,6 +298,29 @@ def test_search_groups_a_parts_versions_ranked_with_copies_folded(searched: Path
     assert found["hidden"] == 1  # 2N3904_avalanche: nothing says its kind (D-500)
 
 
+def test_search_names_a_card_already_added_its_copies_too(searched: Path) -> None:
+    """D-507: added from one copy, the listed copy says so; another card of the part not."""
+    added = {("Models/uncategorized/Bordodynovs Electronics Lib/cmp/Original/standard.bjt",
+              "2N3904"): "2N3904-kicad"}  # fmt: skip
+    found = cm.search(searched, "2n3904", added=added)["parts"]
+    assert isinstance(found, list)
+    assert [c["added"] for c in found[0]["cards"]] == ["2N3904-kicad", None, None, None]
+    assert all(c["added"] is None for c in cm.search(searched, "2n3904")["parts"][0]["cards"])
+    # every model of the part the user has, however added, on the part (two names: both)
+    yours = {"2N3904-kicad": "2N3904", "2N3904-mine": "Q2N3904X", "mine-b": "2n3904_b",
+             "X": "BC549C"}  # fmt: skip
+    parts = cm.search(searched, "2n3904", yours=yours)["parts"]
+    assert isinstance(parts, list)
+    assert [(p["part"], p["yours"]) for p in parts] == [
+        ("2N3904", ["2N3904-kicad", "2N3904-mine", "mine-b"]), ("2N3904C", [])]  # fmt: skip
+
+
+def test_a_community_source_url_gives_its_commit_and_file() -> None:
+    url = f"{cm.HOME}/blob/abc123/Models/Some%20Lib/x.lib"
+    assert collection_file(url) == ("abc123", "Models/Some Lib/x.lib")
+    assert collection_file("acme.lib") is None
+
+
 def test_search_by_kind_and_substring(searched: Path) -> None:
     assert [p for p, _o, _c in listed(cm.search(searched, "3904", "other"))] == ["2N3904"]
     assert listed(cm.search(searched, "3904", "other"))[0][2] == [
@@ -367,6 +391,16 @@ def test_record_source_names_the_file_at_the_commit() -> None:
         " at aaaaaaa")  # fmt: skip
     assert card_origin({"source": {"url": "mine.lib", "original": "Added by you"}}) == (
         "user", "mine.lib")  # fmt: skip
+
+
+def test_the_same_part_by_name() -> None:
+    """D-508: the model that's the same part as a missing one: by its name's part (the
+    shortest id of it), or ours under another number; never itself."""
+    ids = ["1N4148", "1N4148W", "2N3904", "CD4049UB", "LM13700"]
+    names = ["1N4148-kicad", "1n4148_Fairchild", "2N3904/NXP", "CD4069UB-kicad", "lm13600",
+             "J999", "1N4148", "1N4148W-kicad"]  # fmt: skip
+    assert [cm.same_part(n, ids) for n in names] == [
+        "1N4148", "1N4148", "2N3904", "CD4049UB", "LM13700", None, None, "1N4148W"]  # fmt: skip
 
 
 def test_part_of_and_digests() -> None:

@@ -113,6 +113,27 @@ Most tube models published for SPICE are Norman Koren's, or built on his equatio
 
 A published tube model is usually fitted to the sheet's curves, at amp voltages (100–300 V). Below about 100 V real triodes run at half their sheet μ and on a different curve, and the model may not follow. So it's trusted from the lowest plate voltage it was checked at: a stage whose plate sits below that gets **Tube below where its model holds** in Problems. For a starved-plate pedal, fit a model to the tube's datasheet instead, with the fit-model skill ([Tubes in pedals](tubes.md#bringing-your-own-tube-model)); the app's own tubes are fitted down to a few volts and have no such floor.
 
+## Deleting a model you added
+
+A model you added (tagged *Yours*) has **Delete…** beside *Characteristics* and *Datasheet ↗* in Parts and datasheets; the app's own models have none. It opens a sheet that says, before anything is deleted, where the model came from (a KiCad-Spice-Library card can be added again from that tab; a file only from that file) and what uses it:
+
+![The Delete sheet for a diode you added: the circuit open now first, two saved circuits ticked, a final version greyed, and Replace with 1N4148](img/delete-model.png)
+
+- every saved circuit and block whose parts name it, each with its version and a tick box, all ticked to start; the circuit open now first, if it names it;
+- final versions greyed, with no tick box: they're read-only, so they keep naming it;
+- **Replace with**: a model that can take its place with nothing else changed (the same kind and NPN or PNP, as many halves for a chip, a zener for a zener), our own of the same part first.
+
+**Replace and delete** saves each ticked circuit and block with the replacement (an ordinary save: one more on the minor version), then deletes the model for good. The circuit open now is never saved for you: ticked, the swap is an edit in it (**Edit → Undo** takes it back), *Not saved* until you save. With nothing ticked the button says **Delete**: the files keep naming the model, and open as below.
+
 ## A circuit naming a model you don't have
 
-A circuit made on another machine may name a model that isn't in your library. It still opens and draws; Problems says which model to add (*Model not in the library*), and it won't simulate until you add it or pick another in the part's form.
+A circuit made on another machine, or one naming a model you've deleted, still opens and draws, but won't simulate. A notice over the drawing says so as it opens, one line per missing model with the parts naming it, and offers the ways back:
+
+![A circuit using 1N4148-ana, a model we don't have: the notice over the drawing, with Replace with starting on our 1N4148, Search KiCad-Spice-Library and Add a model…](img/missing-model.png)
+
+
+- **Replace with**: pick a model (the models those parts' **Model** box offers) and **Use**: every part naming it changes at once, one step for **Edit → Undo**. It starts on our own model of the same part when we have one (1N4148 for a missing `1N4148-kicad`); otherwise you choose. For a transistor, choose NPN or PNP to match: nothing is known of the missing card.
+- **Search KiCad-Spice-Library**: Add a model's [KiCad-Spice-Library tab](#from-the-kicad-spice-library), searching for its name (without a `-kicad` ending).
+- **Add a model…**: Add a model on *From a file*.
+
+Either way the card you add is named after the missing model, so the circuit (and every other naming it) simulates again with no change to its file. Problems lists each part as *Model not in the library*, with **Find it in the KiCad-Spice-Library** and **Add a model…**; or open the part and choose another in its form.

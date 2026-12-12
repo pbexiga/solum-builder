@@ -229,7 +229,7 @@ export function inspectorFields(part, ctx) {
   const fixed = FIXED_REFS[part.type];
   const fields = [fixed ? readonly("ref", "Ref", part.ref, fixed) : text("ref", "Ref", part.ref)];
   const model = () => ({
-    ...select("model", "Model", part.model, modelOptions(ctx.models[part.type] ?? [], part.model, ctx.models.yours)),
+    ...select("model", "Model", part.model, modelOptions(modelChoices(part, ctx), part.model, ctx.models.yours)),
     ...(CHARACTERISTICS_PARTS.includes(part.type) ? { link: CHARACTERISTICS_LINK } : {}),
   });
   switch (part.type) {
@@ -520,6 +520,37 @@ const CHIP_SIZES = /** @type {Record<number, string>} */ ({ 2: "dual", 4: "quad"
 const SPARE_HOW = /** @type {Record<string, string>} */ ({ opamp: "as a buffer", inverter: "with its input tied to a supply", ota: "with its inputs grounded" });
 
 /**
+ * The chip a unit or power unit is part of: its name (`IC1`), its units' kind and how many
+ * there are (a single is one), from the drawn parts (D-172).
+ * @param {any} part @param {{circuit: any, chips?: Record<string, Chip>}} ctx
+ */
+function chipOf(part, ctx) {
+  const unit = part.type === "powerunit";
+  const grouped = unit || Boolean(part.half);
+  const name = grouped ? part.ref.slice(0, -1) : part.ref;
+  const units = ctx.circuit.parts.filter((/** @type {any} */ p) => p.half && p.type !== "switch" && p.ref.slice(0, -1) === name);
+  const kind = unit ? units[0]?.type ?? ctx.chips?.[part.model]?.type ?? "opamp" : part.type;
+  return { unit, grouped, name, kind, count: grouped ? units.length : 1 };
+}
+
+const CHIP_TYPES = ["opamp", "inverter", "ota", "powerunit"];
+
+/**
+ * The models a part's Model box offers (besides the one it names): its type's, a chip's
+ * only chips with as many units (a single only singles: the drawing is the chip's, D-172),
+ * a tube's the dual triodes. The missing-model notice offers the same (D-508).
+ * @param {any} part @param {{circuit: any, models: Record<string, string[]>, chips?: Record<string, Chip>}} ctx
+ * @returns {string[]}
+ */
+export function modelChoices(part, ctx) {
+  if (part.type === "triode" || part.type === "heater") return ctx.models.triode ?? [];
+  if (!CHIP_TYPES.includes(part.type)) return ctx.models[part.type] ?? [];
+  const chips = ctx.chips ?? {};
+  const { kind, count } = chipOf(part, ctx);
+  return (ctx.models[kind] ?? []).filter((id) => !chips[id] || chips[id].halves === count);
+}
+
+/**
  * A chip unit's form (D-140, D-180: an op-amp, an inverter, an OTA), or a chip's power
  * unit's (D-179): its model (one per chip: a chip's units and power unit change together,
  * and only to a chip with as many units, D-172), what chip it is, each pin with its
@@ -531,15 +562,9 @@ const SPARE_HOW = /** @type {Record<string, string>} */ ({ opamp: "as a buffer",
 function chipFields(part, ctx) {
   const chips = ctx.chips ?? {};
   const chip = chips[part.model];
-  const unit = part.type === "powerunit";
-  const grouped = unit || Boolean(part.half);
-  const name = grouped ? part.ref.slice(0, -1) : part.ref;
-  const units = ctx.circuit.parts.filter((/** @type {any} */ p) => p.half && p.type !== "switch" && p.ref.slice(0, -1) === name);
-  const kind = unit ? units[0]?.type ?? chip?.type ?? "opamp" : part.type;
+  const { unit, grouped, name, kind, count } = chipOf(part, ctx);
   const [noun, plural] = CHIP_NOUNS[kind] ?? CHIP_NOUNS.opamp;
-  const count = grouped ? units.length : 1;
-  // a chip's unit takes only chips with as many units, a single only singles: the drawing is the chip's
-  const ids = (ctx.models[kind] ?? []).filter((id) => !chips[id] || chips[id].halves === count);
+  const ids = modelChoices(part, ctx);
   const letters = [..."ABCDEF"].slice(0, count).map((x) => `${name}${x}`);
   const power = `${name}${"ABCDEFG"[count]}`;
   const whole = `${count > 2 ? `${letters[0]} to ${letters[count - 1]}` : letters.join(" and ")}, powered from ${power}`;
@@ -584,7 +609,7 @@ function tubeFields(part, ctx) {
   const draws = !heat ? "" : heat.tap === false ? `It draws ${Math.round(heat.amps * 1000)} mA at ${heat.volts} V.`
     : `It draws ${Math.round(heat.amps * 1000)} mA at ${heat.volts} V, ${Math.round(heat.amps * 500)} mA at ${heat.volts * 2} V.`;
   return [
-    { ...select("model", "Model", part.model, modelOptions(ctx.models.triode ?? [], part.model, ctx.models.yours)),
+    { ...select("model", "Model", part.model, modelOptions(modelChoices(part, ctx), part.model, ctx.models.yours)),
       hint: `One model for the tube: changing it changes ${refs.join(", ")}.`, link: CHARACTERISTICS_LINK },
     { ...readonly("chip", "Tube", `${name}, a dual triode: ${refs[0]} and ${refs[1]}, heater ${refs[2]}`,
       chip?.package ? `Pin numbers: its socket's, ${chip.package.name}.` : "No pin numbers: this model's datasheet couldn't be checked."),

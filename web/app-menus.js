@@ -12,6 +12,7 @@ import { aboutSheet, capacitorSheet, hotkeysSheet, ledResistorSheet, loadingShee
 import { menu, openMenu } from "./menus.js";
 import { isNamedNet, nameNet, setNetNote, setPartNote } from "./notes-logic.js";
 import { addModelSheet } from "./add-model.js";
+import { deleteModelSheet } from "./model-delete.js";
 import { converterSheet, partsSheet, calculatorsSheet, resistorSheet } from "./tools.js";
 
 /**
@@ -45,6 +46,7 @@ import { converterSheet, partsSheet, calculatorsSheet, resistorSheet } from "./t
  * @property {(where: any, focus?: boolean) => void} showNote the Notes pane at a part's or net's note
  * @property {(p: Promise<void>) => Promise<void>} report a sheet's opening, its failure shown
  * @property {() => Promise<void>} refreshModels the model lists again, after one is added
+ * @property {import("./model-delete.js").DeleteCallbacks} modelDelete the parts list's Delete… (D-506)
  * @property {() => void} undo
  * @property {() => void} redo
  * @property {() => void} openHistory
@@ -164,7 +166,7 @@ export function appMenus(host, schematic, app) {
       "-",
       { label: "Stripboard layout", id: "menu-board", hint: "the Board button", checked: app.boardShown(), run: () => app.toggleBoard() },
       "-",
-      { label: "Parts and datasheets…", id: "menu-parts", hint: "every model, its sheet and caveats", run: () => app.report(partsSheet((q) => app.report(addModelSheet(app.refreshModels, q)))) },
+      { label: "Parts and datasheets…", id: "menu-parts", hint: "every model, its sheet and caveats", run: () => app.report(partsSheet((q) => app.report(addModelSheet(app.refreshModels, q)), (e, gone) => app.report(deleteModelSheet(e, app.modelDelete, gone)))) },
       { label: "Add a model…", id: "menu-add-model", hint: "from a maker's SPICE file", run: () => app.report(addModelSheet(app.refreshModels)) },
     ];
   }

@@ -52,7 +52,9 @@ import { holdDuringResize } from "./schematic/hold-size.js";
 import {
   capacitorSeries, deviceCurve, frequencySeries, harmonicBars, plateCurves, scopeSeries, snapshotOf, sweepSummary, valueSweepSeries,
 } from "./series.js";
-import { dismissProblem, labelsAt, problemTarget, restoreProblem } from "./problems.js";
+import { dismissProblem, kicadQuery, labelsAt, missingModels, problemTarget, restoreProblem } from "./problems.js";
+import { missingNotice } from "./missing-notice.js";
+import { addModelSheet } from "./add-model.js";
 import { showSafety } from "./safety.js";
 import { debounce, focusNet, keptControls, latestOnly, oneAtATime, openingOf, withControls } from "./state.js";
 
@@ -263,6 +265,13 @@ const notes = notesPane($("notes-body"), $("notes-count"), {
 });
 /** Why an edit was refused, over the canvas (D-335). */
 const refusal = refusalBar($("refusal"));
+/** A model the opened circuit names and this copy hasn't got, and the ways back (D-508). */
+const missing = missingNotice($("missing-notice"), {
+  ctx: () => ({ circuit: state.circuit, models: state.models, chips: state.chips }),
+  use: (old, next) => swapModel(old, next),
+  find: (model) => findModel(model),
+  add: (model) => addMissing(model),
+});
 const renameNote = renameNotice($("rename-notice"), {
   circuit: () => state.circuit,
   edit: (next, label) => tryEdit(next, label),
@@ -458,6 +467,7 @@ const menus = appMenus($("canvas-body"), schematic, {
   showNote: (where, focus) => notes.show(where, focus),
   report: (p) => report(p),
   refreshModels: () => refreshModels(),
+  modelDelete: modelDeleteCallbacks(),
   undo: () => undo(),
   redo: () => redo(),
   openHistory: () => historyView.open(),
@@ -699,6 +709,8 @@ async function open(source, reload = false) {
   state.run = state.part = state.sweep = state.knobLive = null;
   state.controls = {}; // another circuit: its knobs open where it says
   state.problems = null; // and its own problems: the last one's marks go
+  problemRequests.next(); // the last circuit's check, if still out, is dropped
+  missing.opened(); // its first check says which models it names that aren't here (D-508)
   schematic.showMarks([]);
   tools.clear();
   tools.view.opened(); // its pin, hidden lines and zoom go too (D-366)
@@ -1669,6 +1681,7 @@ async function checkProblems() {
     const result = await postJson("api/problems", { circuit, showing });
     if (!problemRequests.isCurrent(token)) return;
     state.problems = { circuit, showing, result };
+    missing.checked(missingModels(result.problems, state.circuit));
   } catch (err) {
     if (problemRequests.isCurrent(token)) state.problems = { circuit, showing, result: { problems: [], checked_op: false, error: /** @type {Error} */ (err).message } };
   }
@@ -1684,7 +1697,8 @@ function showProblems() {
     $("problem-count").textContent = "";
     return;
   }
-  const count = renderProblems(body, result, (p) => pickOf(p)?.(), state.openProblems, { dismissed: state.circuit?.dismissed, onDismiss: dismissDialog, onRestore: (p) => problemEdit(restoreProblem(state.circuit, p), "Bring back problem"), onRatings: (set) => void tryEdit(withRatings(state.circuit, set), "Use suggested ratings").then((m) => m && showError(m)) });
+  const count = renderProblems(body, result, (p) => pickOf(p)?.(), state.openProblems, { dismissed: state.circuit?.dismissed, onDismiss: dismissDialog, onRestore: (p) => problemEdit(restoreProblem(state.circuit, p), "Bring back problem"), onRatings: (set) => void tryEdit(withRatings(state.circuit, set), "Use suggested ratings").then((m) => m && showError(m)),
+    onFindModel: (p) => findModel(modelOf(p)), onAddModel: (p) => addMissing(modelOf(p)) });
   $("problem-count").textContent = count ? `\u00b7 ${count}` : "";
   schematic.showMarks(state.marks && result ? result.problems : []);
 }
@@ -2020,10 +2034,67 @@ function currentNet() {
 /** @param {Promise<void>} p */
 const report = (p) => p.catch((err) => showError(err.message));
 
-/** The model lists again, after a model is added (Tools → Add a model, 9c). */
+/**
+ * The model lists again, after a model is added (Tools → Add a model, 9c) or deleted
+ * (D-506); and the open circuit drawn and checked again, as after an edit: a transistor's
+ * arrow comes from its model, and a part naming the model is a Problem now, or no longer
+ * (a missing model added under its name mends it with no edit, D-508).
+ */
 async function refreshModels() {
   const [models, jfets, bjts, chips] = await Promise.all([getJson("api/models"), getJson("api/models/jfets"), getJson("api/models/bjts"), getJson("api/models/chips")]);
   Object.assign(state, { models, jfets, bjts, chips });
+  const circuit = state.circuit;
+  if (!circuit) return;
+  const view = await postJson("api/view", { circuit }).catch(() => null);
+  if (view && state.circuit === circuit) {
+    show(view, { fit: false });
+    keepSelection(circuit);
+  }
+  state.problems = null;
+  await checkProblems();
+  if (state.autorun) rerunAfterEdit();
+  else setStale(true);
+}
+
+/**
+ * Every part naming model `old` changed to `next`, as one edit (never saved for you): the
+ * delete sheet's open circuit (D-506) and the missing-model notice's Use (D-508). True
+ * once it's made.
+ * @param {string} old @param {string} next
+ */
+async function swapModel(old, next) {
+  let swapped = state.circuit;
+  for (const p of state.circuit.parts) if (p.model === old) swapped = updatePart(swapped, p.ref, { model: next });
+  const message = await tryEdit(swapped, `Use ${next} for ${old}`);
+  if (message) showError(message);
+  return !message;
+}
+
+/** The model a `model-missing` problem's part names. @param {import("./problems.js").Problem} p */
+const modelOf = (p) => state.circuit.parts.find((/** @type {any} */ x) => x.ref === p.refs[0])?.model ?? "";
+
+/** Add a model's KiCad-Spice-Library tab, Find filled for a missing model; the card added under its name (D-508). @param {string} model */
+const findModel = (model) => report(addModelSheet(refreshModels, kicadQuery(model), model));
+
+/** Add a model on *From a file*, its card named for a missing model (D-508). @param {string} model */
+const addMissing = (model) => report(addModelSheet(refreshModels, null, model));
+
+/**
+ * What the parts list's Delete… needs from the editor (D-506): the circuit open now, the
+ * swap in it as one edit (never saved for you), and the lists and Problems again after.
+ * @returns {import("./model-delete.js").DeleteCallbacks}
+ */
+function modelDeleteCallbacks() {
+  return {
+    open: (model) => {
+      const c = state.circuit;
+      if (!c) return null;
+      const own = state.file?.layer === "user";
+      return { id: own ? c.id : null, kind: isBlock() ? "block" : "circuit", name: c.name, uses: c.parts.some((/** @type {any} */ p) => p.model === model), readonly: Boolean(state.file?.readonly) };
+    },
+    swapOpen: async (old, next) => void (await swapModel(old, next)),
+    deleted: () => refreshModels(), // checked again: a part naming it is a Problem now
+  };
 }
 
 /** The result panes, reorderable (set up at start). @type {{reset: () => void}} */

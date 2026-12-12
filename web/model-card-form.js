@@ -10,6 +10,7 @@
  */
 
 import { postJson } from "./api.js";
+import { ask } from "./editor/form.js";
 import { h } from "./panels.js";
 import { inputRow } from "./tools.js";
 
@@ -136,7 +137,8 @@ function triodeRows(terms, changed) {
 /** An added MOSFET's packages (D-442), as the server names them, and in words. */
 const PACKAGES = [["", "Choose from its datasheet…"], ["TO-92 (DGS)", "TO-92, legs D G S"], ["TO-92 (SGD)", "TO-92, legs S G D"], ["TO-220 (GDS)", "TO-220, legs G D S"], ["none", "None: not on the board"]];
 
-/** @typedef {{name: string, spice_type: string, part_types: string[], nodes: string[], comment: string, guesses: Record<string, string[]>, polarity: string, package: string, package_said: string, point: number[], socket: string, suggested: string}} FoundCard a card as the server finds it */
+/** @typedef {{name: string, spice_type: string, part_types: string[], nodes: string[], comment: string, guesses: Record<string, string[]>, polarity: string, package: string, package_said: string, point: number[], socket: string, suggested: string, added: string | null}} FoundCard a card as the server finds it
+ *   (`added`: the model it was added as from a file of this name, D-507) */
 /** @typedef {{state: "checking"} | {state: "changed"} | {state: "ok", body: any, odd: number} | {state: "refused", message: string}} TypeCheck one part type's check */
 
 /**
@@ -178,9 +180,11 @@ export function suggestedType(types, checks) {
  * Back live. The foot's buttons are always there, greyed with no card; Back only where
  * `backShown` says (the KiCad tab, D-504).
  * @param {() => Promise<void>} onAdded refreshes the app's model lists
- * @param {() => void} spent after Add (focus somewhere that keeps Esc working)
+ * @param {() => void | Promise<void>} spent after Add and its summary's OK: back to where a card is picked (D-507)
+ * @param {string} [named] the name a picked card starts with, until one is added: a missing
+ *   model's (D-508), so adding it mends every circuit naming it
  */
-export function cardForm(onAdded, spent) {
+export function cardForm(onAdded, spent, named = "") {
   const card = /** @type {HTMLSelectElement} */ (h("select", { id: "model-card" }));
   const cardRow = h("div", { class: "form-row" }, [h("label", { for: "model-card" }, ["Card"]), card, h("span", { class: "unit" }, [])]);
   const typesAt = h("div", { id: "model-types" });
@@ -358,7 +362,7 @@ export function cardForm(onAdded, spent) {
     const f = found();
     pack.value = f?.package ?? "";
     packSaid.textContent = f?.package ? `Read from the file: “${f.package_said}”. Check it against the datasheet.` : "The file doesn't say which leg is which: the datasheet's package drawing does. Needed to put it on a board.";
-    name.input.value = f?.suggested ?? card.value; // `<card>-mine` when the name's taken
+    name.input.value = named || (f?.suggested ?? card.value); // `<card>-mine` when the name's taken
     checks = new Map();
     picked = false;
     chosen = f?.part_types[0] ?? "";
@@ -401,9 +405,19 @@ export function cardForm(onAdded, spent) {
     own = true;
     try {
       const body = await postJson("api/models/import", asked(true, chosen));
+      named = ""; // the missing model's name is spent
       await onAdded();
-      result.append(h("p", { class: "ok", id: "model-added" }, [`Added ${body.model.id}. It's in the model lists now, and in Tools → Parts and datasheets.`]));
-      spent();
+      // what was added and its readings, in a pop-up over the sheet; then back to the list or the file (D-507)
+      const summary = [...result.cloneNode(true).childNodes];
+      await ask({
+        id: "model-added",
+        title: `Added ${body.model.id}`,
+        text: `${body.model.id} (${ADD_AS[chosen] ?? chosen}) is in the model lists now, and in Tools → Parts and datasheets.${summary.length ? " Its readings when checked:" : ""}`,
+        body: () => (summary.length ? [h("div", { class: "tool-result" }, summary)] : []),
+        cancel: "ok",
+        buttons: [{ label: "OK", value: "ok", kind: "primary" }],
+      });
+      await spent();
     } catch (err) {
       fail(err);
     }
@@ -418,6 +432,7 @@ export function cardForm(onAdded, spent) {
      * A file's cards, from the server, into the form.
      * @param {CardSource} source @param {string} [only] a collection's card: it alone, without the Card row
      * @param {() => void} [goBack] the Back button's
+     * @returns {Promise<FoundCard[]>} the file's cards (none when it was refused)
      */
     async load(source, only, goBack) {
       round++;
@@ -430,13 +445,16 @@ export function cardForm(onAdded, spent) {
         upload = { ...source, cards: body.cards };
         triode = triodeRows(body.triode, changed);
         triodeAt.replaceChildren(triode.el);
-        card.replaceChildren(...body.cards.map((/** @type {FoundCard} */ c) => new Option(c.spice_type === "SUBCKT" ? `${c.name} (.subckt, ${c.nodes.length} nodes)` : `${c.name} (${c.spice_type})`, c.name)));
-        if (only) card.value = only;
+        card.replaceChildren(...body.cards.map((/** @type {FoundCard} */ c) => new Option(`${c.spice_type === "SUBCKT" ? `${c.name} (.subckt, ${c.nodes.length} nodes)` : `${c.name} (${c.spice_type})`}${c.added ? ` · added as ${c.added}` : ""}`, c.name)));
+        // the first card not added yet (D-507)
+        card.value = only ?? (body.cards.find((/** @type {FoundCard} */ c) => !c.added) ?? body.cards[0])?.name ?? "";
         cardRow.hidden = Boolean(only);
         shown(true);
         pickCard();
+        return upload.cards;
       } catch (err) {
         fail(err);
+        return [];
       }
     },
     /** Back in the foot or not (the KiCad tab only, D-504). @param {boolean} on */

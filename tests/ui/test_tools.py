@@ -332,6 +332,8 @@ def test_add_a_model(page: Page, base_url: str, browser_errors: list[str]) -> No
     expect(result).to_contain_text("Cleaned for the simulator: moved iave=200m")
     page.locator("#model-add").click()
     expect(page.locator("#model-added")).to_contain_text("Added D-ui-acme")
+    page.locator('#model-added [data-answer="ok"]').click()  # the summary (D-507)
+    expect(page.locator("#model-card")).to_have_value("Q2N3904X")  # the one not added (D-507)
     page.keyboard.press("Escape")
     # a diode's model dropdown: yours first, then the stock ones (9c)
     page.locator('g.part[data-ref="D1"]').dblclick()
@@ -369,9 +371,194 @@ def test_add_a_model(page: Page, base_url: str, browser_errors: list[str]) -> No
         {"name": "x.lib", "mimeType": "text/plain", "buffer": stock.encode()}
     )
     expect(page.locator("#model-id")).to_have_value("1N4148-mine")
+    # its only card added: back to an empty file box (D-507)
+    page.locator("#model-id").fill("1N4148-ui-only")
+    expect(page.locator("#model-add")).to_be_enabled()
+    page.locator("#model-add").click()
+    page.locator('#model-added [data-answer="ok"]').click()
+    expect(page.locator("#model-id")).to_be_hidden()
+    expect(page.locator("#model-file")).to_have_value("")
+    expect(page.locator("#model-file")).to_be_focused()
     browser_errors[:] = [
         e for e in browser_errors if "status of 422" not in e
     ]  # refused types (K2c)
+
+
+def test_delete_a_model_you_added(page: Page, base_url: str, browser_errors: list[str]) -> None:
+    """D-506: Delete… on a model you added lists what uses it (the open circuit first, a
+    final version greyed); the ticked ones move to the stand-in, the open circuit as an
+    edit only (one undo step, not saved), the unticked one untouched; then it's gone and
+    the open circuit, undone, names a model that isn't there."""
+    card = ".model D1N4148X D(IS=2.52n RS=.568 N=1.752)\n"
+    added = page.request.post(f"{base_url}api/models/import", data={
+        "text": card, "filename": "acme.lib", "card": "D1N4148X", "part_type": "diode",
+        "id": "D-del-acme", "save": True})  # fmt: skip
+    assert added.ok, added.text()
+    ts808 = page.request.get(f"{base_url}api/starters/ts808").json()["circuit"]
+    parts = [{**p, "model": "D-del-acme"} if p["type"] == "diode" else p for p in ts808["parts"]]
+    for name in ("Del one", "Del two", "Del three"):
+        made = page.request.post(f"{base_url}api/circuits",
+                                 data={"circuit": {**ts808, "parts": parts}, "name": name})  # fmt: skip
+        assert made.ok, made.text()
+    assert page.request.post(f"{base_url}api/circuits/del-three/major").ok
+    open_circuit(page, base_url, "circuit/del-one")
+    menu(page, "tools-menu", "menu-parts")
+    entry = page.locator('[data-part="D-del-acme"]')
+    entry.locator("> summary").click()
+    expect(page.locator('[data-part="1N4148"] .part-delete')).to_have_count(0)  # stock: none
+    entry.locator(".part-delete").click()
+    sheet = page.locator("#delete-model-sheet")
+    expect(sheet).to_contain_text("It was added from acme.lib")
+    uses = sheet.locator(".delete-uses input")
+    assert uses.evaluate_all("bs => bs.map((b) => [b.dataset.use, b.checked, b.disabled])") == [
+        ["open:del-one-v1", True, False], ["circuit:del-three-v2", True, False],
+        ["circuit:del-two-v1", True, False], ["circuit:del-three-v1", False, True]]  # fmt: skip
+    expect(sheet.locator(".delete-uses li.locked")).to_contain_text("read-only")
+    expect(sheet.locator("#delete-stand-in option").first).to_have_text("1N4148")
+    expect(sheet.locator("#delete-model")).to_have_text("Replace and delete")
+    sheet.locator('[data-use="circuit:del-two-v1"]').uncheck()
+    sheet.locator("#delete-model").click()
+    expect(sheet).to_have_count(0)
+    expect(entry).to_have_count(0)  # its row gone from the parts list
+    expect(page.locator("#parts-search")).to_be_focused()
+    page.keyboard.press("Escape")
+    expect(page.locator("#dirty")).to_have_text("Not saved")
+
+    def diodes(cid: str) -> set[str]:
+        c = page.request.get(f"{base_url}api/circuits/{cid}").json()["circuit"]
+        return {p["model"] for p in c["parts"] if p["type"] == "diode"}
+
+    assert [diodes(c) for c in ("del-one", "del-two", "del-three", "del-three-v1")] == [
+        {"D-del-acme"}, {"D-del-acme"}, {"1N4148"}, {"D-del-acme"}]  # fmt: skip
+    assert "D-del-acme" not in page.request.get(f"{base_url}api/models").json()["diode"]
+    page.locator("#edit-menu").click()
+    expect(page.locator("#menu-undo .menu-label")).to_have_text("Undo Use 1N4148 for D-del-acme")
+    page.locator("#menu-undo").click()
+    page.locator("#run").click()  # Problems are checked again on a run (Auto-run is off)
+    expect(page.locator('#problems-body [data-rule="model-missing"]')).to_have_count(2)  # D1, D2
+    browser_errors[:] = [e for e in browser_errors if "status of 422" not in e]
+
+
+def test_delete_sheet_rows(js: Page) -> None:
+    """D-506 (web/model-delete.js): the open circuit's row first, as edited (its saved
+    file's row left out); then current files, circuits before blocks; finals last."""
+    r = run(
+        js,
+        """
+        const d = await m('model-delete.js');
+        const u = (id, final = false) => ({ id, name: id, version: 'v1.0', final, current: !final });
+        const uses = { circuits: [u('a-v1'), u('b-v1', true), u('c-v2')], blocks: [u('k-v1')] };
+        const open = (id, uses = true) => ({ id, kind: 'circuit', name: 'Open', uses, readonly: false });
+        const ids = (rows) => rows.map((x) => `${x.kind}:${x.id}:${x.locked}`);
+        return {
+          saved: ids(d.deleteRows(uses, open('a-v1'))),
+          unsaved: ids(d.deleteRows(uses, open(null))),
+          edited: ids(d.deleteRows(uses, open('a-v1', false))),
+          none: ids(d.deleteRows(uses, null)),
+          block: ids(d.deleteRows(uses, { ...open('k-v1'), kind: 'block' })),
+        };
+        """,
+    )
+    assert r["saved"] == ["open:a-v1:false", "circuit:c-v2:false", "block:k-v1:false",
+                          "circuit:b-v1:true"]  # fmt: skip
+    assert r["unsaved"] == ["open::false", "circuit:a-v1:false", "circuit:c-v2:false",
+                            "block:k-v1:false", "circuit:b-v1:true"]  # fmt: skip
+    assert r["edited"] == ["circuit:c-v2:false", "block:k-v1:false", "circuit:b-v1:true"]
+    assert r["none"] == ["circuit:a-v1:false", "circuit:c-v2:false", "block:k-v1:false",
+                         "circuit:b-v1:true"]  # fmt: skip
+    assert r["block"][0] == "open:k-v1:false" and "block:k-v1:false" not in r["block"]
+
+
+def test_missing_model_logic(js: Page) -> None:
+    """D-508 (web/problems.js): the missing models from the problems, with the parts naming
+    each in the circuit's order; what can stand in (a D only plain diodes, a Z only zeners,
+    yours first); the KiCad search's name."""
+    r = run(
+        js,
+        """
+        const p = await m('problems.js');
+        const circuit = { parts: [
+          { ref: 'D2', type: 'diode', model: 'D-gone' }, { ref: 'Q1', type: 'bjt', model: 'Q-gone' },
+          { ref: 'D1', type: 'diode', model: 'D-gone' }, { ref: 'Z1', type: 'diode', model: 'Z-gone' },
+          { ref: 'R1', type: 'resistor' } ] };
+        const miss = (ref) => ({ rule: 'model-missing', refs: [ref], nets: [] });
+        const problems = [miss('D1'), miss('D2'), miss('Z1'), { rule: 'no-dc-path', refs: ['Q1'], nets: [] }];
+        const models = { diode: ['1N4148', '1N4742A', 'D-mine', 'D-gone'], zeners: ['1N4742A'], yours: ['D-mine'] };
+        const found = p.missingModels(problems, circuit);
+        const ctx = { circuit, models };
+        return {
+          found,
+          plain: p.missingChoices(found[0], ctx),
+          zener: p.missingChoices(found[1], ctx),
+          none: p.missingModels([], circuit),
+          queries: ['BC109C-kicad', 'J201-mine', 'X'].map(p.kicadQuery),
+        };
+        """,
+    )
+    assert r["found"] == [
+        {"model": "D-gone", "refs": ["D2", "D1"]},
+        {"model": "Z-gone", "refs": ["Z1"]},
+    ]
+    assert r["plain"] == ["D-mine", "1N4148"]
+    assert r["zener"] == ["1N4742A"]
+    assert r["none"] == []
+    assert r["queries"] == ["BC109C", "J201-mine", "X"]
+
+
+def test_a_missing_models_way_back(page: Page, base_url: str, browser_errors: list[str]) -> None:
+    """D-508: a circuit naming a model this copy hasn't got opens with the notice; Use
+    another model swaps every part naming it as one undo step; undone, the Problem's Add a
+    model… names the card after the missing model, and adding it mends the circuit with no
+    edit. Find it opens the KiCad-Spice-Library tab, searched without the -kicad tail."""
+    ts808 = page.request.get(f"{base_url}api/starters/ts808").json()["circuit"]
+    parts = [{**p, "model": "D-gone-kicad"} if p["type"] == "diode" else p for p in ts808["parts"]]
+    made = page.request.post(f"{base_url}api/circuits",
+                             data={"circuit": {**ts808, "parts": parts}, "name": "Gone one"})  # fmt: skip
+    assert made.ok, made.text()
+    ours = [{**p, "model": "1N4148-kicad"} if p["type"] == "diode" else p for p in parts]
+    made = page.request.post(f"{base_url}api/circuits",
+                             data={"circuit": {**ts808, "parts": ours}, "name": "Gone two"})  # fmt: skip
+    assert made.ok, made.text()
+    open_circuit(page, base_url, "circuit/gone-two")
+    notice = page.locator("#missing-notice")
+    expect(notice.locator(".missing-choice")).to_have_value("1N4148")  # ours of the same part
+    expect(notice.locator(".missing-use")).to_be_enabled()
+    open_circuit(page, base_url, "circuit/gone-one")
+    expect(notice).to_contain_text(
+        "This circuit uses a model we don't have: D-gone-kicad (D1, D2)."
+    )
+    expect(notice.locator(".missing-choice")).to_have_value("")  # nothing of that part: Choose…
+    expect(notice.locator(".missing-use")).to_be_disabled()
+    notice.locator(".missing-choice").select_option("1N4148")
+    notice.locator(".missing-use").click()
+    expect(notice).to_be_hidden()
+    expect(page.locator("#dirty")).to_have_text("Not saved")
+    page.locator("#edit-menu").click()
+    expect(page.locator("#menu-undo .menu-label")).to_have_text("Undo Use 1N4148 for D-gone-kicad")
+    page.locator("#menu-undo").click()
+    page.locator("#run").click()  # Problems are checked again on a run (Auto-run is off)
+    problem = page.locator('#problems-body [data-rule="model-missing"]').first
+    expect(problem).to_be_visible()
+    expect(problem).to_contain_text("under the name D-gone-kicad")
+    problem.locator("summary").click()
+    problem.locator(".problem-find-model").click()
+    expect(page.locator("#model-tab-kicad")).to_have_attribute("aria-selected", "true")
+    expect(page.locator("#model-named")).to_contain_text("named D-gone-kicad")
+    page.keyboard.press("Escape")
+    problem.locator(".problem-add-model").click()
+    expect(page.locator("#model-tab-file")).to_have_attribute("aria-selected", "true")
+    page.locator("#model-file").set_input_files({"name": "gone.lib", "mimeType": "text/plain",
+        "buffer": b".model D1N4148X D(IS=2.52n RS=.568 N=1.752)\n"})  # fmt: skip
+    expect(page.locator("#model-id")).to_have_value("D-gone-kicad")
+    page.locator("#model-check").click()
+    expect(page.locator("#model-result")).not_to_be_empty()
+    page.locator("#model-add").click()
+    page.locator('#model-added [data-answer="ok"]').click()
+    page.keyboard.press("Escape")
+    expect(page.locator('#problems-body [data-rule="model-missing"]')).to_have_count(0)
+    saved = page.request.get(f"{base_url}api/circuits/gone-one").json()["circuit"]
+    assert {p["model"] for p in saved["parts"] if p["type"] == "diode"} == {"D-gone-kicad"}
+    browser_errors[:] = [e for e in browser_errors if "status of 422" not in e]  # refused types
 
 
 def test_add_an_op_amp(page: Page, base_url: str, browser_errors: list[str]) -> None:
@@ -405,6 +592,7 @@ def test_add_an_op_amp(page: Page, base_url: str, browser_errors: list[str]) -> 
     expect(page.locator("#model-result")).to_contain_text("Output as a buffer")
     page.locator("#model-add").click()
     expect(page.locator("#model-added")).to_contain_text("Added TL072-ui")
+    page.locator('#model-added [data-answer="ok"]').click()  # the summary (D-507)
     browser_errors[:] = [
         e for e in browser_errors if "status of 422" not in e
     ]  # refused types (K2c)
@@ -465,6 +653,7 @@ def test_add_a_mosfet_subcircuit(page: Page, base_url: str, browser_errors: list
     expect(page.locator("#model-result")).to_contain_text("On-resistance")
     page.locator("#model-add").click()
     expect(page.locator("#model-added")).to_contain_text("Added ACME7000")
+    page.locator('#model-added [data-answer="ok"]').click()  # the summary (D-507)
     browser_errors[:] = [
         e for e in browser_errors if "status of 422" not in e
     ]  # refused types (K2c)
@@ -494,6 +683,12 @@ def test_add_a_transistor_ota_and_inverter_subcircuit(
     expect(page.locator("#model-result")).to_contain_text("VBE(on)")
     page.locator("#model-add").click()
     expect(page.locator("#model-added")).to_contain_text("Added AC109_ZX")
+    page.locator('#model-added [data-answer="ok"]').click()  # the summary (D-507)
+    # back to the file's cards: the added one marked, the next not added picked (D-507)
+    expect(page.locator('#model-card option[value="AC109_ZX"]')).to_contain_text(
+        "added as AC109_ZX"
+    )
+    expect(page.locator("#model-card")).not_to_have_value("AC109_ZX")
     page.locator("#model-card").select_option("LM13700/ACME")
     expect(page.locator("#model-types .model-type-name").first).to_contain_text("OTA")
     expect(page.locator("#model-channels option")).to_have_text(["one (a single)", "two (a dual)"])
@@ -549,6 +744,7 @@ def test_add_a_triode(page: Page, base_url: str, browser_errors: list[str]) -> N
     expect(page.locator("#model-starved")).to_contain_text("plate 9 V, grid 0 V")
     page.locator("#model-add").click()
     expect(page.locator("#model-added")).to_contain_text("Added A12AU7")
+    page.locator('#model-added [data-answer="ok"]').click()  # the summary (D-507)
     models = page.evaluate("fetch('api/models').then((r) => r.json())")
     assert "A12AU7" in models["triode"]
     browser_errors[:] = [
@@ -635,6 +831,21 @@ def test_add_a_model_from_the_kicad_spice_library(
         "Nothing imported: our 2N3904 is in every Model list already."
     )
     expect(page.locator("#community-find")).to_be_visible()
+    # D-507: added, its summary over the sheet; OK goes back to the list, the card marked
+    page.locator("#community-find").fill("bc109")
+    page.locator('.community-card[data-card="BC109C"]').click()
+    expect(page.locator("#model-add")).to_be_enabled()
+    page.locator("#model-id").fill("BC109C-ui-added")
+    page.locator("#model-add").click()
+    added = page.locator("#model-added")
+    expect(added).to_contain_text("Added BC109C-ui-added")
+    expect(added).to_contain_text("Transistor (BJT)")
+    expect(added.locator("table")).to_contain_text("hFE")
+    added.locator('[data-answer="ok"]').click()
+    expect(added).to_have_count(0)
+    expect(page.locator("#community-find")).to_be_focused()
+    tag = page.locator('.community-card[data-card="BC109C"] .community-added')
+    expect(tag).to_have_text("added (BC109C-ui-added)")
     page.locator("#model-tab-file").click()  # the other tab: the form empty again
     expect(page.locator("#model-from-file #model-form")).to_have_count(1)
     expect(page.locator("#model-card")).to_be_hidden()

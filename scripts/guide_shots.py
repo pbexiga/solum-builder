@@ -502,6 +502,40 @@ def add_model_kicad(page: Page, base: str) -> None:
     shoot(page, "add-model-kicad", "#new-model")
 
 
+def delete_model(page: Page, base: str) -> None:
+    """Parts and datasheets → Delete… on a diode added from a file (D-506): the circuit
+    open now first, two saved circuits ticked, a final version greyed, Replace with 1N4148.
+    Then the missing-model notice on the final version (D-508)."""
+    page.goto(base)
+    card = ".model D1N4148X D(IS=2.52n RS=.568 N=1.752)\n"
+    page.request.post(f"{base}api/models/import", data={
+        "text": card, "filename": "acme-diodes.lib", "card": "D1N4148X", "part_type": "diode",
+        "id": "1N4148-acme", "save": True})  # fmt: skip
+    ts808 = page.request.get(f"{base}api/starters/ts808").json()["circuit"]
+    parts = [{**p, "model": "1N4148-acme"} if p["type"] == "diode" else p for p in ts808["parts"]]
+    for name in ("Screamer mod", "Screamer, low gain", "Screamer for Ana"):
+        drawn = {**ts808, "parts": parts, "name": name}
+        page.request.post(f"{base}api/circuits", data={"circuit": drawn, "name": name})
+    page.request.post(f"{base}api/circuits/screamer-for-ana/major")
+    open_circuit(page, base, "circuit/screamer-mod")
+    menu(page, "tools-menu", "menu-parts")
+    entry = page.locator('[data-part="1N4148-acme"]')
+    entry.locator("> summary").click()
+    entry.locator(".part-delete").click()
+    page.locator("#delete-model-sheet .delete-uses").wait_for()
+    shoot(page, "delete-model", "#delete-model-sheet")
+
+
+def missing_model(page: Page, base: str) -> None:
+    """A circuit naming a model this copy hasn't got opens with the notice (D-508)."""
+    page.goto(base)
+    ts808 = page.request.get(f"{base}api/starters/ts808").json()["circuit"]
+    parts = [{**p, "model": "1N4148-ana"} if p["type"] == "diode" else p for p in ts808["parts"]]
+    opened_drawn(page, base, {**ts808, "parts": parts}, "Screamer from Ana")
+    page.locator("#missing-notice .missing-use:enabled").wait_for()  # on our 1N4148
+    shoot(page, "missing-model", ".canvas")
+
+
 def characteristics(page: Page, base: str) -> None:
     """Parts and datasheets → ECC88 → Characteristics: its plate curves to 300 V, the
     12AU7 compared faint over them (D-486)."""
@@ -778,6 +812,8 @@ SHOTS: dict[str, Callable[[Page, str], None]] = {
     "calculators": calculators,
     "add-model": add_model,
     "add-model-kicad": add_model_kicad,
+    "delete-model": delete_model,
+    "missing-model": missing_model,
     "characteristics": characteristics,
     "audio-large": audio_large,
     "readme": readme,

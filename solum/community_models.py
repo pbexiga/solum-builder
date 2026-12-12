@@ -19,7 +19,7 @@ import threading
 import urllib.error
 import urllib.request
 import zlib
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
@@ -375,6 +375,16 @@ def part_of(name: str) -> str:
     return _SUFFIX.split(name.lower(), maxsplit=1)[0] or name.lower()
 
 
+def same_part(name: str, ids: Iterable[str]) -> str | None:
+    """The model of `ids` that's the same part as the model called `name`, by `part_of`
+    (`1N4148-kicad` → `1N4148`) or as one of ours under another number (`OURS_ALSO`):
+    where a missing model's Use another model starts (D-508). None when none is."""
+    listed = [i for i in ids if i != name]
+    by = {p: i for p, i in OURS_ALSO.items() if i in listed}
+    by |= {part_of(i): i for i in sorted(listed, key=len, reverse=True)}  # the shortest wins
+    return by.get(part_of(name))
+
+
 def _folder_rank(file: str) -> int:
     """Where a version ranks by its folder, as the collection's own search window does
     (`Scripts/form_spice.py`): a maker's folder, then `spice_complete`, then the rest."""
@@ -393,8 +403,9 @@ def folder_hint(file: str) -> str:
 
 
 def search(
-    cache_dir: Path, query: str, kind: str = "", ours: Iterable[str] = ()
-) -> dict[str, object]:
+    cache_dir: Path, query: str, kind: str = "", ours: Iterable[str] = (),
+    added: Mapping[tuple[str, str], str] = {}, yours: Mapping[str, str] = {},
+) -> dict[str, object]:  # fmt: skip
     """The kept collection's cards whose name holds `query` (any case), of `kind` (one of
     `kind_of`'s; "" any but the unknown `.subckt`s, "other" only those, D-500), grouped by
     part (`part_of`):
@@ -403,7 +414,11 @@ def search(
     first *suggested*. A part one of `ours` (our stock models' names) is a version of, or
     has under another name (`OURS_ALSO`), says which. At most `SEARCH_MAX` cards; `more`
     when there were others; `hidden`, with any kind, how many unknown `.subckt`s also
-    matched (names, copies counted once)."""
+    matched (names, copies counted once). A card already added (`added`: the user's
+    models by the file and card they came from) names the model it was added as, its
+    copies in other files too (D-507). A part the user has models of, however added
+    (`yours`: each model's id → the card's name it came from; either names the part),
+    lists them (D-507)."""
     here = folder(cache_dir)
     if here is None:
         return {"downloaded": False, "parts": [], "more": False, "hidden": 0}
@@ -420,6 +435,9 @@ def search(
     db = _index_of(here)
     try:
         rows = db.execute(sql, args).fetchall()
+        had = {(r[0].lower(), r[1]): mid for (file, card), mid in added.items()
+               for r in db.execute("SELECT name, digest FROM cards WHERE file = ? AND name = ?",
+                                   (file, card))}  # fmt: skip
     finally:
         db.close()
     hidden = 0
@@ -452,9 +470,12 @@ def search(
         first = versions[0][0]
         listed.append({"part": first if first.lower() == part else part.upper(),
                        "ours": mine.get(part),
+                       "yours": sorted(i for i, card in yours.items()
+                                      if part in (part_of(card), part_of(i))),
                        "cards": [{"name": n, "spice_type": t, "kind": k, "nodes": nodes,
                                   "file": f, "folder": folder_hint(f), "suggested": i == 0,
-                                  "copies": copies[(n.lower(), d)]}
+                                  "copies": copies[(n.lower(), d)],
+                                  "added": had.get((n.lower(), d))}
                                  for i, (n, t, k, nodes, f, d)
                                  in enumerate(versions)]})  # fmt: skip
     return {"downloaded": True, "parts": listed, "more": len(listed) < len(order),

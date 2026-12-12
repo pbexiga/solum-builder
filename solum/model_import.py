@@ -1263,3 +1263,14 @@ def save_model(model: Model, data_dir: Path) -> Path:
     record = model.info.model_dump(exclude_defaults=True)
     path.write_text(json.dumps(record, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return path
+
+
+def delete_model(model: Model, data_dir: Path) -> None:
+    """Delete an added model's record and card from `DATA_DIR/models/<type>/` (D-506), for
+    good. A stock model is refused: only the user's own layer is ever touched."""
+    if not model.yours:
+        raise ModelError(f"{model.id} comes with the app, so it can't be deleted.")
+    folder = data_dir / "models" / model.info.type
+    for name in (f"{model.id}.json", model.info.card):
+        if name:
+            (folder / name).unlink(missing_ok=True)

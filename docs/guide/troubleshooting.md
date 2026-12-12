@@ -63,7 +63,7 @@ Starters, core blocks and versions marked final can't be changed. File → **Sav
 
 ## A circuit from someone else won't simulate
 
-It may name a model you don't have. Problems says which (*Model not in the library*): add it with Tools → **Add a model…**, or pick another model in the part's form. See [Models](models.md).
+It may name a model you don't have. A notice says so as it opens, with **Replace with** (our own model of the same part, or one you choose), **Search KiCad-Spice-Library** and **Add a model…**; a card added that way takes the missing model's name, so the circuit simulates with no change to its file. Problems lists each part as *Model not in the library*. See [Models](models.md#a-circuit-naming-a-model-you-don-t-have).
 
 ## Where are my files?
 

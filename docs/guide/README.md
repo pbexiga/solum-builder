@@ -19,7 +19,7 @@ This guide opens in the app from **Help → Documentation**. Type in the search 
 - [Blocks](blocks.md): dropping in ready-made stages, and saving your own.
 - [Power](power.md): the Power menu, the DC jack, the battery, jacks and their cables, no power, the DC source, charge pumps and high voltage for tubes.
 - [Tubes in pedals](tubes.md): what a tube's parts are, the parts around a triode, leakage, the heater, starved plate against high voltage, and how the app simulates a tube.
-- [Models](models.md): where each part's model comes from, your own units' figures, and adding a model.
+- [Models](models.md): where each part's model comes from, your own units' figures, adding a model and deleting one, and a circuit naming a model you don't have.
 
 ## Hearing it
 

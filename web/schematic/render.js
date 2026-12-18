@@ -244,11 +244,13 @@ export class Schematic {
       el("line", { ...attrs, class: "hit" }, wires);
     });
     // a wire crossing another without connecting hops over it (D-063)
+    // each part names the two wires (`data-hop`), so a drag re-laying either hides it too
     for (const c of crossings(view.wires)) {
       const [x, y] = c.at;
-      el("line", { x1: x - HOP, y1: y, x2: x + HOP, y2: y, class: "hop-mask" }, wires);
-      el("path", { d: `M${x},${y - HOP} L${x},${y + HOP}`, class: "wire hop", "data-net": view.wires[c.over].net ?? "" }, wires);
-      el("path", { d: `M${x - HOP},${y} A${HOP},${HOP} 0 0 1 ${x + HOP},${y}`, class: "wire hop", "data-net": view.wires[c.wire].net ?? "" }, wires);
+      const hop = `${c.wire},${c.over}`;
+      el("line", { x1: x - HOP, y1: y, x2: x + HOP, y2: y, class: "hop-mask", "data-hop": hop }, wires);
+      el("path", { d: `M${x},${y - HOP} L${x},${y + HOP}`, class: "wire hop", "data-net": view.wires[c.over].net ?? "", "data-hop": hop }, wires);
+      el("path", { d: `M${x - HOP},${y} A${HOP},${HOP} 0 0 1 ${x + HOP},${y}`, class: "wire hop", "data-net": view.wires[c.wire].net ?? "", "data-hop": hop }, wires);
     }
     for (const [x, y] of view.junctions) el("circle", { cx: x, cy: y, r: 2.6, class: "junction filled" }, wires);
 
@@ -676,7 +678,8 @@ export class Schematic {
   /**
    * Show how wires will be re-laid while dragging: the new ones as a ghost; the ones they
    * replace hidden, with the end and junction dots only they had (left showing, they
-   * looked like wires stuck behind until the drop, the user, D-095). Null clears it.
+   * looked like wires stuck behind until the drop, the user, D-095), and the hops where
+   * they crossed another wire. Null clears it.
    * @param {{added: any[], removed: number[]} | null} diff
    */
   showRelay(diff) {
@@ -693,6 +696,9 @@ export class Schematic {
       const removed = gone.has(line.getAttribute("data-wire") ?? "");
       if (removed) line.classList.add("relaying");
       for (const p of ends) (removed ? left : kept).add(p);
+    }
+    for (const hop of this.svg.querySelectorAll("[data-hop]")) {
+      if ((hop.getAttribute("data-hop") ?? "").split(",").some((i) => gone.has(i))) hop.classList.add("relaying");
     }
     for (const dot of this.svg.querySelectorAll("circle.junction, circle.wire-end")) {
       const at = `${dot.getAttribute("cx")},${dot.getAttribute("cy")}`;

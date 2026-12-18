@@ -22,6 +22,7 @@ from tests.ui.conftest import (
     REPO,
     click_part,
     open_circuit,
+    open_fixture,
     part_pos,
     reload_kept,
     to_screen,
@@ -1112,6 +1113,31 @@ def test_supply_tile_and_wire_hops(page: Page, base_url: str, half_drawn: list[s
         x1 == x2 and -20 < x1 < 20 and min(y1, y2) < 60 < max(y1, y2) for x1, y1, x2, y2 in lines
     ), lines
     expect(page.locator("path.wire.hop")).not_to_have_count(0)  # it crosses y = 0 and y = 120
+
+
+def test_a_hop_goes_with_its_wire_while_dragging(page: Page, base_url: str) -> None:
+    """Dragging a part re-lays its wires as a ghost and hides the old ones; a hop where an
+    old one crossed another wire is hidden with it, not left behind until the drop."""
+
+    def crossed(circuit: dict[str, Any]) -> None:
+        # R1's right pin (320, 100) runs right, crossed by an upright wire at x = 340
+        circuit["wires"] = [
+            {"from": [320, 100], "to": [360, 100]},
+            {"from": [340, 60], "to": [340, 140]},
+        ]
+
+    open_fixture(page, base_url, "battery-alone", crossed)
+    show_area(page, 260, 40, 380, 220)
+    hops = page.locator("#schematic .hop, #schematic .hop-mask")
+    expect(hops).to_have_count(3)
+    page.mouse.move(*to_screen(page, 300, 100))
+    page.mouse.down()
+    page.mouse.move(*to_screen(page, 300, 160), steps=8)
+    expect(page.locator(".ghost.relay line")).not_to_have_count(0)
+    for i in range(3):
+        expect(hops.nth(i)).to_have_class(re.compile(r"\brelaying\b"))  # hidden (app.css)
+    page.mouse.up()
+    expect(page.locator("#schematic .relaying")).to_have_count(0)
 
 
 def drop_tile(page: Page, selector: str, x: float, y: float) -> None:

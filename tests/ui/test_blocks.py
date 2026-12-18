@@ -68,7 +68,8 @@ def test_insert_a_core_block(page: Page, base_url: str) -> None:
     c = saved(page, cid)
     assert "provenance" not in c  # a plain copy of the block's parts (D-075)
     labels = {lb["net"] for lb in c["labels"]}
-    assert {"in", "out", "GND"} <= labels  # the ports arrive as labels to wire up
+    # the ports arrive as labels to wire up, renamed: IN and OUT already name theirs (D-511)
+    assert {"in_2", "out_2", "GND"} <= labels
 
 
 def test_the_blocks_dialog_picks_by_click_only(page: Page, base_url: str) -> None:

@@ -41,6 +41,8 @@ const GRID_EXTENT = 100000; // the grid rect's half-size, schematic units
 const GRID_MIN_PX = 14;
 const FOUND_MS = 1600; // how long Find part rings the part
 const HOP = 4; // radius of the hop where wires cross
+/** The guitar's and the amp's signal pin and the middle of its lead, where their net's name is said (D-511). */
+const END_LEADS = /** @type {Record<string, [string, number[]]>} */ ({ guitar: ["out", [14, 0]], amp: ["in", [-15, 0]] });
 const MARK = 7; // a problem mark's size, schematic units
 const MARK_GAP = 9; // between marks on one spot, side by side
 const MAX_FIT_SCALE = 2; // screen pixels per schematic unit when fitting a small circuit // closest the grid dots are drawn, in screen pixels
@@ -333,6 +335,15 @@ export class Schematic {
       el("text", { x: p.pos[0] + dx, y: p.pos[1] + dy, "text-anchor": anchor, class: "pin-number" }, text).textContent = number;
     }
     if (p.draw?.unused) g.classList.add("unused"); // a chip's spare half, a tube's spare triode: not simulated
+    // the guitar input and the amp name their net (D-511): said over their lead, unless a
+    // label on the pin says it already; a label of that name anywhere joins it
+    const end = END_LEADS[p.type];
+    const pin = end && p.pins.find((/** @type {any} */ x) => x.name === end[0]);
+    const named = pin?.net && !String(pin.net).includes(".") && !this.view?.labels.some((/** @type {any} */ lb) => lb.pos[0] === pin.pos[0] && lb.pos[1] === pin.pos[1]);
+    if (end && named) {
+      const [dx, dy] = rotateOffset(end[1], p.rot);
+      el("text", { x: p.pos[0] + dx, y: p.pos[1] + dy - 3, "text-anchor": "middle", class: "end-net", "data-net": pin.net }, text).textContent = pin.net;
+    }
   }
 
   /** Re-draw one switch at a new position (knob change). @param {string} ref @param {number} position */

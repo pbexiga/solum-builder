@@ -38,7 +38,7 @@ from solum.circuit.switches import (
 from solum.stripboard.board import Layout, layout_from_data
 from solum.units import format_quantity, format_value, parse_value
 
-SCHEMA_VERSION: Final = 52
+SCHEMA_VERSION: Final = 53
 
 Point = tuple[int, int]
 Rotation = Literal[0, 90, 180, 270]
@@ -563,6 +563,15 @@ class Pickup(_Model):
 Plug = Literal["ts", "trs", "none"]  # what's in a jack (D-355, D-365)
 
 
+def _end_net(name: str | None) -> None:
+    """The guitar's or amp's own net name (D-511): never ground or a supply, which would tie
+    the signal to it with no part between."""
+    if name is not None and (name == "GND" or name in SUPPLY_SIGNS):
+        raise ValueError(f"{name} is a supply or ground: the signal can't be named after it. "
+                         "Give it a name like in or out (for a kill switch, wire a switch "
+                         "from the signal to ground).")  # fmt: skip
+
+
 class Guitar(_Part):
     """The signal input. One pin, `out`; the other side is ground. `ideal` is a stiff
     source (a buffer or an active pickup in front); with a `pickup`, the guitar's volume
@@ -582,6 +591,12 @@ class Guitar(_Part):
     rotation: Fraction = 1.0
     trs: bool = False  # a TRS input jack: its ring is pin `ring` (v14; `stereo` until v34)
     plug: Plug = "ts"  # what's in its jack, as a jack's (v33, D-364)
+    net: NetName | None = None  # its net's name where no label names it; None: `in` (v53, D-511)
+
+    @model_validator(mode="after")
+    def _net_named(self) -> Self:
+        _end_net(self.net)
+        return self
 
     @property
     def has_volume(self) -> bool:
@@ -647,6 +662,12 @@ class AmpInput(_Part):
 
     type: Literal["amp"]
     value: PositiveValue = "1M"
+    net: NetName | None = None  # its net's name where no label names it; None: `out` (v53, D-511)
+
+    @model_validator(mode="after")
+    def _net_named(self) -> Self:
+        _end_net(self.net)
+        return self
 
 
 Part = Annotated[
@@ -838,7 +859,7 @@ class Board(_Model):
 
 
 class Circuit(_Model):
-    schema_: Literal[52] = Field(alias="schema")
+    schema_: Literal[53] = Field(alias="schema")
     id: str = Field(pattern=ID_PATTERN)
     name: str
     description: str = ""

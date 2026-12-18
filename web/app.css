@@ -455,7 +455,17 @@ body[data-show="board"] .palette, body[data-show="board"] #schematic, body[data-
 /* off-board parts beside the board and their wires (D-375) */
 .board-drawing .off-item { cursor: grab; }
 .board-drawing .off-body { fill: var(--surface-1); stroke: var(--sch-line); stroke-width: 1.2; vector-effect: non-scaling-stroke; }
-.board-drawing .off-power .off-body { stroke-dasharray: 3 2; }
+.board-drawing .ground-sign line { stroke: var(--sch-line); stroke-width: 1; vector-effect: non-scaling-stroke; }
+/* a tagged wire's tag (D-510): what the wire is, at its free end; hollow until wired */
+.board-drawing .tag-body { fill: var(--surface-1); stroke-width: 1.4; vector-effect: non-scaling-stroke; }
+.board-drawing .tag-label { font: bold 3.6px var(--font-mono); pointer-events: none; }
+.board-drawing .tag-signal .tag-body { stroke: var(--accent-hi); } .board-drawing .tag-signal .tag-label { fill: var(--accent-hi); }
+.board-drawing .tag-ground .tag-body { stroke: var(--sch-line); } .board-drawing .tag-ground .tag-label { fill: var(--text-2); }
+.board-drawing .tag-supply .tag-body { stroke: var(--sch-supply); } .board-drawing .tag-supply .tag-label { fill: var(--sch-supply); }
+.board-drawing .tag.unwired .tag-body { stroke-dasharray: 2 1.5; fill: transparent; }
+.board-drawing .tag.unwired { opacity: 0.75; }
+.board-drawing .tag { cursor: crosshair; }
+.board-drawing .tag-guide { stroke: var(--accent-hi); stroke-width: 1; stroke-dasharray: 2 2; vector-effect: non-scaling-stroke; }
 .board-drawing .off-item.chosen .off-body, .board-drawing .board-part.chosen .body { stroke: var(--accent); stroke-dasharray: 4 2; }
 .board-drawing .off-item.selected .off-body { stroke: var(--sch-selected); stroke-width: 2.2; }
 .board-drawing .off-label { font: 3.2px var(--font-ui); fill: var(--text); pointer-events: none; }
@@ -683,6 +693,7 @@ body[data-show="board"] .palette, body[data-show="board"] #schematic, body[data-
 .schematic .part-text .pin-number { fill: var(--text-3); font-family: var(--font-mono); font-size: 7px; } /* a chip's datasheet pin numbers, D-140 */
 .schematic .part.unused { opacity: 0.5; } /* a chip's spare half: not simulated */
 .schematic .net-label text { fill: var(--text-2); font-family: var(--font-mono); font-size: 9px; cursor: pointer; }
+.schematic .end-net { fill: var(--text-2); font-family: var(--font-mono); font-size: 7px; pointer-events: none; } /* IN's and OUT's own net name (D-511) */
 .schematic .net-label.rail text { fill: var(--sch-supply); font-size: 9px; }
 .schematic .net-label.ground, .schematic .net-label.rail { cursor: pointer; }
 .schematic .net-label.probed line { stroke: var(--sch-probed); stroke-width: 2; }

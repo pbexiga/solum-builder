@@ -93,8 +93,6 @@ wires:
   - {from: GND, hole: A12}
   - {from: OUT.in, hole: A14}
   - {from: VR3.1, hole: D12}
-  - {from: IN.S, hole: T12}
-  - {from: OUT.S, lug: IN.S}
   - {from: VR2.3, hole: T6}
   - {from: VR2.1, hole: T7}
   - {from: VR3.3, hole: T8}

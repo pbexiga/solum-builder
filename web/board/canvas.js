@@ -10,7 +10,7 @@
  */
 
 import { fitView, holdView, panBy, revealPoint, viewBoxText, zoomAt, resizeView } from "../schematic/viewport.js";
-import { STEP, columnName, holeName, holeXY, inOrder, itemRefs, itemShape, labelAt, legLabel, linkTaps, partShapes, pointAlong, routePath, runRects, shownHoles, valueOf, wireHops, wireObstacles, wireRoutes } from "./board-logic.js";
+import { STEP, columnName, holeName, holeXY, inOrder, itemRefs, itemShape, labelAt, legLabel, linkTaps, partShapes, routePath, runRects, shownHoles, valueOf, wireHops, wireObstacles, wireRoutes } from "./board-logic.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 const FIT_PAD = STEP; // board units round the shown holes when fitting
@@ -93,7 +93,7 @@ function drawShape(s, parent) {
  * @typedef {import("./board-logic.js").OffItem} OffItem
  * @typedef {import("./board-logic.js").LugAt} LugAt
  * @typedef {{items: Array<{item: OffItem, at: Hole}>, wires: Array<{index: number,
- *   line: import("./board-logic.js").WireLine, title: string, pad?: boolean}>}} OffBoard
+ *   line: import("./board-logic.js").WireLine, title: string, pad?: boolean}>, lugs?: Record<string, import("./board-logic.js").LugAt>}} OffBoard
  *   the off-board parts beside the board, where, and the wires' ends (D-375), drawn routed
  *   with hops (D-379); `pad`: the wire's far end is in a hole (a solder joint on the copper side)
  * @typedef {import("./board-logic.js").Board} Board
@@ -114,6 +114,8 @@ export function boardCanvas(svg, app) {
   let holes = null;
   /** @type {{minX: number, minY: number, maxX: number, maxY: number} | null} the off-board parts' extent */
   let beside = null;
+  /** @type {Record<string, import("./board-logic.js").LugAt>} each tagged wire's tag, where it is (D-510) */
+  let tags = {};
   /** @type {string[]} */
   let lit = [];
   /** @type {string[]} */
@@ -212,10 +214,14 @@ export function boardCanvas(svg, app) {
     drawn = [board, footprints, circuit, { values, rulers, fixed, shorted, rails, off, keepOff, guide, seeThrough, chosen, paper, marks: flagged }];
     holes = paper ? { c0: 0, s0: 0, c1: board.columns - 1, s1: board.strips - 1 } : shownHoles(board);
     beside = null;
+    tags = off.lugs ?? {};
     for (const { item, at } of off.items) {
-      const { body } = itemShape(item, at);
-      const [minX, minY, maxX, maxY] = [body.x, body.y - STEP, body.x + body.w, body.y + body.h + STEP];
-      beside = beside ? { minX: Math.min(beside.minX, minX), minY: Math.min(beside.minY, minY), maxX: Math.max(beside.maxX, maxX), maxY: Math.max(beside.maxY, maxY) } : { minX, minY, maxX, maxY };
+      // a tagged wire's tags (D-510) where they are, any other part its body and name
+      const boxes = item.shape === "flags" ? item.lugs.flatMap((l) => tags[l.end]?.box ?? []) : [itemShape(item, at).body];
+      for (const body of boxes) {
+        const [minX, minY, maxX, maxY] = [body.x, body.y - STEP, body.x + body.w, body.y + body.h + STEP];
+        beside = beside ? { minX: Math.min(beside.minX, minX), minY: Math.min(beside.minY, minY), maxX: Math.max(beside.maxX, maxX), maxY: Math.max(beside.maxY, maxY) } : { minX, minY, maxX, maxY };
+      }
     }
     svg.replaceChildren();
     const root = el("g", { class: ["board", fixed ? "board-fixed" : "", seeThrough ? "see-through" : "", copper ? "copper" : "", keepOff ? "keep-off" : ""].filter(Boolean).join(" ") }, svg);
@@ -322,22 +328,22 @@ export function boardCanvas(svg, app) {
       el("title", {}, g).textContent = `Suggested cut at ${holeName(cut)}: click to cut the strip there`;
     }
     const wires = el("g", { class: "off-wires" }, root); // over the parts: a wire lies on top
-    const routes = wireRoutes(off.wires.map((w) => w.line), board, wireObstacles(board, footprints, off.items));
+    const routes = wireRoutes(off.wires.map((w) => w.line), board, wireObstacles(board, footprints, off.items, off.lugs));
     const hops = wireHops(routes);
     const byHand = (/** @type {number} */ i) => Number(Boolean(off.wires[i].line.runs?.length));
     const order = off.wires.map((_, i) => i).sort((a, b) => byHand(a) - byHand(b)); // moved by hand on top: pressed first (D-380)
     for (const i of order) {
       const { index, line, title, pad } = off.wires[i];
       const route = routes[i] ?? [[line.x1, line.y1], [line.x2, line.y2]];
-      const g = el("g", { class: ["off-wire", line.loose ? "loose" : "", pad ? "pad" : "", byHand(i) ? "by-hand" : ""].filter(Boolean).join(" "), "data-wire": index }, wires);
+      const g = el("g", { class: ["off-wire", line.loose ? "loose" : "", line.free ? "tagged" : "", pad ? "pad" : "", byHand(i) ? "by-hand" : ""].filter(Boolean).join(" "), "data-wire": index }, wires);
       el("path", { d: routePath(route, hops[i]), class: "wire" }, g);
       el("path", { d: routePath(route, hops[i]), class: "wire-hit" }, g); // the whole wire lights on hover; a press looks through it (spotAt)
       for (let run = 1; run < route.length - 2; run++) { // its middle runs, each moved by dragging (D-380)
         const [[ax, ay], [bx, by]] = [route[run], route[run + 1]];
         el("line", { x1: ax, y1: ay, x2: bx, y2: by, class: `wire-run ${ay === by ? "level" : "upright"}`, "data-end": "run", "data-run": run }, g);
       }
-      const [gx, gy] = pointAlong(route, STEP * 0.5); // the lug end's grip, a little way along
-      el("circle", { cx: gx, cy: gy, r: STEP * 0.16, class: "wire-end lug-end", "data-end": "lug" }, g);
+      const [gx, gy] = route[0]; // the lug end: soldered in the lug, as the far end in its hole
+      el("circle", { cx: gx, cy: gy, r: STEP * 0.22, class: "wire-end lug-end", "data-end": "lug" }, g);
       el("circle", { cx: line.x2, cy: line.y2, r: STEP * 0.22, class: "wire-end far-end", "data-end": "far" }, g);
       el("title", {}, g).textContent = title;
     }
@@ -396,15 +402,20 @@ export function boardCanvas(svg, app) {
    * @param {Element} [names] where a name drawn above the body goes (a layer over the wires,
    *   so none crosses it); else with the part
    */
+  /** The off-board parts that bring a supply in: their ground lug gets the GND tag (D-510). */
+  const BRINGS = new Set(["jack", "dcjack", "battery"]);
+
   function drawItem(item, at, parent, values, cls = "off-item", mark = "", names) {
     const { body, lugs, wall } = itemShape(item, at);
     const g = el("g", { class: `${cls} off-${item.kind} off-shape-${item.shape}`, "data-item": item.ref, "data-refs": itemRefs(item).join(" ") }, parent);
+    if (item.shape === "flags") return drawTags(item, g);
     if (item.shape === "rotary" || item.shape === "socket") el("circle", { cx: body.x + body.w / 2, cy: body.y + body.h / 2, r: body.w / 2, class: "off-body" }, g);
     else el("rect", { x: body.x, y: body.y, width: body.w, height: body.h, rx: item.shape === "stomp" ? STEP * 0.8 : 2, class: "off-body" }, g);
     const value = values && item.value ? item.value : "";
     const name = item.kind === "power" ? item.name : item.ref;
-    if (wall) {
-      const text = el("text", { x: body.x + body.w / 2, y: body.y + body.h / 2, class: "off-label", "text-anchor": "middle" }, g);
+    if (wall) { // the name higher when the lugs' tags take the box's bottom
+      const tagged = BRINGS.has(item.kind) && item.lugs.some((x) => x.net === "GND" || (item.role && x.end.endsWith(".T")));
+      const text = el("text", { x: body.x + body.w / 2, y: body.y + (tagged ? STEP * 0.5 : body.h / 2), class: "off-label", "text-anchor": "middle" }, g);
       el("tspan", { x: body.x + body.w / 2, dy: value ? "-0.15em" : "0.35em", class: "ref" }, text).textContent = name;
       if (value) el("tspan", { x: body.x + body.w / 2, dy: "1.05em", class: "value" }, text).textContent = value;
     } else {
@@ -416,12 +427,81 @@ export function boardCanvas(svg, app) {
     for (const lug of lugs) {
       const l = el("g", { class: "lug", "data-lug": lug.end }, g);
       el("circle", { cx: lug.x, cy: lug.y, r: STEP * 0.32, class: "lug-ring" }, l);
-      const label = wall ? { x: lug.x, y: lug.y - STEP * 0.45, "text-anchor": "middle" } : { x: lug.x + STEP * 0.42, y: lug.y - STEP * 0.3, "text-anchor": "start" };
+      // where ground comes in (a jack's sleeve, a battery's or DC jack's −) a GND tag, and a
+      // drawn jack's tip its IN or OUT tag, as the undrawn jacks' (D-510): in the box over the
+      // lug's letter (kept: T and S say which lug to solder), pointing down at it; another lug
+      // on ground the ground sign
+      const net = item.lugs.find((x) => x.end === lug.end)?.net;
+      const tag = wall && BRINGS.has(item.kind) && (net === "GND" ? ["GND", "ground"] : item.role && lug.end.endsWith(".T") ? [item.role, "signal"] : null);
+      const label = wall ? { x: lug.x, y: lug.y - STEP * 0.6, "text-anchor": "middle" } : { x: lug.x + STEP * 0.42, y: lug.y - STEP * 0.3, "text-anchor": "start" };
       el("text", { ...label, class: "lug-label" }, l).textContent = lug.label;
+      if (tag) tagShape(lug.x, lug.y - STEP * 0.88, 2, tag[0], tag[1], l, STEP * 0.26);
+      if (net === "GND" && !tag) groundSign(wall ? lug.x + STEP * 0.62 : lug.x - STEP * 0.62, lug.y - STEP * 0.3, STEP * 0.25, l);
       const words = item.lugs.find((x) => x.end === lug.end)?.words;
       const named = words ? `${item.ref} pin ${lug.label} (${words})` : `${item.ref} ${lug.label}`;
       el("title", {}, l).textContent = `${named}: drag to a hole or another lug to wire it`;
     }
+  }
+
+  /**
+   * A tag (D-510): its point at (x, y), its body `side` of it (-1 left, 1 right, 0 below,
+   * 2 above),
+   * `label` in it; `kind` (signal, ground, supply) its colour when it isn't its group's.
+   * @param {number} x @param {number} y @param {number} side @param {string} label
+   * @param {string | null} kind @param {Element} parent @param {number} [h] its half height
+   */
+  function tagShape(x, y, side, label, kind, parent, h = STEP * 0.42) {
+    const g = el("g", { class: kind ? `tag tag-${kind}` : "tag-shape" }, parent);
+    const w = Math.max(h * 2.6, h * (1.1 + label.length));
+    const text = (/** @type {number} */ tx, /** @type {number} */ ty) => {
+      const t = el("text", { x: tx, y: ty, class: "tag-label", "text-anchor": "middle", style: `font-size: ${(h / (STEP * 0.42)) * 3.6}px` }, g);
+      t.textContent = label;
+    };
+    if (side === 0 || side === 2) { // under its lug pointing up at it, or over it pointing down
+      const v = side === 0 ? 1 : -1;
+      const [top, bottom, half] = [y + v * h * 0.8, y + v * (h * 0.8 + 2 * h), w / 2];
+      el("polygon", { points: [[x, y], [x + half, top], [x + half, bottom], [x - half, bottom], [x - half, top]].map((p) => p.join(",")).join(" "), class: "tag-body" }, g);
+      text(x, (top + bottom) / 2 + h * 0.36);
+      return;
+    }
+    const back = x + side * (h * 0.8 + w);
+    el("polygon", { points: [[x, y], [x + side * h * 0.8, y - h], [back, y - h], [back, y + h], [x + side * h * 0.8, y + h]].map((p) => p.join(",")).join(" "), class: "tag-body" }, g);
+    text(x + side * (h * 0.8 + w / 2), y + h * 0.36);
+  }
+
+  /**
+   * The ground sign: a short stem from (x, y) down to three bars, each narrower, `half`
+   * the widest's half width.
+   * @param {number} x @param {number} y @param {number} half @param {Element} parent
+   */
+  function groundSign(x, y, half, parent) {
+    const g = el("g", { class: "ground-sign" }, parent);
+    el("line", { x1: x, y1: y, x2: x, y2: y + half }, g);
+    [1, 0.62, 0.25].forEach((k, i) => {
+      const by = y + half * (1 + 0.55 * i);
+      el("line", { x1: x - half * k, y1: by, x2: x + half * k, y2: by }, g);
+    });
+  }
+
+  /**
+   * A tagged wire's tags (no jack drawn, or a supply no drawn part brings, D-510): each
+   * lug a tag at its wire's free end, its point where the wire starts, saying what the
+   * wire is (IN, OUT, RING, GND, 9V); hollow until it's wired. No box: the tags are where
+   * their wires lead, not where the part was put.
+   * @param {OffItem} item @param {Element} g
+   */
+  function drawTags(item, g) {
+    for (const lug of item.lugs) {
+      const at = tags[lug.end];
+      if (!at) continue;
+      const kind = lug.net === "GND" ? "ground" : item.kind === "supply" ? "supply" : "signal";
+      const l = el("g", { class: `lug tag tag-${kind}${at.wired ? "" : " unwired"}`, "data-lug": lug.end }, g);
+      if (at.from) el("line", { x1: at.from[0], y1: at.from[1], x2: at.x, y2: at.y, class: "tag-guide" }, l); // where its wire would go
+      tagShape(at.x, at.y, at.side ?? -1, lug.label, null, l);
+      const what = kind === "ground" ? "ground" : lug.label;
+      el("title", {}, l).textContent = at.wired ? `${item.name}: ${what} (net ${lug.net}): drag its wire's end to move it` : `${item.name}: ${what}, not wired yet: drag it to a hole on its net's strip`;
+    }
+    el("title", {}, g).textContent = `${item.name}: ${item.details}`;
   }
 
   /**

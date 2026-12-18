@@ -1245,6 +1245,7 @@ def test_guitar_pickup_fields(js: Page) -> None:
         ["pickup_q", "", "ideal"], ["cable", "3", "ideal"],
         ["volume", "", None],  # buffered with no pot: empty, so applying adds none (D-134)
         ["trs", "ts", None],  # a TRS jack's ring switches a battery (D-143)
+        ["end_net", "in", None],  # its net's own name (D-511)
     ]  # fmt: skip
     assert r["options"] == [
         ["ideal", "Buffered"], ["strat", "Strat single coil"],

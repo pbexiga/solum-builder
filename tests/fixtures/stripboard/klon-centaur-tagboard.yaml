@@ -120,8 +120,6 @@ wires:
   - {from: VR3.2, hole: C21}
   - {from: R4.1, hole: C6}
   - {from: R4.2, hole: A25}
-  - {from: IN.S, hole: F13}
-  - {from: OUT.S, lug: IN.S}
   - {from: VR1A.3, hole: U2}
   - {from: VR1A.1, hole: U7}
   - {from: VR1A.2, hole: U9}

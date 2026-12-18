@@ -2,7 +2,7 @@
 yet beside the board put at its default spot, and every lug still to wire given a wire to
 the free hole on a strip that carries its net and no other that's nearest by a wire's way
 in (`pad_cost`: round the board, in from the edge facing the lug, D-379's dearer steps over
-the board); a lug whose net isn't
+the board), a tagged wire's (D-510) the one nearest either end of its strip; a lug whose net isn't
 on the board yet is wired to another lug of its net that is (or will be) wired, if any.
 Never moves a part or a wire already there; the same board always wires the same way.
 """
@@ -14,8 +14,8 @@ from solum.circuit.schema import Circuit
 from solum.guides import FootprintTable
 from solum.models import ModelLibrary
 from solum.stripboard.board import Hole, Layout, Wire
-from solum.stripboard.check import groups_by_net, joined_groups, read_layout
-from solum.stripboard.offboard import OffItem, default_spots
+from solum.stripboard.check import groups_by_net, joined_groups, read_layout, strip_end
+from solum.stripboard.offboard import FLAGS, OffItem, default_spots
 from solum.stripboard.size import used_holes
 
 ON_BOARD = 3  # a hole's depth from the board's edge counts this many times: as the router's (D-379)
@@ -68,7 +68,11 @@ def wire_for_me(layout: Layout, circuit: Circuit, models: ModelLibrary,
                 continue
             x, y = places[lug.end]
             free = [h for h, g in holes.items() if clean.get(g) == lug.net and h not in taken]
-            if free:
+            if free and item.shape == FLAGS:  # a tagged wire: from its strip's end (D-510)
+                hole = strip_end(free, layout.columns)
+                wires.append(Wire(lug.end, hole))
+                taken.add(hole)
+            elif free:
                 hole = min(free, key=lambda h: (pad_cost(h, (x, y), layout.columns,
                                                          layout.strips), h[1], h[0]))  # fmt: skip
                 wires.append(Wire(lug.end, hole))

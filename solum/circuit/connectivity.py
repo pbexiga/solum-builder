@@ -135,18 +135,32 @@ def _fallback_name(refs: list[PinRef], active: frozenset[str]) -> str:
 CONNECT_MEMO = 256  # drawings whose nets are kept
 
 
-def connect(circuit: Circuit) -> Nets:
+def connect(circuit: Circuit, named_ends: bool = True) -> Nets:
     """The circuit's nets. They depend only on the drawing (where pins, wires and labels
     sit), so a circuit that differs in values alone (a knob turned, a part swapped in a
     search) gets the nets already worked out: a search asks thousands of times (Phase 10).
-    The answer is shared: don't change it."""
+    The answer is shared: don't change it. `named_ends` off: without the guitar's and the
+    amp's own names (`end_names`), as before v53 (its migration asks)."""
     pins = tuple(
         (p.ref, name, pos) for p in circuit.parts for name, pos in pin_positions(p).items()
     )
     wires = tuple((w.from_, w.to) for w in circuit.wires)
     labels = tuple((lb.net, lb.pos) for lb in circuit.labels)
     active = frozenset(p.ref for p in circuit.parts if isinstance(p, ACTIVE_PARTS))
-    return _nets(pins, wires, labels, active, plug_joins(circuit))
+    named = end_names(circuit) if named_ends else ()
+    return _nets(pins, wires, labels, active, plug_joins(circuit), named)
+
+
+def end_names(circuit: Circuit) -> tuple[tuple[str, Point], ...]:
+    """The name the guitar input and the amp give their net (D-511), at their pin: `net`,
+    else their ref in lower case (`IN` → `in`). A weak label: it names the net when no
+    label does, joins a label of the same name anywhere, and gives way to a label on its
+    own net (no clash)."""
+    ends = [p for p in circuit.parts if isinstance(p, Guitar | AmpInput)]
+    return tuple((p.net or p.ref.lower(), pin_positions(p)[SIGNAL_PINS[p.type]]) for p in ends)
+
+
+SIGNAL_PINS = {"guitar": "out", "amp": "in"}  # the guitar's and the amp's signal pins
 
 
 def plug_joins(circuit: Circuit) -> tuple[tuple[Point, Point], ...]:
@@ -262,6 +276,7 @@ def _nets(
     labels: tuple[tuple[str, Point], ...],
     active: frozenset[str],
     joins: tuple[tuple[Point, Point], ...] = (),
+    weak: tuple[tuple[str, Point], ...] = (),
 ) -> Nets:
     uf = _UnionFind()
     pins = {(ref, name): pos for ref, name, pos in pin_list}
@@ -289,6 +304,17 @@ def _nets(
         if len(names) > 1:
             raise ConnectivityError(clash_message(names), tuple(sorted(names)),
                                     _clash_spots(labels, wired))  # fmt: skip
+    # the guitar's and the amp's own names (D-511): each names its net only where nothing
+    # names it yet, joining a label (or an earlier one) of the same name anywhere
+    named = list(labels)
+    for net, pos in weak:
+        if any(uf.find(at) == uf.find(pos) for _, at in named):
+            continue
+        uf.union(pos, first_label_point.setdefault(net, pos))
+        named.append((net, pos))
+    names_by_root = defaultdict(set)
+    for net, pos in named:
+        names_by_root[uf.find(pos)].add(net)
 
     pins_by_root: dict[Point, list[PinRef]] = defaultdict(list)
     for pin_ref, pos in sorted(pins.items()):

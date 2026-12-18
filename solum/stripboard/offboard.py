@@ -19,9 +19,9 @@ round a ring with the commons inside. This module is the one owner of where each
 import math
 import re
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
-from solum.circuit.connectivity import GROUND, Nets
+from solum.circuit.connectivity import GROUND, SIGNAL_PINS, Nets
 from solum.circuit.parts import pin_offsets
 from solum.circuit.schema import (
     AmpInput,
@@ -36,16 +36,20 @@ from solum.circuit.schema import (
     Triode,
 )
 from solum.circuit.switches import POLE_LETTERS, SwitchKind, lug_name
-from solum.export import bom, built_where, chosen_where
+from solum.export import bom, built_where, chosen_where, jackless_ends
 from solum.models import ModelLibrary
 from solum.stripboard.board import Hole, Layout
 from solum.stripboard.footprints import BoardPart
 from solum.view import pin_number
 
-POWER = "power"  # the off-board part that stands for the supplies no drawn part brings
+END, SUPPLY = "end", "supply"  # kinds: a loose wire end for an undrawn jack; a supply's
+FLAGS = "flags"  # drawn as each lug's wire running to its symbol: a net's flag, ground's sign
+INPUT, OUTPUT = "Input", "Output"  # the loose ends' names
+END_TAGS = {"out": "IN", "in": "OUT", "ring": "RING"}  # a loose end's wires' tags, by pin
 SUPPLY_PARTS = (Battery, DcJack)  # a drawn supply: its own pins are the supply's wires
 SLEEVE = "S"  # an undrawn jack's sleeve: `IN.S`, on ground
 LUG_GAP = 2  # holes between an off-board part's lugs as drawn
+FLAG_GAP = 3  # holes between a loose end's lugs: room for each one's flag
 GAP = 2  # free holes between off-board parts, and between them and the margin
 MARGIN = 3  # the free holes the page draws round the board (board-logic.js's MARGIN)
 ROW, STOMP, TOGGLE, ROTARY, SOCKET = "row", "stomp", "toggle", "rotary", "socket"  # drawn as
@@ -70,12 +74,15 @@ class Lug:
 
 @dataclass(frozen=True)
 class OffItem:
-    """An off-board part beside the board: `ref` its name ("VR1", "IN", "SW1", "power"),
-    `name` with its label as the parts list says it ("VR1 (Gain)"), `kind` what it's drawn
-    as (pot, jack, switch, dcjack, battery, led, power), `value` and `details` as the parts
-    list has them; `lugs` in order. `shape` how it's drawn (row, stomp, toggle, rotary),
+    """An off-board part beside the board: `ref` its name ("VR1", "IN", "SW1", "GND"),
+    `name` with its label as the parts list says it ("VR1 (Gain)", "Input", "Ground"),
+    `kind` what it's drawn as (pot, jack, switch, dcjack, battery, led; `END` an undrawn
+    jack's loose wire end, `SUPPLY` a supply no drawn part brings), `value` and `details`
+    as the parts list has them; `lugs` in order. `shape` how it's drawn (row, stomp,
+    toggle, rotary, socket, flags),
     `size` its drawing's (columns, strips) in holes and `places` each lug's place in it,
-    in holes from its top-left hole (a ring's on the half-hole grid)."""
+    in holes from its top-left hole (a ring's on the half-hole grid). `role` a drawn
+    jack's: IN or OUT, its tip on the guitar's net or the amp's, as the tags say (D-510)."""
 
     ref: str
     name: str
@@ -86,12 +93,19 @@ class OffItem:
     shape: str = ROW
     size: Hole = (3, 3)
     places: tuple[Place, ...] = ()
+    role: str = ""
 
 
 def row_drawing(count: int) -> tuple[Hole, tuple[Place, ...]]:
     """A box with `count` lugs in a row along its bottom, `LUG_GAP` holes apart."""
     width = max(3, LUG_GAP * count + 1)
     return (width, 3), tuple((1.0 + LUG_GAP * i, 2.0) for i in range(count))
+
+
+def flags_drawing(count: int) -> tuple[Hole, tuple[Place, ...]]:
+    """Loose wire ends: `count` lugs along the top, `FLAG_GAP` holes apart, each one's
+    symbol (a net's flag, ground's sign) hanging below it."""
+    return (FLAG_GAP * count, 3), tuple((1.0 + FLAG_GAP * i, 0.0) for i in range(count))
 
 
 def grid_drawing(cells: list[tuple[int, int]], square: bool) -> tuple[Hole, tuple[Place, ...]]:
@@ -191,14 +205,8 @@ def _drawing(parts: list[Part], pins: list[str]) -> tuple[str, Hole, tuple[Place
 
 
 def _parts_of(circuit: Circuit, base: str, kind: str) -> list[Part]:
-    """The circuit parts one parts-list item stands for: the guitar for `IN`, the amp for
-    `OUT`, a pot's gangs, a switch's poles, a tube's triodes and heater, else the part
-    itself."""
-    if kind == "jack" and base in ("IN", "OUT"):
-        wanted = Guitar if base == "IN" else AmpInput
-        found: list[Part] = [p for p in circuit.parts if isinstance(p, wanted)]
-        if found:
-            return found
+    """The circuit parts one parts-list item stands for: a pot's gangs, a switch's poles,
+    a tube's triodes and heater, else the part itself."""
     chosen = chosen_where(circuit)
     return [p for p in circuit.parts if built_where(p, chosen) == "off-board" and (
         p.ref == base or (isinstance(p, Pot) and p.knob == base)
@@ -208,8 +216,6 @@ def _parts_of(circuit: Circuit, base: str, kind: str) -> list[Part]:
 
 def _kind(parts: list[Part]) -> str:
     part = parts[0]
-    if isinstance(part, Guitar | AmpInput):
-        return "jack"
     if isinstance(part, Triode | Heater):
         return "tube"
     return part.type
@@ -236,9 +242,14 @@ def _tube_lugs(parts: list[Part], nets: Nets, models: ModelLibrary) -> list[Lug]
 
 
 def off_board_items(circuit: Circuit, nets: Nets, board: Mapping[str, BoardPart],
-                    models: ModelLibrary) -> list[OffItem]:  # fmt: skip
+                    models: ModelLibrary, wired: Iterable[str] = ()) -> list[OffItem]:  # fmt: skip
     """Every off-board part the Board view shows beside the board, in the parts list's
-    order, then *Power* when the board needs a supply no drawn part brings."""
+    order; then the guitar input's and the amp's loose wire ends where no jack is drawn
+    (`loose_end`); then a supply's tagged wire for each supply the board needs that no
+    drawn part brings (D-510): one GND for everything undrawn (the jacks' sleeves, the
+    supply's ground). Ground is brought by a battery or DC jack on it, or a drawn jack's
+    sleeve. A supply's tagged wire already wired (`wired`, the board's lugs) stays where
+    nothing drawn brings it: it may be the board's only way to it, and soldered."""
     items: list[OffItem] = []
     brought: set[str] = set()
     for line in bom(circuit, models):
@@ -254,8 +265,6 @@ def off_board_items(circuit: Circuit, nets: Nets, board: Mapping[str, BoardPart]
             lugs = tube or [Lug(f"{p.ref}.{pin}", _lug_label(p, pin, several),
                                 nets.net_of(p.ref, pin))
                             for p in parts for pin in pin_offsets(p)]  # fmt: skip
-            if isinstance(parts[0], Guitar | AmpInput):
-                lugs.append(Lug(f"{parts[0].ref}.{SLEEVE}", SLEEVE, GROUND))
             if isinstance(parts[0], SUPPLY_PARTS):
                 brought |= {lug.net for lug in lugs}
             if tube:
@@ -265,14 +274,68 @@ def off_board_items(circuit: Circuit, nets: Nets, board: Mapping[str, BoardPart]
                 shape, size, places = _drawing(parts, [lug.end.split(".")[1] for lug in lugs])
             items.append(OffItem(base, named, _kind(parts), line.value, line.details,
                                  tuple(lugs), shape, size, places))  # fmt: skip
+    items = [_with_role(i, circuit, nets) for i in items]
+    items += [loose_end(p, nets) for p in jackless_ends(circuit)]
+    if any(lug.net == GROUND and lug.label in (SLEEVE, GROUND)
+           for i in items if i.kind == "jack" for lug in i.lugs):  # fmt: skip
+        brought.add(GROUND)
     carried = {nets.net_of(*pin) for part in board.values() for pin in part.pins.values()}
-    supplies = sorted({*circuit.power.rails, GROUND} & carried - brought,
-                      key=lambda s: (s == GROUND, s))  # fmt: skip
-    if supplies:
-        size, places = row_drawing(len(supplies))
-        items.append(OffItem(POWER, "Power", "power", "", "the supply's wires",
-                             tuple(Lug(s, s, s) for s in supplies), ROW, size, places))  # fmt: skip
+    supplies = {*circuit.power.rails, GROUND}
+    wanted = (supplies & carried | supplies & set(wired)) - brought
+    for s in sorted(wanted, key=lambda s: (s == GROUND, s)):
+        size, places = flags_drawing(1)
+        name = "Ground" if s == GROUND else s
+        tag = GROUND if s == GROUND else volts_tag(circuit.power.rails[s])
+        details = _ground_words(items) if s == GROUND else "a wire from the supply"
+        items.append(OffItem(s, name, SUPPLY, "", details, (Lug(s, tag, s),),
+                             FLAGS, size, places))  # fmt: skip
     return items
+
+
+def _with_role(item: OffItem, circuit: Circuit, nets: Nets) -> OffItem:
+    """A drawn jack with its `role`: IN with its tip on the guitar's net, OUT on the amp's."""
+    if item.kind != "jack":
+        return item
+    roles = {nets.net_of(p.ref, SIGNAL_PINS[p.type]): END_TAGS[SIGNAL_PINS[p.type]]
+             for p in circuit.parts if isinstance(p, Guitar | AmpInput)}  # fmt: skip
+    tip = next((lug.net for lug in item.lugs if lug.end.endswith(".T")), None)
+    return replace(item, role=roles.get(tip or "", ""))
+
+
+def _ground_words(items: list[OffItem]) -> str:
+    """What the one GND wire joins (D-510): "the input and output jacks' sleeves and the
+    supply's ground"."""
+    ends = [{INPUT: "input", OUTPUT: "output"}[i.name] for i in items if i.kind == END]
+    if not ends:
+        return "the supply's ground"
+    jacks = "jacks' sleeves" if len(ends) > 1 else "jack's sleeve"
+    return f"the {' and '.join(ends)} {jacks} and the supply's ground"
+
+
+def volts_tag(volts: float) -> str:
+    """A supply's tag: its voltage, "9V", "-9V", "18V"."""
+    return f"{volts:g}V"
+
+
+def loose_end(part: Guitar | AmpInput, nets: Nets) -> OffItem:
+    """The tagged wires standing for an undrawn jack (the guitar's input, the amp's, D-510):
+    one from each of the part's pins, tagged IN or OUT (a TRS input's ring RING). Its
+    sleeve goes to the one GND tag, shared with everything undrawn (`off_board_items`)."""
+    lugs = [Lug(f"{part.ref}.{pin}", END_TAGS.get(pin, pin.upper()), nets.net_of(part.ref, pin))
+            for pin in pin_offsets(part)]  # fmt: skip
+    size, places = flags_drawing(len(lugs))
+    name = INPUT if isinstance(part, Guitar) else OUTPUT
+    return OffItem(part.ref, name, END, "", "a wire, no jack drawn", tuple(lugs), FLAGS, size,
+                   places)  # fmt: skip
+
+
+def without_spare_wires(layout: Layout, items: Iterable[OffItem], circuit: Circuit) -> Layout:
+    """`layout` without the wires from a supply's tag no longer offered (D-510): a drawn
+    battery, DC jack or jack's sleeve brings that supply, so the wire stands for nothing."""
+    offered = {lug.end for item in items for lug in item.lugs}
+    spare = {*circuit.power.rails, GROUND} - offered
+    kept = tuple(w for w in layout.wires if w.lug not in spare and w.to not in spare)
+    return layout if len(kept) == len(layout.wires) else replace(layout, wires=kept)
 
 
 def lug_nets(items: Iterable[OffItem]) -> dict[str, str]:
@@ -287,7 +350,7 @@ def _natural(text: str) -> list[object]:
 def default_spots(items: list[OffItem], layout: Layout) -> dict[str, Hole]:
     """Where each off-board part is drawn when it hasn't been put anywhere (spec, *Wire it
     for me*): pots and the rest along the top in knob order, the input jack at the right,
-    the output at the left, *Power* at the bottom left corner; footswitches below the
+    the output at the left, the supplies' symbols at the bottom left corner; footswitches below the
     board, side by side round its middle, and then the jacks at the bottom of their sides,
     so the wires between them are short (D-384). Each spot its drawing's top left hole,
     clear of the board's margin."""
@@ -301,14 +364,16 @@ def default_spots(items: list[OffItem], layout: Layout) -> dict[str, Hole]:
     under = max(left + GAP, (layout.columns - span) // 2)
     jacks = 0 if not stomps else max(0, layout.strips - 3)
     column = 0
+    supply_left = left + 1
     for item in sorted(items, key=lambda i: (i.kind != "pot", _natural(i.ref))):
         width, height = item.size
-        if item.ref == "IN":
+        if item.ref == "IN" or item.name == INPUT:
             spots[item.ref] = (right, jacks)
-        elif item.ref == "OUT":
+        elif item.ref == "OUT" or item.name == OUTPUT:
             spots[item.ref] = (left - width + 1, jacks)
-        elif item.ref == POWER:
-            spots[item.ref] = (left - width + 1, below)
+        elif item.kind == SUPPLY:
+            supply_left -= width + (GAP if supply_left <= left else 0)
+            spots[item.ref] = (supply_left, below)
         elif item.shape == STOMP:
             spots[item.ref] = (under, below)
             under += width + GAP

@@ -39,7 +39,7 @@ def states(p: Progress) -> dict[str, str]:
 def test_an_empty_board_has_everything_to_place_and_no_faults() -> None:
     p = run({"size": [12, 9]})
     assert p.to_place == BOARD_REFS
-    assert sorted(p.wires_to_go) == ["GND", "IN.S", "IN.out", "OUT.S", "OUT.in", "V-",
+    assert sorted(p.wires_to_go) == ["GND", "IN.out", "OUT.in", "V-",
                                      "VR1.1", "VR1.2", "VR1.3"]  # fmt: skip
     assert p.loose == 0
     assert p.faults == [] and p.stale == [] and not p.done
@@ -122,7 +122,7 @@ def test_a_part_rewired_in_the_schematic_names_its_leg_and_where_it_should_go() 
     assert p.stale == [] and not p.done
     assert p.faults == [
         "R1's leg at C8 is on the strip of V-, but the circuit puts it on GND: it should join "
-        "C3's + leg at F2, C4's + leg at J2, R3's leg at H2 and 3 more.",
+        "C3's + leg at F2, C4's + leg at J2, R3's leg at H2 and 1 more.",
         "R2's leg at I8 is on the strip of GND, but the circuit puts it on V-: it should join "
         "C4's − leg at J1, the V- supply's wire at A1 and VR1 lug 1's wire at D1.",
     ]
@@ -132,10 +132,10 @@ def test_a_rewired_leg_whose_net_is_not_placed_yet_says_so() -> None:
     parts = {k: v for k, v in GOOD["parts"].items() if k not in ("R3", "C3", "C4")}
     wires = [{"from": "V-", "hole": "A1"}]
     p = run({**GOOD, "parts": parts, "wires": wires}, _swapped("R1", "R2"))
-    # GND's six: R3, C3 and C4's legs, the ground wire, both jacks' sleeves
+    # GND's four: R3, C3 and C4's legs, and the GND tag (not wired yet: D-510)
     assert p.faults == [
         "R1's leg at C8 is on the strip of V-, but the circuit puts it on GND: it should join "
-        "6 terminals not on the board yet."
+        "4 terminals not on the board yet."
     ]
 
 
@@ -167,13 +167,13 @@ def test_each_leg_says_what_it_must_reach_and_whether_it_does() -> None:
     assert [leg.hole for leg in p.legs["R2"]] == [None, None]
 
 
-def test_the_off_board_parts_are_the_parts_list_s_and_power() -> None:
-    """The Rangemaster's pot, the guitar's and amp's jacks it doesn't draw, and Power
-    (D-375); each drawn at its default spot until it's put somewhere."""
+def test_the_off_board_parts_are_the_parts_list_s_the_loose_ends_and_the_supply() -> None:
+    """The Rangemaster's pot, the guitar's and amp's loose ends (no jack drawn, D-510) and
+    V- (D-375); each drawn at its default spot until it's put somewhere."""
     p = run({"size": [12, 9]})
     assert [(o.name, o.kind, o.value) for o in p.items] == [
-        ("VR1 (Volume)", "pot", "A10k"), ("IN (Input)", "jack", '¼" jack'),
-        ("OUT (Output)", "jack", '¼" jack'), ("Power", "power", ""),
+        ("VR1 (Volume)", "pot", "A10k"), ("Input", "end", ""),
+        ("Output", "end", ""), ("V-", "supply", ""), ("Ground", "supply", ""),
     ]  # fmt: skip
     assert p.spots["VR1"] == (0, -7)
     moved = run({"size": [12, 9], "off": {"VR1": [4, -9]}})
@@ -191,8 +191,8 @@ def test_each_net_names_its_off_board_wires_still_to_land() -> None:
     """D-371: the lugs still to wire are listed with their nets (the Nets pane), in words."""
     empty = {n.net: n.wires for n in run({"size": [12, 9]}).nets}
     assert empty["V-"] == ("the V- supply", "VR1 lug 1") and empty["C2.1"] == ("VR1 lug 2",)
-    assert empty["GND"] == ("ground", "the input jack's sleeve", "the output jack's sleeve")
-    assert sum(len(w) for w in empty.values()) == 9
+    assert empty["GND"] == ("ground",)  # the one GND tag (D-510)
+    assert sum(len(w) for w in empty.values()) == 7
     assert all(n.wires == () for n in run(GOOD).nets)
 
 

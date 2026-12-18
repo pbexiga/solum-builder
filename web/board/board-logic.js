@@ -315,9 +315,9 @@ export function boardRefOf(footprints, ref) {
  * @typedef {{end: string, label: string, net: string, words: string}} Lug an off-board part's lug: `end` as wires name it,
  *   `words` what it is when its label doesn't say (a tube's pin: "V1A plate", D-430)
  * @typedef {{ref: string, name: string, kind: string, value: string, details: string, lugs: Lug[],
- *   shape: string, size: [number, number], places: Array<[number, number]>}} OffItem an off-board
+ *   shape: string, size: [number, number], places: Array<[number, number]>, role?: string}} OffItem an off-board
  *   part beside the board (D-375): drawn as `shape` (row, stomp, toggle, rotary, D-384; a
- *   tube's socket, D-430), its
+ *   tube's socket, D-430; flags: tagged wires, each lug's tag where its wire leads, D-510), its
  *   drawing `size` in holes, each lug's place in it in holes from its top-left hole (offboard.py)
  * @typedef {{parts: [string, string], text: string, reason: string}} Overlap two bodies
  *   touching, or one past the board's edge (`parts[1]` "edge"), D-394; `reason` the
@@ -330,7 +330,7 @@ export function boardRefOf(footprints, ref) {
  *   legs: Record<string, LegProgress[]>, faults: string[], stale: string[], gone_elsewhere?: string[], warnings: string[],
  *   done: boolean, nets_done: number, footprints: Record<string, Footprint>, start_size: [number, number],
  *   shorted: Array<[number, number, number]>, rails?: Record<string, Array<[number, number, number]>>, guidance: Guidance,
- *   choices?: Record<string, Choice>, overlaps?: Overlap[], dismissed?: Overlap[], notes?: NoteState[]}} Progress
+ *   choices?: Record<string, Choice>, overlaps?: Overlap[], dismissed?: Overlap[], notes?: NoteState[], tags?: Record<string, Hole | string>}} Progress
  *   what `/api/stripboard` answers (check.py's `Progress`, with the footprints and the
  *   guidance, D-377; `gone_elsewhere`: the other boards holding parts gone from the circuit, D-478)
  * @typedef {{where: "board" | "off-board", moved: boolean, why: string | null}} Choice where a
@@ -436,22 +436,23 @@ export function trayGroups(rows) {
 });
 
 /**
- * The circuit parts an off-board part stands for (a dual pot's gangs, the guitar for the
- * input jack), from its lugs; none for Power.
+ * The circuit parts an off-board part stands for (a dual pot's gangs, the guitar for its
+ * tagged wires), from its lugs; none for a supply's.
  * @param {OffItem} item @returns {string[]}
  */
 export function itemRefs(item) {
-  if (item.kind === "power") return [];
+  if (item.kind === "supply") return [];
   return [...new Set(item.lugs.map((l) => l.end.split(".")[0]))];
 }
 
 /**
  * Whether an off-board part is beside the board: put somewhere, or wired (a board from
- * before v36, whose wires came from pads, D-375).
+ * before v36, whose wires came from pads, D-375). Tagged wires (no jack drawn, a supply
+ * no drawn part brings, D-510) always are: nothing to fetch from the tray.
  * @param {OffItem} item @param {Board} board
  */
 export function isOut(item, board) {
-  if (board.spots[item.ref]) return true;
+  if (board.spots[item.ref] || item.shape === "flags") return true;
   const lugs = new Set(item.lugs.map((l) => l.end));
   return board.wires.some((w) => lugs.has(w.lug) || (w.to !== null && lugs.has(w.to)));
 }
@@ -468,10 +469,12 @@ export function offBoardRows(progress, board) {
 
 /**
  * @typedef {{x: number, y: number, w: number, h: number}} Box
- * @typedef {{end: string, label: string, x: number, y: number, box?: Box}} LugAt `box`: its
- *   part's body (to route a wire round it, D-379)
- * @typedef {{x1: number, y1: number, x2: number, y2: number, loose: boolean, hole: boolean, box: Box | null, runs?: Array<[number, number]>}} WireLine
+ * @typedef {{end: string, label: string, x: number, y: number, box?: Box, side?: number, wired?: boolean, from?: number[]}} LugAt `box`: its
+ *   part's body (to route a wire round it, D-379); a tag's (D-510): `side` its body's from its point, `wired` or hollow,
+ *   `from` where a hollow tag's wire would start
+ * @typedef {{x1: number, y1: number, x2: number, y2: number, loose: boolean, hole: boolean, box: Box | null, runs?: Array<[number, number]>, free?: boolean}} WireLine
  *   a wire's ends in board units; `hole`: its far end is in a hole; `box`: its lug's part's body;
+ *   `free`: an end is a tag's (D-510), left and reached any way, not only from below;
  *   `runs`: its route's middle runs moved by hand, [run number, where in holes] (D-380)
  */
 
@@ -499,12 +502,58 @@ export function itemShape(item, at) {
 export function lugPlaces(progress, board) {
   /** @type {Record<string, LugAt>} */
   const at = {};
+  const tagged = progress.items.filter((i) => i.shape === "flags");
   for (const item of progress.items) {
-    if (!isOut(item, board)) continue;
+    if (!isOut(item, board) || item.shape === "flags") continue;
     const { body, lugs } = itemShape(item, board.spots[item.ref] ?? progress.spots[item.ref]);
     for (const lug of lugs) at[lug.end] = { ...lug, box: body };
   }
+  for (const item of tagged) {
+    const { lugs } = itemShape(item, board.spots[item.ref] ?? progress.spots[item.ref]);
+    for (const lug of lugs) at[lug.end] = tagAt(lug, board, at, progress.tags?.[lug.end]);
+  }
   return at;
+}
+
+const TAG_OUT = 1.5; // on the wires' half-hole grid: holes past the board's edge a tagged wire's free end sits (D-510)
+
+/**
+ * Where a tagged wire's tag is (an undrawn jack's or supply's, D-510): the free end of its
+ * wire, just past the board's edge on its hole's strip, the side nearer the hole; beside
+ * the lug it's wired to, under it pointing up (`side` 0), or left of its part's body when
+ * the lug is inside it (a switch's); not wired yet, hollow, where `suggest` says
+ * it would go (a hole or a lug, the check's `tags`), else where its part was put (`lug`).
+ * `side` is where the tag's body lies from its point: -1 left, 1 right, 0 below.
+ * @param {LugAt} lug @param {Board} board @param {Record<string, LugAt>} placed the other lugs
+ * @param {Hole | string} [suggest]
+ * @returns {LugAt}
+ */
+export function tagAt(lug, board, placed, suggest) {
+  const found = board.wires.find((w) => w.lug === lug.end || w.to === lug.end);
+  const wire = found ?? (Array.isArray(suggest) ? { lug: lug.end, hole: suggest, to: null }
+    : suggest ? { lug: lug.end, hole: null, to: suggest } : undefined);
+  // its body, short of its point by a step of the wires' grid so its own wire reaches it
+  const box = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ side) =>
+    side === 0 ? { x: x - STEP, y: y + GRID, w: STEP * 2, h: STEP * 0.9 }
+      : { x: side < 0 ? x - STEP * 2.2 : x + GRID, y: y - STEP * 0.45, w: STEP * 2.2 - GRID, h: STEP * 0.9 };
+  if (wire?.lug === lug.end && wire.hole) {
+    const side = wire.hole[0] < board.columns / 2 ? -1 : 1;
+    const x = side < 0 ? -TAG_OUT * STEP : (board.columns - 1 + TAG_OUT) * STEP;
+    const y = holeXY(wire.hole)[1];
+    return { ...lug, x, y, box: box(x, y, side), side, wired: Boolean(found), from: found ? undefined : holeXY(wire.hole) };
+  }
+  const other = wire && placed[wire.lug === lug.end ? wire.to ?? "" : wire.lug];
+  const within = other?.box && other.y < other.box.y + other.box.h; // a switch's lug, in its body
+  if (other && within) { // left of the body, level with the lug
+    const x = (other.box?.x ?? other.x) - STEP * 0.5;
+    return { ...lug, x, y: other.y, box: box(x, other.y, -1), side: -1, wired: Boolean(found), from: found ? undefined : [other.x, other.y] };
+  }
+  if (other) { // under the lug (a pot's, below its body), past the rulers' letters, pointing up at it
+    const y = other.y + STEP * 2;
+    return { ...lug, x: other.x, y, box: box(other.x, y, 0), side: 0, wired: Boolean(found), from: found ? undefined : [other.x, other.y] };
+  }
+  const side = lug.x < 0 ? -1 : 1;
+  return { ...lug, box: box(lug.x, lug.y, side), side, wired: false };
 }
 
 export const LOOSE_DROP = STEP * 1.6; // how far a loose wire hangs below its lug
@@ -518,7 +567,7 @@ export const LOOSE_DROP = STEP * 1.6; // how far a loose wire hangs below its lu
 export function wireLine(wire, lugs) {
   const from = lugs[wire.lug];
   if (!from) return null;
-  const start = { x1: from.x, y1: from.y, box: from.box ?? null, runs: wire.runs ?? [] };
+  const start = { x1: from.x, y1: from.y, box: from.box ?? null, runs: wire.runs ?? [], free: from.side !== undefined || (wire.to ? lugs[wire.to]?.side !== undefined : false) };
   if (wire.hole) {
     const [x2, y2] = holeXY(wire.hole);
     return { ...start, x2, y2, loose: false, hole: true };
@@ -529,14 +578,16 @@ export function wireLine(wire, lugs) {
 }
 
 /**
- * An off-board lug in words: "VR1 lug 2", "IN T", "Power V+".
+ * An off-board lug in words: "VR1 lug 2", "J1 T", "Input in", "Ground".
  * @param {Progress | null} progress @param {string} end @returns {string}
  */
 export function lugWords(progress, end) {
   const item = progress?.items.find((i) => i.lugs.some((l) => l.end === end));
   const lug = item?.lugs.find((l) => l.end === end);
   if (!item || !lug) return end;
-  const name = item.kind === "power" ? "Power" : item.ref;
+  if (item.kind === "supply") return lug.label; // "9V", "GND"
+  if (item.kind === "end") return lug.label; // "IN", "OUT"
+  const name = item.ref;
   return /^\d/.test(lug.label) ? `${name} lug ${lug.label}` : `${name} ${lug.label}`;
 }
 
@@ -556,10 +607,10 @@ export function chosenMarks(progress) {
  * each part at its spot (the board's, else the server's default), each drawn wire with
  * its title.
  * @param {Progress | null} progress @param {Board} board
- * @returns {{items: Array<{item: OffItem, at: Hole}>, wires: Array<{index: number, line: WireLine, title: string, pad: boolean}>}}
+ * @returns {{items: Array<{item: OffItem, at: Hole}>, wires: Array<{index: number, line: WireLine, title: string, pad: boolean}>, lugs: Record<string, LugAt>}}
  */
 export function offBoardDrawing(progress, board) {
-  if (!progress) return { items: [], wires: [] };
+  if (!progress) return { items: [], wires: [], lugs: {} };
   const lugs = lugPlaces(progress, board);
   const shown = progress.items.filter((i) => isOut(i, board));
   const wires = board.wires.flatMap((wire, index) => {
@@ -567,7 +618,7 @@ export function offBoardDrawing(progress, board) {
     const far = wire.hole ? holeName(wire.hole) : wire.to ? lugWords(progress, wire.to) : "loose";
     return line ? [{ index, line, title: `${lugWords(progress, wire.lug)} to ${far}: drag either end to move it`, pad: Boolean(wire.hole) }] : [];
   });
-  return { items: shown.map((item) => ({ item, at: board.spots[item.ref] ?? progress.spots[item.ref] ?? /** @type {Hole} */ ([0, 0]) })), wires };
+  return { items: shown.map((item) => ({ item, at: board.spots[item.ref] ?? progress.spots[item.ref] ?? /** @type {Hole} */ ([0, 0]) })), wires, lugs };
 }
 
 const CORNER = STEP * 0.25; // a bend's rounding
@@ -594,15 +645,17 @@ const DROP = 2; // grid steps from its hole a wire may cross a body beside it, t
 
 /**
  * What the wires keep off: each placed part's body and leads (`partShapes`), and each
- * off-board part's body beside the board (`itemShape`).
+ * off-board part's body beside the board (`itemShape`), and each tagged wire's tag (D-510).
  * @param {Board} board @param {Record<string, Footprint>} footprints
- * @param {Array<{item: OffItem, at: Hole}>} items @returns {Obstacles}
+ * @param {Array<{item: OffItem, at: Hole}>} items @param {Record<string, LugAt>} [lugs] `lugPlaces`
+ * @returns {Obstacles}
  */
-export function wireObstacles(board, footprints, items) {
-  const shapes = items.map(({ item, at }) => itemShape(item, at));
+export function wireObstacles(board, footprints, items, lugs = {}) {
+  const shapes = items.filter(({ item }) => item.shape !== "flags").map(({ item, at }) => itemShape(item, at));
   /** @type {Obstacles} */
   const found = { boxes: shapes.filter((x) => x.wall).map((x) => x.body), lines: [], soft: shapes.filter((x) => !x.wall).map((x) => x.body), lugs: shapes.flatMap((x) => x.lugs.map((l) => /** @type {[number, number]} */ ([l.x, l.y]))),
     labels: shapes.filter((x) => !x.wall).map((x) => ({ x: x.body.x, y: x.body.y - STEP, w: x.body.w, h: STEP })) }; // a switch's name sits just above it
+  for (const lug of Object.values(lugs)) if (lug.side !== undefined && lug.box) found.boxes.push(lug.box);
   for (const placed of board.parts) {
     const fp = footprints[placed.ref];
     if (!fp) continue;
@@ -706,7 +759,7 @@ function searchRoutes(lines, board, obstacles) {
     const { x1, y1, x2, y2 } = line;
     if (line.loose) return /** @type {Array<[number, number]>} */ ([[x1, y1], [x2, y2]]);
     const inside = (/** @type {number} */ x, /** @type {number} */ y) => soft.some((b) => x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h);
-    const into = line.hole || inside(x2, y2) ? -1 : 3; // into another lug: from below, but a switch's from any side (D-384)
+    const into = line.hole || line.free || inside(x2, y2) ? -1 : 3; // into another lug: from below, but a switch's from any side (D-384)
     const own = new Set([lugOf(x1, y1), line.hole ? -1 : lugOf(x2, y2)]);
     const goal = node(x2, y2);
     // its hole between bodies (a pad between two caps, D-406): the last steps in cross them
@@ -716,8 +769,9 @@ function searchRoutes(lines, board, obstacles) {
       if (m < 0 || m >= wall.length || wall[m] !== 2) break;
       drop.add(m);
     }
-    const path = search(node(x1, y1), goal, into, inside(x1, y1), own, drop, false)
-      ?? search(node(x1, y1), goal, into, inside(x1, y1), own, drop, true); // walled in: over the fewest bodies
+    const anyWay = inside(x1, y1) || Boolean(line.free);
+    const path = search(node(x1, y1), goal, into, anyWay, own, drop, false)
+      ?? search(node(x1, y1), goal, into, anyWay, own, drop, true); // walled in: over the fewest bodies
     /** @type {Array<[number, number]>} */
     let points = path ? path.map(xy) : [[x1, y1], [x1, y2], [x2, y2]]; // nothing reaches: straight
     points[0] = [x1, y1];
@@ -955,17 +1009,6 @@ export function routePath(points, hops = []) {
   return parts.join(" ");
 }
 
-/** The point `d` along a route from its start (its end if the route is shorter). @param {Array<[number, number]>} points @param {number} d @returns {[number, number]} */
-export function pointAlong(points, d) {
-  for (let i = 1; i < points.length; i++) {
-    const [a, b] = [points[i - 1], points[i]];
-    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    if (d <= length && length) return [a[0] + ((b[0] - a[0]) * d) / length, a[1] + ((b[1] - a[1]) * d) / length];
-    d -= length;
-  }
-  return points[points.length - 1];
-}
-
 /**
  * The spot an off-board part goes to when carried with the pointer at `hole`: held by
  * the middle of its body.
@@ -990,7 +1033,7 @@ export const BOARD_SETTINGS = /** @type {const} */ ([
   { key: "shorts", label: "Allow shorts", group: "edit", on: true, acts: true, title: "A move that makes a short is allowed, the short shown red. Off: it's refused" },
   { key: "next", label: "Suggest next", group: "tray", on: true, acts: true, title: "Suggest the part to place next, at the top of the tray" },
   { key: "seeThrough", label: "See-through", group: "show", on: false, acts: true, title: "The parts faint, so the copper and the cuts under them show (T)" },
-  { key: "offBoard", label: "Off-board", group: "show", on: true, acts: true, title: "The off-board parts (jacks, pots, the footswitch, Power) and their wires, on either side of the board. Off: hidden in every view (D-416)" },
+  { key: "offBoard", label: "Off-board", group: "show", on: true, acts: true, title: "The off-board parts (jacks, pots, the footswitch, the loose ends and supplies) and their wires, on either side of the board. Off: hidden in every view (D-416)" },
   { key: "mirror", label: "Flip", group: "bar", on: false, acts: true, title: "The back of the board: the copper side, turned over as you hold it to solder. Off: the front, the parts side" },
 ]);
 

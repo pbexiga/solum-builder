@@ -487,7 +487,7 @@ def test_blank_sheet_has_input_and_output(monkeypatch: pytest.MonkeyPatch) -> No
     assert [(p["ref"], p["type"], p["pos"]) for p in circuit["parts"]] == [
         ("IN", "guitar", [-300, 0]), ("OUT", "amp", [300, 0]),
     ]  # fmt: skip
-    assert view["probes"] == {"in": "IN.out", "out": "OUT.in"}
+    assert view["probes"] == {"in": "in", "out": "out"}  # IN and OUT name their nets (D-511)
     assert c.get("/api/circuits").json() == []  # nothing saved
 
 

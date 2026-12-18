@@ -185,7 +185,7 @@ from solum.stripboard.compact import problem as compact_reading
 from solum.stripboard.edit import BoardEdit, EditError, EditKind, edit_layout
 from solum.stripboard.footprints import board_parts, board_refs, drawing_data, surface_mount
 from solum.stripboard.guidance import guidance
-from solum.stripboard.offboard import off_board_items
+from solum.stripboard.offboard import off_board_items, without_spare_wires
 from solum.stripboard.sheet import (
     Drawings,
     board_label,
@@ -1561,8 +1561,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         parts = board_parts(circuit, models, table)[0]
         kept = circuit.board(req.showing)
         layout = kept.layout() if kept else Layout(*start_size(parts), ())
-        items = {i.ref: tuple(lug.end for lug in i.lugs)
-                 for i in off_board_items(circuit, connect(circuit), parts, models)}  # fmt: skip
+        wired = {e for w in layout.wires for e in (w.lug, w.to) if e}
+        found_items = off_board_items(circuit, connect(circuit), parts, models, wired)
+        layout = without_spare_wires(layout, found_items, circuit)
+        items = {i.ref: tuple(lug.end for lug in i.lugs) for i in found_items}
         if req.kind == "suggested":
             found = guidance(layout, circuit, models, table)
             suggested = [BoardEdit("cut", holes=(h,)) for h in found.cuts]

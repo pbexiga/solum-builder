@@ -257,8 +257,8 @@ def test_clear_takes_off_whatever_the_circuit_no_longer_has() -> None:
         spots=(("VR9", (2, -8)),),
         wires=(*GOOD.wires, Wire("VR9.1", parse_hole("L6")), Wire("VR1.3", None, "VR9.2")),
     )
-    items = {"VR1": ("VR1.1", "VR1.2", "VR1.3"), "IN": ("IN.out", "IN.S"),
-             "OUT": ("OUT.in", "OUT.S"), "power": ("V-", "GND")}  # fmt: skip
+    items = {"VR1": ("VR1.1", "VR1.2", "VR1.3"), "IN": ("IN.out",), "OUT": ("OUT.in",),
+             "V-": ("V-",), "GND": ("GND",)}  # fmt: skip
     cleared = edit_layout(stale, BoardEdit("clear"), BOARD, started=True, grow=False,
                           items=items)  # fmt: skip
     assert cleared.layout == GOOD

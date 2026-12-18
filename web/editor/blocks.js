@@ -474,7 +474,9 @@ export function pasteBlock(host, block, { at, splice }) {
   };
 
   // nets: supplies and GND keep their names, every other label gets one not used here
-  const usedNets = new Set([...(host.labels ?? []).map((lb) => lb.net), ...Object.keys(host.power?.rails ?? {})]);
+  // the guitar's and the amp's own names count as used: a block's `in` mustn't join IN (D-511)
+  const ends = host.parts.filter((p) => p.type === "guitar" || p.type === "amp").map((p) => /** @type {any} */ (p).net ?? p.ref.toLowerCase());
+  const usedNets = new Set([...(host.labels ?? []).map((lb) => lb.net), ...Object.keys(host.power?.rails ?? {}), ...ends]);
   /** @type {Record<string, string>} */
   const nets = {};
   for (const net of new Set((block.labels ?? []).map((lb) => lb.net))) {

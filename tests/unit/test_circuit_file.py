@@ -910,10 +910,14 @@ def test_a_v50_boost_reads_as_a_v51_mc34063(repo: Path) -> None:
 def test_a_v51_board_becomes_board_a_the_one_to_build(repo: Path) -> None:
     """v52 (D-477): the one `stripboard` becomes board A, the production board, and saves as
     `boards` and `build`; the layout is unchanged but for its `stand_up`, which goes (D-478:
-    asked every run)."""
+    asked every run). (v53, D-510: the jacks' sleeve wires come from the one ground.)"""
     path = repo / "tests/fixtures/circuits/old/schema-v51.json"
     old = json.loads(path.read_text())["stripboard"]
     assert old.pop("stand_up") == "prefer"
+    sleeves = {"IN.S": "GND", "OUT.S": "GND"}
+    old["wires"] = [{k: sleeves.get(v, v) if k in ("from", "lug") else v for k, v in w.items()}
+                    for w in old["wires"]]  # fmt: skip
+    old["wires"] = [w for w in old["wires"] if w.get("lug") != w["from"]]
     c = load_circuit(path)
     assert c.schema_ == SCHEMA_VERSION
     assert [b.name for b in c.boards] == ["A"] and c.build == "A"
@@ -930,6 +934,41 @@ def test_a_v51_circuit_with_no_board_has_none(repo: Path) -> None:
         c = parse_circuit(none)
         assert c.boards == [] and c.build is None and c.production_board is None
         assert "boards" not in circuit_to_dict(c)
+
+
+def _v52(labels: list[dict[str, Any]], off: dict[str, list[int]] | None = None) -> dict[str, Any]:
+    """A v52 file: IN (its pin at (20, 0)) and R1 (pins (80, 100), (120, 100)), with a board
+    whose wires run from V+ and GND and whose `off` is given."""
+    wires = [{"from": "V+", "hole": "A1"}, {"from": "GND", "hole": "A2"}]
+    layout = {"size": [6, 4], "wires": wires, "off": off or {}}
+    return {"schema": 52, "id": "old", "name": "Old", "power": {"rails": {"V+": 9.0}},
+            "parts": [{"ref": "IN", "type": "guitar", "pos": [0, 0]},
+                      {"ref": "R1", "type": "resistor", "pos": [100, 100], "value": "10k"}],
+            "labels": labels, "boards": [{"name": "A", "layout": layout}],
+            "build": "A"}  # fmt: skip
+
+
+def test_a_v52_guitar_whose_name_a_label_uses_elsewhere_gets_a_free_one() -> None:
+    """v53 (D-511): IN names its net `in`; a v52 label `in` on another net would join it, so
+    IN takes a free name instead and nothing joins that didn't."""
+    c = parse_circuit(_v52([{"net": "in", "pos": [80, 100]}, {"net": "in2", "pos": [120, 100]}]))
+    (guitar,) = [p for p in c.parts if p.ref == "IN"]
+    assert getattr(guitar, "net", None) == "in3"
+    nets = connect(c)
+    assert nets.net_of("IN", "out") == "in3" and nets.net_of("R1", "1") == "in"
+
+
+def test_a_v52_guitar_with_its_label_on_its_own_net_is_left_as_it_was() -> None:
+    c = parse_circuit(_v52([{"net": "in", "pos": [20, 0]}]))
+    assert getattr(c.parts[0], "net", "x") is None
+    assert connect(c).net_of("IN", "out") == "in"
+
+
+def test_a_v52_power_box_s_place_goes_to_its_first_wired_supply() -> None:
+    """v53 (D-510): the Power box became a symbol per supply; V+ was its first lug."""
+    c = parse_circuit(_v52([], off={"power": [-7, 5], "IN": [9, 0]}))
+    assert c.production_board is not None
+    assert dict(c.production_board.layout().spots) == {"V+": (-7, 5), "IN": (9, 0)}
 
 
 def _boards(repo: Path, names: list[str], build: str | None) -> dict[str, Any]:

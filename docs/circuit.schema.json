@@ -60,6 +60,19 @@
           ],
           "default": "1M",
           "title": "Value"
+        },
+        "net": {
+          "anyOf": [
+            {
+              "pattern": "^[^.\\s]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Net"
         }
       },
       "required": [
@@ -940,6 +953,19 @@
           ],
           "title": "Plug",
           "type": "string"
+        },
+        "net": {
+          "anyOf": [
+            {
+              "pattern": "^[^.\\s]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Net"
         }
       },
       "required": [
@@ -3055,7 +3081,7 @@
   "additionalProperties": false,
   "properties": {
     "schema": {
-      "const": 52,
+      "const": 53,
       "title": "Schema",
       "type": "integer"
     },
@@ -3310,7 +3336,7 @@
     "name",
     "parts"
   ],
-  "title": "Solum Builder circuit, schema v52",
+  "title": "Solum Builder circuit, schema v53",
   "type": "object",
   "$schema": "https://json-schema.org/draft/2020-12/schema"
 }

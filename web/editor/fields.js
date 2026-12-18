@@ -347,10 +347,10 @@ export function inspectorFields(part, ctx) {
       );
       break;
     case "guitar":
-      fields.push(...guitarFields(part, ctx.pickups ?? [], ctx.view?.parts?.find((/** @type {any} */ p) => p.ref === part.ref)?.draw?.taken));
+      fields.push(...guitarFields(part, ctx.pickups ?? [], ctx.view?.parts?.find((/** @type {any} */ p) => p.ref === part.ref)?.draw?.taken), endNet(part));
       break;
     case "amp":
-      fields.push(text("value", "Input impedance", part.value ?? "1M", { unit: "Ω" }));
+      fields.push(text("value", "Input impedance", part.value ?? "1M", { unit: "Ω" }), endNet(part));
       break;
   }
   return fields;
@@ -501,6 +501,16 @@ export function belowSheet(model) {
 }
 
 /** Parts whose ref never changes (D-141), and why. */
+/**
+ * The guitar input's or the amp's own net name (D-511): its ref in lower case unless set.
+ * @param {any} part @returns {Field}
+ */
+function endNet(part) {
+  return text("end_net", "Net name", part.net ?? part.ref.toLowerCase(), {
+    hint: `Names its net when no label on its pin does. A label called this anywhere joins it, so you can wire the ${part.type === "guitar" ? "input" : "output"} by label.`,
+  });
+}
+
 const FIXED_REFS = /** @type {Record<string, string>} */ ({ guitar: "The guitar input is always IN.", amp: "The amp is always OUT.", dcjack: "The DC jack is always DC." });
 
 // What each chip pin is (= parts.py OPAMP_PIN_ROLES for an op-amp's), for its row
@@ -986,6 +996,12 @@ export function editFrom(part, values, ctx = {}) {
   if ("mounting" in values) patch.adapter = v("mounting") === "adapter" ? true : null;
   if ("style" in values) patch.style = v("style") === "inline" ? "inline" : null; // a triangle unless set (D-393)
   if ("source" in values) Object.assign(patch, guitarPatch(v, ctx.pickups ?? [], ctx.pickup));
+  if ("end_net" in values) {
+    const name = v("end_net").trim();
+    if (/[.\s]/.test(name)) throw new Error("Give the net a name without spaces or dots, like in or out.");
+    if (["GND", "V+", "V-"].includes(name)) throw new Error(`${name} is a supply or ground: the signal can't be named after it. For a kill switch, wire a switch from the signal to ground.`);
+    patch.net = !name || name === part.ref.toLowerCase() ? null : name;
+  }
   let drain = null;
   if ("drain_volts" in values) {
     const volts = optionalNumber(v("drain_volts"), "Drain target");

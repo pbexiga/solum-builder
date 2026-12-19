@@ -1115,6 +1115,88 @@ def test_supply_tile_and_wire_hops(page: Page, base_url: str, half_drawn: list[s
     expect(page.locator("path.wire.hop")).not_to_have_count(0)  # it crosses y = 0 and y = 120
 
 
+def test_renaming_a_label_to_a_name_in_use_asks_before_joining(page: Page, base_url: str) -> None:
+    """D-514: the Rangemaster's `in` renamed `out` would wire the guitar to the amp by name;
+    it asks first, naming both nets' parts. Cancel keeps `in`; Join them renames it."""
+    open_circuit(page, base_url, "dallas-rangemaster")
+
+    def rename() -> None:
+        page.locator('#schematic [data-label="0"] text').dblclick()
+        form = page.locator("#canvas-body form.popup")
+        form.locator('input[name="net"]').fill("out")
+        form.locator("button.primary").click()
+
+    rename()
+    ask = page.locator("#join-ask")
+    expect(ask.locator(".ask-title")).to_have_text("Rename the label in to out?")
+    expect(ask.locator(".ask-text")).to_have_text(
+        [
+            "out is already the name of another net (C2 and OUT).",
+            "Renaming joins them into one net: C1 and IN get wired to C2 and OUT.",
+        ]
+    )
+    ask.locator('[data-answer="cancel"]').click()
+    expect(page.locator("#canvas-body form.popup .error")).to_contain_text("Nothing joined")
+    expect(page.locator('#schematic [data-label="0"] text')).to_have_text("in")
+    page.keyboard.press("Escape")
+    before = views(page)
+    rename()
+    page.locator('#join-ask [data-answer="join"]').click()
+    wait_for_view(page, before)
+    expect(page.locator('#schematic [data-label="0"] text')).to_have_text("out")
+    # a name nothing else uses renames without asking
+    before = views(page)
+    page.locator('#schematic [data-label="0"] text').dblclick()
+    page.locator('#canvas-body form.popup input[name="net"]').fill("guitar")
+    page.locator("#canvas-body form.popup button.primary").click()
+    wait_for_view(page, before)
+    expect(page.locator("#join-ask")).to_have_count(0)
+
+
+def test_in_s_net_name_taken_from_another_net_asks_before_joining(
+    page: Page, base_url: str
+) -> None:
+    """D-514: IN's own Net name set to out (no label on its wire, which would name the net
+    instead, D-511) asks the same, naming IN's net; Cancel leaves the form open."""
+    page.goto(base_url)
+    circuit = page.request.get(f"{base_url}api/starters/dallas-rangemaster").json()["circuit"]
+    circuit["labels"] = [lb for lb in circuit["labels"] if lb["net"] != "in"]
+    saved = page.request.post(
+        f"{base_url}api/circuits", data={"circuit": circuit, "name": "no in label"}
+    )
+    open_circuit(page, base_url, "circuit/" + saved.json()["circuit"]["id"])
+    click_part(page, "IN")
+    press(page, "Enter")
+    page.locator("#field-end_net").fill("out")
+    page.locator("form.popup button.primary").click()
+    expect(page.locator("#join-ask .ask-title")).to_have_text("Name IN's net out?")
+    page.locator('#join-ask [data-answer="cancel"]').click()
+    expect(page.locator("form.popup .error")).to_contain_text("Nothing joined")
+
+
+def test_a_loose_end_goes_with_its_part_while_dragging(page: Page, base_url: str) -> None:
+    """D-513: IN with nothing wired to it ends in a filled circle saying `in`, drawn apart
+    from the part; dragging IN carries it along, not left behind until the drop."""
+    page.goto(base_url)
+    circuit = page.request.get(f"{base_url}api/starters/dallas-rangemaster").json()["circuit"]
+    circuit["wires"] = [w for w in circuit["wires"] if w != {"from": [20, 100], "to": [40, 100]}]
+    circuit["labels"] = [lb for lb in circuit["labels"] if lb["pos"] != [30, 100]]
+    saved = page.request.post(
+        f"{base_url}api/circuits", data={"circuit": circuit, "name": "loose IN"}
+    )
+    open_circuit(page, base_url, "circuit/" + saved.json()["circuit"]["id"])
+    end = page.locator('#schematic .loose-end.named[data-at="20,100"]')
+    expect(end).to_have_text("in")
+    expect(page.locator('#schematic .loose-end:not(.named)[data-at="40,100"]')).to_have_count(
+        1
+    )  # C1's pin
+    page.mouse.move(*to_screen(page, 0, 108))
+    page.mouse.down()
+    page.mouse.move(*to_screen(page, 0, 148), steps=8)
+    expect(end).to_have_attribute("data-drag", "true")
+    page.mouse.up()
+
+
 def test_a_hop_goes_with_its_wire_while_dragging(page: Page, base_url: str) -> None:
     """Dragging a part re-lays its wires as a ghost and hides the old ones; a hop where an
     old one crossed another wire is hidden with it, not left behind until the drop."""

@@ -25,4 +25,4 @@ Dropping a block adds its description as a general note (*From block: Gain stage
 
 ## When a ref changes
 
-Renaming a part (R7 to R9), or a paste that renumbers parts, can leave notes naming the old ref. The app then shows a notice on the drawing: *R7 is mentioned in 2 notes (it’s R9 now).* **Show** lists each mention, to tick which to change; **Replace** changes them (Undo takes it back). The mention's name opens that note to edit it by hand.
+Renaming a part (R7 to R9), or a paste that renumbers parts, can leave notes naming the old ref. The app then shows a notice on the drawing: *R7 is mentioned in 2 notes (it’s R9 now).* It lists each mention with a tick box, the first five and the rest behind **Show N more**; untick any to leave as it is. **Replace** changes every ticked one, listed or not, and says how many (Undo takes it back). The box stays open until you press **Close**: what Replace changed is marked with a green ✓, and what you left unticked stays unticked, to change later or leave. The mention's name opens that note to edit it by hand.

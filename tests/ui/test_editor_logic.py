@@ -2642,3 +2642,55 @@ def test_loose_ends_are_wire_ends_and_open_pins(js: Page) -> None:
         {"pos": [-20, 0], "net": "in", "named": True, "side": [-1, 0]},
         {"pos": [100, 20], "net": "R2.2", "named": False, "side": [0, 1]},
     ]
+
+
+def test_an_edit_joining_two_nets_is_found(js: Page) -> None:
+    """D-514: a rename that puts IN's net and OUT's under one name is a join, listing the
+    old nets and their parts; a net only renamed, or untouched, isn't."""
+    r = run(
+        js,
+        """
+        const e = await m('editor/edit.js');
+        const part = (ref, nets) => ({ ref, pins: nets.map((net, i) => ({ name: String(i + 1), net })) });
+        const before = { parts: [part('IN', ['in']), part('C1', ['in', 'C1.2']), part('C2', ['C2.1', 'out']), part('OUT', ['out']), part('R1', [null])] };
+        const joined = { parts: [part('IN', ['out']), part('C1', ['out', 'C1.2']), part('C2', ['C2.1', 'out']), part('OUT', ['out']), part('R1', [null])] };
+        const renamed = { parts: [part('IN', ['guitar']), part('C1', ['guitar', 'C1.2']), part('C2', ['C2.1', 'out']), part('OUT', ['out']), part('R1', [null])] };
+        return [e.joinedNets(before, joined), e.joinedNets(before, renamed), e.joinedNets(before, before)];
+        """,
+    )
+    assert r == [
+        [
+            {
+                "net": "out",
+                "joined": [
+                    {"net": "in", "refs": ["C1", "IN"]},
+                    {"net": "out", "refs": ["C2", "OUT"]},
+                ],
+            }
+        ],
+        [],
+        [],
+    ]
+
+
+def test_the_join_question_says_what_is_renamed(js: Page) -> None:
+    """D-514, the user: the net that already has the name, then what joining wires to it."""
+    r = run(
+        js,
+        """
+        const j = await m('editor/join-ask.js');
+        const joins = [{ net: 'out', joined: [{ net: 'in', refs: ['C1', 'IN'] }, { net: 'out', refs: ['C2', 'OUT'] }] }];
+        const many = [{ net: 'x', joined: [{ net: 'y', refs: ['R1'] }, { net: 'x', refs: ['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7'] }] }];
+        return [j.joinWords(joins, { title: '', name: 'out' }), j.joinWords(many, { title: '', name: 'x' })];
+        """,
+    )
+    assert r == [
+        [
+            "out is already the name of another net (C2 and OUT).",
+            "Renaming joins them into one net: C1 and IN get wired to C2 and OUT.",
+        ],
+        [
+            "x is already the name of another net (C1, C2, C3, C4, C5 and 2 more).",
+            "Renaming joins them into one net: R1 gets wired to C1, C2, C3, C4, C5 and 2 more.",
+        ],
+    ]

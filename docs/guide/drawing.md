@@ -31,7 +31,7 @@ Only a jack's T may plug in. Any other wire, pin or label on a plug point is ref
 
 A *net* is everything joined together. Wires join things you can see; a name joins things anywhere on the sheet.
 
-- **Net label** (L): every label with the same name is one net. Use it for a reference voltage (`VREF`), a filtered supply (`V+F`) or to avoid a long wire. Double-click a label to rename it.
+- **Net label** (L): every label with the same name is one net. Use it for a reference voltage (`VREF`), a filtered supply (`V+F`) or to avoid a long wire. Double-click a label to rename it. Renaming it to a name another net already has asks first, saying which parts would be wired together: **Rename and join** makes them one net.
 - **Ground** (G): every ground symbol is the net GND.
 - **V+** and **V-**: every V+ bar is the same net, driven by the Power menu (see [Power](power.md)). Placing a V- bar adds a negative supply.
 

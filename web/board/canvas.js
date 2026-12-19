@@ -446,10 +446,14 @@ export function boardCanvas(svg, app) {
       // on ground the ground sign
       const net = item.lugs.find((x) => x.end === lug.end)?.net;
       const tag = wall && BRINGS.has(item.kind) && (net === "GND" ? ["GND", "ground"] : item.role && lug.end.endsWith(".T") ? [item.role, "signal"] : null);
-      const label = wall ? { x: lug.x, y: lug.y - STEP * 0.6, "text-anchor": "middle" } : { x: lug.x + STEP * 0.42, y: lug.y - STEP * 0.3, "text-anchor": "start" };
+      const grounded = net === "GND" && !tag && !wall; // its ground sign goes before the name
+      const label = wall ? { x: lug.x, y: lug.y - STEP * 0.6, "text-anchor": "middle" } : { x: lug.x + STEP * (grounded ? 0.8 : 0.42), y: lug.y - STEP * 0.3, "text-anchor": "start" };
       el("text", { ...label, class: "lug-label" }, l).textContent = lug.label;
       if (tag) tagShape(lug.x, lug.y - STEP * 0.88, 2, tag[0], tag[1], l, STEP * 0.26);
-      if (net === "GND" && !tag) groundSign(wall ? lug.x + STEP * 0.62 : lug.x - STEP * 0.62, lug.y - STEP * 0.3, STEP * 0.25, l);
+      // a lug on ground: a small ground sign just before its name, at its height and its
+      // size, on every part (⏚ C1, ⏚ 1), clear of the lug and the box (the user: it sat
+      // against a switch's lug); beside a lug the name moves over for it
+      if (net === "GND" && !tag) groundSign(wall ? lug.x - STEP * 0.45 : lug.x + STEP * 0.58, label.y - STEP * 0.3, STEP * 0.16, l);
       const words = item.lugs.find((x) => x.end === lug.end)?.words;
       const named = words ? `${item.ref} pin ${lug.label} (${words})` : `${item.ref} ${lug.label}`;
       el("title", {}, l).textContent = `${named}: drag to a hole or another lug to wire it`;

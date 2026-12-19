@@ -1608,6 +1608,8 @@ button.flip.cancel > [data-label="go"], button.flip:not(.cancel) > [data-label="
 .rename-notice .sheet { max-height: 100%; box-shadow: 0 0 0 1px var(--accent); }
 .rename-notice .mentions { list-style: none; margin: 6px 0 0; padding: 0; }
 .rename-notice .mentions li { margin: 4px 0; }
+.rename-notice .updated-tag { display: inline-block; width: 13px; margin: 0 3px; text-align: center; color: var(--ok); font-weight: 700; }
+.rename-notice .mentions li.updated mark { color: var(--ok); }
 .rename-notice .mention-text { color: var(--text-3); }
 .rename-notice mark { background: none; color: var(--text); font-weight: 600; }
 

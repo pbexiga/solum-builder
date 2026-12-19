@@ -730,6 +730,11 @@ export class Schematic {
       const at = `${dot.getAttribute("cx")},${dot.getAttribute("cy")}`;
       if (left.has(at) && !kept.has(at)) dot.classList.add("relaying");
     }
+    // a re-laid wire's loose end: its name too, not only its circle (D-513)
+    for (const end of this.svg.querySelectorAll(".loose-end")) {
+      const at = end.getAttribute("data-at") ?? "";
+      if (left.has(at) && !kept.has(at)) end.classList.add("relaying");
+    }
     const g = el("g", { class: "ghost relay" }, this.overlay);
     for (const w of diff.added) el("line", { x1: w.from[0], y1: w.from[1], x2: w.to[0], y2: w.to[1] }, g);
   }
@@ -952,6 +957,8 @@ export class Schematic {
           ...items.parts.flatMap((ref) => [...this.svg.querySelectorAll(`[data-ref="${CSS.escape(ref)}"], [data-for="${CSS.escape(ref)}"]`)]),
           ...[...items.labels, ...(press.carried ?? [])].flatMap((i) => [...this.svg.querySelectorAll(`[data-label="${i}"]:not(line), [data-dc-label="${i}"]`)]),
           ...pins.flatMap((at) => [...this.dcLayer.querySelectorAll(`[data-at="${at}"]`)]),
+          // a loose end's circle and name on a moved part's pin go with it (D-513)
+          ...pins.flatMap((at) => [...this.svg.querySelectorAll(`.loose-end[data-at="${at}"]`)]),
           ...(items.texts ?? []).flatMap((i) => [...this.svg.querySelectorAll(`[data-text="${i}"]`)]),
         ];
         for (const node of nodes) {

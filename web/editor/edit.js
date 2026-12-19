@@ -1081,6 +1081,32 @@ export function looseEnds(view) {
 }
 
 /**
+ * The nets an edit joins (D-514): each net of `after` that holds pins from more than one net
+ * of `before`, as the old nets' names and the parts on each, so a rename that makes two
+ * nets one by name can ask first. Pins are matched by ref and pin; a pin on no net is left out.
+ * @param {{parts: any[]}} before @param {{parts: any[]}} after
+ * @returns {Array<{net: string, joined: Array<{net: string, refs: string[]}>}>}
+ */
+export function joinedNets(before, after) {
+  /** @type {Map<string, string>} */
+  const was = new Map();
+  for (const part of before.parts) for (const pin of part.pins) if (pin.net) was.set(`${part.ref}.${pin.name}`, pin.net);
+  /** @type {Map<string, Map<string, Set<string>>>} new net → old net → refs */
+  const into = new Map();
+  for (const part of after.parts) {
+    for (const pin of part.pins) {
+      const old = was.get(`${part.ref}.${pin.name}`);
+      if (!pin.net || !old) continue;
+      const olds = into.get(pin.net) ?? new Map();
+      into.set(pin.net, olds.set(old, (olds.get(old) ?? new Set()).add(part.ref)));
+    }
+  }
+  return [...into].filter(([, olds]) => olds.size > 1).map(([net, olds]) => ({
+    net, joined: [...olds].map(([old, refs]) => ({ net: old, refs: [...refs].sort() })),
+  }));
+}
+
+/**
  * The directions taken at a point (D-338): along each wire ending there (both ways along
  * one running through it), and along each pin's lead there, towards its part. As "dx,dy"
  * on the axes. @param {Circuit} circuit @param {number[]} pos @returns {Set<string>}

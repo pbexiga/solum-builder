@@ -6,7 +6,7 @@ The first time you open the app it asks once: **Check GitHub once a day for a ne
 
 *Solum Builder 1.8.0 is out. What's new ↗ · How to update…*
 
-**What's new ↗** opens the release's page on GitHub. **How to update…** shows the version you have and the commands for the way you run the app (Docker and Podman, or from source). In the Mac app it's **Update…**, with the download. **×** hides the line until the next version comes out.
+**What's new ↗** opens the release's page on GitHub. **How to update…** shows the version you have and the commands for the way you run the app (Docker and Podman, or from source). In the Mac app it's **Update…**, which installs the new version and restarts. **×** hides the line until the next version comes out.
 
 To change your answer, use **Check once a day for a newer Solum Builder** in File → **Settings…** ([Settings](settings.md#updates)). Help → **About Solum Builder** has a **Check for updates** button, which checks once even with the setting off. If the app can't reach GitHub, the daily check says nothing and tries again the next day. The About button says *Up to date*, or that a new version is out with its **What's new ↗**, or what went wrong.
 

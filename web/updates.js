@@ -3,18 +3,21 @@
  * goes online before the answer); then, when the server's daily check found a newer
  * release, a quiet line at the bottom right: *Solum Builder X.Y.Z is out · What's new ·
  * Update…* (× hides it until the next version). *Update…* gives this version's steps
- * (Docker, Podman, from source; the Mac app downloads for now). About has *Check for
+ * (Docker, Podman, from source); the Mac app installs it itself, *Update and restart*
+ * (D-518), or says why not and offers the download. About has *Check for
  * updates* (works with the setting off); Settings has the setting. The server owns the
  * check (`solum/updates.py`); `updateSteps` is DOM-free (tested).
  */
 
 import { getJson, postJson, putJson } from "./api.js";
+import { desktopApi, desktopHasUnsaved } from "./desktop.js";
 import { ask, sheet } from "./editor/form.js";
 import { manualSheet } from "./help.js";
 import { h } from "./panels.js";
 
 /**
- * @typedef {{version: string, url: string}} Release
+ * @typedef {{version: string, url: string, dmg?: string | null, sha256?: string | null, size?: number | null}} Release
+ *   `dmg`: the Mac app's download, which it installs itself (D-518)
  * @typedef {{available: boolean, check: boolean | null, kind: "mac" | "container" | "source",
  *   current: string, newer: Release | null, dismissed: boolean}} UpdateView the server's
  *   `/api/updates`: `check` null until asked
@@ -46,6 +49,75 @@ function outLink(href, text, id) {
   return h("a", { href, target: "_blank", rel: "noopener noreferrer", class: "out-link", ...(id ? { id } : {}) }, [`${text} ↗`]);
 }
 
+/**
+ * What the Mac app's update is doing, in words (DOM-free).
+ * @param {import("./desktop.js").UpdateState} state
+ * @returns {string}
+ */
+export function installWords(state) {
+  const mb = (/** @type {number} */ bytes) => Math.round(bytes / 1e6);
+  if (state.stage === "downloading") return state.total ? `Downloading… ${mb(state.done ?? 0)} of ${mb(state.total)} MB` : `Downloading… ${mb(state.done ?? 0)} MB`;
+  if (state.stage === "installing") return "Checked. Putting the new version in place…";
+  if (state.stage === "restarting") return "Restarting…";
+  return state.problem ?? "";
+}
+
+/**
+ * The Mac app's part of Update…: *Update and restart* when it can replace itself, else
+ * why not and the download (D-518).
+ * @param {Release} release
+ * @returns {HTMLElement}
+ */
+function macInstall(release) {
+  const box = h("div", { class: "update-install" });
+  const download = () => h("p", {}, [outLink(release.url, `Download ${release.version}`), " and drag it to Applications, replacing this one."]);
+  const api = desktopApi();
+  if (!api?.update_problem) {
+    box.append(download());
+    return box;
+  }
+  api.update_problem().then((problem) => {
+    if (problem) {
+      box.append(h("p", { class: "update-problem" }, [problem]), download());
+      return;
+    }
+    const size = release.size ? ` (about ${Math.round(release.size / 1e6)} MB)` : "";
+    const button = h("button", { type: "button", class: "primary", id: "update-install" }, ["Update and restart"]);
+    const said = h("p", { class: "update-progress", role: "status" });
+    const bar = /** @type {HTMLProgressElement} */ (h("progress", { class: "update-bar", hidden: "" }));
+    const fallback = download(); // shown once after a failure, however many tries
+    button.addEventListener("click", async () => {
+      if (desktopHasUnsaved()) {
+        const go = await ask({ id: "update-unsaved", title: "This circuit has unsaved changes.", text: "Solum Builder closes to update. If you update now, they are lost.", cancel: false, buttons: [{ label: "Cancel", value: false }, { label: "Update Anyway", value: true, kind: "primary" }] });
+        if (!go) return;
+      }
+      button.setAttribute("disabled", "");
+      bar.hidden = false;
+      let state = await api.start_update();
+      while (state.stage === "downloading" || state.stage === "installing") {
+        said.textContent = installWords(state);
+        if (state.total) bar.value = (state.done ?? 0) / state.total;
+        else bar.removeAttribute("value"); // moving, with no end known
+        await new Promise((r) => setTimeout(r, 400));
+        state = await api.update_state();
+      }
+      said.textContent = installWords(state);
+      if (state.stage === "failed") {
+        bar.hidden = true;
+        button.removeAttribute("disabled");
+        said.after(fallback);
+      }
+    });
+    box.append(
+      h("p", {}, [`Solum Builder downloads ${release.version}${size}, checks it against GitHub's checksum, puts it in place of this one and opens it again. Your circuits and settings stay as they are.`]),
+      h("p", {}, [button]),
+      bar,
+      said,
+    );
+  }).catch(() => box.append(download()));
+  return box;
+}
+
 /** @param {UpdateView} view @param {Release} release */
 function stepsSheet(view, release) {
   const ways = updateSteps(view.kind).map((s) => h("div", { class: "update-way" }, [h("h3", {}, [s.label]), h("pre", { class: "update-command" }, [h("code", {}, [s.command])])]));
@@ -57,7 +129,7 @@ function stepsSheet(view, release) {
     body: [
       h("p", { class: "update-installed" }, ["Installed version: ", h("span", { class: "values" }, [view.current])]),
       h("p", {}, [outLink(release.url, "What's new")]),
-      ...(view.kind === "mac" ? [h("p", {}, [outLink(release.url, `Download ${release.version}`), " and drag it to Applications, replacing this one."])] : ways),
+      ...(view.kind === "mac" ? [macInstall(release)] : ways),
       h("p", {}, [guide]),
     ],
   });
@@ -73,7 +145,7 @@ function showLine(view) {
   host.replaceChildren();
   host.hidden = !release || view.dismissed;
   if (!release || view.dismissed) return;
-  // the Mac app will install it (U2); elsewhere it says how
+  // the Mac app installs it (D-518); elsewhere it says how
   const update = h("button", { type: "button", class: "link-button", id: "update-steps-open" }, [view.kind === "mac" ? "Update…" : "How to update…"]);
   update.addEventListener("click", () => stepsSheet(view, release));
   const close = h("button", { type: "button", class: "update-line-close", "aria-label": "Don't show this until the next version" }, ["×"]);

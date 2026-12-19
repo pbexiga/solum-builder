@@ -945,7 +945,7 @@ def test_the_realistic_drawing_see_through_and_the_copper_side(page: Page, base_
     show_board(page)
     expect(page.locator("#board .board-part[data-ref='R1'] .band")).to_have_count(4)
     expect(page.locator("#board .board-part[data-ref='C3'] .stripe")).to_have_count(1)
-    expect(page.locator("#board .board-part[data-ref='Q1'] .leg-name")).to_have_text(
+    expect(page.locator("#board .part-leg-names[data-ref='Q1'] .leg-name")).to_have_text(
         ["E", "B", "C"]
     )
     page.locator("#board-settings > summary").click()

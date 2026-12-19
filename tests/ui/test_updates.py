@@ -133,6 +133,72 @@ def test_the_line_and_the_steps(page: Page, base_url: str, kind: str, commands: 
     assert {"dismissed": "9.0.0"} in server.sent
 
 
+# The Mac app's launcher as the page sees it (`window.pywebview.api`, D-518): its answers
+# set by the test, what the page asked kept in `window.asked`.
+LAUNCHER = """
+window.asked = [];
+window.pywebview = {api: {
+  update_problem: async () => { asked.push("problem"); return window.problem ?? null; },
+  start_update: async () => { asked.push("start"); window.at = 0; return window.stages[0]; },
+  update_state: async () => window.stages[Math.min(++window.at, window.stages.length - 1)],
+  set_unsaved: async () => {},
+}};
+"""
+GOING = [
+    {"stage": "downloading", "done": 0, "total": 200_000_000},
+    {"stage": "downloading", "done": 100_000_000, "total": 200_000_000},
+    {"stage": "installing"},
+    {"stage": "restarting"},
+]
+
+
+def mac_steps(
+    page: Page, base_url: str, stages: list[dict[str, Any]], problem: str | None = None
+) -> Any:
+    page.add_init_script(
+        LAUNCHER + f"window.stages = {json.dumps(stages)}; window.problem = {json.dumps(problem)};"
+    )
+    Server(page, view(kind="mac", newer={**NEWER, "size": 200_000_000}))
+    open_circuit(page, base_url)
+    page.locator("#update-steps-open").click()
+    return page.locator("#update-steps")
+
+
+def test_the_mac_app_updates_and_restarts(page: Page, base_url: str) -> None:
+    """D-518: *Update and restart*, its progress, then Restarting… (the launcher quits)."""
+    steps = mac_steps(page, base_url, GOING)
+    expect(steps).to_contain_text(
+        "downloads 9.0.0 (about 200 MB), checks it against GitHub's checksum"
+    )
+    expect(steps.get_by_role("link", name="Download 9.0.0 ↗")).to_have_count(0)
+    steps.locator("#update-install").click()
+    expect(steps.locator(".update-progress")).to_have_text("Restarting…", timeout=10_000)
+    expect(steps.locator("#update-install")).to_be_disabled()
+    assert page.evaluate("window.asked") == ["problem", "start"]
+
+
+def test_a_refused_download_says_why_and_offers_the_page(page: Page, base_url: str) -> None:
+    bad = "The download didn't match the checksum GitHub gives for it, so it wasn't installed."
+    steps = mac_steps(page, base_url, [GOING[0], {"stage": "failed", "problem": bad}])
+    steps.locator("#update-install").click()
+    expect(steps.locator(".update-progress")).to_have_text(bad)
+    expect(steps.get_by_role("link", name="Download 9.0.0 ↗")).to_have_attribute(
+        "href", NEWER["url"]
+    )
+    expect(steps.locator("#update-install")).to_be_enabled()  # try again
+    steps.locator("#update-install").click()  # fails again: still one Download link
+    expect(steps.locator(".update-progress")).to_have_text(bad)
+    expect(steps.get_by_role("link", name="Download 9.0.0 ↗")).to_have_count(1)
+
+
+def test_a_copy_that_cant_replace_itself_offers_the_download(page: Page, base_url: str) -> None:
+    why = "Solum Builder is running from its disk image, so it can't replace itself."
+    steps = mac_steps(page, base_url, GOING, problem=why)
+    expect(steps.locator(".update-problem")).to_have_text(why)
+    expect(steps.locator("#update-install")).to_have_count(0)
+    expect(steps.get_by_role("link", name="Download 9.0.0 ↗")).to_be_visible()
+
+
 def test_about_checks_by_hand(page: Page, base_url: str, browser_errors: list[str]) -> None:
     server = Server(page, view(check=False), checked=None)
     open_circuit(page, base_url)

@@ -513,8 +513,12 @@ body[data-show="board"] .palette, body[data-show="board"] #schematic, body[data-
 .board-drawing .notch { fill: none; stroke: var(--sch-line); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .board-drawing .dot { fill: var(--sch-line); }
 
-.board-drawing .leg-name { display: none; font: 2.6px var(--font-mono); fill: var(--accent-hi); pointer-events: none; }
-.board-drawing .board-part:hover .leg-name { display: inline; }
+/* a part's leg names, on hover, in a layer over everything (D-519): slate-blue tags, edged */
+.board-drawing .leg-names { pointer-events: none; }
+.board-drawing .part-leg-names { display: none; }
+.board-drawing .part-leg-names.shown { display: inline; }
+.board-drawing .leg-name .leg-tag { fill: var(--ocean); stroke: var(--board-rat); stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.board-drawing .leg-name text { font: 600 2.8px var(--font-mono); fill: var(--bone); }
 /* see-through: the bodies faint, the copper and cuts under them showing */
 .board-drawing .see-through .board-part .body, .board-drawing .see-through .band, .board-drawing .see-through .stripe { fill-opacity: 0.4; } /* faint, not gone: the outline and label stay (the user, 2026-11-20) */
 /* the copper side (D-378), mirrored: strips, cuts and each solder joint; nothing on the parts side;
@@ -1725,6 +1729,9 @@ button.flip.cancel > [data-label="go"], button.flip:not(.cancel) > [data-label="
 .out-link { color: var(--accent-hi); white-space: nowrap; }
 .update-way h3 { margin: 12px 0 4px; }
 .update-command { margin: 0 0 10px; padding: 6px 10px; border-radius: 3px; background: var(--surface-0); font: 12px var(--font-mono); white-space: pre-wrap; user-select: all; }
+.update-install .update-bar { width: 100%; accent-color: var(--accent); }
+.update-install .update-progress { margin: 6px 0; color: var(--text-2); min-height: 1.2em; }
+.update-install .update-problem { color: var(--warning); }
 .about-updates { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
 .about-update-hint { color: var(--text-3); font-size: 12px; }
 .settings-check { display: flex; align-items: center; gap: 6px; }

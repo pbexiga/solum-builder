@@ -18,7 +18,9 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from typing import IO, Any
 
+from solum import __version__
 from solum.api.serving import LocalServer
+from solum.desktop import install
 from solum.desktop.folders import (
     APP_NAME,
     BUNDLE_ID,
@@ -33,6 +35,8 @@ from solum.desktop.folders import (
     server_environment,
     write_spinit,
 )
+from solum.settings_file import SettingsFile
+from solum.updates import Release, UpdateError, api_of, offered, refresh, repository
 
 log = logging.getLogger("solum.desktop")
 
@@ -114,6 +118,7 @@ class Desktop:
         self._window: Any = None
         self._busy = threading.Lock()
         self._unsaved = False
+        self._update: dict[str, Any] = {"stage": "idle"}
 
     def _now(self) -> Chosen:
         return load_chosen(self._folders)
@@ -181,6 +186,86 @@ class Desktop:
         folder = shown_folder(self._now(), kind)
         folder.mkdir(parents=True, exist_ok=True)  # no circuits saved yet: Finder shows it empty
         subprocess.run(["/usr/bin/open", str(folder)], check=False)
+
+    def _offered(self) -> Release | None:
+        return offered(SettingsFile(self._now().data_dir).load().updates or {})
+
+    def update_problem(self) -> str | None:
+        """Why this copy can't install the newer release itself (the page offers Download
+        instead), or None: *Update and restart* can (D-518)."""
+        return install.install_problem(install.bundle_of(Path(sys.executable)), self._offered())
+
+    def update_state(self) -> dict[str, Any]:
+        """Where an update is: `stage` idle, downloading (`done`, `total` bytes),
+        installing, restarting or failed (`problem`, plain English)."""
+        return dict(self._update)
+
+    def start_update(self) -> dict[str, Any]:
+        """*Update and restart*: download, check, copy beside this app, then quit and let
+        the helper swap them and open the new one. Runs in a thread; the page follows it
+        with `update_state`."""
+        with self._busy:
+            if self._update["stage"] in ("downloading", "installing", "restarting"):
+                return dict(self._update)
+            problem = self.update_problem()
+            release = self._offered()
+            if problem or release is None:
+                self._update = {"stage": "failed", "problem": problem or install.NO_DOWNLOAD}
+                return dict(self._update)
+            self._update = {"stage": "downloading", "done": 0, "total": release.size}
+        threading.Thread(target=self._install, args=(release,), daemon=True).start()
+        return dict(self._update)
+
+    def _ask_again(self, app: Path, release: Release) -> Release:
+        """The release as GitHub gives it now, not as the last check kept it: a `.dmg`
+        rebuilt since then has a new checksum (D-518). InstallError if none is offered."""
+        try:
+            refresh(SettingsFile(self._now().data_dir), api_of(repository(), os.environ))
+        except UpdateError as err:
+            raise install.InstallError(str(err)) from err
+        fresh = self._offered()
+        if fresh is None:
+            raise install.InstallError(install.NOT_NEWER)
+        problem = install.install_problem(app, fresh)
+        if problem:
+            raise install.InstallError(problem)
+        if fresh != release:
+            log.info("Asked again: %s (was %s)", fresh, release)
+        return fresh
+
+    def _install(self, release: Release) -> None:
+        app = install.bundle_of(Path(sys.executable))
+        assert app is not None  # update_problem said so
+        folder = self._folders.caches / "update"
+        marker = self._folders.caches / install.MARKER
+
+        def progress(done: int, total: int | None) -> None:
+            self._update = {"stage": "downloading", "done": done, "total": total}
+
+        try:
+            release = self._ask_again(app, release)
+            dmg = install.download(release, folder, progress)
+            self._update = {"stage": "installing"}
+            try:
+                install.unpack(dmg, app, release.version)
+            finally:
+                dmg.unlink(missing_ok=True)
+            install.begin(marker, app, release.version)
+            install.start_helper(install.swap_command(os.getpid(), app, marker),
+                                 self._folders.logs / "update.log")  # fmt: skip
+        except install.InstallError as err:
+            log.warning("The update to %s stopped: %s", release.version, err)
+            self._update = {"stage": "failed", "problem": str(err)}
+            return
+        except Exception:
+            log.exception("The update to %s failed", release.version)
+            self._update = {"stage": "failed", "problem": install.NO_CONNECTION}
+            return
+        log.info("Updating to %s: quitting so the helper can swap the apps", release.version)
+        self._update = {"stage": "restarting"}
+        self._unsaved = False  # the page asked already
+        self._server.stop()
+        self._window.destroy()
 
     def _page_menu(self, item: str) -> None:
         """Open one of the page's own dialogs from the Mac menu bar."""
@@ -268,6 +353,8 @@ def main() -> int:
     try:
         started = serve(folders, server)
         why = "Its server didn't answer in time."
+        if started and install.finish(folders.caches / install.MARKER, __version__):
+            log.info("Updated to %s; the old copy is deleted", __version__)
     except Exception as err:
         log.exception("The server couldn't be started")
         started, why = False, str(err)

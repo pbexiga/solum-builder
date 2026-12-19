@@ -32,7 +32,7 @@ macOS checks every app downloaded from the internet for two things: that it's si
 
 What this means for you:
 
-- The first time, and again after each update, open it with **Open Anyway** as above. Only the first open of each version asks.
+- The first time, open it with **Open Anyway** as above. Updates installed by the app itself don't ask again; a new version you download in a browser does, the first time it opens.
 - macOS doesn't stop the app doing anything once it's open: it runs like any other app. It needs no special permissions, and its window and server stay on your Mac (nothing listens on the network).
 - If you'd rather check before trusting it, each release has the `.dmg`'s SHA-256 checksum and a record, kept by GitHub, that it was built by the project's release workflow from the tagged source. The README's *Checking the download* says how to check both.
 - Or build the app yourself from the source: on an Apple Silicon Mac with Xcode's command-line tools, `make mac-app` makes the same `.dmg`. An app you built on your own Mac opens without asking.
@@ -59,9 +59,19 @@ Circuits, blocks, models and audio are in `~/Library/Application Support/Solum B
 
 ## Updating
 
-With **Check once a day for a newer Solum Builder** on (the app asks the first time it opens; File → **Settings…** changes it), a line at the bottom right says when a new version is out, and **Update…** links to its download. Help → **About Solum Builder** → **Check for updates** checks at once.
+With **Check once a day for a newer Solum Builder** on (the app asks the first time it opens; File → **Settings…** changes it), a line at the bottom right says when a new version is out. Help → **About Solum Builder** → **Check for updates** checks at once.
 
-Download the new `.dmg` and drag the app to Applications again, replacing the old one. Your files stay where they are. macOS asks for **Open Anyway** again for each new version.
+**Update…** → **Update and restart** installs it. The app downloads the new version, checks it against the SHA-256 checksum GitHub keeps for the file (and refuses it if they differ), puts it in place of this one, and opens it again. Your circuits, settings and folders stay as they are. If a circuit has unsaved changes, it asks first. An update installed this way doesn't ask for **Open Anyway**: that's only for a file downloaded in a browser.
+
+Until the new version has started, the old one is kept beside it. If the new one doesn't start, the old one is put back and opened, so a failed update leaves you with the app you had. What happened is written in `~/Library/Logs/Solum Builder/update.log`.
+
+When the app can't replace itself, **Update…** says why and offers the download instead:
+
+- **It's running from the disk image** (the `.dmg` window), or from a temporary place macOS put it in because it was opened straight from Downloads. Drag it to Applications, open it from there, and update again.
+- **It's in a folder you can't change**, for example Applications on a Mac where you aren't an administrator.
+- **The download didn't match its checksum.** Nothing is changed; try again later, or download it yourself.
+
+To update by hand, download the new `.dmg` from the release page and drag the app to Applications, replacing the old one. Your files stay where they are. A version downloaded in a browser asks for **Open Anyway** the first time, as above.
 
 ## Removing it
 

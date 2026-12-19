@@ -19,6 +19,14 @@
  *   on success the server starts again on the folder and the page reloads
  * @property {(kind: "data" | "cache" | "circuits") => Promise<void>} show_folder in Finder ("circuits": My circuits, D-349)
  * @property {(unsaved: boolean) => Promise<void>} set_unsaved closing the window then asks first
+ * @property {() => Promise<string | null>} update_problem why it can't install the newer release itself (D-518)
+ * @property {() => Promise<UpdateState>} start_update *Update and restart*
+ * @property {() => Promise<UpdateState>} update_state where it is
+ */
+
+/**
+ * @typedef {{stage: "idle" | "downloading" | "installing" | "restarting" | "failed",
+ *   done?: number, total?: number | null, problem?: string}} UpdateState the launcher's update (D-518)
  */
 
 /** The launcher's functions, or null when the page isn't in the Mac app. @returns {DesktopApi | null} */
@@ -34,6 +42,13 @@ export function desktopMenus(open) {
   window.addEventListener("solum-desktop", (e) => open[/** @type {CustomEvent} */ (e).detail]?.());
 }
 
+let unsavedNow = () => false;
+
+/** Whether the open circuit has unsaved changes, as `desktopUnsaved` was told. */
+export function desktopHasUnsaved() {
+  return unsavedNow();
+}
+
 /**
  * Keep the Mac app told whether there is unsaved work, so closing its window or Quit asks
  * first (a browser asks by itself, `beforeunload`; the app's window doesn't). Looked at
@@ -41,6 +56,7 @@ export function desktopMenus(open) {
  * @param {() => boolean} unsaved
  */
 export function desktopUnsaved(unsaved) {
+  unsavedNow = unsaved;
   let told = false;
   setInterval(() => {
     const api = desktopApi();

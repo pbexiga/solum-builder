@@ -1470,7 +1470,8 @@ def test_updates_ask_before_going_online(monkeypatch: pytest.MonkeyPatch) -> Non
     assert c.asked == []  # type: ignore[attr-defined]
     c.put("/api/updates", json={"check": True})
     found = c.get("/api/updates").json()
-    assert found["newer"] == {"version": "99.0.0", "url": "https://x/v99.0.0"}
+    assert found["newer"] == {"version": "99.0.0", "url": "https://x/v99.0.0",
+                              "dmg": None, "sha256": None, "size": None}  # fmt: skip
     assert c.asked == ["https://api.github.com/repos/o/r/releases/latest"]  # type: ignore[attr-defined]
     closed = c.put("/api/updates", json={"dismissed": "99.0.0"}).json()
     assert closed["dismissed"] is True

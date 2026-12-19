@@ -1,5 +1,6 @@
 """The Mac app's launcher (D-321 to D-323): the parts that need no Mac."""
 
+import io
 import json
 import os
 from collections.abc import Callable
@@ -9,6 +10,7 @@ from types import SimpleNamespace
 import pytest
 
 from solum.config import load_settings
+from solum.desktop import window
 from solum.desktop.folders import (
     CODE_MODELS,
     AppFolders,
@@ -24,7 +26,10 @@ from solum.desktop.folders import (
     spinit_text,
     write_spinit,
 )
-from solum.desktop.window import show_when_loaded, shown_folder
+from solum.desktop.install import InstallError
+from solum.desktop.window import Desktop, show_when_loaded, shown_folder
+from solum.settings_file import SettingsFile
+from solum.updates import refresh
 
 
 @pytest.fixture
@@ -269,3 +274,58 @@ def test_show_in_finder_opens_the_folder_asked_for(tmp_path: Path) -> None:
     assert shown_folder(chosen, "data") == tmp_path / "data"
     assert shown_folder(chosen, "circuits") == tmp_path / "data" / "circuits"
     assert shown_folder(chosen, "cache") == tmp_path / "cache"
+
+
+def asking_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, digest: str, version: str
+) -> tuple[Desktop, Path]:
+    """A launcher whose data folder kept a release with a wrong digest, and GitHub now
+    answering `version` with `digest`."""
+    folders = app_folders(tmp_path / "home")
+    data = load_chosen(folders).data_dir
+    name = f"Solum-Builder-{version}.dmg"
+    body = {
+        "tag_name": f"v{version}",
+        "html_url": "https://x",
+        "assets": [
+            {
+                "name": name,
+                "browser_download_url": f"https://x/{name}",
+                "size": 1,
+                "digest": f"sha256:{digest}",
+            }
+        ],
+    }
+
+    def fetch(_url: str, _timeout: float) -> io.BytesIO:
+        return io.BytesIO(json.dumps(body).encode())
+
+    SettingsFile(data).change(updates={"latest": {"version": "99.0.0", "url": "https://x",
+                                                  "dmg": "https://x/old.dmg",
+                                                  "sha256": "0" * 64}})  # fmt: skip
+    monkeypatch.setattr(window, "refresh", lambda kept, api: refresh(kept, api, fetch))
+    app = tmp_path / "Applications" / "Solum Builder.app"
+    app.mkdir(parents=True)
+    return Desktop(folders, SimpleNamespace()), app  # type: ignore[arg-type]
+
+
+def test_update_and_restart_asks_github_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """D-518: the digest kept by the last check may be stale (a rebuilt `.dmg`, or the
+    hand test's wrong one): the one GitHub gives now is the one checked."""
+    desktop, app = asking_again(tmp_path, monkeypatch, "a" * 64, "99.0.0")
+    kept = desktop._offered()
+    assert kept is not None and kept.sha256 == "0" * 64
+    fresh = desktop._ask_again(app, kept)
+    assert fresh.sha256 == "a" * 64
+
+
+def test_update_and_restart_stops_if_nothing_newer_is_offered(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    desktop, app = asking_again(tmp_path, monkeypatch, "a" * 64, "0.0.1")
+    kept = desktop._offered()
+    assert kept is not None
+    with pytest.raises(InstallError, match="no longer offers a newer version"):
+        desktop._ask_again(app, kept)

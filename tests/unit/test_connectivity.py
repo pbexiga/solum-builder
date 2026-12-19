@@ -33,8 +33,8 @@ def test_hand_drawn_fixture_nets() -> None:
     assert nets.members["TR1.3"] == (("TR1", "3"),)  # unconnected pin: a net of its own
     assert nets.resolve("Q1.D") == "Q1.D"
     assert nets.resolve("C2.1") == "Q1.D"  # any pin on it still finds it
-    assert nets.resolve("IN.out") == "C1.1"  # passive parts only: the first pin, as before
-    assert nets.resolve("OUT") == "OUT"
+    assert nets.resolve("IN.out") == "in"  # the guitar names its net when no label does (D-511)
+    assert nets.resolve("OUT") == "OUT"  # a label wins over the amp's own name: no clash
 
 
 def test_a_change_of_value_reuses_the_nets_and_a_move_does_not() -> None:
@@ -358,3 +358,40 @@ def test_only_a_jacks_t_may_join_a_plug_point(case: dict[str, list[dict[str, obj
     data = _jacked(case.get("wires", []), case.get("labels"), case.get("parts"))
     with pytest.raises(CircuitError, match="Only a jack's T plugs into"):
         parse_circuit(data)
+
+
+def _ends(labels: list[dict[str, object]], **guitar: object) -> dict[str, object]:
+    """IN (its pin at (20, 0)), OUT (its pin at (180, 0)), R1 (pins (80, 100), (120, 100))."""
+    return {
+        "schema": 53, "id": "ends", "name": "Ends", "power": {"rails": {}},
+        "parts": [{"ref": "IN", "type": "guitar", "pos": [0, 0], **guitar},
+                  {"ref": "OUT", "type": "amp", "pos": [200, 0]},
+                  {"ref": "R1", "type": "resistor", "pos": [100, 100], "value": "10k"}],
+        "labels": labels,
+    }  # fmt: skip
+
+
+def test_the_guitar_and_amp_name_their_nets_and_a_label_of_that_name_joins_them() -> None:
+    """D-511: unlabelled, IN's net is `in` and OUT's `out`; a label `in` at R1 joins IN."""
+    nets = connect(parse_circuit(_ends([{"net": "in", "pos": [80, 100]}])))
+    assert nets.net_of("IN", "out") == "in"
+    assert nets.net_of("OUT", "in") == "out"
+    assert nets.members["in"] == (("IN", "out"), ("R1", "1"))
+
+
+def test_a_label_on_the_guitar_s_net_wins_and_its_own_name_joins_nothing() -> None:
+    labels = [{"net": "sig", "pos": [20, 0]}, {"net": "in", "pos": [80, 100]}]
+    nets = connect(parse_circuit(_ends(labels)))
+    assert nets.net_of("IN", "out") == "sig"  # no clash: the label names it
+    assert nets.net_of("R1", "1") == "in"  # a net of its own
+
+
+def test_the_guitar_s_net_takes_the_name_given() -> None:
+    nets = connect(parse_circuit(_ends([{"net": "pickup", "pos": [80, 100]}], net="pickup")))
+    assert nets.members["pickup"] == (("IN", "out"), ("R1", "1"))
+
+
+@pytest.mark.parametrize("name", ["GND", "V+", "V-"])
+def test_the_guitar_s_net_is_never_named_after_ground_or_a_supply(name: str) -> None:
+    with pytest.raises(CircuitError, match="supply or ground"):
+        parse_circuit(_ends([], net=name))

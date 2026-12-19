@@ -67,7 +67,7 @@ def test_the_board_view_shows_the_board_and_its_own_panes(page: Page, base_url: 
     expect(page.locator("#palette")).to_be_hidden()
     expect(page.locator("#board-panels")).to_be_visible()
     assert page.locator("#board .board-part").count() == 8
-    size = "12 × 9 holes (30 × 23 mm), 1 cut, 2 links, 9 wires"
+    size = "12 × 9 holes (30 × 23 mm), 1 cut, 2 links, 7 wires"
     expect(page.locator("#board-size-text")).to_have_text(size)
     expect(page.locator("#board .cut")).to_have_count(1)
     expect(page.locator("#board .link")).to_have_count(2)
@@ -113,19 +113,16 @@ def test_a_circuit_without_a_board_shows_its_parts_to_place(page: Page, base_url
     open_with_board(page, base_url, None)
     page.locator("#board-button").click()
     expect(page.locator("#board-size-text")).to_have_text("Empty board")
-    # the Tray on the left (D-371): the 8 board parts by kind; off the board VR1, the
-    # guitar's and amp's jacks, Power (D-375); nothing stock (D-385)
+    # the Tray on the left (D-371): the 8 board parts by kind; off the board VR1 (D-375);
+    # nothing stock (D-385); the loose ends and V- are beside the board already (D-510)
     expect(page.locator("#board-tray")).to_be_visible()
-    expect(page.locator("#board-tray-count")).to_have_text("· 12 left")
-    expect(page.locator("#board-tray-body li[data-ref]")).to_have_count(12)
+    expect(page.locator("#board-tray-count")).to_have_text("· 9 left")
+    expect(page.locator("#board-tray-body li[data-ref]")).to_have_count(9)
     kinds = ["Resistors", "Capacitors", "Transistors"]
     expect(page.locator("#board-tray-body .board-subhead")).to_have_text(kinds)
     expect(page.locator("#board-tray-body li[data-ref='Q1']")).to_contain_text("in a line")
     off = page.locator("#board-tray-body .off-board li")  # each with its move button (D-385)
-    expect(off).to_have_text([
-        "VR1 (Volume) A10k log (A)↑ On board", 'IN (Input) ¼" jack TS↑ On board',
-        'OUT (Output) ¼" jack TS↑ On board', "Power the supply's wires",
-    ])  # fmt: skip
+    expect(off).to_have_text(["VR1 (Volume) A10k log (A)↑ On board"])
     # a row selects its part on the small schematic
     page.locator("#board-tray-body li[data-ref='R2']").click()
     expect(page.locator("#board-sheet .part[data-ref='R2']")).to_have_class("part selected")
@@ -133,7 +130,7 @@ def test_a_circuit_without_a_board_shows_its_parts_to_place(page: Page, base_url
     c2 = page.locator("#board-nets-body li[data-net='C2.1']")
     expect(c2).to_contain_text("a wire from VR1 lug 2")
     expect(page.locator("#board-nets-body .board-progress")).to_have_text(
-        "0 of 8 nets done; 9 lugs to wire."
+        "0 of 8 nets done; 7 lugs to wire."
     )
 
 
@@ -342,7 +339,7 @@ def test_the_board_size_changes_by_hand(
     size = page.locator("#board-size-text")
     click_mark(page, "column", 0)
     page.get_by_text("Insert a column left of A").click()
-    expect(size).to_have_text("13 × 9 holes (33 × 23 mm), 1 cut, 2 links, 9 wires")
+    expect(size).to_have_text("13 × 9 holes (33 × 23 mm), 1 cut, 2 links, 7 wires")
     expect(page.locator("#dirty")).to_be_visible()
     click_mark(page, "column", 1)
     page.get_by_text("Remove column B").click()
@@ -351,11 +348,11 @@ def test_the_board_size_changes_by_hand(
     )
     browser_errors[:] = [e for e in browser_errors if "status of 422" not in e]  # the refusal
     page.locator("#board-trim").click()
-    expect(size).to_have_text("11 × 9 holes (28 × 23 mm), 1 cut, 2 links, 9 wires")
+    expect(size).to_have_text("11 × 9 holes (28 × 23 mm), 1 cut, 2 links, 7 wires")
     page.keyboard.press("Control+z")
-    expect(size).to_have_text("13 × 9 holes (33 × 23 mm), 1 cut, 2 links, 9 wires")
+    expect(size).to_have_text("13 × 9 holes (33 × 23 mm), 1 cut, 2 links, 7 wires")
     page.keyboard.press("Control+z")
-    expect(size).to_have_text("12 × 9 holes (30 × 23 mm), 1 cut, 2 links, 9 wires")
+    expect(size).to_have_text("12 × 9 holes (30 × 23 mm), 1 cut, 2 links, 7 wires")
     # auto-grow off: the margin greyed
     page.locator("#board-settings > summary").click()
     page.locator("#board-settings-body button[data-setting='grow']").click()
@@ -375,23 +372,23 @@ def test_the_board_has_its_own_undo_history(page: Page, base_url: str) -> None:
     size = page.locator("#board-size-text")
     click_mark(page, "column", 0)
     page.get_by_text("Insert a column left of A").click()
-    expect(size).to_have_text("13 × 9 holes (33 × 23 mm), 1 cut, 2 links, 9 wires")
+    expect(size).to_have_text("13 × 9 holes (33 × 23 mm), 1 cut, 2 links, 7 wires")
     page.locator("#history-button").click()
     current = page.locator("#history-rows .history-step.current")
     expect(current).to_have_text("Insert a column left of A")
     page.locator("#history-button").click()
     page.keyboard.press("Control+z")
-    expect(size).to_have_text("12 × 9 holes (30 × 23 mm), 1 cut, 2 links, 9 wires")
+    expect(size).to_have_text("12 × 9 holes (30 × 23 mm), 1 cut, 2 links, 7 wires")
     page.keyboard.press("Control+z")  # the board's history at its start: R1 stays deleted
     page.keyboard.press("Control+Shift+z")
-    expect(size).to_have_text("13 × 9 holes (33 × 23 mm), 1 cut, 2 links, 9 wires")
+    expect(size).to_have_text("13 × 9 holes (33 × 23 mm), 1 cut, 2 links, 7 wires")
     page.locator("#board-button").click()  # back to the schematic
     expect(page.locator('g.part[data-ref="R1"]')).to_have_count(0)
     page.keyboard.press("Control+z")
     expect(page.locator('g.part[data-ref="R1"]')).to_have_count(1)
     show_board(page)
     # the schematic's undo kept the board
-    expect(size).to_have_text("13 × 9 holes (33 × 23 mm), 1 cut, 2 links, 9 wires")
+    expect(size).to_have_text("13 × 9 holes (33 × 23 mm), 1 cut, 2 links, 7 wires")
     expect(page.locator("#dirty")).to_be_visible()
 
 
@@ -702,13 +699,16 @@ def test_an_off_board_part_is_put_beside_the_board_and_wired(
 ) -> None:
     """D-375: VR1 dragged out of the tray beside the board; its three lugs wired to their
     holes finish the Rangemaster; a wire's end moved, left loose from its menu (counted in
-    Nets), undone; VR1 back to the tray takes its wires; Wire it for me puts it back."""
+    Nets), undone; another wire added from its lug, undone; a wired lug pressed and dragged
+    moves its wire (D-510); VR1 back to the tray takes its wires; Wire it for me puts it back."""
     board = load_yaml(REPO / "tests/fixtures/stripboard/rangemaster.yaml")
     board["wires"] = [w for w in board["wires"] if not w["from"].startswith("VR1")]
     open_with_board(page, base_url, board)
     show_board(page)
     tray_vr1 = page.locator("#board-tray-body li[data-ref='VR1 (Volume)']")
     expect(tray_vr1).to_be_visible()
+    page.locator("#zoom-out").click()  # room above the board: the tags (D-510) take little
+    page.locator("#zoom-out").click()
     box = tray_vr1.bounding_box()
     assert box
     drag_to(page, (box["x"] + 20, box["y"] + box["height"] / 2), hole_point(page, 4, -8))
@@ -718,9 +718,9 @@ def test_an_off_board_part_is_put_beside_the_board_and_wired(
     wires = page.locator("#board .off-wire")
     for end, hole in (("VR1.1", (3, 0)), ("VR1.2", (0, 6)), ("VR1.3", (0, 4))):  # D1, A7, A5
         drag_to(page, lug_point(page, end), hole_point(page, *hole))
-    expect(wires).to_have_count(9)  # the six kept, and VR1's three
+    expect(wires).to_have_count(7)  # the four kept, and VR1's three
     expect_matches(page)
-    expect(page.locator("#board-size-text")).to_contain_text("9 wires")
+    expect(page.locator("#board-size-text")).to_contain_text("7 wires")
     # left loose from the wire's menu: still to do; undone
     last = wires.last.locator(".far-end")
     last.click(button="right")
@@ -729,11 +729,22 @@ def test_an_off_board_part_is_put_beside_the_board_and_wired(
     expect(page.locator("#board-nets-body .board-progress")).to_contain_text("1 loose")
     page.keyboard.press("Control+z")
     expect(page.locator("#board .off-wire.loose")).to_have_count(0)
+    # another wire from the same lug, from the wire's menu: loose until its end is put (D-510)
+    last.click(button="right")
+    page.get_by_role("menuitem", name="Add another wire from this lug").click()
+    expect(wires).to_have_count(8)
+    expect(page.locator("#board .off-wire.loose")).to_have_count(1)
+    page.keyboard.press("Control+z")
+    expect(wires).to_have_count(7)
+    # a wired lug pressed picks up its wire's end, the dot in it: no second wire (D-510)
+    drag_to(page, lug_point(page, "VR1.2"), hole_point(page, 0, 7))
+    expect(wires).to_have_count(7)
+    page.keyboard.press("Control+z")
     # back to the tray, its wires with it
     vr1.locator(".off-body").click(button="right")
     page.get_by_role("menuitem", name="Back to the tray, with its wires").click()
     expect(vr1).to_have_count(0)
-    expect(wires).to_have_count(6)
+    expect(wires).to_have_count(4)
     expect(page.locator("#board-tray-body li[data-ref='VR1 (Volume)']")).to_be_visible()
     # Wire it for me: VR1 out beside the board again and wired, one undo step
     page.locator("#board-wire").click()
@@ -770,7 +781,9 @@ def test_a_wire_is_moved_by_its_middle_and_routed_for_me_again(page: Page, base_
     the wire's menu's Route it for me puts it back where the router draws it."""
     open_with_board(page, base_url, load_yaml(REPO / "tests/fixtures/stripboard/rangemaster.yaml"))
     show_board(page)
-    wire = page.locator("#board .off-wire:has(.wire-run.upright)").first.get_attribute("data-wire")
+    wire = page.locator("#board .off-wire:not(.tagged):has(.wire-run.upright)").first.get_attribute(
+        "data-wire"
+    )
     run = f"#board .off-wire[data-wire='{wire}'] .wire-run.upright"
 
     def middle() -> tuple[float, float]:
@@ -868,7 +881,7 @@ def test_a_part_placed_finishes_its_nets_and_the_board_is_saved_as_it_was(
     expect(c3).to_have_count(1)
     expect(page.locator("#board .board-part")).to_have_count(8)
     expect(page.locator("#board-size-text")).to_have_text(
-        "12 × 9 holes (30 × 23 mm), 1 cut, 2 links, 9 wires"
+        "12 × 9 holes (30 × 23 mm), 1 cut, 2 links, 7 wires"
     )
     expect(progress).to_have_text("All 8 nets done.")
     expect_matches(page)
@@ -1031,7 +1044,7 @@ def test_hide_parts_keeps_the_off_board_parts_and_the_setting_hides_them(
     open_with_board(page, base_url, load_yaml(REPO / "tests/fixtures/stripboard/rangemaster.yaml"))
     show_board(page)
     vr1 = page.locator("#board .off-items .off-item[data-item='VR1']")
-    wire = page.locator("#board .off-wire .wire").first
+    wire = page.locator("#board .off-wire:not(.tagged) .wire").first  # VR1's: a tag's is level
     r1 = page.locator("#board .board-part[data-ref='R1'] .body").first
     hide, flip = page.locator("#board-hide"), page.locator("#board-flip")
     hide.click()
@@ -1182,10 +1195,12 @@ def test_the_tray_shows_the_placed_parts_on_request(page: Page, base_url: str) -
     open_with_board(page, base_url, load_yaml(REPO / "tests/fixtures/stripboard/rangemaster.yaml"))
     show_board(page)
     toggle = page.locator("#board-tray .placed-toggle")
-    expect(toggle).to_have_text("▸ Show placed (12)")  # 8 on the board, the rest beside it
+    # 8 on the board, the rest beside it: VR1, the loose ends, V- and the ground its board
+    # wires from (D-510)
+    expect(toggle).to_have_text("▸ Show placed (13)")
     expect(page.locator("#board-tray li.placed")).to_have_count(0)
     toggle.click()
-    expect(page.locator("#board-tray li.placed")).to_have_count(12)
+    expect(page.locator("#board-tray li.placed")).to_have_count(13)
     on_list = page.locator("#board-tray .tray-section[data-where='board']")
     assert toggle.bounding_box()["y"] < on_list.bounding_box()["y"]  # above the lists
     page.locator("#board-tray li.placed[data-ref='R1']").click()

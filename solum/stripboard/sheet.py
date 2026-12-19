@@ -18,7 +18,7 @@ from solum.guides import FootprintTable
 from solum.models import ModelLibrary
 from solum.stripboard.board import Hole, Layout, hole_name
 from solum.stripboard.check import check_layout, end_words, note_words, read_layout
-from solum.stripboard.offboard import OffItem
+from solum.stripboard.offboard import END, SUPPLY, OffItem
 
 PITCH_MM = 2.54  # 0.1" between holes
 MM_PER_UNIT = PITCH_MM / 10  # the board drawing: 10 units between holes (board-logic.js STEP)
@@ -98,12 +98,17 @@ def _hole_key(hole: Hole) -> tuple[int, int]:
 
 def lug_text(end: str, items: list[OffItem]) -> str:
     """An off-board lug as the package names it: its part as the parts list does, then the
-    lug as drawn, a jack's spelt out ("VR1 (Gain) lug 2", "IN (Input) tip"), a tube's
+    lug as drawn, a jack's spelt out ("VR1 (Gain) lug 2", "J1 (Input) tip"), a tagged wire
+    by its tag ("the IN wire", "the 9V wire", D-510), a tube's
     socket pin with what it is ("V1 socket pin 6 (V1A plate)"); else `end_words`."""
     for item in items:
         for lug in item.lugs:
             if lug.end == end and lug.words:
                 return f"{item.name} socket pin {lug.label} ({lug.words})"
+            if lug.end == end and item.kind == SUPPLY:
+                return f"the {lug.label} wire"  # "the 9V wire", "the GND wire"
+            if lug.end == end and item.kind == END:  # "the IN wire"
+                return f"the {lug.label} wire"
             if lug.end == end:
                 label = JACK_LUGS.get(lug.label, lug.label) if item.kind == "jack" else lug.label
                 return f"{item.name} {'lug ' if label[:1].isdigit() else ''}{label}"
@@ -126,7 +131,8 @@ def board_lists(layout: Layout, items: list[OffItem]) -> BoardLists:
             far = hole_name(wire.hole)
         else:
             far = lug_text(wire.to, items) if wire.to is not None else "nothing yet (loose)"
-        wires.append(f"{lug_text(wire.lug, items)} to {far}")
+        start = lug_text(wire.lug, items)
+        wires.append(f"{start[:1].upper()}{start[1:]} to {far}")
     return BoardLists((layout.columns, layout.strips), cuts, links, wires)
 
 

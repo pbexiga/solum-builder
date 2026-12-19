@@ -214,7 +214,15 @@ export function boardView(host, app) {
         if (w) wiring = { lug: w.lug, index: spot.wire.index, end: spot.wire.end };
         return Boolean(w);
       }
-      if (tool === "parts" && spot.lug) return (wiring = { lug: spot.lug, index: -1, end: "new" }), true;
+      if (tool === "parts" && spot.lug) { // a wired lug: its wire's end picked up; else a new wire
+        const wires = boardNow().wires;
+        const from = wires.findIndex((w) => w.lug === spot.lug);
+        const to = wires.findIndex((w) => w.to === spot.lug);
+        wiring = from >= 0 ? { lug: spot.lug, index: from, end: "lug" }
+          : to >= 0 ? { lug: wires[to].lug, index: to, end: "far" }
+            : { lug: spot.lug, index: -1, end: "new" };
+        return true;
+      }
       if (tool === "parts" && spot.item) return (pressedItem = { ref: spot.item, hole: spot.hole }), true;
       if (tool === "links") {
         movingEnd = spot.link && linkEnd(spot.link, spot.hole);
@@ -765,9 +773,9 @@ export function boardView(host, app) {
    * @param {number} [index] @param {Array<[number, number]>} [runs]
    */
   function routes(index = -1, runs = []) {
-    const { wires, items } = offBoardDrawing(progress, boardNow());
+    const { wires, items, lugs } = offBoardDrawing(progress, boardNow());
     const lines = wires.map((w) => (w.index === index && w.line ? { ...w.line, runs } : w.line));
-    const all = wireRoutes(lines, boardNow(), wireObstacles(boardNow(), progress?.footprints ?? {}, items));
+    const all = wireRoutes(lines, boardNow(), wireObstacles(boardNow(), progress?.footprints ?? {}, items, lugs));
     return { all, at: wires.findIndex((w) => w.index === index) };
   }
 
@@ -803,7 +811,7 @@ export function boardView(host, app) {
     if (net) app.select({ kind: "net", id: net });
   }
 
-  /** A wire's menu: route it for me again, leave its end loose, or take it off. @param {number} index @param {number} x @param {number} y */
+  /** A wire's menu: route it for me again, leave its end loose, add another from its lug (a loose one, its end then dragged where it goes), or take it off. @param {number} index @param {number} x @param {number} y */
   function wireMenu(index, x, y) {
     const wire = boardNow().wires[index];
     if (!wire) return;
@@ -811,6 +819,7 @@ export function boardView(host, app) {
     openMenu(x, y, [
       ...(wire.runs?.length ? [{ label: "Route it for me", run: () => void boardEdit({ kind: "route", index, runs: [] }, `Route the wire from ${words} again`) }] : []),
       ...(wire.hole || wire.to ? [{ label: "Leave its end loose", run: () => void boardEdit({ kind: "rewire", index, ref: wire.lug }, `Loosen the wire from ${words}`) }] : []),
+      { label: "Add another wire from this lug", run: () => void boardEdit({ kind: "wire", ref: wire.lug }, `Wire ${words} again`) },
       { label: "Take the wire off", run: () => void boardEdit({ kind: "unwire", index }, `Take off the wire from ${words}`) },
     ]);
   }

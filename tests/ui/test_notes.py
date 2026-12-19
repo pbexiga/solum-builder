@@ -139,13 +139,20 @@ def test_renaming_a_part_offers_to_update_the_notes(page: Page, base_url: str) -
     inspect(page, {"ref": "R40"})
     notice = page.locator("#rename-notice")
     expect(notice).to_contain_text("R4 is mentioned in 1 note (it\u2019s R40 now).")
-    notice.locator('[data-action="show"]').click()
-    expect(notice.locator(".mentions li")).to_have_count(1)
+    expect(notice.locator(".mentions li")).to_have_count(1)  # listed straight away (D-514)
     expect(notice.locator(".mentions li")).to_contain_text("C3's note")
-    expect(notice.locator('[data-action="show"]')).to_have_text("Hide")
+    expect(notice.locator('[data-action="show"]')).to_have_count(0)  # nothing more to show
+    expect(notice.locator('[data-action="replace"]')).to_have_text("Replace 1")
     before = views(page)
     notice.locator('[data-action="replace"]').click()
     wait_for_view(page, before)
+    # it stays until Close, the mention marked Updated (D-514)
+    expect(notice).to_contain_text("Every mention of R4 now says R40.")
+    expect(notice.locator(".mentions li.updated .updated-tag")).to_have_attribute(
+        "aria-label", "Updated"
+    )
+    expect(notice.locator('[data-action="replace"]')).to_have_count(0)
+    notice.locator('[data-action="close"]').click()
     expect(notice).to_be_hidden()
     tab(page, "parts")
     note(page, "p:C3").locator(".note-head").click()
@@ -183,6 +190,15 @@ def test_renaming_back_lists_the_notes_that_already_use_the_name(page: Page, bas
     click_at(page, *part_pos(page, "R5"))
     inspect(page, {"ref": "R54"})
     expect(notice).to_contain_text("R5 is mentioned in 8 notes (it\u2019s R54 now).")
+    # the first five listed, each ticked; Replace counts the three not listed too (D-514)
+    expect(notice.locator(".mentions li input")).to_have_count(5)
+    expect(notice.locator('[data-action="replace"]')).to_have_text("Replace 8")
+    notice.locator(".mentions li input").first.uncheck()
+    expect(notice.locator('[data-action="replace"]')).to_have_text("Replace 7")
+    notice.locator('[data-action="show"]').click()
+    expect(notice.locator(".mentions li input")).to_have_count(8)
+    expect(notice.locator(".mentions li input").first).not_to_be_checked()
+    expect(notice.locator('[data-action="show"]')).to_have_text("Show fewer")
     box, canvas = notice.bounding_box(), page.locator("#canvas-body").bounding_box()
     assert box is not None and canvas is not None
     assert abs((box["x"] + box["width"] / 2) - (canvas["x"] + canvas["width"] / 2)) < 2
@@ -192,7 +208,37 @@ def test_renaming_back_lists_the_notes_that_already_use_the_name(page: Page, bas
     inspect(page, {"ref": "R5"})
     expect(notice).to_contain_text("No note mentions R54. 8 notes already say R5.")
     expect(notice.locator('[data-action="replace"]')).to_have_count(0)
-    notice.locator('[data-action="show"]').click()
+    expect(notice.locator('[data-action="show"]')).to_have_text("Show 3 more")
+    expect(notice.locator(".mentions li")).to_have_count(5)
     expect(notice.locator("h3")).to_have_text(["Already say R5"])
     expect(notice.locator(".mentions li input")).to_have_count(0)  # nothing to tick
     expect(notice.locator(".mentions li").first).to_contain_text("Version: ")
+
+
+def test_replace_keeps_the_box_open_marking_what_it_changed(page: Page, base_url: str) -> None:
+    """D-514, the user: Replace doesn't close the box. What it changed stays listed, marked
+    Updated; what was unticked stays unticked; only Close closes it."""
+    open_circuit(page, base_url, "big-muff-aion-halo")
+    notice = page.locator("#rename-notice")
+    click_at(page, *part_pos(page, "R5"))
+    inspect(page, {"ref": "R54"})
+    ticks = notice.locator(".mentions li input")
+    ticks.first.uncheck()
+    ticks.nth(1).uncheck()
+    expect(notice.locator('[data-action="replace"]')).to_have_text("Replace 6")
+    before = views(page)
+    notice.locator('[data-action="replace"]').click()
+    wait_for_view(page, before)
+    expect(notice).to_contain_text("R5 is mentioned in 2 notes (it\u2019s R54 now). 6 updated.")
+    expect(ticks).to_have_count(2)  # the two left, first in note order, still unticked
+    expect(ticks.first).not_to_be_checked()
+    expect(ticks.nth(1)).not_to_be_checked()
+    expect(notice.locator(".mentions li.updated")).to_have_count(3)  # 5 shown in all
+    expect(notice.locator('[data-action="replace"]')).to_have_text("Replace 0")
+    expect(notice.locator('[data-action="replace"]')).to_be_disabled()
+    notice.locator('[data-action="show"]').click()
+    expect(notice.locator(".mentions li.updated")).to_have_count(6)
+    ticks.first.check()
+    expect(notice.locator('[data-action="replace"]')).to_have_text("Replace 1")
+    notice.locator('[data-action="close"]').click()
+    expect(notice).to_be_hidden()

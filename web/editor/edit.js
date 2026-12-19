@@ -1055,6 +1055,58 @@ export function wireEnds(view) {
 }
 
 /**
+ * Every loose end in a circuit view (D-513): a wire end that meets nothing, and a pin
+ * connected to nothing (`open`, as Problems says) with nothing at its end. Each with its
+ * net, `named` when that net has a name (a label further along it, IN's own `in`: the
+ * end then shows it) rather than a pin's (`C1.1`), and `side`, the way out from it, for
+ * the name. @param {{parts: any[], labels: any[], wires: any[]}} view
+ * @returns {Array<{pos: number[], net: string, named: boolean, side: number[]}>}
+ */
+export function looseEnds(view) {
+  const sign = (/** @type {number} */ v) => Math.sign(v);
+  const out = (/** @type {number[]} */ at, /** @type {number[]} */ from) => {
+    const [dx, dy] = [at[0] - from[0], at[1] - from[1]];
+    return Math.abs(dx) >= Math.abs(dy) ? [sign(dx), 0] : [0, sign(dy)];
+  };
+  const named = (/** @type {string} */ net) => Boolean(net) && !net.includes(".");
+  const wires = wireEnds(view).filter((e) => e.kind === "loose").map((e) => {
+    const w = view.wires.find((x) => same(x.from, e.pos) || same(x.to, e.pos));
+    return { pos: e.pos, net: e.net, named: named(e.net), side: out(e.pos, same(w.from, e.pos) ? w.to : w.from) };
+  });
+  const taken = (/** @type {number[]} */ p) => view.wires.some((w) => same(w.from, p) || same(w.to, p) || same(pointOnWire(w, p), p)) || view.labels.some((lb) => same(lb.pos, p));
+  const pins = view.parts.flatMap((part) => part.pins.filter((/** @type {any} */ pin) => pin.open && !taken(pin.pos)).map((/** @type {any} */ pin) => ({
+    pos: pin.pos, net: pin.net ?? "", named: named(pin.net ?? ""), side: out(pin.pos, part.pos ?? [0, 0]),
+  })));
+  return [...wires, ...pins];
+}
+
+/**
+ * The nets an edit joins (D-514): each net of `after` that holds pins from more than one net
+ * of `before`, as the old nets' names and the parts on each, so a rename that makes two
+ * nets one by name can ask first. Pins are matched by ref and pin; a pin on no net is left out.
+ * @param {{parts: any[]}} before @param {{parts: any[]}} after
+ * @returns {Array<{net: string, joined: Array<{net: string, refs: string[]}>}>}
+ */
+export function joinedNets(before, after) {
+  /** @type {Map<string, string>} */
+  const was = new Map();
+  for (const part of before.parts) for (const pin of part.pins) if (pin.net) was.set(`${part.ref}.${pin.name}`, pin.net);
+  /** @type {Map<string, Map<string, Set<string>>>} new net → old net → refs */
+  const into = new Map();
+  for (const part of after.parts) {
+    for (const pin of part.pins) {
+      const old = was.get(`${part.ref}.${pin.name}`);
+      if (!pin.net || !old) continue;
+      const olds = into.get(pin.net) ?? new Map();
+      into.set(pin.net, olds.set(old, (olds.get(old) ?? new Set()).add(part.ref)));
+    }
+  }
+  return [...into].filter(([, olds]) => olds.size > 1).map(([net, olds]) => ({
+    net, joined: [...olds].map(([old, refs]) => ({ net: old, refs: [...refs].sort() })),
+  }));
+}
+
+/**
  * The directions taken at a point (D-338): along each wire ending there (both ways along
  * one running through it), and along each pin's lead there, towards its part. As "dx,dy"
  * on the axes. @param {Circuit} circuit @param {number[]} pos @returns {Set<string>}

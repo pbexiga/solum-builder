@@ -24,9 +24,10 @@ import { powerMenu } from "./power.js";
 import { inspector } from "./inspector.js";
 import { liveSliders, sliderFields } from "./live-sliders.js";
 import {
-  addLabel, addPart, addText, clearSupplyRot, paletteEntry, groupRefs, withChips, addWires, applyDiff, deleteItems, drawnWire, findRef, moveWireEnd, wireDiff, moveItems, isUnwired, renameLabel, setText, addSupply, itemsAfterMove, itemsAt, rotateLabel, rotatePart, sameConnections, wireRun, updatePart, withRatings,
+  addLabel, addPart, addText, clearSupplyRot, paletteEntry, groupRefs, withChips, addWires, applyDiff, deleteItems, drawnWire, findRef, moveWireEnd, wireDiff, moveItems, isUnwired, joinedNets, renameLabel, setText, addSupply, itemsAfterMove, itemsAt, rotateLabel, rotatePart, sameConnections, wireRun, updatePart, withRatings,
 } from "./editor/edit.js";
 import { ask, closeForm, confirmed, formIsOpen, openForm } from "./editor/form.js";
+import { joinAgreed } from "./editor/join-ask.js";
 import { remember, remembered } from "./storage.js";
 import { History } from "./editor/history.js";
 import { MAX_BOARDS, boardNamed, boardNames, layoutOf, nextName, renamedIn, shownName, withBoardAdded, withBoardClosed, withBoardRenamed, withBoardsOf, withBuild, withLayout, withTabsOf } from "./board/boards.js";
@@ -317,7 +318,7 @@ const power = powerMenu({ select: /** @type {HTMLSelectElement} */ ($("power")),
   run: () => state.run,
   stale: () => state.stale,
   edit: (next, label) => edit(next, label),
-  tryEdit: (next, label) => tryEdit(next, label),
+  tryEdit: (next, label, renaming) => tryEdit(next, label, "", undoStack, renaming),
   runSweep: (ref, field, values) => runSweep(ref, field, values),
   showSupplyTiles: () => tiles.showSupplyTiles(),
   showError: (message) => showError(message),
@@ -347,7 +348,7 @@ const forms = inspector($("canvas-body"), {
   partOf: (ref) => partOf(ref),
   select: (selection) => select(selection),
   stopPlacing: () => stopPlacing(),
-  tryEdit: (next, label) => tryEdit(next, label),
+  tryEdit: (next, label, renaming) => tryEdit(next, label, "", undoStack, renaming),
   runSweep: (ref, field, values) => runSweep(ref, field, values),
   sliders: (part) => sliders.forPart(part),
   showRenames: (renamed) => renameNote.show(renamed),
@@ -1342,7 +1343,7 @@ function editLabel(index) {
       const net = values.net.trim();
       if (!net) return "Give the label a name.";
       const next = renameLabel(state.circuit, index, net);
-      const message = await tryEdit(next, `Rename label to ${net}`);
+      const message = await tryEdit(next, `Rename label to ${net}`, "", undoStack, { title: `Rename the label ${label.net} to ${net}?`, name: net });
       // the net's last label renamed renames the net: offer to update the notes (9d4)
       if (!message && net !== label.net && !next.labels.some((/** @type {any} */ lb) => lb.net === label.net)) renameNote.show([{ from: label.net, to: net }]);
       return message;
@@ -1354,9 +1355,10 @@ function editLabel(index) {
  * Check an edit with the server first; apply it only if it's accepted.
  * @param {any} next @param {string} label @param {string} [source] "curve": made in Edit curve
  * @param {History<any>} [stack] the undo history it goes in (`edit`)
+ * @param {import("./editor/join-ask.js").Renaming | null} [renaming] a rename: ask before it joins nets by name (D-514)
  * @returns {Promise<string | null>} the error, if refused
  */
-async function tryEdit(next, label, source = "", stack = undoStack) {
+async function tryEdit(next, label, source = "", stack = undoStack, renaming = null) {
   // <html data-editing> while the edit is with the server (the UI tests wait for it; the Board view's check starts before it goes)
   document.documentElement.toggleAttribute("data-editing", true);
   try {
@@ -1366,6 +1368,9 @@ async function tryEdit(next, label, source = "", stack = undoStack) {
     } catch (err) {
       return /** @type {Error} */ (err).message;
     }
+    // a rename that makes two nets one by name asks first (D-514)
+    const joins = renaming && state.view ? joinedNets(state.view, view) : [];
+    if (renaming && joins.length && !(await joinAgreed(joins, renaming))) return "Nothing joined. Pick another name, or Cancel.";
     await edit(next, label, view, source, true, stack); // checked first, so one edit on its own: no wait
     sessionRerun(); // in Edit curve, Auto-run off: re-run as undo does, so it shows Keep and Discard
     return null;
@@ -1454,7 +1459,7 @@ function knobInUse(ref) {
 
 async function grabKnob(ref) {
   const control = state.view.controls.find((/** @type {any} */ c) => c.ref === ref);
-  if (control?.kind !== "pot" || state.knobLive?.ref === ref || !state.run?.ac) return;
+  if (!(control?.kind === "pot" || (control?.kind === "trimmer" && !control.held)) || state.knobLive?.ref === ref || !state.run?.ac) return;
   const edits = state.edits;
   try {
     const live = await fetchLive([{ ref, field: "rotation" }]);

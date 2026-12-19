@@ -56,6 +56,28 @@ def test_pins_carry_positions_and_nets(circuit: Builder) -> None:
     assert vr1["text"] == "100k A" and vr1["label"] == "Gain"
 
 
+def test_a_pin_connected_to_nothing_is_marked_open(circuit: Builder) -> None:
+    """D-513: the pins Problems calls not connected are `open` in the view, so the schematic
+    marks them; a pot's end, which may be left open, isn't."""
+    c = (
+        circuit()
+        .part("IN", "guitar", "in")
+        .part("R1", "resistor", "a", None, value="1k")
+        .part("R2", "resistor", "a", "GND", value="1k")
+        .part("VR1", "pot", "a", "a", None, value="100k")
+        .build()
+    )
+    pins = {
+        (p["ref"], q["name"]): q.get("open", False)
+        for p in circuit_view(c)["parts"]
+        for q in p["pins"]
+    }
+    assert pins[("IN", "out")] is True  # its own name alone: still nothing on it
+    assert pins[("R1", "2")] is True
+    assert pins[("R1", "1")] is False and pins[("R2", "2")] is False  # ground isn't open
+    assert pins[("VR1", "3")] is False  # a pot's end may be left open
+
+
 def test_unconnected_comp_pins_are_not_drawn(circuit: Builder) -> None:
     view = circuit_view(stage(circuit).build())
     u1 = next(p for p in view["parts"] if p["ref"] == "U1")
@@ -135,6 +157,25 @@ def test_controls_for_pots_and_switches(circuit: Builder) -> None:
          "positions": ["1", "2", "3"], "contacts": ["1: C\u20131", "2: C\u20132", "3: C\u20133"]},
         IN_CABLE,
     ]  # fmt: skip
+
+
+def test_trimmers_come_last_named_as_pots_are(circuit: Builder) -> None:
+    """D-512: each trimmer a knob of its own kind after the cables, by its label (else its
+    ref); one its bias target sets is held, with why."""
+    c = (
+        circuit()
+        .part("IN", "guitar", "in")
+        .part("TR1", "trimmer", value="25k", rotation=0.4, label="Boost")
+        .part("VR1", "pot", value="100k", label="Gain")
+        .part("TR2", "trimmer", value="10k", bias_target={"node": "Q1.D", "volts": 4.5})
+        .build()
+    )
+    knobs = controls(c)
+    assert [k["ref"] for k in knobs] == ["VR1", "IN.plug", "TR1", "TR2"]
+    assert knobs[2] == {"ref": "TR1", "kind": "trimmer", "label": "Boost", "value": "25k",
+                        "taper": "B", "rotation": 0.4}  # fmt: skip
+    assert knobs[3]["label"] == "TR2"
+    assert knobs[3]["held"].startswith("Set by its target (Q1.D at 4.5 V).")
 
 
 def test_a_multi_pole_switch_is_one_control(circuit: Builder) -> None:

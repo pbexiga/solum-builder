@@ -359,20 +359,12 @@ def _covers(circuit: Circuit, jack: Jack, end: Guitar | AmpInput) -> bool:
     return (jack.label or "").strip().lower() == want
 
 
-def _input_output_jacks(circuit: Circuit) -> list[_Item]:
-    """The guitar's and the amp's jacks, for each end no drawn jack stands for: the circuit
-    plugs into both. A TRS guitar input (its ring switching a battery) is a TRS jack."""
+def jackless_ends(circuit: Circuit) -> list[Guitar | AmpInput]:
+    """The guitar input and the amp no drawn jack stands for: the board shows each as a
+    loose wire end, and the parts list lists no jack for it (no jack drawn, none listed)."""
     jacks = [p for p in circuit.parts if isinstance(p, Jack)]
-    found = []
-    for p in circuit.parts:
-        if not isinstance(p, Guitar | AmpInput) or any(_covers(circuit, j, p) for j in jacks):
-            continue
-        if isinstance(p, Guitar):
-            what = "TRS" if p.trs else "TS"
-            found.append(_Item("jack", "off-board", '¼" jack', what, "IN (Input)", "IN"))
-        else:
-            found.append(_Item("jack", "off-board", '¼" jack', "TS", "OUT (Output)", "OUT"))
-    return found
+    ends = [p for p in circuit.parts if isinstance(p, Guitar | AmpInput)]
+    return [p for p in ends if not any(_covers(circuit, j, p) for j in jacks)]
 
 
 # The rest of a build, the same for every pedal: listed, not counted (D-204).
@@ -443,7 +435,6 @@ def bom(
     chosen = chosen_where(circuit)
     unrated = resistor_voltages(circuit, connect(circuit), voltages) if voltages else None
     items = [i for p in circuit.parts if (i := _item(p, models, chosen, unrated)) is not None]
-    items += _input_output_jacks(circuit)
     groups: dict[tuple[Where, str, str, str], list[_Item]] = {}
     for i in items:
         groups.setdefault((i.where, i.type, i.value, i.details), []).append(i)

@@ -72,8 +72,7 @@ def test_the_lists_name_each_hole_and_number_the_wires_in_the_parts_order() -> N
     assert lists.size == (12, 9)
     assert lists.parts == [
         ("C1", "5n", "Capacitor"), ("C2", "10n", "Capacitor"), ("C3", "47µ", "Capacitor"),
-        ("C4", "47µ", "Capacitor"), ("IN (Input)", '¼" jack', "Jack"),
-        ("OUT (Output)", '¼" jack', "Jack"), ("Q1", "OC44", "Transistor"),
+        ("C4", "47µ", "Capacitor"), ("Q1", "OC44", "Transistor"),
         ("R1", "470k", "Resistor"), ("R2", "68k", "Resistor"), ("R3", "3k9", "Resistor"),
         ("VR1 (Volume)", "A10k", "Pot"),
     ]  # fmt: skip
@@ -81,9 +80,8 @@ def test_the_lists_name_each_hole_and_number_the_wires_in_the_parts_order() -> N
     assert lists.links == ["B1–B8", "K2–K8"]
     assert lists.wires == [
         "VR1 (Volume) lug 1 to D1", "VR1 (Volume) lug 2 to A7", "VR1 (Volume) lug 3 to A5",
-        "IN (Input) tip to A6", "IN (Input) sleeve to D2",
-        "OUT (Output) tip to A9", "OUT (Output) sleeve to IN (Input) sleeve",
-        "Power V- to A1", "Power GND to A2",
+        "The IN wire to A6", "The OUT wire to A9",
+        "The -9V wire to A1", "The GND wire to A2",
     ]  # fmt: skip
 
 

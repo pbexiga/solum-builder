@@ -216,6 +216,19 @@ def test_paste_details(js: Page) -> None:
     assert "provenance" not in c  # a plain copy
 
 
+def test_a_pasted_block_s_ports_never_take_the_guitar_s_or_amp_s_own_names(js: Page) -> None:
+    """D-511: IN names its net `in` and OUT `out` with no label drawn; a block's `in` and
+    `out` ports would join them, so they arrive renamed, as for a label already used."""
+    host = {
+        "schema": 53, "id": "h", "name": "Host", "power": {"rails": {"V+": 9.0}},
+        "parts": [{"ref": "IN", "type": "guitar", "pos": [0, 0]},
+                  {"ref": "OUT", "type": "amp", "pos": [300, 0], "net": "amp"}],
+        "labels": [],
+    }  # fmt: skip
+    r = paste(js, host, load("blocks", "jfet-cs-stage-v1"), at=[500, 300])
+    assert r["ports"] == {"in": "in_2", "out": "out"}  # OUT is called amp here: out is free
+
+
 def test_a_second_guitar_or_amp_is_left_out(js: Page) -> None:
     host = load("starters", "ts808")
     r = paste(js, host, host, at=[3000, 0])

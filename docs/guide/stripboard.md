@@ -2,7 +2,7 @@
 
 Plan the stripboard (Veroboard) for a circuit before you solder it. The board is laid out from the circuit you drew: every part it needs is waiting in a tray, each leg shows where it must connect, mistakes are named as you make them, and the finished board is checked against the circuit before it goes in the build package. You lay it out by hand, as builders do: the app only stops what can't be built and warns of what looks wrong. Or you can have the app lay the whole board out for you, as a draft to look over.
 
-![The Board view: the TS808 laid out, its pots wired, the board's panes on the right](img/board.png)
+![The Board view: the TS808 laid out, its pots wired, its IN, OUT, GND and 9V tagged wires from the strips' ends, the board's panes on the right](img/board.png)
 
 ## Opening the board
 
@@ -49,7 +49,7 @@ All the boards are drawn at one scale from their top-left corner, so the same ho
 The tray lists the circuit's parts, grouped by kind, each with its value and the shape it goes on the board in (*R1 1k axial*, *Q1 2SC1815 in a line*, *IC1 RC4558 DIP-8*). The board can only hold the circuit's parts: nothing is added or removed here, and a part's size follows what the schematic says about it (a resistor's rating, a capacitor's kind and value, a transistor's package).
 
 - **On the board**: the parts that are soldered to it.
-- **Off the board**: pots, switches, jacks, the DC jack, the battery and the status LED, which sit beside the board and are joined to it by wires. **Power** stands for the supply's wires when the schematic draws no battery or DC jack.
+- **Off the board**: pots, switches, jacks, the DC jack, the battery and the status LED, which sit beside the board and are joined to it by wires. Where the schematic draws no jack for the guitar or the amp, or no battery or DC jack, nothing stands in for it: you get a **tagged wire** instead (below).
 - **↓ Off board** and **↑ On board**, on a row as you hover it, move a part to the other list (or drag the row across). A part with no board shape, such as a pot, can't go on the board, and says why.
 - **Show placed** lists the parts already on the board.
 - **Can't be placed yet** names parts the board doesn't know how to hold yet: a capacitor with no kind, a model with no package, a surface-mount transistor not on an adapter. Set it in the part's form in the schematic.
@@ -160,6 +160,14 @@ Drag a pot, jack or switch out of the tray to beside the board. Each is drawn by
 
 **Wire it for me**, under the board, puts every off-board part at its usual spot (the pots along the top in knob order, the input jack on the right, the output on the left, the footswitch below) and wires each lug to the free hole on its strip that the shortest wire reaches. Wires run round the board's edge, keep off parts and switches' names, and hop where they cross; a wire whose hole sits between two parts drops in between them.
 
+**Tagged wires.** Where the schematic draws no input or output jack, there's no jack to place: the board gets a wire with a tag on its free end, **IN** or **OUT**, saying what to solder there. A supply no drawn battery or DC jack brings is a tagged wire too (**9V**, **-9V**), and ground one **GND** wire, shared by the undrawn jacks' sleeves and the supply's ground. A tag sits just past the board's edge, on the side nearer its hole, or under the pot lug or beside the switch it's wired to. Until it's wired the tag is hollow, with a dotted line to where **Wire it for me** would put it (the free hole nearest a strip's end); drag the tag to a hole to wire it there, or leave it to **Wire it for me**. Once a drawn jack's sleeve, a battery or a DC jack brings ground or the supply, its tagged wire goes away.
+
+A drawn jack says what it is the same way: its tip lug gets an **IN** or **OUT** tag (the tip on the guitar's net or the amp's), and the lug that brings ground (the jack's sleeve, a battery's or DC jack's −) a **GND** tag, each inside the part over its lug's letter. A pot's lug on ground keeps the small ground sign: it uses ground, it doesn't bring it.
+
+Press a wired lug to pick its wire up and move its end. Right-click a wire for **Add another wire from this lug**, when a lug takes two.
+
+A part with a label in its form (*Gain*, *Bypass*, a trimmer's *Boost*) shows it on the board, small and grey after the part's ref: under it inside a part or an off-board part's box, beside it over a switch, so the board you print says what each knob and trimmer is for.
+
 A wire on the wrong net is named at once, like a leg.
 
 ## Board size
@@ -169,12 +177,12 @@ The board is whatever is on it: the box around every leg, body, link and wire pa
 ## Seeing the copper
 
 - **Flip** shows the back of the board: the copper side, turned over as you hold it to solder, with the strips, the holes used, the cuts and the links. Click it again for the front.
-- **Hide parts** shows the copper seen through from the front, lined up with the parts side, so you can match a strip to a part. It's greyed while the board is flipped. It hides only the parts on the board: the jacks, pots, footswitch and Power stay, with their wires landing on their holes, since those are soldered on the copper side.
+- **Hide parts** shows the copper seen through from the front, lined up with the parts side, so you can match a strip to a part. It's greyed while the board is flipped. It hides only the parts on the board: the jacks, pots, footswitch and tagged wires stay, with their wires landing on their holes, since those are soldered on the copper side.
 - **See-through** (T), in Settings, fades the parts so the holes and cuts under them show.
 
 Links are drawn in lavender on both sides, and the off-board parts and their wires on both. **Rails**, in Settings, tints the supply's copper and ground's; **Off-board** hides the off-board parts and their wires.
 
-![The copper side, flipped: strips, cuts and links, and the wires to the pots and jacks](img/board-copper.png)
+![The copper side, flipped: strips, cuts and links, and the wires to the pots and the tags](img/board-copper.png)
 
 ## Letting the app lay it out
 
@@ -227,7 +235,7 @@ Under **Show**:
 - **Rails**: tint the supply's and ground's copper.
 - **Ratsnest**: the dashed lines joining the pieces of each net on the board that aren't joined yet. Off, only the lines of the part selected or carried.
 - **See-through** (T): the parts faint, so the holes and cuts under them show.
-- **Off-board**: the off-board parts (jacks, pots, the footswitch, Power) and their wires. Off, they're hidden in every view: the parts side, Hide parts, Flip and the layout's review.
+- **Off-board**: the off-board parts (jacks, pots, the footswitch, the tagged wires) and their wires. Off, they're hidden in every view: the parts side, Hide parts, Flip and the layout's review.
 
 Under **While editing**:
 - **Auto-grow**: the board grows to take in what's placed past its edge.
@@ -264,7 +272,7 @@ The board is checked against the circuit every time it opens, so you can go on e
 
 ## In the build package
 
-File → **Export…** offers **Stripboard (PDF)**, and the build package includes `stripboard.pdf` whenever the last save's board to build matches the circuit. It opens with a line saying so (*Every connection on this board matches the circuit (24 nets)*), then the cut list, the link list, the off-board wires numbered (*VR1 (Gain) lug 1 to F2*) and your board notes, the parts side with its wires, the copper side mirrored and not mirrored (each labelled), and a page with the board alone at real size, with a 25.4 mm line to check your printer's scale. The parts list names the board to cut: *Stripboard, 13 × 15 holes, cut to 33 × 38 mm, 0.1" pitch*.
+File → **Export…** offers **Stripboard (PDF)**, and the build package includes `stripboard.pdf` whenever the last save's board to build matches the circuit. It opens with a line saying so (*Every connection on this board matches the circuit (24 nets)*), then the cut list, the link list, the off-board wires numbered (*VR1 (Gain) lug 1 to F2*, *The IN wire to A6*) and your board notes, the parts side with its wires, the copper side mirrored and not mirrored (each labelled), and a page with the board alone at real size, with a 25.4 mm line to check your printer's scale. The parts list names the board to cut: *Stripboard, 13 × 15 holes, cut to 33 × 38 mm, 0.1" pitch*.
 
 A board that no longer matches the circuit is left out of the package, and its index says what doesn't match. See [Export and build](export.md).
 

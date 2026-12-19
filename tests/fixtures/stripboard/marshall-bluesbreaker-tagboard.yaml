@@ -73,8 +73,6 @@ wires:
   - {from: VR1.1, hole: A3}
   - {from: IN.out, hole: A6}
   - {from: GND, hole: A10}
-  - {from: IN.S, hole: D10}
-  - {from: OUT.S, lug: IN.S}
   - {from: VR1.3, hole: K9}
   - {from: VR3.2, hole: U1}
   - {from: OUT.in, hole: U3}

@@ -372,20 +372,24 @@ def test_the_hand_made_rangemaster_layout_passes() -> None:
     assert result.nets == len(connect(RANGEMASTER).members)  # every net is on the board
 
 
-def test_off_board_lugs_are_each_pot_lug_the_jacks_and_the_supply() -> None:
-    """D-375: the parts list's off-board parts in its order (the undrawn jacks with their
-    sleeves on ground), then Power for the supplies no drawn part brings."""
+def test_off_board_lugs_are_each_pot_lug_the_loose_ends_and_the_supply() -> None:
+    """D-375, D-510: the parts list's off-board parts in its order, then the guitar's and
+    amp's tagged wires (no jack drawn: each net's wire), then a tag for each supply no
+    drawn part brings: V-, and the one GND the jacks' sleeves and the supply share."""
     nets = connect(RANGEMASTER)
     board, _ = board_parts(RANGEMASTER, MODELS, TABLE)
     items = off_board_items(RANGEMASTER, nets, board, MODELS)
     assert [(i.ref, i.name, i.kind) for i in items] == [
-        ("VR1", "VR1 (Volume)", "pot"), ("IN", "IN (Input)", "jack"),
-        ("OUT", "OUT (Output)", "jack"), ("power", "Power", "power"),
+        ("VR1", "VR1 (Volume)", "pot"), ("IN", "Input", "end"),
+        ("OUT", "Output", "end"), ("V-", "V-", "supply"), ("GND", "Ground", "supply"),
     ]  # fmt: skip
-    assert [lug.label for lug in items[1].lugs] == ["T", "S"]
+    assert [i.label for i in items] == ["Volume", "", "", "", ""]  # drawn by its ref (D-512)
+    assert [lug.label for lug in items[1].lugs] == ["IN"]  # tags (D-510)
+    assert [lug.label for lug in items[3].lugs] == ["-9V"]  # a supply's tag: its voltage
+    assert items[4].details == "the input and output jacks' sleeves and the supply's ground"
     assert lug_nets(items) == {
-        "VR1.1": "V-", "VR1.2": "C2.1", "VR1.3": "Q1.C", "IN.out": "in", "IN.S": "GND",
-        "OUT.in": "out", "OUT.S": "GND", "V-": "V-", "GND": "GND",
+        "VR1.1": "V-", "VR1.2": "C2.1", "VR1.3": "Q1.C", "IN.out": "in", "OUT.in": "out",
+        "V-": "V-", "GND": "GND",
     }  # fmt: skip
     assert items[0].size == (7, 3)
 
@@ -472,7 +476,21 @@ def test_default_spots_put_pots_on_top_input_right_output_left() -> None:
     spots = default_spots(items, layout_from_data(GOOD))  # 12 × 9
     assert spots["VR1"] == (0, -7)  # above the margin, its bottom 2 strips clear of it
     assert spots["IN"] == (16, 0) and spots["OUT"][0] + items[2].size[0] - 1 == -5
-    assert spots["power"][1] == 13
+    # the supplies bottom left, side by side (a tag's own place once wired: its wire's, D-510)
+    (vx, vy), (gx, gy) = spots["V-"], spots["GND"]
+    assert vy == gy == 13 and max(vx, gx) + items[3].size[0] - 1 <= -5
+    assert abs(vx - gx) >= items[3].size[0]
+
+
+def test_a_tagged_wire_is_wired_from_its_strip_s_end() -> None:
+    """D-510: Wire it for me gives an undrawn jack's wire the free hole nearest either end
+    of a strip of its net, where its tag sits just past the board's edge."""
+    bare = layout_from_data({**GOOD, "wires": []})
+    wired = {w.lug: w.hole for w in wire_for_me(bare, RANGEMASTER, MODELS, TABLE).wires}
+    columns = bare.columns
+    for end in ("IN.out", "OUT.in", "GND"):
+        hole = wired[end]
+        assert hole is not None and min(hole[0], columns - 1 - hole[0]) <= 1, (end, hole)
 
 
 def test_a_missed_cut_is_refused() -> None:
@@ -513,12 +531,13 @@ def test_an_unwired_lug_a_wire_to_nothing_or_a_loose_wire_is_refused() -> None:
 
 
 def test_lugs_wired_together_join_their_nets() -> None:
-    """The output jack's sleeve reaches ground through the input's (D-375); wired to the
-    input instead, it's a short."""
+    """A lug wired to another reaches the board through it (D-375): VR1 lug 1 through the
+    V- tag; wired to the input instead, it's a short."""
     assert check(GOOD).ok
-    wires = [w for w in GOOD["wires"] if w["from"] != "OUT.S"]
-    short = check(edited(wires=[*wires, {"from": "OUT.S", "lug": "IN.out"}]))
-    assert short.faults[0].startswith("The output jack's sleeve and C1's leg at F6 are joined")
+    wires = [w for w in GOOD["wires"] if w["from"] != "VR1.1"]
+    assert check(edited(wires=[*wires, {"from": "VR1.1", "lug": "V-"}])).ok
+    short = check(edited(wires=[*wires, {"from": "VR1.1", "lug": "IN.out"}]))
+    assert short.faults[0].startswith("VR1 lug 1 and C1's leg at F6 are joined")
 
 
 def test_a_wire_in_a_cut_hole_or_beside_a_leg_is_refused() -> None:
@@ -837,7 +856,7 @@ def test_wire_it_for_me_wires_every_lug_to_a_board_that_passes() -> None:
     wired = wire_for_me(bare, RANGEMASTER, MODELS, TABLE)
     assert check_layout(wired, RANGEMASTER, MODELS, TABLE).faults == []
     assert dict(wired.spots)["VR1"] == (2, -8)  # put there by hand: kept
-    assert set(dict(wired.spots)) == {"VR1", "IN", "OUT", "power"}
+    assert set(dict(wired.spots)) == {"VR1", "IN", "OUT", "V-", "GND"}
     assert wire_for_me(bare, RANGEMASTER, MODELS, TABLE) == wired
     with pytest.raises(WiringError, match="Nothing to wire"):
         wire_for_me(wired, RANGEMASTER, MODELS, TABLE)

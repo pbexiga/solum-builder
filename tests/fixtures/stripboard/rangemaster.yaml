@@ -20,8 +20,6 @@ wires:
   - {from: V-, hole: A1}
   - {from: VR1.1, hole: D1}
   - {from: GND, hole: A2}
-  - {from: IN.S, hole: D2}
-  - {from: OUT.S, lug: IN.S}
   - {from: VR1.3, hole: A5}
   - {from: IN.out, hole: A6}
   - {from: VR1.2, hole: A7}

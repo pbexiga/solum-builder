@@ -28,7 +28,7 @@
  */
 
 import { dcText, impedanceText } from "../fixed.js";
-import { GRID, pointOnWire, route, snap, snapPoint, wireEnds } from "../editor/edit.js";
+import { GRID, looseEnds, pointOnWire, route, snap, snapPoint, wireEnds } from "../editor/edit.js";
 import { crossings } from "../editor/router.js";
 import { problemMarks } from "../problems.js";
 import { labelText, placeText, plugPoint, rotateOffset, supplySymbol, supplyText, symbol, TEXT_LINE, TEXT_SIZE, textBox, textLines, typeLine, typeSet, valueLine } from "./symbols.js";
@@ -41,6 +41,8 @@ const GRID_EXTENT = 100000; // the grid rect's half-size, schematic units
 const GRID_MIN_PX = 14;
 const FOUND_MS = 1600; // how long Find part rings the part
 const HOP = 4; // radius of the hop where wires cross
+/** The guitar's and the amp's signal pin and the middle of its lead, where their net's name is said (D-511). */
+const END_LEADS = /** @type {Record<string, [string, number[]]>} */ ({ guitar: ["out", [14, 0]], amp: ["in", [-15, 0]] });
 const MARK = 7; // a problem mark's size, schematic units
 const MARK_GAP = 9; // between marks on one spot, side by side
 const MAX_FIT_SCALE = 2; // screen pixels per schematic unit when fitting a small circuit // closest the grid dots are drawn, in screen pixels
@@ -244,11 +246,13 @@ export class Schematic {
       el("line", { ...attrs, class: "hit" }, wires);
     });
     // a wire crossing another without connecting hops over it (D-063)
+    // each part names the two wires (`data-hop`), so a drag re-laying either hides it too
     for (const c of crossings(view.wires)) {
       const [x, y] = c.at;
-      el("line", { x1: x - HOP, y1: y, x2: x + HOP, y2: y, class: "hop-mask" }, wires);
-      el("path", { d: `M${x},${y - HOP} L${x},${y + HOP}`, class: "wire hop", "data-net": view.wires[c.over].net ?? "" }, wires);
-      el("path", { d: `M${x - HOP},${y} A${HOP},${HOP} 0 0 1 ${x + HOP},${y}`, class: "wire hop", "data-net": view.wires[c.wire].net ?? "" }, wires);
+      const hop = `${c.wire},${c.over}`;
+      el("line", { x1: x - HOP, y1: y, x2: x + HOP, y2: y, class: "hop-mask", "data-hop": hop }, wires);
+      el("path", { d: `M${x},${y - HOP} L${x},${y + HOP}`, class: "wire hop", "data-net": view.wires[c.over].net ?? "", "data-hop": hop }, wires);
+      el("path", { d: `M${x - HOP},${y} A${HOP},${HOP} 0 0 1 ${x + HOP},${y}`, class: "wire hop", "data-net": view.wires[c.wire].net ?? "", "data-hop": hop }, wires);
     }
     for (const [x, y] of view.junctions) el("circle", { cx: x, cy: y, r: 2.6, class: "junction filled" }, wires);
 
@@ -278,8 +282,21 @@ export class Schematic {
     const ends = el("g", { class: "wire-ends" }, root);
     for (const end of wireEnds(view)) {
       const [cx, cy] = end.pos;
-      if (end.kind !== "bend") el("circle", { cx, cy, r: 2, class: `wire-end ${end.kind}` }, ends);
+      if (end.kind === "pin") el("circle", { cx, cy, r: 2, class: "wire-end pin" }, ends);
       el("circle", { cx, cy, r: 4, class: "end-hit", "data-net": end.net, "data-at": end.pos.join(",") }, ends);
+    }
+    // every loose end (D-513): an open circle where its net has no name (wire it, or label
+    // it); filled, with the name beside it, where it has one, as a label would be. Problems
+    // still warns while nothing else has that name
+    for (const end of looseEnds(view)) {
+      const [cx, cy] = end.pos;
+      const g = el("g", { class: `loose-end${end.named ? " named" : ""}`, "data-net": end.net, "data-at": end.pos.join(",") }, ends);
+      el("circle", { cx, cy, r: 2.2, class: `wire-end loose${end.named ? " named" : ""}` }, g);
+      if (!end.named || view.labels.some((/** @type {any} */ lb) => lb.net === end.net)) continue; // a name said once
+      // under the line when it points sideways: Problems' mark sits above it (`drawMarks`)
+      const at = labelText(end.pos, end.side);
+      const y = end.side[1] === 0 ? cy + 9 : at.y;
+      el("text", { x: at.x, y, "text-anchor": at.anchor, class: "loose-name" }, g).textContent = end.net;
     }
     root.appendChild(this.dcLayer);
     root.appendChild(this.zLayer);
@@ -331,6 +348,17 @@ export class Schematic {
       el("text", { x: p.pos[0] + dx, y: p.pos[1] + dy, "text-anchor": anchor, class: "pin-number" }, text).textContent = number;
     }
     if (p.draw?.unused) g.classList.add("unused"); // a chip's spare half, a tube's spare triode: not simulated
+    // the guitar input and the amp name their net (D-511): said over their lead, unless a
+    // label on the net says it already, or the lead is a loose end, which says it (D-513);
+    // a label of that name anywhere joins it
+    const end = END_LEADS[p.type];
+    const pin = end && p.pins.find((/** @type {any} */ x) => x.name === end[0]);
+    const loose = pin && looseEnds({ parts: [p], labels: this.view?.labels ?? [], wires: this.view?.wires ?? [] }).some((e) => e.pos[0] === pin.pos[0] && e.pos[1] === pin.pos[1]);
+    const named = pin?.net && !String(pin.net).includes(".") && !loose && !this.view?.labels.some((/** @type {any} */ lb) => lb.net === pin.net);
+    if (end && named) {
+      const [dx, dy] = rotateOffset(end[1], p.rot);
+      el("text", { x: p.pos[0] + dx, y: p.pos[1] + dy - 3, "text-anchor": "middle", class: "end-net", "data-net": pin.net }, text).textContent = pin.net;
+    }
   }
 
   /** Re-draw one switch at a new position (knob change). @param {string} ref @param {number} position */
@@ -676,7 +704,8 @@ export class Schematic {
   /**
    * Show how wires will be re-laid while dragging: the new ones as a ghost; the ones they
    * replace hidden, with the end and junction dots only they had (left showing, they
-   * looked like wires stuck behind until the drop, the user, D-095). Null clears it.
+   * looked like wires stuck behind until the drop, the user, D-095), and the hops where
+   * they crossed another wire. Null clears it.
    * @param {{added: any[], removed: number[]} | null} diff
    */
   showRelay(diff) {
@@ -694,9 +723,17 @@ export class Schematic {
       if (removed) line.classList.add("relaying");
       for (const p of ends) (removed ? left : kept).add(p);
     }
+    for (const hop of this.svg.querySelectorAll("[data-hop]")) {
+      if ((hop.getAttribute("data-hop") ?? "").split(",").some((i) => gone.has(i))) hop.classList.add("relaying");
+    }
     for (const dot of this.svg.querySelectorAll("circle.junction, circle.wire-end")) {
       const at = `${dot.getAttribute("cx")},${dot.getAttribute("cy")}`;
       if (left.has(at) && !kept.has(at)) dot.classList.add("relaying");
+    }
+    // a re-laid wire's loose end: its name too, not only its circle (D-513)
+    for (const end of this.svg.querySelectorAll(".loose-end")) {
+      const at = end.getAttribute("data-at") ?? "";
+      if (left.has(at) && !kept.has(at)) end.classList.add("relaying");
     }
     const g = el("g", { class: "ghost relay" }, this.overlay);
     for (const w of diff.added) el("line", { x1: w.from[0], y1: w.from[1], x2: w.to[0], y2: w.to[1] }, g);
@@ -920,6 +957,8 @@ export class Schematic {
           ...items.parts.flatMap((ref) => [...this.svg.querySelectorAll(`[data-ref="${CSS.escape(ref)}"], [data-for="${CSS.escape(ref)}"]`)]),
           ...[...items.labels, ...(press.carried ?? [])].flatMap((i) => [...this.svg.querySelectorAll(`[data-label="${i}"]:not(line), [data-dc-label="${i}"]`)]),
           ...pins.flatMap((at) => [...this.dcLayer.querySelectorAll(`[data-at="${at}"]`)]),
+          // a loose end's circle and name on a moved part's pin go with it (D-513)
+          ...pins.flatMap((at) => [...this.svg.querySelectorAll(`.loose-end[data-at="${at}"]`)]),
           ...(items.texts ?? []).flatMap((i) => [...this.svg.querySelectorAll(`[data-text="${i}"]`)]),
         ];
         for (const node of nodes) {

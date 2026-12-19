@@ -18,6 +18,7 @@ from solum.export import (
     bom,
     bom_csv,
     bom_page,
+    jackless_ends,
     pdf,
     schematic_page,
     schematic_sheet,
@@ -40,14 +41,14 @@ def lines_of(builder: CircuitBuilder) -> list[BomLine]:
 
 def test_the_ts808_parts_list_matches_its_file() -> None:
     """Checked by hand against library/starters/ts808.json: 17 resistors, 11 capacitors,
-    2 diodes, 2 transistors, one RC4558 (its power unit isn't another chip), 3 pots, and the
-    input and output jacks (none drawn)."""
+    2 diodes, 2 transistors, one RC4558 (its power unit isn't another chip), 3 pots; no
+    jacks, since none is drawn (D-510: the board shows loose wire ends instead)."""
     lines = parts(bom(load_circuit(LIBRARY / "starters" / "ts808.json"), MODELS))
     by_part: dict[str, int] = {}
     for line in lines:
         by_part[line.part] = by_part.get(line.part, 0) + line.quantity
     assert by_part == {"Resistor": 17, "Capacitor": 11, "Diode": 2, "Transistor": 2,
-                       "Op-amp": 1, "Pot": 3, "Jack": 2}  # fmt: skip
+                       "Op-amp": 1, "Pot": 3}  # fmt: skip
     ten_k = next(x for x in lines if x.part == "Resistor" and x.value == "10k")
     assert ten_k.refs == ("R3", "R5", "R9", "R14", "R32", "R33", "R35")
     assert ten_k.details == "¼ W" and ten_k.where == "board"
@@ -67,7 +68,6 @@ def test_the_ts808_parts_list_matches_its_file() -> None:
     pots = [x for x in lines if x.part == "Pot"]
     assert all(x.where == "off-board" for x in pots)
     assert {x.refs for x in pots} == {("VR1 (Distortion)",), ("VR2 (Tone)",), ("VR3 (Level)",)}
-    assert lines[-1].part == "Jack" and lines[-1].refs == ("IN (Input)", "OUT (Output)")
 
 
 def test_identical_parts_group_and_different_ones_do_not() -> None:
@@ -214,9 +214,10 @@ def test_watts() -> None:
     assert watts_text(2.0) == "2 W"
 
 
-def test_one_drawn_jack_leaves_the_other_end_counted() -> None:
-    """A jack drawn on the input (its tip on the guitar's net) stands for IN; the output
-    still needs one. A drawn jack is matched by its wiring, else by its label."""
+def test_a_drawn_jack_stands_for_its_end_and_only_drawn_jacks_are_listed() -> None:
+    """A jack drawn on the input (its tip on the guitar's net) stands for IN; the output is
+    left a loose end, and no jack is listed for it (D-510). A drawn jack is matched by its
+    wiring, else by its label."""
     wired = lines_of(
         CircuitBuilder()
         .part("IN", "guitar", "in")
@@ -225,15 +226,17 @@ def test_one_drawn_jack_leaves_the_other_end_counted() -> None:
         .part("OUT", "amp", "out")
     )
     jacks = [(x.details, x.refs) for x in wired if x.part == "Jack"]
-    assert jacks == [("TRS", ("J1",)), ("TS", ("OUT (Output)",))]
-    labelled = lines_of(
+    assert jacks == [("TRS", ("J1",))]
+    labelled = (
         CircuitBuilder()
         .part("IN", "guitar", "in")
         .part("R1", "resistor", "in", "out", value="1k")
         .part("OUT", "amp", "out")
         .part("J2", "jack", "x", "GND", label="Output")
+        .build()
     )
-    assert [x.refs for x in labelled if x.part == "Jack"] == [("IN (Input)", "J2 (Output)")]
+    assert [x.refs for x in bom(labelled, MODELS) if x.part == "Jack"] == [("J2 (Output)",)]
+    assert [p.ref for p in jackless_ends(labelled)] == ["IN"]
 
 
 def test_hardware_follows_the_parts() -> None:

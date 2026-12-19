@@ -42,14 +42,16 @@ from solum.stripboard.footprints import (
     outline_overlap,
 )
 from solum.stripboard.offboard import (
-    POWER,
-    SLEEVE,
+    FLAGS,
+    SUPPLY,
     TUBE_PIN_WORDS,
     OffItem,
     default_spots,
     lug_nets,
     off_board_items,
+    without_spare_wires,
 )
+from solum.stripboard.size import used_holes
 from solum.words import listed
 
 Terminal = PinRef | str  # a board part's pin, or an off-board lug ("VR1.1", "IN.S", "V+")
@@ -71,14 +73,12 @@ class Checked:
 
 
 def end_words(end: str, said: Mapping[str, str] | None = None) -> str:
-    """An off-board lug in words: "the input", "the input jack's sleeve", "ground", "the V-
+    """An off-board lug in words: "the input", "the input's ground", "ground", "the V-
     supply", "VR1 lug 1", "V1A plate"; a tube's as its lug says it (`said`, `lug_words`:
     an ECC88's pin 9 is its screen, D-482)."""
     if said and end in said:
         return said[end]
-    named = {"IN.out": "the input", "OUT.in": "the output", GROUND: "ground",
-             f"IN.{SLEEVE}": "the input jack's sleeve",
-             f"OUT.{SLEEVE}": "the output jack's sleeve"}  # fmt: skip
+    named = {"IN.out": "the input", "OUT.in": "the output", GROUND: "ground"}
     if end in named:
         return named[end]
     ref, dot, pin = end.partition(".")
@@ -587,7 +587,9 @@ def read_layout(layout: Layout, circuit: Circuit, models: ModelLibrary,
     board, unboardable = board_parts(circuit, models, table)
     chosen = chosen_where(circuit)
     off_board = {p.ref for p in circuit.parts if built_where(p, chosen) != "board"}
-    items = off_board_items(circuit, nets, board, models)
+    wired = {end for w in layout.wires for end in (w.lug, w.to) if end}
+    items = off_board_items(circuit, nets, board, models, wired)
+    layout = without_spare_wires(layout, items, circuit)
     ends = lug_nets(items)
     count: dict[str, int] = defaultdict(int)
     for part in board.values():
@@ -759,8 +761,8 @@ class Progress:
     `stale` parts no longer in the circuit (D-376: placed, beside the board, or wired to);
     `warnings` what to look at but may be meant (`placement_warnings`); `overlaps`
     bodies touching or past the edge, `dismissed` the ones the builder dismissed, `notes` theirs
-    with why each is out of date
-    (D-398); `done` the full check passes; `shorted` the
+    with why each is out of date (D-398); `tags` where each tagged wire not wired yet
+    would go (`tag_spots`, D-510); `done` the full check passes; `shorted` the
     copper carrying two nets (D-374); `rails` the copper carrying only a rail, V+, V- or
     GND, by net, as runs (D-381)."""
 
@@ -782,6 +784,7 @@ class Progress:
     overlaps: list[Overlap] = field(default_factory=list)
     dismissed: list[Overlap] = field(default_factory=list)
     notes: list[NoteState] = field(default_factory=list)
+    tags: dict[str, Hole | str] = field(default_factory=dict)  # D-510, `tag_spots`
 
     @property
     def nets_done(self) -> int:
@@ -966,7 +969,45 @@ def progress(layout: Layout, circuit: Circuit, models: ModelLibrary,
                     r.unboardable, nets, legs, faults, stale, warnings, done,
                     runs(red), _rails(by_group, copper),
                     _choices(r, circuit, models, table), overlaps, dismissed,
-                    note_states(layout, touching))  # fmt: skip
+                    note_states(layout, touching), tag_spots(r))  # fmt: skip
+
+
+def strip_end(free: Iterable[Hole], columns: int) -> Hole:
+    """Of `free` holes, the one nearest either end of its strip (then the top strip, then
+    the left): where a tagged wire starts, its tag just past the board's edge (D-510)."""
+    return min(free, key=lambda h: (min(h[0], columns - 1 - h[0]), h[1], h[0]))
+
+
+def tag_spots(r: Reading) -> dict[str, Hole | str]:
+    """Where each tagged wire (an undrawn jack's or supply's, D-510) not wired yet would go,
+    as *Wire it for me* would wire it: the free hole nearest a strip end on copper carrying
+    its net and no other (`strip_end`); its net not on the board, another lug of its net."""
+    holes, _ = joined_groups(r.layout)
+    clean = {g: next(iter(nets)) for g, nets in groups_by_net(r).items() if len(nets) == 1}
+    taken = set(used_holes(r.layout, r.board))
+    wired = {t for t in r.groups if isinstance(t, str)}
+    found: dict[str, Hole | str] = {}
+    for item in r.items:
+        if item.shape != FLAGS:
+            continue
+        for lug in item.lugs:
+            if lug.end not in r.needed or lug.end in wired:
+                continue
+            free = [h for h, g in holes.items() if clean.get(g) == lug.net and h not in taken]
+            mates = sorted(e for e, net in r.ends.items()
+                           if net == lug.net and e != lug.end and not _tagged(r, e))  # fmt: skip
+            if free:
+                hole = strip_end(free, r.layout.columns)
+                found[lug.end] = hole
+                taken.add(hole)
+            elif mates:
+                found[lug.end] = mates[0]
+    return found
+
+
+def _tagged(r: Reading, end: str) -> bool:
+    """Whether the lug `end` is a tagged wire's (D-510)."""
+    return any(item.shape == FLAGS for item in r.items for lug in item.lugs if lug.end == end)
 
 
 def _choices(r: Reading, circuit: Circuit, models: ModelLibrary,
@@ -982,7 +1023,7 @@ def _choices(r: Reading, circuit: Circuit, models: ModelLibrary,
         found[ref] = Choice("board", ref in chosen, why)
     for item in r.items:
         refs = sorted({lug.end.split(".")[0] for lug in item.lugs} & kinds.keys())
-        if item.ref == POWER or not refs:
+        if item.kind == SUPPLY or not refs:
             continue
         part = kinds[refs[0]]
         single = len(refs) == 1

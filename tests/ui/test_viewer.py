@@ -731,3 +731,25 @@ def test_no_power_says_so_in_the_banner_and_shows_no_voltages(page: Page, base_u
     wait_for_update(page, before)
     expect(banner).to_be_hidden()
     expect(page.locator("#dc-body")).to_contain_text("V+")
+
+
+def test_trimmers_turn_in_a_closed_fold_under_the_knobs(page: Page, base_url: str) -> None:
+    """D-512: the trimmers in Knobs' closed *Trimmers (advanced)* fold, after the knobs and
+    switches; one turns as a knob does (played, not saved); one its bias target sets is
+    named with why, and has no slider."""
+    open_circuit(page, base_url, "tone-bender-mk2-mode")
+    fold = page.locator("#knobs-trimmers")
+    expect(fold).not_to_have_attribute("open", "")
+    expect(fold.locator("summary")).to_have_text("Trimmers (advanced)")
+    # only in the fold
+    expect(page.locator("#knobs-body > .knob[data-knob^='TR']")).to_have_count(0)
+    fold.locator("summary").click()
+    expect(fold.locator('.knob.held[data-knob="TR1"]')).to_contain_text("Set by its target")
+    expect(fold.locator('input[data-ref="TR1"]')).to_have_count(0)
+    curve = "document.getElementById('frequency-plot')._plot.data[1].join()"
+    before = page.evaluate(curve)
+    turn(page, "TR2", 0.9)
+    assert page.evaluate(curve) != before  # the curve follows it
+    expect(page.locator("#dirty")).to_be_hidden()  # played, not saved
+    expect(fold).to_have_attribute("open", "")  # the re-render keeps it open
+    expect(page.locator("#knobs-opening")).to_be_enabled()

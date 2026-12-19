@@ -194,25 +194,32 @@ const listed = (names) => (names.length < 2 ? names.join("") : `${names.slice(0,
 
 /**
  * The box after renaming a part or net that notes mention (9d4, the user's design; over
- * the middle of the drawing, D-271): "C7 is mentioned in 2 notes (it's C9 now)", with
- * Show, Replace and Close. It also lists the notes that already use the new name (after
- * an earlier Replace, or a name the part had before), for information. Replace changes every
- * whole-word mention (one undo step); Show lists them in place, each with the text around
- * it and a tick box, and Replace then changes the ticked ones; a note's name opens it in
- * the Notes pane; ✕ closes it with nothing changed. Never automatic. After any other edit
- * it looks again, and goes when nothing is left to replace or the rename was undone.
+ * the middle of the drawing, D-271): "C7 is mentioned in 2 notes (it's C9 now)". The
+ * mentions are listed straight away (D-514), each with the text around it and a tick box,
+ * the first five and the rest behind "Show N more". Replace changes every ticked whole-word
+ * mention, listed or not, in one undo step, and says how many; nothing closes the box but
+ * Close (the user): what was replaced stays in the list, marked *Updated*, and what was
+ * left unticked stays unticked. It also lists the notes that already used the new name,
+ * for information. A note's name opens it in the Notes pane. Never automatic. After any
+ * other edit it looks again (an undo brings the old mentions back), and goes once the
+ * rename itself is undone.
  * @param {HTMLElement} host
  * @param {{circuit: () => Circuit | null, edit: (next: Circuit, label: string) => Promise<string | null>,
  *   open: (where: import("./notes-logic.js").Where) => void}} deps
  */
 export function renameNotice(host, deps) {
+  const SHOWN = 5; // mentions listed of each kind before "Show N more" (the user)
+  /** @typedef {import("./notes-logic.js").Mention} Mention */
   /** @type {import("./notes-logic.js").Rename[]} */ let renames = [];
   let expanded = false;
-  /** @type {Set<string>} mentions unticked, by `whereKey|field|start` */ let unticked = new Set();
+  /** @type {Set<string>} mentions unticked, by `id` */ let unticked = new Set();
+  /** @type {Set<string>} the note fields a Replace changed, by `fieldKey`: their new names are *Updated* */ let changed = new Set();
   let error = "";
 
-  /** @param {import("./notes-logic.js").Mention} m */
-  const id = (m) => `${whereKey(m.where)}|${m.field}|${m.start}`;
+  /** A mention by its note and the words around it, so a tick outlasts a Replace elsewhere. @param {Mention} m */
+  const id = (m) => `${fieldKey(m)}|${m.before}|${m.after}`;
+  /** @param {Mention} m */
+  const fieldKey = (m) => `${whereKey(m.where)}|${m.field}`;
 
   /** Whether the renamed names are still there (an undo takes them away). @param {Circuit} c */
   function stillRenamed(c) {
@@ -228,48 +235,57 @@ export function renameNotice(host, deps) {
 
   function draw() {
     const c = deps.circuit();
-    const live = c && renames.length && stillRenamed(c);
-    const found = live ? mentions(c, renames) : [];
-    // notes that already use the new name (an earlier Replace, or a name the part had before)
-    const already = live ? mentions(c, renames.map((r) => ({ from: r.to, to: r.to }))) : [];
-    if (!c || !(found.length + already.length)) return hide();
-    const names = (/** @type {import("./notes-logic.js").Mention[]} */ ms) => [...new Set(ms.map((m) => m.from))];
-    const froms = names(found);
-    const tos = froms.map((f) => /** @type {import("./notes-logic.js").Rename} */ (renames.find((r) => r.from === f)).to);
-    const nows = names(already);
+    if (!c || !renames.length || !stillRenamed(c)) return hide();
+    // the old names and the new, in note order: an old name is to change; a new one in a
+    // note a Replace changed is *Updated*, elsewhere it was already there
+    const all = mentions(c, [...renames, ...renames.map((r) => ({ from: r.to, to: r.to }))]);
+    const olds = new Set(renames.map((r) => r.from));
+    const found = all.filter((m) => olds.has(m.from));
+    const updated = all.filter((m) => !olds.has(m.from) && changed.has(fieldKey(m)));
+    const already = all.filter((m) => !olds.has(m.from) && !changed.has(fieldKey(m)));
+    if (!found.length && !updated.length && !already.length) return hide();
+    const toChange = all.filter((m) => olds.has(m.from) || changed.has(fieldKey(m)));
+    // the names mentioned (a chip's halves: only those the notes name)
+    const froms = [...new Set((found.length ? found : updated).map((m) => m.from))];
+    const pairs = found.length ? renames.filter((r) => froms.includes(r.from)) : renames;
+    const tos = [...new Set(pairs.map((r) => r.to))];
     const notes = (/** @type {number} */ n) => `${n} note${n > 1 ? "s" : ""}`;
-    const button = (/** @type {string} */ label, /** @type {string} */ name, /** @type {() => void} */ run, /** @type {string} */ title, cls = "") => {
-      const b = h("button", { type: "button", "data-action": name, title, ...(cls ? { class: cls } : {}) }, [label]);
+    const ticked = found.filter((m) => !unticked.has(id(m))).length;
+    const button = (/** @type {string} */ label, /** @type {string} */ name, /** @type {() => void} */ run, /** @type {string} */ title, cls = "", off = false) => {
+      const b = h("button", { type: "button", "data-action": name, title, ...(cls ? { class: cls } : {}), ...(off ? { disabled: "" } : {}) }, [label]);
       b.addEventListener("click", run);
       return b;
     };
     const said = [];
-    if (found.length) {
-      said.push(h("strong", {}, [listed(froms)]), ` ${froms.length > 1 ? "are" : "is"} mentioned in ${notes(notesCount(found))} (${froms.length > 1 ? "now" : "it\u2019s"} ${listed(tos)}${froms.length > 1 ? "" : " now"}).`);
-    } else {
-      said.push(`No note mentions ${listed(renames.map((r) => r.from))}.`);
-    }
-    if (already.length) said.push(` ${notes(notesCount(already))} already say${notesCount(already) > 1 ? "" : "s"} `, h("strong", {}, [listed(nows)]), ".");
-    const row = (/** @type {import("./notes-logic.js").Mention} */ m, /** @type {boolean} */ tickable) => {
+    if (found.length) said.push(h("strong", {}, [listed(froms)]), ` ${froms.length > 1 ? "are" : "is"} mentioned in ${notes(notesCount(found))} (${froms.length > 1 ? "now" : "it\u2019s"} ${listed(tos)}${froms.length > 1 ? "" : " now"}).`);
+    else if (updated.length) said.push("Every mention of ", h("strong", {}, [listed(renames.map((r) => r.from))]), ` now says ${listed(renames.map((r) => r.to))}.`);
+    else said.push(`No note mentions ${listed(renames.map((r) => r.from))}.`);
+    if (updated.length && found.length) said.push(` ${updated.length} updated.`);
+    if (already.length) said.push(` ${notes(notesCount(already))} already say${notesCount(already) > 1 ? "" : "s"} `, h("strong", {}, [listed([...new Set(already.map((m) => m.from))])]), ".");
+    const row = (/** @type {Mention} */ m) => {
       const name = button(m.label, "open", () => deps.open(m.where), "Open this note in the Notes pane to edit it by hand", "link-button");
       const text = h("span", { class: "mention-text" }, [m.before, h("mark", {}, [m.from]), m.after]);
-      if (!tickable) return h("li", {}, [name, ": ", text]);
+      if (!olds.has(m.from)) {
+        // in the tick's place, a ✓ (the new name in its colour): changed by a Replace
+        if (!changed.has(fieldKey(m))) return h("li", {}, [name, ": ", text]);
+        return h("li", { class: "updated", title: "Updated by Replace" }, [h("span", { class: "updated-tag", role: "img", "aria-label": "Updated" }, ["\u2713"]), " ", name, ": ", text]);
+      }
       const tick = /** @type {HTMLInputElement} */ (h("input", { type: "checkbox", "aria-label": `Replace this ${m.from}` }));
       tick.checked = !unticked.has(id(m));
-      tick.addEventListener("change", () => { if (tick.checked) unticked.delete(id(m)); else unticked.add(id(m)); });
+      tick.addEventListener("change", () => { if (tick.checked) unticked.delete(id(m)); else unticked.add(id(m)); draw(); });
       return h("li", {}, [tick, " ", name, ": ", text]);
     };
-    const lists = expanded
-      ? [
-          ...(found.length ? [h("h3", {}, [`To change to ${listed(tos)}`]), h("ul", { class: "mentions" }, found.map((m) => row(m, true)))] : []),
-          ...(already.length ? [h("h3", {}, [`Already say ${listed(nows)}`]), h("ul", { class: "mentions" }, already.map((m) => row(m, false)))] : []),
-        ]
-      : [];
-    const buttons = [
-      button(expanded ? "Hide" : "Show", "show", () => { expanded = !expanded; draw(); }, "List each mention, to choose which to change"),
-      ...(found.length ? [button("Replace", "replace", () => replace(found), expanded ? "Change the ticked mentions to the new name" : "Change every mention to the new name (Undo takes it back)", "primary")] : []),
+    const first = (/** @type {Mention[]} */ ms) => (expanded ? ms : ms.slice(0, SHOWN));
+    const more = Math.max(0, toChange.length - SHOWN) + Math.max(0, already.length - SHOWN);
+    const lists = [
+      ...(toChange.length ? [h("h3", {}, [`To change to ${listed(tos)}`]), h("ul", { class: "mentions" }, first(toChange).map(row))] : []),
+      ...(already.length ? [h("h3", {}, [`Already say ${listed([...new Set(already.map((m) => m.from))])}`]), h("ul", { class: "mentions" }, first(already).map(row))] : []),
     ];
-    const close = button("Close", "close", hide, "Close, changing nothing", "sheet-close");
+    const buttons = [
+      ...(more ? [button(expanded ? "Show fewer" : `Show ${more} more`, "show", () => { expanded = !expanded; draw(); }, expanded ? "List only the first few of each" : "List every mention")] : []),
+      ...(found.length ? [button(`Replace ${ticked}`, "replace", () => replace(found), "Change the ticked mentions to the new name, the ones not listed too (Undo takes it back)", "primary", !ticked)] : []),
+    ];
+    const close = button("Close", "close", hide, "Close this box (the notes stay as they are now)", "sheet-close");
     const title = `Renamed ${renames[0].from} to ${renames[0].to}`; // a chip's name first (IC1 to IC2)
     host.replaceChildren(h("div", { class: "sheet rename-sheet", role: "dialog", "aria-label": "Notes that mention the renamed name" }, [
       h("div", { class: "sheet-head" }, [h("h2", { class: "sheet-title" }, [title]), close]),
@@ -277,22 +293,22 @@ export function renameNotice(host, deps) {
         h("p", {}, said),
         ...lists,
         ...(error ? [h("p", { class: "error", role: "alert" }, [error])] : []),
-        h("div", { class: "ask-buttons" }, buttons),
+        ...(buttons.length ? [h("div", { class: "ask-buttons" }, buttons)] : []),
       ]),
     ]));
     host.hidden = false;
   }
 
-  /** @param {import("./notes-logic.js").Mention[]} found */
+  /** @param {Mention[]} found */
   async function replace(found) {
     const c = deps.circuit();
     if (!c) return;
-    const picked = expanded ? found.filter((m) => !unticked.has(id(m))) : found;
-    if (!picked.length) return hide();
+    const picked = found.filter((m) => !unticked.has(id(m)));
+    if (!picked.length) return;
     const what = [...new Set(picked.map((m) => `${m.from} with ${m.to}`))].join(", ");
+    for (const m of picked) changed.add(fieldKey(m)); // first: the edit redraws through `update`
     error = (await deps.edit(replaceMentions(c, picked), `Replace ${what} in notes`)) ?? "";
-    if (error) draw();
-    else hide();
+    draw();
   }
 
   return {
@@ -301,14 +317,13 @@ export function renameNotice(host, deps) {
       renames = made;
       expanded = false;
       unticked = new Set();
+      changed = new Set();
       error = "";
       draw();
     },
-    /** The circuit changed: look again (some mentions may have gone; ticks are by place, so they reset). */
+    /** The circuit changed: look again (an undo may bring mentions back, or the old name). */
     update() {
-      if (!renames.length) return;
-      unticked = new Set();
-      draw();
+      if (renames.length) draw();
     },
     hide,
   };

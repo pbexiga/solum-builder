@@ -1564,7 +1564,15 @@ def test_off_board_parts_lugs_and_wires_are_drawn_where_they_sit(js: Page) -> No
           wires: board.wires.map((w) => b.wireLine(w, lugs)),
           spot: b.spotFor(pot, [10, -5]),
           out: [b.isOut(pot, board), b.isOut(jack, board), b.isOut(jack, b.readBoard({ size: [1, 1] }))],
-          refs: [b.itemRefs(pot), b.itemRefs({ ...jack, kind: 'power' })],
+          refs: [b.itemRefs(pot), b.itemRefs({ ...jack, kind: 'supply' })],
+          flags: b.isOut({ ...jack, shape: 'flags' }, b.readBoard({ size: [1, 1] })),
+          tags: (() => {
+            const tagged = b.readBoard({ size: [10, 4], wires: [{ from: 'IN.out', hole: 'B2' }, { from: 'OUT.in', hole: 'I3' }, { from: 'V-', lug: 'VR1.2' }] });
+            const at = { 'VR1.2': { end: 'VR1.2', label: '2', x: 30, y: -50, box: { x: -5, y: -75, w: 70, h: 20 } } };
+            const lug = (end) => ({ end, label: 'X', x: -40, y: 0 });
+            return [b.tagAt(lug('IN.out'), tagged, at), b.tagAt(lug('OUT.in'), tagged, at), b.tagAt(lug('V-'), tagged, at),
+              b.tagAt(lug('GND'), tagged, at, [0, 3]), b.tagAt(lug('V+'), tagged, at)];
+          })(),
           line: b.netsLine({ nets: [{}, {}], nets_done: 1, wires_to_go: ['VR1.2'], loose: 1 }),
           done: b.netsLine({ nets: [{}], nets_done: 1, wires_to_go: [], loose: 0 }),
         };
@@ -1592,7 +1600,17 @@ def test_off_board_parts_lugs_and_wires_are_drawn_where_they_sit(js: Page) -> No
     assert loose["loose"] is True and loose["y2"] > loose["y1"]
     assert got["spot"] == [7, -6]
     assert got["out"] == [True, True, False]
-    assert got["refs"] == [["VR1"], []]
+    assert got["refs"] == [["VR1"], []]  # a supply's symbol stands for no part
+    # a tagged wire (no jack drawn, D-510) is always beside the board; its tag at its wire's
+    # free end just past the edge, the side nearer its hole; under a pot's lug pointing up;
+    # not wired, hollow where its wire would go (the check's `tags`), else where it was put
+    assert got["flags"] is True
+    left, right, under, hollow, unplaced = got["tags"]
+    assert (left["x"], left["y"], left["side"], left["wired"]) == (-15, 10, -1, True)  # B2
+    assert (right["x"], right["y"], right["side"]) == (105, 20, 1)  # I3
+    assert (under["x"], under["y"], under["side"]) == (30, -30, 0)
+    assert (hollow["x"], hollow["y"], hollow["wired"], hollow["from"]) == (-15, 30, False, [0, 30])
+    assert (unplaced["x"], unplaced["y"], unplaced["wired"]) == (-40, 0, False)
     assert got["line"] == "1 of 2 nets done; 1 lug to wire, 1 loose."
     assert got["done"] == "All 1 nets done."
 
@@ -1628,7 +1646,6 @@ def test_off_board_wires_are_routed_round_the_parts_and_hop_where_they_cross(js:
           routes, moved, cross, yielded, k, onto,
           snaps: [b.runAt([[0, 0], [0, 30], [90, 30], [90, 40]], 1, [0, 47], board), b.runAt([[-60, 0], [-60, 10], [-23, 10], [-23, 40]], 2, [-23.4, 0], board)],
           path: b.routePath([[0, 0], [100, 0], [100, 50]], cross[0]),
-          along: b.pointAlong([[0, 0], [10, 0], [10, 10]], 15),
         };
         """,
     )
@@ -1681,7 +1698,6 @@ def test_off_board_wires_are_routed_round_the_parts_and_hop_where_they_cross(js:
     ]  # a gap's middle over the board; the half-hole grid beside it
     assert got["cross"] == [[[0, 50]], []]  # the level run hops, the upright doesn't
     assert "A3,3 0 0 1 53,0" in got["path"] and "Q100,0" in got["path"]
-    assert got["along"] == [10, 5]
 
 
 def test_a_wire_drops_into_its_hole_between_bodies_and_never_runs_through_a_name(
@@ -2125,3 +2141,16 @@ def test_add_a_models_part_types_in_words(js: Page) -> None:
                             "The simulator couldn't run TIP120 as a bjt, so it can't be added",
                             "Held off, TL072 passes 1.44 mA at its gate"]  # fmt: skip
     assert (got["best"], got["odd"], got["none"]) == ("mosfet", "ota", None)
+
+
+def test_a_part_s_label_on_the_board(js: Page) -> None:
+    """D-512: a placed part's label found by its ref or a part on it (a dual pot's gang)."""
+    got = run(
+        js,
+        """
+        const b = await m('board/board-logic.js');
+        const circuit = { parts: [{ ref: 'TR1', label: 'Boost' }, { ref: 'VR1A', label: 'Gain' }, { ref: 'R1' }] };
+        return [b.labelOf(circuit, 'TR1', ['TR1']), b.labelOf(circuit, 'VR1', ['VR1A']), b.labelOf(circuit, 'R1', ['R1'])];
+        """,
+    )
+    assert got == ["Boost", "Gain", ""]

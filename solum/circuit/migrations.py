@@ -1183,6 +1183,83 @@ def _v51_to_v52(data: Data) -> Data:
     return {**rest, "boards": [{"name": "A", "layout": layout}], "build": "A"}
 
 
+OLD_POWER = "power"  # v52's one off-board part for every supply no drawn part brought
+
+
+def _v52_to_v53(data: Data) -> Data:
+    """v53 (D-510, D-511). The guitar input and the amp name their own net (`net`, else
+    their ref in lower case) where no label does: one whose name a label already uses on
+    another net gets a free name instead (`in2`), so nothing joins that didn't. A board's
+    *Power* box became a symbol per supply: its place goes to the first supply wired from
+    it (V+, V-, then ground, as it listed them). An undrawn jack's sleeve wire (`IN.S`)
+    became the one ground's: wired from `GND` instead."""
+    out = dict(data)
+    sleeves = {f"{p.get('ref')}.S" for p in data.get("parts", [])
+               if p.get("type") in ("guitar", "amp")}  # fmt: skip
+    if data.get("boards"):
+        out["boards"] = [_sleeves_to_ground(_power_spot(b), sleeves) for b in data["boards"]]
+    ends = [p for p in data.get("parts", [])
+            if p.get("type") in ("guitar", "amp") and not p.get("net")]  # fmt: skip
+    names = {lb.get("net") for lb in data.get("labels", [])}
+    if not any(p.get("ref", "").lower() in names for p in ends):
+        return out
+    try:
+        parts = TypeAdapter(list[Part]).validate_python(data.get("parts", []))
+        wires = TypeAdapter(list[Wire]).validate_python(data.get("wires", []))
+        labels = TypeAdapter(list[Label]).validate_python(data.get("labels", []))
+        drawing = Circuit.model_construct(schema_=SCHEMA_VERSION, id="migrating", name="",
+                                          parts=parts, wires=wires, labels=labels)  # fmt: skip
+        nets = connect(drawing, named_ends=False)
+    except (ConnectivityError, ValueError):
+        return out  # loading reports what's wrong with it
+    taken = {n for n in names if isinstance(n, str)}
+    taken |= {p["net"] for p in data["parts"] if p.get("net")}
+    renamed: dict[str, str] = {}
+    for p in ends:
+        ref = p["ref"]
+        name = ref.lower()
+        pin = "out" if p["type"] == "guitar" else "in"
+        if name not in names or nets.net_of(ref, pin) == name:
+            continue  # no label of its name, or that label is already on its net
+        free = next(f"{name}{i}" for i in range(2, 1000) if f"{name}{i}" not in taken)
+        taken.add(free)
+        renamed[ref] = free
+    if not renamed:
+        return out
+    return {**out, "parts": [{**p, "net": renamed[p["ref"]]} if p.get("ref") in renamed else p
+                             for p in data["parts"]]}  # fmt: skip
+
+
+def _sleeves_to_ground(board: dict[str, Any], sleeves: set[str]) -> dict[str, Any]:
+    """A board's wires from an undrawn jack's sleeve wired from ground; one that then runs
+    from ground to ground, or repeats another, goes."""
+    layout = board.get("layout") or {}
+    if not any(w.get("from") in sleeves or w.get("lug") in sleeves
+               for w in layout.get("wires", [])):  # fmt: skip
+        return board
+    wires: list[dict[str, Any]] = []
+    for w in layout["wires"]:
+        moved = {k: GROUND if k in ("from", "lug") and v in sleeves else v for k, v in w.items()}
+        if moved.get("lug") == moved["from"] or moved in wires:
+            continue
+        wires.append(moved)
+    return {**board, "layout": {**layout, "wires": wires}}
+
+
+def _power_spot(board: dict[str, Any]) -> dict[str, Any]:
+    """A board whose *Power* box was put somewhere: that place for its first wired supply."""
+    layout = board.get("layout") or {}
+    off = layout.get("off") or {}
+    if OLD_POWER not in off:
+        return board
+    spots = {k: v for k, v in off.items() if k != OLD_POWER}
+    ends = {w.get(k) for w in layout.get("wires", []) for k in ("from", "lug", "to")}
+    wired = sorted({"V+", "V-", GROUND} & ends, key=lambda s: (s == GROUND, s))
+    if wired:
+        spots.setdefault(wired[0], off[OLD_POWER])
+    return {**board, "layout": {**layout, "off": spots}}
+
+
 MIGRATIONS: dict[int, Migration] = {
     1: _v1_to_v2, 2: _v2_to_v3, 3: _v3_to_v4, 4: _v4_to_v5, 5: _v5_to_v6, 6: _v6_to_v7,
     7: _v7_to_v8, 8: _v8_to_v9, 9: _v9_to_v10,
@@ -1196,7 +1273,7 @@ MIGRATIONS: dict[int, Migration] = {
     39: _v39_to_v40, 40: _v40_to_v41, 41: _v41_to_v42, 42: _v42_to_v43,
     43: _v43_to_v44, 44: _v44_to_v45, 45: _v45_to_v46, 46: _v46_to_v47,
     47: _v47_to_v48, 48: _v48_to_v49, 49: _v49_to_v50, 50: _v50_to_v51,
-    51: _v51_to_v52,
+    51: _v51_to_v52, 52: _v52_to_v53,
 }  # fmt: skip
 
 

@@ -24,6 +24,7 @@ from solum.circuit.connectivity import (
     loose_parts,
     spare_poles,
 )
+from solum.circuit.open_pins import open_pins
 from solum.circuit.parts import (
     COMP_PINS,
     EXTRA_PINS,
@@ -31,10 +32,9 @@ from solum.circuit.parts import (
     POWER_PINS,
     closed_contacts,
     pin_offsets,
-    switch_contacts,
 )
 from solum.circuit.pot import MIN_RESISTANCE
-from solum.circuit.pump import SPARE_PINS, pump_wiring
+from solum.circuit.pump import pump_wiring
 from solum.circuit.ratings import (
     CAP_MARGIN,
     HEATER_TOLERANCE,
@@ -66,7 +66,6 @@ from solum.circuit.schema import (
     Heater,
     Inductor,
     Inverter,
-    Jack,
     Jfet,
     Led,
     Mc34063,
@@ -267,46 +266,9 @@ def labels_joined(ctx: Context) -> Iterator[Hit]:
         yield Hit(values={"what": clash_text(set(err.names))}, at=err.at)  # D-335
 
 
-def _pins_left_open(part: Part) -> set[str]:
-    """Pins that may sensibly connect to nothing: a pot's ends (wired as a variable
-    resistor), a switch's throws (a spare position), unused compensation pins, a
-    TRS jack's ring, a charge pump's pins 1, 6 and 7 and a heater's centre tap (12.6 V
-    wiring, D-427)."""
-    if isinstance(part, Pot | Trimmer):
-        return {"1", "3"}
-    if isinstance(part, Switch):
-        return {throw for _, throw in switch_contacts(part)}
-    if isinstance(part, DcJack):
-        return {"sw"}  # the battery lug: only a battery uses it (D-143)
-    if isinstance(part, Guitar):
-        return {"ring"}  # a TRS jack's ring: only a battery uses it
-    if isinstance(part, Jack):
-        return {"R"}  # a TRS jack's ring: a battery's switch, or nothing (D-174)
-    if isinstance(part, Heater):  # 12.6 V across F1 and F2 leaves the centre tap open
-        return {"CT"}
-    if isinstance(part, Ota):  # an LM13700's diodes and buffer are used or not (D-180)
-        return {"dbias", "bufin", "bufout"}
-    if isinstance(part, ChargePump):  # boost or FB, LV or VREF, OSC (v28)
-        return set(SPARE_PINS)
-    return {*COMP_PINS, *EXTRA_PINS} if isinstance(part, Opamp) else set()
-
-
 def _open_pins(ctx: Context, part: Part) -> str | None:
-    """`pins 1 and 2`: the part's pins that connect to nothing (pins that may be left
-    open aside, and a spare OTA's output and bias current together), or None."""
-    ports = set(ctx.circuit.ports.values()) if ctx.circuit.template else set()
-    found = [
-        pin
-        for pin in pin_offsets(part)
-        if pin not in _pins_left_open(part)
-        and len(ctx.n.members[net := ctx.net(part, pin)]) == 1
-        and net not in ctx.supplies
-        and net not in ports
-    ]
-    if isinstance(part, Ota) and spare_ota(ctx.circuit, ctx.n, part):
-        found = [pin for pin in found if pin not in ("out", "iabc")]  # off, as datasheets leave it
-    if isinstance(part, Triode) and parked(ctx.circuit, ctx.n, part):
-        found = [pin for pin in found if pin != "P"]  # a spare triode's plate, left open
+    """`pins 1 and 2`: the part's pins that connect to nothing (`open_pins`), or None."""
+    found = open_pins(ctx.circuit, ctx.n, part, ctx.supplies)
     if not found:
         return None
     return f"{'pin' if len(found) == 1 else 'pins'} {listed(found, 9)}"

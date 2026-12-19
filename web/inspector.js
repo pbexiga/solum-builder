@@ -34,7 +34,7 @@ import { kindOf } from "./schematic/symbols.js";
  * @property {(ref: string | null) => any} partOf
  * @property {(selection: Selection | null) => Promise<void>} select
  * @property {() => void} stopPlacing
- * @property {(next: any, label: string) => Promise<string | null>} tryEdit an edit checked with the server first
+ * @property {(next: any, label: string, renaming?: import("./editor/join-ask.js").Renaming | null) => Promise<string | null>} tryEdit an edit checked with the server first; `renaming`: a rename, asking before it joins nets by name (D-514)
  * @property {(ref: string, field: string, values: string[]) => Promise<string | null>} runSweep "try several values"
  * @property {(part: any) => {attach: (form: HTMLFormElement, shown: Promise<void>) => void, close: (submitted: boolean) => void} | null} sliders
  *   the part's value and rotation sliders, if its type has them
@@ -166,7 +166,10 @@ export function inspector(host, app) {
         if (JSON.stringify(next) === JSON.stringify(app.circuit())) return null; // as the slider left it
         const out = await targetsOutOfReach(next);
         if (out) return out;
-        const message = await app.tryEdit(next, `Edit ${change.ref}`);
+        // IN's or OUT's net name can join another net by name: ask first (D-514)
+        const named = String(/** @type {any} */ (values).end_net ?? "").trim() || part.ref.toLowerCase();
+        const renaming = (part.type === "guitar" || part.type === "amp") && named ? { title: `Name ${part.ref}'s net ${named}?`, name: named } : null;
+        const message = await app.tryEdit(next, `Edit ${change.ref}`, renaming);
         if (!message && renamed.length) app.showRenames(renamed); // notes that mention the old name (9d4)
         // don't wait for the new part view: the form closes as soon as the edit is in
         if (!message && change.ref !== part.ref) app.select({ kind: "part", id: change.ref });

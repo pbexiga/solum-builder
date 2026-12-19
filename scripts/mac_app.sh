@@ -20,7 +20,7 @@ PYTHON_VERSION=3.12
 UV_VERSION=0.11.8
 UV_SHA256=c729adb365114e844dd7f9316313a7ed6443b89bb5681d409eebac78b0bd06c8
 MAMBA_VERSION=2.10.0-0
-MAMBA_SHA256=c547639f5caf742236641c362746abb4a3505774753ecd08fe341643670c4c01
+MAMBA_SHA256=ac64879196cd2dac613001da3ca6692d50a2ae1610abea22de054de24dae6476
 export MACOSX_DEPLOYMENT_TARGET=14.0
 # ngspice's version, checksum, flags and options are scripts/ngspice_build.sh's (D-327),
 # shared with the Docker image. Apple clang 21 refuses a header of the HICUM model without this.

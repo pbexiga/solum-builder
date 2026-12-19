@@ -494,7 +494,10 @@ export function renderKnobs(el, controls, values, onChange, onGrab = () => {}, o
   const guitar = controls.filter((c) => c.guitar);
   const pedal = controls.filter((c) => !c.guitar && c.kind !== "trimmer");
   const trimmers = controls.filter((c) => c.kind === "trimmer");
-  const knob = (/** @type {any} */ c) => knobControl(c, values[c.ref], onChange, onGrab, onHover, onSetup);
+  // every knob's value padded to the widest in the pane, so a 100k's % and ref line up
+  // with a 10k's (the user)
+  const wide = Math.max(0, ...controls.filter((c) => c.kind === "pot" || c.kind === "trimmer").map((c) => valueText(c).length));
+  const knob = (/** @type {any} */ c) => knobControl({ ...c, wide }, values[c.ref], onChange, onGrab, onHover, onSetup);
   const wasOpen = Boolean(el.querySelector("#knobs-trimmers")?.hasAttribute("open")); // a re-render keeps it as it was
   const fold = trimmers.length
     ? [h("details", { class: "knob-fold", id: "knobs-trimmers", ...(wasOpen ? { open: "" } : {}) }, [
@@ -516,9 +519,9 @@ export function renderKnobs(el, controls, values, onChange, onGrab = () => {}, o
  */
 export function knobControl(c, value, onChange, onGrab = () => {}, onHover = () => {}, onSetup = undefined) {
   // a trimmer its bias target sets: named, with why there's nothing to turn (D-512)
-  if (c.held) return inUse(h("div", { class: "knob held", "data-knob": c.ref }, [h("span", { class: "name" }, [c.label]), h("span", { class: "meta" }, [`${c.label !== c.ref ? `${c.ref} · ` : ""}${c.value} ${c.taper}`]), h("span", { class: "knob-setup" }, [c.held])]), c.ref, onHover);
+  if (c.held) return inUse(h("div", { class: "knob held", "data-knob": c.ref }, [h("span", { class: "name" }, [c.label]), h("span", { class: "meta" }, [`${c.label !== c.ref ? `${c.ref} · ` : ""}${valueText(c, c.wide)}`]), h("span", { class: "knob-setup" }, [c.held])]), c.ref, onHover);
   if (c.kind === "pot" || c.kind === "trimmer") {
-    const meta = h("span", { class: "meta" }, [potMeta(c, value)]);
+    const meta = h("span", { class: "meta", "data-wide": String(c.wide ?? 0) }, [potMeta(c, value)]);
     const input = /** @type {HTMLInputElement} */ (h("input", { type: "range", min: "0", max: "100", step: "1", value: String(Math.round(value * 100)), "aria-label": c.label, "data-ref": c.ref }));
     input.addEventListener("pointerdown", () => onGrab(c.ref));
     input.addEventListener("focus", () => onGrab(c.ref)); // keyboard
@@ -548,11 +551,20 @@ export function knobControl(c, value, onChange, onGrab = () => {}, onHover = () 
  * pots, trimmers and switches, D-512), where it's turned and its value: "TR1 ·  50 % · 10k B".
  * @param {any} c the control @param {number} rotation @returns {string}
  */
-function potMeta(c, rotation) {
+function potMeta(c, rotation, wide = c.wide) {
   // the % padded to three digits with figure spaces (as wide as a digit in any font), so
   // the ref before it stays put as it turns (the user)
   const turned = rotationText(rotation).padStart(5, "\u2007");
-  return `${c.label !== c.ref ? `${c.ref} · ` : ""}${turned} · ${c.value} ${c.taper}`;
+  return `${c.label !== c.ref ? `${c.ref} · ` : ""}${turned} · ${valueText(c, wide)}`;
+}
+
+/**
+ * A knob's value and taper, "10k B", padded at the front with figure spaces to `wide`
+ * characters (the pane's widest, so the knobs' lines line up).
+ * @param {any} c the control @param {number} [wide] @returns {string}
+ */
+function valueText(c, wide = 0) {
+  return `${c.value} ${c.taper}`.padStart(wide, "\u2007");
 }
 
 /**
@@ -608,7 +620,7 @@ export function showKnob(el, c, value) {
     const input = /** @type {HTMLInputElement | null} */ (knob.querySelector("input"));
     if (input) input.value = String(Math.round(value * 100));
     const meta = knob.querySelector(".meta");
-    if (meta) meta.textContent = potMeta(c, value);
+    if (meta) meta.textContent = potMeta(c, value, Number(/** @type {HTMLElement} */ (meta).dataset.wide ?? 0));
   } else {
     for (const b of knob.querySelectorAll("[data-position]")) b.setAttribute("aria-checked", String(Number(/** @type {HTMLElement} */ (b).dataset.position) === value));
   }

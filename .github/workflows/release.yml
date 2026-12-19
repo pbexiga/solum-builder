@@ -45,6 +45,11 @@ jobs:
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069  # v4.4.1
 
+      # Which repository this build checks for updates (D-517): the one the run is in, so a
+      # fork's release run builds its own in. A build without it doesn't check.
+      - name: The build's repository, for Check for updates
+        run: printf '"""Written by the release run (D-517)."""\n\nrepo = "%s"\n' "$GITHUB_REPOSITORY" >solum/_build.py
+
       # The image as `make image` builds it, its layers kept between releases (the ngspice
       # build is most of it)
       - name: The image
@@ -178,6 +183,11 @@ jobs:
             echo "NOTARY_KEY_ID=$NOTARY_KEY_ID"
             echo "NOTARY_ISSUER_ID=$NOTARY_ISSUER_ID"
           } >>"$GITHUB_ENV"
+
+      # Which repository this build checks for updates (D-517): the one the run is in, so a
+      # fork's release run builds its own in. A build without it doesn't check.
+      - name: The build's repository, for Check for updates
+        run: printf '"""Written by the release run (D-517)."""\n\nrepo = "%s"\n' "$GITHUB_REPOSITORY" >solum/_build.py
 
       - name: make mac-app (the tests, the app, its smoke test, the .dmg)
         run: make mac-app

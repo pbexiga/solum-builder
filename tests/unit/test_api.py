@@ -1,3 +1,4 @@
+import io
 import json
 import math
 from pathlib import Path
@@ -6,7 +7,7 @@ from typing import Any, Literal
 import pytest
 from fastapi.testclient import TestClient
 
-from solum import community_models
+from solum import community_models, updates
 from solum.api import app as app_module
 from solum.cache import cache_from_settings
 from solum.circuit.io import circuit_to_dict, load_circuit, parse_circuit
@@ -1444,3 +1445,43 @@ def test_enclosures_with_and_without_a_board(monkeypatch: pytest.MonkeyPatch) ->
     assert fits == {"1590A": False, "1590B": True, "125B": True, "1590N1": True,
                     "1590BB": True, "1590XX": True}  # fmt: skip
     assert api.get("/api/enclosures?columns=0&strips=16").status_code == 422
+
+
+def update_client(monkeypatch: pytest.MonkeyPatch, repo: str | None, tag: str) -> TestClient:
+    """The app as a build of `repo` would run, GitHub's newest release `tag` (D-517)."""
+    monkeypatch.setattr(app_module, "updates_repository", lambda: repo)
+    asked: list[str] = []
+
+    def fetch(url: str, _timeout: float) -> Any:
+        asked.append(url)
+        return io.BytesIO(json.dumps({"tag_name": tag, "html_url": f"https://x/{tag}"}).encode())
+
+    monkeypatch.setattr(updates, "open_url", fetch)
+    c = client(monkeypatch, lambda _s: FakeEngine())
+    c.asked = asked  # type: ignore[attr-defined]
+    return c
+
+
+def test_updates_ask_before_going_online(monkeypatch: pytest.MonkeyPatch) -> None:
+    c = update_client(monkeypatch, "o/r", "v99.0.0")
+    first = c.get("/api/updates").json()
+    assert first["available"] is True and first["check"] is None and first["newer"] is None
+    assert first["kind"] == "source"
+    assert c.asked == []  # type: ignore[attr-defined]
+    c.put("/api/updates", json={"check": True})
+    found = c.get("/api/updates").json()
+    assert found["newer"] == {"version": "99.0.0", "url": "https://x/v99.0.0"}
+    assert c.asked == ["https://api.github.com/repos/o/r/releases/latest"]  # type: ignore[attr-defined]
+    closed = c.put("/api/updates", json={"dismissed": "99.0.0"}).json()
+    assert closed["dismissed"] is True
+
+
+def test_updates_by_hand_and_a_build_that_doesnt_check(monkeypatch: pytest.MonkeyPatch) -> None:
+    c = update_client(monkeypatch, "o/r", "v99.0.0")
+    assert c.post("/api/updates/check").json()["newer"]["version"] == "99.0.0"
+    assert c.put("/api/updates", json={"dismissed": "soon"}).status_code == 422
+    off = update_client(monkeypatch, None, "v99.0.0")
+    assert off.get("/api/updates").json()["available"] is False
+    refused = off.post("/api/updates/check")
+    assert refused.status_code == 422
+    assert "wasn't made by a release run" in refused.json()["message"]

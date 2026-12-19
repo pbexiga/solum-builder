@@ -3,7 +3,8 @@
  * Mac app). Folders: where the circuits and the cache are (the server's, shown; changed
  * outside the app unless the server says they can move; in a container, with the host's
  * name for each beside it, D-313). Cache: its largest size, which
- * holds at once, and how much is used. Appearance: the theme chooser.
+ * holds at once, and how much is used. Appearance: the theme chooser. Updates: *Check for
+ * updates*, in a build that checks (D-517).
  * In the Mac app the folders have Change… (the macOS picker; the launcher moves the files
  * and starts the server again, D-323) and Show in Finder.
  * `sizeText` and `cacheSizeProblem` are DOM-free (tested).
@@ -14,6 +15,7 @@ import { desktopApi } from "./desktop.js";
 import { ask, sheet } from "./editor/form.js";
 import { h } from "./panels.js";
 import { themeChooser } from "./theme-chooser.js";
+import { settingsUpdates } from "./updates.js";
 
 /**
  * A size on disk as people say it: "0 MB", "340 MB", "1.2 GB" (decimal, as `CACHE_MAX_GB`).
@@ -101,7 +103,7 @@ function folderTools(kind, api, leave, showError) {
  *   a moved folder; false: stay
  */
 export async function settingsSheet(onTheme, leave) {
-  const now = await getJson("api/settings");
+  const [now, updates] = await Promise.all([getJson("api/settings"), settingsUpdates()]);
   const api = now.can_move_folders ? desktopApi() : null;
   const size = /** @type {HTMLInputElement} */ (h("input", { id: "settings-cache-size", type: "text", inputmode: "decimal", autocomplete: "off", value: String(now.cache_max_gb) }));
   const used = h("p", { id: "settings-cache-used" });
@@ -148,6 +150,7 @@ export async function settingsSheet(onTheme, leave) {
       error,
       h("h3", {}, ["Appearance"]),
       themeChooser(onTheme),
+      ...updates,
     ],
   });
 }

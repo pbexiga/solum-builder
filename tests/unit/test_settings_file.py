@@ -50,6 +50,19 @@ def test_a_change_keeps_what_it_does_not_name(tmp_path: Path) -> None:
     )
 
 
+def test_the_update_checks_values_are_kept_beside_the_rest(tmp_path: Path) -> None:
+    file = SettingsFile(tmp_path)
+    file.change(preferences={"solum.theme": "dark"})
+    file.change(updates={"check": True})
+    file.change(updates={"checked_at": "2026-12-19T12:00:00+00:00", "latest": None})
+    again = SettingsFile(tmp_path).load()
+    assert again.updates == {"check": True, "checked_at": "2026-12-19T12:00:00+00:00",
+                             "latest": None}  # fmt: skip
+    assert again.preferences == {"solum.theme": "dark"}
+    (tmp_path / SETTINGS_FILE).write_text('{"updates": [1, 2]}')
+    assert SettingsFile(tmp_path).load().updates is None  # not ours: as never set
+
+
 def test_a_null_forgets_a_preference_and_empty_marks_them_set(tmp_path: Path) -> None:
     file = SettingsFile(tmp_path)
     assert file.change(preferences={}).preferences == {}

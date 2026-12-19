@@ -1,6 +1,6 @@
 # Solum Builder guide
 
-Solum Builder is a circuit simulator for guitar-pedal builders. You draw a circuit, probe any point in it, turn its knobs and watch the curves follow, check it against plain-English rules, and hear it through an amp model. It runs on your own computer; nothing is sent anywhere.
+Solum Builder is a circuit simulator for guitar-pedal builders. You draw a circuit, probe any point in it, turn its knobs and watch the curves follow, check it against plain-English rules, and hear it through an amp model. It runs on your own computer; nothing is sent anywhere, unless you let it check GitHub for a newer version ([Updating](updating.md)).
 
 This guide opens in the app from **Help → Documentation**. Type in the search box to find a section on any page.
 
@@ -35,7 +35,8 @@ This guide opens in the app from **Help → Documentation**. Type in the search 
 
 ## Reference
 
-- [Settings](settings.md): the folders, the cache's largest size, and the theme.
+- [Settings](settings.md): the folders, the cache's largest size, the theme, and checking for updates.
+- [Updating](updating.md): knowing when a new version is out, and updating with Docker, Podman or from source.
 - [The Mac app](mac-app.md): installing it, how it differs from the Docker version, why macOS asks before opening it, where it keeps your files, updating and removing it.
 - [Tools and help sheets](tools.md): the unit converter, the resistor colour code and the Help menu's sheets.
 - [Formulas](formulas.md): the sums a pedal builder needs, each with a worked example.

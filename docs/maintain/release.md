@@ -64,7 +64,10 @@ maintainer says to (D-490).
    paragraph. Then **Publish release**: the **Publish** workflow names the Docker image
    `<version>` and `latest` (a minute; check it went green). Then, in an empty folder, the README's Docker steps
    (download `compose.yaml`, `docker compose pull`, `docker compose up -d`): it must pull the
-   new version (Help → About) and run a starter.
+   new version (Help → About) and run a starter. **Publishing is what tells users:** the
+   apps that check for updates ask GitHub's `releases/latest`, which never returns a draft
+   or a prerelease, so the line *Solum Builder X.Y.Z is out* shows up (within a day) only
+   once this release is published (D-517).
 13. **What's new** *(agent, while the build runs)*: drafted for the maintainer to edit and
    paste, never published by the agent. From `git log <last tag>..v<new>`, the pull
    requests merged since and the D-entries added since: what a user would look for, in
@@ -114,6 +117,23 @@ before every pull request.
   value runs both.
 - **Removing it:** delete the `linux` job, and `linux` from the `draft` job's `needs` and
   its `if` (`needs.linux.result …`); the `image` job goes with it.
+
+## Check for updates, and forks
+
+The apps ask `https://api.github.com/repos/<repo>/releases/latest` once a day, if the user
+agreed (D-517). `<repo>` is the one the build came from: the release run writes
+`solum/_build.py` (`repo`, from `GITHUB_REPOSITORY`) into the image and the Mac app, and a
+clone run from source uses its own GitHub `origin`. A build without `_build.py` (`docker
+compose up --build`, a local `make mac-app`, a copy that isn't a clone) doesn't check and
+has no setting. The tag must be `vX.Y.Z` (or `X.Y.Z`): anything else isn't offered.
+
+- **A fork** needs no change to the code: its own release run builds its own repository in,
+  so it is never offered our releases, nor ours its. A fork with no releases gets a 404,
+  which counts as nothing newer. What a fork still changes by hand: the image in
+  `compose.yaml` (`ghcr.io/pbexiga/...`), the About box's Source link (`web/help.js`), and
+  the Podman example in `docs/guide/updating.md`.
+- **To try it without publishing,** point `SOLUM_UPDATE_API` at a server that answers like
+  GitHub (`<api>/releases/latest` with `tag_name` and `html_url`), and run from source.
 
 ## The published image
 

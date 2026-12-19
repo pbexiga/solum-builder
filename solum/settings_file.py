@@ -1,7 +1,8 @@
 """What Settings changes while the app runs, kept in `DATA_DIR/solum-settings.json` (D-310,
 D-311): the largest cache size, which wins over `CACHE_MAX_GB` once set, and the page's
 preferences (theme, pane order…), which `web/storage.js` reads and writes through
-`/api/settings`. The folders stay the environment's (`solum/config.py`)."""
+`/api/settings`; and the update check's answer and findings (`solum/updates.py`, D-517).
+The folders stay the environment's (`solum/config.py`)."""
 
 import json
 import os
@@ -39,10 +40,12 @@ class SettingsError(ValueError):
 @dataclass(frozen=True)
 class Saved:
     """The file's contents. `cache_max_gb` None: never set, the environment's holds.
-    `preferences` None: never set, so a browser's own old ones are carried over (D-311)."""
+    `preferences` None: never set, so a browser's own old ones are carried over (D-311).
+    `updates`: the update check's own (`solum/updates.py` reads it, and checks each value)."""
 
     cache_max_gb: float | None = None
     preferences: dict[str, Any] | None = None
+    updates: dict[str, Any] | None = None
 
 
 def _read(path: Path) -> Saved:
@@ -52,11 +55,13 @@ def _read(path: Path) -> Saved:
         data = json.loads(path.read_text(encoding="utf-8"))
         size = data.get("cache_max_gb")
         prefs = data.get("preferences")
+        kept = data.get("updates")
         return Saved(
             cache_max_gb=None if size is None else cache_gb(size, "The largest cache size"),
             preferences={k: v for k, v in prefs.items() if k in PREFERENCE_KEYS}
             if isinstance(prefs, dict)
             else None,
+            updates=kept if isinstance(kept, dict) else None,
         )
     except (OSError, ValueError, AttributeError):
         return Saved()
@@ -102,6 +107,8 @@ class SettingsFile:
             data["cache_max_gb"] = saved.cache_max_gb
         if saved.preferences is not None:
             data["preferences"] = saved.preferences
+        if saved.updates is not None:
+            data["updates"] = saved.updates
         self.path.parent.mkdir(parents=True, exist_ok=True)
         # written beside it and renamed: a reader never sees half a file
         fd, name = tempfile.mkstemp(dir=self.path.parent, prefix=SETTINGS_FILE, suffix=".tmp")
@@ -112,10 +119,14 @@ class SettingsFile:
         return saved
 
     def change(
-        self, cache_max_gb: float | None = None, preferences: dict[str, Any] | None = None
+        self,
+        cache_max_gb: float | None = None,
+        preferences: dict[str, Any] | None = None,
+        updates: dict[str, Any] | None = None,
     ) -> Saved:
         """Keep a new largest cache size, and/or these preferences over the ones kept (a
-        null forgets one; `{}` only marks them as set). SettingsError for a bad value."""
+        null forgets one; `{}` only marks them as set), and/or the update check's values
+        over its own. SettingsError for a bad value."""
         if cache_max_gb is not None:
             try:
                 cache_max_gb = cache_gb(cache_max_gb, "The largest cache size")
@@ -128,7 +139,8 @@ class SettingsFile:
                 merged = {**(prefs or {}), **_checked(preferences)}
                 prefs = {k: v for k, v in merged.items() if v is not None}
             size = now.cache_max_gb if cache_max_gb is None else cache_max_gb
-            return self._write(Saved(cache_max_gb=size, preferences=prefs))
+            kept = now.updates if updates is None else {**(now.updates or {}), **updates}
+            return self._write(Saved(cache_max_gb=size, preferences=prefs, updates=kept))
 
 
 def cache_max_gb(settings: Settings, saved: Saved) -> float:

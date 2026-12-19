@@ -8,6 +8,7 @@
 import { kindSections, listFiles } from "./editor/files.js";
 import { closeForm, openForm } from "./editor/form.js";
 import { exportSheet } from "./export.js";
+import { aboutUpdates } from "./updates.js";
 import { aboutSheet, capacitorSheet, hotkeysSheet, ledResistorSheet, loadingSheet, manualSheet, ohmsLawSheet, potTaperSheet, resistorGuideSheet } from "./help.js";
 import { menu, openMenu } from "./menus.js";
 import { isNamedNet, nameNet, setNetNote, setPartNote } from "./notes-logic.js";
@@ -186,7 +187,7 @@ export function appMenus(host, schematic, app) {
       { label: "Loading…", id: "menu-loading", hint: "what the next stage does to the one before", run: () => app.report(loadingSheet()) },
       { label: "Tubes in pedals…", id: "menu-tubes", hint: "the guide's primer: grid, cathode, heater, starved plate", run: () => manualSheet("tubes") },
       "-",
-      { label: "About Solum Builder…", id: "menu-about", run: () => app.report(aboutSheet()) },
+      { label: "About Solum Builder…", id: "menu-about", run: () => app.report(aboutSheet(aboutUpdates)) },
     ];
   }
 

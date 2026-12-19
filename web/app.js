@@ -47,6 +47,7 @@ import { h, knobControl, refreshPins, paneInfo, restoreLargeViews, shrinkLargeVi
 import { barPlot, curvePlot, forgetColours, linePlot, liveLinePlot, platePlot } from "./plots.js";
 import { desktopMenus, desktopUnsaved } from "./desktop.js";
 import { settingsSheet } from "./settings.js";
+import { startUpdates } from "./updates.js";
 import { Schematic, supplyKind } from "./schematic/render.js";
 import { setSwitchKinds } from "./schematic/symbols.js";
 import { holdDuringResize } from "./schematic/hold-size.js";
@@ -2346,6 +2347,7 @@ async function start() {
   // the one read before them would put a stale sheet over the newer one
   const now = sourceFromHash();
   if (now) await open(now, true);
+  startUpdates(); // asks once, then the line when a newer version is out (D-517)
 }
 
 start().catch((err) => showError(err.message));

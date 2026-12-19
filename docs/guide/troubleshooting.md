@@ -4,6 +4,10 @@
 
 Its window says *Solum Builder couldn't start* and names the log, `~/Library/Logs/Solum Builder/solum.log`. Quit (Cmd-Q) and open it again; if it keeps happening, send that file with your report. If macOS won't open the app at all, the first time or after an update, see [Installing](mac-app.md#installing).
 
+## No new version shows
+
+The line at the bottom right comes only once a day, only with **Check once a day for a newer Solum Builder** on in File → **Settings…**, and only for a release that GitHub has published (a draft doesn't count). Help → **About Solum Builder** → **Check for updates** checks at once and says what went wrong, for example when GitHub can't be reached. If you closed the line with **×**, it comes back for the next version. A build you made yourself has no setting and doesn't check ([Updating](updating.md)).
+
 ## The page shows only empty frames after an update
 
 The browser mixed new scripts with old ones from its cache. Reload once with **Ctrl+Shift+R** (Cmd+Shift+R on a Mac).

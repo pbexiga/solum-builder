@@ -283,5 +283,6 @@ def _to_array(info: _VectorInfo) -> Vector:
         return np.zeros(0)
     if info.v_flags & _VF_COMPLEX:
         raw = np.ctypeslib.as_array(info.v_compdata, shape=(n,))
-        return raw["cx_real"] + 1j * raw["cx_imag"]
+        cx: Vector = raw["cx_real"] + 1j * raw["cx_imag"]  # a field reads as Any
+        return cx
     return np.ctypeslib.as_array(info.v_realdata, shape=(n,)).copy()

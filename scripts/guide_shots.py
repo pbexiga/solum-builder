@@ -419,6 +419,22 @@ def export(page: Page, base: str) -> None:
     shoot(page, "export", "#export")
 
 
+def as_release(page: Page, kind: str) -> None:
+    """Answer `/api/updates` as a release build that checks (D-517): Settings then shows its
+    *Updates* section. The script's own server isn't one, so it has none."""
+
+    def checks(route: Route) -> None:
+        if route.request.method != "GET":
+            route.fallback()
+            return
+        answer = route.fetch()
+        shown = {**answer.json(), "available": True, "check": True, "kind": kind,
+                 "newer": None, "dismissed": False}  # fmt: skip
+        route.fulfill(response=answer, json=shown)
+
+    page.route("**/api/updates", checks)
+
+
 def settings(page: Page, base: str) -> None:
     """File → Settings… as Docker shows it: the folders are the container's (the script's
     own are temporary ones, which nobody would see)."""
@@ -430,11 +446,13 @@ def settings(page: Page, base: str) -> None:
                  "host_data_dir": "./data", "host_cache_dir": "./cache"}  # fmt: skip
         route.fulfill(response=answer, json=shown)
 
+    as_release(page, "container")
     page.route("**/api/settings", as_docker)
     menu(page, "file-menu", "menu-settings")
     page.wait_for_selector("#settings .theme-option")
     shoot(page, "settings", "#settings")
     page.unroute("**/api/settings")
+    page.unroute("**/api/updates")
 
 
 def settings_mac(page: Page, base: str) -> None:
@@ -452,11 +470,13 @@ def settings_mac(page: Page, base: str) -> None:
                  "host_data_dir": None, "host_cache_dir": None}  # fmt: skip
         route.fulfill(response=answer, json=shown)
 
+    as_release(page, "mac")
     page.route("**/api/settings", as_mac)
     menu(page, "file-menu", "menu-settings")
     page.wait_for_selector("#settings .theme-option")
     shoot(page, "settings-mac", "#settings")
     page.unroute("**/api/settings")
+    page.unroute("**/api/updates")
 
 
 def calculators(page: Page, base: str) -> None:

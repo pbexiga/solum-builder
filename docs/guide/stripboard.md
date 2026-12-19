@@ -67,7 +67,7 @@ Drag a part from the tray onto the board: it lands at its least span, centred wh
 
 ![C1 dragged from the tray: the holes it can go in are marked, and its legs' card shows what each must reach](img/board-carrying.png)
 
-Drag a placed part to move it; **Del** sends it back to the tray. Right-click a part for the same moves, **Back to the tray**, and for a trimmer its other shape (below). Hovering a part names its legs.
+Drag a placed part to move it; **Del** sends it back to the tray. Right-click a part for the same moves, **Back to the tray**, and for a trimmer its other shape (below). Hovering a part names its legs, in tags beside each hole, over everything else.
 
 **Ctrl+F** (Edit → **Find part…**) works here as on the schematic: it brings the part into view and rings it on the board, or flashes its row if it's still in the tray, then selects it on both drawings. Two buttons at the top of the tray change what a click does until you turn them off: **Cuts** (C) cuts the strip at a hole or mends a cut, and **Links** (K) lays a wire link down a column, or lifts one. Click the button again, or press Esc, to go back to moving parts.
 
@@ -178,7 +178,7 @@ The board is whatever is on it: the box around every leg, body, link and wire pa
 
 - **Flip** shows the back of the board: the copper side, turned over as you hold it to solder, with the strips, the holes used, the cuts and the links. Click it again for the front.
 - **Hide parts** shows the copper seen through from the front, lined up with the parts side, so you can match a strip to a part. It's greyed while the board is flipped. It hides only the parts on the board: the jacks, pots, footswitch and tagged wires stay, with their wires landing on their holes, since those are soldered on the copper side.
-- **See-through** (T), in Settings, fades the parts so the holes and cuts under them show.
+- **See-through** (T), in Settings, fades the parts so the holes and cuts under them show. The parts' names and values fade too, so a leg under its label shows.
 
 Links are drawn in lavender on both sides, and the off-board parts and their wires on both. **Rails**, in Settings, tints the supply's copper and ground's; **Off-board** hides the off-board parts and their wires.
 
@@ -234,7 +234,7 @@ Under **Show**:
 - **Values**: label each part with its value as well as its ref.
 - **Rails**: tint the supply's and ground's copper.
 - **Ratsnest**: the dashed lines joining the pieces of each net on the board that aren't joined yet. Off, only the lines of the part selected or carried.
-- **See-through** (T): the parts faint, so the holes and cuts under them show.
+- **See-through** (T): the parts faint, so the holes and cuts under them show; their names and values fade too.
 - **Off-board**: the off-board parts (jacks, pots, the footswitch, the tagged wires) and their wires. Off, they're hidden in every view: the parts side, Hide parts, Flip and the layout's review.
 
 Under **While editing**:

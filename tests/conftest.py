@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+import solum
 from solum.circuit.build import CircuitBuilder
 
 REPO = Path(__file__).resolve().parent.parent
@@ -29,3 +30,12 @@ def circuit() -> Callable[..., CircuitBuilder]:
 @pytest.fixture
 def repo() -> Path:
     return REPO
+
+
+@pytest.fixture(autouse=True)
+def not_a_release_build(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every test runs as a build the release run didn't make, even where it wrote
+    `solum/_build.py` before running them (the Mac build, D-517): a test that wants a
+    release build puts its own in (`test_the_release_run_repo_wins`)."""
+    monkeypatch.setitem(__import__("sys").modules, "solum._build", None)  # import fails
+    monkeypatch.delattr(solum, "_build", raising=False)

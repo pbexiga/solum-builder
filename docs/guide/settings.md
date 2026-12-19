@@ -1,6 +1,6 @@
 # Settings
 
-File → **Settings…** has the few things that are about the app and not about one circuit: where it keeps your files, how large its cache may grow, and how it looks. A change holds at once; there is nothing to save. Esc or **Close** shuts it.
+File → **Settings…** has the few things that are about the app and not about one circuit: where it keeps your files, how large its cache may grow, how it looks, and whether it checks for updates. A change holds at once; there is nothing to save. Esc or **Close** shuts it.
 
 ![The Settings window](img/settings.png)
 
@@ -26,6 +26,10 @@ A size set here is kept with your files and wins over `CACHE_MAX_GB` in `.env` f
 ## Appearance
 
 Three themes: **Solum** (the app's own colours: warm dark, brass highlights), **Dark** (neutral greys, a blue highlight) and **Light** (dark text on white, a blue highlight). Click one and the whole app changes, this guide included. Exports and printed schematics keep their own paper colours.
+
+## Updates
+
+**Check once a day for a newer Solum Builder** is the answer you gave the first time the app opened; change it here. When it's on, the app asks GitHub once a day, and a line at the bottom right says when a newer version is out. Only the app's name and version are sent. A build you made yourself doesn't have this setting. More in [Updating](updating.md).
 
 ## What the app remembers
 

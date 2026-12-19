@@ -8,6 +8,7 @@ a traceback (AGENTS.md).
 import asyncio
 import json
 import logging
+import os
 import queue
 import threading
 from collections.abc import AsyncIterator, Callable
@@ -197,6 +198,8 @@ from solum.stripboard.size import Axis, SizeError, insert_line, remove_line, sta
 from solum.stripboard.start import StartError
 from solum.stripboard.wiring import WiringError, wire_for_me
 from solum.units import parse_value
+from solum.updates import UpdateError, Updates
+from solum.updates import repository as updates_repository
 from solum.view import circuit_view
 from solum.wiring import wiring_page
 
@@ -207,6 +210,7 @@ USER_ERRORS = (
     CircuitError, ConnectivityError, NetlistError, BiasError, ModelError, StoreError, SweepError,
     CantSimulate, LiveError, LinearError, AssetError, NamError, RenderError, WavError,
     MarkingError, CurveError, FixError, SettingsError, FilterError, PickupError, CommunityError,
+    UpdateError,
 )  # fmt: skip
 # what makes a render request fail; a lookup (`cached_only`) answers "not rendered" instead
 LOOKUP_MISSES = (*USER_ERRORS, SimError, HTTPException)
@@ -218,6 +222,13 @@ class SettingsChange(BaseModel):
 
     cache_max_gb: float | None = None
     preferences: dict[str, Any] | None = None  # a null forgets one
+
+
+class UpdatesChange(BaseModel):
+    """The answer to *Check for updates*, and/or a version whose line was closed (D-517)."""
+
+    check: bool | None = None
+    dismissed: str | None = None
 
 
 class PickupRequest(BaseModel):
@@ -600,6 +611,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         engine, problem = None, str(err)
     renders = cache_from_settings(settings)  # the one cache: simulations, renders, searches
     kept = SettingsFile(settings.data_dir)  # what Settings changed, and the page's preferences
+    update_check = Updates(settings, kept, updates_repository(), os.environ)
     sim = simulator_from_settings(settings, engine, renders) if engine else None
     models = sim.models if sim else model_library(settings)
     starters = starter_paths(settings.library_dir)
@@ -847,6 +859,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if change.cache_max_gb is not None:
             renders.trim()
         return settings_view()
+
+    @app.get("/api/updates")
+    def update_state() -> dict[str, Any]:
+        """Whether this build checks, the user's answer and a newer release, after the
+        day's check if one is due and agreed to (D-517; silent on any failure)."""
+        return update_check.when_due()
+
+    @app.post("/api/updates/check")
+    def check_for_updates() -> dict[str, Any]:
+        """About's *Check for updates*: a check now, with the setting on or off."""
+        return update_check.now()
+
+    @app.put("/api/updates")
+    def change_updates(change: UpdatesChange) -> dict[str, Any]:
+        return update_check.choose(change.check, change.dismissed)
 
     @app.get("/api/starters")
     def list_starters() -> list[dict[str, Any]]:

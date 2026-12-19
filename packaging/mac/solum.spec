@@ -26,7 +26,8 @@ a = Analysis(
         (str(REPO / "docs" / "guide"), "docs/guide"),
         (str(REPO / "packaging" / "mac" / "fonts.conf"), "fonts"),
     ],
-    hiddenimports=["solum.api.app"],
+    # the release run's `solum/_build.py` (D-517), imported only by name
+    hiddenimports=["solum.api.app"] + (["solum._build"] if (REPO / "solum" / "_build.py").exists() else []),
     excludes=["pytest", "hypothesis", "mypy", "ruff", "playwright", "tkinter", "cairosvg"],
     noarchive=False,
 )

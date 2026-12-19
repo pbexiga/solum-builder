@@ -660,12 +660,12 @@ function link(href, text) {
   return h("a", { href, target: "_blank", rel: "noopener" }, [text]);
 }
 
-/** Help → About Solum Builder. */
+/** Help → About Solum Builder; `more` adds what the caller has (the update check, D-517). */
 const SITE = "https://solumfx.com";
 const REPO = "https://github.com/pbexiga/solum-builder";
 
-export async function aboutSheet() {
-  const health = await getJson("api/health");
+export async function aboutSheet(more = async () => /** @type {HTMLElement[]} */ ([])) {
+  const [health, extra] = await Promise.all([getJson("api/health"), more()]);
   sheet({
     title: "About Solum Builder",
     id: "about",
@@ -688,6 +688,7 @@ export async function aboutSheet() {
       ]),
       h("p", {}, ["Built on ngspice (simulation), uPlot (plots) and the Fahkwang typeface. The classic circuits follow published analyses (",
         link("https://www.electrosmash.com", "ElectroSmash"), ", ", link("https://aionfx.com", "Aion FX"), " and others), each cited in its file."]),
+      ...extra,
     ],
   });
 }

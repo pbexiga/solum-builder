@@ -1709,3 +1709,22 @@ button.flip.cancel > [data-label="go"], button.flip:not(.cancel) > [data-label="
 .compare-check.ok { color: var(--ok); }
 .compare-check.error { color: var(--error); }
 .compare-hint { margin: 0; }
+
+/* A newer Solum Builder is out (D-517): a quiet line at the window's bottom right */
+.update-line {
+  position: fixed; right: 12px; bottom: 12px; z-index: 20;
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 6px 6px 12px; border-radius: 3px; font-size: 12px;
+  background: var(--surface-2); color: var(--text-2); border-left: 3px solid var(--accent);
+  box-shadow: 0 0 0 1px var(--border), 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+.update-line[hidden] { display: none; }
+.update-line-dot { color: var(--text-3); }
+.update-line-close { padding: 0 6px; border: 0; background: none; color: var(--text-3); font-size: 14px; line-height: 1; cursor: pointer; }
+.update-line-close:hover { color: var(--text); }
+.out-link { color: var(--accent-hi); white-space: nowrap; }
+.update-way h3 { margin: 12px 0 4px; }
+.update-command { margin: 0 0 10px; padding: 6px 10px; border-radius: 3px; background: var(--surface-0); font: 12px var(--font-mono); white-space: pre-wrap; user-select: all; }
+.about-updates { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.about-update-hint { color: var(--text-3); font-size: 12px; }
+.settings-check { display: flex; align-items: center; gap: 6px; }

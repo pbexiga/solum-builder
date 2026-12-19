@@ -9,7 +9,7 @@ A circuit simulator for guitar-pedal builders that runs on your own computer. Dr
 
 ![Solum Builder with the Ibanez TS808 Tube Screamer open: the schematic with its DC voltages, the frequency curve at the output, and the clipped output on the scope](docs/guide/img/readme.png)
 
-It is for one person on one machine: no accounts, no cloud. Your circuits are plain JSON files in a folder you choose. It comes two ways: **a Mac app** (Apple Silicon), or **a Docker image** for any computer (Linux, Windows, an Intel Mac; x86-64 and ARM64).
+It is for one person on one machine: no accounts, no cloud. It goes online only if you let it check GitHub once a day for a newer version (it asks the first time). Your circuits are plain JSON files in a folder you choose. It comes two ways: **a Mac app** (Apple Silicon), or **a Docker image** for any computer (Linux, Windows, an Intel Mac; x86-64 and ARM64).
 
 Solum Builder is **free and open source** (AGPL-3.0, see [Licence](#licence)). Pedal makers are welcome: designing, building and selling pedals with it is allowed.
 
@@ -83,7 +83,7 @@ Don't skip `pull`: `podman-compose` doesn't pull a missing image by itself, it t
 
 Your circuits, blocks, models and audio files go in `data/` (**back this folder up**), and the search index and saved results in `cache/` (safe to delete at any time), both beside `compose.yaml`. File → **Settings…** in the app shows where they are and sets how large the cache may grow.
 
-- **Update:** `docker compose pull`, then `docker compose up -d`, in the same folder. Your data folder is not touched. If the page looks wrong straight after an update, reload it once with Ctrl+Shift+R.
+- **Update:** `docker compose pull`, then `docker compose up -d`, in the same folder. Your data folder is not touched. The app can tell you when a new version is out: see [Updating](docs/guide/updating.md). If the page looks wrong straight after an update, reload it once with Ctrl+Shift+R.
 - **Stay on one version:** put it in place of `latest` in `compose.yaml` (`ghcr.io/pbexiga/solum-builder:1.4.0`); the versions are on the [releases page](https://github.com/pbexiga/solum-builder/releases).
 - **Stop it:** `docker compose down`. Until you do, Docker starts it again when the machine restarts (with Podman, only if its `podman-restart` service is enabled).
 - **Other folders or another port:** download [`.env.example`](.env.example) beside `compose.yaml` the same way (`curl -fLO https://raw.githubusercontent.com/pbexiga/solum-builder/main/.env.example`), copy it to `.env` and edit it:

@@ -59,6 +59,8 @@ Circuits, blocks, models and audio are in `~/Library/Application Support/Solum B
 
 ## Updating
 
+With **Check once a day for a newer Solum Builder** on (the app asks the first time it opens; File → **Settings…** changes it), a line at the bottom right says when a new version is out, and **Update…** links to its download. Help → **About Solum Builder** → **Check for updates** checks at once.
+
 Download the new `.dmg` and drag the app to Applications again, replacing the old one. Your files stay where they are. macOS asks for **Open Anyway** again for each new version.
 
 ## Removing it

@@ -46,8 +46,10 @@ def ui_settings(tmp_path_factory: pytest.TempPathFactory) -> Settings:
 @pytest.fixture(autouse=True)
 def _no_kept_settings(ui_settings: Settings) -> None:
     """Each test starts as a first visit: the preferences are the server's (D-311), so
-    without this one test's theme and pane order would be the next one's."""
-    (ui_settings.data_dir / SETTINGS_FILE).unlink(missing_ok=True)
+    without this one test's theme and pane order would be the next one's. The update
+    question is answered No (D-517): it would cover the page wherever a build checks
+    (`tests/ui/test_updates.py` gives the page its own answers)."""
+    (ui_settings.data_dir / SETTINGS_FILE).write_text('{"updates": {"check": false}}')
 
 
 @pytest.fixture(scope="session")

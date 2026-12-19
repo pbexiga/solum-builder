@@ -14,6 +14,8 @@ coverage.xml
 *.egg-info/
 build/
 dist/
+# written by the release run (D-517): which repository the build checks for updates
+/solum/_build.py
 # local config and runtime data
 .env
 /data/*

@@ -520,6 +520,7 @@ body[data-show="board"] .palette, body[data-show="board"] #schematic, body[data-
 .board-drawing .leg-name .leg-tag { fill: var(--ocean); stroke: var(--board-rat); stroke-width: 1px; vector-effect: non-scaling-stroke; }
 .board-drawing .leg-name text { font: 600 2.8px var(--font-mono); fill: var(--bone); }
 /* see-through: the bodies faint, the copper and cuts under them showing */
+.board-drawing .see-through .board-labels { opacity: 0.55; } /* the text too, edge and all, so the legs under it show (D-520) */
 .board-drawing .see-through .board-part .body, .board-drawing .see-through .band, .board-drawing .see-through .stripe { fill-opacity: 0.4; } /* faint, not gone: the outline and label stay (the user, 2026-11-20) */
 /* the copper side (D-378), mirrored: strips, cuts and each solder joint; nothing on the parts side;
    the off-board parts and their wires kept in the live view (keep-off, D-416), left off the package's pages */

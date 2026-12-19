@@ -951,6 +951,12 @@ def test_the_realistic_drawing_see_through_and_the_copper_side(page: Page, base_
     page.locator("#board-settings > summary").click()
     page.locator("#board-settings-body button[data-setting='seeThrough']").click()
     expect(page.locator("#board g.board.see-through")).to_have_count(1)
+    # D-520: the text on top of everything but the leg names, faint in See-through
+    assert page.evaluate(
+        "[...document.querySelector('#board g.board').children].map((g) => g.getAttribute('class'))"
+        ".slice(-3)"
+    ) == ["board-labels", "leg-names", "ghost"]
+    expect(page.locator("#board .board-labels")).to_have_css("opacity", "0.55")
     page.locator("#board-hide").click()
     expect(page.locator("#board-hide")).to_have_attribute("aria-pressed", "true")
     expect(page.locator("#board g.board.copper")).to_have_count(1)

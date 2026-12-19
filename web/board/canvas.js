@@ -326,7 +326,7 @@ export function boardCanvas(svg, app) {
     }
     const defs = el("defs", {}, root); // the leads' masks (D-519)
     const parts = el("g", { class: "board-parts" }, root);
-    const labels = el("g", { class: "board-labels" }, root); // over every body
+    const labels = el("g", { class: "board-labels" }); // the parts' text, over everything but the leg names (D-520)
     const legNames = el("g", { class: "leg-names" }); // the hovered part's leg names, on top of all (D-519)
     for (const placed of board.parts) {
       const fp = footprints[placed.ref];
@@ -410,7 +410,7 @@ export function boardCanvas(svg, app) {
       el("path", { d: `M${x},${y - r - 1} L${x + r + 1},${y + r} L${x - r - 1},${y + r} Z` }, g);
       el("title", {}, g).textContent = title;
     }
-    root.append(legNames);
+    root.append(labels, legNames);
     el("g", { class: "ghost" }, root);
     // turned over: every name, value and label turned back about where it stands, readable
     if (turned()) for (const t of root.querySelectorAll("text")) t.setAttribute("transform", `translate(${2 * Number(t.getAttribute("x"))} 0) scale(-1 1)`);

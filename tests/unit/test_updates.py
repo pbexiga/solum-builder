@@ -11,6 +11,7 @@ from typing import IO
 
 import pytest
 
+import solum
 from solum import __version__, updates
 from solum.config import load_settings
 from solum.settings_file import SettingsFile
@@ -139,6 +140,7 @@ def test_not_a_clone_doesnt_check(tmp_path: Path) -> None:
 def test_the_release_run_repo_wins(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     build = type("Build", (), {"repo": "someone/solum-fork"})
     monkeypatch.setitem(__import__("sys").modules, "solum._build", build)
+    monkeypatch.setattr(solum, "_build", build, raising=False)
     assert updates.built_repo() == "someone/solum-fork"
     assert updates.repository(tmp_path) == "someone/solum-fork"
     build.repo = "not a repo"  # type: ignore[attr-defined]

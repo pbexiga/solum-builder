@@ -383,6 +383,7 @@ def test_off_board_lugs_are_each_pot_lug_the_loose_ends_and_the_supply() -> None
         ("VR1", "VR1 (Volume)", "pot"), ("IN", "Input", "end"),
         ("OUT", "Output", "end"), ("V-", "V-", "supply"), ("GND", "Ground", "supply"),
     ]  # fmt: skip
+    assert [i.label for i in items] == ["Volume", "", "", "", ""]  # drawn by its ref (D-512)
     assert [lug.label for lug in items[1].lugs] == ["IN"]  # tags (D-510)
     assert [lug.label for lug in items[3].lugs] == ["-9V"]  # a supply's tag: its voltage
     assert items[4].details == "the input and output jacks' sleeves and the supply's ground"

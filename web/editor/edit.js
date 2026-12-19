@@ -1055,6 +1055,32 @@ export function wireEnds(view) {
 }
 
 /**
+ * Every loose end in a circuit view (D-513): a wire end that meets nothing, and a pin
+ * connected to nothing (`open`, as Problems says) with nothing at its end. Each with its
+ * net, `named` when that net has a name (a label further along it, IN's own `in`: the
+ * end then shows it) rather than a pin's (`C1.1`), and `side`, the way out from it, for
+ * the name. @param {{parts: any[], labels: any[], wires: any[]}} view
+ * @returns {Array<{pos: number[], net: string, named: boolean, side: number[]}>}
+ */
+export function looseEnds(view) {
+  const sign = (/** @type {number} */ v) => Math.sign(v);
+  const out = (/** @type {number[]} */ at, /** @type {number[]} */ from) => {
+    const [dx, dy] = [at[0] - from[0], at[1] - from[1]];
+    return Math.abs(dx) >= Math.abs(dy) ? [sign(dx), 0] : [0, sign(dy)];
+  };
+  const named = (/** @type {string} */ net) => Boolean(net) && !net.includes(".");
+  const wires = wireEnds(view).filter((e) => e.kind === "loose").map((e) => {
+    const w = view.wires.find((x) => same(x.from, e.pos) || same(x.to, e.pos));
+    return { pos: e.pos, net: e.net, named: named(e.net), side: out(e.pos, same(w.from, e.pos) ? w.to : w.from) };
+  });
+  const taken = (/** @type {number[]} */ p) => view.wires.some((w) => same(w.from, p) || same(w.to, p) || same(pointOnWire(w, p), p)) || view.labels.some((lb) => same(lb.pos, p));
+  const pins = view.parts.flatMap((part) => part.pins.filter((/** @type {any} */ pin) => pin.open && !taken(pin.pos)).map((/** @type {any} */ pin) => ({
+    pos: pin.pos, net: pin.net ?? "", named: named(pin.net ?? ""), side: out(pin.pos, part.pos ?? [0, 0]),
+  })));
+  return [...wires, ...pins];
+}
+
+/**
  * The directions taken at a point (D-338): along each wire ending there (both ways along
  * one running through it), and along each pin's lead there, towards its part. As "dx,dy"
  * on the axes. @param {Circuit} circuit @param {number[]} pos @returns {Set<string>}

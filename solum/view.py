@@ -12,6 +12,7 @@ from solum.circuit.cables import Socket, cable_key, jacks_into, plug_names, plug
 from solum.circuit.chips import supply_nets, unused_halves
 from solum.circuit.connectivity import GROUND, ConnectivityError, Nets, connect, on_segment
 from solum.circuit.io import circuit_to_dict
+from solum.circuit.open_pins import open_pins
 from solum.circuit.parts import COMP_PINS, pin_positions
 from solum.circuit.pump import pump_wiring
 from solum.circuit.ratings import cap_rating_view
@@ -44,6 +45,7 @@ from solum.circuit.schema import (
     Regulator,
     Switch,
     Timer,
+    Trimmer,
     Triode,
     VSource,
 )
@@ -174,9 +176,11 @@ def controls(circuit: Circuit, pickups: Mapping[str, str] | None = None) -> list
     """One knob per pot (a dual pot's gangs share it, D-217) and one selector per switch,
     in file order (SPEC §1); the guitar's volume is a pot like the others (D-096), marked
     `guitar` so the pane can set it apart (D-465), with its `setup` (`guitar_setup`, the
-    guide's names in `pickups`, D-466)."""
+    guide's names in `pickups`, D-466). The trimmers last, for the pane's closed fold
+    (D-512): one its bias target sets is `held`, saying why."""
     found: list[dict[str, Any]] = []
     cables: list[dict[str, Any]] = []
+    trimmers: list[dict[str, Any]] = []
     jacks = switching_jacks(circuit)
     for p in circuit.parts:
         if isinstance(p, Guitar):
@@ -217,7 +221,27 @@ def controls(circuit: Circuit, pickups: Mapping[str, str] | None = None) -> list
         elif isinstance(p, Jack) and p.ref in jacks:
             # what's in it switches the guitar, amp, ring, battery (D-354, D-355)
             cables.append(_cable_switch(p, f"{p.label or p.ref} cable"))
-    return found + cables  # the cables after the pedal's own knobs and switches (D-364)
+        elif isinstance(p, Trimmer):
+            trimmers.append(_trimmer_knob(p))
+    # the cables after the pedal's own knobs and switches (D-364), the trimmers last (D-512)
+    return found + cables + trimmers
+
+
+def _trimmer_knob(p: Trimmer) -> dict[str, Any]:
+    """A trimmer's knob in Knobs' Trimmers fold (D-512), named as a pot's is (its ref beside
+    it, as every knob's); `held` when
+    its bias target sets it, so there's nothing to turn."""
+    knob: dict[str, Any] = {
+        "ref": p.ref, "kind": "trimmer", "label": p.label or p.ref, "value": p.value,
+        "taper": p.taper, "rotation": p.rotation,
+    }  # fmt: skip
+    if p.bias_target:
+        t = p.bias_target
+        knob["held"] = (
+            f"Set by its target ({t.node} at {t.volts:g} V). Open it and remove the target "
+            "to turn it here."
+        )
+    return knob
 
 
 def _cable_switch(p: Socket, label: str) -> dict[str, Any]:
@@ -505,6 +529,11 @@ def circuit_view(
     for entry, p in zip(parts, circuit.parts, strict=True):
         if entry["ref"] in spare:
             entry["draw"]["unused"] = True
+        else:  # a pin connected to nothing, as Problems says: marked at its end (D-513)
+            found = set(open_pins(circuit, nets, p, rails))
+            for pin in entry["pins"]:
+                if pin["name"] in found:
+                    pin["open"] = True
         if isinstance(p, Guitar) and (into := jacks_into(circuit, nets, p)):
             entry["draw"] = {"trs": False, "taken": into[0].ref}  # its jack is J (D-364)
             entry["pins"] = [pin for pin in entry["pins"] if pin["name"] != "ring"]

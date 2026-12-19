@@ -10,7 +10,7 @@
  */
 
 import { fitView, holdView, panBy, revealPoint, viewBoxText, zoomAt, resizeView } from "../schematic/viewport.js";
-import { STEP, columnName, holeName, holeXY, inOrder, itemRefs, itemShape, labelAt, legLabel, linkTaps, partShapes, routePath, runRects, shownHoles, valueOf, wireHops, wireObstacles, wireRoutes } from "./board-logic.js";
+import { STEP, columnName, holeName, holeXY, inOrder, itemRefs, itemShape, labelAt, labelOf, legLabel, linkTaps, partShapes, routePath, runRects, shownHoles, valueOf, wireHops, wireObstacles, wireRoutes } from "./board-logic.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 const FIT_PAD = STEP; // board units round the shown holes when fitting
@@ -302,8 +302,12 @@ export function boardCanvas(svg, app) {
       const [lx, ly] = labelAt(shapes);
       const text = el("text", { x: lx, y: ly, class: "board-label", "text-anchor": "middle", "data-ref": placed.ref }, labels);
       const value = values ? valueOf(circuit, placed.ref, fp.refs) : "";
-      el("tspan", { x: lx, dy: value ? "-0.15em" : "0.35em", class: "ref" }, text).textContent = placed.ref;
-      if (value) el("tspan", { x: lx, dy: "1.05em", class: "value" }, text).textContent = value;
+      // its label on a line of its own, smaller, between the ref and the value (D-512)
+      const label = labelOf(circuit, placed.ref, fp.refs);
+      const lines = [label ? "-0.65em" : value ? "-0.15em" : "0.35em", "1.05em", "1.05em"];
+      el("tspan", { x: lx, dy: lines[0], class: "ref" }, text).textContent = placed.ref;
+      if (label) el("tspan", { x: lx, dy: lines[1], class: "label" }, text).textContent = label;
+      if (value) el("tspan", { x: lx, dy: label ? "1.25em" : lines[2], class: "value" }, text).textContent = value;
     }
     const guiding = el("g", { class: "guide" }, root); // over the parts, so a suggestion can be clicked
     for (const { net, a, b } of guide.rats) {
@@ -413,15 +417,24 @@ export function boardCanvas(svg, app) {
     else el("rect", { x: body.x, y: body.y, width: body.w, height: body.h, rx: item.shape === "stomp" ? STEP * 0.8 : 2, class: "off-body" }, g);
     const value = values && item.value ? item.value : "";
     const name = item.kind === "power" ? item.name : item.ref;
+    // its label as a part's on the board (D-512): small, after its ref; under it in a box,
+    // beside it over one
+    const label = item.kind === "power" ? "" : item.label ?? "";
     if (wall) { // the name higher when the lugs' tags take the box's bottom
       const tagged = BRINGS.has(item.kind) && item.lugs.some((x) => x.net === "GND" || (item.role && x.end.endsWith(".T")));
-      const text = el("text", { x: body.x + body.w / 2, y: body.y + (tagged ? STEP * 0.5 : body.h / 2), class: "off-label", "text-anchor": "middle" }, g);
-      el("tspan", { x: body.x + body.w / 2, dy: value ? "-0.15em" : "0.35em", class: "ref" }, text).textContent = name;
-      if (value) el("tspan", { x: body.x + body.w / 2, dy: "1.05em", class: "value" }, text).textContent = value;
+      const x = body.x + body.w / 2;
+      const text = el("text", { x, y: body.y + (tagged ? STEP * (label ? 0.6 : 0.5) : body.h / 2), class: "off-label", "text-anchor": "middle" }, g);
+      el("tspan", { x, dy: label ? "-0.65em" : value ? "-0.15em" : "0.35em", class: "ref" }, text).textContent = name;
+      if (label) el("tspan", { x, dy: "1.05em", class: "label" }, text).textContent = label;
+      if (value) el("tspan", { x, dy: label ? "1.25em" : "1.05em", class: "value" }, text).textContent = value;
     } else {
-      const text = el("text", { x: body.x + body.w / 2, y: body.y - STEP * 0.3, class: "off-label", "text-anchor": "middle", "data-item": item.ref }, names ?? g);
+      // over it, in the hole above (`wireObstacles`' labels): the ref and label, the type on a
+      // line under them (the user: the type under "SW1 Bypass")
+      const x = body.x + body.w / 2;
+      const text = el("text", { x, y: body.y - STEP * (value ? 0.66 : 0.3), class: "off-label", "text-anchor": "middle", "data-item": item.ref }, names ?? g);
       el("tspan", { class: "ref" }, text).textContent = name;
-      if (value) el("tspan", { dx: "0.5em", class: "value" }, text).textContent = value;
+      if (label) el("tspan", { dx: "0.5em", class: "label" }, text).textContent = label;
+      if (value) el("tspan", { x, dy: "1.1em", class: "value" }, text).textContent = value;
     }
     el("title", {}, g).textContent = mark ? `${item.name}, ${mark}` : item.name;
     for (const lug of lugs) {

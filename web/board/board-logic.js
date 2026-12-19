@@ -253,6 +253,17 @@ export function labelAt(shapes) {
 }
 
 /**
+ * A placed part's label (a trimmer's Boost, D-512), drawn under its ref; "" when it has none.
+ * @param {any} circuit @param {string} ref @param {string[]} refs the circuit parts on it
+ * @returns {string}
+ */
+export function labelOf(circuit, ref, refs) {
+  const parts = circuit?.parts ?? [];
+  const part = parts.find((/** @type {any} */ p) => p.ref === ref) ?? parts.find((/** @type {any} */ p) => refs.includes(p.ref));
+  return String(part?.label ?? "");
+}
+
+/**
  * What a board part is labelled with besides its ref: its value, or a chip's or
  * transistor's model.
  * @param {any} circuit @param {string} ref @param {string[]} refs the circuit parts on it
@@ -315,7 +326,7 @@ export function boardRefOf(footprints, ref) {
  * @typedef {{end: string, label: string, net: string, words: string}} Lug an off-board part's lug: `end` as wires name it,
  *   `words` what it is when its label doesn't say (a tube's pin: "V1A plate", D-430)
  * @typedef {{ref: string, name: string, kind: string, value: string, details: string, lugs: Lug[],
- *   shape: string, size: [number, number], places: Array<[number, number]>, role?: string}} OffItem an off-board
+ *   shape: string, size: [number, number], places: Array<[number, number]>, role?: string, label?: string}} OffItem an off-board
  *   part beside the board (D-375): drawn as `shape` (row, stomp, toggle, rotary, D-384; a
  *   tube's socket, D-430; flags: tagged wires, each lug's tag where its wire leads, D-510), its
  *   drawing `size` in holes, each lug's place in it in holes from its top-left hole (offboard.py)

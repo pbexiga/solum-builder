@@ -82,7 +82,8 @@ class OffItem:
     toggle, rotary, socket, flags),
     `size` its drawing's (columns, strips) in holes and `places` each lug's place in it,
     in holes from its top-left hole (a ring's on the half-hole grid). `role` a drawn
-    jack's: IN or OUT, its tip on the guitar's net or the amp's, as the tags say (D-510)."""
+    jack's: IN or OUT, its tip on the guitar's net or the amp's, as the tags say (D-510).
+    `label` the part's own (Gain, Bypass), drawn by its ref (D-512)."""
 
     ref: str
     name: str
@@ -94,6 +95,7 @@ class OffItem:
     size: Hole = (3, 3)
     places: tuple[Place, ...] = ()
     role: str = ""
+    label: str = ""
 
 
 def row_drawing(count: int) -> tuple[Hole, tuple[Place, ...]]:
@@ -272,8 +274,9 @@ def off_board_items(circuit: Circuit, nets: Nets, board: Mapping[str, BoardPart]
                 places = tuple(places[int(lug.label) - 1] for lug in lugs)
             else:
                 shape, size, places = _drawing(parts, [lug.end.split(".")[1] for lug in lugs])
+            label = getattr(parts[0], "label", None) or ""
             items.append(OffItem(base, named, _kind(parts), line.value, line.details,
-                                 tuple(lugs), shape, size, places))  # fmt: skip
+                                 tuple(lugs), shape, size, places, label=label))  # fmt: skip
     items = [_with_role(i, circuit, nets) for i in items]
     items += [loose_end(p, nets) for p in jackless_ends(circuit)]
     if any(lug.net == GROUND and lug.label in (SLEEVE, GROUND)

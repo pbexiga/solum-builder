@@ -28,7 +28,7 @@
  */
 
 import { dcText, impedanceText } from "../fixed.js";
-import { GRID, pointOnWire, route, snap, snapPoint, wireEnds } from "../editor/edit.js";
+import { GRID, looseEnds, pointOnWire, route, snap, snapPoint, wireEnds } from "../editor/edit.js";
 import { crossings } from "../editor/router.js";
 import { problemMarks } from "../problems.js";
 import { labelText, placeText, plugPoint, rotateOffset, supplySymbol, supplyText, symbol, TEXT_LINE, TEXT_SIZE, textBox, textLines, typeLine, typeSet, valueLine } from "./symbols.js";
@@ -282,8 +282,21 @@ export class Schematic {
     const ends = el("g", { class: "wire-ends" }, root);
     for (const end of wireEnds(view)) {
       const [cx, cy] = end.pos;
-      if (end.kind !== "bend") el("circle", { cx, cy, r: 2, class: `wire-end ${end.kind}` }, ends);
+      if (end.kind === "pin") el("circle", { cx, cy, r: 2, class: "wire-end pin" }, ends);
       el("circle", { cx, cy, r: 4, class: "end-hit", "data-net": end.net, "data-at": end.pos.join(",") }, ends);
+    }
+    // every loose end (D-513): an open circle where its net has no name (wire it, or label
+    // it); filled, with the name beside it, where it has one, as a label would be. Problems
+    // still warns while nothing else has that name
+    for (const end of looseEnds(view)) {
+      const [cx, cy] = end.pos;
+      const g = el("g", { class: `loose-end${end.named ? " named" : ""}`, "data-net": end.net, "data-at": end.pos.join(",") }, ends);
+      el("circle", { cx, cy, r: 2.2, class: `wire-end loose${end.named ? " named" : ""}` }, g);
+      if (!end.named || view.labels.some((/** @type {any} */ lb) => lb.net === end.net)) continue; // a name said once
+      // under the line when it points sideways: Problems' mark sits above it (`drawMarks`)
+      const at = labelText(end.pos, end.side);
+      const y = end.side[1] === 0 ? cy + 9 : at.y;
+      el("text", { x: at.x, y, "text-anchor": at.anchor, class: "loose-name" }, g).textContent = end.net;
     }
     root.appendChild(this.dcLayer);
     root.appendChild(this.zLayer);
@@ -336,10 +349,12 @@ export class Schematic {
     }
     if (p.draw?.unused) g.classList.add("unused"); // a chip's spare half, a tube's spare triode: not simulated
     // the guitar input and the amp name their net (D-511): said over their lead, unless a
-    // label on the pin says it already; a label of that name anywhere joins it
+    // label on the net says it already, or the lead is a loose end, which says it (D-513);
+    // a label of that name anywhere joins it
     const end = END_LEADS[p.type];
     const pin = end && p.pins.find((/** @type {any} */ x) => x.name === end[0]);
-    const named = pin?.net && !String(pin.net).includes(".") && !this.view?.labels.some((/** @type {any} */ lb) => lb.pos[0] === pin.pos[0] && lb.pos[1] === pin.pos[1]);
+    const loose = pin && looseEnds({ parts: [p], labels: this.view?.labels ?? [], wires: this.view?.wires ?? [] }).some((e) => e.pos[0] === pin.pos[0] && e.pos[1] === pin.pos[1]);
+    const named = pin?.net && !String(pin.net).includes(".") && !loose && !this.view?.labels.some((/** @type {any} */ lb) => lb.net === pin.net);
     if (end && named) {
       const [dx, dy] = rotateOffset(end[1], p.rot);
       el("text", { x: p.pos[0] + dx, y: p.pos[1] + dy - 3, "text-anchor": "middle", class: "end-net", "data-net": pin.net }, text).textContent = pin.net;

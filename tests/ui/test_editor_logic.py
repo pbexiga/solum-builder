@@ -2616,3 +2616,29 @@ def test_a_tab_s_step_undone_puts_back_the_boards_with_their_latest_layouts(js: 
         {"name": "A", "layout": {"size": 9}}, {"name": "B", "layout": {"size": 2}}], "build": "B"}  # fmt: skip
     assert r["added"] == {"parts": ["R1"]}
     assert r["renamed"] == ["B", "wide"] and r["notRenamed"] == [None, None]
+
+
+def test_loose_ends_are_wire_ends_and_open_pins(js: Page) -> None:
+    """D-513: a wire end meeting nothing and an open pin with nothing on it are loose ends,
+    each with its net, whether that's named, and the way out for the name; an open pin a
+    wire ends on isn't (the wire's far end is)."""
+    r = run(
+        js,
+        """
+        const e = await m('editor/edit.js');
+        const view = {
+          parts: [{ pos: [0, 0], pins: [{ pos: [-20, 0], net: 'in', open: true }, { pos: [20, 0], net: 'R1.2', open: true }] },
+                  { pos: [100, 0], pins: [{ pos: [100, 20], net: 'R2.2', open: true }] }],
+          labels: [],
+          wires: [{ from: [20, 0], to: [50, 0], net: 'R1.2' }, { from: [60, 60], to: [60, 30], net: 'guitar' }],
+        };
+        return e.looseEnds(view);
+        """,
+    )
+    assert r == [
+        {"pos": [50, 0], "net": "R1.2", "named": False, "side": [1, 0]},
+        {"pos": [60, 60], "net": "guitar", "named": True, "side": [0, 1]},
+        {"pos": [60, 30], "net": "guitar", "named": True, "side": [0, -1]},
+        {"pos": [-20, 0], "net": "in", "named": True, "side": [-1, 0]},
+        {"pos": [100, 20], "net": "R2.2", "named": False, "side": [0, 1]},
+    ]

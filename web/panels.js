@@ -477,7 +477,7 @@ export function renderDc(el, view, run, onNet) {
 }
 
 /**
- * Knobs for pots, selectors for switches.
+ * Knobs for pots, selectors for switches, and the trimmers' knobs in a closed fold (D-512).
  * @param {HTMLElement} el @param {any[]} controls
  * @param {Record<string, number>} values current rotation/position per ref
  * @param {(ref: string, value: number) => void} onChange
@@ -486,14 +486,23 @@ export function renderDc(el, view, run, onNet) {
  */
 export function renderKnobs(el, controls, values, onChange, onGrab = () => {}, onHover = () => {}, onSetup = undefined) {
   if (!controls.length) {
-    el.replaceChildren(h("p", { class: "empty" }, ["This circuit has no pots or switches."]));
+    el.replaceChildren(h("p", { class: "empty" }, ["This circuit has no pots, switches or trimmers."]));
     return;
   }
-  // the guitar's own volume first, set apart from the pedal's controls by a line (D-465)
+  // the guitar's own volume first, set apart from the pedal's controls by a line (D-465);
+  // the trimmers in a closed fold at the end, set once inside, not played (D-512)
   const guitar = controls.filter((c) => c.guitar);
-  const pedal = controls.filter((c) => !c.guitar);
+  const pedal = controls.filter((c) => !c.guitar && c.kind !== "trimmer");
+  const trimmers = controls.filter((c) => c.kind === "trimmer");
   const knob = (/** @type {any} */ c) => knobControl(c, values[c.ref], onChange, onGrab, onHover, onSetup);
-  el.replaceChildren(...guitar.map(knob), ...(guitar.length && pedal.length ? [h("hr", { class: "knob-divider" })] : []), ...pedal.map(knob));
+  const wasOpen = Boolean(el.querySelector("#knobs-trimmers")?.hasAttribute("open")); // a re-render keeps it as it was
+  const fold = trimmers.length
+    ? [h("details", { class: "knob-fold", id: "knobs-trimmers", ...(wasOpen ? { open: "" } : {}) }, [
+        h("summary", { title: "Turn the trimmers here to hear and see what each does; Use as opening positions keeps where they are" }, ["Trimmers (advanced)"]),
+        ...trimmers.map(knob),
+      ])]
+    : [];
+  el.replaceChildren(...guitar.map(knob), ...(guitar.length && pedal.length ? [h("hr", { class: "knob-divider" })] : []), ...pedal.map(knob), ...fold);
 }
 
 /**
@@ -506,14 +515,16 @@ export function renderKnobs(el, controls, values, onChange, onGrab = () => {}, o
  * @returns {HTMLElement}
  */
 export function knobControl(c, value, onChange, onGrab = () => {}, onHover = () => {}, onSetup = undefined) {
-  if (c.kind === "pot") {
-    const meta = h("span", { class: "meta" }, [`${rotationText(value)} · ${c.value} ${c.taper}`]);
+  // a trimmer its bias target sets: named, with why there's nothing to turn (D-512)
+  if (c.held) return inUse(h("div", { class: "knob held", "data-knob": c.ref }, [h("span", { class: "name" }, [c.label]), h("span", { class: "meta" }, [`${c.label !== c.ref ? `${c.ref} · ` : ""}${c.value} ${c.taper}`]), h("span", { class: "knob-setup" }, [c.held])]), c.ref, onHover);
+  if (c.kind === "pot" || c.kind === "trimmer") {
+    const meta = h("span", { class: "meta" }, [potMeta(c, value)]);
     const input = /** @type {HTMLInputElement} */ (h("input", { type: "range", min: "0", max: "100", step: "1", value: String(Math.round(value * 100)), "aria-label": c.label, "data-ref": c.ref }));
     input.addEventListener("pointerdown", () => onGrab(c.ref));
     input.addEventListener("focus", () => onGrab(c.ref)); // keyboard
     input.addEventListener("input", () => {
       const rotation = Number(input.value) / 100;
-      meta.textContent = `${rotationText(rotation)} · ${c.value} ${c.taper}`;
+      meta.textContent = potMeta(c, rotation);
       onChange(c.ref, rotation);
     });
     return inUse(h("div", { class: "knob", "data-knob": c.ref }, [h("span", { class: "name" }, [`${c.label}`]), meta, input, ...(c.setup ? [setupLine(c.setup, onSetup)] : [])]), c.ref, onHover);
@@ -530,6 +541,18 @@ export function knobControl(c, value, onChange, onGrab = () => {}, onHover = () 
     return b;
   });
   return inUse(h("div", { class: "knob", "data-knob": c.ref }, [h("span", { class: "name" }, [c.label]), h("span", { class: "meta" }, [c.refs?.length === 1 ? c.refs[0] : c.ref]), h("span", { class: "segmented", role: "radiogroup", "aria-label": c.label }, buttons)]), c.ref, onHover);
+}
+
+/**
+ * A knob's line beside its name: its ref when the name is its label (the user: one way for
+ * pots, trimmers and switches, D-512), where it's turned and its value: "TR1 ·  50 % · 10k B".
+ * @param {any} c the control @param {number} rotation @returns {string}
+ */
+function potMeta(c, rotation) {
+  // the % padded to three digits with figure spaces (as wide as a digit in any font), so
+  // the ref before it stays put as it turns (the user)
+  const turned = rotationText(rotation).padStart(5, "\u2007");
+  return `${c.label !== c.ref ? `${c.ref} · ` : ""}${turned} · ${c.value} ${c.taper}`;
 }
 
 /**
@@ -581,11 +604,11 @@ function inUse(knob, ref, onHover) {
 export function showKnob(el, c, value) {
   const knob = el.querySelector(`[data-knob="${CSS.escape(c.ref)}"]`);
   if (!knob) return;
-  if (c.kind === "pot") {
+  if (c.kind === "pot" || c.kind === "trimmer") {
     const input = /** @type {HTMLInputElement | null} */ (knob.querySelector("input"));
     if (input) input.value = String(Math.round(value * 100));
     const meta = knob.querySelector(".meta");
-    if (meta) meta.textContent = `${rotationText(value)} · ${c.value} ${c.taper}`;
+    if (meta) meta.textContent = potMeta(c, value);
   } else {
     for (const b of knob.querySelectorAll("[data-position]")) b.setAttribute("aria-checked", String(Number(/** @type {HTMLElement} */ (b).dataset.position) === value));
   }

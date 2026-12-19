@@ -1454,7 +1454,7 @@ function knobInUse(ref) {
 
 async function grabKnob(ref) {
   const control = state.view.controls.find((/** @type {any} */ c) => c.ref === ref);
-  if (control?.kind !== "pot" || state.knobLive?.ref === ref || !state.run?.ac) return;
+  if (!(control?.kind === "pot" || (control?.kind === "trimmer" && !control.held)) || state.knobLive?.ref === ref || !state.run?.ac) return;
   const edits = state.edits;
   try {
     const live = await fetchLive([{ ref, field: "rotation" }]);

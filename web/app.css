@@ -470,6 +470,8 @@ body[data-show="board"] .palette, body[data-show="board"] #schematic, body[data-
 .board-drawing .off-item.selected .off-body { stroke: var(--sch-selected); stroke-width: 2.2; }
 .board-drawing .off-label { font: 3.2px var(--font-ui); fill: var(--text); pointer-events: none; }
 .board-drawing .off-label .value { font-family: var(--font-mono); fill: var(--text-2); }
+.board-drawing .off-label .ref { font-weight: 600; }
+.board-drawing .off-label .label, .board-drawing .board-label .label { font-size: 2.4px; font-weight: 500; fill: var(--text-2); }
 .board-drawing .off-labels .off-label { paint-order: stroke; stroke: var(--surface-0); stroke-width: 1.5px; stroke-linejoin: round; } /* a switch's name over the wires, edged */
 .board-drawing .copper:not(.keep-off) .off-labels { display: none; }
 .board-drawing .lug { cursor: crosshair; }
@@ -728,6 +730,9 @@ body[data-show="board"] .palette, body[data-show="board"] #schematic, body[data-
 /* wire ends (D-062): a ball on a pin or label, an open ball on a loose end; every end has a drag handle */
 .schematic .wire-end { fill: var(--sch-line); stroke: none; }
 .schematic .wire-end.loose { fill: var(--surface-0); stroke: var(--sch-line); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.schematic .wire-end.loose.named { fill: var(--sch-line); } /* a loose end on a named net: filled, its name beside it (D-513) */
+.schematic .loose-end { pointer-events: none; }
+.schematic .loose-name { fill: var(--text-2); font-family: var(--font-mono); font-size: 9px; }
 .schematic .end-hit { fill: transparent; stroke: none; pointer-events: all; cursor: move; }
 .schematic .end-hit:hover { fill: var(--sch-probed-fill); stroke: var(--sch-selected); stroke-width: 1; vector-effect: non-scaling-stroke; }
 #schematic.wiring .end-hit { cursor: crosshair; }
@@ -915,6 +920,9 @@ table.readout tr.rail th { color: var(--text-2); }
 .knob button.knob-setup.link { color: var(--text-3); text-decoration: none; }
 .knob button.knob-setup.link:hover, .knob button.knob-setup.link:focus-visible { color: var(--accent-hi); text-decoration: underline; }
 .knob-divider { border: none; border-top: 1px solid var(--border); margin: 0 0 12px; }
+.knob-fold > summary { color: var(--text-2); cursor: pointer; margin: 4px 0 10px; }
+.knob-fold[open] > summary { margin-bottom: 12px; }
+.knob.held .name { color: var(--text-2); }
 .knobs-tools { margin-top: 10px; }
 .knobs-tools [hidden] { display: none; }
 

@@ -166,6 +166,8 @@ A drawn jack says what it is the same way: its tip lug gets an **IN** or **OUT**
 
 Press a wired lug to pick its wire up and move its end. Right-click a wire for **Add another wire from this lug**, when a lug takes two.
 
+A part with a label in its form (*Gain*, *Bypass*, a trimmer's *Boost*) shows it on the board, small and grey after the part's ref: under it inside a part or an off-board part's box, beside it over a switch, so the board you print says what each knob and trimmer is for.
+
 A wire on the wrong net is named at once, like a leg.
 
 ## Board size

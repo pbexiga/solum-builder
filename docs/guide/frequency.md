@@ -37,14 +37,16 @@ The zoom stays while you turn knobs, change values, run again, pin or freeze. It
 
 ## Knobs & switches
 
-Every pot and switch in the circuit gets a control here, named by its label ("Distortion", "Bypass mode"). The guitar's volume, from the IN part, is a knob too: it comes first, with a line under it setting it apart from the pedal's own knobs and switches. Under its slider, a small line says which guitar is simulated: the pickup and cable (*Strat single coil, 3 m cable*) or *Buffered: no pickup load*. Click it to open the guitar input and change them. Fuzzes and other pedals with a low input start on a Strat, since the pickup is part of their sound; the rest start buffered.
+Every pot and switch in the circuit gets a control here, named by its label ("Distortion", "Bypass mode"; set it in the part's form), with its ref on the right (*VR1 · 50 % · 100k A*), else by its ref alone. The guitar's volume, from the IN part, is a knob too: it comes first, with a line under it setting it apart from the pedal's own knobs and switches. Under its slider, a small line says which guitar is simulated: the pickup and cable (*Strat single coil, 3 m cable*) or *Buffered: no pickup load*. Click it to open the guitar input and change them. Fuzzes and other pedals with a low input start on a Strat, since the pickup is part of their sound; the rest start buffered.
 
 ![The Fuzz Face's Knobs & switches: Guitar volume at 100 % · 250k A with Strat single coil, 3 m cable under its slider, a line, then Fuzz, Volume and the Guitar cable switch](img/knobs-guitar.png)
 
 - **Drag a knob**: the Frequency curve follows as you drag, solved in the browser, and the circuit runs again in full as soon as you pause: Probe, Scope and Bias & headroom follow. A take in the Audio pane is marked out of date until you render again.
 - **Click a switch position**: the circuit runs again in that position. Hover a position to see what it joins (*1: A2–A1, B2–B1*).
 
-Turning a knob or flipping a switch isn't an edit: there's nothing to save or undo, and the circuit opens next time where it was saved. **Use as opening positions**, under the knobs, makes where they are now the circuit's own, as one edit.
+**Trimmers (advanced)**, a closed fold at the bottom of the pane, has a knob for each trimmer, named by its label as a pot is (*Boost*), else its ref. Trimmers are set once inside the pedal, not played, so they're out of the way until you open it; turn one to hear and see what it does, as a knob. A trimmer its bias target sets has no slider, and says so: open it and remove the target to turn it here.
+
+Turning a knob, a trimmer or a switch isn't an edit: there's nothing to save or undo, and the circuit opens next time where it was saved. **Use as opening positions**, under the knobs, makes where they are now the circuit's own, as one edit.
 
 A switch's position names (Vintage, Thick) come from its form. A DC jack adds a **Power** switch (*Plugged in* or *Unplugged*, or *DC jack* or *Battery* with a battery on its lug), and a jack plugged into IN or OUT, or one whose ring switches something, adds a cable switch (*Input cable*: TS cable, TRS cable or Cable out); with no jack drawn into it, IN has its own (*Guitar cable*). Cable switches come after the pedal's own knobs and switches. A cable out doesn't stop the curve; only a pedal with no power has none, and the pane says why. See [Jacks and cables](power.md#jacks-and-cables) and [No power](power.md#no-power).
 

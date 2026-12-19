@@ -19,6 +19,8 @@ Pick the **Wire** tool (W). Picking a part, ground, a supply, text, **Net label*
 - **Click a wire** to select all of it, through its bends, to its ends. **Drag a wire**, selected or not, to move the stretch you grabbed; what it connects stays connected. New wires come from the Wire tool, or a press on a pin, as below.
 - A press on a pin's end, a label's point or a supply's point starts a new wire from there, whatever tool is picked.
 
+**Loose ends.** A wire's end that meets nothing, and a pin connected to nothing, get a circle. An **open circle** says its net has no name: wire it, or give it a label. A **filled circle** says its net is named, by a label further along its wire or by IN's or OUT's own name (*in*, *out*), and the name is written beside it unless a label already shows it. Either way Problems still warns while it reaches nothing: a name joins only where the same name appears again. A pot's end and a switch's spare position may be left open, so they get no circle, as Problems doesn't warn about them.
+
 ### Jacks
 
 IN and OUT each have a **plug point**: IN's in the middle of its circle, OUT's at the tip of its triangle. A jack's **T** plugs in there, so the drawing reads *the guitar plugs in here*: wire from J1's T to the point (the Wire tool's ring snaps to it, and the wire's end gets a dot), or drop J1 with its T on it. A plain click there still selects IN or OUT. It's the same node as the part's pin; nothing else changes electrically.

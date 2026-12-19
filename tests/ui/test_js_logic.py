@@ -2141,3 +2141,16 @@ def test_add_a_models_part_types_in_words(js: Page) -> None:
                             "The simulator couldn't run TIP120 as a bjt, so it can't be added",
                             "Held off, TL072 passes 1.44 mA at its gate"]  # fmt: skip
     assert (got["best"], got["odd"], got["none"]) == ("mosfet", "ota", None)
+
+
+def test_a_part_s_label_on_the_board(js: Page) -> None:
+    """D-512: a placed part's label found by its ref or a part on it (a dual pot's gang)."""
+    got = run(
+        js,
+        """
+        const b = await m('board/board-logic.js');
+        const circuit = { parts: [{ ref: 'TR1', label: 'Boost' }, { ref: 'VR1A', label: 'Gain' }, { ref: 'R1' }] };
+        return [b.labelOf(circuit, 'TR1', ['TR1']), b.labelOf(circuit, 'VR1', ['VR1A']), b.labelOf(circuit, 'R1', ['R1'])];
+        """,
+    )
+    assert got == ["Boost", "Gain", ""]

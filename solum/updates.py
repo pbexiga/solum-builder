@@ -22,6 +22,7 @@ from typing import Any, Literal
 from solum import __version__
 from solum.community_models import Fetch, open_url
 from solum.config import Settings
+from solum.desktop.folders import APP_NAME
 from solum.settings_file import SettingsFile
 
 TIMEOUT = 10.0  # seconds: a check nobody waits for
@@ -41,6 +42,30 @@ class UpdateError(Exception):
 class Release:
     version: str  # X.Y.Z, no leading v
     url: str  # its page on GitHub, for What's new
+    # the Mac app's download, for it to install itself (D-518): None if the release has none
+    dmg: str | None = None  # its address
+    sha256: str | None = None  # GitHub's digest of it, hex
+    size: int | None = None  # bytes
+
+
+def dmg_name(version: str) -> str:
+    """The Mac app's file in a release (D-330: no space, as GitHub would rename it)."""
+    return f"{APP_NAME.replace(' ', '-')}-{version}.dmg"
+
+
+def mac_download(assets: object, version: str) -> tuple[str, str, int | None] | None:
+    """The release's `.dmg` for `version`: its address, GitHub's SHA-256 of it (`digest`,
+    `sha256:<hex>`) and its size; None unless it is there with a digest."""
+    if not isinstance(assets, list):
+        return None
+    for asset in assets:
+        if not isinstance(asset, dict) or asset.get("name") != dmg_name(version):
+            continue
+        url, digest, size = (asset.get(k) for k in ("browser_download_url", "digest", "size"))
+        found = re.fullmatch(r"sha256:([0-9a-fA-F]{64})", digest if isinstance(digest, str) else "")
+        if isinstance(url, str) and found:
+            return url, found[1].lower(), size if isinstance(size, int) else None
+    return None
 
 
 def version_of(text: str) -> tuple[int, int, int] | None:
@@ -124,7 +149,11 @@ def latest(api: str, fetch: Fetch = open_url) -> Release | None:
         raise UpdateError(NO_ANSWER) from err
     if not isinstance(tag, str) or not isinstance(url, str) or version_of(tag) is None:
         return None  # a tag that isn't a version: nothing we can offer
-    return Release(version=tag.strip().removeprefix("v"), url=url)
+    version = tag.strip().removeprefix("v")
+    dmg = mac_download(answer.get("assets"), version)
+    if dmg is None:
+        return Release(version=version, url=url)
+    return Release(version=version, url=url, dmg=dmg[0], sha256=dmg[1], size=dmg[2])
 
 
 def due(checked_at: str | None, now: datetime) -> bool:
@@ -137,17 +166,41 @@ def due(checked_at: str | None, now: datetime) -> bool:
 
 
 def _release(kept: object) -> Release | None:
-    if (
+    if not (
         isinstance(kept, dict)
         and isinstance(kept.get("version"), str)
         and isinstance(kept.get("url"), str)
     ):
-        return Release(version=kept["version"], url=kept["url"])
-    return None
+        return None
+    dmg, sha256, size = (kept.get(k) for k in ("dmg", "sha256", "size"))
+    whole = isinstance(dmg, str) and isinstance(sha256, str)
+    return Release(version=kept["version"], url=kept["url"],
+                   dmg=dmg if whole else None, sha256=sha256 if whole else None,
+                   size=size if whole and isinstance(size, int) else None)  # fmt: skip
+
+
+def offered(saved: Mapping[str, Any]) -> Release | None:
+    """The newer release the last check found (`updates` in `solum-settings.json`), if
+    it is still newer than this one."""
+    found = _release(saved.get("latest"))
+    return found if found and is_newer(found.version) else None
 
 
 def _now() -> datetime:
     return datetime.now(UTC)
+
+
+def api_of(repo: str | None, env: Mapping[str, str]) -> str:
+    """Where releases are asked for: GitHub's API for `repo`, or `SOLUM_UPDATE_API`."""
+    return env.get("SOLUM_UPDATE_API") or f"https://api.github.com/repos/{repo}"
+
+
+def refresh(kept: SettingsFile, api: str, fetch: Fetch = open_url, clock: Clock = _now) -> None:
+    """Ask for the newest release now and keep it with the time asked (UpdateError: no
+    answer, nothing kept)."""
+    found = latest(api, fetch)
+    kept.change(updates={"checked_at": clock().isoformat(),
+                         "latest": asdict(found) if found else None})  # fmt: skip
 
 
 class Updates:
@@ -166,7 +219,7 @@ class Updates:
         self.kind = kind_of(settings, built_repo() is not None)
         self.kept = kept
         self.repo = repo
-        self.api = env.get("SOLUM_UPDATE_API") or f"https://api.github.com/repos/{repo}"
+        self.api = api_of(repo, env)
         self.fetch = fetch  # None: `open_url`, looked up when it fetches
         self.clock = clock
         self._checking = threading.Lock()
@@ -178,8 +231,7 @@ class Updates:
         """What the page needs: whether this build checks, the user's answer (None: not
         asked yet), which steps to show, and a newer release unless dismissed."""
         saved = self._saved()
-        found = _release(saved.get("latest"))
-        newer = found if found and is_newer(found.version) else None
+        newer = offered(saved)
         check = saved.get("check")
         dismissed = newer is not None and saved.get("dismissed") == newer.version
         return {"available": self.repo is not None,
@@ -188,9 +240,7 @@ class Updates:
                 "newer": asdict(newer) if newer else None, "dismissed": dismissed}  # fmt: skip
 
     def _check(self) -> None:
-        found = latest(self.api, self.fetch or open_url)
-        self.kept.change(updates={"checked_at": self.clock().isoformat(),
-                                  "latest": asdict(found) if found else None})  # fmt: skip
+        refresh(self.kept, self.api, self.fetch or open_url, self.clock)
 
     def when_due(self) -> dict[str, Any]:
         """The state, after a check if the user agreed and a day has passed. Silent on any

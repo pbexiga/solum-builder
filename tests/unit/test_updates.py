@@ -160,6 +160,72 @@ def test_latest_reads_the_release() -> None:
     assert fake.asked == ["https://api.github.com/repos/o/r/releases/latest"]
 
 
+HEX = "ab" * 32
+
+
+def asset(name: str, digest: str | None = f"sha256:{HEX}", size: int = 123) -> dict[str, object]:
+    return {"name": name, "browser_download_url": f"https://github.com/o/r/releases/download/v9.0.0/{name}",
+            "size": size, **({"digest": digest} if digest else {})}  # fmt: skip
+
+
+def test_the_mac_download_and_its_digest() -> None:
+    """D-518: the release's `.dmg` by its name, with GitHub's SHA-256."""
+    body = json.loads(answer("v9.0.0"))
+    body["assets"] = [asset("Solum-Builder-9.0.0.dmg.sha256"), asset("Solum-Builder-9.0.0.dmg")]
+    found = updates.latest("https://x", Fake(json.dumps(body).encode()))
+    assert found is not None
+    assert found.dmg and found.dmg.endswith("/Solum-Builder-9.0.0.dmg")
+    assert (found.sha256, found.size) == (HEX, 123)
+
+
+@pytest.mark.parametrize(
+    "assets",
+    [
+        [],
+        [asset("Solum-Builder-8.0.0.dmg")],  # another version's
+        [asset("Solum-Builder-9.0.0.dmg", digest=None)],  # older releases have no digest
+        [asset("Solum-Builder-9.0.0.dmg", digest="md5:abc")],
+        "not a list",
+    ],
+)
+def test_no_mac_download_without_its_digest(assets: object) -> None:
+    body = {**json.loads(answer("v9.0.0")), "assets": assets}
+    found = updates.latest("https://x", Fake(json.dumps(body).encode()))
+    assert found is not None and found.dmg is None and found.sha256 is None
+
+
+def test_the_download_is_kept_with_the_release(tmp_path: Path) -> None:
+    body = {**json.loads(answer(newer())), "assets": [asset(f"Solum-Builder-{newer()}.dmg")]}
+    check, _fake, _clock = make(tmp_path, json.dumps(body).encode())
+    check.choose(check=True)
+    shown = check.when_due()["newer"]
+    assert shown["version"] == newer() and shown["sha256"] == HEX
+    kept = updates.offered(SettingsFile(tmp_path).load().updates or {})
+    assert kept is not None and kept.sha256 == HEX
+
+
+def test_asking_again_replaces_the_kept_release(tmp_path: Path) -> None:
+    """D-518: *Update and restart* asks again, so a `.dmg` rebuilt since the last check
+    is checked against its new digest, not the kept one."""
+    name = f"Solum-Builder-{newer()}.dmg"
+    kept = SettingsFile(tmp_path)
+    old = {**json.loads(answer(newer())), "assets": [asset(name, f"sha256:{'0' * 64}")]}
+    updates.refresh(kept, "http://x", Fake(json.dumps(old).encode()))
+    fresh = {**json.loads(answer(newer())), "assets": [asset(name)]}
+    updates.refresh(kept, "http://x", Fake(json.dumps(fresh).encode()))
+    found = updates.offered(kept.load().updates or {})
+    assert found is not None and found.sha256 == HEX
+
+
+def test_no_answer_keeps_what_was_kept(tmp_path: Path) -> None:
+    kept = SettingsFile(tmp_path)
+    updates.refresh(kept, "http://x", Fake(answer(newer())))
+    with pytest.raises(UpdateError):
+        updates.refresh(kept, "http://x", Fake(OSError("down")))
+    found = updates.offered(kept.load().updates or {})
+    assert found is not None and found.version == newer()
+
+
 def test_no_release_is_nothing_newer() -> None:
     assert updates.latest("x", Fake(http(404))) is None  # a fork with no releases
     assert updates.latest("x", Fake(answer("nightly"))) is None

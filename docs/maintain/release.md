@@ -127,6 +127,11 @@ clone run from source uses its own GitHub `origin`. A build without `_build.py` 
 compose up --build`, a local `make mac-app`, a copy that isn't a clone) doesn't check and
 has no setting. The tag must be `vX.Y.Z` (or `X.Y.Z`): anything else isn't offered.
 
+The Mac app installs the new version itself (D-518) from the release's
+`Solum-Builder-X.Y.Z.dmg`, found by that exact name, and only once its SHA-256 matches the
+`digest` GitHub records for the file. Don't rename or re-upload the `.dmg` by hand after
+publishing; a release without it offers only the download link.
+
 - **A fork** needs no change to the code: its own release run builds its own repository in,
   so it is never offered our releases, nor ours its. A fork with no releases gets a 404,
   which counts as nothing newer. What a fork still changes by hand: the image in

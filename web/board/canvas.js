@@ -43,6 +43,28 @@ function scraped(hole, cls, parent) {
   return square;
 }
 
+const TAG_SIZE = 2.8; // a leg name's letters, board units (monospaced: 0.6 em wide each)
+
+/**
+ * A leg's name as a tag (D-519): slate-blue plate, a steel-blue edge, bone letters. Beside
+ * its hole on the side away from the part's middle (`side` −1 left, 1 right), so a chip's
+ * names sit outside it, level with their pins; a part standing in one column (`side` 0)
+ * has them above and right of each hole. Centred on its own middle, so a turned-over
+ * board's mirrored text stays in it.
+ * @param {[number, number]} at the hole @param {string} name @param {number} side
+ * @returns {SVGElement}
+ */
+function legTag([x, y], name, side) {
+  const w = name.length * TAG_SIZE * 0.6 + 1.6;
+  const h = TAG_SIZE + 1.2;
+  const cx = side < 0 ? x - STEP * 0.3 - w / 2 : x + STEP * (side ? 0.3 : 0.2) + w / 2;
+  const cy = side ? y : y - STEP * 0.42;
+  const g = el("g", { class: "leg-name" });
+  el("rect", { x: cx - w / 2, y: cy - h / 2, width: w, height: h, rx: 0.8, class: "leg-tag" }, g);
+  el("text", { x: cx, y: cy, "text-anchor": "middle", "dominant-baseline": "central" }, g).textContent = name;
+  return g;
+}
+
 /**
  * One of a part's shapes (`partShapes`), leads aside: a body, a band, a marking.
  * @param {import("./board-logic.js").Shape} s @param {Element} parent
@@ -52,6 +74,29 @@ function drawShape(s, parent) {
   else if (s.kind === "circle") el("circle", { cx: s.cx, cy: s.cy, r: s.r, class: "body" }, parent);
   else if (s.kind === "band") el("rect", { x: s.x, y: s.y, width: s.w, height: s.h, transform: `rotate(${s.angle} ${s.cx} ${s.cy})`, class: `band band-${s.colour}` }, parent);
   else if (s.kind === "path") el("path", { d: s.d, transform: `translate(${s.cx} ${s.cy}) rotate(${s.angle})`, class: s.cls }, parent);
+}
+
+let masks = 0; // each lead mask's id, unique across every board drawn on the page
+
+/**
+ * End a part's leads at its body's edge (D-519): what runs under the body is masked off, so
+ * See-through's faint bodies show the copper under them, not wire lines through the bands
+ * or a trimmer's lugs joined in a V. With solid bodies it looks the same as before.
+ * @param {SVGElement} leads the part's leads, in a group @param {SVGElement} part its group
+ * @param {SVGElement} defs where the mask goes (apart from the part, which holds only what's drawn)
+ */
+function cutAtBody(leads, part, defs) {
+  const id = `lead-mask-${++masks}`;
+  const big = { x: -1e5, y: -1e5, width: 2e5, height: 2e5 };
+  const mask = el("mask", { id, maskUnits: "userSpaceOnUse", ...big }, defs);
+  el("rect", { ...big, fill: "white" }, mask);
+  for (const body of part.querySelectorAll(":scope > .body")) {
+    const hole = /** @type {SVGElement} */ (body.cloneNode(false));
+    hole.removeAttribute("class");
+    hole.setAttribute("fill", "black");
+    mask.append(hole);
+  }
+  leads.setAttribute("mask", `url(#${id})`);
 }
 
 /**
@@ -279,8 +324,10 @@ export function boardCanvas(svg, app) {
       for (let c = 0; c < board.columns; c++) mark("column", c, c * STEP, (s0 - 1) * STEP, columnName(c));
       for (let s = 0; s < board.strips; s++) mark("strip", s, (c0 - 1) * STEP, s * STEP, String(s + 1));
     }
+    const defs = el("defs", {}, root); // the leads' masks (D-519)
     const parts = el("g", { class: "board-parts" }, root);
     const labels = el("g", { class: "board-labels" }, root); // over every body
+    const legNames = el("g", { class: "leg-names" }); // the hovered part's leg names, on top of all (D-519)
     for (const placed of board.parts) {
       const fp = footprints[placed.ref];
       const g = el("g", { class: fp ? `board-part kind-${fp.kind}${fp.look?.minus ? " polarised" : ""}${chosen[placed.ref] ? " chosen" : ""}` : "board-part stale", "data-ref": placed.ref }, parts);
@@ -292,12 +339,16 @@ export function boardCanvas(svg, app) {
       }
       const legs = inOrder(fp, placed.legs);
       const shapes = partShapes(fp, legs, placed.standing, placed.body);
-      for (const s of shapes.filter((s) => s.kind === "lead")) el("line", { x1: s.x1, y1: s.y1, x2: s.x2, y2: s.y2, class: "lead" }, g);
+      const leads = el("g", { class: "leads" }, g);
+      for (const s of shapes.filter((s) => s.kind === "lead")) el("line", { x1: s.x1, y1: s.y1, x2: s.x2, y2: s.y2, class: "lead" }, leads);
       for (const s of shapes) drawShape(s, g);
+      if (leads.childElementCount) cutAtBody(leads, g, defs);
       for (const [, hole] of legs) el("circle", { cx: holeXY(hole)[0], cy: holeXY(hole)[1], r: STEP * 0.16, class: "leg" }, g);
-      for (const [leg, hole] of legs) { // named on hover (D-378)
-        const [x, y] = holeXY(hole);
-        el("text", { x: x + STEP * 0.3, y: y - STEP * 0.3, class: "leg-name" }, g).textContent = legLabel(fp, leg);
+      const named = el("g", { class: "part-leg-names", "data-ref": placed.ref }, legNames);
+      const middle = legs.reduce((sum, [, hole]) => sum + holeXY(hole)[0], 0) / legs.length;
+      for (const [leg, hole] of legs) { // named on hover (D-378), over everything, outside the part (D-519)
+        const [x] = holeXY(hole);
+        named.append(legTag(holeXY(hole), legLabel(fp, leg), Math.abs(x - middle) < STEP / 2 ? 0 : Math.sign(x - middle)));
       }
       const [lx, ly] = labelAt(shapes);
       const text = el("text", { x: lx, y: ly, class: "board-label", "text-anchor": "middle", "data-ref": placed.ref }, labels);
@@ -359,6 +410,7 @@ export function boardCanvas(svg, app) {
       el("path", { d: `M${x},${y - r - 1} L${x + r + 1},${y + r} L${x - r - 1},${y + r} Z` }, g);
       el("title", {}, g).textContent = title;
     }
+    root.append(legNames);
     el("g", { class: "ghost" }, root);
     // turned over: every name, value and label turned back about where it stands, readable
     if (turned()) for (const t of root.querySelectorAll("text")) t.setAttribute("transform", `translate(${2 * Number(t.getAttribute("x"))} 0) scale(-1 1)`);
@@ -691,6 +743,15 @@ export function boardCanvas(svg, app) {
     if (!pressing) app.onHover(holeAt(e.clientX, e.clientY), /** @type {[number, number]} */ (toBoard(e.clientX, e.clientY))); // a drag from the tray too
   });
   svg.addEventListener("pointerleave", () => app.onHover(null));
+  // a part's leg names show while the pointer is on it: they're drawn in a layer of their own, over
+  // the labels and the parts beside it, so CSS's :hover on the part can't reach them (D-519)
+  svg.addEventListener("pointerover", (e) => {
+    const part = /** @type {Element} */ (e.target).closest?.(".board-part");
+    const ref = part?.getAttribute("data-ref") ?? null;
+    for (const g of svg.querySelectorAll(".part-leg-names.shown")) if (g.getAttribute("data-ref") !== ref) g.classList.remove("shown");
+    if (ref) svg.querySelector(`.part-leg-names[data-ref="${CSS.escape(ref)}"]`)?.classList.add("shown");
+  });
+  svg.addEventListener("pointerleave", () => { for (const g of svg.querySelectorAll(".part-leg-names.shown")) g.classList.remove("shown"); });
   svg.addEventListener("contextmenu", (e) => {
     if (app.onMenu(spotOf(e), e.clientX, e.clientY)) e.preventDefault();
   });

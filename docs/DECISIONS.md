@@ -3369,3 +3369,8 @@ A label renamed, or IN's or OUT's *Net name* set, to a name another net already 
 - **Why the last number:** a fix and a small addition (D-328).
 - **The notes:** 1.7.1 was published with its own notes, so 1.7.2 has its own too, with a line for anyone coming from 1.7.0 or earlier that 1.7.1 brought updating, installed by hand once (the user, 2026-12-20).
 *Alternatives:* one set of notes for 1.7.1 and 1.7.2 together (the user's question: 1.7.1 is already published, and each release keeps its own).
+
+**D-525 — About's *Check for updates* becomes *Update…*** (2026-12-20) `project` `look`
+- **What:** in Help → About, when *Check for updates* finds a newer version, or the daily check already has when About opens, the button is replaced by the line's own *Update…* (*How to update…* outside the Mac app). It opens the same steps sheet, over About: in the Mac app, *Update and restart*. One button, `updateButton` in `web/updates.js`, for the line and About.
+- **Why:** after About said *X.Y.Z is out now!* the way to install it was the line at the bottom right, behind About's sheet; the user wanted About to apply the update itself (2026-12-20). The same sheet, not a second install button in About, so the install, its progress and its failures stay in one place (D-518).
+*Alternatives:* *Update and restart* in About itself (the user's first idea: a second copy of the install's progress and failures); closing About and opening the steps (loses where the user was; the steps open over it and Close goes back).

@@ -5,7 +5,8 @@
  * Update…* (× hides it until the next version). *Update…* gives this version's steps
  * (Docker, Podman, from source); the Mac app installs it itself, *Update and restart*
  * (D-518), or says why not and offers the download. About has *Check for
- * updates* (works with the setting off); Settings has the setting. The server owns the
+ * updates* (works with the setting off), which becomes the line's *Update…* when there's
+ * a newer version (D-525); Settings has the setting. The server owns the
  * check (`solum/updates.py`); `updateSteps` is DOM-free (tested).
  */
 
@@ -118,14 +119,15 @@ function macInstall(release) {
   return box;
 }
 
-/** @param {UpdateView} view @param {Release} release */
-function stepsSheet(view, release) {
+/** @param {UpdateView} view @param {Release} release @param {boolean} [over] over the sheet that's open (About's) */
+function stepsSheet(view, release, over = false) {
   const ways = updateSteps(view.kind).map((s) => h("div", { class: "update-way" }, [h("h3", {}, [s.label]), h("pre", { class: "update-command" }, [h("code", {}, [s.command])])]));
   const guide = h("button", { type: "button", class: "link-button", id: "update-guide" }, ["Check the guide for full documentation"]);
   guide.addEventListener("click", () => manualSheet("updating", { over: true }));
   sheet({
     title: `Update to ${release.version}`,
     id: "update-steps",
+    over,
     body: [
       h("p", { class: "update-installed" }, ["Installed version: ", h("span", { class: "values" }, [view.current])]),
       h("p", {}, [outLink(release.url, "What's new")]),
@@ -133,6 +135,18 @@ function stepsSheet(view, release) {
       h("p", {}, [guide]),
     ],
   });
+}
+
+/**
+ * *Update…* (the Mac app installs it, D-518) or *How to update…* (elsewhere it says how):
+ * opens the steps for `release`.
+ * @param {UpdateView} view @param {Release} release
+ * @param {Record<string, string>} attrs @param {boolean} [over] the steps over the sheet that's open
+ */
+function updateButton(view, release, attrs, over = false) {
+  const button = h("button", { type: "button", ...attrs }, [view.kind === "mac" ? "Update…" : "How to update…"]);
+  button.addEventListener("click", () => stepsSheet(view, release, over));
+  return button;
 }
 
 /**
@@ -145,9 +159,7 @@ function showLine(view) {
   host.replaceChildren();
   host.hidden = !release || view.dismissed;
   if (!release || view.dismissed) return;
-  // the Mac app installs it (D-518); elsewhere it says how
-  const update = h("button", { type: "button", class: "link-button", id: "update-steps-open" }, [view.kind === "mac" ? "Update…" : "How to update…"]);
-  update.addEventListener("click", () => stepsSheet(view, release));
+  const update = updateButton(view, release, { class: "link-button", id: "update-steps-open" });
   const close = h("button", { type: "button", class: "update-line-close", "aria-label": "Don't show this until the next version" }, ["×"]);
   close.addEventListener("click", async () => {
     host.hidden = true;
@@ -188,7 +200,9 @@ export async function startUpdates() {
 }
 
 /**
- * About's part: *Check for updates* and what it found, and where the setting is.
+ * About's part: *Check for updates* and what it found, and where the setting is. A newer
+ * version, found by the check or already known, puts the line's *Update…* in the button's
+ * place, its steps over About (D-525).
  * @returns {Promise<HTMLElement[]>}
  */
 export async function aboutUpdates() {
@@ -197,14 +211,18 @@ export async function aboutUpdates() {
   if (!view?.available) return [];
   const said = h("span", { id: "about-update-result", role: "status" });
   const button = h("button", { type: "button", id: "about-check-updates" }, ["Check for updates"]);
+  /** @param {UpdateView} now @param {Release} release */
+  const found = (now, release) => {
+    said.replaceChildren(`${release.version} is out now!`, " ", outLink(release.url, "What's new", "about-whats-new"));
+    button.replaceWith(updateButton(now, release, { class: "primary", id: "about-update" }, true));
+  };
   button.addEventListener("click", async () => {
     button.setAttribute("disabled", "");
     said.textContent = "Checking…";
     try {
       const now = /** @type {UpdateView} */ (await postJson("api/updates/check", {}));
-      said.replaceChildren();
       if (now.newer) {
-        said.append(`${now.newer.version} is out now!`, " ", outLink(now.newer.url, "What's new", "about-whats-new"));
+        found(now, now.newer);
         showLine({ ...now, dismissed: false });
       } else said.textContent = "Up to date";
     } catch (err) {
@@ -213,8 +231,10 @@ export async function aboutUpdates() {
       button.removeAttribute("disabled");
     }
   });
+  const row = h("div", { class: "about-updates" }, [button, said]);
+  if (view.newer) found(view, view.newer);
   return [
-    h("div", { class: "about-updates" }, [button, said]),
+    row,
     ...(view.check ? [] : [h("p", { class: "about-update-hint" }, ["To have Solum Builder check by itself, turn on Check for updates in File → Settings…"])]),
   ];
 }

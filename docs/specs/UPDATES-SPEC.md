@@ -11,7 +11,7 @@ Tell the user when a newer Solum Builder is out, and make updating easy: the Mac
   - **Docker and Podman:** `docker compose pull && docker compose up -d`, and Podman's, to copy; circuits stay in the data folder.
   - **From source:** `git pull`, then `pip install -c requirements.txt -e .`.
   - A link to the guide's *Updating* page.
-- **Help → About** has *Check for updates*, which works with the setting off and says *Up to date* or *X.Y.Z is out now!*.
+- **Help → About** has *Check for updates*, which works with the setting off and says *Up to date* or *X.Y.Z is out now!*. With a newer version, found by that check or already known when About opens, the button becomes the line's *Update…* (*How to update…* outside the Mac app), its steps opening over About (D-525, after 1.7.2).
 - **No automatic updates** for Docker or Podman, in the app or the guide (no Podman auto-update, no Watchtower: the user, overkill, and not for one if not the other).
 
 ## The check (`solum/updates.py`, D-517)

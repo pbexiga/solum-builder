@@ -17,6 +17,7 @@ from tests.ui.conftest import (
     open_fixture,
     part_pos,
     run,
+    steady_box,
     to_screen,
     updates,
     wait_for_update,
@@ -859,9 +860,7 @@ def test_bias_to_by_dragging_the_mark(page: Page, base_url: str) -> None:
     page.locator("#stages-expand").click()
     card = open_card(page, "Q4")
     bar = card.locator(".bias-bar.aimable")
-    expect(bar).to_be_visible()  # the card fills in after its measure
-    box = bar.bounding_box()
-    assert box
+    box = steady_box(page, bar)  # the card fills in after its measure
     y = box["y"] + box["height"] / 2
     page.mouse.move(box["x"] + box["width"] * 0.6, y)
     page.mouse.down()

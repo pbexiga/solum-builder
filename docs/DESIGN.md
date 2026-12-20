@@ -58,7 +58,7 @@ Defined once in `web/theme.css` as CSS custom properties. Nothing else in the co
 | Capacitor type (View → Capacitor types) | `--sch-type` (`#B497C8`, lavender; "not-set" in `--text-3` italic; D-147) |
 | Selected wire or label | `--accent-hi` |
 | Part being placed, wire being drawn | `--accent-hi`, dashed ghost |
-| Grid | dots every 10 units, spacing doubled as you zoom out (never closer than 14 px), about 1 px each |
+| Grid | a dot on every snap point (10 units) at every zoom, fading from 12 px apart to none at 6 px; about 2 px each; View → Grid hides them (D-522) |
 
 **Plots** (canvas can't read CSS variables; `web/plots.js` reads the `--plot-*` tokens once with `getComputedStyle`)
 | Series | Colour | Style |

@@ -65,10 +65,11 @@ const EDIT_DEBOUNCE_MS = 250; // re-run the simulation once edits pause (with au
 const AUTORUN_KEY = "solum.autorun";
 const CAP_TYPES_KEY = "solum.capTypes";
 const MARKS_KEY = "solum.problemMarks";
+const GRID_KEY = "solum.grid";
 
 /**
  * A switch as it was last left (kept as 1 or 0; Auto-run with the preferences, the View ones in this browser): Auto-run and View → Capacitor
- * types are off unless turned on (D-065); View → Problem marks is on unless turned off (D-176).
+ * types are off unless turned on (D-065); View → Problem marks and Grid are on unless turned off (D-176, D-522).
  * @param {string} key @param {boolean} fallback
  */
 const savedFlag = (key, fallback) => Boolean(remembered(key) ?? fallback);
@@ -134,6 +135,7 @@ const state = {
   impedance: false, // the View → Impedance overlay (D-127)
   capTypes: savedFlag(CAP_TYPES_KEY, false), // View → Capacitor types: "100n film" on the schematic
   marks: savedFlag(MARKS_KEY, true), // View → Problem marks: each problem marked on the sheet (D-176)
+  grid: savedFlag(GRID_KEY, true), // View → Grid: the snap grid's dots on the schematic (D-522)
   autorun: savedFlag(AUTORUN_KEY, false),
   stale: false,
   shownNet: "", // the net the last run showed "at this point": a group selected runs there again
@@ -483,6 +485,7 @@ const menus = appMenus($("canvas-body"), schematic, {
   toggleImpedance: () => toggleImpedance(),
   toggleCapTypes: () => toggleCapTypes(),
   toggleMarks: () => toggleMarks(),
+  toggleGrid: () => toggleGrid(),
   resetPanes: () => resetPanes(),
   openSettings: () => openSettings(),
   sideHidden: (side) => sides.hidden(side),
@@ -2159,6 +2162,17 @@ function toggleMarks() {
   board.redraw(); // the board's marks too (D-398)
 }
 
+function toggleGrid() {
+  state.grid = !state.grid;
+  remember(GRID_KEY, state.grid ? 1 : 0);
+  showGrid();
+}
+
+/** The schematic's dots shown or hidden, as View → Grid says (D-522): only the drawing changes. */
+function showGrid() {
+  $("schematic").classList.toggle("no-grid", !state.grid);
+}
+
 function toggleImpedance() {
   state.impedance = !state.impedance;
   void showImpedance();
@@ -2331,6 +2345,7 @@ async function start() {
   if (source) restoreLargeViews();
   menus.build();
   wireControls();
+  showGrid(); // View → Grid as it was left
   const [starters, sections, models, capacitors, pickups, jfets, bjts, chips, switches, batteries, inductors] = await Promise.all([getJson("api/starters"), getJson("api/sections"), getJson("api/models"), getJson("api/guides/capacitors"), getJson("api/guides/pickups"), getJson("api/models/jfets"), getJson("api/models/bjts"), getJson("api/models/chips"), getJson("api/switches"), getJson("api/guides/batteries"), getJson("api/guides/inductors")]);
   setSwitchKinds(switches); // before anything is drawn: a pole's lugs come from its type (D-143)
   state.batteries = batteries.states;

@@ -198,8 +198,10 @@ def test_a_failed_runs_error_shows_where_it_got_stuck(
         "Can't simulate: the simulator couldn't find the circuit's DC voltages. It got stuck at Q1."
     )
     expect(error).to_have_class(re.compile(r"\bpick\b"))
+    done = updates(page)
     error.click()
     expect(page.locator("#schematic .part.selected[data-ref='Q1']")).not_to_have_count(0)
+    wait_for_update(page, done)  # the click's own run, refused too, before clearing
     assert all("422" in e for e in browser_errors)  # the failed runs, expected
     browser_errors.clear()
 

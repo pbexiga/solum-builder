@@ -14,7 +14,7 @@ from playwright.sync_api import Locator, Page, expect
 
 from solum.yamlio import load_yaml
 from tests.jig import one_board
-from tests.ui.conftest import REPO, click_part, open_circuit, reload_kept
+from tests.ui.conftest import REPO, click_part, open_circuit, reload_kept, steady_box
 from tests.ui.test_editor import menu
 from tests.ui.test_panes import order as pane_ids
 
@@ -321,11 +321,9 @@ def click_mark(page: Page, axis: str, line: int) -> None:
     """Click a ruler's mark where it's drawn, as a user does: a wire's hover line over it
     is looked through (so Playwright's own click, refusing a covered element, isn't used)."""
     mark = page.locator(f"#board .ruler[data-axis='{axis}'][data-line='{line}']")
-    box, was = mark.bounding_box(), None
-    while box != was:  # the view refits once the check answers (the off-board parts drawn)
-        page.wait_for_timeout(100)
-        box, was = mark.bounding_box(), box
-    assert box
+    box = steady_box(
+        page, mark
+    )  # the view refits once the check answers (the off-board parts drawn)
     page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
 
 
@@ -688,9 +686,7 @@ def test_a_body_slides_along_its_legs(page: Page, base_url: str) -> None:
 
 def lug_point(page: Page, end: str) -> tuple[float, float]:
     ring = page.locator(f"#board .off-items .lug[data-lug='{end}'] .lug-ring")
-    expect(ring).to_be_visible()  # drawn again after the last edit's run
-    box = ring.bounding_box()
-    assert box
+    box = steady_box(page, ring)  # drawn again after the last edit's run
     return box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
 
 

@@ -359,8 +359,8 @@ body.dragging-part, body.dragging-part * { cursor: grabbing !important; }
 }
 #schematic.panning { cursor: grabbing; }
 #schematic.placing, #schematic.wiring { cursor: crosshair; }
-#schematic .grid { pointer-events: none; }
-#schematic .grid-dot { fill: var(--grid-dot); }
+#schematic .grid { fill: none; stroke: var(--grid-dot); stroke-linecap: round; pointer-events: none; } /* dashes of 0: dots (D-522) */
+#schematic.no-grid .grid { display: none; } /* View → Grid off */
 .zoom { position: absolute; right: 12px; bottom: 12px; display: flex; gap: 4px; }
 .zoom button { min-width: 30px; height: 28px; background: var(--surface-2); font-size: 14px; line-height: 1; }
 .zoom #fit-button { font-size: 12px; }

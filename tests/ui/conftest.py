@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from playwright.sync_api import Browser, Page, expect, sync_playwright
+from playwright.sync_api import Browser, FloatRect, Locator, Page, expect, sync_playwright
 from playwright.sync_api import Error as PlaywrightError
 
 from solum.api.serving import serving
@@ -170,6 +170,21 @@ def open_fixture(
     made = {"circuit": circuit, "name": f"{name} {next(_saves)}"}  # a name is saved once
     saved = page.request.post(f"{base_url}api/circuits", data=made)
     open_circuit(page, base_url, "circuit/" + saved.json()["circuit"]["id"])
+
+
+def steady_box(page: Page, locator: Locator, tries: int = 50) -> FloatRect:
+    """Where `locator` is drawn, once it stays put: after an edit or a run the page may draw
+    it again (more than once), so an element found visible can be gone or moved before it's
+    measured. Measured every 50 ms until two in a row agree (D-523)."""
+    was = None
+    for _ in range(tries):
+        expect(locator).to_be_visible()
+        box = locator.bounding_box()
+        if box and box == was:
+            return box
+        was = box
+        page.wait_for_timeout(50)
+    raise AssertionError(f"{locator} never stayed drawn long enough to measure")
 
 
 def to_screen(page: Page, x: float, y: float) -> tuple[float, float]:

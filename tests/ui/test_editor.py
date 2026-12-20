@@ -195,6 +195,69 @@ def api(page: Page, base_url: str, method: str, path: str, body: Any = None) -> 
 # ---- editing ---------------------------------------------------------------------
 
 
+GRID_SHOWN = """() => {
+  const svg = document.querySelector('#schematic');
+  const grid = svg.querySelector('.grid');
+  const [x, y, w, h] = svg.getAttribute('viewBox').split(' ').map(Number);
+  const r = svg.getBoundingClientRect();
+  const scale = Math.min(r.width / w, r.height / h);
+  const sw = r.width / scale;
+  const sh = r.height / scale;
+  const shown = { x: x - (sw - w) / 2, y: y - (sh - h) / 2, w: sw, h: sh };
+  const b = grid.getBBox();
+  const spacing = Number(grid.getAttribute('stroke-dasharray').split(' ')[1]);
+  const box = { x: b.x, y: b.y, w: b.width, h: b.height };
+  const fade = Number(grid.getAttribute('opacity'));
+  return { shown, b: box, spacing, px: spacing * scale, d: grid.getAttribute('d'), fade };
+}"""
+
+
+def test_the_grid_covers_the_view_as_it_moves(page: Page, base_url: str) -> None:
+    """D-522: the dot grid is a dashed path redrawn for each view, not a pattern, a dot on
+    every snap point: after zooming out and dragging, its rows still cover all that's
+    shown and start on the snap grid, 10 apart at every zoom, until the dots would be
+    under 6 px apart and there's no grid."""
+    new_circuit(page, base_url, "Grid test")
+    box = page.locator("#schematic").bounding_box()
+    assert box is not None
+    centre = (box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    drawn = hidden = 0
+    for step in range(14):
+        page.mouse.move(*centre)
+        page.mouse.wheel(0, 400)  # out
+        if step % 3 == 2:  # and a quick drag across empty space
+            page.mouse.down()
+            page.mouse.move(centre[0] - 300, centre[1] + 200, steps=3)
+            page.mouse.up()
+        g = page.evaluate(GRID_SHOWN)
+        assert g["spacing"] == 10, g
+        if g["px"] < 6:
+            assert g["d"] == "", g
+            hidden += 1
+            continue
+        drawn += 1
+        assert g["fade"] == pytest.approx(min(max((g["px"] - 6) / 6, 0), 1)), g  # 12 px to 6
+        s, b = g["shown"], g["b"]
+        assert b["x"] <= s["x"] and b["x"] + b["w"] >= s["x"] + s["w"], g
+        assert b["y"] <= s["y"] and b["y"] + b["h"] >= s["y"] + s["h"], g
+        for start in (b["x"], b["y"]):  # on the snap grid
+            assert start / 10 == pytest.approx(round(start / 10)), g
+    assert drawn and hidden  # both seen on the way out
+
+
+def test_view_grid_hides_and_shows_the_dots(page: Page, base_url: str) -> None:
+    """D-522: View → Grid, on by default, hides the dots and is remembered in this browser."""
+    new_circuit(page, base_url, "Grid switch")
+    grid = page.locator("#schematic .grid")
+    expect(grid).to_be_visible()
+    menu(page, "view-menu", "menu-grid")
+    expect(grid).to_be_hidden()
+    reload_kept(page)
+    expect(page.locator("#schematic .grid")).to_be_hidden()
+    menu(page, "view-menu", "menu-grid")
+    expect(page.locator("#schematic .grid")).to_be_visible()
+
+
 def test_a_parts_form_opens_on_the_box_after_its_ref(page: Page, base_url: str) -> None:
     """The user (2026-11-15): opening a cap or resistor put the cursor in Ref; the value is
     what's edited. A part's form starts on its first box after Ref, IN and OUT too; a

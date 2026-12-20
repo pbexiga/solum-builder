@@ -1729,6 +1729,10 @@ button.flip.cancel > [data-label="go"], button.flip:not(.cancel) > [data-label="
 .update-line-close:hover { color: var(--text); }
 .out-link { color: var(--accent-hi); white-space: nowrap; }
 .update-way h3 { margin: 12px 0 4px; }
+.update-notes { max-height: 40vh; overflow-y: auto; margin: 8px 0; padding: 2px 12px; border: 1px solid var(--border); border-radius: 3px; background: var(--surface-0); }
+.update-notes ul { margin: 4px 0 10px; padding-left: 20px; }
+.update-notes p { margin: 8px 0 4px; }
+.update-notes a { color: var(--accent-hi); }
 .update-command { margin: 0 0 10px; padding: 6px 10px; border-radius: 3px; background: var(--surface-0); font: 12px var(--font-mono); white-space: pre-wrap; user-select: all; }
 .update-install .update-bar { width: 100%; accent-color: var(--accent); }
 .update-install .update-progress { margin: 6px 0; color: var(--text-2); min-height: 1.2em; }

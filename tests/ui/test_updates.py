@@ -177,6 +177,26 @@ def test_the_mac_app_updates_and_restarts(page: Page, base_url: str) -> None:
     assert page.evaluate("window.asked") == ["problem", "start"]
 
 
+def test_the_steps_show_whats_new(page: Page, base_url: str) -> None:
+    """D-525: the release notes' What's new, as the server rendered it, above the steps;
+    a link in it opens outside the app. Without notes, no box: the link is there either way."""
+    link = '<a href="https://x.org/" target="_blank" rel="noopener noreferrer">More</a>'
+    notes = f"<p><strong>Fixed</strong></p><ul><li>Lines. {link}</li></ul>"
+    server = Server(page, view(newer={**NEWER, "notes_html": notes}))
+    open_circuit(page, base_url)
+    page.locator("#update-steps-open").click()
+    box = page.locator("#update-steps #update-notes")
+    expect(box).to_contain_text("Fixed")
+    expect(box.locator("li")).to_have_text("Lines. More")
+    expect(box.get_by_role("link", name="More")).to_have_attribute("target", "_blank")
+    page.locator("#update-steps .sheet-close").click()
+    server.state["newer"] = {**NEWER, "notes_html": None}
+    page.reload()
+    page.locator("#update-steps-open").click()
+    expect(page.locator("#update-steps")).to_contain_text("What's new ↗")
+    expect(page.locator("#update-notes")).to_have_count(0)
+
+
 def test_a_refused_download_says_why_and_offers_the_page(page: Page, base_url: str) -> None:
     bad = "The download didn't match the checksum GitHub gives for it, so it wasn't installed."
     steps = mac_steps(page, base_url, [GOING[0], {"stage": "failed", "problem": bad}])
@@ -220,6 +240,28 @@ def test_about_checks_by_hand(page: Page, base_url: str, browser_errors: list[st
     expect(about.locator("#about-update-result")).to_have_text("9.0.0 is out now! What's new ↗")
     expect(about.locator("#about-whats-new")).to_have_attribute("href", NEWER["url"])
     expect(page.locator("#update-line")).to_contain_text("Solum Builder 9.0.0 is out.")
+    # D-525: the button is now the line's, its steps over About
+    expect(about.locator("#about-check-updates")).to_have_count(0)
+    about.locator("#about-update").click()
+    expect(page.locator("#update-steps")).to_contain_text("docker compose pull")
+    expect(about).to_be_attached()
+
+
+def test_about_in_the_mac_app_updates(page: Page, base_url: str) -> None:
+    """D-525: a newer version already found, About offers *Update…* without a check, and
+    it opens *Update and restart* over About."""
+    page.add_init_script(LAUNCHER + f"window.stages = {json.dumps(GOING)};")
+    Server(page, view(kind="mac", newer={**NEWER, "size": 200_000_000}))
+    open_circuit(page, base_url)
+    menu(page, "help-menu", "menu-about")
+    about = page.locator("#about")
+    expect(about.locator("#about-update-result")).to_have_text("9.0.0 is out now! What's new ↗")
+    expect(about.locator("#about-check-updates")).to_have_count(0)
+    about.locator("#about-update").click()
+    steps = page.locator("#update-steps")
+    steps.locator("#update-install").click()
+    expect(steps.locator(".update-progress")).to_have_text("Restarting…", timeout=10_000)
+    expect(about).to_be_attached()
 
 
 def test_settings_has_the_setting(page: Page, base_url: str) -> None:

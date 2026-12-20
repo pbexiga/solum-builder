@@ -59,7 +59,7 @@ Circuits, blocks, models and audio are in `~/Library/Application Support/Solum B
 
 ## Updating
 
-With **Check once a day for a newer Solum Builder** on (the app asks the first time it opens; File → **Settings…** changes it), a line at the bottom right says when a new version is out. Help → **About Solum Builder** → **Check for updates** checks at once.
+With **Check once a day for a newer Solum Builder** on (the app asks the first time it opens; File → **Settings…** changes it), a line at the bottom right says when a new version is out. Help → **About Solum Builder** → **Check for updates** checks at once; when a new version is out, the button becomes **Update…**, which opens **Update and restart**.
 
 **Update…** → **Update and restart** installs it. The app downloads the new version, checks it against the SHA-256 checksum GitHub keeps for the file (and refuses it if they differ), puts it in place of this one, and opens it again. Your circuits, settings and folders stay as they are. If a circuit has unsaved changes, it asks first. An update installed this way doesn't ask for **Open Anyway**: that's only for a file downloaded in a browser.
 

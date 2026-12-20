@@ -71,7 +71,7 @@ sortedcontainers==2.4.0
 starlette==1.11.2
 tinycss2==1.5.1
 tinyhtml5==2.1.0
-types-pyyaml==6.0.12.20261217
+types-pyyaml==6.0.12.20261220
 typing-extensions==4.16.0
 typing-inspection==0.4.5
 uvicorn==0.58.0

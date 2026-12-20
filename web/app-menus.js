@@ -32,7 +32,7 @@ import { converterSheet, partsSheet, calculatorsSheet, resistorSheet } from "./t
  * @property {() => boolean} isBlock
  * @property {() => any[]} starters
  * @property {() => {starters: import("./editor/files.js").Section[]}} sections the section lists (D-461)
- * @property {() => {dc: boolean, impedance: boolean, capTypes: boolean, marks: boolean}} shown View's switches
+ * @property {() => {dc: boolean, impedance: boolean, capTypes: boolean, marks: boolean, grid: boolean}} shown View's switches
  * @property {() => {undo: string | null, redo: string | null}} undoLabels what Undo and Redo would do
  * @property {() => Items | null} selectedItems
  * @property {() => boolean} canPaste
@@ -61,6 +61,7 @@ import { converterSheet, partsSheet, calculatorsSheet, resistorSheet } from "./t
  * @property {() => void} toggleImpedance
  * @property {() => void} toggleCapTypes
  * @property {() => void} toggleMarks
+ * @property {() => void} toggleGrid
  * @property {() => void} resetPanes
  * @property {() => void} openSettings File → Settings… (D-310)
  * @property {(net: string) => void} pinFrequency the Frequency pane's pin on this net (D-366)
@@ -151,6 +152,7 @@ export function appMenus(host, schematic, app) {
       { label: "Impedance in and out", id: "menu-impedance", checked: app.shown().impedance, hint: "at 1 kHz", run: app.toggleImpedance },
       { label: "Capacitor types", id: "menu-cap-types", checked: app.shown().capTypes, hint: "100n film", run: app.toggleCapTypes },
       { label: "Problem marks", id: "menu-marks", checked: app.shown().marks, hint: "each problem on the sheet and the board", run: app.toggleMarks },
+      { label: "Grid", id: "menu-grid", checked: app.shown().grid, hint: "a dot where parts and wires snap", run: app.toggleGrid },
       "-",
       { label: app.sideHidden("left") ? "Show left pane" : "Hide left pane", id: "menu-side-left", hint: "[", run: () => app.toggleSide("left") },
       { label: app.sideHidden("right") ? "Show right pane" : "Hide right pane", id: "menu-side-right", hint: "]", run: () => app.toggleSide("right") },

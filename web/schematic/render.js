@@ -32,20 +32,18 @@ import { GRID, looseEnds, pointOnWire, route, snap, snapPoint, wireEnds } from "
 import { crossings } from "../editor/router.js";
 import { problemMarks } from "../problems.js";
 import { labelText, placeText, plugPoint, rotateOffset, supplySymbol, supplyText, symbol, TEXT_LINE, TEXT_SIZE, textBox, textLines, typeLine, typeSet, valueLine } from "./symbols.js";
-import { boundsOf, fitView, holdView, panBy, resizeView, revealPoint, viewBoxText, zoomAt } from "./viewport.js";
+import { boundsOf, fitView, gridDots, holdView, panBy, resizeView, revealPoint, viewBoxText, zoomAt } from "./viewport.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 const DRAG_THRESHOLD = 4; // pixels before a press becomes a drag
 const LABEL_POINT = 3; // schematic units from a label's point where a press draws a wire, not drags it
-const GRID_EXTENT = 100000; // the grid rect's half-size, schematic units
-const GRID_MIN_PX = 14;
 const FOUND_MS = 1600; // how long Find part rings the part
 const HOP = 4; // radius of the hop where wires cross
 /** The guitar's and the amp's signal pin and the middle of its lead, where their net's name is said (D-511). */
 const END_LEADS = /** @type {Record<string, [string, number[]]>} */ ({ guitar: ["out", [14, 0]], amp: ["in", [-15, 0]] });
 const MARK = 7; // a problem mark's size, schematic units
 const MARK_GAP = 9; // between marks on one spot, side by side
-const MAX_FIT_SCALE = 2; // screen pixels per schematic unit when fitting a small circuit // closest the grid dots are drawn, in screen pixels
+const MAX_FIT_SCALE = 2; // screen pixels per schematic unit when fitting a small circuit
 
 /**
  * @param {string} tag @param {Record<string, string | number>} [attrs] @param {Element} [parent]
@@ -233,10 +231,7 @@ export class Schematic {
     this.view = view;
     this.positions = positions;
     this.svg.replaceChildren();
-    const defs = el("defs", {}, this.svg);
-    const pattern = el("pattern", { id: "grid", width: 10, height: 10, patternUnits: "userSpaceOnUse" }, defs);
-    el("circle", { cx: 0, cy: 0, r: 0.7, class: "grid-dot" }, pattern);
-    el("rect", { x: -GRID_EXTENT, y: -GRID_EXTENT, width: 2 * GRID_EXTENT, height: 2 * GRID_EXTENT, fill: "url(#grid)", class: "grid" }, this.svg);
+    el("path", { class: "grid" }, this.svg); // the dot grid, drawn by `apply`
 
     const root = el("g", { class: "schematic" }, this.svg);
     const wires = el("g", { class: "wires" }, root);
@@ -423,15 +418,14 @@ export class Schematic {
   apply() {
     this.svg.setAttribute("viewBox", viewBoxText(this.vb));
     this.shown = this.size(); // what the view was laid out for (`resized`)
-    // grid dots: the snap grid (10) doubled until they're at least GRID_MIN_PX apart on
-    // screen, each about a pixel across at any zoom
-    const unitsPerPx = this.vb.w / this.size().width;
-    let spacing = GRID;
-    while (spacing / unitsPerPx < GRID_MIN_PX) spacing *= 2;
-    const pattern = this.svg.querySelector("#grid");
-    pattern?.setAttribute("width", String(spacing));
-    pattern?.setAttribute("height", String(spacing));
-    pattern?.firstElementChild?.setAttribute("r", String(1.1 * unitsPerPx));
+    // grid dots: a dashed line per row over what's shown, redrawn at each view; not an
+    // SVG pattern, which drew stray lines in WebKit on a 1x screen (D-522)
+    const { spacing, dot, fade, d } = gridDots(this.vb, this.shown.width, this.shown.height, GRID);
+    const grid = this.svg.querySelector(".grid");
+    grid?.setAttribute("d", d);
+    grid?.setAttribute("stroke-width", String(dot));
+    grid?.setAttribute("stroke-dasharray", `0 ${spacing}`);
+    grid?.setAttribute("opacity", String(fade)); // fading out as they close up, zooming out
   }
 
   /**

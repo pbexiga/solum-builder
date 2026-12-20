@@ -114,3 +114,36 @@ export function holdView(vb, from, to) {
 
 /** @param {ViewBox} vb */
 export const viewBoxText = (vb) => `${vb.x} ${vb.y} ${vb.w} ${vb.h}`;
+
+export const GRID_MIN_PX = 6; // grid dots closer than this on screen aren't drawn
+export const GRID_FADE_PX = 12; // from this close they fade, to nothing at GRID_MIN_PX
+
+/**
+ * The dot grid for a view (D-522): a dot on every snap point, `step` apart, so each dot
+ * is a place a part or wire snaps to. One path: a line along each row of dots across what
+ * the `width` × `height` element shows (as SVG's default `meet` places the view), drawn
+ * dashed `0 step` with round caps so each dash is a dot. Zooming out, the dots fade from
+ * `GRID_FADE_PX` apart (`fade` 1) to `GRID_MIN_PX` (0), and below that there are no rows
+ * (`d` empty): that far out they'd be a wash, not a grid, and they go gradually.
+ * `dot` is a dot's size in units, 2.2 px across on screen.
+ * @param {ViewBox} vb @param {number} width @param {number} height the element, pixels
+ * @param {number} step the snap grid, schematic units
+ * @returns {{spacing: number, dot: number, fade: number, d: string}}
+ */
+export function gridDots(vb, width, height, step) {
+  const scale = Math.min(width / vb.w, height / vb.h); // pixels per unit
+  const dot = 2.2 / scale;
+  const fade = Math.min(Math.max((step * scale - GRID_MIN_PX) / (GRID_FADE_PX - GRID_MIN_PX), 0), 1);
+  if (step * scale < GRID_MIN_PX) return { spacing: step, dot, fade: 0, d: "" };
+  const shownW = width / scale;
+  const shownH = height / scale;
+  const left = vb.x - (shownW - vb.w) / 2;
+  const top = vb.y - (shownH - vb.h) / 2;
+  const x0 = Math.floor(left / step) * step;
+  const x1 = Math.ceil((left + shownW) / step) * step;
+  const y0 = Math.floor(top / step) * step;
+  const y1 = Math.ceil((top + shownH) / step) * step;
+  let d = "";
+  for (let y = y0; y <= y1; y += step) d += `M${x0} ${y}H${x1}`;
+  return { spacing: step, dot, fade, d };
+}

@@ -214,9 +214,35 @@ def test_viewport_math(js: Page) -> None:
         const grown = v.resizeView(vb, { width: 400, height: 200 }, { width: 800, height: 300 });
         // a 100 px pane hidden on the left: the svg's left edge moves 100 px left
         const held = v.holdView(vb, { left: 200, top: 50, width: 400, height: 200 }, { left: 100, top: 50, width: 500, height: 200 });
-        return { fit, z, p, b, inside, edge, off, grown, held };
+        // the grid (D-522), a dot on every snap point: 2 px per unit, 20 px apart; at 0.6
+        // px per unit 6 px, still drawn; at 0.5, 5 px, none; a 100 x 100 view in 400 x 200 px;
+        // at 0.9 px per unit 9 px apart, half faded (12 px: none, 6 px: all)
+        const dots = [
+          v.gridDots({ x: -15, y: -5, w: 30, h: 20 }, 60, 40, 10),
+          v.gridDots({ x: 0, y: 0, w: 100, h: 50 }, 60, 30, 10),
+          v.gridDots({ x: 0, y: 0, w: 200, h: 100 }, 100, 50, 10),
+          v.gridDots({ x: 0, y: 0, w: 100, h: 100 }, 400, 200, 10),
+          v.gridDots({ x: 0, y: 0, w: 100, h: 100 }, 90, 90, 10),
+        ];
+        return { fit, z, p, b, inside, edge, off, grown, held, dots };
         """,
     )
+    # a row on each multiple of the spacing from just above the view to just below, each
+    # from the multiple left of it to the one right of it; dots 2.2 px across
+    assert result["dots"][0] == {
+        "spacing": 10,
+        "dot": 1.1,
+        "fade": 1,  # 20 px apart: not faded
+        "d": "M-20 -10H20M-20 0H20M-20 10H20M-20 20H20",
+    }
+    six = result["dots"][1]  # 6 px apart: every snap point still
+    assert six["d"] == "".join(f"M0 {y}H100" for y in range(0, 51, 10))
+    assert (six["spacing"], six["dot"], six["fade"]) == (10, pytest.approx(2.2 / 0.6), 0)
+    assert result["dots"][2]["d"] == ""  # 5 px apart: no grid, never a coarser one
+    assert result["dots"][2]["fade"] == 0
+    assert result["dots"][4]["fade"] == pytest.approx(0.5)  # 9 px: half way from 12 to 6
+    # 400 x 200 px shows x -50 to 150 of a 100-wide view: rows 0 to 100 from -50 to 150
+    assert result["dots"][3]["d"] == "".join(f"M-50 {y}H150" for y in range(0, 101, 10))
     assert result["fit"] == {"x": 0, "y": -50, "w": 200, "h": 200}  # square area: pad height
     # the point under the cursor stays put: (50 - 0) / 200 == (50 - z.x) / z.w
     z = result["z"]

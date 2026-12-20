@@ -19,6 +19,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
 
+from markdown_it import MarkdownIt
+
 from solum import __version__
 from solum.community_models import Fetch, open_url
 from solum.config import Settings
@@ -29,6 +31,7 @@ TIMEOUT = 10.0  # seconds: a check nobody waits for
 EVERY = timedelta(days=1)
 NOT_AVAILABLE = "This build doesn't check for updates: it wasn't made by a release run."
 NO_ANSWER = "Couldn't reach GitHub to check for updates. Try again later."
+NOTES_MAX = 20_000  # characters of What's new shown in the app; longer, only the link
 
 Kind = Literal["mac", "container", "source"]
 Clock = Callable[[], datetime]
@@ -46,6 +49,7 @@ class Release:
     dmg: str | None = None  # its address
     sha256: str | None = None  # GitHub's digest of it, hex
     size: int | None = None  # bytes
+    notes: str | None = None  # the release notes' What's new section, Markdown (D-525)
 
 
 def dmg_name(version: str) -> str:
@@ -66,6 +70,59 @@ def mac_download(assets: object, version: str) -> tuple[str, str, int | None] | 
         if isinstance(url, str) and found:
             return url, found[1].lower(), size if isinstance(size, int) else None
     return None
+
+
+_WHATS_NEW = re.compile(r"(#{1,6})\s+what[\u2019']s new\s*#*\s*", re.IGNORECASE)
+_HEADING = re.compile(r"(#{1,6})\s")
+_FENCE = re.compile(r"\s{0,3}(```|~~~)")
+
+
+def whats_new(body: object) -> str | None:
+    """The release notes' *What's new* section (D-525): what follows a heading of that
+    name, at any level, up to the next heading at its level or above. None when the notes
+    have no such heading, it's empty, or it's longer than `NOTES_MAX` (the page's link is
+    enough): the app never guesses at notes written another way."""
+    if not isinstance(body, str):
+        return None
+    lines = body.replace("\r\n", "\n").split("\n")
+    level, kept, fenced = 0, [], False
+    for line in lines:
+        if _FENCE.match(line):
+            fenced = not fenced
+        heading = None if fenced else _HEADING.match(line)
+        if level:
+            if heading and len(heading[1]) <= level:
+                break
+            kept.append(line)
+        elif not fenced and (found := _WHATS_NEW.fullmatch(line.strip())):
+            level = len(found[1])
+    text = "\n".join(kept).strip()
+    return text if text and len(text) <= NOTES_MAX else None
+
+
+_NOTES_MD = MarkdownIt("commonmark", {"html": False})
+_WEB = re.compile(r"https?://", re.IGNORECASE)
+
+
+def notes_html(notes: str) -> str:
+    """What's new as HTML for the update's window: no raw HTML (it's text from the
+    internet), links only to web pages and opening in a new tab (the page may be the Mac
+    app's window), and pictures as their words (nothing is fetched)."""
+    tokens = _NOTES_MD.parse(notes)
+    for token in tokens:
+        for child in token.children or []:
+            if child.type == "link_open":
+                href = str(child.attrGet("href") or "")
+                child.attrs = (
+                    {"href": href, "target": "_blank", "rel": "noopener noreferrer"}
+                    if _WEB.match(href)
+                    else {}
+                )
+            elif child.type == "image":
+                child.type, child.tag, child.attrs = "text", "", {}
+                child.content = "".join(c.content for c in child.children or [])
+                child.children = None
+    return str(_NOTES_MD.renderer.render(tokens, _NOTES_MD.options, {}))
 
 
 def version_of(text: str) -> tuple[int, int, int] | None:
@@ -150,10 +207,11 @@ def latest(api: str, fetch: Fetch = open_url) -> Release | None:
     if not isinstance(tag, str) or not isinstance(url, str) or version_of(tag) is None:
         return None  # a tag that isn't a version: nothing we can offer
     version = tag.strip().removeprefix("v")
+    notes = whats_new(answer.get("body"))
     dmg = mac_download(answer.get("assets"), version)
     if dmg is None:
-        return Release(version=version, url=url)
-    return Release(version=version, url=url, dmg=dmg[0], sha256=dmg[1], size=dmg[2])
+        return Release(version=version, url=url, notes=notes)
+    return Release(version=version, url=url, dmg=dmg[0], sha256=dmg[1], size=dmg[2], notes=notes)
 
 
 def due(checked_at: str | None, now: datetime) -> bool:
@@ -172,11 +230,12 @@ def _release(kept: object) -> Release | None:
         and isinstance(kept.get("url"), str)
     ):
         return None
-    dmg, sha256, size = (kept.get(k) for k in ("dmg", "sha256", "size"))
+    dmg, sha256, size, notes = (kept.get(k) for k in ("dmg", "sha256", "size", "notes"))
     whole = isinstance(dmg, str) and isinstance(sha256, str)
     return Release(version=kept["version"], url=kept["url"],
                    dmg=dmg if whole else None, sha256=sha256 if whole else None,
-                   size=size if whole and isinstance(size, int) else None)  # fmt: skip
+                   size=size if whole and isinstance(size, int) else None,
+                   notes=notes if isinstance(notes, str) else None)  # fmt: skip
 
 
 def offered(saved: Mapping[str, Any]) -> Release | None:
@@ -201,6 +260,14 @@ def refresh(kept: SettingsFile, api: str, fetch: Fetch = open_url, clock: Clock 
     found = latest(api, fetch)
     kept.change(updates={"checked_at": clock().isoformat(),
                          "latest": asdict(found) if found else None})  # fmt: skip
+
+
+def _shown(release: Release) -> dict[str, Any]:
+    """A release as the page gets it: What's new as HTML, not Markdown."""
+    shown = asdict(release)
+    notes = shown.pop("notes")
+    shown["notes_html"] = notes_html(notes) if notes else None
+    return shown
 
 
 class Updates:
@@ -229,7 +296,8 @@ class Updates:
 
     def view(self) -> dict[str, Any]:
         """What the page needs: whether this build checks, the user's answer (None: not
-        asked yet), which steps to show, and a newer release unless dismissed."""
+        asked yet), which steps to show, and a newer release unless dismissed, its What's
+        new as HTML (`notes_html`, None without)."""
         saved = self._saved()
         newer = offered(saved)
         check = saved.get("check")
@@ -237,7 +305,7 @@ class Updates:
         return {"available": self.repo is not None,
                 "check": check if isinstance(check, bool) else None,
                 "kind": self.kind, "current": __version__,
-                "newer": asdict(newer) if newer else None, "dismissed": dismissed}  # fmt: skip
+                "newer": _shown(newer) if newer else None, "dismissed": dismissed}  # fmt: skip
 
     def _check(self) -> None:
         refresh(self.kept, self.api, self.fetch or open_url, self.clock)

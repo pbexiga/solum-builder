@@ -206,6 +206,77 @@ def test_the_download_is_kept_with_the_release(tmp_path: Path) -> None:
     assert kept is not None and kept.sha256 == HEX
 
 
+NOTES = """## What's new
+
+**Before you update**
+- Nothing to do.
+
+**Fixed**
+- Stray lines. See [the guide](https://github.com/o/r/blob/main/docs/guide/updating.md).
+
+## The Mac app (Apple Silicon, macOS 14 or later)
+
+1. Download it.
+"""
+
+
+@pytest.mark.parametrize(
+    ("body", "section"),
+    [
+        (
+            NOTES,
+            "**Before you update**\n- Nothing to do.\n\n**Fixed**\n- Stray lines. See [the guide](https://github.com/o/r/blob/main/docs/guide/updating.md).",
+        ),
+        (
+            "# What\u2019s New\nA\n### Small\nB\n# Install\nC",
+            "A\n### Small\nB",
+        ),  # its level ends it; deeper headings are in it
+        ("### What's new ###\r\nA\r\n## Next\r\nB", "A"),
+        ("## What's new\n```\n## not a heading\n```\n## Next", "```\n## not a heading\n```"),
+        ("Just some words about the release.", None),  # no What's new heading
+        ("## Changes\n- A", None),
+        ("## What's new\n\n## The Mac app", None),  # an empty section
+        ("**What's new**\n- A", None),  # bold, not a heading
+        ("", None),
+        (None, None),
+        ("## What's new\n" + "x" * 20_001, None),  # too long: the link is enough
+    ],
+)
+def test_whats_new_is_the_notes_section(body: object, section: str | None) -> None:
+    """D-525: only a section headed What's new; anything written another way, nothing."""
+    assert updates.whats_new(body) == section
+
+
+def test_the_notes_as_html_fetch_nothing_and_open_outside() -> None:
+    html = updates.notes_html(
+        "- **Fixed** [page](https://x.org/a) [here](#top) [js](javascript:alert(1))\n"
+        "- ![a picture](https://x.org/p.png) <script>alert(1)</script>"
+    )
+    assert "<strong>Fixed</strong>" in html
+    assert '<a href="https://x.org/a" target="_blank" rel="noopener noreferrer">page</a>' in html
+    assert "<a>here</a>" in html and 'href="javascript' not in html
+    assert "<img" not in html and "a picture" in html
+    assert "<script>" not in html and "&lt;script&gt;" in html
+
+
+def test_the_notes_are_kept_and_shown_as_html(tmp_path: Path) -> None:
+    body = {**json.loads(answer(newer())), "body": NOTES}
+    check, _fake, _clock = make(tmp_path, json.dumps(body).encode())
+    check.choose(check=True)
+    shown = check.when_due()["newer"]
+    assert "notes" not in shown
+    assert shown["notes_html"].startswith("<p><strong>Before you update</strong></p>")
+    assert "Download it" not in shown["notes_html"]
+    kept = updates.offered(SettingsFile(tmp_path).load().updates or {})
+    assert kept is not None and kept.notes and kept.notes.startswith("**Before you update**")
+
+
+def test_no_notes_no_html(tmp_path: Path) -> None:
+    check, _fake, _clock = make(tmp_path, answer(newer()))
+    check.choose(check=True)
+    assert check.when_due()["newer"]["notes_html"] is None
+
+
 def test_asking_again_replaces_the_kept_release(tmp_path: Path) -> None:
     """D-518: *Update and restart* asks again, so a `.dmg` rebuilt since the last check
     is checked against its new digest, not the kept one."""

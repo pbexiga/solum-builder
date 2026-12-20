@@ -17,8 +17,9 @@ import { manualSheet } from "./help.js";
 import { h } from "./panels.js";
 
 /**
- * @typedef {{version: string, url: string, dmg?: string | null, sha256?: string | null, size?: number | null}} Release
- *   `dmg`: the Mac app's download, which it installs itself (D-518)
+ * @typedef {{version: string, url: string, dmg?: string | null, sha256?: string | null, size?: number | null, notes_html?: string | null}} Release
+ *   `dmg`: the Mac app's download, which it installs itself (D-518); `notes_html`: the
+ *   release notes' What's new, as the server rendered it (D-525), none if they have none
  * @typedef {{available: boolean, check: boolean | null, kind: "mac" | "container" | "source",
  *   current: string, newer: Release | null, dismissed: boolean}} UpdateView the server's
  *   `/api/updates`: `check` null until asked
@@ -119,6 +120,19 @@ function macInstall(release) {
   return box;
 }
 
+/**
+ * The release notes' What's new, from the server's HTML (no raw HTML in it, links opening
+ * outside, D-525); none when the notes have no such section: the link is there either way.
+ * @param {Release} release
+ * @returns {HTMLElement[]}
+ */
+function notesBox(release) {
+  if (!release.notes_html) return [];
+  const box = h("div", { class: "update-notes", id: "update-notes" });
+  box.append(...new DOMParser().parseFromString(release.notes_html, "text/html").body.childNodes);
+  return [box];
+}
+
 /** @param {UpdateView} view @param {Release} release @param {boolean} [over] over the sheet that's open (About's) */
 function stepsSheet(view, release, over = false) {
   const ways = updateSteps(view.kind).map((s) => h("div", { class: "update-way" }, [h("h3", {}, [s.label]), h("pre", { class: "update-command" }, [h("code", {}, [s.command])])]));
@@ -130,6 +144,7 @@ function stepsSheet(view, release, over = false) {
     over,
     body: [
       h("p", { class: "update-installed" }, ["Installed version: ", h("span", { class: "values" }, [view.current])]),
+      ...notesBox(release),
       h("p", {}, [outLink(release.url, "What's new")]),
       ...(view.kind === "mac" ? [macInstall(release)] : ways),
       h("p", {}, [guide]),

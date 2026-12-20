@@ -21,6 +21,8 @@ from tests.ui.conftest import open_circuit, reload_kept, run, wait_for_update
 from tests.ui.test_editor import menu
 from tests.unit.test_community_models import COMMIT, GOOD, commit_json, github, quiet, tarball
 
+SIM_WAIT = 15_000  # ms: a step that waits on the simulator: about a second alone, several under load (D-523)
+
 
 def test_unit_converter(page: Page, base_url: str, browser_errors: list[str]) -> None:
     open_circuit(page, base_url)
@@ -316,7 +318,9 @@ def test_add_a_model(page: Page, base_url: str, browser_errors: list[str]) -> No
     expect(page.locator("#model-card option")).to_have_count(2)
     page.locator("#model-card").select_option("D1N4148X")
     # K2c: checked as both at once; an LED's forward voltage isn't a 1N4148's
-    expect(page.locator("#model-types .model-type-name")).to_have_text(["Diode", "LED"])
+    expect(page.locator("#model-types .model-type-name")).to_have_text(
+        ["Diode", "LED"], timeout=SIM_WAIT
+    )
     expect(page.locator('#model-types [data-type="diode"] .model-verdict')).to_have_text(
         "✓ Checks pass"
     )
@@ -331,7 +335,7 @@ def test_add_a_model(page: Page, base_url: str, browser_errors: list[str]) -> No
     expect(result).to_contain_text("Forward voltage")
     expect(result).to_contain_text("Cleaned for the simulator: moved iave=200m")
     page.locator("#model-add").click()
-    expect(page.locator("#model-added")).to_contain_text("Added D-ui-acme")
+    expect(page.locator("#model-added")).to_contain_text("Added D-ui-acme", timeout=SIM_WAIT)
     page.locator('#model-added [data-answer="ok"]').click()  # the summary (D-507)
     expect(page.locator("#model-card")).to_have_value("Q2N3904X")  # the one not added (D-507)
     page.keyboard.press("Escape")
@@ -812,7 +816,9 @@ def test_add_a_model_from_the_kicad_spice_library(
     expect(page.locator("#community-find")).to_be_hidden()
     expect(page.locator("#community-card-head")).to_contain_text("Transistor/BJT/BJT.lib · NPN")
     expect(page.locator("#model-card")).to_be_hidden()  # the card picked, alone
-    expect(page.locator("#model-type")).to_contain_text("Transistor (BJT) · ✓ Checks pass")
+    expect(page.locator("#model-type")).to_contain_text(
+        "Transistor (BJT) · ✓ Checks pass", timeout=SIM_WAIT
+    )
     expect(page.locator("#model-types [type=radio]")).to_have_count(0)
     expect(page.locator("#model-result")).to_contain_text("hFE")
     expect(page.locator("#model-add")).to_be_enabled()
@@ -825,7 +831,7 @@ def test_add_a_model_from_the_kicad_spice_library(
     page.locator('.community-card[data-card="2N3904"]').click()
     expect(page.locator("#community-ours-said")).to_contain_text("We have our own 2N3904")
     page.locator("#community-compare-open").click()
-    expect(page.locator("#community-compare #compare-rows table")).to_be_visible(timeout=60000)
+    expect(page.locator("#community-compare #compare-rows table")).to_be_visible(timeout=60_000)
     page.locator("#compare-use-ours").click()
     expect(page.locator("#model-use-ours")).to_have_text(
         "Nothing imported: our 2N3904 is in every Model list already."
@@ -834,11 +840,11 @@ def test_add_a_model_from_the_kicad_spice_library(
     # D-507: added, its summary over the sheet; OK goes back to the list, the card marked
     page.locator("#community-find").fill("bc109")
     page.locator('.community-card[data-card="BC109C"]').click()
-    expect(page.locator("#model-add")).to_be_enabled()
+    expect(page.locator("#model-add")).to_be_enabled(timeout=SIM_WAIT)
     page.locator("#model-id").fill("BC109C-ui-added")
     page.locator("#model-add").click()
     added = page.locator("#model-added")
-    expect(added).to_contain_text("Added BC109C-ui-added")
+    expect(added).to_contain_text("Added BC109C-ui-added", timeout=SIM_WAIT)
     expect(added).to_contain_text("Transistor (BJT)")
     expect(added.locator("table")).to_contain_text("hFE")
     added.locator('[data-answer="ok"]').click()
@@ -961,7 +967,7 @@ def test_add_a_model_is_one_height_with_its_buttons_at_the_foot(
     expect(page.locator(".community-card")).not_to_have_count(0)
     seen("kicad, a list")
     page.locator('.community-card[data-card="BC109C"]').click()
-    expect(page.locator("#model-add")).to_be_enabled()
+    expect(page.locator("#model-add")).to_be_enabled(timeout=SIM_WAIT)
     expect(back).to_be_enabled()
     expect(check).to_be_enabled()
     seen("kicad, a card")

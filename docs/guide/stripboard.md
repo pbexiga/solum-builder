@@ -152,7 +152,7 @@ Parts are drawn at their real size, so two bodies that touch between holes (usua
 - **Note…** writes a note about those parts, kept with the board (see *Board notes* below).
 - **Dismiss…** hides it, with a reason if you like. It's listed under **Dismissed** with **Bring back**. A dismissal lapses when the parts no longer touch.
 
-View → **Problem marks** marks each of these on the board where the bodies meet; click a mark to see its warning.
+View → **Warnings** marks each of these on the board where the bodies meet; click a mark to see its warning.
 
 ## Off board parts and wires
 

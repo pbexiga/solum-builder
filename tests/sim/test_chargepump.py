@@ -11,7 +11,7 @@ from solum.circuit.build import CircuitBuilder
 from solum.models import ModelLibrary, load_models
 from solum.probe import op_data
 from solum.sim.native import NativeNgspice
-from solum.simulate import Simulator
+from solum.simulate import Settling, Simulator
 
 REPO = Path(__file__).parents[2]
 RIPPLE = 0.094  # V peak to peak: 9.4 mA from a 10 µF reservoir at 5 kHz (see below)
@@ -88,6 +88,18 @@ def test_a_cap_on_an_unmodelled_pin_doesnt_float_it(sim: Simulator) -> None:
         .part("C10", "capacitor", "ref", "0", value="100n")
     ).build()
     assert sim.op(c).voltages["o"] == pytest.approx(open_pins, abs=0.01)
+
+
+def test_a_pump_circuit_is_searched_for_settling_with_its_pumps_averaged(
+    sim: Simulator,
+) -> None:
+    """D-526: the settling search runs charge pumps at their average (D-222), so a pump
+    circuit is searched and settles. Switching, this one (1.4x the probe's steps, too few
+    to be skipped as an oscillator) was searched to the 2 s limit, 24 s, unresolved."""
+    found = sim.settling(pumped(load="1k8").build())
+    # runs start from the DC operating point, the reservoir charged at the pump's
+    # average: nothing here moves with the signal, so the shortest wait
+    assert found == Settling(pytest.approx(0.05), True)
 
 
 def test_ripple_is_at_the_pump_frequency_and_its_average_is_the_dc_level(

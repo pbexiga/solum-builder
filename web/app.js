@@ -69,7 +69,7 @@ const GRID_KEY = "solum.grid";
 
 /**
  * A switch as it was last left (kept as 1 or 0; Auto-run with the preferences, the View ones in this browser): Auto-run and View → Capacitor
- * types are off unless turned on (D-065); View → Problem marks and Grid are on unless turned off (D-176, D-522).
+ * types are off unless turned on (D-065); View → Warnings and Grid are on unless turned off (D-176, D-522).
  * @param {string} key @param {boolean} fallback
  */
 const savedFlag = (key, fallback) => Boolean(remembered(key) ?? fallback);
@@ -134,7 +134,7 @@ const state = {
   dc: false,
   impedance: false, // the View → Impedance overlay (D-127)
   capTypes: savedFlag(CAP_TYPES_KEY, false), // View → Capacitor types: "100n film" on the schematic
-  marks: savedFlag(MARKS_KEY, true), // View → Problem marks: each problem marked on the sheet (D-176)
+  marks: savedFlag(MARKS_KEY, true), // View → Warnings: each problem marked on the sheet (D-176)
   grid: savedFlag(GRID_KEY, true), // View → Grid: the snap grid's dots on the schematic (D-522)
   autorun: savedFlag(AUTORUN_KEY, false),
   stale: false,

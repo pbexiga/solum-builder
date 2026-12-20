@@ -1227,7 +1227,7 @@ def test_an_overlap_is_noted_dismissed_brought_back_and_marked(
     """D-398: the warning with no amount, its mark on the board (a click opens its row);
     Note… writes a note about the two, kept in the board's Notes pane; moving C1 away puts
     the note out of date (Undo: back); Dismiss… hides the warning and its mark, Bring back
-    shows it; View → Problem marks hides the board's marks; a general note added, edited,
+    shows it; View → Warnings hides the board's marks; a general note added, edited,
     deleted; each step undone by the board's own Undo."""
     open_overlapping(page, base_url)
     warning = page.locator("#board-warnings-body li.overlap")
@@ -1268,7 +1268,7 @@ def test_an_overlap_is_noted_dismissed_brought_back_and_marked(
     expect(warning).to_have_count(1)
     expect(mark).to_have_count(1)
 
-    # View → Problem marks hides the board's marks too
+    # View → Warnings hides the board's marks too
     menu(page, "view-menu", "menu-marks")
     expect(mark).to_have_count(0)
     menu(page, "view-menu", "menu-marks")

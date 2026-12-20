@@ -89,7 +89,7 @@ import { BOARD_SETTINGS, EDGE, bodyAt, bodyKept, bodyNudged, bodyOffset, bodyRoo
  *   board*, D-370), one undo step; `editBoards`: several boards by name, a step in each
  *   one's history (*Clear from every board*, D-478); `addBoard`: a new board with this
  *   layout, shown (*Lay it out for me* into a new board); `canAdd`: fewer than three boards; `editPart`: a part's properties changed and this board
- *   with it (a trimmer's style, D-393), one undo step; `marks`: View → Problem marks is on
+ *   with it (a trimmer's style, D-393), one undo step; `marks`: View → Warnings is on
  *   (the board's overlaps marked too, D-398); `reviewing`: a full layout's review has
  *   opened (true) or closed (false), so a hidden right column can be shown (D-408);
  *   `reveal`: an element in a side column brought into view, a hidden side peeking out;
@@ -1593,7 +1593,7 @@ export function boardView(host, app) {
     keepPlace: (/** @type {() => void} */ change) => canvas.keepPlace(() => beforeCanvas.keepPlace(change)), // the review's Before too
     /** View → Reset pane order, for the board's panes too. */
     resetPanes: () => panes?.reset(),
-    /** Drawn again as it is (View → Problem marks turned on or off, D-398). */
+    /** Drawn again as it is (View → Warnings turned on or off, D-398). */
     redraw: () => void (active && draw()),
   };
 }

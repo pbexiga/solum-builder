@@ -399,9 +399,16 @@ class Simulator:
         # A circuit that makes the simulator take far more steps than the tone needs runs
         # an oscillator of its own (a charge pump): too slow to search, so it's measured
         # after the shortest wait, as before settling was checked, and marked unchecked.
+        # Charge pumps run at their average here (D-526): the search only finds how long
+        # to wait, and the ripple doesn't change how long the caps take to charge; the runs
+        # after it switch them.
         period = 1 / SETTLE_HZ
         probe = Tran(
-            SETTLE_HZ, LEVELS["hard"], STIFF_PROBE_CYCLES * period, period / STEPS_PER_CYCLE
+            SETTLE_HZ,
+            LEVELS["hard"],
+            STIFF_PROBE_CYCLES * period,
+            period / STEPS_PER_CYCLE,
+            pump_ripple=False,
         )
         steps = len(self._run(generate_netlist(biased, self.models, probe), "tran")["time"])
         if steps > STIFF_STEPS * STIFF_PROBE_CYCLES * STEPS_PER_CYCLE:
@@ -614,13 +621,16 @@ def _settle_run(wait: float) -> Tran:
     """The settle search's run: a hard pick at `SETTLE_HZ`, four times `wait` plus a
     window, so the windows after `wait`, twice it and four times it are all in it. At the
     wait's coarse steps (D-275): the search compares harmonics 1 to 8 between windows,
-    which 100 steps a cycle carry, and it is most of a first run's time."""
+    which 100 steps a cycle carry, and it is most of a first run's time. Charge pumps at
+    their average (D-222's), as the probe: the search finds the wait, the runs after it
+    switch them (D-526)."""
     period = 1 / SETTLE_HZ
     return Tran(
         freq=SETTLE_HZ,
         amplitude=LEVELS["hard"],
         stop=4 * wait + MEASURE_CYCLES * period,
         max_step=period / WAIT_STEPS_PER_CYCLE,
+        pump_ripple=False,  # the pumps at their average (D-526)
     )
 
 

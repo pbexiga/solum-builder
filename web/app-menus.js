@@ -151,7 +151,7 @@ export function appMenus(host, schematic, app) {
       { label: "DC voltages on schematic", id: "menu-dc", checked: app.shown().dc, run: app.toggleDc },
       { label: "Impedance in and out", id: "menu-impedance", checked: app.shown().impedance, hint: "at 1 kHz", run: app.toggleImpedance },
       { label: "Capacitor types", id: "menu-cap-types", checked: app.shown().capTypes, hint: "100n film", run: app.toggleCapTypes },
-      { label: "Problem marks", id: "menu-marks", checked: app.shown().marks, hint: "each problem on the sheet and the board", run: app.toggleMarks },
+      { label: "Warnings", id: "menu-marks", checked: app.shown().marks, hint: "each problem marked on the sheet and the board", run: app.toggleMarks },
       { label: "Grid", id: "menu-grid", checked: app.shown().grid, hint: "a dot where parts and wires snap", run: app.toggleGrid },
       "-",
       { label: app.sideHidden("left") ? "Show left pane" : "Hide left pane", id: "menu-side-left", hint: "[", run: () => app.toggleSide("left") },

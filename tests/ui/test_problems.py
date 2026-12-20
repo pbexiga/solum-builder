@@ -249,7 +249,7 @@ def test_a_part_left_hanging_is_named_and_the_rest_runs(page: Page, base_url: st
 
 
 def test_problem_marks_and_dismissing(page: Page, base_url: str) -> None:
-    """D-176: each problem is marked on the sheet by severity (View → Problem marks hides
+    """D-176: each problem is marked on the sheet by severity (View → Warnings hides
     them); the mark's tooltip is the message and a click opens its row. Dismissed with a
     reason, a problem moves to Dismissed and loses its mark; undo and Bring back return it."""
     open_circuit(page, base_url)

@@ -35,6 +35,18 @@
     "out_neg_headroom": "TI TL07xx data sheet SLOS080W (revised July 2025): vs_max from 5.1 Absolute Maximum Ratings (36 V for NS/PS packages and M grades, 42 V for others; the lower is used); common-mode headroom from 5.8 (TL07xC), VCM ±11 V min at ±15 V; output headroom from 5.8, VOM ±13.5 V typ at RL = 10 kΩ (±12 V min)",
     "out_pos_headroom": "TI TL07xx data sheet SLOS080W (revised July 2025): vs_max from 5.1 Absolute Maximum Ratings (36 V for NS/PS packages and M grades, 42 V for others; the lower is used); common-mode headroom from 5.8 (TL07xC), VCM ±11 V min at ±15 V; output headroom from 5.8, VOM ±13.5 V typ at RL = 10 kΩ (±12 V min)"
   },
+  "params": {
+    "gm": 1.13683e-05,
+    "i_max": 1e-05,
+    "r1": 17592700000.0,
+    "c1": 5e-13,
+    "head_pos": 1.33,
+    "head_neg": 1.33,
+    "rout": 125.0,
+    "iq": 0.0014,
+    "rin": 1000000000000.0,
+    "cp": 3.57838e-11
+  },
   "channels": 4,
   "package": {
     "name": "14-pin DIP",

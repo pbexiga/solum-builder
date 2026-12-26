@@ -1,0 +1,300 @@
+"""A circuit as the element list solum-engine plays (`engine/README.md`, D-531).
+
+Reads the elements `solum.netlist` writes, the one owner of circuit → elements, and their
+cards. What the engine can't play is refused by part, all of it at once. Not carried over from
+a card: transit times (but a transistor's at rest), temperature, a diode's recombination and
+high-current figures, a substrate; `solum.realtime.check` measures what that costs.
+"""
+
+import math
+from collections.abc import Mapping
+from dataclasses import dataclass, replace
+
+from solum.circuit.chips import left_out
+from solum.circuit.connectivity import connect
+from solum.circuit.pot import pot_resistances
+from solum.circuit.schema import Bjt, Circuit, Diode, Jfet, Led, Opamp, Part, Pot, Triode
+from solum.models import Model, ModelCard, ModelLibrary, parse_model_cards
+from solum.netlist import Ac, element_name, generate_netlist, spice_number
+from solum.realtime.cards import (
+    THERMAL_VOLTS,
+    OpampNumbers,
+    Subcircuit,
+    Unreadable,
+    macromodel,
+    numbers,
+    own_opamp,
+    subcircuit,
+)
+from solum.units import parse_spice_number, parse_value
+
+# part type → what it is, for those the engine has no element for (yet)
+_NOT_YET = {
+    "chargepump": "a charge pump",
+    "hvmodule": "a high-voltage module",
+    "inverter": "a CMOS inverter",
+    "mc34063": "a boost converter",
+    "mosfet": "a MOSFET",
+    "ota": "an OTA",
+    "regulator": "a voltage regulator",
+    "timer": "a 555 timer",
+}
+_STEEPEST = 40.0  # a junction's exponent at rest is held to this
+
+
+@dataclass(frozen=True)
+class Refusal:
+    """Why a part can't be played live, in plain English (`ref` None: no one part)."""
+
+    ref: str | None
+    text: str
+
+
+class NotPlayable(ValueError):
+    """The engine can't play this circuit: `reasons`, one a part."""
+
+    def __init__(self, reasons: tuple[Refusal, ...]) -> None:
+        super().__init__(" ".join(r.text for r in reasons))
+        self.reasons = reasons
+
+
+@dataclass(frozen=True)
+class ElementList:
+    text: str
+    nodes: Mapping[str, str]  # net name → the list's node
+
+
+def knob_ohms(circuit: Circuit) -> dict[str, float]:
+    """Each pot's two resistors by their name in the element list, at the pot's rotation:
+    the names are the engine's knobs, the ohms what a turned knob hands it."""
+    out: dict[str, float] = {}
+    skipped = left_out(circuit, connect(circuit))
+    for p in circuit.parts:
+        if isinstance(p, Pot) and p.ref not in skipped:
+            halves = pot_resistances(parse_value(p.value), p.rotation, p.taper)
+            out |= {element_name("R", p.ref, s): r for s, r in zip("ab", halves, strict=True)}
+    return out
+
+
+def compile_circuit(
+    circuit: Circuit, models: ModelLibrary, rest: Mapping[str, float]
+) -> ElementList:
+    """The element list of `circuit`, its bias trimmers solved already. `rest`: each net's
+    volts with no signal, where junction capacitances are taken. Raises `NotPlayable`, or
+    `NetlistError` for a circuit no simulator can run."""
+    netlist = generate_netlist(circuit, models, Ac())
+    volts = {node: rest[net] for net, node in netlist.nodes.items() if net in rest}
+    cards = {c.name.lower(): c for c in parse_model_cards(netlist.text)}
+    writer = _Writer(circuit, models, volts | {"0": 0.0}, cards)
+    writer.supply = sum(
+        abs(_source(e.tokens)[0]) for e in netlist.elements if e.tokens[0][0].upper() == "V"
+    )
+    refused: dict[str | None, Refusal] = {}
+    for element in netlist.elements:
+        if element.ref not in refused and (why := writer.write(element.ref, element.tokens)):
+            refused[element.ref] = Refusal(element.ref, why)
+    if refused:
+        raise NotPlayable(tuple(refused.values()))
+    return ElementList("\n".join(writer.lines) + "\n", netlist.nodes)
+
+
+@dataclass(frozen=True)
+class _DiodeLine:
+    """A diode; `twin`: a second one back to back with it, sharing its port."""
+
+    name: str
+    anode: str
+    cathode: str
+    card: ModelCard
+    values: tuple[float, float, float]  # IS, N, RS
+    farads: float
+    twin: bool = False
+
+    def text(self) -> str:
+        numbers = [spice_number(x) for x in (*self.values, self.farads)]
+        return " ".join(["D", self.name, self.anode, self.cathode, *numbers, str(int(self.twin))])
+
+
+class _Writer:
+    def __init__(self, circuit: Circuit, models: ModelLibrary, volts: Mapping[str, float],
+                 cards: Mapping[str, ModelCard]) -> None:  # fmt: skip
+        self.circuit, self.models, self.volts, self.cards = circuit, models, volts, cards
+        self.supply = 0.0  # volts: every source in the circuit added up
+        self.lines: list[str] = []
+        self.diodes: dict[int, _DiodeLine] = {}  # line number → a diode still without a twin
+
+    def write(self, ref: str | None, words: tuple[str, ...]) -> str | None:
+        """The line for one netlist element of part `ref`; why not, when it can't be."""
+        part = self.circuit.part(ref) if ref else None
+        if part is not None and part.type in _NOT_YET:
+            return f"{part.ref} is {_NOT_YET[part.type]}, which the live engine can't play yet."
+        try:
+            if words[0][0].upper() == "X":
+                assert part is not None
+                self._subcircuit(part, words)
+            else:
+                self._element(words, self.cards)
+        except Unreadable as err:
+            model = getattr(part, "model", None)
+            using = f"{ref} uses {model}: {err}" if model else f"{ref or words[0]}: {err}"
+            return f"{using}, which the live engine can't play."
+        return None
+
+    def _add(self, *items: str | float) -> None:
+        self.lines.append(" ".join(x if isinstance(x, str) else spice_number(x) for x in items))
+
+    def _across(self, a: str, b: str) -> float:
+        """Volts from `a` to `b` at rest; 0 where the operating point doesn't say (a node
+        inside a part)."""
+        return self.volts[a] - self.volts[b] if a in self.volts and b in self.volts else 0.0
+
+    # ---- plain elements ----
+
+    def _element(self, words: tuple[str, ...], cards: Mapping[str, ModelCard]) -> None:
+        name, kind = words[0], words[0][0].upper()
+        match kind:
+            case "R" | "C" | "L":
+                self._add(kind, name, *words[1:3], parse_spice_number(words[3]))
+            case "V":
+                self._add("V", name, *words[1:3], *_source(words))
+            case "I":
+                self._add("I", name, *words[1:3], _source(words)[0])
+            case "D":
+                self._diode(name, words[1], words[2], cards[words[3].lower()])
+            case "Q":
+                self._bjt(words[:4], cards[words[4].lower()])
+            case "J":
+                self._jfet(words[:4], cards[words[4].lower()])
+            case _:
+                raise Unreadable("a card with formulas in it")
+
+    def _subcircuit(self, part: Part, words: tuple[str, ...]) -> None:
+        name, *nodes, _ = words
+        assert isinstance(part, Opamp | Triode | Diode | Led | Bjt | Jfet)
+        model = self.models.get(part.model)
+        if isinstance(part, Opamp):
+            self._opamp(name, dict(zip(model.info.pins, nodes, strict=True)), model)
+        elif isinstance(part, Triode):
+            self._triode(name, dict(zip(model.info.pins, nodes, strict=True)), model)
+        else:
+            self._opened(name, nodes, subcircuit(model))
+
+    def _opened(self, name: str, nodes: list[str], sub: Subcircuit) -> None:
+        """A subcircuit of plain elements (a zener's diodes and source), each on its own."""
+        outside = dict(zip(sub.nodes, nodes, strict=True)) | {"0": "0"}
+        cards = {k: replace(c, name=f"{name}.{k}") for k, c in sub.models.items()}
+        for inner, *words in sub.elements:
+            count = 3 if inner[0] in "qj" else 2
+            placed = [outside.get(n, f"{name}.{n}".lower()) for n in words[:count]]
+            self._element((f"{inner[0]}{name}_{inner}", *placed, *words[count:]), cards)
+
+    # ---- devices ----
+
+    def _diode(self, name: str, anode: str, cathode: str, card: ModelCard) -> None:
+        k = numbers(card)
+        _level_one(k)
+        breakdown = k.get("bv", math.inf)
+        # an LED's card gives its sheet's reverse limit, which nobody designs to reach
+        if breakdown <= self.supply and not self._is_led(name):
+            raise Unreadable(f"a diode that breaks down at {breakdown:g} V")
+        farads = _junction(k.get("cjo", 0.0), k.get("vj", 1.0), k.get("m", 0.5),
+                           k.get("fc", 0.5), self._across(anode, cathode))  # fmt: skip
+        values = (k.get("is", 1e-14), k.get("n", 1.0), k.get("rs", 0.0))
+        new = _DiodeLine(name, anode, cathode, card, values, farads)
+        for at, other in self.diodes.items():
+            if (other.anode, other.cathode, other.card) == (cathode, anode, card):
+                pair = replace(other, farads=other.farads + farads, twin=True)
+                self.lines[at] = pair.text()
+                del self.diodes[at]
+                return
+        self.diodes[len(self.lines)] = new
+        self.lines.append(new.text())
+
+    def _is_led(self, name: str) -> bool:
+        leds = (p.ref for p in self.circuit.parts if isinstance(p, Led))
+        return name in {element_name("D", ref) for ref in leds}
+
+    def _bjt(self, words: tuple[str, ...], card: ModelCard) -> None:
+        name, c, b, e = words
+        k = numbers(card)
+        _level_one(k)
+        sign = -1 if card.type == "PNP" else 1
+        vbe, vbc = sign * self._across(b, e), sign * self._across(b, c)
+        saturation, forward = k.get("is", 1e-16), k.get("nf", 1.0) * THERMAL_VOLTS
+        fc = k.get("fc", 0.5)
+        cbe = _junction(k.get("cje", 0.0), k.get("vje", 0.75), k.get("mje", 0.33), fc, vbe)
+        cbe += k.get("tf", 0.0) * saturation / forward * math.exp(min(vbe / forward, _STEEPEST))
+        cbc = _junction(k.get("cjc", 0.0), k.get("vjc", 0.75), k.get("mjc", 0.33), fc, vbc)
+        over = [1 / k[x] if k.get(x) else 0.0 for x in ("vaf", "var", "ikf", "ikr")]
+        self._add(
+            "Q", name, c, b, e, sign, saturation, k.get("nf", 1.0), k.get("nr", 1.0),
+            k.get("bf", 100.0), k.get("br", 1.0), k.get("ise", 0.0), k.get("ne", 1.5),
+            k.get("isc", 0.0), k.get("nc", 2.0), *over, k.get("nkf", 0.5), k.get("re", 0.0),
+            k.get("rc", 0.0), k.get("rb", 0.0), cbe, cbc,
+        )  # fmt: skip
+
+    def _jfet(self, words: tuple[str, ...], card: ModelCard) -> None:
+        name, d, g, s = words
+        k = numbers(card)
+        _level_one(k)
+        if k.get("b", 1.0) != 1.0 or k.get("n", 1.0) != 1.0:
+            raise Unreadable("a JFET card with a B or an N of its own")
+        sign = -1 if card.type == "PJF" else 1
+        pb, fc = k.get("pb", 1.0), k.get("fc", 0.5)
+        cgs, cgd = (
+            _junction(k.get(name, 0.0), pb, 0.5, fc, sign * self._across(g, other))
+            for name, other in (("cgs", s), ("cgd", d))
+        )
+        self._add("J", name, d, g, s, sign, k.get("vto", -2.0), k.get("beta", 1e-4),
+                  k.get("lambda", 0.0), k.get("is", 1e-14), k.get("rd", 0.0), k.get("rs", 0.0),
+                  cgs, cgd)  # fmt: skip
+
+    def _triode(self, name: str, pins: Mapping[str, str], model: Model) -> None:
+        k = model.info.params
+        if "Gg" not in k:
+            raise Unreadable("a tube model that isn't one of ours")
+        high = [k[x] for x in ("G", "mu", "gamma", "C")]
+        low = [k.get(f"{x}_lo", h) for x, h in zip(("G", "mu", "gamma", "C"), high, strict=True)]
+        self._add("T", name, pins["P"], pins["G"], pins["K"], *high, k["Gg"], k["xi"], k["Cg"],
+                  *low, k.get("Vx", 1.0), k["cgk"], k["cga"], k["cak"])  # fmt: skip
+
+    def _opamp(self, name: str, pins: Mapping[str, str], model: Model) -> None:
+        params = model.info.params
+        o = own_opamp(params) if "i_max" in params else macromodel(subcircuit(model))
+        ends = [pins[p] for p in ("+", "-", "V+", "V-", "out")]
+        half = self._across(pins["V+"], pins["V-"]) / 2
+        if (stage := o.second) is not None:
+            self._add("P", name, *ends, pins["comp1"], pins["comp2"], o.siemens, o.most_amps,
+                      stage.first_ohms, stage.second_ohms, stage.siemens,
+                      *_opamp_ends(o, half))  # fmt: skip
+        else:
+            self._add("O", name, *ends, o.siemens, o.most_amps, o.gain_ohms, o.gain_farads,
+                      *_opamp_ends(o, half))  # fmt: skip
+
+
+def _opamp_ends(o: OpampNumbers, half_supply: float) -> tuple[str | float, ...]:
+    """What both op-amp elements end with."""
+    return (o.headroom_high, o.headroom_low, o.output_ohms, o.supply_amps, o.bias_amps,
+            o.across_supply_ohms, half_supply, o.knee, o.tail_amps, o.input_kind)  # fmt: skip
+
+
+def _level_one(card: Mapping[str, float]) -> None:
+    if card.get("level", 1.0) != 1.0:
+        raise Unreadable(f"a level {card['level']:g} card")
+
+
+def _source(words: tuple[str, ...]) -> tuple[float, float]:
+    """A source's DC, and how much of the guitar it carries (its AC): `DC 0 AC 1`, or a
+    bare number."""
+    said = " ".join(words[3:]).upper().split()
+    values = dict(zip(said[::2], said[1::2], strict=True)) if len(said) > 1 else {"DC": said[0]}
+    return parse_spice_number(values.get("DC", "0")), parse_spice_number(values.get("AC", "0"))
+
+
+def _junction(farads: float, potential: float, grading: float, fc: float, volts: float) -> float:
+    """A junction's capacitance at `volts` forward, as ngspice has it: a straight line past
+    `fc` of its potential."""
+    if volts < fc * potential:
+        return farads * math.pow(1 - volts / potential, -grading)
+    slope = 1 - fc * (1 + grading) + grading * volts / potential
+    return farads * slope * math.pow(1 - fc, -1 - grading)

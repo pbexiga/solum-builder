@@ -547,14 +547,23 @@ class Simulator:
             circuit, source_file, gain, seconds, rate, nets, pump_ripple
         )
         vectors = self._run(netlist, "tran", recording_limit(seconds), progress)
-        time = np.asarray(vectors["time"].real, dtype=np.float64)
-        nets_of = connect(circuit)
+        return _waves(vectors, netlist, connect(circuit), nets)
 
-        def wave(name: str) -> Array:
-            node = netlist.node(nets_of.resolve(name))
-            return np.zeros_like(time) if node == "0" else np.asarray(vectors[node].real)
-
-        return time, {name: wave(name) for name in nets}
+    def from_rest(
+        self, circuit: Circuit, tone: float, amplitude: float, seconds: float, rate: float,
+        nets: Sequence[str], keep_from: float = 0.0,
+    ) -> tuple[Array, dict[str, Array]]:  # fmt: skip
+        """A sine at the guitar starting from the operating point, with no wait for the
+        circuit to settle (what a live engine started at rest plays too, D-531): as
+        `recording`, charge pumps at their average, the points from `keep_from` on."""
+        biased = self._biased(circuit).circuit
+        nets_of = connect(biased)
+        wanted = tuple(dict.fromkeys(nets_of.resolve(n) for n in nets))
+        analysis = Tran(tone, amplitude, seconds, 1 / rate, wanted, pump_ripple=False,
+                        keep_from=keep_from)  # fmt: skip
+        netlist = generate_netlist(biased, self.models, analysis, nets_of)
+        vectors = self._run(netlist, "tran", recording_limit(seconds))
+        return _waves(vectors, netlist, nets_of, nets)
 
     def sweep(self, circuit: Circuit, analysis: Dc) -> SweepResult:
         """A DC sweep of one source: node voltages and every source's current per step."""
@@ -573,6 +582,20 @@ class Simulator:
             if isinstance(p, VSource)
         }
         return SweepResult(steps, voltages, currents)
+
+
+def _waves(
+    vectors: Mapping[str, npt.NDArray[np.generic]], netlist: Netlist, nets_of: Nets,
+    nets: Sequence[str],
+) -> tuple[Array, dict[str, Array]]:  # fmt: skip
+    """A transient's time points and the volts at `nets` (names or pins, keyed as given)."""
+    time = np.asarray(vectors["time"].real, dtype=np.float64)
+
+    def wave(name: str) -> Array:
+        node = netlist.node(nets_of.resolve(name))
+        return np.zeros_like(time) if node == "0" else np.asarray(vectors[node].real)
+
+    return time, {name: wave(name) for name in nets}
 
 
 def _ac_vectors(

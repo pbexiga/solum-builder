@@ -35,6 +35,18 @@
     "out_neg_headroom": "TI LM833 data sheet SLOS481B (revised October 2014): vs_max ±18 V (Absolute Maximum Ratings); common-mode range VICR ±13 V min; output headroom VOM+ 14.1 V and VOM– –14.6 V typ at RL = 10 kΩ",
     "out_pos_headroom": "TI LM833 data sheet SLOS481B (revised October 2014): vs_max ±18 V (Absolute Maximum Ratings); common-mode range VICR ±13 V min; output headroom VOM+ 14.1 V and VOM– –14.6 V typ at RL = 10 kΩ"
   },
+  "params": {
+    "gm": 9.86188e-05,
+    "i_max": 1e-05,
+    "r1": 3206570000.0,
+    "c1": 1.42857e-12,
+    "head_pos": 0.848,
+    "head_neg": 0.346,
+    "rout": 37.0,
+    "iq": 0.00205,
+    "rin": 1000000000000.0,
+    "cp": 1.23824e-11
+  },
   "channels": 2,
   "package": {
     "name": "8-pin DIP",

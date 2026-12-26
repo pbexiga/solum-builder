@@ -10,7 +10,7 @@ the simulation lands on the sheet's curve.
 
 import dataclasses
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 import numpy as np
@@ -214,40 +214,51 @@ class OpAmpFit:
         """Hz: where a pole leaves `phase_margin` at the unity-gain frequency."""
         return self.gbw / math.tan(math.radians(90 - self.phase_margin))
 
+    def params(self) -> dict[str, float]:
+        """The card's numbers, as its record keeps them (`params`, D-531)."""
+        exact = {
+            "gm": self.gm, "i_max": self.IMAX, "r1": self.r1, "c1": self.c1,
+            "head_pos": self.head_pos, "head_neg": self.head_neg, "rout": self.rout,
+            "iq": self.iq, "rin": self.rin, "cp": 1 / (2 * math.pi * OPAMP_RP * self.second_pole),
+        }  # fmt: skip
+        return {k: float(f"{v:.6g}") for k, v in exact.items()}
 
-def opamp_card(name: str, fit: OpAmpFit) -> str:
-    """A five-pin subcircuit (1 +, 2 −, 3 V+, 4 V−, 5 out): a slew-limited
-    transconductance into R1‖C1 (gain, bandwidth, slew), clamped short of the rails, a
-    second pole, then an output resistance; the output current is drawn from the rail
+
+OPAMP_RP = 1e3  # ohms: the second pole's resistor, its capacitor `cp`
+
+
+def opamp_card(name: str, params: Mapping[str, float]) -> str:
+    """The card for `OpAmpFit.params()`. A five-pin subcircuit (1 +, 2 −, 3 V+, 4 V−, 5 out):
+    a slew-limited transconductance into R1‖C1 (gain, bandwidth, slew), clamped short of the rails,
+    a second pole, then an output resistance; the output current is drawn from the rail
     it would come from, and the quiescent current flows rail to rail."""
-    rp = 1e3
-    cp = 1 / (2 * math.pi * rp * fit.second_pole)
-    g = lambda x: f"{x:.6g}"  # noqa: E731
+    g = {k: f"{v:.6g}" for k, v in params.items()}
+    gain = f"{params['gm'] / params['i_max']:.6g}"
     return "\n".join(
         [
             f".subckt {name} 1 2 3 4 5",
             "* pins: + - V+ V- out. Built by Solum Builder from the sheet's typical figures "
             "(D-162)",
-            f"Rin 1 2 {g(fit.rin)}",
+            f"Rin 1 2 {g['rin']}",
             "Rc1 1 mid 1e12",
             "Rc2 2 mid 1e12",
             "Emid mid 4 3 4 0.5",
-            f"Bgm mid g I={g(fit.IMAX)}*tanh({g(fit.gm / fit.IMAX)}*(V(1)-V(2)))",
-            f"R1 g mid {g(fit.r1)}",
-            f"C1 g mid {g(fit.c1)}",
-            f"Vhp 3 hp DC {g(fit.head_pos)}",
-            f"Vhn hn 4 DC {g(fit.head_neg)}",
+            f"Bgm mid g I={g['i_max']}*tanh({gain}*(V(1)-V(2)))",
+            f"R1 g mid {g['r1']}",
+            f"C1 g mid {g['c1']}",
+            f"Vhp 3 hp DC {g['head_pos']}",
+            f"Vhn hn 4 DC {g['head_neg']}",
             "Dhi g hp DCLAMP",
             "Dlo hn g DCLAMP",
             "Ebuf b 0 g 0 1",
-            f"Rp b p {g(rp)}",
-            f"Cp p 0 {g(cp)}",
+            f"Rp b p {OPAMP_RP:g}",
+            f"Cp p 0 {g['cp']}",
             "Eout o 0 p 0 1",
             "Vsense o o2 0",
-            f"Rout o2 5 {g(fit.rout)}",
+            f"Rout o2 5 {g['rout']}",
             "Bsrc 3 0 I=max(i(Vsense),0)",
             "Bsnk 0 4 I=max(-i(Vsense),0)",
-            f"Iq 3 4 DC {g(fit.iq)}",
+            f"Iq 3 4 DC {g['iq']}",
             ".model DCLAMP D(is=1e-15 n=0.05)",
             ".ends",
             "",
@@ -727,6 +738,16 @@ TRIODE_NAMES = (
     "C_lo",
     "Vx",
 )
+TRIODE_CAPS = ("cgk", "cga", "cak")
+
+
+def triode_params(t: Triode, cgk: float, cga: float, cak: float) -> dict[str, float]:
+    """The card's numbers, as its record keeps them (`params`, D-531)."""
+    laws = dict(zip(TRIODE_NAMES, t.vector(), strict=False))  # no low law: the first seven
+    caps = dict(zip(TRIODE_CAPS, (cgk, cga, cak), strict=True))
+    return {k: float(f"{v:.6g}") for k, v in laws.items()} | {
+        k: float(f"{v:.3g}") for k, v in caps.items()
+    }
 
 
 def triode_card(name: str, t: Triode, cgk: float, cga: float, cak: float, header: list[str]) -> str:

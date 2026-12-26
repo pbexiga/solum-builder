@@ -35,6 +35,18 @@
     "out_neg_headroom": "Nisshinbo Micro Devices NJM4580 data sheet (Ver. 20260723): vs_max ±18 V (Absolute Maximum Ratings); common-mode range VICM ±12 V min; output headroom about 1.0 V from each rail at RL = 10 kΩ, read off the Maximum Output Voltage vs. Load Resistance graph (the table gives ±13.5 V typ at RL ≥ 2 kΩ)",
     "out_pos_headroom": "Nisshinbo Micro Devices NJM4580 data sheet (Ver. 20260723): vs_max ±18 V (Absolute Maximum Ratings); common-mode range VICM ±12 V min; output headroom about 1.0 V from each rail at RL = 10 kΩ, read off the Maximum Output Voltage vs. Load Resistance graph (the table gives ±13.5 V typ at RL ≥ 2 kΩ)"
   },
+  "params": {
+    "gm": 0.000188496,
+    "i_max": 1e-05,
+    "r1": 1677640000.0,
+    "c1": 2e-12,
+    "head_pos": 0.87,
+    "head_neg": 0.87,
+    "rout": 93.0,
+    "iq": 0.003,
+    "rin": 1000000000000.0,
+    "cp": 7.07355e-12
+  },
   "channels": 2,
   "package": {
     "name": "8-pin DIP",

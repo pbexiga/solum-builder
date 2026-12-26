@@ -35,6 +35,18 @@
     "out_neg_headroom": "TI NE5532 data sheet SLOS075K (revised December 2025): vs_max ±18 V (Absolute Maximum Ratings; onsemi allows ±22 V); common-mode range VICR ±12 V min at ±15 V; output headroom from onsemi NE5532/D Rev. 2 (September 2013): VOUT ±13.5 V typ at RL ≥ 2 kΩ (no 10 kΩ row)",
     "out_pos_headroom": "TI NE5532 data sheet SLOS075K (revised December 2025): vs_max ±18 V (Absolute Maximum Ratings; onsemi allows ±22 V); common-mode range VICR ±12 V min at ±15 V; output headroom from onsemi NE5532/D Rev. 2 (September 2013): VOUT ±13.5 V typ at RL ≥ 2 kΩ (no 10 kΩ row)"
   },
+  "params": {
+    "gm": 7.68437e-05,
+    "i_max": 1e-05,
+    "r1": 1301340000.0,
+    "c1": 1.11111e-12,
+    "head_pos": 1.27,
+    "head_neg": 1.27,
+    "rout": 33.5,
+    "iq": 0.004,
+    "rin": 1000000000000.0,
+    "cp": 7.32031e-12
+  },
   "channels": 2,
   "package": {
     "name": "8-pin DIP",

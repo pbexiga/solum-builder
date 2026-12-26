@@ -37,6 +37,23 @@
     "ik_max": "JJ Electronic ECC81 data sheet (2 pages, current production): Limiting Values, Ik 15 mA",
     "rg_max": "JJ Electronic ECC81 data sheet (2 pages, current production): Limiting Values, Rg 1 MΩ (grid circuit resistance, cathode bias)"
   },
+  "params": {
+    "G": 0.00080348,
+    "mu": 50.2078,
+    "gamma": 1.97206,
+    "C": 0.712159,
+    "Gg": 0.0056021,
+    "xi": 2.97961,
+    "Cg": 2.9384,
+    "G_lo": 0.00628624,
+    "mu_lo": 41.3433,
+    "gamma_lo": 1.83407,
+    "C_lo": 4.07173,
+    "Vx": 43.0684,
+    "cgk": 2.2e-12,
+    "cga": 1.5e-12,
+    "cak": 2e-13
+  },
   "channels": 2,
   "package": {
     "name": "9-pin noval",

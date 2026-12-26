@@ -516,11 +516,11 @@ def write(tube, t, errors):
             + ". Tubes vary: Blencowe measured up to ±50 % in plate resistance between samples "
             "at low voltage. 10-60 V rests on the sheet's lowest curves near their foot.",
         },
+        "params": fm.triode_params(t, *p["caps"]) | ({} if t.low else {"va_min": va_min(tube)}),
         **(
             {}
             if t.low
             else {
-                "params": {"va_min": va_min(tube)},
                 "param_sources": {
                     "va_min": "The lowest plate voltage of the sheet's curves used in the fit: "
                     "below it the model has no data (no low-voltage curves for this tube, D-426)"

@@ -35,6 +35,18 @@
     "out_neg_headroom": "TI OPAx134 data sheet SBOS058B (revised November 2024): vs_max 36 V (Absolute Maximum Ratings); common-mode range (V–) + 2.5 V to (V+) – 3.5 V; output headroom from the swing limits at RL = 10 kΩ, (V+) – 1.2 V and (V–) + 0.5 V (the sheet gives no typical)",
     "out_pos_headroom": "TI OPAx134 data sheet SBOS058B (revised November 2024): vs_max 36 V (Absolute Maximum Ratings); common-mode range (V–) + 2.5 V to (V+) – 3.5 V; output headroom from the swing limits at RL = 10 kΩ, (V+) – 1.2 V and (V–) + 0.5 V (the sheet gives no typical)"
   },
+  "params": {
+    "gm": 3.55431e-05,
+    "i_max": 1e-05,
+    "r1": 28134900000.0,
+    "c1": 5e-13,
+    "head_pos": 1.1,
+    "head_neg": 0.4,
+    "rout": 10.0,
+    "iq": 0.004,
+    "rin": 1000000000000.0,
+    "cp": 1.98944e-11
+  },
   "channels": 2,
   "package": {
     "name": "8-pin DIP",

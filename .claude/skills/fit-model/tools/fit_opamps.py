@@ -1159,7 +1159,7 @@ def build(pid: str) -> None:
     p = PARTS[pid]
     fit = fm.OpAmpFit(**p["fit"])
     head = [f"* {p['description']}", f"* Built by Solum Builder from {p['sheet']} (D-162)"]
-    (ROOT / f"{pid}.lib").write_text("\n".join(head) + "\n" + fm.opamp_card(pid, fit))
+    (ROOT / f"{pid}.lib").write_text("\n".join(head) + "\n" + fm.opamp_card(pid, fit.params()))
     rec = {
         "id": pid,
         "type": "opamp",
@@ -1179,6 +1179,7 @@ def build(pid: str) -> None:
         "fixes": [],
         "ratings": p["ratings"],
         "rating_sources": {k: p["rating_source"] for k in p["ratings"]},
+        "params": fit.params(),
         "channels": p.get("channels", 2),
         "package": p.get("package")
         or {"name": "8-pin DIP", "pins": DIP8, "source": p["pinout_source"]},

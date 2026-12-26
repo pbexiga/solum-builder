@@ -35,6 +35,18 @@
     "out_neg_headroom": "Mitsubishi M5218AL/P/FP data sheet (data book pages 2-467 to 2-471, with the 8P2S-A outline of March 1998): vs_max ±18 V (Absolute Maximum Ratings); common input voltage range ±14 V typ at ±15 V (1 V from each rail); maximum output voltage ±14 V typ at RL ≥ 10 kΩ",
     "out_pos_headroom": "Mitsubishi M5218AL/P/FP data sheet (data book pages 2-467 to 2-471, with the 8P2S-A outline of March 1998): vs_max ±18 V (Absolute Maximum Ratings); common input voltage range ±14 V typ at ±15 V (1 V from each rail); maximum output voltage ±14 V typ at RL ≥ 10 kΩ"
   },
+  "params": {
+    "gm": 0.000169288,
+    "i_max": 1e-05,
+    "r1": 1867990000.0,
+    "c1": 3.33333e-12,
+    "head_pos": 0.8,
+    "head_neg": 0.8,
+    "rout": 180.0,
+    "iq": 0.0015,
+    "rin": 1000000000000.0,
+    "cp": 1.31269e-11
+  },
   "channels": 2,
   "package": {
     "name": "8-pin SIL",

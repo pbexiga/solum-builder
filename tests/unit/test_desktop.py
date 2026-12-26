@@ -218,6 +218,7 @@ def test_the_servers_environment_is_what_the_settings_read(
     assert settings.library_dir == root / "library" and settings.web_dir == root / "web"
     assert settings.guide_dir == root / "docs" / "guide"
     assert settings.ngspice_library == str(root / "ngspice" / "lib" / "libngspice.0.dylib")
+    assert settings.engine_dir == str(root / "solum-engine" / "lib")
     assert settings.can_move_folders is True
     assert env["SPICE_SCRIPTS"] == str(folders.caches / "ngspice-scripts")
     assert env["DYLD_FALLBACK_LIBRARY_PATH"] == str(root)

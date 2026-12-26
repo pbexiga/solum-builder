@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 def test_compose_builds_the_runtime_stage() -> None:
     service = load_yaml(ROOT / "compose.yaml")["services"]["solum-builder"]
     assert service["build"]["target"] == "runtime"
-    assert "FROM ${BASE} AS runtime" in (ROOT / "Dockerfile").read_text()
+    assert "FROM app AS runtime" in (ROOT / "Dockerfile").read_text()
 
 
 def test_compose_runs_without_an_env_file_and_names_the_host_folders() -> None:

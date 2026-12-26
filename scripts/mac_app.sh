@@ -68,6 +68,10 @@ if [ "$(cat "$NG/.built" 2>/dev/null)" != "$NG_STAMP" ]; then
   echo "$NG_STAMP" >"$NG/.built"
 fi
 
+say "solum-engine, the live engine"
+ENGINE="$BUILD/solum-engine"
+engine/build.sh "$ENGINE" "$BUILD/solum-engine-work" || fail "solum-engine didn't build (above)."
+
 LIBS="$BUILD/pdflibs"
 LOCK="$REPO/packaging/mac/pdflibs.lock"
 if ! cmp -s "$LOCK" "$LIBS/.lock" 2>/dev/null; then
@@ -81,6 +85,7 @@ fi
 # strips DYLD_* from the environment of its own programs (make, sh, env), so it is set
 # here, on the lines that start our Python, and nowhere earlier.
 FOUND="$NG/lib:$LIBS/lib"
+export SOLUM_ENGINE_DIR="$ENGINE/lib"
 
 if [ -z "${SKIP_TESTS:-}" ]; then
   # not the layout tests: plain Python, the same on any machine and checked on Linux before

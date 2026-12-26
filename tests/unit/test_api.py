@@ -57,6 +57,12 @@ def test_health_reports_active_engine(monkeypatch: pytest.MonkeyPatch) -> None:
     assert (body["engine"], body["ngspice"]) == ("native", "44.2")
 
 
+def test_health_names_the_live_engines_build(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SOLUM_ENGINE_DIR", "/nowhere")
+    body = client(monkeypatch, lambda _s: FakeEngine()).get("/api/health").json()
+    assert (body["status"], body["live_engine"]) == ("ok", None)
+
+
 def test_health_explains_missing_engine(monkeypatch: pytest.MonkeyPatch) -> None:
     def missing(_s: object) -> None:
         raise EngineUnavailable("ngspice isn't installed.")

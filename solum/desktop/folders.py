@@ -212,7 +212,7 @@ def server_environment(resources: Path, folders: AppFolders, chosen: Chosen) -> 
     """The environment the app's server (and its render workers) run with: the bundle's
     read-only files in `resources`, the person's two folders, and the flag that lets
     Settings move them (D-310). `resources` holds `library/`, `web/`, `docs/guide/`,
-    `ngspice/` (the library and its code models) and `fonts/fonts.conf`."""
+    `ngspice/` (the library and its code models), `solum-engine/` and `fonts/fonts.conf`."""
     return {
         "DATA_DIR": str(chosen.data_dir),
         "CACHE_DIR": str(chosen.cache_dir),
@@ -220,6 +220,7 @@ def server_environment(resources: Path, folders: AppFolders, chosen: Chosen) -> 
         "WEB_DIR": str(resources / "web"),
         "GUIDE_DIR": str(resources / "docs" / "guide"),
         "NGSPICE_LIBRARY": str(resources / "ngspice" / "lib" / "libngspice.0.dylib"),
+        "SOLUM_ENGINE_DIR": str(resources / "solum-engine" / "lib"),
         "SPICE_SCRIPTS": str(folders.caches / "ngspice-scripts"),
         "CAN_MOVE_FOLDERS": "1",
         # WeasyPrint opens Pango and the rest by bare name; cffi then asks

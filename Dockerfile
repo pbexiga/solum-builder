@@ -12,7 +12,15 @@ COPY scripts/ngspice_build.sh /tmp/
 RUN /tmp/ngspice_build.sh /opt/ngspice /tmp/ngspice \
  && strip --strip-unneeded /opt/ngspice/lib/libngspice.so.0 /opt/ngspice/bin/ngspice /opt/ngspice/lib/ngspice/*.cm
 
-FROM ${BASE} AS runtime
+# solum-engine, the live engine (D-528), with ngspice's compilers: engine/build.sh owns the recipe.
+FROM ngspice AS engine
+COPY engine /tmp/engine/
+RUN /tmp/engine/build.sh /opt/solum-engine /tmp/eigen \
+ && strip --strip-unneeded /opt/solum-engine/lib/*.so
+
+# Everything but the live engine, which the two stages below each add last: a change to
+# engine/ then rebuilds the dev image in seconds, without fetching its browser again.
+FROM ${BASE} AS app
 
 # Pango, HarfBuzz and the DejaVu fonts are WeasyPrint's, for the build package's PDFs (D-205).
 RUN apt-get update \
@@ -34,6 +42,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     LIBRARY_DIR=/app/library \
     WEB_DIR=/app/web \
     GUIDE_DIR=/app/docs/guide \
+    SOLUM_ENGINE_DIR=/opt/solum-engine/lib \
     PORT=8000
 
 WORKDIR /app
@@ -49,8 +58,12 @@ VOLUME ["/data", "/cache"]
 EXPOSE 8000
 CMD ["solum", "serve"]
 
+# What ships.
+FROM app AS runtime
+COPY --from=engine /opt/solum-engine/lib/ /opt/solum-engine/lib/
+
 # Development image: adds test and lint tools. Never shipped (D-020).
-FROM runtime AS dev
+FROM app AS dev
 # Browsers live outside $HOME: `make` runs tests with HOME=/tmp.
 ENV PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
 RUN pip install -c requirements.txt ".[dev]" \
@@ -58,4 +71,5 @@ RUN pip install -c requirements.txt ".[dev]" \
 # The ngspice program too (dev only): exported netlists are tested in plain ngspice, as a
 # builder would run them (D-206).
 COPY --from=ngspice /opt/ngspice/bin/ngspice /usr/local/bin/ngspice
+COPY --from=engine /opt/solum-engine/lib/ /opt/solum-engine/lib/
 WORKDIR /src

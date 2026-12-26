@@ -19,6 +19,7 @@ a = Analysis(
     [str(REPO / "packaging" / "mac" / "launch.py")],
     pathex=[str(REPO)],
     binaries=[(str(NG / "lib" / "libngspice.0.dylib"), "ngspice/lib")]
+    + [(str(BUILD / "solum-engine" / "lib" / "libsolum-engine.dylib"), "solum-engine/lib")]
     + [(str(p), "ngspice/lib/ngspice") for p in sorted((NG / "lib" / "ngspice").glob("*.cm"))],
     datas=[
         (str(REPO / "library"), "library"),

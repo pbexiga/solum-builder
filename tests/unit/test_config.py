@@ -10,7 +10,7 @@ def test_defaults_point_at_repo_library_and_web() -> None:
     assert s.port == 8000
     assert (s.library_dir / "bench" / "big-muff.cir").is_file()
     assert (s.web_dir / "index.html").is_file()
-    assert s.ngspice_library is None
+    assert s.ngspice_library is None and s.engine_dir is None
 
 
 def test_reads_environment_values() -> None:
@@ -20,10 +20,11 @@ def test_reads_environment_values() -> None:
             "CACHE_DIR": "/c",
             "PORT": "9001",
             "NGSPICE_LIBRARY": "/x/libngspice.so",
+            "SOLUM_ENGINE_DIR": "/x/engine",
         }
     )
     assert (s.data_dir, s.cache_dir, s.port) == (Path("/d"), Path("/c"), 9001)
-    assert s.ngspice_library == "/x/libngspice.so"
+    assert (s.ngspice_library, s.engine_dir) == ("/x/libngspice.so", "/x/engine")
 
 
 @pytest.mark.parametrize(

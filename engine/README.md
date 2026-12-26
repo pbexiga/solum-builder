@@ -1,0 +1,51 @@
+# solum-engine
+
+Plays a drawn circuit in real time: volts in, volts out, a block at a time. It takes a list of elements, finds the circuit's operating point, and then solves the whole circuit once a sample. ngspice stays Solum Builder's reference; this engine is held to it by tolerance.
+
+It knows nothing of Solum's circuit files, Python, browsers, plugins, sound cards or threads, and depends on nothing else in this repository. NAM amps, cabs and chains belong to the app around it (D-530).
+
+- [How it works](docs/how-it-works.md): the method, the technologies, the decisions worth knowing, the limits.
+- [Using it in your own application](docs/using-it.md): building, an example, what to get right.
+- `solum_engine.h`: the whole interface, plain C.
+- `build.sh PREFIX WORKDIR`: builds it (a C++20 compiler, `curl` and `tar`; it fetches Eigen, pinned). The Docker image and `make mac-app` run this script. After a change here run `make dev-image`: a test fails until the library matches the source.
+- `src/`, in the order the work goes:
+
+| File | What |
+|---|---|
+| `circuit` | reads the element list |
+| `network` | the linear part, solved once: the matrix a sample is stepped by, and the knobs' correction to it; the polish of the operating point |
+| `devices` | the nonlinear parts: currents and slopes from volts, and how far a solver step may go |
+| `order` | which devices act on each other; an op-amp's output splits a pedal into blocks |
+| `solver` | Newton's method on the ports, with the Jacobian's inverse carried from sample to sample |
+| `core` | the circuit at one rate: the operating point, a sample at a time, and the small signal |
+| `resample`, `warp` | 2x oversampling, and the filter that puts back the treble a finite rate squeezes |
+| `engine` | the C interface, and the parts above put together |
+| `simd.h` | four doubles at a time |
+
+## Using it
+
+Create an engine, call `solum_engine_rest`, then `solum_engine_process` a block at a time. Engines share nothing, so each can have its own thread. `process`, `set_knobs` and `set_warp` are for the audio thread; `create`, `rest`, `transfer` and everything named `warp_` take milliseconds and are for another. The engine has no locks: don't call two functions on one engine at once.
+
+A knob is one or more resistors named when the engine is made. When a knob has moved, call `set_knobs` with every one's ohms, then design a new warp filter for them off the audio thread and hand it over.
+
+On x86-64 there are two libraries: `libsolum-engine` runs on any processor, `libsolum-engine-v3` needs AVX2 and costs about 0.4 times as much. Load the first, ask `solum_engine_best_build`, and load the other if it says `x86-64-v3`. They play the same.
+
+## The element list
+
+One element a line: a letter, a name, its nodes, its values, separated by spaces. Nodes are words, `0` is ground. Values are plain numbers in SI units (`4700`, `2.2e-08`), every one of them given.
+
+| Element | Nodes | Values |
+|---|---|---|
+| `R` resistor | a b | ohms |
+| `C` capacitor | a b | farads (0: left out) |
+| `L` inductor | a b | henries |
+| `V` voltage source | + − | volts, how much of the input it adds (1 for the guitar, else 0) |
+| `I` current source | from to | amps |
+| `D` diode | anode cathode | IS, N, RS, farads, 1 if a second one is back to back with it (else 0) |
+| `Q` transistor | c b e | 1 for NPN or -1 for PNP, IS, NF, NR, BF, BR, ISE, NE, ISC, NC, 1/VAF, 1/VAR, 1/IKF, 1/IKR, NKF, RE, RC, RB, base-emitter farads, base-collector farads |
+| `J` JFET | d g s | 1 for N-channel or -1 for P-channel, VTO, BETA, LAMBDA, IS, RD, RS, gate-source farads, gate-drain farads |
+| `T` triode | plate grid cathode | G, mu, gamma, C, Gg, xi, Cg, then G, mu, gamma, C at low plate volts, the volts between the two, and farads grid-cathode, grid-plate, plate-cathode |
+| `O` op-amp | + − V+ V− out | input stage: siemens, most amps; gain node: ohms, farads; headroom to V+ and to V−; output ohms; supply amps; input bias amps; ohms across the supply (0: none); half the supply at rest; input pair: knee, tail amps, `bjt` or `jfet` |
+| `P` op-amp compensated outside | + − V+ V− out comp1 comp2 | input stage: siemens, most amps; ohms at comp1, ohms at comp2, siemens from comp1 to comp2; then as `O` from the headroom on |
+
+The names are SPICE's. Junction capacitances are fixed, at their value where the circuit rests. The input pair's knee is 0 for a plain tanh, the tail current times the emitter resistor for `bjt` (volts), and minus BETA for `jfet`.

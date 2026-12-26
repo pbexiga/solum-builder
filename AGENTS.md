@@ -16,6 +16,7 @@ Two long jobs have skills in `.claude/skills/`: `fit-model` (our own SPICE model
 
 ## Stack (see DECISIONS.md for why)
 - Backend: Python 3.12, FastAPI, numpy/scipy. Simulator: ngspice as a shared library (`libngspice`) via ctypes (no WASM fallback, D-087).
+- Live play: solum-engine, C++20 with Eigen, in `engine/` (its own README and build script, D-528); ngspice stays the reference.
 - Frontend: plain JavaScript ES modules served by FastAPI. **No bundler, no npm, no framework.** Charts: uPlot (vendored). Schematic canvas: SVG.
 - Storage: JSON files are the source of truth. SQLite (stdlib `sqlite3`) is a rebuildable index and cache only.
 - Packaging: one Docker image, `docker compose up`.

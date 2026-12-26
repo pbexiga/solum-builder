@@ -17,6 +17,7 @@ class Settings:
     guide_dir: Path  # the user guide's Markdown pages (Help → Documentation, D-290)
     port: int
     ngspice_library: str | None
+    engine_dir: str | None = None  # the folder solum-engine's libraries are in (D-528)
     cache_max_gb: float = 2.0
     # Settings may change the two folders: only the Mac app's launcher sets it (D-310)
     can_move_folders: bool = False
@@ -57,6 +58,7 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         guide_dir=Path(env.get("GUIDE_DIR", str(_REPO_ROOT / "docs" / "guide"))),
         port=port,
         ngspice_library=env.get("NGSPICE_LIBRARY") or None,
+        engine_dir=env.get("SOLUM_ENGINE_DIR") or None,
         cache_max_gb=cache_max_gb,
         can_move_folders=env.get("CAN_MOVE_FOLDERS", "") == "1",
         host_data_dir=env.get("HOST_DATA_DIR") or None,

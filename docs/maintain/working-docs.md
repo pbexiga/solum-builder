@@ -27,7 +27,7 @@ When two disagree, the newer wins: **DECISIONS.md over a spec in `docs/specs/`**
 
 ## DECISIONS.md
 
-One entry per decision a future session would otherwise re-debate, numbered in order. Numbers are never reused or removed. Until 2.0 is out, those made on `main` for version 1 are numbered from D-901, so they never meet `v2`'s ([Branches and versions](branches.md), D-901). A decision that changes gets a new entry, and the old one becomes a one-line stub: `**D-NNN — Title** (date) — superseded by D-xxx: <what replaced it>.` Write each entry as `**D-NNN — Title** (date)`, then:
+One entry per decision a future session would otherwise re-debate, numbered in order. Numbers are never reused or removed. Each version has its own thousand: version 1 up to D-999, version 2 from D-1001, version 3 from D-2001 (D-528). A decision that changes gets a new entry, and the old one becomes a one-line stub: `**D-NNN — Title** (date) — superseded by D-xxx: <what replaced it>.` Write each entry as `**D-NNN — Title** (date)`, then:
 
 - **What was decided**, precisely enough to check the code against.
 - **Why**: what prompted it (a bug, the person's request, a measurement) and the reason, in a line or two.
@@ -60,7 +60,7 @@ A new piece of work gets its own spec and its own phases, both in `notes/`:
 
 ## PHASES.md
 
-`notes/PHASES.md` holds the work in hand and nothing else. When a body of work is finished and accepted, move its phases and session notes to an archive beside it (`notes/PHASES-<name>.md`), so the plan a session reads at its start stays short.
+`notes/PHASES.md` holds the work in hand and nothing else. When a body of work is finished and accepted, move its phases and session notes to an archive beside it (`notes/PHASES-<name>.md`), so the plan a session reads at its start stays short. When a version is released, move everything finished in it, its dated notes and old *Next session* notes included, to `notes/PHASES-<version>.md`. Carry anything still open over to the plan first.
 
 Work happens in phases; a session works only on the current one. Something needed from a later phase is noted there, not built. Each phase's checklist gets ticked as items land, and the person accepts a phase against its *Accept when* line.
 
@@ -70,7 +70,7 @@ A session ends by:
 2. ticking the phase's checklist;
 3. adding its decisions to DECISIONS.md;
 4. updating ARCHITECTURE.md's module map;
-5. writing a 3-5 line **Next session** note at the bottom of PHASES.md: what's done, what's next, anything waiting on the person.
+5. writing a 3-5 line **Next session** note at the bottom of PHASES.md, in place of the last one (which goes to *Notes* only if it says something the next session needs): what's done, what's next, anything waiting on the person.
 
 The next session reads `AGENTS.md`, this page and PHASES.md first (and the spec in `notes/` for the phase, if there is one), and searches DECISIONS.md for the area it's changing (D-306, D-309).
 

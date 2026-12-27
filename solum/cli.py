@@ -1,4 +1,4 @@
-"""The `solum` command: `solum serve`, `solum bench`, `solum run`."""
+"""The `solum` command: `solum serve`, `solum bench`, `solum run`, `solum live`."""
 
 import argparse
 import json
@@ -64,7 +64,10 @@ def cmd_bench(args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_run(args: argparse.Namespace) -> int:
+def _on_circuit(
+    args: argparse.Namespace, act: "Callable[[argparse.Namespace, Circuit, Simulator], int]"
+) -> int:
+    """`act` on the circuit file named, its simulation errors in plain English."""
     from solum.circuit.io import load_circuit
     from solum.rules.run import Checker, rule_book
     from solum.sim.engine import SimError
@@ -76,9 +79,29 @@ def cmd_run(args: argparse.Namespace) -> int:
     checker = Checker(rule_book(settings.library_dir), sim.models)
     checker.require_runnable(circuit)
     try:
-        return _report(args, circuit, sim)
+        return act(args, circuit, sim)
     except SimError as err:
         raise SimError(checker.message(err), err.log) from None
+
+
+def cmd_run(args: argparse.Namespace) -> int:
+    return _on_circuit(args, _report)
+
+
+def cmd_live(args: argparse.Namespace) -> int:
+    return _on_circuit(args, _live)
+
+
+def _live(args: argparse.Namespace, circuit: "Circuit", sim: "Simulator") -> int:
+    from solum import report
+    from solum.realtime.check import check_live
+
+    check = check_live(sim, circuit)
+    if args.json:
+        print(json.dumps({"circuit": args.circuit, **report.live_summary(check)}, indent=2))
+    else:
+        print(f"{circuit.name} ({args.circuit})\n\n{report.live_text(check, circuit)}")
+    return 1 if check.reasons else 0
 
 
 def _report(args: argparse.Namespace, circuit: "Circuit", sim: "Simulator") -> int:
@@ -133,6 +156,13 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--json", action="store_true", help="print JSON instead of text")
     run.set_defaults(func=cmd_run)
 
+    live = sub.add_parser(
+        "live", help="check whether a circuit can be played live, how closely and at what cost"
+    )
+    live.add_argument("circuit", help="circuit .json file; its switches stay as drawn")
+    live.add_argument("--json", action="store_true", help="print JSON instead of text")
+    live.set_defaults(func=cmd_live)
+
     serve = sub.add_parser("serve", help="run the web app")
     serve.add_argument("--host", default="0.0.0.0")
     serve.set_defaults(func=cmd_serve)
@@ -141,9 +171,10 @@ def main(argv: list[str] | None = None) -> int:
     try:
         return int(args.func(args))
     except Exception as err:  # plain-English message, no traceback, for CLI users
+        from solum.realtime.native import RealtimeUnavailable
         from solum.sim.engine import SimError
 
-        if isinstance(err, SimError | ValueError):
+        if isinstance(err, SimError | RealtimeUnavailable | ValueError):
             print(f"solum: {err}", file=sys.stderr)
             return 1
         raise

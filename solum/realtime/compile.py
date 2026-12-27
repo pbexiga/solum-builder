@@ -40,6 +40,9 @@ _NOT_YET = {
     "timer": "a 555 timer",
 }
 _STEEPEST = 40.0  # a junction's exponent at rest is held to this
+# a transistor with less than either keeps its capacitances as they rest: silicon, at a few
+# picofarads. Germanium's hundreds bend a Fuzz Face's sound as they move (D-534)
+_MOVING_FARADS, _MOVING_SECONDS = 50e-12, 20e-9
 
 
 @dataclass(frozen=True)
@@ -222,15 +225,21 @@ class _Writer:
         vbe, vbc = sign * self._across(b, e), sign * self._across(b, c)
         saturation, forward = k.get("is", 1e-16), k.get("nf", 1.0) * THERMAL_VOLTS
         fc = k.get("fc", 0.5)
-        cbe = _junction(k.get("cje", 0.0), k.get("vje", 0.75), k.get("mje", 0.33), fc, vbe)
-        cbe += k.get("tf", 0.0) * saturation / forward * math.exp(min(vbe / forward, _STEEPEST))
-        cbc = _junction(k.get("cjc", 0.0), k.get("vjc", 0.75), k.get("mjc", 0.33), fc, vbc)
+        emitter = k.get("cje", 0.0), k.get("vje", 0.75), k.get("mje", 0.33)
+        collector = k.get("cjc", 0.0), k.get("vjc", 0.75), k.get("mjc", 0.33)
+        transit = k.get("tf", 0.0)
+        moves = max(emitter[0], collector[0]) > _MOVING_FARADS or transit > _MOVING_SECONDS
+        cbe = _junction(*emitter, fc, vbe)
+        cbe += transit * saturation / forward * math.exp(min(vbe / forward, _STEEPEST))
+        cbc = _junction(*collector, fc, vbc)
         over = [1 / k[x] if k.get(x) else 0.0 for x in ("vaf", "var", "ikf", "ikr")]
         self._add(
             "Q", name, c, b, e, sign, saturation, k.get("nf", 1.0), k.get("nr", 1.0),
             k.get("bf", 100.0), k.get("br", 1.0), k.get("ise", 0.0), k.get("ne", 1.5),
             k.get("isc", 0.0), k.get("nc", 2.0), *over, k.get("nkf", 0.5), k.get("re", 0.0),
             k.get("rc", 0.0), k.get("rb", 0.0), cbe, cbc,
+            moves * emitter[0], *emitter[1:], moves * collector[0], *collector[1:], fc,
+            moves * transit,
         )  # fmt: skip
 
     def _jfet(self, words: tuple[str, ...], card: ModelCard) -> None:
@@ -264,9 +273,12 @@ class _Writer:
         ends = [pins[p] for p in ("+", "-", "V+", "V-", "out")]
         half = self._across(pins["V+"], pins["V-"]) / 2
         if (stage := o.second) is not None:
-            self._add("P", name, *ends, pins["comp1"], pins["comp2"], o.siemens, o.most_amps,
-                      stage.first_ohms, stage.second_ohms, stage.siemens,
-                      *_opamp_ends(o, half))  # fmt: skip
+            inside = [pins.get(p, f"{name}.{p}".lower()) for p in ("comp1", "comp2")]
+            self._add("P", name, *ends, *inside, o.siemens, o.most_amps,
+                      stage.first_ohms, stage.second_ohms, stage.siemens, stage.clamp_amps,
+                      stage.clamp_emission, *_opamp_ends(o, half))  # fmt: skip
+            if stage.farads:
+                self._add("C", f"C{name}", *inside, stage.farads)
         else:
             self._add("O", name, *ends, o.siemens, o.most_amps, o.gain_ohms, o.gain_farads,
                       *_opamp_ends(o, half))  # fmt: skip

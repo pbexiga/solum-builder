@@ -1,5 +1,9 @@
-"""How a circuit plays in solum-engine, and how close that is to ngspice (D-531)."""
+"""How a circuit plays in solum-engine: how close that is to ngspice (D-531), what it costs and
+whether hard inputs break it (D-533). `check_live` is all of it, for `solum live`."""
 
+import itertools
+import time
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -8,9 +12,9 @@ from numpy.typing import NDArray
 from solum.analysis.measures import to_db
 from solum.audio.render import amp_net
 from solum.circuit.connectivity import connect
-from solum.circuit.schema import Circuit
+from solum.circuit.schema import Circuit, Pot
 from solum.netlist import Ac
-from solum.realtime.compile import compile_circuit, knob_ohms
+from solum.realtime.compile import NotPlayable, Refusal, compile_circuit, knob_ohms
 from solum.realtime.native import Library, RealtimeEngine, Samples
 from solum.simulate import Simulator
 
@@ -22,9 +26,16 @@ TONE = 200.0  # Hz: its cycle is a whole number of samples at RATE
 SECONDS, CYCLES = 0.4, 10
 HARMONICS = 5
 FAINT_DB = -60.0  # harmonics further than this under the first aren't compared
+SILENT = 1e-6  # volts at the amp: under it in both there is no sound to compare
 # ngspice's longest step in a tone, as a rate: within 0.12 dB of its own answer at 768 kHz on
 # every starter (half this rate is up to 2.7 dB off; 384 kHz is within 0.06)
 STEP_RATE = 96000
+RESPONSE_DB, HARMONICS_DB = 0.5, 1.0  # the marks (D-531)
+LOUD, HARD = 1.0, 5.0  # volts at the peak: a hard-picked note, and more than any guitar gives
+# the block the cost is timed in, a usual one for a sound card; each is timed a few times and
+# the quickest counts, as whatever else the computer did isn't the engine's
+BLOCK, PASSES = 64, 3
+MANY_KNOBS = 6  # with more, not every combination of them is tried
 
 
 @dataclass
@@ -82,7 +93,8 @@ def response_errors(player: Player) -> tuple[NDArray[np.float64], NDArray[np.flo
 
 def tone_errors(player: Player, volts: float) -> list[float | None]:
     """How many dB the first five harmonics of a tone are over ngspice's, both starting from
-    rest; None for one too faint to compare (`FAINT_DB` under the first)."""
+    rest; None for one too faint to compare (`FAINT_DB` under the first), and for all of a
+    tone neither lets through."""
     grid = np.arange(round(SECONDS * RATE)) / RATE
     window = grid[-round(CYCLES * RATE / TONE) :]
     time, waves = player.sim.from_rest(
@@ -92,6 +104,9 @@ def tone_errors(player: Player, volts: float) -> list[float | None]:
     theirs = _harmonics(np.interp(window, time, waves[player.output]))
     played = player.play(volts * np.sin(2 * np.pi * TONE * grid))
     ours = _harmonics(played[-len(window) :])
+    silence = float(to_db(np.array([SILENT * len(window) / 2 + 0j]))[0])
+    if max(ours[0], theirs[0]) < silence:
+        return [None] * HARMONICS
     faint = theirs < theirs[0] + FAINT_DB
     return [None if f else float(d) for f, d in zip(faint, ours - theirs, strict=True)]
 
@@ -100,3 +115,115 @@ def _harmonics(wave: Samples) -> NDArray[np.float64]:
     """The first five harmonics' levels (dB) in `CYCLES` whole cycles."""
     lines = np.abs(np.fft.rfft(wave))[CYCLES * np.arange(1, HARMONICS + 1)]
     return np.asarray(to_db(lines.astype(np.complex128)))
+
+
+def knob_corners(circuit: Circuit) -> list[dict[str, float]]:
+    """Settings that find a circuit's worst (each knob's ref → rotation): every combination of
+    the knobs' ends, and of their middles too when there are three or fewer. With more than
+    `MANY_KNOBS`: all of them down, all up, and each one alone the other way."""
+    knobs = sorted({p.knob for p in circuit.parts if isinstance(p, Pot)})
+    if len(knobs) > MANY_KNOBS:
+        return [
+            dict.fromkeys(knobs, end) | alone
+            for end in (0.0, 1.0)
+            for alone in ({}, *({k: 1.0 - end} for k in knobs))
+        ]
+    turns = (0.0, 0.5, 1.0) if len(knobs) <= 3 else (0.0, 1.0)
+    return [dict(zip(knobs, t, strict=True)) for t in itertools.product(turns, repeat=len(knobs))]
+
+
+def pluck(volts: float) -> Samples:
+    """A hard-picked low E, `volts` at its peak: harmonics that die away, the high ones first."""
+    t = np.arange(RATE // 8) / RATE
+    k = np.arange(1, 25)[:, None]
+    x = (np.sin(2 * np.pi * 82.4 * k * t) / k * np.exp(-t * (2 + k))).sum(axis=0)
+    return np.asarray(volts * x / np.abs(x).max())
+
+
+def hard_inputs() -> dict[str, Samples]:
+    """The stress test's inputs by name, `HARD` volts each."""
+    t = np.arange(RATE // 16) / RATE
+    return {
+        "a hard-picked low E": pluck(HARD),
+        "an 82 Hz square wave": HARD * np.sign(np.sin(2 * np.pi * 82 * t)),
+        "a 3 kHz sine wave": HARD * np.sin(2 * np.pi * 3000 * t),
+    }
+
+
+@dataclass(frozen=True)
+class Cost:
+    """Shares of one core of this computer (1.0: all of it)."""
+
+    usual: float  # over a loud note
+    busiest: float  # in its dearest block
+
+
+def cost(player: Player) -> Cost:
+    """What a loud note costs, timed here."""
+    blocks = np.split(note := pluck(LOUD), range(BLOCK, len(note), BLOCK))
+    seconds = np.empty((PASSES, len(blocks)))
+    for row in seconds:
+        player.engine.rest()
+        for k, block in enumerate(blocks):
+            started = time.perf_counter()
+            player.engine.process(block)
+            row[k] = time.perf_counter() - started
+    shares = seconds.min(axis=0) * RATE / [len(b) for b in blocks]
+    return Cost(float(seconds.min(axis=0).sum() * RATE / len(note)), float(shares.max()))
+
+
+@dataclass(frozen=True)
+class Trouble:
+    """What went wrong in the stress test, and with the knobs where (ref → rotation)."""
+
+    knobs: Mapping[str, float]
+    input: str | None  # the input the engine was muted on; None: no operating point there
+
+
+@dataclass(frozen=True)
+class LiveCheck:
+    """`solum live`'s answers. Refused: `reasons` and nothing else."""
+
+    reasons: tuple[Refusal, ...] = ()
+    rested: bool = False  # its operating point was found, as drawn
+    response_db: float = 0.0  # how far the small signal is from ngspice's at most...
+    response_hz: float = 0.0  # ...and where
+    harmonics_db: float | None = None  # the same of a loud note's harmonics; None: no sound
+    drawn: Cost = Cost(0.0, 0.0)
+    dearest: Cost = Cost(0.0, 0.0)  # at `dearest_knobs`; empty: as drawn
+    dearest_knobs: Mapping[str, float] = field(default_factory=dict)
+    settings: int = 0  # knob settings tried
+    troubles: tuple[Trouble, ...] = ()
+
+
+def check_live(sim: Simulator, circuit: Circuit, library: Library | None = None) -> LiveCheck:
+    """Can it be played live, how close to ngspice, at what cost, and does it stand hard
+    inputs. Switches stay as drawn."""
+    try:
+        player = Player(sim, circuit, library=library)
+    except NotPlayable as refused:
+        return LiveCheck(reasons=refused.reasons)
+    rested = player.rested
+    hertz, response = response_errors(player)
+    worst = int(np.abs(response).argmax())
+    harmonics = [abs(d) for d in tone_errors(player, LOUD) if d is not None]
+    drawn = dearest = cost(player)
+    dearest_knobs: dict[str, float] = {}
+    corners = knob_corners(player.circuit)
+    troubles: list[Trouble] = []
+    for knobs in corners:
+        player.turn(knobs)
+        if not player.rested:
+            troubles.append(Trouble(knobs, None))
+        for name, volts in hard_inputs().items():
+            before = player.engine.counts().mutes
+            player.play(volts)
+            if player.engine.counts().mutes > before:
+                troubles.append(Trouble(knobs, name))
+        if (here := cost(player)).busiest > dearest.busiest:
+            dearest, dearest_knobs = here, knobs
+    return LiveCheck(
+        rested=rested, response_db=float(abs(response[worst])), response_hz=float(hertz[worst]),
+        harmonics_db=max(harmonics, default=None), drawn=drawn, dearest=dearest,
+        dearest_knobs=dearest_knobs, settings=len(corners), troubles=tuple(troubles),
+    )  # fmt: skip

@@ -1,5 +1,6 @@
 #include "network.h"
 
+#include <cmath>
 #include <stdexcept>
 
 namespace solum {
@@ -11,7 +12,7 @@ using Eigen::VectorXd;
 constexpr double kNodeLeak = 1e-12;     // siemens from every node to ground: none can float
 constexpr double kRestInductor = 1e4;   // an inductor at rest: nearly a short, in siemens
 
-constexpr int kPolishRounds = 20;
+constexpr int kPolishRounds = 20, kSettleRounds = 200;
 constexpr double kPolished = 1e-6;     // volts a port still moves by when the rest is found
 constexpr double kPolishReach = 1;     // further than this isn't polishing
 
@@ -104,7 +105,10 @@ MatrixXd Network::reduced(const Circuit &c, bool at_rest) {
     stamp_pair(driven.col(column++), c.reactances[j].at, inductor_[j] ? -1. : 1.);
   driven.col(column++) = nodal.input;
   driven.col(column++) = nodal.constant;
-  for (const NodePair &d : c.drives) stamp_pair(driven.col(column++), d, -1);
+  for (const auto &d : c.drives) {
+    stamp_pair(driven.col(column), d.at, -1);
+    stamp_pair(driven.col(column++), d.also, -d.share);
+  }
   for (const auto &k : c.knobs) stamp_pair(driven.col(column++), k.at, -1);
 
   MatrixXd read = MatrixXd::Zero(ports_ + probes_ + states_ + knobs_, matrix.rows());
@@ -196,6 +200,17 @@ void Network::rest_states(const std::vector<double> &amps, std::vector<double> &
 
 bool Network::polish_rest(const DeviceBank &devices, std::vector<double> &volts,
                           std::vector<double> &amps, std::vector<double> &states) const {
+  return rest_rounds(devices, 1, true, volts, amps, states);
+}
+
+bool Network::settle_rest(const DeviceBank &devices, double share, std::vector<double> &volts,
+                          std::vector<double> &amps, std::vector<double> &states) const {
+  return rest_rounds(devices, share, false, volts, amps, states);
+}
+
+bool Network::rest_rounds(const DeviceBank &devices, double share, bool from_near,
+                          std::vector<double> &volts, std::vector<double> &amps,
+                          std::vector<double> &states) const {
   MatrixXd linear = whole_;
   for (int j = 0; j < knobs_; j++)
     linear -= whole_driven_.col(first_port_column() + ports_ + j) * change_(j) *
@@ -203,7 +218,8 @@ bool Network::polish_rest(const DeviceBank &devices, std::vector<double> &volts,
   const auto drives = whole_driven_.middleCols(first_port_column(), ports_);
   const auto reads = whole_read_.topRows(ports_);
   std::vector<double> now = volts, device_amps(amps.size()), slopes(2 * ports_ + 2);
-  for (int round = 0; round < kPolishRounds; round++) {
+  const int rounds = from_near ? kPolishRounds : kSettleRounds;
+  for (int round = 0; round < rounds; round++) {
     devices.evaluate(now.data(), device_amps.data(), slopes.data());
     MatrixXd conductance = MatrixXd::Zero(ports_, ports_);
     for (const PortSpan &s : devices.spans())
@@ -212,12 +228,15 @@ bool Network::polish_rest(const DeviceBank &devices, std::vector<double> &volts,
     const Eigen::Map<const VectorXd> at(now.data(), ports_), flowing(device_amps.data(), ports_);
     const VectorXd source = flowing - conductance * at;  // the devices' lines, at 0 volts
     const Eigen::PartialPivLU<MatrixXd> lu(linear - drives * conductance * reads);
-    const VectorXd solution = lu.solve(whole_driven_.col(states_ + 1) + drives * source);
+    const VectorXd solution =
+        lu.solve(share * whole_driven_.col(states_ + 1) + drives * source);
     const VectorXd next = reads * solution;
     const double moved = ports_ ? (next - at).cwiseAbs().maxCoeff() : 0;
-    if (!(moved < kPolishReach)) return false;
+    if (!std::isfinite(moved) || (from_near && moved >= kPolishReach)) return false;
     const VectorXd current = source + conductance * next;
+    const std::vector<double> before = now;
     std::copy_n(next.data(), ports_, now.begin());
+    if (!from_near && devices.limit(before.data(), now.data()) > kPolished) continue;
     if (moved > kPolished) continue;
     volts = now;
     std::copy_n(current.data(), ports_, amps.begin());

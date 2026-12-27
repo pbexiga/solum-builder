@@ -10,6 +10,8 @@ namespace {
 constexpr int kFiner = 16;
 constexpr int kGrid = 512;  // points round the circle the response is laid out on
 constexpr double kLowest = 20, kHighest = 21000, kTreble = 2000;
+constexpr double kLetGo = .5;     // the strain at which half the filter is left
+constexpr double kRelease = .01;  // seconds it takes to come back
 constexpr double kSilent = 1e-12;  // a probe that hears less than this has nothing to put back
 
 // Where the two are compared: evenly by octave, and evenly by hertz in the treble.
@@ -53,9 +55,15 @@ WarpDesigner::WarpDesigner(const Circuit &circuit, double rate)
     : rate_(rate), coarse_(circuit, rate), fine_(circuit, rate * kFiner) {}
 
 bool WarpDesigner::design(const double *ohms, double *taps) {
+  bool rested = true;
   for (Core *core : {&coarse_, &fine_}) {
     if (!core->set_knobs(ohms)) return false;
-    core->rest();
+    rested &= core->rest();
+  }
+  if (!rested) {  // the two may be at different points: no telling what one lacks of the other
+    std::fill_n(taps, (std::size_t)coarse_.probes() * kWarpTaps, 0.);
+    for (int probe = 0; probe < coarse_.probes(); probe++) taps[(std::size_t)probe * kWarpTaps] = 1;
+    return true;
   }
   const std::vector<double> hertz = comparison_points();
   std::vector<double> ratio(hertz.size()), log_gain(kGrid / 2 + 1);
@@ -73,7 +81,8 @@ bool WarpDesigner::design(const double *ohms, double *taps) {
   return true;
 }
 
-WarpFilter::WarpFilter() : now_(kWarpTaps, 0.), past_(2 * kWarpTaps, 0.) {
+WarpFilter::WarpFilter(double rate)
+    : now_(kWarpTaps, 0.), past_(2 * kWarpTaps, 0.), release_(1 / (kRelease * rate)) {
   now_[0] = 1;  // until it's set, what comes in goes out
   next_ = now_;
 }
@@ -83,11 +92,14 @@ void WarpFilter::set(const double *taps) {
   changed_ = true;
 }
 
-void WarpFilter::fill(double value) { std::fill(past_.begin(), past_.end(), value); }
+void WarpFilter::fill(double value) {
+  std::fill(past_.begin(), past_.end(), value);
+  held_ = 0;
+}
 
 double WarpFilter::rest_gain() const { return std::accumulate(next_.begin(), next_.end(), 0.); }
 
-void WarpFilter::process(double *volts, int n, int stride) {
+void WarpFilter::process(double *volts, const double *strain, int n, int stride) {
   for (int j = 0; j < n; j++, volts += stride) {
     at_ = (at_ + kWarpTaps - 1) % kWarpTaps;
     past_[at_] = past_[at_ + kWarpTaps] = *volts;
@@ -98,7 +110,9 @@ void WarpFilter::process(double *volts, int n, int stride) {
       for (int k = 0; k < kWarpTaps; k++) target += next_[k] * past[k];
       sum += (target - sum) * (j + 1) / n;
     }
-    *volts = sum;
+    held_ = std::max(strain[j], held_ * (1 - release_));
+    const double over = held_ / kLetGo;
+    *volts += (sum - *volts) / (1 + over * over);
   }
   if (changed_) now_ = next_;
   changed_ = false;

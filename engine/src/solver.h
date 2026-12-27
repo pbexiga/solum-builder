@@ -23,6 +23,13 @@ class PortSolver {
   // A new kernel, by columns `stride` apart; `stride` is at least the padded port count.
   void set_kernel(const double *kernel, int stride);
 
+  // What the devices' charges need of this sample; none until it's first set.
+  void set_charging(const Charging &charging) {
+    charging_ = charging;
+    charged_ = true;
+  }
+  void no_charging() { charged_ = false; }
+
   // Both start from `volts` and leave the solution there and in `amps`. They give the steps
   // used, or most_steps + 1 when they ran out.
   // For playing: carries the inverse of the Jacobian from sample to sample.
@@ -30,6 +37,14 @@ class PortSolver {
   // For the operating point: every step solved from nothing.
   int solve_afresh(const double *open, double *volts, double *amps, int most_steps,
                    double tolerance);
+  // For a sample `solve` ran out of steps on: from the solved `volts` of the sample before, move
+  // `open` to this one's in stages, each solved afresh and halved when it fails.
+  int solve_in_stages(const double *open, double *volts, double *amps, int most_steps,
+                      double tolerance);
+
+  // The devices' slopes where they were last evaluated, and the ohms each port sees.
+  const std::vector<double> &slopes() const { return slopes_; }
+  const std::vector<double> &own_resistance() const { return own_resistance_; }
 
   // Forget the carried inverse: the next solve starts from the kernel.
   void forget() { stale_ = true; }
@@ -37,6 +52,9 @@ class PortSolver {
  private:
   static constexpr int kRoom = kMaxPorts + 8;
 
+  void evaluate(const double *volts) {
+    devices_.evaluate(volts, work_.device_amps, slopes_.data(), charged_ ? &charging_ : nullptr);
+  }
   void fill_rows();
   // How strongly a port conducts now, against the resistance it sees. Below kConducting its
   // equation is linear, so its volts are already exact.
@@ -55,6 +73,8 @@ class PortSolver {
   void times_slopes(const std::vector<double> &slopes, const double *x, double *y) const;
 
   DeviceBank &devices_;
+  Charging charging_{};
+  bool charged_ = false;
   std::vector<PortBlock> blocks_;
   std::vector<PortSpan> spans_;
   int ports_;

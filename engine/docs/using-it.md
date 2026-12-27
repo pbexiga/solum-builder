@@ -71,7 +71,7 @@ It prints `peak 0.71 V, 31 samples late`: 3 dB down at the corner, as it should 
 
    Handing `taps` from one thread to the other is up to you.
 6. **Threads.** One engine, one thread at a time. Different engines share nothing and can run side by side.
-7. **Protect the ears.** Limit the output. A few circuits can come out far too loud on extreme input (see *What it can't do* in [How it works](how-it-works.md)). `solum_engine_read_counts` tells you when samples ran out of steps or a run was reset.
+7. **Protect the ears.** The engine mutes its output by itself when it can't solve the circuit (*It fails safely* in [How it works](how-it-works.md)). `solum_engine_muted` says so while it lasts, so tell the player; `solum_engine_read_counts` counts the times, and how many samples were hard. It isn't a limiter: a circuit that is truly loud comes out loud, so keep a limiter of your own before the speakers.
 8. **On x86-64, pick the build.** Load `libsolum-engine`, ask `solum_engine_best_build()`, and load `libsolum-engine-v3` instead if it says `x86-64-v3`.
 
 Several circuits in a row are several engines, each one's output the next one's input. They don't load each other, so put anything that must (a fuzz straight into a wah) in one list.

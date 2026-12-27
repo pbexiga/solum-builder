@@ -6,8 +6,6 @@
 namespace solum {
 namespace {
 
-constexpr double kClampVolts = 0.05 * kThermalVolts;  // N kT/q of the app's own op-amp clamps
-constexpr double kClampSaturation = 1e-15;
 constexpr double kTriodeStep = 2;  // volts a grid may rise in one solver step
 constexpr double kTriodeLead = 1;
 constexpr double kEFolds = 1.2;  // see lead_limits
@@ -125,6 +123,41 @@ void evaluate_tabled(const InputStage &d, const double *volts, double *amps, dou
   slopes[2 * k] = d.most_amps * (m0 + f * (2 * c2 + 3 * f * c3)) / c.step;
 }
 
+Vec4 bounded_exp(Vec4 x) {
+  const Vec4 top = all4(200.), bottom = all4(-300.);
+  x = x > top ? top : x;
+  return exp4(x < bottom ? bottom : x);
+}
+
+void junction_volts(const int *port, Vec4 polarity, const double *volts, Vec4 *v) {
+  for (int side = 0; side < 2; side++) {
+    for (int lane = 0; lane < 4; lane++) v[side][lane] = volts[port[lane] + side];
+    v[side] = polarity * v[side];
+  }
+}
+
+// What a transistor's junction holds at `v`: ngspice's depletion charge, its capacitance a
+// straight line past FC.
+struct Stored {
+  Vec4 coulombs, farads;
+};
+Stored stored(const Vec4 *c, Vec4 straight, Vec4 v) {
+  const Vec4 farads = c[0], barrier = c[1], grading = c[2];
+  const Vec4 bend = straight * barrier, below = v < bend ? v : bend, past = v - below;
+  const Vec4 left = 1. - below / barrier, held = farads * exp4(-grading * log4(left));
+  const Vec4 rise = held * grading / (barrier * left);  // of the straight line, a volt
+  return {(farads - held * left) * barrier / (1. - grading) + past * (held + .5 * rise * past),
+          held + rise * past};
+}
+// Both junctions; `forward` and `slope` are the current that crosses the base, and its slope.
+void stored_in_both(const Vec4 *charge, const Vec4 *v, Vec4 forward, Vec4 slope, Stored *held) {
+  const Vec4 straight = charge[Bjt::kStraightFrom], transit = charge[Bjt::kTransit];
+  held[0] = stored(charge + Bjt::kEmitterFarads, straight, v[0]);
+  held[1] = stored(charge + Bjt::kCollectorFarads, straight, v[1]);
+  held[0].coulombs += transit * forward;
+  held[0].farads += transit * slope;
+}
+
 InputStage::Curve empty_curve(double span, int steps) {
   InputStage::Curve c;
   c.span = span;
@@ -192,38 +225,53 @@ std::vector<PortSpan> DeviceBank::spans() const {
 void DeviceBank::renumber(const std::vector<int> &new_port) {
   each_port([&](int &port, bool) { port = new_port[port]; });
   fours_.clear();
+  std::stable_partition(bjts.begin(), bjts.end(), [](const Bjt &d) { return d.holds_charge(); });
   for (const Bjt &d : bjts) {
-    if (fours_.empty() || fours_.back().count == 4) fours_.push_back({});
+    if (fours_.empty() || fours_.back().count == 4 || fours_.back().charged != d.holds_charge())
+      fours_.push_back({});
     BjtFour &q = fours_.back();
+    q.charged = d.holds_charge();
     for (int lane = q.count; lane < 4; lane++) {  // an unused lane repeats the last transistor
       q.port[lane] = d.port;
       for (int c = 0; c < Bjt::kParameters; c++) q.p[c][lane] = d.p[c];
+      for (int c = 0; c < Bjt::kChargeParameters; c++) q.charge[c][lane] = d.charge[c];
     }
     q.count++;
   }
 }
 
-void DeviceBank::evaluate(const double *volts, double *amps, double *slopes) const {
-  for (const BjtFour &q : fours_) evaluate_bjts(q, volts, amps, slopes);
+void DeviceBank::evaluate(const double *volts, double *amps, double *slopes,
+                          const Charging *charging) const {
+  for (const BjtFour &q : fours_) evaluate_bjts(q, volts, amps, slopes, charging);
   evaluate_junctions(volts, amps, slopes);
   for (const Triode &t : triodes) evaluate_triode(t, volts, amps, slopes);
 }
 
-void DeviceBank::evaluate_bjts(const BjtFour &q, const double *volts, double *amps,
-                               double *slopes) const {
-  const Vec4 *p = q.p;
-  auto bounded_exp = [](Vec4 x) {
-    const Vec4 top = all4(200.), bottom = all4(-300.);
-    x = x > top ? top : x;
-    return exp4(x < bottom ? bottom : x);
-  };
-  Vec4 vbe, vbc;
-  for (int lane = 0; lane < 4; lane++) {
-    vbe[lane] = volts[q.port[lane]];
-    vbc[lane] = volts[q.port[lane] + 1];
+bool DeviceBank::hold_charge() const {
+  return std::any_of(bjts.begin(), bjts.end(), [](const Bjt &d) { return d.holds_charge(); });
+}
+
+void DeviceBank::set_rest(const double *volts) {
+  for (BjtFour &q : fours_) {
+    Vec4 v[2];
+    junction_volts(q.port, q.p[Bjt::kPolarity], volts, v);
+    const Vec4 forward = q.p[Bjt::kSaturation] * bounded_exp(v[0] * q.p[Bjt::kForwardSlope]);
+    Stored held[2];
+    stored_in_both(q.charge, v, forward, forward * q.p[Bjt::kForwardSlope], held);
+    for (int side = 0; side < 2; side++) {
+      q.rest_volts[side] = v[side];
+      q.rest_coulombs[side] = held[side].coulombs;
+      q.rest_farads[side] = held[side].farads;
+    }
   }
-  vbe = p[Bjt::kPolarity] * vbe;
-  vbc = p[Bjt::kPolarity] * vbc;
+}
+
+void DeviceBank::evaluate_bjts(const BjtFour &q, const double *volts, double *amps,
+                               double *slopes, const Charging *charging) const {
+  const Vec4 *p = q.p;
+  Vec4 v[2];
+  junction_volts(q.port, p[Bjt::kPolarity], volts, v);
+  const Vec4 vbe = v[0], vbc = v[1];
 
   // The two junctions. More than 3 thermal volts in reverse ngspice takes a cubic, not the
   // exponential: worth 0.9 dB in a germanium Tone Bender, and ngspice is the reference.
@@ -278,6 +326,22 @@ void DeviceBank::evaluate_bjts(const BjtFour &q, const double *volts, double *am
     slopes[2 * k + 2] = -by_vbe[lane];
     slopes[2 * k + 3] = g11[lane];
   }
+  if (!charging || !q.charged) return;
+  Stored held[2];
+  stored_in_both(q.charge, v, ef, gf, held);
+  for (int side = 0; side < 2; side++) {
+    const Vec4 farads = held[side].farads - q.rest_farads[side];
+    const Vec4 coulombs = p[Bjt::kPolarity] * (held[side].coulombs - q.rest_coulombs[side] -
+                                               q.rest_farads[side] * (v[side] - q.rest_volts[side]));
+    for (int lane = 0; lane < q.count; lane++) {
+      const int k = q.port[lane] + side;
+      amps[k] += charging->conductance * coulombs[lane] - charging->history[k];
+      slopes[2 * k + side] += charging->conductance * farads[lane];
+      charging->coulombs[k] = coulombs[lane];
+      charging->farads[k] = farads[lane];
+      charging->volts[k] = volts[k];
+    }
+  }
 }
 
 // The devices made of plain exponentials, all of which are taken in one go.
@@ -289,8 +353,8 @@ void DeviceBank::evaluate_junctions(const double *volts, double *amps, double *s
   for (const InputStage &d : inputs)
     *x++ = 2 * d.conductance / d.most_amps * std::fabs(volts[d.port]);
   for (const RailClamp &d : clamps) {
-    *x++ = (volts[d.port] - d.high) / kClampVolts;
-    *x++ = (-d.low - volts[d.port]) / kClampVolts;
+    *x++ = (volts[d.port] - d.high) / d.emission_volts;
+    *x++ = (-d.low - volts[d.port]) / d.emission_volts;
   }
   for (const Jfet &d : jfets) {
     *x++ = d.polarity * volts[d.port] / kThermalVolts;
@@ -322,9 +386,9 @@ void DeviceBank::evaluate_junctions(const double *volts, double *amps, double *s
     slopes[2 * d.port] = d.conductance * q * (2 - q);
   }
   for (const RailClamp &d : clamps) {
-    const double up = kClampSaturation * *e++, down = kClampSaturation * *e++;
+    const double up = d.saturation * *e++, down = d.saturation * *e++;
     amps[d.port] = up - down;
-    slopes[2 * d.port] = (up + down) / kClampVolts;
+    slopes[2 * d.port] = (up + down) / d.emission_volts;
   }
   for (const Jfet &d : jfets) {
     evaluate_jfet(d, volts, e, amps, slopes);
@@ -358,9 +422,9 @@ double DeviceBank::limit(const double *from, double *to) const {
   for (const RailClamp &d : clamps) {
     const double x = to[d.port], old = from[d.port];
     if (x - d.high > d.knee)
-      set(d.port, std::min(x, d.high + limited(x - d.high, old - d.high, kClampVolts, d.knee)));
+      set(d.port, std::min(x, d.high + limited(x - d.high, old - d.high, d.emission_volts, d.knee)));
     else if (-d.low - x > d.knee)
-      set(d.port, std::max(x, -d.low - limited(-d.low - x, -d.low - old, kClampVolts, d.knee)));
+      set(d.port, std::max(x, -d.low - limited(-d.low - x, -d.low - old, d.emission_volts, d.knee)));
   }
   for (const InputStage &d : inputs) {
     // each half of a tanh is a curve Newton can follow: stop at the centre between them
@@ -387,7 +451,7 @@ void DeviceBank::set_knees(const std::vector<double> &resistance) {
   }
   for (Jfet &d : jfets)
     for (int q = 0; q < 2; q++) d.knee[q] = knee(d.port + q, d.saturation, kThermalVolts);
-  for (RailClamp &d : clamps) d.knee = knee(d.port, kClampSaturation, kClampVolts);
+  for (RailClamp &d : clamps) d.knee = knee(d.port, d.saturation, d.emission_volts);
 }
 
 void DeviceBank::set_supply(double share) {
@@ -404,7 +468,7 @@ std::vector<double> DeviceBank::lead_limits() const {
   }
   for (const Jfet &d : jfets) lead[d.port] = lead[d.port + 1] = kEFolds * kThermalVolts;
   for (const InputStage &d : inputs) lead[d.port] = kEFolds * .5 * d.most_amps / d.conductance;
-  for (const RailClamp &d : clamps) lead[d.port] = kEFolds * kClampVolts;
+  for (const RailClamp &d : clamps) lead[d.port] = kEFolds * d.emission_volts;
   for (const Triode &d : triodes) lead[d.port] = lead[d.port + 1] = kEFolds * kTriodeLead;
   return lead;
 }

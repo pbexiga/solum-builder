@@ -22,8 +22,11 @@ typedef struct solum_engine_warp solum_engine_warp;
 typedef struct {
   long long samples;   /* solved, at the engine's own (oversampled) rate */
   long long steps;     /* solver steps over all of them */
-  long long unsettled; /* samples that ran out of steps */
+  long long finer;     /* hard samples taken in finer steps */
+  long long retried;   /* samples that ran out of steps and were solved again in stages */
+  long long unsolved;  /* samples that couldn't be solved: the circuit stood still for them */
   long long resets;    /* times a run failed and went back to rest */
+  long long mutes;     /* times the output was muted for either of those two */
 } solum_engine_counts;
 
 /* The build this is ("x86-64", "x86-64-v3", "arm64"...), the fastest build this processor can
@@ -55,6 +58,10 @@ SOLUM_ENGINE_API int solum_engine_set_knobs(solum_engine *, const double *ohms);
 /* `in`: n samples, in volts. `out`: n x probes, a sample's probes side by side. */
 SOLUM_ENGINE_API void solum_engine_process(solum_engine *, const double *in, double *out, int n);
 SOLUM_ENGINE_API void solum_engine_read_counts(const solum_engine *, solum_engine_counts *);
+/* 1 while the output is muted: the circuit couldn't be solved for a millisecond or more, or it
+ * failed and went back to rest. It opens by itself a quarter of a second after the last trouble,
+ * or at solum_engine_rest. Loudness never sets it off: it isn't a limiter. */
+SOLUM_ENGINE_API int solum_engine_muted(const solum_engine *);
 /* What a small signal hears from the input to a probe, at the present point, the delay of the
  * oversampling left out. Not for the audio thread. 0 when `probe` exists. */
 SOLUM_ENGINE_API int solum_engine_transfer(const solum_engine *, int probe, double hertz,

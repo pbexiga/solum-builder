@@ -17,8 +17,10 @@ It knows nothing of Solum's circuit files, Python, browsers, plugins, sound card
 | `devices` | the nonlinear parts: currents and slopes from volts, and how far a solver step may go |
 | `order` | which devices act on each other; an op-amp's output splits a pedal into blocks |
 | `solver` | Newton's method on the ports, with the Jacobian's inverse carried from sample to sample |
-| `core` | the circuit at one rate: the operating point, a sample at a time, and the small signal |
-| `resample`, `warp` | 2x oversampling, and the filter that puts back the treble a finite rate squeezes |
+| `core` | the circuit at one rate: the operating point, a sample at a time (a hard one in finer steps), and the small signal |
+| `mute` | fades the output out when the circuit can't be solved, and back in when it can |
+| `strain` | how far from its small signal the circuit is being driven |
+| `resample`, `warp` | 2x oversampling, and the filter that puts back the treble a finite rate squeezes, for as long as the circuit isn't strained |
 | `engine` | the C interface, and the parts above put together |
 | `simd.h` | four doubles at a time |
 
@@ -42,10 +44,10 @@ One element a line: a letter, a name, its nodes, its values, separated by spaces
 | `V` voltage source | + − | volts, how much of the input it adds (1 for the guitar, else 0) |
 | `I` current source | from to | amps |
 | `D` diode | anode cathode | IS, N, RS, farads, 1 if a second one is back to back with it (else 0) |
-| `Q` transistor | c b e | 1 for NPN or -1 for PNP, IS, NF, NR, BF, BR, ISE, NE, ISC, NC, 1/VAF, 1/VAR, 1/IKF, 1/IKR, NKF, RE, RC, RB, base-emitter farads, base-collector farads |
+| `Q` transistor | c b e | 1 for NPN or -1 for PNP, IS, NF, NR, BF, BR, ISE, NE, ISC, NC, 1/VAF, 1/VAR, 1/IKF, 1/IKR, NKF, RE, RC, RB, base-emitter farads, base-collector farads (at rest); then what moves them with the signal: CJE, VJE, MJE, CJC, VJC, MJC, FC, TF (with CJE, CJC and TF at 0 they stay as they rest) |
 | `J` JFET | d g s | 1 for N-channel or -1 for P-channel, VTO, BETA, LAMBDA, IS, RD, RS, gate-source farads, gate-drain farads |
 | `T` triode | plate grid cathode | G, mu, gamma, C, Gg, xi, Cg, then G, mu, gamma, C at low plate volts, the volts between the two, and farads grid-cathode, grid-plate, plate-cathode |
-| `O` op-amp | + − V+ V− out | input stage: siemens, most amps; gain node: ohms, farads; headroom to V+ and to V−; output ohms; supply amps; input bias amps; ohms across the supply (0: none); half the supply at rest; input pair: knee, tail amps, `bjt` or `jfet` |
-| `P` op-amp compensated outside | + − V+ V− out comp1 comp2 | input stage: siemens, most amps; ohms at comp1, ohms at comp2, siemens from comp1 to comp2; then as `O` from the headroom on |
+| `O` op-amp, one gain node | + − V+ V− out | input stage: siemens, most amps; gain node: ohms, farads; headroom to V+ and to V−; output ohms; supply amps; input bias amps; ohms across the supply (0: none); half the supply at rest; input pair: knee, tail amps, `bjt` or `jfet` |
+| `P` op-amp, a maker's macromodel | + − V+ V− out comp1 comp2 | input stage: siemens, most amps; ohms at comp1, ohms at comp2, siemens from comp1 to comp2; clamps: IS times what they drive the second stage back by, N; then as `O` from the headroom on. Its compensation capacitor is a `C` of its own between comp1 and comp2 |
 
-The names are SPICE's. Junction capacitances are fixed, at their value where the circuit rests. The input pair's knee is 0 for a plain tanh, the tail current times the emitter resistor for `bjt` (volts), and minus BETA for `jfet`.
+The names are SPICE's. Junction capacitances are given as they are where the circuit rests, and stay there, but for a transistor with a CJE, CJC or TF. The input pair's knee is 0 for a plain tanh, the tail current times the emitter resistor for `bjt` (volts), and minus BETA for `jfet`.

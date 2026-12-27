@@ -51,8 +51,24 @@ struct Bjt {
     kKneePower,           // NKF
     kParameters
   };
+  // The charge its two junctions hold.
+  enum Charge {
+    kEmitterFarads,       // CJE, at 0 V
+    kEmitterBarrier,      // VJE
+    kEmitterGrading,      // MJE
+    kCollectorFarads,     // CJC
+    kCollectorBarrier,    // VJC
+    kCollectorGrading,    // MJC
+    kStraightFrom,        // FC: past this share of its barrier a capacitance is a straight line
+    kTransit,             // TF, seconds
+    kChargeParameters
+  };
   int port;
   double p[kParameters];
+  double charge[kChargeParameters];
+  bool holds_charge() const {
+    return charge[kEmitterFarads] > 0 || charge[kCollectorFarads] > 0 || charge[kTransit] > 0;
+  }
   double knee[2] = {0, 0};
 };
 
@@ -80,9 +96,10 @@ struct InputStage {
   static Curve jfet_curve(double beta, double tail);
 };
 
-// What keeps an op-amp's gain node inside its supply: a hard diode to each rail.
+// What keeps an op-amp's output inside its supply: a diode to each rail.
 struct RailClamp {
   int port;
+  double saturation, emission_volts;  // IS, N kT/q
   double headroom_high, headroom_low;
   double half_supply;  // at rest
   double high = 0, low = 0, knee = 0;
@@ -100,6 +117,16 @@ struct Triode {
   double blend_volts;
 };
 
+// Playing, a transistor's junctions also take the current that changes their charge. The linear
+// network has each junction's capacitance where it rests; what the devices add is the charge
+// beyond that, by the trapezoidal rule: conductance x charge - history.
+struct Charging {
+  double conductance;     // 2 x the rate
+  const double *history;  // by port: conductance x the charge before + the current before
+  // By port, left by the last evaluation: the charge, its slope and the volts they are at.
+  double *coulombs, *farads, *volts;
+};
+
 // Every nonlinear part of a circuit.
 class DeviceBank {
  public:
@@ -113,10 +140,15 @@ class DeviceBank {
 
   // The devices' ports, in port order.
   std::vector<PortSpan> spans() const;
+  bool hold_charge() const;
   // Give every port its new number, then get ready to be evaluated.
   void renumber(const std::vector<int> &new_port);
 
-  void evaluate(const double *volts, double *amps, double *slopes) const;
+  // Without `charging` as at rest, where no charge moves.
+  void evaluate(const double *volts, double *amps, double *slopes,
+                const Charging *charging = nullptr) const;
+  // The circuit rests here: from here on, charges are what's beyond the capacitance at rest.
+  void set_rest(const double *volts);
   // Hold back a solver step from `from` to `to` where a device's curve is too sharp to follow.
   // The most a port was moved by.
   double limit(const double *from, double *to) const;
@@ -129,14 +161,18 @@ class DeviceBank {
  private:
   struct BjtFour {
     Vec4 p[Bjt::kParameters];
+    Vec4 charge[Bjt::kChargeParameters];
+    Vec4 rest_volts[2] = {}, rest_coulombs[2] = {}, rest_farads[2] = {};
     int port[4];
     int count = 0;
+    bool charged = false;  // all of them hold charge, or none
   };
   std::vector<BjtFour> fours_;
 
   template <class Visit>
   void each_port(Visit visit);
-  void evaluate_bjts(const BjtFour &q, const double *volts, double *amps, double *slopes) const;
+  void evaluate_bjts(const BjtFour &q, const double *volts, double *amps, double *slopes,
+                     const Charging *charging) const;
   void evaluate_junctions(const double *volts, double *amps, double *slopes) const;
 };
 

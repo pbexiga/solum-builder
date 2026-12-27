@@ -89,8 +89,7 @@ def _unwrapped(sub: Subcircuit) -> Subcircuit:
 @dataclass(frozen=True)
 class OpampNumbers:
     """An op-amp as the engine plays it: an input stage into a gain node, clamped short of
-    the rails, behind an output resistance. `gain_ohms` and `gain_farads` are None for one
-    compensated outside, which has `second` instead (`UncompensatedStage`)."""
+    the rails, behind an output resistance. A maker's has `second` in the gain node's place."""
 
     siemens: float
     most_amps: float
@@ -100,7 +99,7 @@ class OpampNumbers:
     supply_amps: float
     gain_ohms: float = 0.0
     gain_farads: float = 0.0
-    second: "UncompensatedStage | None" = None
+    second: "SecondStage | None" = None
     bias_amps: float = 0.0
     across_supply_ohms: float = 0.0
     knee: float = 0.0
@@ -109,13 +108,18 @@ class OpampNumbers:
 
 
 @dataclass(frozen=True)
-class UncompensatedStage:
-    """The second stage between an op-amp's two compensation pins: ohms at each, and what
-    the first drives into the second (siemens)."""
+class SecondStage:
+    """A macromodel's second stage: ohms at its input and at its output, and what the first
+    drives into the second (siemens). `farads` ties the two together, 0 when that's done
+    outside. The clamps are diodes at the op-amp's output whose current, many times over,
+    drives the stage back: `clamp_amps` is their IS times that."""
 
     first_ohms: float
     second_ohms: float
     siemens: float
+    farads: float
+    clamp_amps: float
+    clamp_emission: float
 
 
 def own_opamp(params: Mapping[str, float]) -> OpampNumbers:
@@ -182,19 +186,17 @@ def macromodel(sub: Subcircuit) -> OpampNumbers:
         gain, bias, knee, input_kind = load * math.sqrt(2 * beta * tail), 0.0, -beta, "jfet"
     most = value("ga") * load * tail
     clamp = numbers(sub.models[found["dc"][-1]])
-    drop = THERMAL_VOLTS * math.log(most / clamp["is"])  # the clamp's diode at that current
-    stage = {}
-    second = None
-    if "c2" in found:  # the integrator, seen from its input: Miller's C, and its DC gain
-        around = forward * value("ro2")
-        stage = {"gain_ohms": value("r2") * around, "gain_farads": value("c2") * (1 + 1 / around)}
-    else:
-        second = UncompensatedStage(value("r2"), value("ro2"), forward)
-        if sub.nodes[5:] != ("6", "7"):
-            raise Unreadable(_SHAPE)
+    if "c2" not in found and sub.nodes[5:] != ("6", "7"):
+        raise Unreadable(_SHAPE)
+    second = SecondStage(
+        first_ohms=value("r2"), second_ohms=value("ro2"), siemens=forward,
+        farads=value("c2") if "c2" in found else 0.0,
+        clamp_amps=abs(parse_spice_number(found["fb"][10])) * clamp["is"],
+        clamp_emission=clamp.get("n", 1.0),
+    )  # fmt: skip
     return OpampNumbers(
-        siemens=value("ga") * gain, most_amps=most, headroom_high=value("vc") - drop,
-        headroom_low=value("ve") - drop, output_ohms=value("ro1"), supply_amps=tail,
+        siemens=value("ga") * gain, most_amps=most, headroom_high=value("vc"),
+        headroom_low=value("ve"), output_ohms=value("ro1"), supply_amps=tail,
         second=second, bias_amps=bias, across_supply_ohms=value("rp"), knee=knee,
-        tail_amps=tail, input_kind=input_kind, **stage,
+        tail_amps=tail, input_kind=input_kind,
     )  # fmt: skip

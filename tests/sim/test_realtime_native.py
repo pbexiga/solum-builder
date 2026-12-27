@@ -35,15 +35,22 @@ NPN = (
     f"1 6.048e-15 1 1 221.5 5.326 0 1.5 1.708e-11 1.582 {1 / 105.1} 0 {1 / 0.4559} 0 0.8007 "
     "0.01413 0.8693 0"
 )
+NO_CHARGE = "0 1 0 0 1 0 0.5 0"  # its capacitances stay as they rest
 STAGE = (
     "R R1 vcc b 1e5\nR R2 b 0 2.2e4\nR RC vcc c 4700\nR RE e 0 1000\nC CIN in b 1e-6\n"
-    f"V VIN in 0 0 1\nQ Q1 c b e {NPN} 0 0\n"
+    f"V VIN in 0 0 1\nQ Q1 c b e {NPN} 0 0 {NO_CHARGE}\n"
 )
 # our TL072 card: gm isat R C headrooms rout iq bias rp, half the supply, a plain tanh
 TL072 = "1.13683e-5 1e-5 1.75927e10 5e-13 1.33 1.33 125 0.0014 0 0 9 0 0 bjt"
 GAIN_OF_11 = (
     "V VP vp 0 9 0\nV VN vn 0 -9 0\nV VIN in 0 0 1\n"
     f"O U1 in fb vp vn out {TL072}\nR RF out fb 1e4\nR RG fb 0 1000\nR RL out 0 1e4\n"
+)
+# a 12AU7 stage on 9 V, its coupling capacitor charging through the grid
+TRIODE_STAGE = (
+    "V VP vp 0 9 0\nV VIN in 0 0 1\nC CIN in g 4.7e-8\nR RG g 0 1e6\nR RP vp p 1e5\n"
+    "T V1 p g 0 3.62059e-05 15.4155 2.46097 0.150435 0.000430668 1.32674 6.40272 0.00139744 "
+    "16.7524 1.28368 3.8827 122.575 1.9e-12 1.63e-12 1.9e-12\nC CO p out 1e-7\nR RO out 0 1e6\n"
 )
 
 
@@ -218,12 +225,91 @@ def test_a_failed_run_goes_back_to_rest(library: Library) -> None:
     assert e.process(x) == pytest.approx(before, abs=1e-5)
 
 
+def lost_at(volts: np.ndarray, library: Library) -> tuple[RealtimeEngine, Samples]:
+    e = playing(TRIODE_STAGE, library=library)
+    return e, e.process(volts)[:, 0]
+
+
+def test_a_circuit_it_cant_solve_is_muted(library: Library) -> None:
+    """A thousand volts into a grid: more steps than a sample may have. The output fades within
+    a few milliseconds, the work stays bounded, and it plays on a quarter of a second after."""
+    usual = sine(220, 0.3, 0.5)
+    e, before = lost_at(usual, library)
+    assert e.counts().mutes == 0 and not e.muted
+    out = e.process(sine(3000, 1000, 0.1))[:, 0]
+    assert e.muted
+    counts = e.counts()
+    assert counts.mutes == 1 and counts.unsolved > 1000 and counts.resets == 0
+    assert np.abs(out).max() < 12 and not out[RATE // 100 :].any()
+    assert counts.steps < 25 * (len(out) + len(usual))
+    after = e.process(usual)[:, 0]
+    assert not e.muted and e.counts().mutes == 1
+    assert not after[: RATE // 5].any()
+    assert after[-RATE // 10 :] == pytest.approx(before[-RATE // 10 :], abs=0.02)
+
+
+def test_rest_opens_the_mute(library: Library) -> None:
+    e, _ = lost_at(sine(3000, 1000, 0.05), library)
+    assert e.muted
+    e.rest()
+    assert not e.muted and e.process(sine(220, 0.3, 0.05)).any()
+
+
+def test_loudness_never_mutes(library: Library) -> None:
+    e = playing(RC, library=library)
+    assert np.abs(e.process(sine(100, 5e4, 0.1))).max() > 4e4
+    assert (e.counts().mutes, e.muted) == (0, False)
+
+
+def test_a_reset_mutes_at_once(library: Library) -> None:
+    e = playing(CLIPPER, library=library)
+    x = sine(500, 1.0, 0.002)
+    assert e.process(x).any()
+    x[64] = math.nan
+    assert not e.process(x)[64:].any()
+    assert e.muted
+
+
 def test_counts(library: Library) -> None:
     e = playing(CLIPPER, library=library)
     e.process(sine(500, 0.3, 0.01))
     counts = e.counts()
     assert counts.samples == 960 and 960 <= counts.steps < 3 * 960
-    assert (counts.unsettled, counts.resets) == (0, 0)
+    assert (counts.finer, counts.retried, counts.unsolved) == (0, 0, 0)
+    assert (counts.resets, counts.mutes) == (0, 0)
+
+
+def test_hard_samples_are_taken_in_finer_steps(engine: NativeNgspice) -> None:
+    """A diode that opens within a sample: how far into it is heard."""
+    lines = ("R1 in out 2200\nC1 out 0 1e-8\nD1 out 0 D\nD2 0 out D\n"
+             ".model D D(is=2.32e-9 n=1.797 rs=0.2449 cjo=4e-12)")  # fmt: skip
+    reference = spice_plays(engine, lines, "out", 5.0, 6000, 0.01)
+    e = playing(CLIPPER, library=FASTEST)
+    out = e.process(sine(6000, 5.0, 0.01))[:, 0]
+    assert e.counts().finer > 100 and e.counts().retried == 0
+    assert np.abs(out - reference)[RATE // 1000 :].max() < 0.02
+
+
+def test_a_large_transistors_charge_moves(engine: NativeNgspice) -> None:
+    """A germanium transistor, 200 pF and 0.1 µs, driven to both its ends."""
+    lines = ("V1 vcc 0 9\nR1 in b 1e4\nR2 vcc b 4.7e5\nRC vcc out 4700\nQ1 out b 0 N\n"
+             ".model N NPN(is=2.9e-5 bf=108 br=9.2 "
+             "cjc=1.96e-10 vjc=0.75 mjc=0.33 tf=1.06e-7)")  # fmt: skip
+    reference = spice_plays(engine, lines, "out", 2.0, 3000, 0.01)
+    start = ("V VCC vcc 0 9 0\nV VIN in 0 0 1\nR R1 in b 1e4\nR R2 vcc b 4.7e5\n"
+             "R RC vcc out 4700\n"
+             "Q Q1 out b 0 1 2.9e-5 1 1 108 9.2 0 1.5 0 2 0 0 0 0 0.5 0 0 0 ")  # fmt: skip
+    rest = playing(f"{start}0 0 {NO_CHARGE}\n", "b", "out", library=FASTEST).process([0.0])[0]
+    base, collector = rest
+    amps = (9 - collector) / 4700
+    farads = f"{1.06e-7 * amps / 0.02586} {1.96e-10 / (1 + (collector - base) / 0.75) ** 0.33}"
+    moves = f"{start}{farads} 0 0.75 0.33 1.96e-10 0.75 0.33 0.5 1.06e-7\n"
+    stands = f"{start}{farads} {NO_CHARGE}\n"
+    x = sine(3000, 2.0, 0.01)
+    off = [
+        (playing(e, library=FASTEST).process(x)[:, 0] - reference).std() for e in (moves, stands)
+    ]
+    assert off[0] < off[1] / 5
 
 
 def test_block_size_makes_no_difference(library: Library) -> None:
@@ -280,6 +366,21 @@ def test_rest_doesnt_click(library: Library) -> None:
     e.set_warp(e.design_warp())
     e.rest()
     assert np.ptp(e.process(np.zeros(500))) < 1e-5
+
+
+def test_the_warp_filter_lets_go_of_a_clipped_wave(library: Library) -> None:
+    """It puts back what a small signal loses; on a clipped one that would be an overshoot."""
+
+    def peak(volts: float, warped: bool) -> float:
+        e = playing(CLIPPER, library=library)
+        if warped:
+            e.set_warp(e.design_warp())
+            assert e.rest()
+        return float(np.abs(e.process(sine(15000, volts, 0.02))[RATE // 100 :]).max())
+
+    quiet, loud = (peak(volts, True) / peak(volts, False) for volts in (1e-3, 5.0))
+    assert quiet > 1.05
+    assert loud == pytest.approx(1, abs=0.01)
 
 
 def test_a_new_warp_filter_fades_in(library: Library) -> None:

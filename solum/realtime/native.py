@@ -36,8 +36,11 @@ class _Counts(ctypes.Structure):
     _fields_ = (
         ("samples", c_longlong),
         ("steps", c_longlong),
-        ("unsettled", c_longlong),
+        ("finer", c_longlong),
+        ("retried", c_longlong),
+        ("unsolved", c_longlong),
         ("resets", c_longlong),
+        ("mutes", c_longlong),
     )
 
 
@@ -47,8 +50,11 @@ class Counts:
 
     samples: int
     steps: int
-    unsettled: int  # samples that ran out of steps
+    finer: int  # hard samples taken in finer steps
+    retried: int  # samples that ran out of steps and were solved again in stages
+    unsolved: int  # samples that couldn't be solved: the circuit stood still for them
     resets: int  # times a run failed and went back to rest
+    mutes: int  # times the output was muted for either of those two
 
 
 _Doubles = POINTER(c_double)
@@ -66,6 +72,7 @@ _FUNCTIONS: dict[str, tuple[object, tuple[object, ...]]] = {
     "set_knobs": (c_int, (c_void_p, _Doubles)),
     "process": (None, (c_void_p, _Doubles, _Doubles, c_int)),
     "read_counts": (None, (c_void_p, POINTER(_Counts))),
+    "muted": (c_int, (c_void_p,)),
     "transfer": (c_int, (c_void_p, c_int, c_double, _Doubles, _Doubles)),
     "warp_create": (c_void_p, _CREATE),
     "warp_error": (c_char_p, (c_void_p,)),
@@ -206,7 +213,12 @@ class RealtimeEngine:
     def counts(self) -> Counts:
         c = _Counts()
         self._lib.read_counts(self._handle, c)
-        return Counts(c.samples, c.steps, c.unsettled, c.resets)
+        return Counts(c.samples, c.steps, c.finer, c.retried, c.unsolved, c.resets, c.mutes)
+
+    @property
+    def muted(self) -> bool:
+        """The output is muted now: the circuit couldn't be solved."""
+        return bool(self._lib.muted(self._handle))
 
     def _knob_ohms(self, ohms: Sequence[float]) -> Samples:
         if len(ohms) != len(self.knobs):

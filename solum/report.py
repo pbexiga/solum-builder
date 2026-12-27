@@ -1,14 +1,19 @@
-"""Plain-text and JSON summaries of simulation results (used by `solum run`)."""
+"""Plain-text and JSON summaries of simulation results (used by `solum run` and `solum live`)."""
 
 import math
+from collections.abc import Mapping
+from dataclasses import asdict
 from typing import Any
 
 from solum.analysis.measures import corner_3db, gain_at, peak
 from solum.analysis.signal import NodeStats
+from solum.circuit.schema import Circuit, Pot
+from solum.realtime.check import HARD, HARMONICS_DB, LOUD, RESPONSE_DB, TONE, Cost, LiveCheck
 from solum.simulate import AcResult, OpResult, TranResult
 from solum.units import format_value
 
 SPOT_FREQS = (100.0, 1000.0, 10000.0)
+MOST_TROUBLES = 5  # of a stress test, listed
 
 
 def hz(f: float) -> str:
@@ -112,3 +117,57 @@ def tran_text(tran: TranResult) -> str:
             ),
         ]
     return "\n".join(lines)
+
+
+def live_summary(check: LiveCheck) -> dict[str, Any]:
+    return {"playable": not check.reasons, **asdict(check)}
+
+
+def live_text(check: LiveCheck, circuit: Circuit) -> str:
+    """Can it be played live, how close to ngspice, what it costs, and how it stands the stress
+    test (D-533)."""
+    if check.reasons:
+        return "\n".join(["Can it be played live? No.", *(f"  {r.text}" for r in check.reasons)])
+    lines = ["Can it be played live? Yes."]
+    if not check.rested:
+        lines.append("  But its resting voltages weren't found: don't trust the figures below.")
+    lines += ["How close is it to ngspice?", f"  Frequency curve: {_off(check)}"]
+    if check.harmonics_db is None:
+        lines.append("  Harmonics: nothing comes out with the knobs as drawn.")
+    else:
+        far = "" if check.harmonics_db < HARMONICS_DB else f" (more than our {HARMONICS_DB:g} dB)"
+        lines.append(
+            f"  Harmonics of a loud note ({TONE:g} Hz, {LOUD:g} V): "
+            f"within {check.harmonics_db:.2f} dB{far}"
+        )
+    lines.append("What does it cost? (share of one core of this computer)")
+    lines.append(f"  Knobs as drawn: {_cost(check.drawn)}")
+    if check.dearest_knobs:
+        lines.append(f"  At its dearest: {_cost(check.dearest)}")
+        lines.append(f"    with {_knobs(check.dearest_knobs, circuit)}")
+    lines.append(f"Does it stand hard inputs? ({HARD:g} V, {check.settings} knob settings)")
+    if not check.troubles:
+        lines.append("  Yes: the engine could follow it everywhere.")
+        return "\n".join(lines)
+    lines.append(f"  Not everywhere: {len(check.troubles)} went wrong. The first few:")
+    for t in check.troubles[:MOST_TROUBLES]:
+        what = f"{t.input}: the output was muted" if t.input else "no resting voltages found"
+        lines.append(f"  {what}, with {_knobs(t.knobs, circuit)}")
+    return "\n".join(lines)
+
+
+def _off(check: LiveCheck) -> str:
+    far = "" if check.response_db < RESPONSE_DB else f", more than our {RESPONSE_DB:g} dB"
+    return (
+        f"within {check.response_db:.2f} dB from 20 Hz to 20 kHz "
+        f"(furthest at {hz(check.response_hz)}{far})"
+    )
+
+
+def _cost(cost: Cost) -> str:
+    return f"{cost.usual:.0%}, {cost.busiest:.0%} in its busiest moment"
+
+
+def _knobs(knobs: Mapping[str, float], circuit: Circuit) -> str:
+    names = {p.knob: p.label or p.knob for p in circuit.parts if isinstance(p, Pot)}
+    return ", ".join(f"{names[k]} at {turn:.0%}" for k, turn in knobs.items()) or "no knobs"

@@ -10,6 +10,9 @@
 namespace solum {
 namespace {
 
+// our own op-amp cards' clamps: IS, and N kT/q
+constexpr double kClampSaturation = 1e-15, kClampVolts = 0.05 * kThermalVolts;
+
 std::vector<std::string> words_of(const std::string &text) {
   std::istringstream stream(text);
   std::vector<std::string> words;
@@ -106,10 +109,10 @@ class Reader {
     if (farads > 0) circuit_.reactances.push_back({{a, b}, farads, false});
   }
   // The next port, driven where it's read unless told otherwise.
-  int port(NodePair read_at) { return port(read_at, read_at); }
-  int port(NodePair read_at, NodePair driven_at) {
+  int port(NodePair read_at) { return port(read_at, {read_at}); }
+  int port(NodePair read_at, Circuit::Drive drive) {
     circuit_.ports.push_back(read_at);
-    circuit_.drives.push_back(driven_at);
+    circuit_.drives.push_back(drive);
     return (int)circuit_.ports.size() - 1;
   }
 
@@ -128,7 +131,7 @@ class Reader {
       case 'J': return read_jfet(e);
       case 'T': return read_triode(e);
       case 'O': return read_opamp(e);
-      case 'P': return read_uncompensated_opamp(e);
+      case 'P': return read_macromodel_opamp(e);
       default: e.fail("is of a kind the engine doesn't know");
     }
   }
@@ -173,6 +176,11 @@ class Reader {
     const int c = behind(collector, rc), b = behind(base, rb), em = behind(emitter, re);
     capacitor(b, em, e.number());
     capacitor(b, c, e.number());
+    for (double &x : d.charge) x = e.number();
+    if (!(d.charge[Bjt::kEmitterBarrier] > 0 && d.charge[Bjt::kCollectorBarrier] > 0 &&
+          d.charge[Bjt::kEmitterGrading] < 1 && d.charge[Bjt::kCollectorGrading] < 1 &&
+          d.charge[Bjt::kStraightFrom] < 1))
+      e.fail("has an impossible junction capacitance");
     d.port = port({b, em});
     port({b, c});
     circuit_.devices.bjts.push_back(d);
@@ -225,8 +233,8 @@ class Reader {
     return {plus, minus, high, low, node(e)};
   }
 
-  // What the supply and the inputs give an op-amp besides its signal.
-  void draw_current(Element &e, const OpampPins &pins) {
+  // What the supply and the inputs give an op-amp besides its signal: the inputs' bias amps.
+  double draw_current(Element &e, const OpampPins &pins) {
     circuit_.current_sources.push_back({{pins.high, pins.low}, e.number()});
     const double bias = e.number();
     if (bias != 0) {
@@ -236,6 +244,14 @@ class Reader {
     const double across_supply = e.number();
     if (across_supply > 0)
       circuit_.resistors.push_back({{pins.high, pins.low}, 1 / across_supply});
+    return bias;
+  }
+  // The input pair: its tail's current goes to `into`, and the bias currents go with it from
+  // one input to the other.
+  void input_stage(InputStage &input, const OpampPins &pins, NodePair into, double bias) {
+    const NodePair across{pins.plus, pins.minus};
+    input.port = port(across, {into, across, std::fabs(bias) / input.most_amps});
+    circuit_.devices.inputs.push_back(std::move(input));
   }
 
   InputStage::Curve read_curve(Element &e) {
@@ -248,8 +264,8 @@ class Reader {
     return kind == "bjt" ? InputStage::bipolar_curve(knee) : InputStage::jfet_curve(-knee, tail);
   }
 
-  // An op-amp compensated inside: input stage into an integrator, clamped to the supply, then a
-  // follower with an output resistance.
+  // Our own op-amp: input stage into an integrator, clamped hard to the supply, then a follower
+  // with an output resistance.
   void read_opamp(Element &e) {
     const OpampPins pins = read_pins(e);
     const int gain = node("_gain" + e.name()), middle = node("_middle" + e.name());
@@ -261,22 +277,26 @@ class Reader {
     input.most_amps = e.positive();
     const double ohms = e.positive(), farads = e.positive();
     RailClamp clamp{};
+    clamp.saturation = kClampSaturation;
+    clamp.emission_volts = kClampVolts;
     clamp.headroom_high = e.number();
     clamp.headroom_low = e.number();
     circuit_.resistors.push_back({{follower, pins.out}, 1 / e.positive()});
     circuit_.resistors.push_back({{gain, middle}, 1 / ohms});
     capacitor(gain, middle, farads);
-    draw_current(e, pins);
+    const double bias = draw_current(e, pins);
     clamp.half_supply = e.number();
     input.curve = read_curve(e);
-    input.port = port({pins.plus, pins.minus}, {middle, gain});
+    input_stage(input, pins, {middle, gain}, bias);
     clamp.port = port({gain, middle});
-    circuit_.devices.inputs.push_back(std::move(input));
     circuit_.devices.clamps.push_back(clamp);
   }
 
-  // An op-amp compensated outside, on two pins of its own: the second stage's nodes.
-  void read_uncompensated_opamp(Element &e) {
+  // A maker's macromodel (Boyle's): the input stage into the second one's input node, which the
+  // compensation capacitor, an element of its own, ties to that stage's output. The clamps hold
+  // the output by turning the second stage back, so its input winds up meanwhile, and what it
+  // takes to unwind is heard: a BD-2's last op-amp drifted by 0.4 V without.
+  void read_macromodel_opamp(Element &e) {
     const OpampPins pins = read_pins(e);
     const int first = node(e), second = node(e), middle = node("_middle" + e.name());
     circuit_.midpoints.push_back({middle, pins.high, pins.low});
@@ -287,15 +307,16 @@ class Reader {
     circuit_.resistors.push_back({{second, middle}, 1 / e.positive()});
     circuit_.transconductances.push_back({{second, middle}, {first, kGround}, e.positive()});
     RailClamp clamp{};
+    clamp.saturation = e.positive();
+    clamp.emission_volts = e.positive() * kThermalVolts;
     clamp.headroom_high = e.number();
     clamp.headroom_low = e.number();
     circuit_.resistors.push_back({{second, pins.out}, 1 / e.positive()});
-    draw_current(e, pins);
+    const double bias = draw_current(e, pins);
     clamp.half_supply = e.number();
     input.curve = read_curve(e);
-    input.port = port({pins.plus, pins.minus}, {first, kGround});
-    clamp.port = port({second, middle}, {kGround, first});
-    circuit_.devices.inputs.push_back(std::move(input));
+    input_stage(input, pins, {first, kGround}, bias);
+    clamp.port = port({pins.out, middle}, {{second, middle}});
     circuit_.devices.clamps.push_back(clamp);
   }
 

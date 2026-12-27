@@ -98,20 +98,21 @@ def test_a_transistors_values_and_capacitances() -> None:
     values = [float(x) for x in got[4:]]
     assert (kind, nodes) == ("Q", ["v_", "out", "0"])
     assert values[:3] == [1, 7.732e-14, 1.055]
-    assert len(values) == 20
-    assert values[-1] == pytest.approx(4.637e-12 / (1 + 4.4 / 1.2) ** 0.4718)
+    cbe, cbc, *_ = values[18:]
+    assert len(values) == 28
+    assert cbc == pytest.approx(4.637e-12 / (1 + 4.4 / 1.2) ** 0.4718)
     slope = 1.055 * THERMAL_VOLTS
     diffusion = 8.733e-10 * 7.732e-14 / slope * math.exp(0.6 / slope)
     potential, grading = 0.9692, 0.3484  # past half its potential: ngspice's straight line
     line = (1 - 0.5 * (1 + grading) + grading * 0.6 / potential) / 0.5 ** (1 + grading)
-    assert values[-2] == pytest.approx(4.058e-12 * line + diffusion)
+    assert cbe == pytest.approx(4.058e-12 * line + diffusion)
 
 
 def test_a_pnp_is_turned_round() -> None:
     b = simple().part("R1", "resistor", "in", "out", value="1k")
     b.part("Q1", "bjt", "0", "out", "0", model="2N3906")
     down, up = (lines(b.build(), {"out": v})["Q1"] for v in (-0.6, 0.6))
-    assert down[4] == "-1" and float(down[-2]) > float(up[-2])  # -0.6 V on its base: conducting
+    assert down[4] == "-1" and float(down[22]) > float(up[22])  # -0.6 V on its base: conducting
 
 
 def test_a_measured_jfet_plays_its_own_figures() -> None:
@@ -149,12 +150,32 @@ def test_a_makers_op_amp_is_read_by_hand() -> None:
     assert o.most_amps == pytest.approx(137.7e-6 * 7.957e3 * 10.16e-6)
     pair = 10.16e-6 / 2 / THERMAL_VOLTS
     assert o.siemens == pytest.approx(137.7e-6 * 7957 * pair / (1 + pair * 2740))
-    around = 10.61e6 / 1e5 * 150  # FB over R2 into RO2
-    assert o.gain_farads == pytest.approx(20e-12 * (1 + 1 / around))
-    assert o.gain_ohms == pytest.approx(1e5 * around)
-    assert o.headroom_high == pytest.approx(2.6 - THERMAL_VOLTS * math.log(o.most_amps / 8e-16))
+    assert (stage := o.second) is not None
+    assert (stage.first_ohms, stage.second_ohms, stage.farads) == (1e5, 150, 20e-12)
+    assert stage.siemens == pytest.approx(10.61e6 / 1e5)  # FB over R2
+    # its clamps' diodes, 8e-16 A, drive it back ten million times over
+    assert (stage.clamp_amps, stage.clamp_emission) == pytest.approx((8e-9, 1))
+    assert o.headroom_high == 2.6
     assert (o.output_ohms, o.across_supply_ohms, o.input_kind) == (150, 18110, "bjt")
     assert o.bias_amps == pytest.approx(5.08e-6 / 63.5)
+
+
+def test_a_makers_op_amp_brings_its_compensation() -> None:
+    got = lines(op_amp("LM741"), {"V+": 9.0})
+    kind, *words = got["X_U1"]
+    assert (kind, words[5:7]) == ("P", ["x_u1.comp1", "x_u1.comp2"])
+    assert got["CX_U1"] == ["C", "x_u1.comp1", "x_u1.comp2", "2e-11"]
+
+
+def test_only_a_large_transistor_moves_its_charge() -> None:
+    """Silicon's few picofarads stay as they rest; germanium's follow the signal."""
+
+    def charge(model: str) -> list[float]:
+        circuit = simple().part("Q1", "bjt", "in", "out", "0", model=model).build()
+        return [float(x) for x in lines(circuit)["Q1"][-8:]]
+
+    assert charge("2N5088") == [0, 0.9692, 0.3484, 0, 1.2, 0.4718, 0.5, 0]
+    assert charge("AC128") == [0, 0.75, 0.33, 1.958e-10, 0.75, 0.33, 0.5, 1.058e-07]
 
 
 def test_an_op_amp_wired_otherwise_isnt_taken_for_the_usual_macromodel() -> None:

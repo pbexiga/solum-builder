@@ -13,6 +13,8 @@ constexpr double kSlack = .1;        // how far slopes may drift before the inve
 constexpr double kTightSlack = 1e-3; // the same once a sample is slow to settle
 constexpr int kLooseSteps = 3;
 constexpr double kSecondPass = 1e-5; // volts; a drift worth more is put in the step itself
+constexpr int kStageSteps = 20;      // more only cycles: half the stage gets there sooner
+constexpr double kLeastStage = 1e-6;
 constexpr double kMostMoved = .75;   // with more of the devices moving, solving afresh is cheaper
 
 // Solve A x = x over the ports in `on` (those that conduct: the others' columns are the
@@ -154,10 +156,39 @@ double PortSolver::conduction(int port, const std::vector<double> &resistance) c
 int PortSolver::solve_afresh(const double *open, double *volts, double *amps, int most_steps,
                              double tolerance) {
   for (int step = 1; step <= most_steps; step++) {
-    devices_.evaluate(volts, work_.device_amps, slopes_.data());
+    evaluate(volts);
     if (afresh_step(open, volts, amps, tolerance)) return step;
   }
   return most_steps + 1;
+}
+
+int PortSolver::solve_in_stages(const double *open, double *volts, double *amps, int most_steps,
+                                double tolerance) {
+  alignas(32) double from[kRoom], sum[kRoom] = {}, to[kRoom] = {}, solved[kRoom];
+  // the `open` that `volts` are the solution of, by the kernel now: a knob may have moved it
+  evaluate(volts);
+  add_product(sum, kernel_, padded(ports_), stride_, work_.device_amps, ports_);
+  for (int j = 0; j < ports_; j++) from[j] = volts[j] - sum[j];
+
+  std::copy_n(volts, ports_, solved);
+  int spent = 0;
+  for (double done = 0, stage = 1; done < 1;) {
+    const double share = std::min(1., done + stage);
+    for (int j = 0; j < ports_; j++) to[j] = from[j] + share * (open[j] - from[j]);
+    const int most = std::min(kStageSteps, most_steps - spent);
+    const int steps = solve_afresh(to, volts, amps, most, tolerance);
+    spent += std::min(steps, most);
+    if (steps <= most) {
+      std::copy_n(volts, ports_, solved);
+      done = share;
+      stage *= 2;
+      continue;
+    }
+    std::copy_n(solved, ports_, volts);
+    stage /= 2;
+    if (spent >= most_steps || stage < kLeastStage) return most_steps + 1;
+  }
+  return spent;
 }
 
 // One Newton step, block by block in signal order. The residual is exact; the Jacobian leaves out
@@ -230,7 +261,7 @@ void PortSolver::block_step(const PortBlock &b, const double *rows) {
 int PortSolver::solve(const double *open, double *volts, double *amps, int most_steps,
                       double tolerance) {
   for (int step = 1; step <= most_steps; step++) {
-    devices_.evaluate(volts, work_.device_amps, slopes_.data());
+    evaluate(volts);
     if (stale_) start_inverse();
     const double slack = step <= kLooseSteps ? kSlack : kTightSlack;
     if (step > 1 && devices_moved(slack) > kMostMoved * (double)spans_.size()) {

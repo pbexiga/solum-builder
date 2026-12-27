@@ -7,6 +7,18 @@ namespace solum {
 namespace {
 
 constexpr int kMostSteps = 12;          // a sample; usual playing takes 1 or 2
+// A sample that takes more than a few steps holds an event much shorter than itself: a diode that
+// opens, an op-amp that slews. It is taken again in finer steps, at about this rate.
+constexpr int kEasySteps = 3;
+constexpr double kFinerRate = 768e3;
+constexpr int kFinest = 8;
+constexpr int kRetrySteps = 200;        // for a sample that ran out of them
+// The work is bounded, so that a circuit that can't be solved doesn't take the processor with it:
+// this many steps a sample, on average over a stretch of samples. A BD-2 at 5 V needs up to 14.
+constexpr int kStretch = 128, kStretchSteps = 24 * kStretch;
+// Of those, what finer steps may take: fewer where a step costs more. A BD-2's 30 ports get 6 a
+// sample.
+constexpr int kFinerWork = 192, kMostFinerSteps = 16;  // ports x steps a sample; steps a sample
 constexpr double kTolerance = 1e-3;     // volts the last step may still move a port
 constexpr double kMostDrift = 1e-6;     // volts the carried inverse may be out by
 constexpr double kRunaway = 1e5;        // a state or an output this large is a failure, not a sound
@@ -21,6 +33,8 @@ Core::Core(Circuit circuit, double rate)
       devices_(std::move(circuit.devices)),
       ports_((int)circuit.ports.size()),
       network_(circuit, rate),
+      finer_(std::clamp((int)std::lround(kFinerRate / rate), 1, kFinest)),
+      finer_network_(circuit, rate * finer_),
       blocks_([this] {
         PortOrder order = order_ports(
             devices_.spans(), [this](int port, int from) { return network_.kernel(port, from); });
@@ -28,11 +42,17 @@ Core::Core(Circuit circuit, double rate)
         for (std::size_t k = 0; k < new_port.size(); k++) new_port[order.old_port[k]] = (int)k;
         devices_.renumber(new_port);
         network_.reorder_ports(order.old_port);
+        finer_network_.reorder_ports(order.old_port);
         return order.blocks;
       }()),
       solver_(devices_, blocks_, ports_),
+      finer_solver_(devices_, blocks_, ports_),
+      finer_most_(kStretch * std::min(kFinerWork / std::max(ports_, 1), kMostFinerSteps)),
       lead_limits_(devices_.lead_limits()),
       state_(circuit.reactances.size(), 0.),
+      across_(state_),
+      finer_state_(state_),
+      finer_across_(state_),
       volts_(ports_ + 4, 0.),
       amps_(ports_ + 4, 0.),
       volts_before_(volts_),
@@ -40,11 +60,21 @@ Core::Core(Circuit circuit, double rate)
       rest_volts_(volts_),
       rest_amps_(amps_),
       rest_kernel_((std::size_t)padded(ports_) * ports_ + 4, 0.),
-      rest_open_(ports_ + 4, 0.) {
+      rest_open_(ports_ + 4, 0.),
+      strain_now_(devices_, ports_, rate),
+      charge_history_(ports_, 0.),
+      held_coulombs_(charge_history_),
+      held_farads_(charge_history_),
+      held_volts_(charge_history_) {
+  charges_.coulombs = charges_.amps = charge_history_;
+  finer_charges_ = charges_;
   for (const auto &k : circuit.knobs) knob_ohms_.push_back(k.drawn_ohms);
   network_.set_knobs(knob_ohms_);
   row_.assign(network_.step().stride + 8, 0.);
+  heard_.assign(network_.step().probes, 0.);
   solver_.set_kernel(network_.step().kernel(), network_.step().stride);
+  finer_network_.set_knobs(knob_ohms_);
+  finer_solver_.set_kernel(finer_network_.step().kernel(), finer_network_.step().stride);
 }
 
 bool Core::set_knobs(const double *ohms) {
@@ -53,6 +83,7 @@ bool Core::set_knobs(const double *ohms) {
   std::copy_n(ohms, knobs(), knob_ohms_.begin());
   network_.set_knobs(knob_ohms_);
   solver_.set_kernel(network_.step().kernel(), network_.step().stride);
+  finer_knobs_moved_ = true;
   return true;
 }
 
@@ -68,22 +99,15 @@ bool Core::settle_with_supply(double share) {
   return within(200, 1e-6) || within(20, 1e-4);
 }
 
-bool Core::rest() {
-  network_.update_rest();
-  const int stride = padded(ports_);
-  for (int c = 0; c < ports_; c++)
-    for (int r = 0; r < ports_; r++)
-      rest_kernel_[(std::size_t)c * stride + r] = network_.rest_kernel(r, c);
-  solver_.set_kernel(rest_kernel_.data(), stride);
+// The supply comes up in steps, halved wherever `settle` fails at a share of it.
+template <class Settle>
+bool Core::raise_supply(Settle settle) {
   std::fill(volts_.begin(), volts_.end(), 0.);
   std::fill(amps_.begin(), amps_.end(), 0.);
-
-  // the supply comes up in steps, halved wherever one fails
-  bool found = true;
   for (double up = 0, step = kSupplyStep; ports_ && up < 1;) {
     const std::vector<double> volts = volts_, amps = amps_;
     const double to = std::min(1., up + step);
-    if (settle_with_supply(to)) {
+    if (settle(to)) {
       up = to;
       step = std::min(kSupplyStep, 2 * step);
       continue;
@@ -92,16 +116,42 @@ bool Core::rest() {
     amps_ = amps;
     step /= 2;
     if (step < kLeastSupplyStep) {
-      found = false;
-      settle_with_supply(1);
-      break;
+      settle(1);
+      return false;
     }
   }
+  return true;
+}
+
+bool Core::rest() {
+  network_.update_rest();
+  const int stride = padded(ports_);
+  for (int c = 0; c < ports_; c++)
+    for (int r = 0; r < ports_; r++)
+      rest_kernel_[(std::size_t)c * stride + r] = network_.rest_kernel(r, c);
+  solver_.set_kernel(rest_kernel_.data(), stride);
+  solver_.no_charging();
+  raise_supply([this](double share) { return settle_with_supply(share); });
   network_.rest_states(amps_, rest_state_);
-  found |= network_.polish_rest(devices_, volts_, amps_, rest_state_);
+  // The short equations' word isn't enough: behind a protection diode they once gave a pedal
+  // that was off. The whole network says, and looks for itself when it doesn't agree.
+  bool found = network_.polish_rest(devices_, volts_, amps_, rest_state_);
+  if (!found) {
+    const std::vector<double> volts = volts_, amps = amps_, state = rest_state_;
+    found = raise_supply([this](double share) {
+      devices_.set_supply(share);
+      return network_.settle_rest(devices_, share, volts_, amps_, rest_state_);
+    });
+    if (!found) {
+      volts_ = volts;
+      amps_ = amps;
+      rest_state_ = state;
+    }
+  }
   rest_volts_ = volts_;
   rest_amps_ = amps_;
   go_to_rest();
+  stretch_left_ = 0;
   solver_.set_kernel(network_.step().kernel(), network_.step().stride);
   return found;
 }
@@ -110,7 +160,14 @@ void Core::go_to_rest() {
   state_ = rest_state_;
   volts_ = volts_before_ = rest_volts_;
   amps_ = rest_amps_;
+  for (int j = 0; j < states(); j++) across_[j] = network_.rest_volts_across(j, state_[j]);
+  heard_in_ = 0;
+  devices_.set_rest(volts_.data());
+  std::fill(charges_.coulombs.begin(), charges_.coulombs.end(), 0.);
+  std::fill(charges_.amps.begin(), charges_.amps.end(), 0.);
   solver_.forget();
+  strain_now_.rest(volts_);
+  for (int p = 0; p < probes(); p++) heard_[p] = probe_volts(p);
 }
 
 double Core::probe_volts(int probe) const {
@@ -122,8 +179,8 @@ double Core::probe_volts(int probe) const {
   return volts;
 }
 
-void Core::solve_ports(const double *open) {
-  // start where the ports are heading, but never past a junction's next e-fold
+// Start where the ports are heading, but never past a junction's next e-fold.
+void Core::lead_ports() {
   for (int j = 0; j < ports_; j += 4) {
     const Vec4 now = load4(&volts_[j]), most = load4(&lead_limits_[j]);
     Vec4 ahead = now - load4(&volts_before_[j]);
@@ -131,40 +188,169 @@ void Core::solve_ports(const double *open) {
     ahead = ahead > most ? most : ahead;
     store4(&volts_[j], now + (ahead < -most ? -most : ahead));
   }
-  const int steps = solver_.solve(open, volts_.data(), amps_.data(), kMostSteps, kTolerance);
-  counts_.steps += std::min(steps, kMostSteps);
-  counts_.unsettled += steps > kMostSteps;
+}
+
+// What the ports, the reactances and the probes get with no device current...
+void Core::open_row(const Network &network, double in, const std::vector<double> &state) {
+  const StepMatrix &m = network.step();
+  double *row = row_.data();
+  for (int r = 0; r < m.stride; r++) row[r] = m.input()[r] * in + m.constant()[r];
+  add_product(row, m.column(0), m.stride, m.stride, state.data(), m.states);
+}
+
+// ...and with it: the reactances' next states go to `state`.
+void Core::close_row(const Network &network, std::vector<double> &state) {
+  const StepMatrix &m = network.step();
+  if (ports_) add_product(row_.data(), m.kernel(), m.stride, m.stride, amps_.data(), ports_);
+  const double *next = row_.data() + ports_;
+  for (int j = 0; j < m.states; j++) state[j] = next[j] + kNoDenormals;
+}
+
+void Core::start_charging(PortSolver &solver, double rate, const Charges &before) {
+  if (!devices_.hold_charge()) return;
+  for (int k = 0; k < ports_; k++)
+    charge_history_[k] = 2 * rate * before.coulombs[k] + before.amps[k];
+  solver.set_charging({2 * rate, charge_history_.data(), held_coulombs_.data(),
+                       held_farads_.data(), held_volts_.data()});
+}
+
+void Core::finish_charging(double rate, Charges &charges) {
+  if (!devices_.hold_charge()) return;
+  for (int k = 0; k < ports_; k++) {
+    charges.coulombs[k] = held_coulombs_[k] + held_farads_[k] * (volts_[k] - held_volts_[k]);
+    charges.amps[k] = 2 * rate * charges.coulombs[k] - charge_history_[k];
+  }
+}
+
+void Core::spend(int steps) {
+  counts_.steps += steps;
+  steps_left_ -= steps;
+}
+
+bool Core::solve_ports(int most_steps) {
+  const int steps =
+      solver_.solve(row_.data(), volts_.data(), amps_.data(), most_steps, kTolerance);
+  spend(std::min(steps, most_steps));
+  return steps <= most_steps;
+}
+
+// From the last solved sample. A half-solved one must never reach the next: a BD-2 went to a
+// million volts so.
+bool Core::solve_in_stages() {
+  counts_.retried++;
+  volts_ = volts_before_;
+  const int most = std::min(kRetrySteps, std::max(steps_left_, 1));
+  const int steps =
+      solver_.solve_in_stages(row_.data(), volts_.data(), amps_.data(), most, kTolerance);
+  spend(std::min(steps, most));
+  if (steps > most) volts_ = volts_before_;
+  solver_.forget();
+  return steps <= most;
+}
+
+// The sample again from the one before it, the input moving evenly over it. On failure state_ is
+// as it was.
+bool Core::solve_in_finer_steps(double in) {
+  if (finer_knobs_moved_) {
+    finer_network_.set_knobs(knob_ohms_);
+    finer_solver_.set_kernel(finer_network_.step().kernel(), finer_network_.step().stride);
+    finer_knobs_moved_ = false;
+  }
+  for (int j = 0; j < states(); j++)
+    finer_state_[j] = network_.state_at(finer_network_, j, state_[j], across_[j]);
+  volts_ = volts_before_;
+  finer_charges_ = charges_;
+  for (int k = 1; k <= finer_; k++) {
+    start_charging(finer_solver_, finer_ * rate_, finer_charges_);
+    open_row(finer_network_, heard_in_ + (in - heard_in_) * k / finer_, finer_state_);
+    const int steps = finer_solver_.solve(row_.data(), volts_.data(), amps_.data(), kMostSteps,
+                                          kTolerance);
+    spend(std::min(steps, kMostSteps));
+    finer_left_ -= std::min(steps, kMostSteps);
+    if (steps > kMostSteps) {
+      finer_solver_.forget();
+      return false;
+    }
+    finish_charging(finer_ * rate_, finer_charges_);
+    std::swap(finer_state_, finer_across_);  // the states before this step
+    close_row(finer_network_, finer_state_);
+    for (int j = 0; j < states(); j++)
+      finer_across_[j] =
+          finer_network_.volts_across(j, finer_across_[j], finer_state_[j]);
+  }
+  if (drifted()) finer_solver_.forget();
+  across_ = finer_across_;
+  charges_ = finer_charges_;
+  for (int j = 0; j < states(); j++)
+    state_[j] = finer_network_.state_at(network_, j, finer_state_[j], across_[j]);
+  counts_.finer++;
+  return true;
+}
+
+// `row_` closed has the ports' volts from the network itself: whether the carried inverse is out.
+bool Core::drifted() const {
+  double most = 0;
+  for (int j = 0; j < ports_; j++) most = std::max(most, std::fabs(row_[j] - volts_[j]));
+  return most > kMostDrift;
+}
+
+Core::Solved Core::solve_sample(double in) {
+  open_row(network_, in, state_);
+  bool in_stages = false;
+  if (ports_) {
+    if (steps_left_ <= 0) return Solved::no;
+    lead_ports();
+    start_charging(solver_, rate_, charges_);
+    const bool may_be_finer = finer_ > 1 && finer_left_ > 0;
+    if (!solve_ports(may_be_finer ? kEasySteps : kMostSteps)) {
+      if (may_be_finer) {
+        if (solve_in_finer_steps(in)) return Solved::in_finer_steps;
+        open_row(network_, in, state_);
+        start_charging(solver_, rate_, charges_);
+      }
+      if (!solve_in_stages()) return Solved::no;
+      in_stages = true;
+    }
+  }
+  finish_charging(rate_, charges_);
+  finer_state_ = state_;
+  close_row(network_, state_);
+  for (int j = 0; j < states(); j++)
+    across_[j] = network_.volts_across(j, finer_state_[j], state_[j]);
+  if (!in_stages && drifted()) solver_.forget();
+  return Solved::at_once;
 }
 
 void Core::run(const double *in, double *out, int n) {
   const StepMatrix &m = network_.step();
-  const int rows = m.stride;
-  double *row = row_.data();
-  for (int t = 0; t < n; t++) {
-    for (int r = 0; r < rows; r++) row[r] = m.input()[r] * in[t] + m.constant()[r];
-    add_product(row, m.column(0), rows, rows, state_.data(), m.states);
-    if (ports_) {
-      const long long unsettled = counts_.unsettled;
-      solve_ports(row);
-      add_product(row, m.kernel(), rows, rows, amps_.data(), ports_);
-      if (counts_.unsettled == unsettled) {
-        // `row` now has the ports' volts from the network itself: how far the inverse is out
-        double drift = 0;
-        for (int j = 0; j < ports_; j++) drift = std::max(drift, std::fabs(row[j] - volts_[j]));
-        if (drift > kMostDrift) solver_.forget();
-      }
+  strain_.assign(n, 0.);
+  for (int t = 0; t < n; t++, out += m.probes) {
+    if (stretch_left_-- <= 0) {
+      stretch_left_ = kStretch - 1;
+      steps_left_ = kStretchSteps;
+      finer_left_ = finer_most_;
     }
-    const double *next = row + ports_;
-    double *probes = row + ports_ + m.states;
-    for (int j = 0; j < m.states; j++) state_[j] = next[j] + kNoDenormals;
-    bool failed = false;  // written so that a NaN counts
-    for (int j = 0; j < m.states + m.probes; j++) failed |= !(std::fabs(next[j]) < kRunaway);
+    bool failed = !std::isfinite(in[t]);
+    if (!failed) {
+      const Solved solved = solve_sample(in[t]);
+      if (solved == Solved::no) {  // the circuit stands still for this sample
+        counts_.unsolved++;
+        std::copy_n(heard_.data(), m.probes, out);
+        continue;
+      }
+      heard_in_ = in[t];
+      const PortSolver &solver = solved == Solved::at_once ? solver_ : finer_solver_;
+      strain_[t] = strain_now_.follow(solver.slopes(), solver_.own_resistance());
+      const double *next = row_.data() + ports_;
+      std::copy_n(next + m.states, m.probes, heard_.data());
+      // written so that a NaN counts
+      for (int j = 0; j < m.states + m.probes; j++) failed |= !(std::fabs(next[j]) < kRunaway);
+    }
     if (failed) {
       go_to_rest();
-      std::fill(probes, probes + m.probes, 0.);
       counts_.resets++;
     }
-    for (int j = 0; j < m.probes; j++) *out++ = probes[j];
+    std::copy_n(heard_.data(), m.probes, out);
   }
   counts_.samples += n;
 }

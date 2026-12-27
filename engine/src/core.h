@@ -9,6 +9,7 @@
 #include "network.h"
 #include "order.h"
 #include "solver.h"
+#include "strain.h"
 
 namespace solum {
 
@@ -25,37 +26,71 @@ class Core {
 
   // False when an ohms isn't above 0: nothing changes.
   bool set_knobs(const double *ohms);
-  // Go to the operating point. False when it wasn't found to the last microvolt.
+  // Go to the operating point. False when it wasn't found.
   bool rest();
   // A probe's volts with no input, from the state now.
   double probe_volts(int probe) const;
   // `out`: n x probes.
   void run(const double *in, double *out, int n);
+  // How far from a small signal each of the last run's samples was (see Strain).
+  const std::vector<double> &strain() const { return strain_; }
   // The discrete circuit linearised at the present point: just what a small signal hears.
   std::complex<double> transfer(int probe, double hertz) const;
   const solum_engine_counts &counts() const { return counts_; }
 
  private:
+  // One sample's results in `row_`; the ports' in volts_ and amps_, the reactances' in state_.
+  enum class Solved { no, at_once, in_finer_steps };
+
+  template <class Settle>
+  bool raise_supply(Settle settle);
   bool settle_with_supply(double share);
-  void raise_supply();
   void go_to_rest();
-  void solve_ports(const double *open);
+  Solved solve_sample(double in);
+  // The junctions' charges, before a step by `solver` and after it.
+  struct Charges {
+    std::vector<double> coulombs, amps;
+  };
+  void start_charging(PortSolver &solver, double rate, const Charges &before);
+  void finish_charging(double rate, Charges &charges);
+  void open_row(const Network &network, double in, const std::vector<double> &state);
+  void close_row(const Network &network, std::vector<double> &state);
+  void lead_ports();
+  bool solve_ports(int most_steps);
+  bool solve_in_stages();
+  bool solve_in_finer_steps(double in);
+  bool drifted() const;
+  void spend(int steps);
 
   double rate_;
   DeviceBank devices_;
   int ports_;
   Network network_;
+  int finer_;                // steps a hard sample is taken in
+  Network finer_network_;    // the same circuit at that many times the rate
   std::vector<PortBlock> blocks_;
-  PortSolver solver_;
+  PortSolver solver_, finer_solver_;
+  int finer_most_;           // solver steps finer samples may take a stretch
+  bool finer_knobs_moved_ = false;
   std::vector<double> knob_ohms_;
   std::vector<double> lead_limits_;
 
   std::vector<double> state_;            // the reactances' history
+  std::vector<double> across_;           // the volts across them
+  std::vector<double> finer_state_, finer_across_;
+  Charges charges_, finer_charges_;
+  std::vector<double> charge_history_;
+  std::vector<double> held_coulombs_, held_farads_, held_volts_;  // see Charging
+  double heard_in_ = 0;                  // the input at the last sample solved
   std::vector<double> volts_, amps_;     // the ports'
   std::vector<double> volts_before_;     // one sample ago
   std::vector<double> rest_state_, rest_volts_, rest_amps_;
   std::vector<double> rest_kernel_, rest_open_;
   std::vector<double> row_;  // a step's results: ports, states, probes
+  std::vector<double> heard_;  // the probes' volts at the last sample solved
+  int stretch_left_ = 0, steps_left_ = 0, finer_left_ = 0;  // samples and steps, see kStretch
+  Strain strain_now_;
+  std::vector<double> strain_;
   solum_engine_counts counts_{};
 };
 

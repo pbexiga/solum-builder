@@ -8,6 +8,7 @@
 
 #include "../solum_engine.h"
 #include "core.h"
+#include "mute.h"
 #include "resample.h"
 #include "warp.h"
 
@@ -37,18 +38,26 @@ class Engine {
         core_(std::move(circuit), own_rate_),
         half_band_(rate),
         up_(half_band_),
-        warps_(core_.probes()),
+        warps_(core_.probes(), WarpFilter(own_rate_)),
+        mute_(rate),
         down_(core_.probes(), Downsampler(half_band_)),
         in_(2 * kBlock),
         out_((std::size_t)2 * kBlock * core_.probes()) {}
 
   const Core &core() const { return core_; }
   bool set_knobs(const double *ohms) { return core_.set_knobs(ohms); }
+  bool muted() const { return mute_.muted(); }
+  solum_engine_counts counts() const {
+    solum_engine_counts counts = core_.counts();
+    counts.mutes = mute_.times();
+    return counts;
+  }
   int latency() const { return oversampling_ == 2 ? half_band_.latency() : 0; }
 
   bool rest() {
     const bool found = core_.rest();
     up_.fill(0);
+    mute_.clear();
     for (int p = 0; p < core_.probes(); p++) {
       const double volts = core_.probe_volts(p);
       warps_[p].fill(volts);
@@ -68,8 +77,14 @@ class Engine {
     const int probes = core_.probes();
     for (int done = 0; done < n; done += kBlock) {
       const int count = std::min(kBlock, n - done);
-      if (oversampling_ == 2) process_twice(in + done, out + (std::size_t)done * probes, count);
-      else process_once(in + done, out + (std::size_t)done * probes, count);
+      double *heard = out + (std::size_t)done * probes;
+      const solum_engine_counts before = core_.counts();
+      if (oversampling_ == 2) process_twice(in + done, heard, count);
+      else process_once(in + done, heard, count);
+      const solum_engine_counts &after = core_.counts();
+      mute_.watch(count, (double)(after.unsolved - before.unsolved) / own_rate_,
+                  after.resets > before.resets);
+      mute_.process(heard, count, probes);
     }
   }
 
@@ -97,7 +112,7 @@ class Engine {
 
   void warp(double *volts, int n) {
     const int probes = core_.probes();
-    for (int p = 0; p < probes; p++) warps_[p].process(volts + p, n, probes);
+    for (int p = 0; p < probes; p++) warps_[p].process(volts + p, core_.strain().data(), n, probes);
   }
 
   int oversampling_;
@@ -106,6 +121,7 @@ class Engine {
   HalfBand half_band_;
   Upsampler up_;
   std::vector<WarpFilter> warps_;
+  Mute mute_;
   std::vector<Downsampler> down_;
   std::vector<double> in_, out_;
 };
@@ -186,8 +202,10 @@ void solum_engine_process(solum_engine *e, const double *in, double *out, int n)
 }
 
 void solum_engine_read_counts(const solum_engine *e, solum_engine_counts *counts) {
-  *counts = e->engine->core().counts();
+  *counts = e->engine->counts();
 }
+
+int solum_engine_muted(const solum_engine *e) { return e->engine->muted(); }
 
 int solum_engine_transfer(const solum_engine *e, int probe, double hertz, double *re, double *im) {
   if (probe < 0 || probe >= e->engine->core().probes()) return 1;

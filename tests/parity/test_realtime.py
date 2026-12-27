@@ -8,13 +8,12 @@ import pytest
 
 from solum.circuit.io import load_circuit
 from solum.models import load_models
-from solum.realtime.check import Player, response_errors, tone_errors
+from solum.realtime.check import HARMONICS_DB, RESPONSE_DB, Player, response_errors, tone_errors
 from solum.realtime.compile import NotPlayable
 from solum.sim.native import NativeNgspice
 from solum.simulate import Simulator
 
 REPO = Path(__file__).parents[2]
-RESPONSE_DB, HARMONICS_DB = 0.5, 1.0  # the marks (D-531)
 REFUSED = {
     "archibald2022": {"IC2": "a charge pump", "IC3": "a voltage regulator"},
     "black-eye": {"U1": "a 555 timer", "Q2": "a MOSFET"},
@@ -43,7 +42,7 @@ def test_starters_play_as_ngspice_has_them(sim: Simulator, path: Path) -> None:
     harmonics = [d for d in tone_errors(player, 0.3) if d is not None]
     assert max(abs(d) for d in harmonics) < HARMONICS_DB
     counts = player.engine.counts()
-    assert (counts.unsettled, counts.resets) == (0, 0)
+    assert (counts.retried, counts.unsolved, counts.resets) == (0, 0, 0)
 
 
 @pytest.mark.parametrize("name", REFUSED)

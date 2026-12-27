@@ -1,0 +1,40 @@
+"""`solum live` on real circuits (D-533): its marks and the starters' are in tests/acceptance."""
+
+import json
+from pathlib import Path
+
+import pytest
+
+from solum import cli
+from solum.models import load_models
+from solum.realtime.check import LOUD, Player, tone_errors
+from solum.sim.native import NativeNgspice
+from solum.simulate import Simulator
+from tests.conftest import CircuitBuilder
+
+LIBRARY = Path(__file__).parents[2] / "library"
+STARTERS = LIBRARY / "starters"
+
+
+def test_a_circuit_it_plays(capsys: pytest.CaptureFixture[str]) -> None:
+    assert cli.main(["live", "--json", str(STARTERS / "dallas-rangemaster.json")]) == 0
+    said = json.loads(capsys.readouterr().out)
+    assert said["playable"] and said["rested"] and said["troubles"] == []
+    assert said["response_db"] < 0.5 and said["harmonics_db"] < 1
+    assert said["settings"] == 3
+    assert 0 < said["drawn"]["usual"] <= said["drawn"]["busiest"] <= said["dearest"]["busiest"]
+
+
+def test_a_silent_circuit_has_no_harmonics_to_compare(engine: NativeNgspice) -> None:
+    """A hundredth of a microvolt comes out of both, its harmonics decibels apart: no sound, not
+    a wrong one."""
+    b = CircuitBuilder("silent").part("IN", "guitar", "in").part("OUT", "amp", "out", value="1M")
+    b.part("R1", "resistor", "in", "a", value="1M").part("R2", "resistor", "a", "out", value="1M")
+    b.part("D1", "diode", "a", "0", model="1N4148").part("R3", "resistor", "out", "0", value="10m")
+    sim = Simulator(engine, load_models([LIBRARY / "models"]))
+    assert tone_errors(Player(sim, b.build()), LOUD) == [None] * 5
+
+
+def test_one_it_doesnt(capsys: pytest.CaptureFixture[str]) -> None:
+    assert cli.main(["live", str(STARTERS / "klon-centaur.json")]) == 1
+    assert "U3 is a charge pump, which the live engine can't play yet." in capsys.readouterr().out

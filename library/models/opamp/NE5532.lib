@@ -3,6 +3,9 @@
 .subckt NE5532 1 2 3 4 5
 * pins: + - V+ V- out. Built by Solum Builder from the sheet's typical figures (D-162)
 Rin 1 2 1e+12
+Dip 1 2 DIN
+Din 2 1 DIN
+.model DIN D(is=8e-16)
 Rc1 1 mid 1e12
 Rc2 2 mid 1e12
 Emid mid 4 3 4 0.5

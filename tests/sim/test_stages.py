@@ -10,6 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from solum.api.app import create_app
+from solum.circuit.build import CircuitBuilder
 from solum.circuit.connectivity import connect
 from solum.circuit.io import circuit_to_dict, load_circuit, parse_circuit
 from solum.config import load_settings
@@ -65,6 +66,30 @@ def test_a_common_emitters_bias_and_headroom_by_hand(sim: Simulator, circuit: Bu
     assert (
         levels["soft"]["headroom_db"] > levels["med"]["headroom_db"] > levels["hard"]["headroom_db"]
     )
+
+
+def test_an_op_amps_input_out_of_its_range_is_said(sim: Simulator) -> None:
+    """D-1010: a TL071 is typically good to 3 V over V−. Biased at 3.23 V a 0.3 V pick takes
+    it under that; at 4.5 V a 1 V pick doesn't."""
+
+    def over(low: str) -> dict[str, str]:
+        b = CircuitBuilder("buffer").rail("V+", 9.0).part("IN", "guitar", "in")
+        b.part("C1", "capacitor", "in", "p", value="1u").part(
+            "R1", "resistor", "p", "r", value="1M"
+        )
+        b.part("R2", "resistor", "V+", "r", value="10k").part("R3", "resistor", "r", "0", value=low)
+        b.part("U1", "opamp", "p", "x", "x", model="TL071").part(
+            "C2", "capacitor", "x", "out", value="1u"
+        )
+        b.part("OUT", "amp", "out", value="1M")
+        (row,) = stages_view(sim, b.build())["rows"]
+        return dict(row["input_over"])
+
+    assert over("10k") == {}
+    found = over("5.6k")  # 3.23 V at rest
+    assert set(found) == {"med", "hard"}
+    assert "outside the 3 V to 9 V" in found["med"] and "U1's + input reaches 2.9" in found["med"]
+    assert all(not r["input_over"] for r in stages_view(sim, starter("ts808"))["rows"])
 
 
 def test_the_ts808s_clipper_is_driven_harder_at_each_pick(sim: Simulator) -> None:

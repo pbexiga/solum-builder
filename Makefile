@@ -25,6 +25,10 @@ PY_DIRS := solum tests scripts .claude/skills
 # renders time out when 16 share the CPU.
 JOBS ?= auto
 ACCEPT_JOBS ?= 4
+# Each layout test runs 4 processes of its own: one test for every 4 cores, and one at a time
+# (0: no workers) on a machine with fewer than 8.
+CORES := $(shell getconf _NPROCESSORS_ONLN)
+LAYOUT_JOBS ?= $(shell [ $(CORES) -ge 8 ] && expr $(CORES) / 4 || echo 0)
 PAR := -n $(JOBS)
 ACCEPT_PAR := -n $(ACCEPT_JOBS) --dist loadfile
 
@@ -96,7 +100,7 @@ accept:
 # The full layouts' rules on every starter (D-405): before merging any layout change, and
 # after changing a footprint or the simulation.
 layout:
-	$(PYTEST) -q -m layout tests/acceptance
+	$(PYTEST) -q -n $(LAYOUT_JOBS) -m layout tests/acceptance
 
 # Every model record's datasheet link still answers (D-489): a step of every release.
 links:

@@ -156,6 +156,7 @@ from solum.probe import (
     stages_view,
     sweep_view,
 )
+from solum.realtime.native import RealtimeUnavailable, load_library
 from solum.rules.run import RUN_ERRORS, CantSimulate, Checker, rule_book
 from solum.settings_file import SettingsError, SettingsFile, cache_max_gb, with_preferences
 from solum.sim.engine import EngineUnavailable, SimEngine, SimError, engine_from_settings
@@ -569,7 +570,16 @@ def health_report(engine: SimEngine | None, problem: str | None) -> dict[str, An
         "version": __version__,
         "engine": engine.name,
         "ngspice": engine.version(),
+        "live_engine": live_engine_build(),
     }
+
+
+def live_engine_build() -> str | None:
+    """Which build of solum-engine this computer runs (D-1001), or None without one."""
+    try:
+        return load_library().build_name
+    except RealtimeUnavailable:
+        return None
 
 
 def attachment(data: bytes, media: str, name: str, **headers: str) -> Response:

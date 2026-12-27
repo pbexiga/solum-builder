@@ -22,7 +22,9 @@
     "original": "Texas Instruments"
   },
   "datasheet": "https://highered.mheducation.com/sites/dl/free/0073373796/443736/LM308.pdf",
-  "fixes": [],
+  "fixes": [
+    "added the back-to-back diodes across the inputs, which TI's macromodel leaves out: National LM108/LM208/LM308 datasheet (Dec 1994, TL/H/7758), Note 2 and the schematic's Q3 and Q4; the sheet gives them no figures, so they take the card's own diode"
+  ],
   "ratings": {
     "vs_max": 36.0,
     "cm_neg_headroom": 1.0,

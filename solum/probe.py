@@ -22,6 +22,7 @@ from solum.analysis.dc import (
     Saturation,
     mosfet_vds_sat,
     opamp_input_limits,
+    opamp_input_typical,
     opamp_output_limits,
 )
 from solum.analysis.measures import corner_3db, features, gain_at, peak, readings, to_db
@@ -104,6 +105,7 @@ from solum.simulate import (
     TranResult,
 )
 from solum.stages import (
+    LEVEL_NAMES,
     Clips,
     Stage,
     bias_position,
@@ -1223,6 +1225,7 @@ class _Path:
     ac: AcResult
     tone: float
     inputs: list[str | None]  # where the signal enters each row (`signal_entry`)
+    opamp_inputs: list[str]  # both inputs of each op-amp on it (`_inputs_over`)
 
     def feed(self, i: int) -> str:
         """The net row `i` is fed from: the row before (or the guitar)."""
@@ -1232,7 +1235,7 @@ class _Path:
     @property
     def wanted(self) -> list[str]:
         clippers = [s.other for s in self.found if s.kind == "clipper"]
-        return [self.source, *(s.net for s in self.found), *clippers]
+        return [self.source, *(s.net for s in self.found), *clippers, *self.opamp_inputs]
 
     def predicted(self, i: int, tran: TranResult) -> float:
         """What row `i` would reach unclipped: what reaches it from the row before (or the
@@ -1305,7 +1308,9 @@ def _signal_path(sim: Simulator, circuit: Circuit, tone: float = TONE_HZ) -> _Pa
         for i, s in enumerate(found)
     ]
     inputs = [signal_entry(ac, circuit, nets, s, f) for s, f in zip(found, feeds, strict=True)]
-    return _Path(source, found, gain, ac, tone, inputs)
+    chips = [p for s in found if isinstance(p := circuit.part(s.refs[0]), Opamp)]
+    pins = [nets.net_of(p.ref, pin) for p in chips for pin in ("+", "-")]
+    return _Path(source, found, gain, ac, tone, inputs, pins)
 
 
 FOLLOWER = 1.25  # a stage with no more gain than this passes the signal on as it is
@@ -1368,7 +1373,7 @@ def stages_view(
             "kind": stage.kind, "refs": list(stage.refs), "label": stage.label,
             "role": stage.role, "net": stage.net, "state": state,
             "gain_db": path.own_gain_db(i), "parts": stage_parts(circuit, nets, stage.refs),
-            **row,
+            **row, "input_over": _inputs_over(c, stage, trans),
         })  # fmt: skip
         what = "clipper" if stage.kind == "clipper" else stage.role
         clips.append(Clips(stage.label, what, frozenset(at)))
@@ -1477,6 +1482,34 @@ def _stage_row(
     }
     limit = _finite(min(up, down))  # the peak it can swing to before it clips
     return {"bias": bias, "levels": levels, "limit": limit}, at
+
+
+def _inputs_over(c: _Ctx, stage: Stage, trans: Mapping[str, TranResult]) -> dict[str, str]:
+    """The picks at which an op-amp's inputs leave the range its datasheet gives them
+    (`opamp_input_typical`, D-1010), each with a sentence saying so. No macromodel shows what a
+    real chip does there."""
+    p = c.circuit.part(stage.refs[0])
+    if stage.kind != "stage" or not isinstance(p, Opamp):
+        return {}
+    pos, neg = supply_nets(c.circuit, c.nets, p)
+    limits = opamp_input_typical(c.sim.models.get(p.model), c.op.voltages[pos], c.op.voltages[neg])
+    if limits is None:
+        return {}
+    out = {}
+    for level, tran in trans.items():
+        for pin, name in (("+", "+"), ("-", "\u2212")):
+            st = tran.stats[c.net(p, pin)]
+            low, high = st.dc + st.peak_neg, st.dc + st.peak_pos
+            if low < limits[0] or high > limits[1]:
+                far = low if limits[0] - low > high - limits[1] else high
+                out[level] = (
+                    f"At a {LEVEL_NAMES[level]} pick {p.ref}'s {name} input reaches {_volts(far)}, "
+                    f"outside the {_volts(limits[0])} to {_volts(limits[1])} the {p.model}'s "
+                    "datasheet gives it on this supply. A real one may distort there; the "
+                    "simulation doesn't show that."
+                )
+                break
+    return out
 
 
 def _clipper_row(

@@ -6,7 +6,7 @@ For people working on the code. Installing and using the app are in the [top REA
 
 Everything runs in a dev container (Python 3.12, ngspice, the test tools and a browser for the UI tests), so nothing is installed on your machine. You need Podman or Docker and `make`, on an x86-64 or ARM64 machine: the image builds its own ngspice from source on either (D-327), so the first `make dev-image` takes a few minutes longer. The Mac app is the one thing built outside the container (`make mac-app`, below).
 
-    make dev-image   # once, and again after pyproject.toml or the Dockerfile changes
+    make dev-image   # once, and again after pyproject.toml, engine/ or the Dockerfile changes
     make hooks       # once per clone: the pre-commit hook
     make test        # the unit tests: a quick check that it all works
 
@@ -77,7 +77,7 @@ Tests live in `tests/`, by layer:
 | Folder | What | Run by |
 |---|---|---|
 | `tests/unit/` | Pure functions: units, netlists, measures, rules' checks, migrations. No ngspice. | `make test` |
-| `tests/sim/` | Small circuits through real ngspice. | `make check` |
+| `tests/sim/` | Small circuits through real ngspice, and solum-engine against it. | `make check` |
 | `tests/rules/` | Each rule's bad and good fixtures, every shipped circuit kept clean, and the mutation tests (break a circuit, expect a rule to notice). | `make check` |
 | `tests/parity/` | The browser's live solver against ngspice, within 0.1 dB. | `make check` |
 | `tests/acceptance/` | Each starter against the figures its source publishes (`tests/fixtures/acceptance/*.expected.yaml`, with the source's link). | `make accept` |

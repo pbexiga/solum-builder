@@ -22,7 +22,7 @@ def vec(p, n):
 
 def overshoot(pid, pm, vs, rl, cl):
     fit = fo.fm.OpAmpFit(**{**fo.PARTS[pid]["fit"], "phase_margin": pm})
-    card = fo.fm.opamp_card(pid, fit)
+    card = fo.fm.opamp_card(pid, fit.params())
     r = e.run(
         f"* t\n{card}V1 vp 0 {vs}\nV2 0 vn {vs}\nVin in 0 PULSE(-0.05 0.05 1u 1n 1n 20u 40u)\n"
         f"X1 in out vp vn out {pid}\nRL out 0 {rl}\nCL out 0 {cl}\n.tran 0.001u 4u\n.end\n"

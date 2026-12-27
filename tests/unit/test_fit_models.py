@@ -5,6 +5,8 @@ from pathlib import Path
 
 import pytest
 
+from solum.models import Model, load_models
+
 SCRIPT = Path(__file__).parents[2] / "scripts" / "fit_models.py"
 _spec = importlib.util.spec_from_file_location("fit_models", SCRIPT)
 assert _spec and _spec.loader
@@ -143,9 +145,33 @@ def test_an_op_amps_inner_values_follow_its_figures() -> None:
     assert a.gm / (2 * math.pi * a.c1) == pytest.approx(0.73e6 / math.cos(math.radians(33)))
     assert a.gm * a.r1 == pytest.approx(10 ** (106 / 20))  # Aol = gm R1
     assert a.second_pole == pytest.approx(0.73e6 / math.tan(math.radians(33)))
-    card = fit.opamp_card("TLC2262", a)
+    card = fit.opamp_card("TLC2262", a.params())
     assert card.startswith(".subckt TLC2262 1 2 3 4 5\n") and card.endswith(".ends\n")
     assert "Iq 3 4 DC 0.000212" in card and "Rout o2 5 200" in card
+
+
+LIBRARY = load_models([Path(__file__).parents[2] / "library" / "models"])
+OURS = "Solum Builder fit"
+
+
+@pytest.mark.parametrize(
+    "model",
+    [m for i in LIBRARY.ids("opamp") if (m := LIBRARY.get(i)).info.source.original == OURS],
+    ids=lambda m: m.id,
+)
+def test_an_op_amps_record_has_its_cards_numbers(model: Model) -> None:
+    """The live engine plays the record's numbers, ngspice the card (D-1004)."""
+    assert model.card.endswith(fit.opamp_card(model.info.spice_name, model.info.params))
+
+
+@pytest.mark.parametrize("name", LIBRARY.ids("triode"))
+def test_a_triodes_record_has_its_cards_numbers(name: str) -> None:
+    model = LIBRARY.get(name)
+    k = model.info.params
+    made = fit.Triode.from_vector([k[n] for n in fit.TRIODE_NAMES if n in k])
+    caps = [k[c] for c in fit.TRIODE_CAPS]
+    assert fit.triode_params(made, *caps).items() <= k.items()
+    assert model.card.endswith(fit.triode_card(model.info.spice_name, made, *caps, []))
 
 
 def test_least_squares_solves_within_its_bounds() -> None:

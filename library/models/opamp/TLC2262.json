@@ -35,6 +35,18 @@
     "out_neg_headroom": "TI TLC226x datasheet SLOS177D: vs_max from Absolute Maximum Ratings (VDD± ±8 V); common-mode range from the TLC2262C ±5 V table, VICR –5 V to 4 V min; output headroom from the same table, VOM+ 4.85 V typ at IO = –400 µA and VOM– –4.91 V typ at IO = 500 µA (about a 10 kΩ load)",
     "out_pos_headroom": "TI TLC226x datasheet SLOS177D: vs_max from Absolute Maximum Ratings (VDD± ±8 V); common-mode range from the TLC2262C ±5 V table, VICR –5 V to 4 V min; output headroom from the same table, VOM+ 4.85 V typ at IO = –400 µA and VOM– –4.91 V typ at IO = 500 µA (about a 10 kΩ load)"
   },
+  "params": {
+    "gm": 9.94371e-05,
+    "i_max": 1e-05,
+    "r1": 2011320000.0,
+    "c1": 1.81818e-11,
+    "head_pos": 0.04,
+    "head_neg": 0.0,
+    "rout": 200.0,
+    "iq": 0.0002125,
+    "rin": 1000000000000.0,
+    "cp": 1.41584e-10
+  },
   "channels": 2,
   "package": {
     "name": "8-pin DIP",

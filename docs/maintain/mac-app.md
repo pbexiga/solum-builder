@@ -8,7 +8,7 @@
 make mac-app
 ```
 
-The only thing the Mac must have is Xcode's command-line tools (`xcode-select --install`). The build brings the rest into `build/mac/` (git-ignored): `uv`, `micromamba`, Python 3.12, the Python packages, ngspice 44.2 built from source (library and program), and the PDF libraries from conda-forge. Nothing is installed on the Mac or put on its PATH.
+The only thing the Mac must have is Xcode's command-line tools (`xcode-select --install`). The build brings the rest into `build/mac/` (git-ignored): `uv`, `micromamba`, Python 3.12, the Python packages, ngspice 44.2 built from source (library and program), solum-engine (`engine/build.sh`, rebuilt every time: under a minute), and the PDF libraries from conda-forge. Nothing is installed on the Mac or put on its PATH.
 
 It then runs the unit, simulation, rules and acceptance tests against that ngspice (not the layout tests, which `make layout` runs on Linux, D-475), builds the app, smoke-tests the app itself (starts it with an empty home folder, runs starters, exports the PDFs, renders a clip, quits it), and writes `dist/Solum-Builder-<version>.dmg`. The version is `solum/__init__.py`'s (D-305).
 
@@ -73,10 +73,11 @@ On the person's Mac the app keeps: circuits, blocks, models and audio in `~/Libr
 
 ## Updating what the build pins
 
-Everything downloaded is pinned with its SHA-256, at the top of `scripts/mac_app.sh` (ngspice's in `scripts/ngspice_build.sh`, shared with the Docker image); a file that doesn't match stops the build.
+Everything downloaded is pinned with its SHA-256, at the top of `scripts/mac_app.sh` (ngspice's in `scripts/ngspice_build.sh` and Eigen's in `engine/build.sh`, both shared with the Docker image); a file that doesn't match stops the build.
 
 - **uv, micromamba**: set the new version and the checksum their release pages publish. Give `UV_IMAGE` in the `Makefile` the same uv version (`make constraints` runs it).
 - **ngspice**: built by `scripts/ngspice_build.sh`, the same script the Docker image runs (D-327), so the app and the image always have the same one. A new version may move the acceptance values: set `NGSPICE_VERSION` and the tarball's checksum there, then run `make dev-image`, `make check` and `make accept` (the image) and the full `make mac-app`. Keep `-ffp-contract=off` (D-322).
+- **Eigen** (solum-engine's one dependency, D-1001): set `EIGEN_VERSION` and the tarball's checksum in `engine/build.sh`, and the version in `THIRD-PARTY-NOTICES.md`, then `make dev-image` and `make check`.
 - **The PDF libraries**: make a fresh environment and export it over the lock, keeping the comment lines at its top:
   ```
   export MAMBA_ROOT_PREFIX=$PWD/build/mac/mamba-root

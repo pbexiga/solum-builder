@@ -35,6 +35,19 @@
     "out_neg_headroom": "TI LM833 data sheet SLOS481B (revised October 2014): vs_max ±18 V (Absolute Maximum Ratings); common-mode range VICR ±13 V min; output headroom VOM+ 14.1 V and VOM– –14.6 V typ at RL = 10 kΩ",
     "out_pos_headroom": "TI LM833 data sheet SLOS481B (revised October 2014): vs_max ±18 V (Absolute Maximum Ratings); common-mode range VICR ±13 V min; output headroom VOM+ 14.1 V and VOM– –14.6 V typ at RL = 10 kΩ"
   },
+  "params": {
+    "gm": 9.86188e-05,
+    "i_max": 1e-05,
+    "r1": 3206570000.0,
+    "c1": 1.42857e-12,
+    "head_pos": 0.848,
+    "head_neg": 0.346,
+    "rout": 37.0,
+    "iq": 0.00205,
+    "rin": 1000000000000.0,
+    "cp": 1.23824e-11,
+    "input_is": 8e-16
+  },
   "channels": 2,
   "package": {
     "name": "8-pin DIP",
@@ -55,7 +68,7 @@
     "figure": "Electrical characteristics at ±15 V: AVD 110 dB typ, unity-gain frequency 9 MHz (GBW 16 MHz at 100 kHz), slew rate 7 V/µs, phase margin 55°, open-loop output impedance 37 Ω, 2.05 mA per channel, VOM 14.1 / −14.6 V typ at 10 kΩ",
     "points": [],
     "method": "A small macromodel (scripts/fit_models.py opamp_card, D-162): a tanh transconductance stage limited to 10 µA into C1 sets the slew rate, gm the unity-gain crossing and R1 the open-loop gain; a second pole gives the phase margin; diode clamps and an output resistance set the swing; the supply current is drawn from the rails. Output resistance the sheet's 37 Ω, clamps 0.85 V under V+ and 0.35 V over V− so the 10 kΩ swing lands on the typical (simulated 0.87 and 0.37 V). Checked: slews at 6.87 V/µs.",
-    "note": "Input bias, offset, noise, common-mode limits and the output's current limit are not modelled: the input stage is ideal (1 TΩ).",
+    "note": "Input bias, offset, noise, common-mode limits and the output's current limit are not modelled: the input stage is ideal (1 TΩ). The back-to-back diodes across its inputs are in, from TI's sheet (SLOS481B, Absolute Maximum Ratings, note 4: \"approximately 0.6 V\"), which gives no curve: they take the junction TI's macromodels use (10 µA at 0.6 V, D-1008).",
     "differs": "Built from TI's table at ±15 V: gain 110 dB, unity gain at 9 MHz with the sheet's 55° phase margin, and its typical swing into 10 kΩ (0.9 V under V+, 0.4 V over V−). The output's current limit isn't modelled: into very heavy loads it falls through the sheet's 37 Ω instead."
   },
   "validation": [

@@ -23,6 +23,14 @@ fixtures:
         - {ref: U1, type: opamp, nets: [p, o, o], model: TL072}
         - {ref: OUT, type: amp, nets: [o]}
       expect: [U1]
+    - rails: {V+: 9}   # an LM308 stops 2.01 V from a rail; its input diodes pull + up after it (D-1008)
+      parts:
+        - {ref: IN, type: guitar, nets: [in]}
+        - {ref: C1, type: capacitor, nets: [in, p], value: 100n}
+        - {ref: R1, type: resistor, nets: [p, GND], value: 1M}
+        - {ref: U1, type: opamp, nets: [p, o, o], model: LM308}
+        - {ref: OUT, type: amp, nets: [o]}
+      expect: [U1]
     - rails: {V+: 9}   # an OTA's + input on ground, its - at VREF (D-238)
       parts:
         - {ref: IN, type: guitar, nets: [in]}

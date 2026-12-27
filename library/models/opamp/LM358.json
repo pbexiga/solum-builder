@@ -1,7 +1,7 @@
 {
   "id": "LM358",
   "type": "opamp",
-  "description": "LM358 low-power dual op-amp, single-supply (inputs and output reach ground; TI 1989 macromodel)",
+  "description": "LM358 low-power dual op-amp, single-supply (inputs and output reach ground; our model from TI's sheet, with its crossover distortion)",
   "spice_name": "LM358",
   "kind": "subckt",
   "pins": [
@@ -14,10 +14,10 @@
   "card": "LM358.lib",
   "manufacturer": "Texas Instruments",
   "source": {
-    "url": "https://github.com/kicad-spice-library/KiCad-Spice-Library/blob/a8688952bcaab19f567bc4db237b60bde03ef310/Models/Manufacturer/Texas%20Instruments/lm358.mod",
-    "retrieved": "2026-10-29",
-    "licence": "KiCad-Spice-Library collection (GPL-3.0); model by the manufacturer named, redistributed there",
-    "original": "Texas Instruments"
+    "url": "https://www.ti.com/lit/ds/symlink/lm358.pdf",
+    "retrieved": "2026-12-27",
+    "licence": "Our own model built from the maker's data sheet (D-162): the values are Solum Builder's",
+    "original": "Solum Builder fit"
   },
   "datasheet": "https://www.ti.com/lit/ds/symlink/lm358.pdf",
   "fixes": [],
@@ -29,11 +29,28 @@
     "out_pos_headroom": 2.0
   },
   "rating_sources": {
-    "vs_max": "TI LM358 datasheet SLOS068AB (rev. Oct 2024): vs_max from 5.1 Absolute Maximum Ratings (32 V for LM358); common-mode range from 5.7, V– to V+ – 1.5 V; output headroom from 5.7, 2 V typ from the positive rail (VS = 30 V, RL ≥ 10 kΩ) and 5 mV typ from the negative (VS = 5 V, RL ≤ 10 kΩ)",
-    "cm_neg_headroom": "TI LM358 datasheet SLOS068AB (rev. Oct 2024): vs_max from 5.1 Absolute Maximum Ratings (32 V for LM358); common-mode range from 5.7, V– to V+ – 1.5 V; output headroom from 5.7, 2 V typ from the positive rail (VS = 30 V, RL ≥ 10 kΩ) and 5 mV typ from the negative (VS = 5 V, RL ≤ 10 kΩ)",
-    "cm_pos_headroom": "TI LM358 datasheet SLOS068AB (rev. Oct 2024): vs_max from 5.1 Absolute Maximum Ratings (32 V for LM358); common-mode range from 5.7, V– to V+ – 1.5 V; output headroom from 5.7, 2 V typ from the positive rail (VS = 30 V, RL ≥ 10 kΩ) and 5 mV typ from the negative (VS = 5 V, RL ≤ 10 kΩ)",
-    "out_neg_headroom": "TI LM358 datasheet SLOS068AB (rev. Oct 2024): vs_max from 5.1 Absolute Maximum Ratings (32 V for LM358); common-mode range from 5.7, V– to V+ – 1.5 V; output headroom from 5.7, 2 V typ from the positive rail (VS = 30 V, RL ≥ 10 kΩ) and 5 mV typ from the negative (VS = 5 V, RL ≤ 10 kΩ)",
-    "out_pos_headroom": "TI LM358 datasheet SLOS068AB (rev. Oct 2024): vs_max from 5.1 Absolute Maximum Ratings (32 V for LM358); common-mode range from 5.7, V– to V+ – 1.5 V; output headroom from 5.7, 2 V typ from the positive rail (VS = 30 V, RL ≥ 10 kΩ) and 5 mV typ from the negative (VS = 5 V, RL ≤ 10 kΩ)"
+    "vs_max": "TI LM358 data sheet SLOS068AB (revised October 2024): vs_max from 5.1 Absolute Maximum Ratings (32 V for LM358); common-mode range from 5.7, V– to V+ – 1.5 V; output headroom from 5.7, 2 V typ from the positive rail (VS = 30 V, RL ≥ 10 kΩ) and 5 mV typ from the negative (VS = 5 V, RL ≤ 10 kΩ)",
+    "cm_neg_headroom": "TI LM358 data sheet SLOS068AB (revised October 2024): vs_max from 5.1 Absolute Maximum Ratings (32 V for LM358); common-mode range from 5.7, V– to V+ – 1.5 V; output headroom from 5.7, 2 V typ from the positive rail (VS = 30 V, RL ≥ 10 kΩ) and 5 mV typ from the negative (VS = 5 V, RL ≤ 10 kΩ)",
+    "cm_pos_headroom": "TI LM358 data sheet SLOS068AB (revised October 2024): vs_max from 5.1 Absolute Maximum Ratings (32 V for LM358); common-mode range from 5.7, V– to V+ – 1.5 V; output headroom from 5.7, 2 V typ from the positive rail (VS = 30 V, RL ≥ 10 kΩ) and 5 mV typ from the negative (VS = 5 V, RL ≤ 10 kΩ)",
+    "out_neg_headroom": "TI LM358 data sheet SLOS068AB (revised October 2024): vs_max from 5.1 Absolute Maximum Ratings (32 V for LM358); common-mode range from 5.7, V– to V+ – 1.5 V; output headroom from 5.7, 2 V typ from the positive rail (VS = 30 V, RL ≥ 10 kΩ) and 5 mV typ from the negative (VS = 5 V, RL ≤ 10 kΩ)",
+    "out_pos_headroom": "TI LM358 data sheet SLOS068AB (revised October 2024): vs_max from 5.1 Absolute Maximum Ratings (32 V for LM358); common-mode range from 5.7, V– to V+ – 1.5 V; output headroom from 5.7, 2 V typ from the positive rail (VS = 30 V, RL ≥ 10 kΩ) and 5 mV typ from the negative (VS = 5 V, RL ≤ 10 kΩ)"
+  },
+  "params": {
+    "gm": 0.000176841,
+    "i_max": 1e-05,
+    "r1": 565480000.0,
+    "c1": 3.33333e-11,
+    "head_pos": 0.01,
+    "head_neg": 0.03,
+    "rout": 100.0,
+    "iq": 0.00035,
+    "rin": 1000000000000.0,
+    "cp": 1.53359e-10,
+    "sink_vbe": 0.629749,
+    "out_is": 8e-16,
+    "up_nf": 2.0,
+    "up_bf": 10000.0,
+    "down_bf": 100.0
   },
   "channels": 2,
   "package": {
@@ -48,7 +65,15 @@
       "b.out": 7,
       "V+": 8
     },
-    "source": "TI LM358 datasheet SLOS068AB (rev. Oct 2024), Table 4-1, Pin Functions (SOIC, PDIP and others)"
+    "source": "TI LM358 data sheet SLOS068AB (revised October 2024), Table 4-1, Pin Functions (SOIC, PDIP and others)"
+  },
+  "fit": {
+    "sheet": "TI LM358 data sheet SLOS068AB (revised October 2024), its output stage from TI application note SLOA277B (revised July 2023)",
+    "figure": "Electrical characteristics, LM358 (5.7): AOL 100 V/mV typ, GBW 0.7 MHz, slew rate 0.3 V/µs, 350 µA per amplifier, 30 µA sunk at 200 mV; phase margin 56° (5.5, LM358B: the LM358's isn't given); at 1 mA the output stops 1.4 V under V+ and 0.75 V over V− (5.5)",
+    "points": [],
+    "method": "A small macromodel (scripts/fit_models.py opamp_card, D-162): a tanh transconductance stage limited to 10 µA into C1 sets the slew rate, gm the unity-gain crossing and R1 the open-loop gain; a second pole gives the phase margin; diode clamps and an output resistance set the swing; the supply current is drawn from the rails. Its output has no current at rest, as TI draws it (SLOA277B 4.3): a Darlington up, a PNP down and a steady 30 µA sink, so it steps each time the load's current turns round (D-1009). Transistors of 0.72 V at 1 mA, the drive stopping at V+ and 0.03 V over V−. Checked against TI's Figure 4-8: a load stepped by ±1 mA throws it 2 V off for 7 µs.",
+    "note": "Input bias, offset, noise, common-mode limits and the output's current limit are not modelled: the input stage is ideal (1 TΩ).",
+    "differs": "Built from TI's table: gain 100 dB, 0.7 MHz and 0.3 V/µs, with the LM358B's 56° phase margin. Its output has no current at rest, as the real one, so it has the LM358's crossover distortion: a step each time the current into its load turns round, worse with heavier loads. A resistor from its output to V− that always draws more than the signal does removes it. The output's current limit isn't modelled."
   },
   "validation": [
     {
@@ -59,10 +84,10 @@
       "datasheet": {
         "min": 87.96,
         "typ": 100.0,
-        "source": "https://www.ti.com/lit/ds/symlink/lm358.pdf",
-        "note": "LM358 AOL 25 V/mV min, 100 V/mV typ, VS = 15 V, RL ≥ 2 kΩ (SLOS068AB 5.7)"
+        "source": "TI LM358 data sheet SLOS068AB (revised October 2024)",
+        "note": "LM358 AOL 25 V/mV min, 100 V/mV typ, VS = 15 V, RL ≥ 2 kΩ (5.7)"
       },
-      "simulated": 99.876726
+      "simulated": 98.6071
     },
     {
       "quantity": "gbw",
@@ -71,10 +96,10 @@
       },
       "datasheet": {
         "typ": 700000.0,
-        "source": "https://www.ti.com/lit/ds/symlink/lm358.pdf",
-        "note": "GBW 0.7 MHz typ (SLOS068AB 5.7); the card reads higher"
+        "source": "TI LM358 data sheet SLOS068AB (revised October 2024)",
+        "note": "GBW 0.7 MHz typ (5.7)"
       },
-      "simulated": 890526.058461
+      "simulated": 618486.0
     },
     {
       "quantity": "swing_pos",
@@ -83,11 +108,11 @@
         "load": 10000.0
       },
       "datasheet": {
-        "typ": 2.0,
+        "typ": 1.4,
         "max": 3.0,
-        "source": "TI LM358 datasheet SLOS068AB (rev. Oct 2024), 5.7: positive rail 2 V typ, 3 V max, VS = 30 V, RL ≥ 10 kΩ"
+        "source": "TI LM358 data sheet SLOS068AB (revised October 2024): 1.4 V typ at 1 mA (5.5, LM358B); 3 V max, VS = 30 V, RL ≥ 10 kΩ (5.7)"
       },
-      "simulated": 1.504717
+      "simulated": 1.43802
     },
     {
       "quantity": "swing_neg",
@@ -96,11 +121,11 @@
         "load": 10000.0
       },
       "datasheet": {
-        "typ": 0.005,
-        "max": 0.02,
-        "source": "TI LM358 datasheet SLOS068AB (rev. Oct 2024), 5.7: negative rail 5 mV typ, 20 mV max (0–70 °C), RL ≤ 10 kΩ"
+        "typ": 0.75,
+        "max": 1.0,
+        "source": "TI LM358 data sheet SLOS068AB (revised October 2024): 0.75 V typ, 1 V max at 1 mA (5.5, LM358B). Into a load to V− it reaches 5 mV (5.7)"
       },
-      "simulated": 0.004587
+      "simulated": 0.734503
     }
   ]
 }

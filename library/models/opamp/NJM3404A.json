@@ -35,6 +35,18 @@
     "out_neg_headroom": "Nisshinbo Micro Devices NJM3404A data sheet (Ver. 20260723): vs_max 36 V (Absolute Maximum Ratings); common-mode range VICM −15 to +13 V at ±15 V (down to V−, 2 V short of V+); output about 1.0 V short of V+ and within a few mV of V− at V+ = 5 V, RL 1 kΩ to 10 kΩ, read off the Maximum Output Voltage Swing vs. Load Resistance graph",
     "out_pos_headroom": "Nisshinbo Micro Devices NJM3404A data sheet (Ver. 20260723): vs_max 36 V (Absolute Maximum Ratings); common-mode range VICM −15 to +13 V at ±15 V (down to V−, 2 V short of V+); output about 1.0 V short of V+ and within a few mV of V− at V+ = 5 V, RL 1 kΩ to 10 kΩ, read off the Maximum Output Voltage Swing vs. Load Resistance graph"
   },
+  "params": {
+    "gm": 7.2552e-05,
+    "i_max": 1e-05,
+    "r1": 1378320000.0,
+    "c1": 8.33333e-12,
+    "head_pos": 0.95,
+    "head_neg": 0.005,
+    "rout": 10.0,
+    "iq": 0.001,
+    "rin": 1000000000000.0,
+    "cp": 7.65735e-11
+  },
   "channels": 2,
   "package": {
     "name": "8-pin DIP",

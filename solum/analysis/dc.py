@@ -27,8 +27,9 @@ CUTOFF_CURRENT = 1e-7  # amps: below this a transistor is effectively off
 # tens of µA at 0 V on our models, as much as a starved stage's plate current (D-428)
 GRID_CONDUCTS = 0.0
 # Volts: an output this close to a supply rail is stuck there. Classic op-amps (TL072,
-# 4558) can't swing closer than ~1.5 V, so a railed output sits just inside this.
-OPAMP_RAIL_MARGIN = 2.0
+# 4558) can't swing closer than ~1.5 V, the LM308's card than 2.01 V, so a railed output
+# sits just inside this.
+OPAMP_RAIL_MARGIN = 2.1
 # Volts: how close a classic op-amp's output gets to a rail before it clips, as a rule of
 # thumb where the model records no output swing (D-106; Phase 9's model pass adds them).
 OPAMP_SWING_MARGIN = 1.5
@@ -42,6 +43,15 @@ def opamp_input_limits(model: Model, high: float, low: float) -> tuple[float, fl
     if "cm_neg_headroom" not in ratings and "cm_pos_headroom" not in ratings:
         return None
     return low + ratings.get("cm_neg_headroom", 0.0), high - ratings.get("cm_pos_headroom", 0.0)
+
+
+def opamp_input_typical(model: Model, high: float, low: float) -> tuple[float, float] | None:
+    """The same as a typical chip has it, where its datasheet says (`cm_neg_typ`,
+    `cm_pos_typ`, D-1010); else what the datasheet guarantees."""
+    ratings = model.info.ratings
+    if "cm_neg_typ" not in ratings or "cm_pos_typ" not in ratings:
+        return opamp_input_limits(model, high, low)
+    return low + ratings["cm_neg_typ"], high - ratings["cm_pos_typ"]
 
 
 def opamp_output_limits(model: Model, high: float, low: float) -> tuple[float, float, bool]:

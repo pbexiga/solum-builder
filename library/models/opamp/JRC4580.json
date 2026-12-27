@@ -26,14 +26,30 @@
     "cm_neg_headroom": 3.0,
     "cm_pos_headroom": 3.0,
     "out_neg_headroom": 1.0,
-    "out_pos_headroom": 1.0
+    "out_pos_headroom": 1.0,
+    "cm_neg_typ": 1.5,
+    "cm_pos_typ": 1.5
   },
   "rating_sources": {
     "vs_max": "Nisshinbo Micro Devices NJM4580 data sheet (Ver. 20260723): vs_max ±18 V (Absolute Maximum Ratings); common-mode range VICM ±12 V min; output headroom about 1.0 V from each rail at RL = 10 kΩ, read off the Maximum Output Voltage vs. Load Resistance graph (the table gives ±13.5 V typ at RL ≥ 2 kΩ)",
     "cm_neg_headroom": "Nisshinbo Micro Devices NJM4580 data sheet (Ver. 20260723): vs_max ±18 V (Absolute Maximum Ratings); common-mode range VICM ±12 V min; output headroom about 1.0 V from each rail at RL = 10 kΩ, read off the Maximum Output Voltage vs. Load Resistance graph (the table gives ±13.5 V typ at RL ≥ 2 kΩ)",
     "cm_pos_headroom": "Nisshinbo Micro Devices NJM4580 data sheet (Ver. 20260723): vs_max ±18 V (Absolute Maximum Ratings); common-mode range VICM ±12 V min; output headroom about 1.0 V from each rail at RL = 10 kΩ, read off the Maximum Output Voltage vs. Load Resistance graph (the table gives ±13.5 V typ at RL ≥ 2 kΩ)",
     "out_neg_headroom": "Nisshinbo Micro Devices NJM4580 data sheet (Ver. 20260723): vs_max ±18 V (Absolute Maximum Ratings); common-mode range VICM ±12 V min; output headroom about 1.0 V from each rail at RL = 10 kΩ, read off the Maximum Output Voltage vs. Load Resistance graph (the table gives ±13.5 V typ at RL ≥ 2 kΩ)",
-    "out_pos_headroom": "Nisshinbo Micro Devices NJM4580 data sheet (Ver. 20260723): vs_max ±18 V (Absolute Maximum Ratings); common-mode range VICM ±12 V min; output headroom about 1.0 V from each rail at RL = 10 kΩ, read off the Maximum Output Voltage vs. Load Resistance graph (the table gives ±13.5 V typ at RL ≥ 2 kΩ)"
+    "out_pos_headroom": "Nisshinbo Micro Devices NJM4580 data sheet (Ver. 20260723): vs_max ±18 V (Absolute Maximum Ratings); common-mode range VICM ±12 V min; output headroom about 1.0 V from each rail at RL = 10 kΩ, read off the Maximum Output Voltage vs. Load Resistance graph (the table gives ±13.5 V typ at RL ≥ 2 kΩ)",
+    "cm_neg_typ": "https://www.nisshinbo-microdevices.co.jp/en/pdf/datasheet/NJM4580_E.pdf: VICM ±13.5 V typ at ±15 V",
+    "cm_pos_typ": "https://www.nisshinbo-microdevices.co.jp/en/pdf/datasheet/NJM4580_E.pdf: VICM ±13.5 V typ at ±15 V"
+  },
+  "params": {
+    "gm": 0.000188496,
+    "i_max": 1e-05,
+    "r1": 1677640000.0,
+    "c1": 2e-12,
+    "head_pos": 0.87,
+    "head_neg": 0.87,
+    "rout": 93.0,
+    "iq": 0.003,
+    "rin": 1000000000000.0,
+    "cp": 7.07355e-12
   },
   "channels": 2,
   "package": {

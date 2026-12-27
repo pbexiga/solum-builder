@@ -84,12 +84,18 @@ PARTS["NE5532"] = {
     "1.97 V at 600 Ω). "
     "Checked: "
     "slews at 8.85 V/µs.",
+    "note": "The back-to-back diodes across its inputs are in, from TI's sheet (SLOS075K, "
+    'Absolute Maximum Ratings, note 4: "approximately 0.6V"; and its Description, '
+    '"input-protection diodes"), '
+    "which gives no curve: "
+    "they take the junction TI's macromodels use (10 µA at 0.6 V, D-1008).",
     "fit": dict(
         aol_db=100.0,
         gbw=10e6,
         slew=9e6,
         phase_margin=65.3,
         rout=33.5,
+        input_diodes=True,
         head_pos=1.27,
         head_neg=1.27,
         iq=8e-3 / 2,
@@ -98,6 +104,8 @@ PARTS["NE5532"] = {
         "vs_max": 36.0,
         "cm_neg_headroom": 3.0,
         "cm_pos_headroom": 3.0,
+        "cm_neg_typ": 2.0,
+        "cm_pos_typ": 2.0,
         "out_neg_headroom": 1.5,
         "out_pos_headroom": 1.5,
     },
@@ -206,12 +214,17 @@ PARTS["LM833"] = {
     "slews "
     "at "
     "6.87 V/µs.",
+    "note": "The back-to-back diodes across its inputs are in, from TI's sheet (SLOS481B, "
+    'Absolute Maximum Ratings, note 4: "approximately 0.6 V"), '
+    "which gives no curve: "
+    "they take the junction TI's macromodels use (10 µA at 0.6 V, D-1008).",
     "fit": dict(
         aol_db=110.0,
         gbw=9e6,
         slew=7e6,
         phase_margin=55.0,
         rout=37.0,
+        input_diodes=True,
         head_pos=0.848,
         head_neg=0.346,
         iq=2.05e-3,
@@ -323,12 +336,17 @@ PARTS["OPA2134"] = {
     "gives no typical). "
     "Checked: "
     "slews at 19.9 V/µs.",
+    "note": "The diodes from its inputs to both supplies are in, from TI's sheet (SBOS058B, "
+    'Absolute Maximum Ratings, note 2: "diode-clamped to the power-supply rails"), '
+    "which gives no curve: "
+    "they take the junction TI's macromodels use (10 µA at 0.6 V, D-1008).",
     "fit": dict(
         aol_db=120.0,
         gbw=8e6,
         slew=20e6,
         phase_margin=45.0,
         rout=10.0,
+        rail_diodes=True,
         head_pos=1.1,
         head_neg=0.4,
         iq=4e-3,
@@ -462,6 +480,8 @@ PARTS["JRC4580"] = {
         "vs_max": 36.0,
         "cm_neg_headroom": 3.0,
         "cm_pos_headroom": 3.0,
+        "cm_neg_typ": 1.5,
+        "cm_pos_typ": 1.5,
         "out_neg_headroom": 1.0,
         "out_pos_headroom": 1.0,
     },
@@ -1031,6 +1051,85 @@ TL07X_RATING = (
 TL07X_SWING = f"{TI07X}, 5.8 (TL07xC): VOM ±13.5 V typ, ±12 V min, RL = 10 kΩ"
 
 
+TI358 = "TI LM358 data sheet SLOS068AB (revised October 2024)"
+APP358 = "TI application note SLOA277B (revised July 2023)"
+PARTS["LM358"] = {
+    "description": "LM358 low-power dual op-amp, single-supply (inputs and output reach ground; "
+    "our model from TI's sheet, with its crossover distortion)",
+    "sheet": f"{TI358}, its output stage from {APP358}",
+    "manufacturer": "Texas Instruments",
+    "url": "https://www.ti.com/lit/ds/symlink/lm358.pdf",
+    "retrieved": "2026-12-27",
+    "datasheet": "https://www.ti.com/lit/ds/symlink/lm358.pdf",
+    "figure": "Electrical characteristics, LM358 (5.7): AOL 100 V/mV typ, GBW 0.7 MHz, slew rate "
+    "0.3 V/µs, 350 µA per amplifier, 30 µA sunk at 200 mV; phase margin 56° (5.5, LM358B: the "
+    "LM358's isn't given); at 1 mA the output stops 1.4 V under V+ and 0.75 V over V− (5.5)",
+    "method": "Its output has no current at rest, as TI draws it (SLOA277B 4.3): a Darlington up, "
+    "a PNP down and a steady 30 µA sink, so it steps each time the load's current turns round "
+    "(D-1009). Transistors of 0.72 V at 1 mA, the drive stopping at V+ and 0.03 V over V−. "
+    "Checked against TI's Figure 4-8: a load stepped by ±1 mA throws it 2 V off for 7 µs.",
+    "fit": dict(
+        aol_db=db(100),
+        gbw=0.7e6,
+        slew=0.3e6,
+        phase_margin=56.0,
+        rout=100.0,
+        head_pos=0.01,
+        head_neg=0.03,
+        iq=350e-6,
+        sink_amps=30e-6,
+    ),
+    "ratings": {
+        "vs_max": 32.0,
+        "cm_neg_headroom": 0.0,
+        "cm_pos_headroom": 1.5,
+        "out_neg_headroom": 0.005,
+        "out_pos_headroom": 2.0,
+    },
+    "rating_source": f"{TI358}: vs_max from 5.1 Absolute Maximum Ratings (32 V for LM358); "
+    "common-mode range from 5.7, V– to V+ – 1.5 V; output headroom from 5.7, 2 V typ from the "
+    "positive rail (VS = 30 V, RL ≥ 10 kΩ) and 5 mV typ from the negative (VS = 5 V, RL ≤ 10 kΩ)",
+    "pinout_source": f"{TI358}, Table 4-1, Pin Functions (SOIC, PDIP and others)",
+    "validation": [
+        {
+            "quantity": "aol_db",
+            "conditions": {"supply": 15.0},
+            "datasheet": {
+                "min": 87.96,
+                "typ": 100.0,
+                "source": TI358,
+                "note": "LM358 AOL 25 V/mV min, 100 V/mV typ, VS = 15 V, RL ≥ 2 kΩ (5.7)",
+            },
+        },
+        {
+            "quantity": "gbw",
+            "conditions": {"supply": 15.0},
+            "datasheet": {"typ": 7e5, "source": TI358, "note": "GBW 0.7 MHz typ (5.7)"},
+        },
+        {
+            "quantity": "swing_pos",
+            "conditions": {"supply": 15.0, "load": 10000.0},
+            "datasheet": {
+                "typ": 1.4,
+                "max": 3.0,
+                "source": f"{TI358}: 1.4 V typ at 1 mA (5.5, LM358B); 3 V max, VS = 30 V, "
+                "RL ≥ 10 kΩ (5.7)",
+            },
+        },
+        {
+            "quantity": "swing_neg",
+            "conditions": {"supply": 15.0, "load": 10000.0},
+            "datasheet": {
+                "typ": 0.75,
+                "max": 1.0,
+                "source": f"{TI358}: 0.75 V typ, 1 V max at 1 mA (5.5, LM358B). Into a load to V− "
+                "it reaches 5 mV (5.7)",
+            },
+        },
+    ],
+}
+
+
 def tl07x(pid: str, kind: str, channels: int, package: dict | None) -> dict:
     """The TL07xC channel (one die for the 071, 072 and 074) from 5.8 and 5.9 of TI's sheet."""
     part = {
@@ -1098,6 +1197,8 @@ def tl07x(pid: str, kind: str, channels: int, package: dict | None) -> dict:
             "vs_max": 36.0,
             "cm_neg_headroom": 4.0,
             "cm_pos_headroom": 4.0,
+            "cm_neg_typ": 3.0,
+            "cm_pos_typ": 0.0,
             "out_neg_headroom": 1.5,
             "out_pos_headroom": 1.5,
         },
@@ -1159,7 +1260,7 @@ def build(pid: str) -> None:
     p = PARTS[pid]
     fit = fm.OpAmpFit(**p["fit"])
     head = [f"* {p['description']}", f"* Built by Solum Builder from {p['sheet']} (D-162)"]
-    (ROOT / f"{pid}.lib").write_text("\n".join(head) + "\n" + fm.opamp_card(pid, fit))
+    (ROOT / f"{pid}.lib").write_text("\n".join(head) + "\n" + fm.opamp_card(pid, fit.params()))
     rec = {
         "id": pid,
         "type": "opamp",
@@ -1179,6 +1280,7 @@ def build(pid: str) -> None:
         "fixes": [],
         "ratings": p["ratings"],
         "rating_sources": {k: p["rating_source"] for k in p["ratings"]},
+        "params": fit.params(),
         "channels": p.get("channels", 2),
         "package": p.get("package")
         or {"name": "8-pin DIP", "pins": DIP8, "source": p["pinout_source"]},

@@ -26,14 +26,18 @@
     "cm_neg_headroom": 4.0,
     "cm_pos_headroom": 4.0,
     "out_neg_headroom": 1.5,
-    "out_pos_headroom": 1.5
+    "out_pos_headroom": 1.5,
+    "cm_neg_typ": 3.0,
+    "cm_pos_typ": 0.0
   },
   "rating_sources": {
     "vs_max": "TI TL06x datasheet SLOS078N (rev. Aug 2023): vs_max from 6.1 Absolute Maximum Ratings (VCC± ±18 V); common-mode headroom from 6.7 (TL06xC), VICR ±11 V min at ±15 V; output headroom from 6.7, VOM ±13.5 V typ at RL = 10 kΩ (±10 V min)",
     "cm_neg_headroom": "TI TL06x datasheet SLOS078N (rev. Aug 2023): vs_max from 6.1 Absolute Maximum Ratings (VCC± ±18 V); common-mode headroom from 6.7 (TL06xC), VICR ±11 V min at ±15 V; output headroom from 6.7, VOM ±13.5 V typ at RL = 10 kΩ (±10 V min)",
     "cm_pos_headroom": "TI TL06x datasheet SLOS078N (rev. Aug 2023): vs_max from 6.1 Absolute Maximum Ratings (VCC± ±18 V); common-mode headroom from 6.7 (TL06xC), VICR ±11 V min at ±15 V; output headroom from 6.7, VOM ±13.5 V typ at RL = 10 kΩ (±10 V min)",
     "out_neg_headroom": "TI TL06x datasheet SLOS078N (rev. Aug 2023): vs_max from 6.1 Absolute Maximum Ratings (VCC± ±18 V); common-mode headroom from 6.7 (TL06xC), VICR ±11 V min at ±15 V; output headroom from 6.7, VOM ±13.5 V typ at RL = 10 kΩ (±10 V min)",
-    "out_pos_headroom": "TI TL06x datasheet SLOS078N (rev. Aug 2023): vs_max from 6.1 Absolute Maximum Ratings (VCC± ±18 V); common-mode headroom from 6.7 (TL06xC), VICR ±11 V min at ±15 V; output headroom from 6.7, VOM ±13.5 V typ at RL = 10 kΩ (±10 V min)"
+    "out_pos_headroom": "TI TL06x datasheet SLOS078N (rev. Aug 2023): vs_max from 6.1 Absolute Maximum Ratings (VCC± ±18 V); common-mode headroom from 6.7 (TL06xC), VICR ±11 V min at ±15 V; output headroom from 6.7, VOM ±13.5 V typ at RL = 10 kΩ (±10 V min)",
+    "cm_neg_typ": "https://www.ti.com/lit/ds/symlink/tl061.pdf: VICR −12 V to 15 V typ at ±15 V",
+    "cm_pos_typ": "https://www.ti.com/lit/ds/symlink/tl061.pdf: VICR −12 V to 15 V typ at ±15 V"
   },
   "channels": 2,
   "package": {

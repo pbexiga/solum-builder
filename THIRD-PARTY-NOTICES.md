@@ -10,6 +10,12 @@ other people and keep their own terms; `LICENSE` does not cover them.
 |---|---|---|---|
 | uPlot 1.6.31 (the charts) | `web/vendor/uplot/` | Leon Sorokin, https://github.com/leeoniya/uPlot | MIT, `web/vendor/uplot/LICENSE` |
 
+## Compiled into the live engine
+
+| What | Where | Whose | Licence |
+|---|---|---|---|
+| Eigen 3.4.0 (matrix arithmetic) | not in this repository: `engine/build.sh` fetches it, and compiled code from it is in `libsolum-engine` in the Docker image and the Mac app | The Eigen authors, https://gitlab.com/libeigen/eigen (the source, unchanged: tag 3.4.0) | MPL 2.0, https://www.mozilla.org/MPL/2.0/ |
+
 ## Fonts
 
 | What | Where | Whose | Licence |

@@ -37,6 +37,23 @@
     "ik_max": "JJ Electronic E88CC (ECC88, 6922) data sheet (catalogue pages 12-13): Limiting values, Ik 20 mA",
     "rg_max": "JJ Electronic E88CC (ECC88, 6922) data sheet (catalogue pages 12-13): Limiting values, Rg 1 MΩ"
   },
+  "params": {
+    "G": 0.00438679,
+    "mu": 29.8562,
+    "gamma": 1.75588,
+    "C": 2.37752,
+    "Gg": 0.00859505,
+    "xi": 3.0,
+    "Cg": 2.5588,
+    "G_lo": 0.0119917,
+    "mu_lo": 19.9884,
+    "gamma_lo": 1.83387,
+    "C_lo": 2.98464,
+    "Vx": 13.5886,
+    "cgk": 3.1e-12,
+    "cga": 1.4e-12,
+    "cak": 1.8e-13
+  },
   "channels": 2,
   "package": {
     "name": "9-pin noval",

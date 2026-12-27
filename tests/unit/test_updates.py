@@ -63,7 +63,7 @@ def make(
 
 
 def newer() -> str:
-    major, minor, _patch = updates.version_of(__version__) or (0, 0, 0)
+    major, minor, _patch = updates.version_of(__version__.removesuffix("-dev")) or (0, 0, 0)
     return f"{major}.{minor + 1}.0"
 
 
@@ -422,3 +422,10 @@ def test_the_state_survives_a_restart(tmp_path: Path) -> None:
     assert fake.asked == []
     assert view["kind"] == "container"
     assert view["newer"]["version"] == newer()
+
+
+def test_a_dev_build_is_offered_the_version_it_leads_to_and_no_older() -> None:
+    assert updates.is_newer("2.0.0", "2.0.0-dev")
+    assert updates.is_newer("v2.0.1", "2.0.0-dev")
+    assert not updates.is_newer("1.9.3", "2.0.0-dev")
+    assert not updates.is_newer("2.0.0-dev", "2.0.0-dev")

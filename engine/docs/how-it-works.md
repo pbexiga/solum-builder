@@ -60,7 +60,7 @@ The record of each choice, with its measurements and what was turned down, is in
 
 - **Parts it doesn't know:** MOSFETs, charge pumps, 555 timers, OTAs, analog delay chips.
 - **Signals no guitar gives.** A hundred volts into a triode's grid needs more steps than a sample may have, and the output is muted.
-- **An op-amp driven past its own supply.** From about 3 V at the guitar a Rat's LM308 conducts through its input transistors, which isn't modelled: 5 V of treble comes out wrong. No guitar gives that.
+- **An op-amp's input driven past its own supply** conducts in a real chip, and not here. None of the pedals tested gets there, even with 5 V from the guitar.
 - **Loud treble is the hardest.** At the rate it plays at, the original Fuzz War is still up to 12 % off ngspice (squared error) at 3 kHz with its knobs up; ngspice itself needs steps of under a microsecond there.
 - **Op-amps are simplified:** a second pole near 10 MHz and a supply that sags under the op-amp's own current are left out.
 - **Junction capacitances are fixed** at their value at rest, but for large transistors.

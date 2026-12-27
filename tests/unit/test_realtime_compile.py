@@ -167,6 +167,17 @@ def test_a_makers_op_amp_brings_its_compensation() -> None:
     assert got["CX_U1"] == ["C", "x_u1.comp1", "x_u1.comp2", "2e-11"]
 
 
+@pytest.mark.parametrize("model", ["LM308", "LM833", "NE5532"])
+def test_an_op_amps_input_diodes_are_one_back_to_back_pair(model: str) -> None:
+    """Three chips' sheets have them (D-535), in a maker's card or in ours; most don't."""
+    b = simple().rail("V+", 9.0).part("R1", "resistor", "n", "out", value="1k")
+    b.part("U1", "opamp", "in", "n", "out", model=model)
+    got = lines(b.build(), {"V+": 9.0})
+    assert got["DX_U1"] == ["D", "in", "n", "8e-16", "1", "0", "0", "1"]
+    assert "DX_U1_back" not in got
+    assert not any(k.startswith("DX") for k in lines(op_amp("LM741"), {"V+": 9.0}))
+
+
 def test_only_a_large_transistor_moves_its_charge() -> None:
     """Silicon's few picofarads stay as they rest; germanium's follow the signal."""
 

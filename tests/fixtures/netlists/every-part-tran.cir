@@ -60,6 +60,8 @@ R_OUT out 0 1000000
 *                | | | | | / \
 .subckt LM308    1 2 3 4 5 6 7
 *
+* dip and din aren't TI's: Solum Builder added the back-to-back diodes across the inputs
+* (National's sheet TL/H/7758, Note 2, and Q3 and Q4 of its schematic), on the card's own dx
   c1   11 12 6.887E-12
   dc    5 53 dx
   de   54  5 dx
@@ -80,6 +82,8 @@ R_OUT out 0 1000000
   re1  13 10 -460.3
   re2  14 10 -460.3
   ree  10 99 33.32E6
+  dip   1  2 dx
+  din   2  1 dx
   ro1   8  5 125
   ro2   7 99 125
   rp    3  4 102.0E3

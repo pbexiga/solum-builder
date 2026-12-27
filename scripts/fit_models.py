@@ -181,7 +181,8 @@ class OpAmpFit:
     aol_db: open-loop gain; gbw: gain-bandwidth (Hz); slew: V/s; phase_margin: degrees at
     unity gain (sets a second pole); rout: output resistance (Ω), with head_pos/head_neg
     the output's distance from each rail at no load (V); iq: quiescent supply current (A);
-    rin: differential input resistance (Ω)."""
+    rin: differential input resistance (Ω); input_diodes: the chip has back-to-back diodes
+    across its inputs (D-535)."""
 
     aol_db: float
     gbw: float
@@ -192,6 +193,7 @@ class OpAmpFit:
     head_neg: float
     iq: float
     rin: float = 1e12
+    input_diodes: bool = False
 
     IMAX = 10e-6  # the gain stage's current limit, A: sets the scale of C1, R1 and gm
 
@@ -221,10 +223,19 @@ class OpAmpFit:
             "head_pos": self.head_pos, "head_neg": self.head_neg, "rout": self.rout,
             "iq": self.iq, "rin": self.rin, "cp": 1 / (2 * math.pi * OPAMP_RP * self.second_pole),
         }  # fmt: skip
+        if self.input_diodes:
+            exact["input_is"] = INPUT_DIODE_IS
         return {k: float(f"{v:.6g}") for k, v in exact.items()}
 
 
 OPAMP_RP = 1e3  # ohms: the second pole's resistor, its capacitor `cp`
+# A: an op-amp's input diodes, which no sheet gives. TI's macromodels have it for every junction
+# in the chip; 10 µA at the "approximately 0.6 V" of the NE5532's and LM833's sheets
+INPUT_DIODE_IS = 8e-16
+
+
+def _input_diodes(saturation: str) -> list[str]:
+    return ["Dip 1 2 DIN", "Din 2 1 DIN", f".model DIN D(is={saturation})"]
 
 
 def opamp_card(name: str, params: Mapping[str, float]) -> str:
@@ -240,6 +251,7 @@ def opamp_card(name: str, params: Mapping[str, float]) -> str:
             "* pins: + - V+ V- out. Built by Solum Builder from the sheet's typical figures "
             "(D-162)",
             f"Rin 1 2 {g['rin']}",
+            *(_input_diodes(g["input_is"]) if "input_is" in g else []),
             "Rc1 1 mid 1e12",
             "Rc2 2 mid 1e12",
             "Emid mid 4 3 4 0.5",

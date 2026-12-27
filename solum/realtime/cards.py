@@ -105,6 +105,7 @@ class OpampNumbers:
     knee: float = 0.0
     tail_amps: float = 0.0
     input_kind: str = "bjt"
+    input_diode: ModelCard | None = None  # one each way across the inputs
 
 
 @dataclass(frozen=True)
@@ -128,6 +129,8 @@ def own_opamp(params: Mapping[str, float]) -> OpampNumbers:
         siemens=params["gm"], most_amps=params["i_max"], gain_ohms=params["r1"],
         gain_farads=params["c1"], headroom_high=params["head_pos"],
         headroom_low=params["head_neg"], output_ohms=params["rout"], supply_amps=params["iq"],
+        input_diode=ModelCard("din", "D", {"is": str(params["input_is"])}) if "input_is" in params
+        else None,
     )  # fmt: skip
 
 
@@ -140,6 +143,7 @@ _COMMON = {
     "vlim": "7 8", "vlp": "91 0", "vln": "0 92",
 }  # fmt: skip
 _OPTIONAL = {"c2": "6 7", "cee": "10 99", "css": "10 99", "ree": "10 99", "rss": "10 99"}
+_INPUT_DIODES = {"dip": "1 2", "din": "2 1"}  # not Boyle's: ours, for a chip that has them (D-535)
 _BIPOLAR = {"q1": "11 2 13", "q2": "12 1 14", "re1": "13 10", "re2": "14 10"}
 _NPN = {"iee": "10 4", "rc1": "3 11", "rc2": "3 12"}
 _PNP = {"iee": "3 10", "rc1": "4 11", "rc2": "4 12"}
@@ -160,8 +164,14 @@ def macromodel(sub: Subcircuit) -> OpampNumbers:
     if pair not in sub.models or (kind := sub.models[pair].type) not in _INPUTS:
         raise Unreadable(_SHAPE)
     needed = _COMMON | _INPUTS[kind]
-    allowed = needed | _OPTIONAL
-    if sub.nodes[:5] != ("1", "2", "3", "4", "5") or not needed.keys() <= found.keys():
+    allowed = needed | _OPTIONAL | _INPUT_DIODES
+    diodes = {found[n][-1] for n in _INPUT_DIODES if n in found}
+    if (
+        sub.nodes[:5] != ("1", "2", "3", "4", "5")
+        or not needed.keys() <= found.keys()
+        or len(diodes) > 1
+        or (diodes and not _INPUT_DIODES.keys() <= found.keys())
+    ):
         raise Unreadable(_SHAPE)
     for name, words in found.items():
         nodes = allowed.get(name, "").split()
@@ -199,4 +209,5 @@ def macromodel(sub: Subcircuit) -> OpampNumbers:
         headroom_low=value("ve"), output_ohms=value("ro1"), supply_amps=tail,
         second=second, bias_amps=bias, across_supply_ohms=value("rp"), knee=knee,
         tail_amps=tail, input_kind=input_kind,
+        input_diode=sub.models[diodes.pop()] if diodes else None,
     )  # fmt: skip

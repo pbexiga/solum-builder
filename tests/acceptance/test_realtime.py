@@ -35,9 +35,6 @@ from tests.sim.conftest import engine
 __all__ = ["engine"]
 
 LEVELS = (0.1, 0.3, 1.0)
-# starter, volts → its worst harmonic, dB: the Rat's even ones, 60 dB down, as its LM308 slews
-# (0.2 at twice this rate)
-HARMONIC_MISSES = {("proco-rat", 1.0): 2.8}
 # starter → its worst small-signal error at a corner, dB: Volume at 0, 80 dB down
 CORNER_MISSES = {"boss-bd2": 0.55}
 LOUDEST = 14.0  # volts: a 9 V supply and the 5 V input; more can only come from the solver
@@ -53,10 +50,7 @@ def test_harmonics_at_every_level(sim: Simulator, path: Path) -> None:
     player = Player(sim, load_circuit(path))
     for volts in LEVELS:
         worst = max(abs(d) for d in tone_errors(player, volts) if d is not None)
-        if (miss := HARMONIC_MISSES.get((path.stem, volts))) is None:
-            assert worst < HARMONICS_DB, volts
-        else:
-            assert worst == pytest.approx(miss, abs=0.2), volts
+        assert worst < HARMONICS_DB, volts
 
 
 @pytest.mark.parametrize("path", PLAYED, ids=lambda p: p.stem)
@@ -103,8 +97,9 @@ LOUD_TREBLE = [
     ("boss-bd2-aion", 1.0, 3000.0, 1e-2),  # its last op-amp winds up against its rail
     ("boss-bd2", 1.0, 3000.0, 1e-2),
     ("fuzz-face", 1.0, 3000.0, 3e-3),  # its transistors' charge
-    ("big-muff-pi-v3", 5.0, 3000.0, 2e-2),
+    ("big-muff-pi-v3", 5.0, 3000.0, 1e-3),
     ("ts808", 5.0, 3000.0, 3e-3),
+    ("proco-rat", 5.0, 3000.0, 3e-4),  # its op-amp's input diodes conduct (D-535)
 ]
 
 
@@ -122,7 +117,7 @@ def test_loud_treble_plays_as_ngspice_has_it(
     time, waves = sim.from_rest(player.circuit, hertz, volts, seconds, 8 * RATE, [player.output])
     theirs = np.interp(t, time, waves[player.output])
     assert ((ours - theirs) ** 2).sum() < most * (theirs**2).sum()
-    assert np.abs(ours).max() < 1.1 * np.abs(theirs).max()
+    assert np.abs(ours).max() == pytest.approx(np.abs(theirs).max(), rel=0.03)
 
 
 def test_it_rests_at_the_same_point_at_any_rate(sim: Simulator) -> None:

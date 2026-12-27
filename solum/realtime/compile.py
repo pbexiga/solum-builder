@@ -272,6 +272,10 @@ class _Writer:
         o = own_opamp(params) if "i_max" in params else macromodel(subcircuit(model))
         ends = [pins[p] for p in ("+", "-", "V+", "V-", "out")]
         half = self._across(pins["V+"], pins["V-"]) / 2
+        if o.input_diode:
+            card = replace(o.input_diode, name=f"{name}.{o.input_diode.name}")
+            self._diode(f"D{name}", pins["+"], pins["-"], card)
+            self._diode(f"D{name}_back", pins["-"], pins["+"], card)
         if (stage := o.second) is not None:
             inside = [pins.get(p, f"{name}.{p}".lower()) for p in ("comp1", "comp2")]
             self._add("P", name, *ends, *inside, o.siemens, o.most_amps,

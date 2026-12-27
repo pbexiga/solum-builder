@@ -65,6 +65,26 @@ def test_op_amps_amplify_and_clip(sim: Simulator, name: str) -> None:
     assert_close(sim, gain_of_11(LIBRARY.get(name)), 0.7, MACROMODEL_DB)
 
 
+@pytest.mark.parametrize("name", ["LM308", "LM833", "NE5532"])
+def test_an_op_amps_input_diodes_clip_what_comes_in(sim: Simulator, name: str) -> None:
+    """The + input through 100k, the − one held: 3 V is stopped at a diode's volts (D-535)."""
+    b = CircuitBuilder("inputs apart").rail("V+", 9.0).part("IN", "guitar", "in")
+    b.part("C1", "capacitor", "in", "a", value="1u").part("R1", "resistor", "a", "p", value="100k")
+    b.part("R2", "resistor", "V+", "m", value="1k").part("R3", "resistor", "m", "0", value="1k")
+    b.part("R4", "resistor", "p", "m", value="1M").part("R5", "resistor", "x", "0", value="10k")
+    b.part("C2", "capacitor", "p", "out", value="1u").part("OUT", "amp", "out", value="1M")
+    if name == "LM308":
+        b.part("U1", "opamp", "p", "m", "x", model=name)
+    else:
+        b.part("IC1A", "opamp", "p", "m", "x", model=name, half="a")
+        b.part("IC1B", "opamp", model=name, half="b")
+    circuit = b.build()
+    assert_close(sim, circuit, 3.0)
+    player = Player(sim, circuit)
+    out = player.play(3 * np.sin(2 * np.pi * 200 * np.arange(9600) / 96000))
+    assert 0.55 < np.abs(out[-960:]).max() < 0.72
+
+
 PLAIN = [i for t in ("diode", "led") for i in LIBRARY.ids(t) if not LIBRARY.get(i).zener]  # type: ignore[arg-type]
 
 

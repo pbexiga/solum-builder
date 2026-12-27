@@ -8,8 +8,7 @@ Start a board's layout only where Never would, and no part stands that could lie
   parts flat again (a leg kept in its hole, each flat shape) can't be done without a
   problem on the board.
 
-Fewer steps than the app's, to be quick: `make layout`, and `make accept` when the
-layout code changed (D-405)."""
+Fewer steps than the app's, to be quick. Run by `make layout` alone (D-405, D-1016)."""
 
 import threading
 from pathlib import Path

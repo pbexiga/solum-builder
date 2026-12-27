@@ -7,7 +7,8 @@ maintainer says to (D-490).
 
 1. **Clean tree on `main`,** everything merged that is going in. While `v2` exists `main` is
    version 1; releasing 2.0 has steps of its own before these ([Branches and versions](branches.md#releasing)).
-2. **`make check` and `make accept`** both green. Go through the user's test list for
+2. **`make full`** green: `make check`, `make accept` and `make layout`, one after the other
+   (D-1016). Go through the user's test list for
    anything changed since the last release.
    The Python packages are the ones `requirements.txt` pins (D-469); they were last moved
    in step 14 of the previous release, never this close to one.

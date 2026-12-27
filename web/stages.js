@@ -22,7 +22,7 @@ import { applyDiff, editDiff } from "./editor/edit.js";
 import { curveChanges, noMarks } from "./layers.js";
 import { h, infoButton, largeView, paneInfo, showKnob } from "./panels.js";
 import { linePlot, setMarks } from "./plots.js";
-import { addedChanges, arrangements, discreteParts, discreteText, clipMarks, gainSpots, nearestStep, stepOption, roomText, arrowLoss, biasAim, biasMark, blockMarks, blockRole, canCentre, cellText, changeText, chipSpot, clipperText, curveNets, fixLabel, fixTitle, LEVELS, levelCurve, levelDiagram, pickLines, PICK_STYLES, potWhere, biasScale, canWaitLonger, LONG_SETTLE_S, reachText, roleText, rowWorst, settledText, signedDb, startFields, SWEEP_LEVELS, TONES, toneName, triedOption, TRY_FIELDS, tryLabel, tryPatches, waveSeries, waveTable, worstTone } from "./stages-logic.js";
+import { addedChanges, arrangements, discreteParts, discreteText, clipMarks, gainSpots, nearestStep, stepOption, roomText, arrowLoss, biasAim, biasMark, blockMarks, blockRole, canCentre, cellText, changeText, chipSpot, clipperText, curveNets, fixLabel, fixTitle, inputWarning, LEVELS, levelCurve, levelDiagram, pickLines, PICK_STYLES, potWhere, biasScale, canWaitLonger, LONG_SETTLE_S, reachText, roleText, rowWorst, settledText, signedDb, startFields, SWEEP_LEVELS, TONES, toneName, triedOption, TRY_FIELDS, tryLabel, tryPatches, waveSeries, waveTable, worstTone } from "./stages-logic.js";
 
 const NOTES = [
   "The chain: each stage and clipper in the order the signal meets them, measured with a sine at three picks (Soft 0.1 V, Medium 0.3 V, Hard 1 V peak at the guitar). "
@@ -76,8 +76,8 @@ function chainKey() {
     row({ class: "chain-block key-block discrete" }, "A double outline: a discrete op-amp, transistors working as one op-amp chip.", "Q2–Q4"),
     h("div", { class: "key-row" }, [h("span", { class: "key-marks" }, [mark("clip", "hard"), mark("ok", "soft")]),
       h("span", {}, ["A clipper's kind: hard (to ground), soft (in feedback) or in series; lit when it clips at a hard pick."])]),
-    h("div", { class: "key-row" }, [h("span", { class: "key-marks" }, [mark("over", "clips"), mark("near", "lopsided")]),
-      h("span", {}, ["A stage: clips, the device runs out of room at a hard pick; lopsided, its bias sits off centre, so one side clips first."])]),
+    h("div", { class: "key-row" }, [h("span", { class: "key-marks" }, [mark("over", "clips"), mark("near", "input"), mark("near", "lopsided")]),
+      h("span", {}, ["A stage: clips, the device runs out of room at a hard pick; input, a pick takes an op-amp's input out of the range its datasheet gives; lopsided, its bias sits off centre, so one side clips first."])]),
     h("div", { class: "key-row" }, [h("span", { class: "key-marks" }, [h("b", { class: "key-arrow" }, ["−3 dB →"])]),
       h("span", {}, ["On an arrow: what the parts between two blocks do at the tone."])]),
   ]);
@@ -1126,6 +1126,7 @@ export function stagesPane(panel, el, deps) {
       h("div", { class: "stage-head" }, [h("span", { class: "ref" }, [r.label]), h("span", { class: "role" }, [roleText(r)]), state]),
       ...(discreteText(r) ? [h("p", { class: "card-text discrete-text" }, [discreteText(r)])] : []),
       h("p", { class: "card-text" }, [r.bias ? r.bias.text : clipperText(r)]),
+      ...(inputWarning(r) ? [h("p", { class: "card-text flag-warn", "data-field": "input-over" }, [inputWarning(r)])] : []),
       aimText,
     ]);
   }

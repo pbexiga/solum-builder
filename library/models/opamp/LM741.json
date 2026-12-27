@@ -28,14 +28,18 @@
     "cm_neg_headroom": 3.0,
     "cm_pos_headroom": 3.0,
     "out_neg_headroom": 1.0,
-    "out_pos_headroom": 1.0
+    "out_pos_headroom": 1.0,
+    "cm_neg_typ": 2.0,
+    "cm_pos_typ": 2.0
   },
   "rating_sources": {
     "vs_max": "TI LM741 datasheet SNOSC25D (rev. Oct 2015): vs_max from 6.1 Absolute Maximum Ratings (LM741C ±18 V); common-mode headroom from 6.7, LM741C input voltage range ±12 V min at ±15 V",
     "cm_neg_headroom": "TI LM741 datasheet SNOSC25D (rev. Oct 2015): vs_max from 6.1 Absolute Maximum Ratings (LM741C ±18 V); common-mode headroom from 6.7, LM741C input voltage range ±12 V min at ±15 V",
     "cm_pos_headroom": "TI LM741 datasheet SNOSC25D (rev. Oct 2015): vs_max from 6.1 Absolute Maximum Ratings (LM741C ±18 V); common-mode headroom from 6.7, LM741C input voltage range ±12 V min at ±15 V",
     "out_neg_headroom": "TI LM741 datasheet SNOSC25D: output headroom from Electrical Characteristics (LM741), output voltage swing ±14 V typ at RL ≥ 10 kΩ, VS = ±15 V (±12 V min)",
-    "out_pos_headroom": "TI LM741 datasheet SNOSC25D: output headroom from Electrical Characteristics (LM741), output voltage swing ±14 V typ at RL ≥ 10 kΩ, VS = ±15 V (±12 V min)"
+    "out_pos_headroom": "TI LM741 datasheet SNOSC25D: output headroom from Electrical Characteristics (LM741), output voltage swing ±14 V typ at RL ≥ 10 kΩ, VS = ±15 V (±12 V min)",
+    "cm_neg_typ": "https://www.ti.com/lit/ds/symlink/lm741.pdf: input voltage range ±13 V typ at ±15 V",
+    "cm_pos_typ": "https://www.ti.com/lit/ds/symlink/lm741.pdf: input voltage range ±13 V typ at ±15 V"
   },
   "package": {
     "name": "8-pin DIP",

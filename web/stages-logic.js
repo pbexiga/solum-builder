@@ -29,7 +29,9 @@ export const NEAR_DB = 6;
  * @typedef {{kind: "stage" | "clipper", refs: string[], label: string, role: string, net: string,
  *   state: string | null, levels: Record<string, Cell>, gain_db: Record<string, number>, parts: string[],
  *   bias?: {v: number, up: number | null, down: number | null, position: number, place: string, limits: string, text: string},
- *   clamp?: {up: number, down: number, text: string, short: string, even: boolean}, limit?: number | null}} Row `limit`: the peak (volts) it
+ *   clamp?: {up: number, down: number, text: string, short: string, even: boolean}, limit?: number | null,
+ *   input_over?: Record<string, string>}} Row `input_over`: the picks that take an op-amp's input out of its
+ *   datasheet's range, each in words (D-537); `limit`: the peak (volts) it
  *   can reach before it clips (a stage's room the nearer way, a clipper to ground's clamp); none when nothing
  *   limits it, or for a clipper in feedback or series (the clamp is across it, not at its node). `gain_db`: its own
  *   small-signal gain at each test tone (keyed "100", "200", "1000", "3000"); `parts`: what a click lights (D-122)
@@ -568,6 +570,11 @@ export function blockRole(row) {
   return row.kind === "clipper" ? `diodes ${row.role}` : row.role;
 }
 
+/** The softest pick that takes an op-amp's input out of range, in words (D-537); "" for none. @param {Row} row */
+export function inputWarning(row) {
+  return LEVELS.map(([id]) => row.input_over?.[id]).find(Boolean) ?? "";
+}
+
 /**
  * The marks on a block (D-122): a clipper's kind of clipping (hard: to ground; soft: in
  * feedback; in series), lopsided for an uneven pair or a stage biased off centre, and
@@ -585,6 +592,7 @@ export function blockMarks(row) {
     if (row.clamp && !row.clamp.even) marks.push({ text: "lopsided", tone: "near", title: "It clamps further one way than the other: an uneven pair." });
   } else {
     if (row.levels.hard?.clips) marks.push({ text: "clips", tone: "over", title: "It runs out of room at a hard pick: the device itself clips." });
+    if (inputWarning(row)) marks.push({ text: "input", tone: "near", title: inputWarning(row) });
     if (row.bias && row.bias.place !== "centred") {
       marks.push({ text: "lopsided", tone: "near", title: `It ${row.bias.place}: it clips on that side first.` });
     }

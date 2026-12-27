@@ -182,7 +182,9 @@ class OpAmpFit:
     unity gain (sets a second pole); rout: output resistance (Ω), with head_pos/head_neg
     the output's distance from each rail at no load (V); iq: quiescent supply current (A);
     rin: differential input resistance (Ω); input_diodes: the chip has back-to-back diodes
-    across its inputs, rail_diodes: from each input to both supplies (D-535)."""
+    across its inputs, rail_diodes: from each input to both supplies (D-535);
+    sink_amps: a class B output, its steady sink's current (`_class_b`, D-536), head_pos and
+    head_neg then the driver's."""
 
     aol_db: float
     gbw: float
@@ -195,6 +197,7 @@ class OpAmpFit:
     rin: float = 1e12
     input_diodes: bool = False
     rail_diodes: bool = False
+    sink_amps: float = 0.0
 
     IMAX = 10e-6  # the gain stage's current limit, A: sets the scale of C1, R1 and gm
 
@@ -228,6 +231,9 @@ class OpAmpFit:
             exact["input_is"] = INPUT_DIODE_IS
         if self.rail_diodes:
             exact["rail_is"] = INPUT_DIODE_IS
+        if self.sink_amps:
+            volts = thermal_voltage() * math.log(self.sink_amps / CLASS_B["out_is"])
+            exact |= {"sink_vbe": volts, **CLASS_B}
         return {k: float(f"{v:.6g}") for k, v in exact.items()}
 
 
@@ -247,6 +253,23 @@ def _rail_diodes(saturation: str) -> list[str]:
             f".model DRAIL D(is={saturation})"]  # fmt: skip
 
 
+# An output stage's transistors where a sheet gives none: the junction above, whose 0.72 V at
+# 1 mA is what the LM358's output stops short of its supplies by (twice going up, once going
+# down). `up_nf` 2: a Darlington's two junctions as one transistor
+CLASS_B = {"out_is": 8e-16, "up_nf": 2.0, "up_bf": 1e4, "down_bf": 100.0}
+
+
+def _class_b(g: Mapping[str, str]) -> list[str]:
+    """The LM358's output as TI draws it (SLOA277B 4.3): a Darlington up, a PNP down, neither
+    with any current at rest, and a steady sink that alone reaches V−."""
+    return [
+        "Qup 3 b2 5 QUP", "Qdn 4 b2 5 QDN", "Qsk 5 s 4 QSK", f"Vsk s 4 DC {g['sink_vbe']}",
+        f".model QUP NPN(is={g['out_is']} nf={g['up_nf']} bf={g['up_bf']})",
+        f".model QDN PNP(is={g['out_is']} bf={g['down_bf']})",
+        f".model QSK NPN(is={g['out_is']} bf={g['down_bf']})",
+    ]  # fmt: skip
+
+
 def opamp_card(name: str, params: Mapping[str, float]) -> str:
     """The card for `OpAmpFit.params()`. A five-pin subcircuit (1 +, 2 −, 3 V+, 4 V−, 5 out):
     a slew-limited transconductance into R1‖C1 (gain, bandwidth, slew), clamped short of the rails,
@@ -254,6 +277,7 @@ def opamp_card(name: str, params: Mapping[str, float]) -> str:
     it would come from, and the quiescent current flows rail to rail."""
     g = {k: f"{v:.6g}" for k, v in params.items()}
     gain = f"{params['gm'] / params['i_max']:.6g}"
+    class_b = _class_b(g) if "sink_vbe" in params else []
     return "\n".join(
         [
             f".subckt {name} 1 2 3 4 5",
@@ -277,7 +301,8 @@ def opamp_card(name: str, params: Mapping[str, float]) -> str:
             f"Cp p 0 {g['cp']}",
             "Eout o 0 p 0 1",
             "Vsense o o2 0",
-            f"Rout o2 5 {g['rout']}",
+            f"Rout o2 {'b2' if class_b else '5'} {g['rout']}",
+            *class_b,
             "Bsrc 3 0 I=max(i(Vsense),0)",
             "Bsnk 0 4 I=max(-i(Vsense),0)",
             f"Iq 3 4 DC {g['iq']}",

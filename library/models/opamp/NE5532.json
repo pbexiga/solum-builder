@@ -26,14 +26,18 @@
     "cm_neg_headroom": 3.0,
     "cm_pos_headroom": 3.0,
     "out_neg_headroom": 1.5,
-    "out_pos_headroom": 1.5
+    "out_pos_headroom": 1.5,
+    "cm_neg_typ": 2.0,
+    "cm_pos_typ": 2.0
   },
   "rating_sources": {
     "vs_max": "TI NE5532 data sheet SLOS075K (revised December 2025): vs_max ±18 V (Absolute Maximum Ratings; onsemi allows ±22 V); common-mode range VICR ±12 V min at ±15 V; output headroom from onsemi NE5532/D Rev. 2 (September 2013): VOUT ±13.5 V typ at RL ≥ 2 kΩ (no 10 kΩ row)",
     "cm_neg_headroom": "TI NE5532 data sheet SLOS075K (revised December 2025): vs_max ±18 V (Absolute Maximum Ratings; onsemi allows ±22 V); common-mode range VICR ±12 V min at ±15 V; output headroom from onsemi NE5532/D Rev. 2 (September 2013): VOUT ±13.5 V typ at RL ≥ 2 kΩ (no 10 kΩ row)",
     "cm_pos_headroom": "TI NE5532 data sheet SLOS075K (revised December 2025): vs_max ±18 V (Absolute Maximum Ratings; onsemi allows ±22 V); common-mode range VICR ±12 V min at ±15 V; output headroom from onsemi NE5532/D Rev. 2 (September 2013): VOUT ±13.5 V typ at RL ≥ 2 kΩ (no 10 kΩ row)",
     "out_neg_headroom": "TI NE5532 data sheet SLOS075K (revised December 2025): vs_max ±18 V (Absolute Maximum Ratings; onsemi allows ±22 V); common-mode range VICR ±12 V min at ±15 V; output headroom from onsemi NE5532/D Rev. 2 (September 2013): VOUT ±13.5 V typ at RL ≥ 2 kΩ (no 10 kΩ row)",
-    "out_pos_headroom": "TI NE5532 data sheet SLOS075K (revised December 2025): vs_max ±18 V (Absolute Maximum Ratings; onsemi allows ±22 V); common-mode range VICR ±12 V min at ±15 V; output headroom from onsemi NE5532/D Rev. 2 (September 2013): VOUT ±13.5 V typ at RL ≥ 2 kΩ (no 10 kΩ row)"
+    "out_pos_headroom": "TI NE5532 data sheet SLOS075K (revised December 2025): vs_max ±18 V (Absolute Maximum Ratings; onsemi allows ±22 V); common-mode range VICR ±12 V min at ±15 V; output headroom from onsemi NE5532/D Rev. 2 (September 2013): VOUT ±13.5 V typ at RL ≥ 2 kΩ (no 10 kΩ row)",
+    "cm_neg_typ": "https://www.ti.com/lit/ds/symlink/ne5532.pdf: VICR ±13 V typ at ±15 V (SLOS075K)",
+    "cm_pos_typ": "https://www.ti.com/lit/ds/symlink/ne5532.pdf: VICR ±13 V typ at ±15 V (SLOS075K)"
   },
   "params": {
     "gm": 7.68437e-05,

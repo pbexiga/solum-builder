@@ -46,6 +46,16 @@ def open_card(page: Page, refs: str) -> Locator:
     return page.locator("#stages-card-body")
 
 
+def test_an_op_amps_input_out_of_range_is_marked_and_said(page: Page, base_url: str) -> None:
+    """D-537: the DS-1's booster drives its op-amp within 1 V of V+, 1 V past the sheet's range."""
+    open_circuit(page, base_url, "boss-ds1")
+    chip = block(page, "IC1A")
+    expect(chip.locator(".mark", has_text="input")).to_have_count(1, timeout=15_000)
+    said = open_card(page, "IC1A").locator('[data-field="input-over"]')
+    expect(said).to_contain_text("At a medium pick IC1A's + input reaches")
+    expect(said).to_contain_text("outside the 0 V to 7 V")
+
+
 def test_the_ts808s_stages_in_signal_order(page: Page, base_url: str) -> None:
     open_circuit(page, base_url, "ts808")
     expect(page.locator(CHAIN)).to_have_count(5, timeout=15_000)
@@ -342,7 +352,11 @@ def test_chain_wording(js: Page) -> None:
         marks: [marks(clipper('to ground', true, true)),
                 marks(clipper('in feedback', false, false)),
                 marks(clipper('in series', true, false)), marks(stage('centred', 4)),
-                marks(stage('sits high', -3))],
+                marks(stage('sits high', -3)),
+                marks({...stage('centred', 4), input_over: {hard: 'U1 is out of range.'}})],
+        input: [s.inputWarning({...stage('centred', 4),
+                                input_over: {hard: 'at hard', med: 'at medium'}}),
+                s.inputWarning(stage('centred', 4))],
         role: [s.blockRole(clipper('to ground', true, false)), s.blockRole(stage('centred', 1))],
         db: [s.signedDb(38.4), s.signedDb(-6.2), s.signedDb(0.3)],
         names: [s.toneName(1000), s.toneName(3000), s.toneName(200)],
@@ -368,7 +382,9 @@ def test_chain_wording(js: Page) -> None:
         ["in series:ok"],
         [],
         ["clips:over", "lopsided:near"],  # out of room at a hard pick, biased high
+        ["input:near"],  # an op-amp's input past its datasheet's range (D-537)
     ]
+    assert out["input"] == ["at medium", ""]  # the softest pick that does it
     assert out["role"] == ["diodes to ground", "gain stage"]
     assert out["db"] == ["+38 dB", "\u22126 dB", "0 dB"]
     assert out["names"] == ["1 kHz", "3 kHz", "200 Hz"]

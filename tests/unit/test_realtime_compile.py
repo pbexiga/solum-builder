@@ -187,6 +187,18 @@ def test_an_opa2134s_inputs_are_clamped_to_its_supplies() -> None:
     assert sorted(clamps.values()) == [["0", "in"], ["0", "n"], ["in", "v_"], ["n", "v_"]]
 
 
+def test_an_lm358s_output_transistors_are_the_engines_own() -> None:
+    """Its op-amp drives a net inside; three transistors, 30 µA through one (D-536)."""
+    b = simple().rail("V+", 9.0).part("R1", "resistor", "n", "a", value="1k")
+    b.part("IC1A", "opamp", "in", "n", "a", model="LM358", half="a")
+    b.part("IC1B", "opamp", "a", "out", "out", model="LM358", half="b")
+    got = lines(b.build(), {"V+": 9.0})
+    assert got["X_IC1A"][5] == "x_ic1a.b2"
+    assert [got[f"QX_IC1A{q}"][1:4] for q in ("up", "dn", "sk")] == [
+        ["v_", "x_ic1a.b2", "a"], ["0", "x_ic1a.b2", "a"], ["a", "x_ic1a.s", "0"]]  # fmt: skip
+    assert float(got["VX_IC1Ask"][3]) == pytest.approx(0.02585 * math.log(30e-6 / 8e-16), abs=1e-3)
+
+
 def test_only_a_large_transistor_moves_its_charge() -> None:
     """Silicon's few picofarads stay as they rest; germanium's follow the signal."""
 

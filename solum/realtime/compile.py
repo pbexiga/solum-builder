@@ -281,6 +281,14 @@ class _Writer:
             for i in ("+", "-"):
                 self._diode(f"D{name}{i}high", pins[i], pins["V+"], card)
                 self._diode(f"D{name}{i}low", pins["V-"], pins[i], card)
+        if (output := o.class_b) is not None:
+            high, low, out = ends[2:]
+            base, sink = (f"{name}.{n}".lower() for n in ("b2", "s"))
+            self._bjt((f"Q{name}up", high, base, out), output.up)
+            self._bjt((f"Q{name}dn", low, base, out), output.down)
+            self._bjt((f"Q{name}sk", out, sink, low), output.sink)
+            self._add("V", f"V{name}sk", sink, low, output.sink_vbe, 0)
+            ends[-1] = base
         if (stage := o.second) is not None:
             inside = [pins.get(p, f"{name}.{p}".lower()) for p in ("comp1", "comp2")]
             self._add("P", name, *ends, *inside, o.siemens, o.most_amps,

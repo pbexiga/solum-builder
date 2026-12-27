@@ -45,6 +45,15 @@ def opamp_input_limits(model: Model, high: float, low: float) -> tuple[float, fl
     return low + ratings.get("cm_neg_headroom", 0.0), high - ratings.get("cm_pos_headroom", 0.0)
 
 
+def opamp_input_typical(model: Model, high: float, low: float) -> tuple[float, float] | None:
+    """The same as a typical chip has it, where its datasheet says (`cm_neg_typ`,
+    `cm_pos_typ`, D-537); else what the datasheet guarantees."""
+    ratings = model.info.ratings
+    if "cm_neg_typ" not in ratings or "cm_pos_typ" not in ratings:
+        return opamp_input_limits(model, high, low)
+    return low + ratings["cm_neg_typ"], high - ratings["cm_pos_typ"]
+
+
 def opamp_output_limits(model: Model, high: float, low: float) -> tuple[float, float, bool]:
     """How far the output can swing on these supplies: (lowest, highest, from the
     datasheet). The model's `out_neg_headroom` / `out_pos_headroom` ratings when it

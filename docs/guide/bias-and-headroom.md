@@ -20,6 +20,7 @@ A stage's marks say what happens at a hard pick:
 
 - **clips**: the device runs out of room (a solid bar on the block's left);
 - **lopsided**: its bias sits off centre, so one side clips first.
+- **input**: a pick takes an op-amp's input out of the range its datasheet gives. A real chip may distort there, which the simulation doesn't show. The block's card says at which pick and by how much.
 
 The top line names what clips first and from which pick: *Clips first: D1, D2 (clipper), from a soft pick.*
 

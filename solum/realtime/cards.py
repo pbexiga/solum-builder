@@ -107,6 +107,7 @@ class OpampNumbers:
     input_kind: str = "bjt"
     input_diode: ModelCard | None = None  # one each way across the inputs
     rail_diode: ModelCard | None = None  # from each input to V+, and from V- to each
+    class_b: "ClassB | None" = None  # its output transistors, behind `output_ohms`
 
 
 @dataclass(frozen=True)
@@ -124,6 +125,31 @@ class SecondStage:
     clamp_emission: float
 
 
+@dataclass(frozen=True)
+class ClassB:
+    """An output with no current at rest (the LM358's, D-536): a transistor up, one down, and
+    one that always sinks, its base held at `sink_vbe` volts."""
+
+    up: ModelCard
+    down: ModelCard
+    sink: ModelCard
+    sink_vbe: float
+
+
+def _class_b(params: Mapping[str, float]) -> ClassB | None:
+    if "sink_vbe" not in params:
+        return None
+    junction, beta = {"is": str(params["out_is"])}, str(params["down_bf"])
+    return ClassB(
+        ModelCard(
+            "qup", "NPN", junction | {"nf": str(params["up_nf"]), "bf": str(params["up_bf"])}
+        ),
+        ModelCard("qdn", "PNP", junction | {"bf": beta}),
+        ModelCard("qsk", "NPN", junction | {"bf": beta}),
+        params["sink_vbe"],
+    )
+
+
 def _junction(name: str, saturation: float | None) -> ModelCard | None:
     return None if saturation is None else ModelCard(name, "D", {"is": str(saturation)})
 
@@ -136,6 +162,7 @@ def own_opamp(params: Mapping[str, float]) -> OpampNumbers:
         headroom_low=params["head_neg"], output_ohms=params["rout"], supply_amps=params["iq"],
         input_diode=_junction("din", params.get("input_is")),
         rail_diode=_junction("drail", params.get("rail_is")),
+        class_b=_class_b(params),
     )  # fmt: skip
 
 

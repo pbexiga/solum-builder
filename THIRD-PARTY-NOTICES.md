@@ -57,7 +57,7 @@ read, so a test can be checked against the page it came from. Some carry short q
   CC BY-NC 3.0. None of its text is here: its figures and formulas are cited and said in
   our own words. Big Muff Pi, Boss DS-1, Dallas Rangemaster, Fuzz Face, Klon Centaur, MXR
   Dyna Comp, ProCo Rat, Tube Screamer.
-- **Aion FX** (https://aionfx.com), project and kit documentation, © Aion FX: Aurora,
+- **Aion FX** (https://aionfx.com), project and kit documentation, © Aion FX: Aurora, Azimuth,
   Cerulean, Comet, Deimos, Halo, Helios, Refractor, Sapphire, Solaris, Stratus. Aion FX's
   terms allow building its projects, commercially too.
 - **General Guitar Gadgets**, "Modernized Marshall Vintage BluesBreaker Replica Schematic".

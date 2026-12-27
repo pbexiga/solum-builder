@@ -16,6 +16,7 @@ from solum.realtime.compile import NotPlayable
 from solum.sim.native import NativeNgspice
 from solum.simulate import Simulator
 from tests.sim.test_model_import import engine_measure
+from tests.unit.test_realtime_compile import with_card
 
 LIBRARY = load_models([Path(__file__).parents[2] / "library" / "models"])
 RESPONSE_DB, HARMONICS_DB = 0.1, 0.2  # one device alone: closer than the starters' marks
@@ -199,17 +200,21 @@ def test_a_mosfets_body_diode_clips(sim: Simulator, name: str) -> None:
 
 
 def test_a_mosfet_as_a_diode_keeps_its_treble(sim: Simulator) -> None:
-    """Gate on its drain, resting at 0.8 V behind 470k. The 2N7000's card has a drain resistance
-    of a microohm: taken as a resistor, its rounding hid the rest and cost 1.1 dB at 20 kHz."""
+    """Gate on its drain, resting at 0.8 V behind 470k. The 2N7000's card once had a drain
+    resistance of a microohm, as an added one may: taken as a resistor, its rounding hid the
+    rest and cost 1.1 dB at 20 kHz."""
+    card = LIBRARY.get("2N7000").card.replace(" rd=0 ", " rd=1.0117e-06 ")
+    assert "rd=1.0117e-06" in card
+    added = Simulator(sim.engine, with_card("2N7000", "MINE", card, "2N7000"))
     b = CircuitBuilder("a MOSFET as a diode").rail("V+", 9.0).part("IN", "guitar", "in")
     b.part("C1", "capacitor", "in", "a", value="1u").part("R1", "resistor", "a", "m", value="470k")
     b.part("R2", "resistor", "a", "bias", value="100k")
     b.part("R3", "resistor", "V+", "bias", value="10k")
     b.part("R4", "resistor", "bias", "0", value="1k")
-    b.part("Q1", "mosfet", "m", "m", "0", model="2N7000")
+    b.part("Q1", "mosfet", "m", "m", "0", model="MINE")
     b.part("C2", "capacitor", "m", "out", value="1u")
     circuit = b.part("OUT", "amp", "out", value="10M").build()
-    _, errors = response_errors(Player(sim, circuit))
+    _, errors = response_errors(Player(added, circuit))
     assert np.abs(errors).max() < 0.05
 
 

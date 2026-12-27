@@ -11,6 +11,7 @@ from solum.analysis.measures import to_db
 from solum.circuit.io import load_circuit
 from solum.circuit.schema import Circuit
 from solum.models import load_models
+from solum.netlist import generate_netlist
 from solum.realtime.check import (
     HARD,
     HARMONICS_DB,
@@ -35,8 +36,12 @@ from tests.sim.conftest import engine
 __all__ = ["engine"]
 
 LEVELS = (0.1, 0.3, 1.0)
-# starter → its worst small-signal error at a corner, dB: Volume at 0, 80 dB down
-CORNER_MISSES = {"boss-bd2": 0.55}
+# starter → its worst small-signal error at a corner, dB
+CORNER_MISSES = {
+    "boss-bd2": 0.55,  # Volume at 0, 80 dB down
+    # full Gain: ngspice's miss, not ours (test_mosfets_resting_at_no_volts)
+    "hermida-zendrive-aion": 2.5,
+}
 LOUDEST = 14.0  # volts: a 9 V supply and the 5 V input; more can only come from the solver
 
 
@@ -74,6 +79,19 @@ def test_knob_corners(sim: Simulator, path: Path) -> None:
 
 def starter(name: str) -> Circuit:
     return load_circuit(REPO / "library" / "starters" / f"{name}.json")
+
+
+def test_mosfets_resting_at_no_volts(sim: Simulator) -> None:
+    """The Zendrive's clippers rest at 0 V, where a 2N7000 has a small conductance that's gone
+    within a tenth of a millivolt. At its usual tolerance ngspice stops 0.13 mV away from 0, and
+    at full Gain its curve is 2.5 dB off in the bass; tightened, it is the engine's (D-1015)."""
+    player = Player(sim, starter("hermida-zendrive-aion"))
+    player.turn(knob_corners(player.circuit)[-1])
+    title, rest = generate_netlist(player.circuit, sim.models, HEARD).text.split("\n", 1)
+    tight = sim.engine.run(f"{title}\n.options reltol=1e-6 vntol=1e-9 abstol=1e-13\n{rest}")
+    curve = tight.plot("ac").vectors
+    ours = to_db(player.engine.transfer(curve["frequency"].real))
+    assert np.abs(ours - to_db(curve[player.output])).max() < 0.05
 
 
 @pytest.mark.parametrize("name", ["boss-bd2", "boss-bd2-aion"])

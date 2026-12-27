@@ -105,6 +105,17 @@ class SimResult:
         raise KeyError(f"no {kind} plot in result (have {[p.name for p in self.plots]})")
 
 
+def fell_back(line: str) -> bool:
+    """True for the log line that says ngspice gave up on the operating point and took a
+    short transient's last volts for it (D-1014)."""
+    return "transient op started" in line.lower()
+
+
+def with_options(lines: list[str], options: str) -> list[str]:
+    """Prepared netlist lines with an `.options` line after the title."""
+    return [lines[0], f".options {options}", *lines[1:]]
+
+
 def prepare_netlist(netlist: str) -> list[str]:
     """Netlist lines safe to hand to any engine, ending in `.end`.
 

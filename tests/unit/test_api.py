@@ -220,6 +220,7 @@ def test_starters_are_listed_and_open(monkeypatch: pytest.MonkeyPatch) -> None:
         "fuzz-face",
         "fuzz-war-bellum-mk1",
         "fuzz-war-bellum-mk2",
+        "hermida-zendrive-aion",
         "king-nothing",
         "klon-centaur",
         "klon-centaur-aion",

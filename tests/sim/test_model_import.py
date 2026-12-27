@@ -83,12 +83,17 @@ def test_a_makers_op_amp_checks_as_the_same_part(engine: NativeNgspice) -> None:
 def test_a_check_that_sets_ngspice_spinning_is_stopped_apart(engine: NativeNgspice) -> None:
     """D-195: TL072 with this wrong pin order sets ngspice's DC solve spinning past any
     halt. Checked in a process of its own, it's stopped and refused in words, and the
-    app's ngspice never saw it: it still runs at once. A good order checks the same way."""
-    started = time.monotonic()
-    with pytest.raises(ModelError, match=r"got stuck on TL072 .* pin order is probably wrong"):
-        check_apart(TL072, "TL072", "opamp", "T", "tl072.lib", LIBRARY,
-                    ["-", "V+", "V-", "out", "+"], timeout=8.0)  # fmt: skip
-    assert time.monotonic() - started < 15.0
+    app's ngspice never saw it: it still runs at once. A good order checks the same way.
+    Its solve falls back first, so given time ngspice's own halt gives up on it (D-1014)."""
+    spins = ["-", "V+", "V-", "out", "+"]
+    for timeout, said in (
+        (4.0, r"got stuck on TL072 .* pin order is probably wrong"),  # killed from outside
+        (30.0, r"couldn't run TL072 .* pin order may be wrong"),
+    ):
+        started = time.monotonic()
+        with pytest.raises(ModelError, match=said):
+            check_apart(TL072, "TL072", "opamp", "T", "tl072.lib", LIBRARY, spins, timeout=timeout)
+        assert time.monotonic() - started < 15.0
     diode = LIBRARY.get("1N4148")
     assert 0.5 < model_checks.measure(engine, LIBRARY, diode, "vf", {"if": 1e-3}) < 0.8
     added = check_apart(TL072, "TL072", "opamp", "TL072-apart", "tl072.lib", LIBRARY)

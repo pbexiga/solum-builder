@@ -238,7 +238,7 @@ def test_a_mosfet_and_its_body_diode() -> None:
     values = [float(x) for x in got["M_Q1"][4:]]
     assert (kind, nodes) == ("M", ["out", "in", "0"])
     assert values[:8] == [1, 2.3973, 0.4838, 1e-06, 0, 0.24488, 0, 1.1919]
-    assert values[8:12] == [1.0117e-06, 1.0742, 0, 1.7221e-11]
+    assert values[8:12] == [0, 1.0742, 0, 1.7221e-11]
     swing = (3.7315e-11 - 2.0146e-12) / (1 + math.pi / 2)
     assert values[12] == pytest.approx(3.7315e-11 - swing - swing * math.atan(0.30204 * 5))
     assert values[13:] == [2.0146e-12, 3.7315e-11, 0.30204]

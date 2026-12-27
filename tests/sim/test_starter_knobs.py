@@ -47,8 +47,8 @@ def test_every_starter_has_a_gain_knob_checked() -> None:
         "archibald2022", "big-muff-aion-halo", "big-muff-pi-v3", "black-eye", "boss-bd2",
         "boss-bd2-aion",
         "boss-ds1", "boss-ds1-aion", "fuzz-face", "fuzz-war-bellum-mk1", "fuzz-war-bellum-mk2",
-        "king-nothing", "klon-centaur", "klon-centaur-aion", "klon-centaur-aion-built",
-        "marshall-bluesbreaker",
+        "hermida-zendrive-aion", "king-nothing", "klon-centaur", "klon-centaur-aion",
+        "klon-centaur-aion-built", "marshall-bluesbreaker",
         "marshall-bluesbreaker-aion", "mxr-dyna-comp", "mxr-dyna-comp-aion", "proco-rat",
         "tone-bender-mk2", "tone-bender-mk2-mode", "ts808", "valvecaster",
     }  # fmt: skip

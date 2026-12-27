@@ -106,6 +106,11 @@ def test_gain_resistor_on_an_op_amp_stage(js: Page, sim: Simulator) -> None:
 # ---- part influence (Phase 8b, D-097): nudged curves vs ngspice with the part changed ----
 
 
+# starter → its own mark, dB: MOSFETs resting at 0 V, where ngspice's curve moves this much
+# with the last tenth of a millivolt of its operating point (D-1015)
+INFLUENCE_DB = {"hermida-zendrive-aion": 0.3}
+
+
 @pytest.mark.parametrize("path", STARTERS, ids=lambda p: p.stem)
 def test_influence_numbers_match_ngspice(js: Page, sim: Simulator, path: Path) -> None:
     """Each part's change to the output curve, solved in the browser (`nudgedCurves`) and
@@ -121,7 +126,8 @@ def test_influence_numbers_match_ngspice(js: Page, sim: Simulator, path: Path) -
         js, "const L = await m('layers.js'); return L.nudgedCurves(arg[0], arg[1]);", [view, out]
     )
     base = np.asarray(curves["base"])
-    assert np.abs(base - to_db(sim.ac(circuit).responses[out])).max() < TOLERANCE_DB
+    mark = INFLUENCE_DB.get(path.stem, TOLERANCE_DB)
+    assert np.abs(base - to_db(sim.ac(circuit).responses[out])).max() < mark
     checked = 0
     for nudge in view["nudges"]:
         if nudge["bias"]:
@@ -130,7 +136,7 @@ def test_influence_numbers_match_ngspice(js: Page, sim: Simulator, path: Path) -
         value = format_value(parse_value(part.value) * 1.1, 6)  # type: ignore[union-attr]
         theirs = to_db(sim.ac(circuit.with_part(part.ref, value=value)).responses[out])
         ours = np.asarray(curves["nudged"][part.ref])
-        assert np.abs(ours - theirs).max() < TOLERANCE_DB, part.ref
+        assert np.abs(ours - theirs).max() < mark, part.ref
         checked += 1
     assert checked >= 4  # the Fuzz Face has only four parts that carry no DC
 

@@ -54,6 +54,10 @@ Core::Core(Circuit circuit, double rate)
       across_(state_),
       finer_state_(state_),
       finer_across_(state_),
+      charge_history_(ports_, 0.),
+      held_coulombs_(charge_history_),
+      held_farads_(charge_history_),
+      held_volts_(charge_history_),
       volts_(ports_ + 4, 0.),
       amps_(ports_ + 4, 0.),
       volts_before_(volts_),
@@ -62,11 +66,7 @@ Core::Core(Circuit circuit, double rate)
       rest_amps_(amps_),
       rest_kernel_((std::size_t)padded(ports_) * ports_ + 4, 0.),
       rest_open_(ports_ + 4, 0.),
-      strain_now_(devices_, ports_, rate),
-      charge_history_(ports_, 0.),
-      held_coulombs_(charge_history_),
-      held_farads_(charge_history_),
-      held_volts_(charge_history_) {
+      strain_now_(devices_, ports_, rate) {
   charges_.coulombs = charges_.amps = charge_history_;
   finer_charges_ = charges_;
   for (const auto &k : circuit.knobs) knob_ohms_.push_back(k.drawn_ohms);

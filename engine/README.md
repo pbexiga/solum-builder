@@ -7,7 +7,7 @@ It knows nothing of Solum's circuit files, Python, browsers, plugins, sound card
 - [How it works](docs/how-it-works.md): the method, the technologies, the decisions worth knowing, the limits.
 - [Using it in your own application](docs/using-it.md): building, an example, what to get right.
 - `solum_engine.h`: the whole interface, plain C.
-- `build.sh PREFIX WORKDIR`: builds it (a C++20 compiler, `curl` and `tar`; it fetches Eigen, pinned). The Docker image and `make mac-app` run this script. After a change here run `make dev-image`: a test fails until the library matches the source.
+- `build.sh PREFIX WORKDIR`: builds it (a C++20 compiler, `curl` and `tar`; it fetches Eigen, pinned). The Docker image and `make mac-app` run this script. `build.sh PREFIX WORKDIR wasm` makes `solum-engine.wasm` for browsers instead, and needs Emscripten's `em++`. After a change here run `make dev-image`: a test fails until the library matches the source.
 - `src/`, in the order the work goes:
 
 | File | What |

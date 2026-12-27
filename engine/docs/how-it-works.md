@@ -62,7 +62,7 @@ This is known as nodal state-space or the *DK method*, a known one in the litera
 
 **Two builds for PCs.** The AVX2 build costs about 0.4 times as much, and an old processor can't run it. So both exist, and the plain one says which to load.
 
-The record of each choice, with its measurements and what was turned down, is in Solum Builder's `docs/DECISIONS.md` (D-1001 to D-1017).
+The record of each choice, with its measurements and what was turned down, is in Solum Builder's `docs/DECISIONS.md` (D-1001 to D-1018).
 
 ## What it can't do
 
@@ -84,3 +84,23 @@ The record of each choice, with its measurements and what was turned down, is in
 Percent of one core of a Ryzen 7 5800X3D, AVX2 build, a hard-picked note of 1 V with the knobs as drawn: a Fuzz Face about 4, a Tube Screamer and a Big Muff 5, a Klon 5 to 6, a DS-1 7 to 9, a Dyna Comp 7 to 8, a MOSFET boost 3, a two-stage 4049 overdrive 5, a high-voltage tube preamp 7 to 12, a BD-2 16.
 
 A sound card waits for the busiest block, not the average. At any knobs that is at most about 33 for every starter pedal but the BD-2s, which reach 47 to 57. 5 V of steady treble, which no guitar gives, takes far more: up to about a core at 3 kHz and one and two thirds at 10 kHz. Measure with the knobs up before promising anything.
+
+### In a browser
+
+The same source built to WebAssembly (`build.sh PREFIX WORKDIR wasm`) costs about twice the AVX2 build and plays a hard-picked note the same, within a millionth of the peak. Timed inside the browser's audio thread, playing live, in its own blocks of 128 samples at 48 kHz (2.7 ms to work one out). Percent of one core of the same processor, the 1 V note: the average with the knobs as drawn, then the busiest block at the dearest knobs found.
+
+| | Native | Chromium 161 | Firefox 160 |
+|---|---|---|---|
+| BD-2 (Aion) | 15, 34 | 33, 72 | 37, 77 |
+| BD-2 | 16, 32 | 31, 65 | 35, 68 |
+| Black Eye (tube preamp) | 11, 22 | 23, 42 | 27, 44 |
+| DS-1 | 7, 20 | 17, 41 | 17, 53 |
+| Archibald (tube preamp) | 8, 16 | 17, 31 | 18, 32 |
+| Big Muff | 4, 6 | 10, 12 | 11, 13 |
+| Tube Screamer | 4, 8 | 10, 15 | 9, 15 |
+| Fuzz Face | 4, 5 | 9, 12 | 9, 14 |
+
+These blocks are twice as long as those above, so a hard moment weighs less in them.
+
+- **On this processor no starter is too heavy** for a hard-picked note, and not one block came late. The rest stay under 45 (55 in Firefox). **The two BD-2s are the ones to watch:** single blocks reached 90, which leaves nothing for an amp and a cab on the same thread. A computer half as fast can't play them in a browser.
+- **5 V of steady 3 kHz**, which no guitar gives, is too much in a browser for both BD-2s (about 210), the Black Eye and the Fuzz War mk1 (about 165), the Aion Dyna Comp and the Zendrive (about 120), and leaves King Nothing nothing to spare (99). Natively only the Aion BD-2 goes over, at 103.

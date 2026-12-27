@@ -20,6 +20,7 @@ from solum.realtime.check import (
     RATE,
     RESPONSE_DB,
     Player,
+    cost,
     hard_inputs,
     knob_corners,
     pluck,
@@ -183,3 +184,37 @@ def test_a_compressor_grabs_and_lets_go_as_ngspice_has_it(
     assert theirs[0] > 3 * theirs[79]  # it grabbed...
     assert theirs[-1] > 1.5 * theirs[81]  # ...and let go
     assert np.abs(20 * np.log10(ours / theirs)).max() < 0.4
+
+
+# starter → the most solver steps a sample a loud note may take, knobs as drawn: what it costs, on
+# any computer (D-1017)
+STEPS = {"black-eye": 2.15, "archibald2022": 1.75, "boss-bd2": 1.6, "boss-bd2-aion": 1.6}
+
+
+@pytest.mark.parametrize("name", STEPS)
+def test_the_dearest_starters_settle_in_few_steps(sim: Simulator, name: str) -> None:
+    player = Player(sim, starter(name))
+    before = player.engine.counts()
+    player.play(pluck(LOUD))
+    after = player.engine.counts()
+    assert (after.steps - before.steps) / (after.samples - before.samples) < STEPS[name]
+
+
+BUSIEST = 0.40  # of a core of the maintainer's Ryzen 7 5800X3D, at any knobs (D-1017)
+# starter → what it misses the mark by, with room for the timing to wander
+COST_MISSES = {"boss-bd2": 0.60, "boss-bd2-aion": 0.70}
+
+
+@pytest.mark.timing
+@pytest.mark.parametrize("path", STARTERS, ids=lambda p: p.stem)
+def test_a_loud_notes_busiest_block(sim: Simulator, path: Path) -> None:
+    """At the knobs' corners and ten settings between (always the same ones)."""
+    player = Player(sim, load_circuit(path))
+    corners = knob_corners(player.circuit)
+    between = np.random.default_rng(1).random((10, len(corners[0])))
+    settings = corners + [dict(zip(corners[0], turn, strict=True)) for turn in between]
+    dearest = 0.0
+    for knobs in settings:
+        player.turn(knobs)
+        dearest = max(dearest, cost(player).busiest)
+    assert dearest < COST_MISSES.get(path.stem, BUSIEST)

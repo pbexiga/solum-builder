@@ -16,7 +16,7 @@ namespace solum {
 struct StepMatrix {
   int ports = 0, states = 0, probes = 0;
   int stride = 0;  // rows, padded for the vectors
-  std::vector<double> data;
+  Doubles data;
 
   const double *column(int c) const { return data.data() + (std::size_t)c * stride; }
   const double *input() const { return column(states); }
@@ -36,7 +36,7 @@ class Network {
   double kernel(int port, int from) const { return playing_(port, first_port_column() + from); }
 
   // The step with these ohms at the knobs.
-  void set_knobs(const std::vector<double> &ohms);
+  void set_knobs(const Doubles &ohms);
   const StepMatrix &step() const { return step_; }
 
   // What a reactance's state is worth across it: a sample's two states to its volts, and a state
@@ -59,32 +59,32 @@ class Network {
     return resting_now_(port, first_port_column() + from);
   }
   // Every reactance's state at rest, for these port currents.
-  void rest_states(const std::vector<double> &amps, std::vector<double> &states) const;
+  void rest_states(const Doubles &amps, Doubles &states) const;
   // The operating point on the whole network with the devices' slopes in it, from `volts` near
   // it. A part fed through a diode (a pedal's reverse protection) sees 1e12 ohms in the reduced
   // equations: their rounding is worth tens of millivolts there, and can pass for an answer that
   // isn't one. True when it settled to a microvolt; otherwise nothing is changed.
-  bool polish_rest(const DeviceBank &devices, std::vector<double> &volts,
-                   std::vector<double> &amps, std::vector<double> &states) const;
+  bool polish_rest(const DeviceBank &devices, Doubles &volts,
+                   Doubles &amps, Doubles &states) const;
   // The same from nothing, at this share of the supply: as many rounds as it takes, each no
   // longer than the devices' curves let it be.
-  bool settle_rest(const DeviceBank &devices, double share, std::vector<double> &volts,
-                   std::vector<double> &amps, std::vector<double> &states) const;
+  bool settle_rest(const DeviceBank &devices, double share, Doubles &volts,
+                   Doubles &amps, Doubles &states) const;
 
  private:
   int first_port_column() const { return states_ + 2; }
   bool rest_rounds(const DeviceBank &devices, double share, bool from_near,
-                   std::vector<double> &volts, std::vector<double> &amps,
-                   std::vector<double> &states) const;
+                   Doubles &volts, Doubles &amps,
+                   Doubles &states) const;
   Eigen::MatrixXd reduced(const Circuit &circuit, bool at_rest);
   double rest_history(int j, double volts) const;
   void apply_knobs(const Eigen::MatrixXd &drawn, Eigen::MatrixXd &out);
   void fill_step();
 
   int states_, ports_, probes_, knobs_;
-  std::vector<double> companion_;  // each reactance's conductance in the trapezoidal rule
+  Doubles companion_;  // each reactance's conductance in the trapezoidal rule
   std::vector<bool> inductor_;
-  std::vector<double> drawn_siemens_;
+  Doubles drawn_siemens_;
   // rows [ports probes reactances knobs], columns [reactances input 1 ports knobs]
   Eigen::MatrixXd playing_, resting_;
   // The whole network at rest, the knobs as drawn: matrix x = driven [... 1 ports knobs],

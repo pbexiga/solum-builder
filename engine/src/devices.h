@@ -18,6 +18,12 @@ struct PortSpan {
   int last() const { return first + two; }
 };
 
+// Where a port's current is nearly a straight line of its volts: `sign` x volts under `below`.
+struct Straight {
+  double sign, below;
+  bool at(double volts) const { return sign * volts < below; }
+};
+
 struct Diode {
   int port;
   double saturation, emission_volts;  // IS, N kT/q
@@ -103,7 +109,7 @@ struct InputStage {
   // The share of the tail current by input volts, tabled, when the pair isn't a plain tanh.
   struct Curve {
     double span = 0, step = 0;
-    std::vector<double> share, slope;  // slope a table step
+    Doubles share, slope;  // slope a table step
   } curve;
   // Emitter resistors: vd = 2 kT/q t + knee_volts tanh t. Some makers' cards have them a little
   // below 0: knee_volts must be above -2 kT/q.
@@ -130,14 +136,14 @@ struct RailClamp {
   void set_supply(double share);  // `share` of the supply is up
 };
 
-// Dempwolf's triode, two sets of constants blended by plate volts. Port 0 is grid-cathode,
-// port 1 plate-cathode.
+// Dempwolf's triode. Port 0 is grid-cathode, port 1 plate-cathode. Three currents of one form,
+// gain (ln(1 + exp(sharpness x)) / sharpness)^power with x = grid volts + by_plate plate volts,
+// side by side so they are worked out at once: the cathode's at high plate volts and at low,
+// blended by them, and the grid's.
 struct Triode {
+  enum Lane { kHigh, kLow, kGrid, kSpare };
   int port;
-  struct Space {
-    double gain, mu, power, sharpness;
-  } high, low;
-  double grid_gain, grid_power, grid_sharpness;
+  Vec4 gain, by_plate, power, sharpness;
   double blend_volts;
 };
 
@@ -179,10 +185,12 @@ class DeviceBank {
   // The most a port was moved by.
   double limit(const double *from, double *to) const;
   // Where each junction starts to conduct, for the resistance the circuit shows its port.
-  void set_knees(const std::vector<double> &resistance);
+  void set_knees(const Doubles &resistance);
   void set_supply(double share);
   // How far each port's start may be moved ahead of the last sample: about an e-fold.
-  std::vector<double> lead_limits() const;
+  Doubles lead_limits() const;
+  // By port, for the knees as last set.
+  std::vector<Straight> straights() const;
 
  private:
   struct BjtFour {

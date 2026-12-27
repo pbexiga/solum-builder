@@ -12,6 +12,8 @@ constexpr double kGateLead = 1;
 constexpr double kAtBend = .1;  // this near it, in KSUBTHRES, a MOSFET is at its bend
 constexpr double kEFolds = 1.2;  // see lead_limits
 constexpr double kLeastDrag = .1;  // THETA's divisor, far past where a gate is driven
+constexpr double kShut = 8;  // e-folds under its knee, a junction adds nothing to its port's curve
+constexpr double kPlateStraight = 2;  // volts: above it a plate's curve bends over several volts
 constexpr double kPlateCutOff = .1;  // volts over which a triode's current starts at 0 V
 
 // Where a junction conducts: the volts at which its slope meets the resistance its port sees.
@@ -38,40 +40,7 @@ Sloped operator-(Sloped x, Sloped y) { return {x.value - y.value, x.d0 - y.d0, x
 Sloped operator*(Sloped x, Sloped y) {
   return {x.value * y.value, x.d0 * y.value + x.value * y.d0, x.d1 * y.value + x.value * y.d1};
 }
-Sloped operator*(double c, Sloped x) { return {c * x.value, c * x.d0, c * x.d1}; }
 Sloped chained(double value, double slope, Sloped x) { return {value, slope * x.d0, slope * x.d1}; }
-
-// gain (ln(1 + exp(sharpness x)) / sharpness)^power
-Sloped soft_power(Sloped x, double sharpness, double power, double gain) {
-  const double z = sharpness * x.value;
-  const double log_term = z > 40 ? z : std::log1p(std::exp(z));
-  const double sigmoid = z > 40 ? 1 : 1 / (1 + std::exp(-z));
-  const double base = std::max(log_term / sharpness, 1e-300), value = gain * std::pow(base, power);
-  return chained(value, value * power / base * sigmoid, x);
-}
-
-void evaluate_triode(const Triode &t, const double *volts, double *amps, double *slopes) {
-  const int k = t.port;
-  const Sloped grid{volts[k], 1, 0}, plate{volts[k + 1], 0, 1};
-  const Sloped forward = volts[k + 1] >= 0 ? plate : Sloped{0, 0, 0};
-  const double x = forward.value / t.blend_volts, share = 1 / (1 + x * x);
-  const Sloped blend = chained(share, -2 * x / t.blend_volts * share * share, forward);
-  auto space = [&](const Triode::Space &s) {
-    return soft_power((1 / s.mu) * plate + grid, s.sharpness, s.power, s.gain);
-  };
-  const Sloped low = space(t.low), high = space(t.high);
-  const Sloped grid_amps = soft_power(grid, t.grid_sharpness, t.grid_power, t.grid_gain);
-  Sloped cathode = blend * low + (Sloped{1, 0, 0} - blend) * high - grid_amps;
-  if (cathode.value < 0) cathode = {0, 0, 0};
-  const double off = std::exp(-forward.value / kPlateCutOff);
-  const Sloped plate_amps = cathode * chained(1 - off, off / kPlateCutOff, forward);
-  amps[k] = grid_amps.value;
-  slopes[2 * k] = grid_amps.d0;
-  slopes[2 * k + 1] = grid_amps.d1;
-  amps[k + 1] = plate_amps.value;
-  slopes[2 * k + 2] = plate_amps.d0;
-  slopes[2 * k + 3] = plate_amps.d1;
-}
 
 // A JFET's channel current for gate volts above and below, already of N polarity.
 Sloped channel(const Jfet &j, double gs, double gd) {
@@ -180,6 +149,38 @@ Vec4 bounded_exp(Vec4 x) {
   const Vec4 top = all4(200.), bottom = all4(-300.);
   x = x > top ? top : x;
   return exp4(x < bottom ? bottom : x);
+}
+
+// ln(1 + e), right for an e far below 1 too.
+Vec4 log_of_one_more(Vec4 e) {
+  const Vec4 sum = 1. + e, kept = sum - 1.;
+  return kept == 0. ? e : log4(sum) * e / kept;
+}
+
+void evaluate_triode(const Triode &t, const double *volts, double *amps, double *slopes) {
+  const int k = t.port;
+  const Sloped plate{volts[k + 1], 0, 1};
+  const Sloped forward = volts[k + 1] >= 0 ? plate : Sloped{0, 0, 0};
+  Vec4 z = t.sharpness * (volts[k] + t.by_plate * volts[k + 1]);
+  z[Triode::kSpare] = -forward.value / kPlateCutOff;
+  const Vec4 e = bounded_exp(z), base = log_of_one_more(e) / t.sharpness;
+  const Vec4 value = t.gain * bounded_exp(t.power * log4(base));
+  const Vec4 by_grid = value * t.power * e / (base * (1. + e)), by_plate = by_grid * t.by_plate;
+  auto lane = [&](int n) { return Sloped{value[n], by_grid[n], by_plate[n]}; };
+
+  const double x = forward.value / t.blend_volts, share = 1 / (1 + x * x);
+  const Sloped blend = chained(share, -2 * x / t.blend_volts * share * share, forward);
+  const Sloped low = lane(Triode::kLow), high = lane(Triode::kHigh), grid = lane(Triode::kGrid);
+  Sloped cathode = high + blend * (low - high) - grid;
+  if (cathode.value < 0) cathode = {0, 0, 0};
+  const double off = e[Triode::kSpare];
+  const Sloped plate_amps = cathode * chained(1 - off, off / kPlateCutOff, forward);
+  amps[k] = grid.value;
+  slopes[2 * k] = grid.d0;
+  slopes[2 * k + 1] = 0;
+  amps[k + 1] = plate_amps.value;
+  slopes[2 * k + 2] = plate_amps.d0;
+  slopes[2 * k + 3] = plate_amps.d1;
 }
 
 void junction_volts(const int *port, Vec4 polarity, const double *volts, Vec4 *v) {
@@ -548,7 +549,7 @@ double DeviceBank::limit(const double *from, double *to) const {
   return moved;
 }
 
-void DeviceBank::set_knees(const std::vector<double> &resistance) {
+void DeviceBank::set_knees(const Doubles &resistance) {
   auto knee = [&](int port, double saturation, double emission_volts) {
     return knee_of(resistance[port], saturation, emission_volts);
   };
@@ -568,8 +569,8 @@ void DeviceBank::set_supply(double share) {
   for (RailClamp &d : clamps) d.set_supply(share);
 }
 
-std::vector<double> DeviceBank::lead_limits() const {
-  std::vector<double> lead(kMaxPorts + 4, 0.);
+Doubles DeviceBank::lead_limits() const {
+  Doubles lead(kMaxPorts + 4, 0.);
   for (const Diode &d : diodes) lead[d.port] = kEFolds * d.emission_volts;
   for (const DiodePair &d : pairs) lead[d.port] = kEFolds * d.emission_volts;
   for (const Bjt &d : bjts) {
@@ -586,6 +587,15 @@ std::vector<double> DeviceBank::lead_limits() const {
   for (const RailClamp &d : clamps) lead[d.port] = kEFolds * d.emission_volts;
   for (const Triode &d : triodes) lead[d.port] = lead[d.port + 1] = kEFolds * kTriodeLead;
   return lead;
+}
+
+// A transistor's collector and a triode's plate: every other port bends within a volt.
+std::vector<Straight> DeviceBank::straights() const {
+  std::vector<Straight> found(kMaxPorts, {1, -HUGE_VAL});
+  for (const Bjt &d : bjts)
+    found[d.port + 1] = {d.p[Bjt::kPolarity], d.knee[1] - kShut / d.p[Bjt::kReverseSlope]};
+  for (const Triode &d : triodes) found[d.port + 1] = {-1, -kPlateStraight};
+  return found;
 }
 
 }  // namespace solum

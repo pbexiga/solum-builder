@@ -132,9 +132,12 @@ def version_of(text: str) -> tuple[int, int, int] | None:
 
 
 def is_newer(version: str, current: str = __version__) -> bool:
-    """Whether `version` comes after `current`, by numbers (`1.10.0` after `1.9.0`)."""
-    new, now = version_of(version), version_of(current)
-    return new is not None and now is not None and new > now
+    """Whether `version` comes after `current`, by numbers (`1.10.0` after `1.9.0`). A build
+    on the way to a version (`2.0.0-dev`, D-901) comes just before it."""
+    new, now = version_of(version), version_of(current.removesuffix("-dev"))
+    if new is None or now is None:
+        return False
+    return new >= now if current.endswith("-dev") else new > now
 
 
 _GITHUB_REMOTE = re.compile(

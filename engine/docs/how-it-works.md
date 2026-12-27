@@ -89,7 +89,7 @@ A sound card waits for the busiest block, not the average. At any knobs that is 
 
 The same source built to WebAssembly (`build.sh PREFIX WORKDIR wasm`) costs about twice the AVX2 build on a PC, a fifth more than the native one on Apple's M4 Pro, and plays a hard-picked note the same, within a millionth of the peak. Timed inside the browser's audio thread, playing live, in its own blocks of 128 samples at 48 kHz (2.7 ms to work one out). Percent of one core, the 1 V note: the average with the knobs as drawn, then the busiest block at the dearest knobs found.
 
-| | 5800X3D, native | Chromium 161 | Firefox 160 | M4 Pro, native | Safari 27 |
+| | PC: native | PC: Chromium 161 | PC: Firefox 160 | Mac: native | Mac: Safari 27 |
 |---|---|---|---|---|---|
 | BD-2 (Aion) | 15, 34 | 33, 72 | 37, 77 | 12, 30 | 14, 34 |
 | BD-2 | 16, 32 | 31, 65 | 35, 68 | 12, 26 | 14, 31 |
@@ -100,7 +100,7 @@ The same source built to WebAssembly (`build.sh PREFIX WORKDIR wasm`) costs abou
 | Tube Screamer | 4, 8 | 10, 15 | 9, 15 | 3, 5 | 3, 7 |
 | Fuzz Face | 4, 5 | 9, 12 | 9, 14 | 3, 4 | 4, 5 |
 
-These blocks are twice as long as those above, so a hard moment weighs less in them.
+The PC is a Ryzen 7 5800X3D on Linux, the Mac an M4 Pro. No browser was timed on both, so the table compares computers, not browsers. These blocks are twice as long as those above, so a hard moment weighs less in them.
 
 - **No starter is too heavy** for a hard-picked note on either computer, and not one block came late.
 - **On the Mac there is room to spare**, on battery too: the BD-2s take a third of a core, every other starter 21 or less. Now and then a block of any pedal took half its time, light ones too: the computer's doing, not the pedal's.

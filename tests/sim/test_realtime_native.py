@@ -190,6 +190,51 @@ def test_jfet_follower_against_ngspice(engine: NativeNgspice, library: Library) 
     assert np.abs(e.process(sine(500, 1.0, 0.01))[:, 0] - reference).max() < 1e-3
 
 
+@pytest.mark.parametrize("sign", [1, -1], ids=["N", "P"])
+def test_a_mosfet_conducts_both_ways(engine: NativeNgspice, library: Library, sign: int) -> None:
+    """A switch held half open with the signal through it: its drain above its source and below,
+    LAMBDA, THETA and MTRIODE at work, and 2 nF at its gate that moves. The body diode is an
+    element of its own."""
+    lines = (f"VG g1 0 {3 * sign}\nR1 in d 1000\nR2 s 0 1000\nRG g1 g 10000\nM1 d g s N\n"
+             f".model N VDMOS({'pchan ' * (sign < 0)}vto={2 * sign} kp=5e-3 lambda=0.03 theta=0.1 "
+             "ksubthres=0.2 subshift=0.05 mtriode=1.5 rd=2 rs=3 rg=50 cgs=1e-10 cgdmin=1e-10 "
+             "cgdmax=2e-9 a=0.5 cjo=0 is=1e-13)")  # fmt: skip
+    reference = spice_plays(engine, lines, "s", 4.0, 1000, 0.01)
+    at_rest = 1e-10 + 1.9e-9 * (math.pi / 2 + math.tanh(1.5)) / (1 + math.pi / 2)  # gate 3 V up
+    ends = "s d" if sign > 0 else "d s"
+    e = playing(f"V VG g1 0 {3 * sign} 0\nV VIN in 0 0 1\nR R1 in d 1000\nR R2 s 0 1000\n"
+                f"R RG g1 g 10000\nD D1 {ends} 1e-13 1 0 0 0\n"
+                f"M M1 d g s {sign} {2 * sign} 5e-3 0.03 0.1 0.2 0.05 1.5 2 3 50 1e-10 {at_rest} "
+                "1e-10 2e-9 0.5\n", "s", library=library)  # fmt: skip
+    out = e.process(sine(1000, 4.0, 0.01))[:, 0]
+    assert reference.max() > 0.5 and reference.min() < -0.5
+    assert np.abs(out - reference).max() < 5e-3
+
+
+def test_a_power_mosfets_gate_charge_moves(engine: NativeNgspice) -> None:
+    """An IRF740 as a boost, 2 nF from its drain to its gate that a loud note turns up and down.
+    Here and not with the drawn circuits: at its usual tolerance ngspice's own answer moves by
+    0.3 dB with its step."""
+    lines = ("VCC vcc 0 9\nR9 in i 10000\nC1 i g 1e-7\nR1 vcc g 1e6\nR2 g 0 1e6\nR3 vcc d 4700\n"
+             "R4 s 0 1000\nC3 s 0 1e-5\nM1 d g s N\n.model N VDMOS(vto=4.2612 kp=10.63 "
+             "ksubthres=0.32888 mtriode=0.89385 lambda=0.0028292 rs=0.030822 rd=0.32065 "
+             "cgs=1.1467e-09 cgdmax=2.238e-09 cgdmin=1e-14 a=0.51919 cjo=0)")  # fmt: skip
+    reference = spice_plays(engine, lines, "d", 1.0, 200, 0.05)
+    start = ("V VCC vcc 0 9 0\nV VIN in 0 0 1\nR R9 in i 10000\nC C1 i g 1e-7\nR R1 vcc g 1e6\n"
+             "R R2 g 0 1e6\nR R3 vcc d 4700\nR R4 s 0 1000\nC C3 s 0 1e-5\n"
+             "M M1 d g s 1 4.2612 10.63 0.0028292 0 0.32888 0 0.89385 0.32065 0.030822 0 "
+             "1.1467e-09 ")  # fmt: skip
+    gate, drain = playing(f"{start}0 0 0 1\n", "g", "d", library=FASTEST).process([0.0])[0]
+    x, swing = 0.51919 * (gate - drain), 2.238e-09 / (1 + math.pi / 2)
+    farads = 2.238e-09 - swing + swing * (math.tanh(x) if x > 0 else math.atan(x))
+    moves = playing(f"{start}{farads} 1e-14 2.238e-09 0.51919\n", "d", library=FASTEST)
+    stays = playing(f"{start}{farads} 0 0 1\n", "d", library=FASTEST)
+    x200 = sine(200, 1.0, 0.05)
+    off = [np.sqrt(np.mean((e.process(x200)[:, 0] - reference) ** 2)) for e in (moves, stays)]
+    assert np.ptp(reference) > 2
+    assert off[0] < 0.01 and off[1] > 0.05, off
+
+
 def test_opamp_gain_and_clipping(library: Library) -> None:
     e = playing(GAIN_OF_11, library=library)
     assert abs(e.transfer([100])[0]) == pytest.approx(11, rel=2e-3)

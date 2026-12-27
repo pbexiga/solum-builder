@@ -80,6 +80,22 @@ struct Jfet {
   double knee[2] = {0, 0};
 };
 
+// ngspice's VDMOS, without its body diode (a diode of its own). Port 0 is gate-source, port 1
+// gate-drain.
+struct Mosfet {
+  int port;
+  double polarity;  // 1 for N-channel, -1 for P-channel
+  double threshold, gain, lambda, theta;  // VTO of an N-channel, KP, LAMBDA, THETA
+  double softness, shift;                 // KSUBTHRES, SUBSHIFT: how it turns on
+  double triode;                          // MTRIODE
+  // The gate-drain capacitance falls from one value to another as the drain rises past the gate;
+  // with `swing` 0 it stays as it rests.
+  double swing = 0, middle = 0, bend = 1;  // farads either side of `middle`, and A
+  double rest_volts = 0, rest_coulombs = 0, rest_farads = 0;
+  double gate_drain_farads(double volts) const;
+  double gate_drain_coulombs(double volts) const;
+};
+
 // An op-amp's input pair: volts between its inputs to current, at most the tail's.
 struct InputStage {
   int port;
@@ -125,7 +141,7 @@ struct Triode {
   double blend_volts;
 };
 
-// Playing, a transistor's junctions also take the current that changes their charge. The linear
+// Playing, a transistor's junctions (and a MOSFET's gate-drain capacitance) also take the current that changes their charge. The linear
 // network has each junction's capacitance where it rests; what the devices add is the charge
 // beyond that, by the trapezoidal rule: conductance x charge - history.
 struct Charging {
@@ -142,6 +158,7 @@ class DeviceBank {
   std::vector<DiodePair> pairs;
   std::vector<Bjt> bjts;
   std::vector<Jfet> jfets;
+  std::vector<Mosfet> mosfets;
   std::vector<InputStage> inputs;
   std::vector<Ota> otas;
   std::vector<RailClamp> clamps;

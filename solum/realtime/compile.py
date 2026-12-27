@@ -21,9 +21,11 @@ from solum.circuit.schema import (
     Circuit,
     Diode,
     HvModule,
+    Inverter,
     Jfet,
     Led,
     Mc34063,
+    Mosfet,
     Opamp,
     Ota,
     Part,
@@ -49,11 +51,6 @@ from solum.realtime.cards import (
 from solum.realtime.straight import Line, straight_line
 from solum.units import parse_spice_number, parse_value
 
-# part type → what it is, for those the engine has no element for (yet)
-_NOT_YET = {
-    "inverter": "a CMOS inverter",
-    "mosfet": "a MOSFET",
-}
 # chips that only make a supply: the netlist has each averaged, and the engine plays that as the
 # straight line it is at rest (D-1011)
 _SUPPLY_CHIPS = ChargePump | HvModule | Mc34063 | Regulator | Timer
@@ -166,8 +163,6 @@ class _Writer:
         part = self.circuit.part(ref) if ref else None
         if ref in self.switches and words[0][0].upper() == "M":
             return None
-        if part is not None and part.type in _NOT_YET:
-            return f"{part.ref} is {_NOT_YET[part.type]}, which the live engine can't play yet."
         try:
             if words[0][0].upper() == "X":
                 assert part is not None
@@ -207,6 +202,8 @@ class _Writer:
                 self._bjt(words[:4], cards[words[4].lower()])
             case "J":
                 self._jfet(words[:4], cards[words[4].lower()])
+            case "M":
+                self._mosfet(words, cards)
             case _:
                 raise Unreadable("a card with formulas in it")
 
@@ -254,25 +251,45 @@ class _Writer:
 
     def _subcircuit(self, part: Part, words: tuple[str, ...]) -> None:
         name, *nodes, _ = words
-        assert isinstance(part, Opamp | Ota | Triode | Diode | Led | Bjt | Jfet)
+        assert isinstance(part, Opamp | Inverter | Ota | Triode | Diode | Led | Bjt | Jfet | Mosfet)
         model = self.models.get(part.model)
         if isinstance(part, Opamp):
             self._opamp(name, dict(zip(model.info.pins, nodes, strict=True)), model)
         elif isinstance(part, Ota):
             self._ota(name, dict(zip(model.info.pins, nodes, strict=True)), model)
+        elif isinstance(part, Inverter):
+            self._inverter(name, dict(zip(model.info.pins, nodes, strict=True)), model)
         elif isinstance(part, Triode):
             self._triode(name, dict(zip(model.info.pins, nodes, strict=True)), model)
         else:
             self._opened(name, nodes, subcircuit(model))
 
-    def _opened(self, name: str, nodes: list[str], sub: Subcircuit) -> None:
+    def _inverter(self, name: str, pins: Mapping[str, str], model: Model) -> None:
+        """Its transistors and its input's diode. Its output never leaves its supply, so the
+        diodes that would stop it there are only their capacitance."""
+        high, low = pins["V+"], pins["V-"]
+        if pins["in"] in (high, low) and pins["out"] in self.alone:  # a spare
+            return
+        sub = subcircuit(model)
+        ends = dict(zip(model.info.pins, sub.nodes, strict=True))
+        supply = {ends["V+"], ends["V-"]}
+        sub.elements = [e for e in sub.elements if e[0][0] != "d" or set(e[1:3]) != supply]
+        self._opened(name, list(pins.values()), sub, body_diodes=False)
+
+    def _opened(
+        self, name: str, nodes: list[str], sub: Subcircuit, body_diodes: bool = True
+    ) -> None:
         """A subcircuit of plain elements (a zener's diodes and source), each on its own."""
         outside = dict(zip(sub.nodes, nodes, strict=True)) | {"0": "0"}
         cards = {k: replace(c, name=f"{name}.{k}") for k, c in sub.models.items()}
         for inner, *words in sub.elements:
-            count = 3 if inner[0] in "qj" else 2
+            count = 3 if inner[0] in "qjm" else 2
             placed = [outside.get(n, f"{name}.{n}".lower()) for n in words[:count]]
-            self._element((f"{inner[0]}{name}_{inner}", *placed, *words[count:]), cards)
+            opened = (f"{inner[0]}{name}_{inner}", *placed, *words[count:])
+            if inner[0] == "m":
+                self._mosfet(opened, cards, body_diodes)
+            else:
+                self._element(opened, cards)
 
     # ---- devices ----
 
@@ -342,6 +359,42 @@ class _Writer:
         self._add("J", name, d, g, s, sign, k.get("vto", -2.0), k.get("beta", 1e-4),
                   k.get("lambda", 0.0), k.get("is", 1e-14), k.get("rd", 0.0), k.get("rs", 0.0),
                   cgs, cgd)  # fmt: skip
+
+    def _mosfet(
+        self, words: tuple[str, ...], cards: Mapping[str, ModelCard], body_diode: bool = True
+    ) -> None:
+        """ngspice's VDMOS, its own defaults where the card is silent. `body_diode`: whether it
+        may conduct; its capacitance is there either way."""
+        name, d, g, s, model, *more = words
+        card = cards.get(model.lower())
+        if card is None or card.type != "VDMOS" or more:
+            raise Unreadable("a MOSFET card of another kind than VDMOS")
+        k = numbers(card)
+        if "rq" in k and "vq" in k:
+            raise Unreadable("a MOSFET card with quasi-saturation (RQ and VQ)")
+        sign = -1 if "pchan" in card.params else 1
+        farads = k.get("cgdmin", 2e-11), k.get("cgdmax", 2e-9), k.get("a", 1.0)
+        self._add(
+            "M", name, d, g, s, sign, k.get("vto", 3.0 * sign), k.get("kp", 25.0 + 10 * sign),
+            k.get("lambda", 0.0), k.get("theta", 0.0), k.get("ksubthres", 0.1),
+            k.get("subshift", 0.0), k.get("mtriode", 1.0), k.get("rd", 0.0), k.get("rs", 0.0),
+            k.get("rg", 0.0), k.get("cgs", 1.4e-9),
+            _gate_drain(*farads, sign * self._across(g, d)), *farads,
+        )  # fmt: skip
+        if k.get("rds"):
+            self._add("R", f"R{name}ds", d, s, k["rds"])
+        ends = (s, d) if sign > 0 else (d, s)
+        junction = {"cjo": 5e-10, "vj": 0.8} | {
+            x: k[x] for x in ("is", "n", "bv", "cjo", "vj", "m", "fc") if x in k
+        }
+        if body_diode:
+            said = {x: str(v) for x, v in junction.items()} | {"rs": str(k.get("rb", 0.0))}
+            self._diode(f"D{name}", *ends, ModelCard(f"{card.name}.body", "D", said))
+        else:
+            volts = self._across(*ends)
+            resting = _junction(junction["cjo"], junction["vj"], junction.get("m", 0.5),
+                                junction.get("fc", 0.5), volts)  # fmt: skip
+            self._add("C", f"C{name}", *ends, resting)
 
     def _triode(self, name: str, pins: Mapping[str, str], model: Model) -> None:
         k = model.info.params
@@ -443,6 +496,13 @@ def _source(words: tuple[str, ...]) -> tuple[float, float]:
     said = " ".join(words[3:]).upper().split()
     values = dict(zip(said[::2], said[1::2], strict=True)) if len(said) > 1 else {"DC": said[0]}
     return parse_spice_number(values.get("DC", "0")), parse_spice_number(values.get("AC", "0"))
+
+
+def _gate_drain(least: float, most: float, bend: float, volts: float) -> float:
+    """A VDMOS's gate-drain capacitance with its gate `volts` over its drain."""
+    swing = (most - least) / (1 + math.pi / 2)
+    x = bend * volts
+    return most - swing + swing * (math.tanh(x) if x > 0 else math.atan(x))
 
 
 def _junction(farads: float, potential: float, grading: float, fc: float, volts: float) -> float:

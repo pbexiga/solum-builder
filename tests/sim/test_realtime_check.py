@@ -37,10 +37,11 @@ def test_a_silent_circuit_has_no_harmonics_to_compare(engine: NativeNgspice) -> 
 
 
 def test_one_it_doesnt(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    b = CircuitBuilder("mosfet").rail("V+", 9.0).part("IN", "guitar", "in")
+    b = CircuitBuilder("breaks down").rail("V+", 110.0).part("IN", "guitar", "in")
     b.part("R1", "resistor", "V+", "d", value="1k").part("R2", "resistor", "in", "0", value="1M")
-    b.part("Q1", "mosfet", "d", "in", "0", model="2N7000").part("OUT", "amp", "d")
-    path = tmp_path / "mosfet.json"
+    b.part("D1", "diode", "0", "d", model="1N4148").part("OUT", "amp", "d")
+    path = tmp_path / "breaks-down.json"
     path.write_text(json.dumps(circuit_to_dict(b.build())))
     assert cli.main(["live", str(path)]) == 1
-    assert "Q1 is a MOSFET, which the live engine can't play yet." in capsys.readouterr().out
+    said = "D1 uses 1N4148: a diode that breaks down at 100 V, which the live engine can't play."
+    assert said in capsys.readouterr().out

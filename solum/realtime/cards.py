@@ -14,7 +14,7 @@ THERMAL_VOLTS = 0.025864926  # kT/q at 27 °C, ngspice's
 # parameters ngspice takes under a second name
 _ALIASES = {
     "cj0": "cjo", "pb": "vj", "mj": "m", "vt0": "vto", "va": "vaf", "vb": "var", "ik": "ikf",
-    "pe": "vje", "me": "mje", "pc": "vjc", "mc": "mjc",
+    "pe": "vje", "me": "mje", "pc": "vjc", "mc": "mjc", "vth0": "vto",
 }  # fmt: skip
 
 

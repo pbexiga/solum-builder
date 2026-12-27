@@ -8,7 +8,10 @@ namespace {
 
 constexpr double kTriodeStep = 2;  // volts a grid may rise in one solver step
 constexpr double kTriodeLead = 1;
+constexpr double kGateLead = 1;
+constexpr double kAtBend = .1;  // this near it, in KSUBTHRES, a MOSFET is at its bend
 constexpr double kEFolds = 1.2;  // see lead_limits
+constexpr double kLeastDrag = .1;  // THETA's divisor, far past where a gate is driven
 constexpr double kPlateCutOff = .1;  // volts over which a triode's current starts at 0 V
 
 // Where a junction conducts: the volts at which its slope meets the resistance its port sees.
@@ -104,6 +107,40 @@ void evaluate_jfet(const Jfet &j, const double *volts, const double *exponential
   slopes[2 * k + 1] = id.d1;
   slopes[2 * k + 2] = -id.d0;
   slopes[2 * k + 3] = drain / kThermalVolts - id.d1;
+}
+
+void evaluate_mosfet(const Mosfet &d, const double *volts, double *amps, double *slopes) {
+  const int k = d.port;
+  const double gs = d.polarity * volts[k], gd = d.polarity * volts[k + 1], ds = gs - gd;
+  const bool reversed = ds < 0;
+  const double sign = reversed ? -1 : 1;
+
+  // the gate's volts past the threshold, fading out below it
+  const double z = ((reversed ? gd : gs) - d.threshold - d.shift) / d.softness;
+  const double e = z > 40 ? 0 : std::exp(z), on = z > 40 ? 1 : e / (1 + e);
+  const double over = d.softness * (z > 40 ? z : std::log1p(e));
+
+  const double across = d.triode * std::fabs(ds);
+  const bool saturated = over <= across;
+  const double shape = saturated ? .5 * over * over : across * (over - .5 * across);
+  const double by_over = (saturated ? over : across) * on;
+  const double by_across = saturated ? 0 : (over - across) * d.triode;
+
+  // as ngspice has it, LAMBDA and THETA see the volts with their sign, reversed too
+  const double drag = std::max(1 + d.theta * gs, kLeastDrag);
+  const double gain = d.gain * std::max(1 + d.lambda * ds, 0.) / drag;
+  const double by_lambda = shape * d.gain * d.lambda / drag;
+  const double id = sign * gain * shape;
+  const double by_gd =
+      sign * (gain * ((reversed ? by_over : 0) - sign * by_across) - by_lambda);
+  const double by_gs = sign * (gain * ((reversed ? 0 : by_over) + sign * by_across) + by_lambda -
+                               gain * shape * d.theta / drag);
+  amps[k] = d.polarity * id;
+  amps[k + 1] = -d.polarity * id;
+  slopes[2 * k] = by_gs;
+  slopes[2 * k + 1] = by_gd;
+  slopes[2 * k + 2] = -by_gs;
+  slopes[2 * k + 3] = -by_gd;
 }
 
 // `exponentials`: of the inputs' volts (without their sign), and of the bias pin's.
@@ -214,6 +251,19 @@ InputStage::Curve InputStage::jfet_curve(double beta, double tail) {
   return c;
 }
 
+// ngspice's DevCapVDMOS: a tanh with the gate above the drain, an arctangent below.
+double Mosfet::gate_drain_farads(double volts) const {
+  const double x = bend * volts;
+  return middle + swing * (x > 0 ? std::tanh(x) : std::atan(x));
+}
+
+double Mosfet::gate_drain_coulombs(double volts) const {
+  const double x = bend * volts;
+  const double area = x > 0 ? x + std::log1p(std::exp(-2 * x)) - std::log(2.)
+                            : x * std::atan(x) - .5 * std::log1p(x * x);
+  return middle * volts + swing * area / bend;
+}
+
 void RailClamp::set_supply(double share) {
   high = std::max(share * half_supply - headroom_high, .01);
   low = std::max(share * half_supply - headroom_low, .01);
@@ -225,6 +275,7 @@ void DeviceBank::each_port(Visit visit) {
   for (auto &d : pairs) visit(d.port, false);
   for (auto &d : bjts) visit(d.port, true);
   for (auto &d : jfets) visit(d.port, true);
+  for (auto &d : mosfets) visit(d.port, true);
   for (auto &d : inputs) visit(d.port, false);
   for (auto &d : otas) visit(d.port, true);
   for (auto &d : clamps) visit(d.port, false);
@@ -262,13 +313,33 @@ void DeviceBank::evaluate(const double *volts, double *amps, double *slopes,
   for (const BjtFour &q : fours_) evaluate_bjts(q, volts, amps, slopes, charging);
   evaluate_junctions(volts, amps, slopes);
   for (const Triode &t : triodes) evaluate_triode(t, volts, amps, slopes);
+  for (const Mosfet &d : mosfets) {
+    evaluate_mosfet(d, volts, amps, slopes);
+    if (!charging || d.swing == 0) continue;
+    const int k = d.port + 1;
+    const double v = d.polarity * volts[k];
+    const double coulombs = d.polarity * (d.gate_drain_coulombs(v) - d.rest_coulombs -
+                                          d.rest_farads * (v - d.rest_volts));
+    const double farads = d.gate_drain_farads(v) - d.rest_farads;
+    amps[k] += charging->conductance * coulombs - charging->history[k];
+    slopes[2 * k + 1] += charging->conductance * farads;
+    charging->coulombs[k] = coulombs;
+    charging->farads[k] = farads;
+    charging->volts[k] = volts[k];
+  }
 }
 
 bool DeviceBank::hold_charge() const {
-  return std::any_of(bjts.begin(), bjts.end(), [](const Bjt &d) { return d.holds_charge(); });
+  return std::any_of(bjts.begin(), bjts.end(), [](const Bjt &d) { return d.holds_charge(); }) ||
+         std::any_of(mosfets.begin(), mosfets.end(), [](const Mosfet &d) { return d.swing != 0; });
 }
 
 void DeviceBank::set_rest(const double *volts) {
+  for (Mosfet &d : mosfets) {
+    d.rest_volts = d.polarity * volts[d.port + 1];
+    d.rest_coulombs = d.gate_drain_coulombs(d.rest_volts);
+    d.rest_farads = d.gate_drain_farads(d.rest_volts);
+  }
   for (BjtFour &q : fours_) {
     Vec4 v[2];
     junction_volts(q.port, q.p[Bjt::kPolarity], volts, v);
@@ -444,6 +515,14 @@ double DeviceBank::limit(const double *from, double *to) const {
     junction(d.port, d.polarity, kThermalVolts, d.knee[0]);
     junction(d.port + 1, d.polarity, kThermalVolts, d.knee[1]);
   }
+  // its channel bends where either end crosses the threshold: stop there on the way over
+  for (const Mosfet &d : mosfets)
+    for (int port = d.port; port <= d.port + 1; port++) {
+      const double bend = d.polarity * (d.threshold + d.shift);
+      const double x = to[port] - bend, old = from[port] - bend;
+      if (x * old < 0 && std::fabs(x) > d.softness && std::fabs(old) > kAtBend * d.softness)
+        set(port, bend);
+    }
   for (const RailClamp &d : clamps) {
     const double x = to[d.port], old = from[d.port];
     if (x - d.high > d.knee)
@@ -498,6 +577,7 @@ std::vector<double> DeviceBank::lead_limits() const {
     lead[d.port + 1] = kEFolds * 1 / d.p[Bjt::kReverseSlope];
   }
   for (const Jfet &d : jfets) lead[d.port] = lead[d.port + 1] = kEFolds * kThermalVolts;
+  for (const Mosfet &d : mosfets) lead[d.port] = lead[d.port + 1] = kEFolds * kGateLead;
   for (const InputStage &d : inputs) lead[d.port] = kEFolds * .5 * d.most_amps / d.conductance;
   for (const Ota &d : otas) {
     lead[d.port] = kEFolds * kThermalVolts;

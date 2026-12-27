@@ -225,19 +225,54 @@ def test_an_op_amp_wired_otherwise_isnt_taken_for_the_usual_macromodel() -> None
             macromodel(subcircuit(changed))
 
 
-@pytest.mark.parametrize(
-    ("ref", "kind", "model", "what"),
-    [
-        ("Q1", "mosfet", "2N7000", "a MOSFET"),
-    ],
-)
-def test_parts_it_has_no_element_for(ref: str, kind: str, model: str, what: str) -> None:
-    b = simple().rail("V+", 18.0).part("R1", "resistor", "in", "out", value="1k")
-    with pytest.raises(NotPlayable) as refused:
-        compile_circuit(b.part(ref, kind, "out", "in", "0", model=model).build(), LIBRARY, {})
-    [reason] = refused.value.reasons
-    assert reason.ref == ref
-    assert reason.text == f"{ref} is {what}, which the live engine can't play yet."
+def mosfet(model: str) -> Circuit:
+    b = simple().rail("V+", 9.0).part("R1", "resistor", "V+", "out", value="1k")
+    return b.part("Q1", "mosfet", "out", "in", "0", model=model).build()
+
+
+def test_a_mosfet_and_its_body_diode() -> None:
+    """2N7000 with its drain 5 V over its gate: 37.3 pF falls by an arctangent to 6.4. Its body
+    diode's 26.5 pF is 5 V backwards: / (1 + 5 / 1.0171)^0.40407."""
+    got = lines(mosfet("2N7000"), {"out": 5.0, "in": 0.0, "V+": 9.0})
+    kind, *nodes = got["M_Q1"][:4]
+    values = [float(x) for x in got["M_Q1"][4:]]
+    assert (kind, nodes) == ("M", ["out", "in", "0"])
+    assert values[:8] == [1, 2.3973, 0.4838, 1e-06, 0, 0.24488, 0, 1.1919]
+    assert values[8:12] == [1.0117e-06, 1.0742, 0, 1.7221e-11]
+    swing = (3.7315e-11 - 2.0146e-12) / (1 + math.pi / 2)
+    assert values[12] == pytest.approx(3.7315e-11 - swing - swing * math.atan(0.30204 * 5))
+    assert values[13:] == [2.0146e-12, 3.7315e-11, 0.30204]
+    assert got["DM_Q1"][:6] == ["D", "0", "out", "9.1033e-13", "1.1464", "0.12828"]
+    assert float(got["DM_Q1"][6]) == pytest.approx(2.6453e-11 / (1 + 5 / 1.0171) ** 0.40407)
+
+
+def test_a_p_channel_card_that_says_little() -> None:
+    """ngspice's own defaults, an IRF9540's; the body diode turned round."""
+    library = with_card("2N7000", "MINE", ".model MINE VDMOS(pchan rds=1meg)")
+    got = lines(mosfet("MINE"), {"out": 0.0, "in": 0.0}, library)
+    values = [float(x) for x in got["M_Q1"][4:]]
+    assert values[:8] == [-1, -3, 15, 0, 0, 0.1, 0, 1]
+    assert values[11] == 1.4e-9 and values[13:] == [2e-11, 2e-9, 1]
+    assert got["DM_Q1"][1:5] == ["out", "0", "1e-14", "1"]
+    assert got["RM_Q1ds"] == ["R", "out", "0", "1000000"]
+
+
+def test_a_4049s_inverters_are_two_mosfets_each() -> None:
+    """No diodes but the input's: the output's are capacitors, the supply's is nothing. Units
+    with nothing on them but a grounded input are left out."""
+    b = simple().rail("V+", 9.0).part("R1", "resistor", "in", "out", value="1M")
+    b.part("IC1A", "inverter", "in", "out", model="CD4049UB", half="a")
+    for unit in "bcdef":
+        b.part(f"IC1{unit.upper()}", "inverter", pins={"in": "0"}, model="CD4049UB", half=unit)
+    got = lines(b.build(), {"V+": 9.0, "in": 4.0, "out": 4.0})
+    chip = {n: w for n, w in got.items() if "IC1" in n}
+    assert {n: w[0] for n, w in chip.items()} == {
+        "mX_IC1A_mn": "M", "CmX_IC1A_mn": "C", "mX_IC1A_mp": "M", "CmX_IC1A_mp": "C",
+        "dX_IC1A_din": "D"}  # fmt: skip
+    assert chip["mX_IC1A_mn"][1:6] == ["out", "in", "0", "1", "1.3915"]
+    assert chip["mX_IC1A_mp"][1:6] == ["out", "in", "v_", "-1", "-0.43687"]
+    assert chip["CmX_IC1A_mp"][1:3] == ["out", "v_"]
+    assert float(chip["CmX_IC1A_mp"][3]) == pytest.approx(4.6998e-12 / (1 + 5 / 0.8) ** 0.5)
 
 
 def ota(model: str, **pins: str) -> Circuit:
@@ -362,13 +397,12 @@ def test_an_inverting_pump_is_a_resistor_and_what_it_draws() -> None:
 def test_a_boosts_mosfet_is_left_out_and_no_other() -> None:
     circuit = starter("king-nothing")
     rest = {"V+": 12.0}
-    assert "Q102" not in compile_circuit(circuit, LIBRARY, rest).text
-    with pytest.raises(NotPlayable, match="Q9 is a MOSFET"):
-        b = CircuitBuilder("more").part("Q9", "mosfet", "V+", "0", "0", model="2N7000")
-        data = circuit_to_dict(circuit)
-        for kind in ("parts", "labels"):  # clear of the drawing
-            data[kind] += [{**i, "pos": [i["pos"][0], i["pos"][1] + 9000]} for i in b.data()[kind]]
-        compile_circuit(parse_circuit(data), LIBRARY, rest)
+    b = CircuitBuilder("more").part("Q9", "mosfet", "V+", "0", "0", model="2N7000")
+    data = circuit_to_dict(circuit)
+    for kind in ("parts", "labels"):  # clear of the drawing
+        data[kind] += [{**i, "pos": [i["pos"][0], i["pos"][1] + 9000]} for i in b.data()[kind]]
+    text = compile_circuit(parse_circuit(data), LIBRARY, rest).text
+    assert "Q102" not in text and "M_Q9" in text
 
 
 def test_a_diode_that_would_break_down_on_what_a_boost_makes() -> None:
@@ -382,12 +416,12 @@ def test_a_diode_that_would_break_down_on_what_a_boost_makes() -> None:
 
 
 def test_every_part_in_the_way_is_named_at_once() -> None:
-    b = simple().rail("V+", 9.0).part("R1", "resistor", "in", "out", value="1k")
-    for ref in ("Q1", "Q2"):
-        b.part(ref, "mosfet", "out", "in", "0", model="2N7000")
+    b = simple().rail("V+", 110.0).part("R1", "resistor", "in", "out", value="1k")
+    for ref in ("D1", "D2"):
+        b.part(ref, "diode", "0", "out", model="1N4148")
     with pytest.raises(NotPlayable) as refused:
         compile_circuit(b.build(), LIBRARY, {})
-    assert [r.ref for r in refused.value.reasons] == ["Q1", "Q2"]
+    assert [r.ref for r in refused.value.reasons] == ["D1", "D2"]
 
 
 @pytest.mark.parametrize(
@@ -395,6 +429,8 @@ def test_every_part_in_the_way_is_named_at_once() -> None:
     [
         ("2SK209-GR", "jfet", ".model MINE NJF(level=2 vto=-1 beta=1m)", "a level 2 card"),
         ("2SK209-GR", "jfet", ".model MINE NJF(vto=-1 beta=1m b=0.3)", "a B or an N of its own"),
+        ("2N7000", "mosfet", ".model MINE NMOS(vto=2 kp=0.1)", "another kind than VDMOS"),
+        ("2N7000", "mosfet", ".model MINE VDMOS(vto=2 rq=1 vq=5)", "quasi-saturation"),
         ("1N4148", "diode", ".model MINE D(is=1n bv=5.1)", "a diode that breaks down at 5.1 V"),
         ("BAT41", "diode", ".subckt MINE 1 2\nB1 1 2 I=V(1,2)\n.ends", "formulas in it"),
         ("BAT41", "diode", ".subckt MINE 1 2 params: x=1\nR1 1 2 1\n.ends", "parameters"),
@@ -405,9 +441,10 @@ def test_every_part_in_the_way_is_named_at_once() -> None:
 )
 def test_cards_it_cant_read(base: str, kind: str, card: str, why: str) -> None:
     b = simple().rail("V+", 9.0).part("R1", "resistor", "in", "out", value="1k")
-    nets = {"jfet": ("V+", "in", "out"), "diode": ("out", "0"), "opamp": ("in", "out", "out"),
-            "ota": ("in", "0", "out", "V+")}  # fmt: skip
-    ref = {"jfet": "Q1", "diode": "D1", "opamp": "U1", "ota": "U1", "triode": "V1A"}[kind]
+    nets = {"jfet": ("V+", "in", "out"), "mosfet": ("V+", "in", "out"), "diode": ("out", "0"),
+            "opamp": ("in", "out", "out"), "ota": ("in", "0", "out", "V+")}  # fmt: skip
+    refs = {"jfet": "Q1", "mosfet": "Q1", "diode": "D1", "triode": "V1A"}
+    ref = refs.get(kind, "U1")
     if kind == "triode":
         b.part("V1A", kind, "V+", "in", "out", model="MINE", half="a")
         b.part("V1B", kind, "V+", "0", "0", model="MINE", half="b")

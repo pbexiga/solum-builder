@@ -19,6 +19,7 @@ from ctypes import POINTER, c_bool, c_char_p, c_double, c_int, c_short, c_void_p
 import numpy as np
 
 from solum.sim.engine import (
+    ANALYSIS_LINE,
     DEFAULT_TIMEOUT,
     EngineStuck,
     EngineUnavailable,
@@ -27,11 +28,14 @@ from solum.sim.engine import (
     SimResult,
     SimTimeout,
     Vector,
+    fell_back,
     prepare_netlist,
+    with_options,
 )
 
 _VF_COMPLEX = 2  # ngspice vector flag: data is in v_compdata
 HALT_WAIT = 5.0  # seconds a halted run gets to stop
+PATIENT = "itl1=5000"  # tries at the operating point when ngspice's 100 aren't enough (D-529)
 RESTART = "Restart Solum Builder (docker compose restart, or stop and start it) to simulate again."
 STUCK_ON_THIS = (
     "The simulator got stuck on this circuit and couldn't be stopped: its DC solve never "
@@ -40,6 +44,10 @@ STUCK_ON_THIS = (
 )
 STUCK_SINCE = "The simulator got stuck on an earlier circuit and can't run. " + RESTART
 _PERCENT = re.compile(r"(\d+(?:\.\d+)?)%")
+
+
+class _FellBack(Exception):
+    """This run's operating point is a transient's, not a solved one (`fell_back`)."""
 
 
 class _NgComplex(ctypes.Structure):
@@ -103,9 +111,11 @@ class NativeNgspice:
         self._path = library_path
         self._lock = threading.Lock()
         self._output: list[str] = []
-        self._finished = threading.Event()  # set when ngspice's background run ends
+        self._finished = threading.Event()  # the wait for a run is over: it ended, or is to stop
+        self._ended = threading.Event()  # ngspice said its background run ended
         self._progress: Callable[[float], None] | None = None
         self._stopped: Exception | None = None  # what the progress callback raised
+        self._stop_fallback = False  # halt the run in hand if it falls back
         self._stuck = False  # a halted run never stopped: nothing runs again (`EngineStuck`)
         # Keep callback objects alive for the life of the engine.
         self._callbacks = (
@@ -145,7 +155,11 @@ class NativeNgspice:
 
     def _on_char(self, text: bytes | None, _ident: int, _user: int | None) -> int:
         if text is not None:
-            self._output.append(text.decode("utf-8", "replace"))
+            line = text.decode("utf-8", "replace")
+            self._output.append(line)
+            if self._stop_fallback and self._stopped is None and fell_back(line):
+                self._stopped = _FellBack()
+                self._finished.set()
         return 0
 
     def _on_stat(self, text: bytes | None, _ident: int, _user: int | None) -> int:
@@ -162,6 +176,7 @@ class NativeNgspice:
 
     def _on_background(self, not_running: bool, _ident: int, _user: int | None) -> int:
         if not_running:
+            self._ended.set()
             self._finished.set()
         return 0
 
@@ -196,19 +211,37 @@ class NativeNgspice:
             self._stuck = False  # it stopped in the end
             self._progress = progress
             try:
-                return self._run_locked(netlist, timeout)
+                return self._solve(prepare_netlist(netlist), timeout)
             finally:
                 self._progress = None
                 if self._exited:
                     self._reload()
 
-    def _run_locked(self, netlist: str, timeout: float | None) -> SimResult:
+    def _solve(self, lines: list[str], timeout: float | None) -> SimResult:
+        """The run. An operating point or a curve that ngspice falls back on is stopped there
+        and run again with more tries, and is an error if those fall back too (D-529). A
+        transient goes on from where the fallback left it: it settles on its own."""
+        if any(m[1].lower() == "tran" for line in lines if (m := ANALYSIS_LINE.match(line))):
+            return self._run_locked(lines, timeout)
+        self._stop_fallback = True
+        try:
+            return self._run_locked(lines, timeout)
+        except _FellBack:
+            if self._stuck:
+                raise EngineStuck(STUCK_ON_THIS) from None
+        finally:
+            self._stop_fallback = False
+        result = self._run_locked(with_options(lines, PATIENT), timeout)
+        if any(map(fell_back, result.log)):
+            raise SimError("The circuit's DC voltages couldn't be worked out.", result.log)
+        return result
+
+    def _run_locked(self, lines: list[str], timeout: float | None) -> SimResult:
         self._output.clear()
         if self._has_circuit:
             self._command("destroy all")
             self._command("remcirc")
             self._has_circuit = False
-        lines = prepare_netlist(netlist)
         array = (c_char_p * (len(lines) + 1))(*(ln.encode() for ln in lines), None)
         self._lib.ngSpice_Circ(array)
         self._has_circuit = True
@@ -223,9 +256,11 @@ class NativeNgspice:
 
     def _run_in_background(self, timeout: float | None) -> None:
         """`bg_run`, waiting at most `timeout` seconds; `bg_halt` and SimError if it's late.
-        If the progress callback raises, the run is halted and that exception raised."""
+        If the progress callback raises, or the operating point falls back while
+        `_stop_fallback`, the run is halted and that exception raised."""
         self._stopped = None
         self._finished.clear()
+        self._ended.clear()
         self._command("bg_run")
         if self._finished.wait(timeout) and self._stopped is None:
             return
@@ -236,6 +271,8 @@ class NativeNgspice:
         # Some DC solves never look at the halt (D-195). ngspice's thread is then still
         # in that solve, and every later run would wait behind it for its whole timeout.
         self._stuck = bool(self._lib.ngSpice_running())
+        if not self._stuck:  # its last word comes just after, and mustn't end the next run
+            self._ended.wait(max(0.0, deadline - time.monotonic()))
         if self._stopped is not None:
             raise self._stopped
         if self._stuck:

@@ -33,7 +33,7 @@ from solum.audio.ir import convolve, load_ir
 from solum.audio.nam import NamModel, load_nam, run_nam
 from solum.audio.resample import resample
 from solum.audio.wav import Audio, WavError, read_wav, write_wav
-from solum.cache import SimCache, content_hash
+from solum.cache import SimCache, content_hash, run_key
 from solum.circuit.build import guitar_into
 from solum.circuit.schema import AmpInput, ChargePump, Circuit, Guitar
 from solum.circuit.supply import render_refusal
@@ -198,7 +198,7 @@ def pedal_key(sim: Simulator, circuit: Circuit | None, inputs: Inputs, cache_dir
     netlist = sim.recording_netlist(
         circuit, str(path), gain, _seconds(clip), SIM_RATE, [amp_net(circuit)], inputs.pump_ripple
     )
-    return content_hash(sim.engine.name, sim.engine.version(), netlist.text)
+    return run_key(sim.engine, netlist.text)
 
 
 def render_key(sim: Simulator, circuit: Circuit | None, inputs: Inputs, cache_dir: Path) -> str:

@@ -1,0 +1,1139 @@
+{
+  "schema": 53,
+  "id": "hermida-zendrive-aion",
+  "name": "Hermida Zendrive (Aion Azimuth)",
+  "version": {
+    "major": 1,
+    "minor": 0
+  },
+  "description": "Hermida Zendrive (2004), later Lovepedal's, as Aion FX's Azimuth kit (document 1.1.4), with true bypass: one op-amp drive stage with lopsided clipping in its feedback, two 2N7000 MOSFETs wired as diodes in series with Schottky and germanium ones, then a treble-cut Tone, a buffer and Volume. Voice sets the drive stage's leg to VB: its bass and its gain together.",
+  "tags": [
+    "overdrive"
+  ],
+  "starter": false,
+  "power": {
+    "rails": {
+      "V+": 9.0
+    }
+  },
+  "parts": [
+    {
+      "ref": "D1",
+      "pos": [
+        40,
+        -640
+      ],
+      "note": "Reverse-polarity protection; R8 with C6 and C8 filters the supply.",
+      "type": "diode",
+      "model": "1N5817"
+    },
+    {
+      "ref": "R8",
+      "pos": [
+        120,
+        -640
+      ],
+      "type": "resistor",
+      "value": "100"
+    },
+    {
+      "ref": "C8",
+      "pos": [
+        180,
+        -600
+      ],
+      "rot": 90,
+      "type": "capacitor",
+      "value": "100n",
+      "kind": "ceramic"
+    },
+    {
+      "ref": "C6",
+      "pos": [
+        260,
+        -600
+      ],
+      "rot": 90,
+      "type": "capacitor",
+      "value": "100µ",
+      "kind": "electrolytic",
+      "rating_v": 16.0
+    },
+    {
+      "ref": "R6",
+      "pos": [
+        340,
+        -640
+      ],
+      "type": "resistor",
+      "value": "10k"
+    },
+    {
+      "ref": "R7",
+      "pos": [
+        400,
+        -600
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "10k"
+    },
+    {
+      "ref": "C7",
+      "pos": [
+        480,
+        -600
+      ],
+      "rot": 90,
+      "type": "capacitor",
+      "value": "47µ",
+      "kind": "electrolytic",
+      "rating_v": 16.0
+    },
+    {
+      "ref": "IC1C",
+      "pos": [
+        620,
+        -600
+      ],
+      "type": "powerunit",
+      "model": "NE5532"
+    },
+    {
+      "ref": "IN",
+      "pos": [
+        -100,
+        0
+      ],
+      "type": "guitar",
+      "volume": "250k"
+    },
+    {
+      "ref": "RPD1",
+      "pos": [
+        -40,
+        40
+      ],
+      "rot": 90,
+      "note": "Aion's RPD: the input pull-down, so the bypass switch doesn't pop.",
+      "type": "resistor",
+      "value": "2M2"
+    },
+    {
+      "ref": "C1",
+      "pos": [
+        40,
+        0
+      ],
+      "type": "capacitor",
+      "value": "470n",
+      "kind": "film"
+    },
+    {
+      "ref": "R1",
+      "pos": [
+        120,
+        -40
+      ],
+      "rot": 90,
+      "type": "resistor",
+      "value": "470k"
+    },
+    {
+      "ref": "IC1A",
+      "pos": [
+        240,
+        -20
+      ],
+      "note": "The drive stage: a non-inverting stage with the clipping in its feedback, a Tube Screamer's way.",
+      "model": "NE5532",
+      "type": "opamp",
+      "half": "a"
+    },
+    {
+      "ref": "VR1",
+      "pos": [
+        380,
+        -460
+      ],
+      "rot": 180,
+      "note": "Gain: the drive stage's feedback, about 1k at 0 (R2) to 500k at 10.",
+      "type": "pot",
+      "value": "500k",
+      "taper": "A",
+      "label": "Gain"
+    },
+    {
+      "ref": "R2",
+      "pos": [
+        280,
+        -400
+      ],
+      "type": "resistor",
+      "value": "1k"
+    },
+    {
+      "ref": "R3",
+      "pos": [
+        100,
+        -140
+      ],
+      "rot": 180,
+      "type": "resistor",
+      "value": "1k"
+    },
+    {
+      "ref": "VR2",
+      "pos": [
+        0,
+        -140
+      ],
+      "note": "Voice: turned up, less resistance in the drive stage's leg to VB, so more gain above the bass and a higher corner with C3 (100n).",
+      "type": "pot",
+      "value": "10k",
+      "label": "Voice"
+    },
+    {
+      "ref": "C3",
+      "pos": [
+        -100,
+        -140
+      ],
+      "rot": 180,
+      "type": "capacitor",
+      "value": "100n",
+      "kind": "film"
+    },
+    {
+      "ref": "C2",
+      "pos": [
+        320,
+        -140
+      ],
+      "type": "capacitor",
+      "value": "100p",
+      "kind": "c0g"
+    },
+    {
+      "ref": "D2",
+      "pos": [
+        240,
+        -200
+      ],
+      "type": "diode",
+      "model": "BAT41"
+    },
+    {
+      "ref": "D3",
+      "pos": [
+        320,
+        -200
+      ],
+      "note": "Germanium in the kit; Aion's PCB-only version lists a BAT41 here.",
+      "type": "diode",
+      "model": "1N34A"
+    },
+    {
+      "ref": "Q1",
+      "pos": [
+        400,
+        -220
+      ],
+      "rot": 90,
+      "note": "A MOSFET as a clipping diode: its gate is on its drain, and it conducts through its body diode, source to drain, once D2 and D3 do too.",
+      "type": "mosfet",
+      "model": "2N7000"
+    },
+    {
+      "ref": "Q2",
+      "pos": [
+        260,
+        -300
+      ],
+      "rot": 270,
+      "note": "The other half-wave's: its body diode in series with D4 only, so this side clips lower than Q1's and the clipping is lopsided.",
+      "type": "mosfet",
+      "model": "2N7000"
+    },
+    {
+      "ref": "D4",
+      "pos": [
+        380,
+        -320
+      ],
+      "rot": 180,
+      "type": "diode",
+      "model": "BAT41"
+    },
+    {
+      "ref": "R4",
+      "pos": [
+        560,
+        -20
+      ],
+      "type": "resistor",
+      "value": "10k"
+    },
+    {
+      "ref": "VR3",
+      "pos": [
+        680,
+        -20
+      ],
+      "note": "Tone: a treble cut with R4 and C4, from 4.8 kHz at 10 to 800 Hz at 0.",
+      "type": "pot",
+      "value": "50k",
+      "label": "Tone"
+    },
+    {
+      "ref": "C4",
+      "pos": [
+        760,
+        20
+      ],
+      "rot": 90,
+      "type": "capacitor",
+      "value": "3n3",
+      "kind": "film"
+    },
+    {
+      "ref": "IC1B",
+      "pos": [
+        860,
+        -40
+      ],
+      "note": "A buffer.",
+      "model": "NE5532",
+      "type": "opamp",
+      "half": "b"
+    },
+    {
+      "ref": "C5",
+      "pos": [
+        1000,
+        -40
+      ],
+      "type": "capacitor",
+      "value": "470n",
+      "kind": "film"
+    },
+    {
+      "ref": "R5",
+      "pos": [
+        1080,
+        -40
+      ],
+      "type": "resistor",
+      "value": "1k"
+    },
+    {
+      "ref": "VR4",
+      "pos": [
+        1180,
+        -40
+      ],
+      "rot": 180,
+      "type": "pot",
+      "value": "100k",
+      "label": "Volume"
+    },
+    {
+      "ref": "OUT",
+      "pos": [
+        1300,
+        40
+      ],
+      "type": "amp"
+    }
+  ],
+  "wires": [
+    {
+      "from": [
+        60,
+        -640
+      ],
+      "to": [
+        100,
+        -640
+      ]
+    },
+    {
+      "from": [
+        140,
+        -640
+      ],
+      "to": [
+        180,
+        -640
+      ]
+    },
+    {
+      "from": [
+        180,
+        -640
+      ],
+      "to": [
+        260,
+        -640
+      ]
+    },
+    {
+      "from": [
+        260,
+        -640
+      ],
+      "to": [
+        320,
+        -640
+      ]
+    },
+    {
+      "from": [
+        180,
+        -640
+      ],
+      "to": [
+        180,
+        -620
+      ]
+    },
+    {
+      "from": [
+        260,
+        -640
+      ],
+      "to": [
+        260,
+        -620
+      ]
+    },
+    {
+      "from": [
+        360,
+        -640
+      ],
+      "to": [
+        400,
+        -640
+      ]
+    },
+    {
+      "from": [
+        400,
+        -640
+      ],
+      "to": [
+        480,
+        -640
+      ]
+    },
+    {
+      "from": [
+        480,
+        -640
+      ],
+      "to": [
+        480,
+        -620
+      ]
+    },
+    {
+      "from": [
+        400,
+        -640
+      ],
+      "to": [
+        400,
+        -620
+      ]
+    },
+    {
+      "from": [
+        -80,
+        0
+      ],
+      "to": [
+        -40,
+        0
+      ]
+    },
+    {
+      "from": [
+        -40,
+        0
+      ],
+      "to": [
+        20,
+        0
+      ]
+    },
+    {
+      "from": [
+        -40,
+        0
+      ],
+      "to": [
+        -40,
+        20
+      ]
+    },
+    {
+      "from": [
+        60,
+        0
+      ],
+      "to": [
+        120,
+        0
+      ]
+    },
+    {
+      "from": [
+        120,
+        0
+      ],
+      "to": [
+        200,
+        0
+      ]
+    },
+    {
+      "from": [
+        120,
+        0
+      ],
+      "to": [
+        120,
+        -20
+      ]
+    },
+    {
+      "from": [
+        200,
+        -40
+      ],
+      "to": [
+        180,
+        -40
+      ]
+    },
+    {
+      "from": [
+        180,
+        -40
+      ],
+      "to": [
+        180,
+        -460
+      ]
+    },
+    {
+      "from": [
+        180,
+        -460
+      ],
+      "to": [
+        360,
+        -460
+      ]
+    },
+    {
+      "from": [
+        280,
+        -20
+      ],
+      "to": [
+        480,
+        -20
+      ]
+    },
+    {
+      "from": [
+        480,
+        -20
+      ],
+      "to": [
+        480,
+        -460
+      ]
+    },
+    {
+      "from": [
+        480,
+        -460
+      ],
+      "to": [
+        400,
+        -460
+      ]
+    },
+    {
+      "from": [
+        180,
+        -400
+      ],
+      "to": [
+        260,
+        -400
+      ]
+    },
+    {
+      "from": [
+        300,
+        -400
+      ],
+      "to": [
+        380,
+        -400
+      ]
+    },
+    {
+      "from": [
+        380,
+        -400
+      ],
+      "to": [
+        380,
+        -440
+      ]
+    },
+    {
+      "from": [
+        180,
+        -140
+      ],
+      "to": [
+        120,
+        -140
+      ]
+    },
+    {
+      "from": [
+        80,
+        -140
+      ],
+      "to": [
+        20,
+        -140
+      ]
+    },
+    {
+      "from": [
+        -20,
+        -140
+      ],
+      "to": [
+        -80,
+        -140
+      ]
+    },
+    {
+      "from": [
+        0,
+        -160
+      ],
+      "to": [
+        0,
+        -180
+      ]
+    },
+    {
+      "from": [
+        0,
+        -180
+      ],
+      "to": [
+        -40,
+        -180
+      ]
+    },
+    {
+      "from": [
+        -40,
+        -180
+      ],
+      "to": [
+        -40,
+        -140
+      ]
+    },
+    {
+      "from": [
+        180,
+        -140
+      ],
+      "to": [
+        300,
+        -140
+      ]
+    },
+    {
+      "from": [
+        340,
+        -140
+      ],
+      "to": [
+        480,
+        -140
+      ]
+    },
+    {
+      "from": [
+        180,
+        -200
+      ],
+      "to": [
+        220,
+        -200
+      ]
+    },
+    {
+      "from": [
+        260,
+        -200
+      ],
+      "to": [
+        300,
+        -200
+      ]
+    },
+    {
+      "from": [
+        340,
+        -200
+      ],
+      "to": [
+        380,
+        -200
+      ]
+    },
+    {
+      "from": [
+        420,
+        -200
+      ],
+      "to": [
+        440,
+        -200
+      ]
+    },
+    {
+      "from": [
+        440,
+        -200
+      ],
+      "to": [
+        480,
+        -200
+      ]
+    },
+    {
+      "from": [
+        400,
+        -240
+      ],
+      "to": [
+        440,
+        -240
+      ]
+    },
+    {
+      "from": [
+        440,
+        -240
+      ],
+      "to": [
+        440,
+        -200
+      ]
+    },
+    {
+      "from": [
+        180,
+        -320
+      ],
+      "to": [
+        220,
+        -320
+      ]
+    },
+    {
+      "from": [
+        220,
+        -320
+      ],
+      "to": [
+        240,
+        -320
+      ]
+    },
+    {
+      "from": [
+        260,
+        -280
+      ],
+      "to": [
+        220,
+        -280
+      ]
+    },
+    {
+      "from": [
+        220,
+        -280
+      ],
+      "to": [
+        220,
+        -320
+      ]
+    },
+    {
+      "from": [
+        280,
+        -320
+      ],
+      "to": [
+        360,
+        -320
+      ]
+    },
+    {
+      "from": [
+        400,
+        -320
+      ],
+      "to": [
+        480,
+        -320
+      ]
+    },
+    {
+      "from": [
+        480,
+        -20
+      ],
+      "to": [
+        540,
+        -20
+      ]
+    },
+    {
+      "from": [
+        580,
+        -20
+      ],
+      "to": [
+        620,
+        -20
+      ]
+    },
+    {
+      "from": [
+        620,
+        -20
+      ],
+      "to": [
+        660,
+        -20
+      ]
+    },
+    {
+      "from": [
+        680,
+        -40
+      ],
+      "to": [
+        680,
+        -60
+      ]
+    },
+    {
+      "from": [
+        680,
+        -60
+      ],
+      "to": [
+        620,
+        -60
+      ]
+    },
+    {
+      "from": [
+        620,
+        -60
+      ],
+      "to": [
+        620,
+        -20
+      ]
+    },
+    {
+      "from": [
+        700,
+        -20
+      ],
+      "to": [
+        760,
+        -20
+      ]
+    },
+    {
+      "from": [
+        760,
+        -20
+      ],
+      "to": [
+        820,
+        -20
+      ]
+    },
+    {
+      "from": [
+        760,
+        -20
+      ],
+      "to": [
+        760,
+        0
+      ]
+    },
+    {
+      "from": [
+        820,
+        -60
+      ],
+      "to": [
+        800,
+        -60
+      ]
+    },
+    {
+      "from": [
+        800,
+        -60
+      ],
+      "to": [
+        800,
+        -120
+      ]
+    },
+    {
+      "from": [
+        800,
+        -120
+      ],
+      "to": [
+        940,
+        -120
+      ]
+    },
+    {
+      "from": [
+        940,
+        -120
+      ],
+      "to": [
+        940,
+        -40
+      ]
+    },
+    {
+      "from": [
+        900,
+        -40
+      ],
+      "to": [
+        940,
+        -40
+      ]
+    },
+    {
+      "from": [
+        940,
+        -40
+      ],
+      "to": [
+        980,
+        -40
+      ]
+    },
+    {
+      "from": [
+        1020,
+        -40
+      ],
+      "to": [
+        1060,
+        -40
+      ]
+    },
+    {
+      "from": [
+        1100,
+        -40
+      ],
+      "to": [
+        1160,
+        -40
+      ]
+    },
+    {
+      "from": [
+        1180,
+        -20
+      ],
+      "to": [
+        1180,
+        40
+      ]
+    },
+    {
+      "from": [
+        1180,
+        40
+      ],
+      "to": [
+        1280,
+        40
+      ]
+    },
+    {
+      "from": [
+        1200,
+        -40
+      ],
+      "to": [
+        1240,
+        -40
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "net": "V+",
+      "pos": [
+        20,
+        -640
+      ]
+    },
+    {
+      "net": "VA",
+      "pos": [
+        220,
+        -640
+      ]
+    },
+    {
+      "net": "VA",
+      "pos": [
+        620,
+        -640
+      ]
+    },
+    {
+      "net": "VB",
+      "pos": [
+        480,
+        -640
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        180,
+        -580
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        260,
+        -580
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        400,
+        -580
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        480,
+        -580
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        620,
+        -560
+      ]
+    },
+    {
+      "net": "in",
+      "pos": [
+        -80,
+        0
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        -40,
+        60
+      ]
+    },
+    {
+      "net": "VB",
+      "pos": [
+        120,
+        -60
+      ]
+    },
+    {
+      "net": "VB",
+      "pos": [
+        -120,
+        -140
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        1240,
+        -40
+      ]
+    },
+    {
+      "net": "GND",
+      "pos": [
+        760,
+        40
+      ]
+    },
+    {
+      "net": "out",
+      "pos": [
+        1280,
+        40
+      ]
+    }
+  ],
+  "texts": [
+    {
+      "title": "Credit",
+      "text": "Based on Aion FX's Azimuth (kit document 1.1.4): its circuit and values.\nThe drawing, notes and wording are Solum Builder's own.\nhttps://aionfx.com/project/azimuth-dynamic-overdrive/",
+      "pos": [
+        -120,
+        160
+      ]
+    }
+  ],
+  "probes": {
+    "in": "in",
+    "out": "out"
+  }
+}

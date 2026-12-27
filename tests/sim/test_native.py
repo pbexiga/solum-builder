@@ -120,11 +120,11 @@ def test_a_progress_callback_that_raises_stops_the_run(engine: NativeNgspice) ->
 
 
 def test_a_hard_operating_point_is_solved_not_guessed(engine: NativeNgspice) -> None:
-    """D-1014: the Zendrive with a microohm in its MOSFETs' drains, as a card someone adds may
-    have. Its rounding fails ngspice's usual tries, and the answer would be a transient's first
-    volts: the op-amp's output near 0 instead of half the supply. A curve is worked out at
-    the same point, so it's taken again too."""
-    circuit = load_circuit(REPO / "library" / "starters" / "hermida-zendrive-aion.json")
+    """D-529: a Hermida Zendrive (Aion FX's Azimuth) with a microohm in its MOSFETs' drains, as
+    a card someone adds may have. Its rounding fails ngspice's usual tries, and the answer would
+    be a transient's first volts: the op-amp's output near 0 instead of half the supply. A curve
+    is worked out at the same point, so it's taken again too."""
+    circuit = load_circuit(REPO / "tests" / "fixtures" / "circuits" / "mosfet-clippers.json")
     models = load_models([REPO / "library" / "models"])
     out = connect(circuit).resolve("IC1A.out")
     for analysis in (Op(), Ac()):
@@ -146,8 +146,8 @@ def test_a_hard_operating_point_is_solved_not_guessed(engine: NativeNgspice) -> 
 
 
 def test_mosfets_as_diodes_need_no_second_try(engine: NativeNgspice) -> None:
-    """D-1014: our own cards have no such drain resistance, so one run does."""
-    circuit = load_circuit(REPO / "library" / "starters" / "hermida-zendrive-aion.json")
+    """D-529: our own cards have no such drain resistance, so one run does."""
+    circuit = load_circuit(REPO / "tests" / "fixtures" / "circuits" / "mosfet-clippers.json")
     models = load_models([REPO / "library" / "models"])
     for gain in (0.0, 0.5, 1.0):
         net = generate_netlist(circuit.with_part("VR1", rotation=gain), models, Op())

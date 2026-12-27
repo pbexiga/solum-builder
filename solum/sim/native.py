@@ -35,7 +35,7 @@ from solum.sim.engine import (
 
 _VF_COMPLEX = 2  # ngspice vector flag: data is in v_compdata
 HALT_WAIT = 5.0  # seconds a halted run gets to stop
-PATIENT = "itl1=5000"  # tries at the operating point when ngspice's 100 aren't enough (D-1014)
+PATIENT = "itl1=5000"  # tries at the operating point when ngspice's 100 aren't enough (D-529)
 RESTART = "Restart Solum Builder (docker compose restart, or stop and start it) to simulate again."
 STUCK_ON_THIS = (
     "The simulator got stuck on this circuit and couldn't be stopped: its DC solve never "
@@ -219,7 +219,7 @@ class NativeNgspice:
 
     def _solve(self, lines: list[str], timeout: float | None) -> SimResult:
         """The run. An operating point or a curve that ngspice falls back on is stopped there
-        and run again with more tries, and is an error if those fall back too (D-1014). A
+        and run again with more tries, and is an error if those fall back too (D-529). A
         transient goes on from where the fallback left it: it settles on its own."""
         if any(m[1].lower() == "tran" for line in lines if (m := ANALYSIS_LINE.match(line))):
             return self._run_locked(lines, timeout)

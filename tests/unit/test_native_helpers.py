@@ -105,7 +105,7 @@ FALLBACK = ["stderr Warning: source stepping failed", "stderr Note: Transient op
 
 
 def test_a_fallen_back_run_is_taken_again_with_more_tries(monkeypatch: pytest.MonkeyPatch) -> None:
-    """D-1014: only the run that needs it."""
+    """D-529: only the run that needs it."""
     good = SimResult([Plot("op1", {})], [])
     engine, asked = _scripted(monkeypatch, good)
     assert engine._solve(["t", ".op", ".end"], None) is good

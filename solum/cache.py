@@ -25,7 +25,7 @@ from solum.config import Settings
 from solum.settings_file import SettingsFile, cache_max_gb
 from solum.sim.engine import DEFAULT_TIMEOUT, Plot, SimEngine, SimResult
 
-RUN_VERSION = "2"  # bump when the same netlist and ngspice give another answer (D-1014)
+RUN_VERSION = "2"  # bump when the same netlist and ngspice give another answer (D-529)
 
 
 def content_hash(*parts: str | bytes) -> str:

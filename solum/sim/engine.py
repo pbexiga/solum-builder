@@ -107,7 +107,7 @@ class SimResult:
 
 def fell_back(line: str) -> bool:
     """True for the log line that says ngspice gave up on the operating point and took a
-    short transient's last volts for it (D-1014)."""
+    short transient's last volts for it (D-529)."""
     return "transient op started" in line.lower()
 
 

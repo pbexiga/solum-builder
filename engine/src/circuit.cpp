@@ -126,6 +126,8 @@ class Reader {
         circuit_.voltage_sources.push_back({at, volts, e.number()}); return; }
       case 'I': { const NodePair at = node_pair(e);
         circuit_.current_sources.push_back({at, e.number()}); return; }
+      case 'G': { const NodePair at = node_pair(e), seen = node_pair(e);
+        circuit_.transconductances.push_back({at, seen, e.number()}); return; }
       case 'D': return read_diode(e);
       case 'Q': return read_bjt(e);
       case 'J': return read_jfet(e);

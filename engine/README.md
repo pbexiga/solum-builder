@@ -43,6 +43,7 @@ One element a line: a letter, a name, its nodes, its values, separated by spaces
 | `L` inductor | a b | henries |
 | `V` voltage source | + − | volts, how much of the input it adds (1 for the guitar, else 0) |
 | `I` current source | from to | amps |
+| `G` current set by volts | from to + − | siemens: amps for each volt from + to − |
 | `D` diode | anode cathode | IS, N, RS, farads, 1 if a second one is back to back with it (else 0) |
 | `Q` transistor | c b e | 1 for NPN or -1 for PNP, IS, NF, NR, BF, BR, ISE, NE, ISC, NC, 1/VAF, 1/VAR, 1/IKF, 1/IKR, NKF, RE, RC, RB, base-emitter farads, base-collector farads (at rest); then what moves them with the signal: CJE, VJE, MJE, CJC, VJC, MJC, FC, TF (with CJE, CJC and TF at 0 they stay as they rest) |
 | `J` JFET | d g s | 1 for N-channel or -1 for P-channel, VTO, BETA, LAMBDA, IS, RD, RS, gate-source farads, gate-drain farads |

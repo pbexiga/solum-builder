@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 from solum.circuit.build import CircuitBuilder
+from solum.circuit.io import circuit_to_dict, load_circuit, parse_circuit
 from solum.circuit.schema import Circuit
 from solum.model_import import make_model
 from solum.models import Model, ModelLibrary, load_models
@@ -154,6 +155,62 @@ def test_triodes_amplify_and_clip(sim: Simulator, name: str) -> None:
     b.part("V1C", "heater", pins={"F1": "V+", "F2": "0"}, model=name)
     b.part("C2", "capacitor", "p", "out", value="22n").part("OUT", "amp", "out", value="1M")
     assert_close(sim, b.build(), 1.0)
+
+
+BLOCKS = Path(__file__).parents[2] / "library" / "blocks"
+# each kind of supply chip, by a block that is wired round it (D-1011)
+SUPPLIES = [
+    "charge-pump-doubler-chip-v1",
+    "charge-pump-inverter-chip-v1",
+    "regulator-12v-v1",
+    "hv-supply-boost-v1",
+    "hv-supply-555-v1",
+    "hv-supply-module-v1",
+]
+
+
+def powered(name: str, listen: str) -> Circuit:
+    """A transistor stage whose collector is fed from the block's output through a load that
+    makes it work; heard at `listen`: its collector, or the supply itself."""
+    block = load_circuit(BLOCKS / f"{name}.json")
+    supply = block.ports["out"]
+    high, negative = supply == "HT", "inverter" in name
+    b = CircuitBuilder("stage").part("IN", "guitar", "sig")
+    b.part("C91", "capacitor", "sig", "g91", value="100n")
+    b.part("R91", "resistor", "g91", supply if negative else "0", value="1M")
+    if high:
+        b.part("V91A", "triode", "x91", "g91", "k91", model="12AX7", half="a")
+        b.part("V91B", "triode", supply, "0", "k92", model="12AX7", half="b")
+        b.part("V91C", "heater", pins={"F1": "V+", "F2": "0"}, model="12AX7")
+        b.part("R94", "resistor", "k92", "0", value="1k5")
+        b.part("R92", "resistor", supply, "x91", value="100k")
+        b.part("R93", "resistor", "k91", "0", value="1k5")
+    else:
+        top, bottom = ("0", supply) if negative else (supply, "0")
+        b.part("Q91", "jfet", "x91", "g91", "k91", model="J201")
+        b.part("R92", "resistor", top, "x91", value="4k7")
+        b.part("R93", "resistor", "k91", bottom, value="1k")
+    b.part("OUT", "amp", "x91" if listen == "stage" else supply, value="1M")
+    extra, data = b.data(), circuit_to_dict(block)
+    for kind in ("parts", "labels"):
+        far = [{**i, "pos": [i["pos"][0] + 4000, i["pos"][1] + 4000]} for i in extra[kind]]
+        data[kind] = [*data.get(kind, []), *far]
+    return parse_circuit(data | {"template": False, "ports": {}})
+
+
+@pytest.mark.parametrize("name", SUPPLIES)
+def test_supply_chips_feed_a_stage(sim: Simulator, name: str) -> None:
+    assert_close(sim, powered(name, "stage"), 1.0)
+
+
+@pytest.mark.parametrize("name", SUPPLIES)
+def test_supply_chips_sag_as_ngspice_has_them(sim: Simulator, name: str) -> None:
+    """The volts of the supply itself: its level at rest, and how the stage's signal moves it."""
+    player = Player(sim, powered(name, "supply"))
+    assert player.rested
+    level = player.sim.op(player.circuit).voltages[player.output]
+    assert player.play(np.zeros(100))[-1] == pytest.approx(level, rel=1e-3)
+    assert np.abs(response_errors(player)[1]).max() < RESPONSE_DB
 
 
 def test_an_op_amp_the_user_added_plays(engine: NativeNgspice) -> None:

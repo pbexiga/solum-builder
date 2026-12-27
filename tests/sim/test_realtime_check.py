@@ -36,5 +36,5 @@ def test_a_silent_circuit_has_no_harmonics_to_compare(engine: NativeNgspice) -> 
 
 
 def test_one_it_doesnt(capsys: pytest.CaptureFixture[str]) -> None:
-    assert cli.main(["live", str(STARTERS / "klon-centaur.json")]) == 1
-    assert "U3 is a charge pump, which the live engine can't play yet." in capsys.readouterr().out
+    assert cli.main(["live", str(STARTERS / "mxr-dyna-comp.json")]) == 1
+    assert "U1 is an OTA, which the live engine can't play yet." in capsys.readouterr().out

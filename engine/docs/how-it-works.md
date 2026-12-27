@@ -48,17 +48,20 @@ This is known as nodal state-space or the *DK method*, a known one in the litera
 
 **A large transistor's charge moves.** Junction capacitances are taken where the circuit rests. For silicon's few picofarads that is enough. A germanium transistor's hundreds bend a Fuzz Face's treble as they move, so a transistor given its capacitances' own numbers follows them.
 
+**Supply chips are straight lines.** A charge pump, a regulator or a boost converter switches far above what a sample can follow, and only its average reaches the sound. Solum Builder already has each as an average; the engine is given that average's straight line where the circuit rests: a voltage behind a resistance that draws from its own input, and for a boost its feedback too. So the supply sags as it should, at no cost to the solver.
+
 **A half-solved sample is never played on from.** Newton's method can circle around the answer instead of reaching it: a 3 kHz sine at 5 V does that to a BD-2. The engine used to carry on from wherever the 12th step had got to, each wrong sample spoiling the next, and three volts became thousands. Now it goes back to the last sample it solved and moves the input to the new one in stages, half as long each time one fails. No starter pedal is left with an unsolved sample at 5 V, at any corner of its knobs, and the hardest blocks cost no more than before.
 
 **It fails safely.** A sample that still can't be solved is skipped: the circuit stands still for it. The work is bounded too, at 24 steps a sample averaged over 128, so a hopeless circuit can't take the processor with it. When more than a millisecond of samples close together went unsolved, **the output is muted**: it fades out in 2 ms, and opens again a quarter of a second after the last trouble. If a value runs away or a NaN comes in, the engine goes back to rest and mutes at once. The mute goes by the solver failing, never by how loud the sound is.
 
 **Two builds for PCs.** The AVX2 build costs about 0.4 times as much, and an old processor can't run it. So both exist, and the plain one says which to load.
 
-The record of each choice, with its measurements and what was turned down, is in Solum Builder's `docs/DECISIONS.md` (D-1001 to D-1007).
+The record of each choice, with its measurements and what was turned down, is in Solum Builder's `docs/DECISIONS.md` (D-1001 to D-1011).
 
 ## What it can't do
 
-- **Parts it doesn't know:** MOSFETs, charge pumps, 555 timers, OTAs, analog delay chips.
+- **Parts it doesn't know:** MOSFETs, OTAs, 555 timers that oscillate, analog delay chips.
+- **A supply chip that runs out.** It is a straight line around where the circuit rests, so it doesn't stop at the most it can give, and a regulator doesn't fall out of regulation while playing.
 - **Signals no guitar gives.** A hundred volts into a triode's grid needs more steps than a sample may have, and the output is muted.
 - **An op-amp's input driven past its own supply** conducts in a real chip, and not here. None of the pedals tested gets there, even with 5 V from the guitar.
 - **Loud treble is the hardest.** At the rate it plays at, the original Fuzz War is still up to 12 % off ngspice (squared error) at 3 kHz with its knobs up; ngspice itself needs steps of under a microsecond there.
@@ -69,4 +72,4 @@ The record of each choice, with its measurements and what was turned down, is in
 
 ## What it costs
 
-Percent of one core of a Ryzen 7 5800X3D, AVX2 build, a guitar at 0.3 V with the knobs as drawn: a Fuzz Face about 4, a Tube Screamer and a Big Muff 5, a DS-1 7, a BD-2 16. Loud playing with the knobs up costs more: the BD-2 reaches about 50 in its busiest moments, and 5 V of steady treble, which no guitar gives, takes one to two and a half whole cores. Measure with the knobs up before promising anything.
+Percent of one core of a Ryzen 7 5800X3D, AVX2 build, a guitar at 0.3 V with the knobs as drawn: a Fuzz Face about 4, a Tube Screamer and a Big Muff 5, a Klon 5, a DS-1 7, a BD-2 16, a high-voltage tube preamp 12 to 22. Loud playing with the knobs up costs more: the BD-2 reaches about 50 in its busiest moments, and 5 V of steady treble, which no guitar gives, takes one to two and a half whole cores. Measure with the knobs up before promising anything.

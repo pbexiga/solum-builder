@@ -4,8 +4,7 @@ import re
 from pathlib import Path
 
 DECISIONS = Path(__file__).resolve().parents[2] / "docs" / "DECISIONS.md"
-HEADING = re.compile(r"^\*\*D-(\d{3}) — .*?\*\*")
-VERSION_1 = 901
+HEADING = re.compile(r"^\*\*D-(\d{3,4}) — .*?\*\*")
 TAGS_AT_END = re.compile(r"((?: `[a-z]+`)+)$")
 
 
@@ -28,12 +27,11 @@ def entries(text: str) -> list[tuple[int, list[str], str]]:
 
 
 def test_entries_are_numbered_in_order_without_gaps() -> None:
-    """Two runs: from 1, and from 901 for version 1's while `v2` is under way (D-901)."""
+    """Each version has its own thousand (D-528): 1 to 999, then from 1001, from 2001."""
     numbers = [n for n, _, _ in entries(DECISIONS.read_text())]
-    for first, run in (
-        (1, [n for n in numbers if n < VERSION_1]),
-        (VERSION_1, [n for n in numbers if n >= VERSION_1]),
-    ):
+    for thousand in {n // 1000 for n in numbers}:
+        run = [n for n in numbers if n // 1000 == thousand]
+        first = thousand * 1000 + 1
         assert run == list(range(first, first + len(run)))
 
 

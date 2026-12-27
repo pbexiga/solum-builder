@@ -1,4 +1,4 @@
-"""A circuit as solum-engine's element list (D-531), without either simulator: the lines of
+"""A circuit as solum-engine's element list (D-1004), without either simulator: the lines of
 small circuits against numbers worked by hand, and every refusal by name. That the lists play
 right: `tests/sim/test_realtime_compile.py` and the parity suite."""
 
@@ -169,7 +169,7 @@ def test_a_makers_op_amp_brings_its_compensation() -> None:
 
 @pytest.mark.parametrize("model", ["LM308", "LM833", "NE5532"])
 def test_an_op_amps_input_diodes_are_one_back_to_back_pair(model: str) -> None:
-    """Three chips' sheets have them (D-535), in a maker's card or in ours; most don't."""
+    """Three chips' sheets have them (D-1008), in a maker's card or in ours; most don't."""
     b = simple().rail("V+", 9.0).part("R1", "resistor", "n", "out", value="1k")
     b.part("U1", "opamp", "in", "n", "out", model=model)
     got = lines(b.build(), {"V+": 9.0})
@@ -188,7 +188,7 @@ def test_an_opa2134s_inputs_are_clamped_to_its_supplies() -> None:
 
 
 def test_an_lm358s_output_transistors_are_the_engines_own() -> None:
-    """Its op-amp drives a net inside; three transistors, 30 µA through one (D-536)."""
+    """Its op-amp drives a net inside; three transistors, 30 µA through one (D-1009)."""
     b = simple().rail("V+", 9.0).part("R1", "resistor", "n", "a", value="1k")
     b.part("IC1A", "opamp", "in", "n", "a", model="LM358", half="a")
     b.part("IC1B", "opamp", "a", "out", "out", model="LM358", half="b")

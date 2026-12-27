@@ -54,7 +54,7 @@ This is known as nodal state-space or the *DK method*, a known one in the litera
 
 **Two builds for PCs.** The AVX2 build costs about 0.4 times as much, and an old processor can't run it. So both exist, and the plain one says which to load.
 
-The record of each choice, with its measurements and what was turned down, is in Solum Builder's `docs/DECISIONS.md` (D-528 to D-534).
+The record of each choice, with its measurements and what was turned down, is in Solum Builder's `docs/DECISIONS.md` (D-1001 to D-1007).
 
 ## What it can't do
 

@@ -125,7 +125,7 @@ def live_summary(check: LiveCheck) -> dict[str, Any]:
 
 def live_text(check: LiveCheck, circuit: Circuit) -> str:
     """Can it be played live, how close to ngspice, what it costs, and how it stands the stress
-    test (D-533)."""
+    test (D-1006)."""
     if check.reasons:
         return "\n".join(["Can it be played live? No.", *(f"  {r.text}" for r in check.reasons)])
     lines = ["Can it be played live? Yes."]

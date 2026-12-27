@@ -1,5 +1,5 @@
 """Drawn circuits in solum-engine against ngspice, a small stage for every model in the library
-the engine reads (D-531): the starters (`tests/parity/test_realtime.py`) only use some."""
+the engine reads (D-1004): the starters (`tests/parity/test_realtime.py`) only use some."""
 
 from pathlib import Path
 
@@ -67,7 +67,7 @@ def test_op_amps_amplify_and_clip(sim: Simulator, name: str) -> None:
 
 @pytest.mark.parametrize("name", ["LM308", "LM833", "NE5532"])
 def test_an_op_amps_input_diodes_clip_what_comes_in(sim: Simulator, name: str) -> None:
-    """The + input through 100k, the − one held: 3 V is stopped at a diode's volts (D-535)."""
+    """The + input through 100k, the − one held: 3 V is stopped at a diode's volts (D-1008)."""
     b = CircuitBuilder("inputs apart").rail("V+", 9.0).part("IN", "guitar", "in")
     b.part("C1", "capacitor", "in", "a", value="1u").part("R1", "resistor", "a", "p", value="100k")
     b.part("R2", "resistor", "V+", "m", value="1k").part("R3", "resistor", "m", "0", value="1k")
@@ -86,7 +86,7 @@ def test_an_op_amps_input_diodes_clip_what_comes_in(sim: Simulator, name: str) -
 
 
 def test_an_opa2134s_input_stops_at_its_supplies(sim: Simulator) -> None:
-    """12 V through 100k into a buffer on 9 V: held a diode past each supply (D-535)."""
+    """12 V through 100k into a buffer on 9 V: held a diode past each supply (D-1008)."""
     b = CircuitBuilder("past the supply").rail("V+", 9.0).part("IN", "guitar", "in")
     b.part("C1", "capacitor", "in", "a", value="1u").part("R1", "resistor", "a", "p", value="100k")
     b.part("R2", "resistor", "V+", "p", value="1M").part("R3", "resistor", "p", "0", value="1M")

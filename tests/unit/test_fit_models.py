@@ -160,7 +160,7 @@ OURS = "Solum Builder fit"
     ids=lambda m: m.id,
 )
 def test_an_op_amps_record_has_its_cards_numbers(model: Model) -> None:
-    """The live engine plays the record's numbers, ngspice the card (D-531)."""
+    """The live engine plays the record's numbers, ngspice the card (D-1004)."""
     assert model.card.endswith(fit.opamp_card(model.info.spice_name, model.info.params))
 
 

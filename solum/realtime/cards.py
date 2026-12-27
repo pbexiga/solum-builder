@@ -1,4 +1,4 @@
-"""Numbers read out of SPICE cards for solum-engine (D-531): what's in a subcircuit, and an
+"""Numbers read out of SPICE cards for solum-engine (D-1004): what's in a subcircuit, and an
 op-amp macromodel (Boyle's, as TI's 1989 cards and most since have it) as the engine's
 op-amp. Our own op-amps and triodes keep their numbers in their records (`params`)."""
 
@@ -127,7 +127,7 @@ class SecondStage:
 
 @dataclass(frozen=True)
 class ClassB:
-    """An output with no current at rest (the LM358's, D-536): a transistor up, one down, and
+    """An output with no current at rest (the LM358's, D-1009): a transistor up, one down, and
     one that always sinks, its base held at `sink_vbe` volts."""
 
     up: ModelCard
@@ -175,7 +175,7 @@ _COMMON = {
     "vlim": "7 8", "vlp": "91 0", "vln": "0 92",
 }  # fmt: skip
 _OPTIONAL = {"c2": "6 7", "cee": "10 99", "css": "10 99", "ree": "10 99", "rss": "10 99"}
-_INPUT_DIODES = {"dip": "1 2", "din": "2 1"}  # not Boyle's: ours, for a chip that has them (D-535)
+_INPUT_DIODES = {"dip": "1 2", "din": "2 1"}  # not Boyle's: ours, for a chip that has them (D-1008)
 _BIPOLAR = {"q1": "11 2 13", "q2": "12 1 14", "re1": "13 10", "re2": "14 10"}
 _NPN = {"iee": "10 4", "rc1": "3 11", "rc2": "3 12"}
 _PNP = {"iee": "3 10", "rc1": "4 11", "rc2": "4 12"}

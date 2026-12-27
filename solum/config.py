@@ -17,7 +17,7 @@ class Settings:
     guide_dir: Path  # the user guide's Markdown pages (Help → Documentation, D-290)
     port: int
     ngspice_library: str | None
-    engine_dir: str | None = None  # the folder solum-engine's libraries are in (D-528)
+    engine_dir: str | None = None  # the folder solum-engine's libraries are in (D-1001)
     cache_max_gb: float = 2.0
     # Settings may change the two folders: only the Mac app's launcher sets it (D-310)
     can_move_folders: bool = False

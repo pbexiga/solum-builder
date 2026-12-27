@@ -216,7 +216,7 @@ class ModelInfo(_Strict):
     fixes: list[str] = []
     ratings: dict[str, float] = {}  # vceo, ic, if_avg, vr_max, vs_max, cm_*_headroom
     rating_sources: dict[str, str] = {}  # rating → where it was read (D-043, D-077)
-    params: dict[str, float] = {}  # a behavioural model's values (D-093), our own card's (D-531)
+    params: dict[str, float] = {}  # a behavioural model's values (D-093), our own card's (D-1004)
     param_sources: dict[str, str] = {}  # param → where it was read
     validation: list[Validation] = []
     # a chip's units: 2 a dual (TL072, D-140, an LM13700), 4 a quad (D-172), 6 a 4049 (D-180)

@@ -69,7 +69,7 @@ def test_a_common_emitters_bias_and_headroom_by_hand(sim: Simulator, circuit: Bu
 
 
 def test_an_op_amps_input_out_of_its_range_is_said(sim: Simulator) -> None:
-    """D-537: a TL071 is typically good to 3 V over V−. Biased at 3.23 V a 0.3 V pick takes
+    """D-1010: a TL071 is typically good to 3 V over V−. Biased at 3.23 V a 0.3 V pick takes
     it under that; at 4.5 V a 1 V pick doesn't."""
 
     def over(low: str) -> dict[str, str]:

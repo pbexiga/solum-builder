@@ -1,5 +1,5 @@
-"""How a circuit plays in solum-engine: how close that is to ngspice (D-531), what it costs and
-whether hard inputs break it (D-533). `check_live` is all of it, for `solum live`."""
+"""How a circuit plays in solum-engine: how close that is to ngspice (D-1004), what it costs and
+whether hard inputs break it (D-1006). `check_live` is all of it, for `solum live`."""
 
 import itertools
 import time
@@ -30,7 +30,7 @@ SILENT = 1e-6  # volts at the amp: under it in both there is no sound to compare
 # ngspice's longest step in a tone, as a rate: within 0.12 dB of its own answer at 768 kHz on
 # every starter (half this rate is up to 2.7 dB off; 384 kHz is within 0.06)
 STEP_RATE = 96000
-RESPONSE_DB, HARMONICS_DB = 0.5, 1.0  # the marks (D-531)
+RESPONSE_DB, HARMONICS_DB = 0.5, 1.0  # the marks (D-1004)
 LOUD, HARD = 1.0, 5.0  # volts at the peak: a hard-picked note, and more than any guitar gives
 # the block the cost is timed in, a usual one for a sound card; each is timed a few times and
 # the quickest counts, as whatever else the computer did isn't the engine's

@@ -1486,7 +1486,7 @@ def _stage_row(
 
 def _inputs_over(c: _Ctx, stage: Stage, trans: Mapping[str, TranResult]) -> dict[str, str]:
     """The picks at which an op-amp's inputs leave the range its datasheet gives them
-    (`opamp_input_typical`, D-537), each with a sentence saying so. No macromodel shows what a
+    (`opamp_input_typical`, D-1010), each with a sentence saying so. No macromodel shows what a
     real chip does there."""
     p = c.circuit.part(stage.refs[0])
     if stage.kind != "stage" or not isinstance(p, Opamp):

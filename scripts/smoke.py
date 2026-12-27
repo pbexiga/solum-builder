@@ -60,7 +60,7 @@ def check_server(client: Client, version: str | None = None) -> dict[str, Any]:
     health = client.json("GET", "/api/health")
     assert health["engine"] == "native" and health["ngspice"] == "44.2", health
     assert version is None or health["version"] == version, (health["version"], version)
-    assert health["live_engine"], "the live engine isn't there, or doesn't load (D-528)"
+    assert health["live_engine"], "the live engine isn't there, or doesn't load (D-1001)"
     print(
         f"  health: Solum Builder {health['version']}, ngspice {health['ngspice']}, "
         f"live engine {health['live_engine']}"

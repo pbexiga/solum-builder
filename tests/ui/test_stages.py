@@ -47,7 +47,7 @@ def open_card(page: Page, refs: str) -> Locator:
 
 
 def test_an_op_amps_input_out_of_range_is_marked_and_said(page: Page, base_url: str) -> None:
-    """D-537: the DS-1's booster drives its op-amp within 1 V of V+, 1 V past the sheet's range."""
+    """D-1010: the DS-1's booster drives its op-amp within 1 V of V+, 1 V past the sheet's range."""
     open_circuit(page, base_url, "boss-ds1")
     chip = block(page, "IC1A")
     expect(chip.locator(".mark", has_text="input")).to_have_count(1, timeout=15_000)
@@ -382,7 +382,7 @@ def test_chain_wording(js: Page) -> None:
         ["in series:ok"],
         [],
         ["clips:over", "lopsided:near"],  # out of room at a hard pick, biased high
-        ["input:near"],  # an op-amp's input past its datasheet's range (D-537)
+        ["input:near"],  # an op-amp's input past its datasheet's range (D-1010)
     ]
     assert out["input"] == ["at medium", ""]  # the softest pick that does it
     assert out["role"] == ["diodes to ground", "gain stage"]

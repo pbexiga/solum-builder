@@ -12,7 +12,7 @@ COPY scripts/ngspice_build.sh /tmp/
 RUN /tmp/ngspice_build.sh /opt/ngspice /tmp/ngspice \
  && strip --strip-unneeded /opt/ngspice/lib/libngspice.so.0 /opt/ngspice/bin/ngspice /opt/ngspice/lib/ngspice/*.cm
 
-# solum-engine, the live engine (D-528), with ngspice's compilers: engine/build.sh owns the recipe.
+# solum-engine, the live engine (D-1001), with ngspice's compilers: engine/build.sh owns the recipe.
 FROM ngspice AS engine
 COPY engine /tmp/engine/
 RUN /tmp/engine/build.sh /opt/solum-engine /tmp/eigen \

@@ -182,8 +182,8 @@ class OpAmpFit:
     unity gain (sets a second pole); rout: output resistance (Ω), with head_pos/head_neg
     the output's distance from each rail at no load (V); iq: quiescent supply current (A);
     rin: differential input resistance (Ω); input_diodes: the chip has back-to-back diodes
-    across its inputs, rail_diodes: from each input to both supplies (D-535);
-    sink_amps: a class B output, its steady sink's current (`_class_b`, D-536), head_pos and
+    across its inputs, rail_diodes: from each input to both supplies (D-1008);
+    sink_amps: a class B output, its steady sink's current (`_class_b`, D-1009), head_pos and
     head_neg then the driver's."""
 
     aol_db: float
@@ -221,7 +221,7 @@ class OpAmpFit:
         return self.gbw / math.tan(math.radians(90 - self.phase_margin))
 
     def params(self) -> dict[str, float]:
-        """The card's numbers, as its record keeps them (`params`, D-531)."""
+        """The card's numbers, as its record keeps them (`params`, D-1004)."""
         exact = {
             "gm": self.gm, "i_max": self.IMAX, "r1": self.r1, "c1": self.c1,
             "head_pos": self.head_pos, "head_neg": self.head_neg, "rout": self.rout,
@@ -789,7 +789,7 @@ TRIODE_CAPS = ("cgk", "cga", "cak")
 
 
 def triode_params(t: Triode, cgk: float, cga: float, cak: float) -> dict[str, float]:
-    """The card's numbers, as its record keeps them (`params`, D-531)."""
+    """The card's numbers, as its record keeps them (`params`, D-1004)."""
     laws = dict(zip(TRIODE_NAMES, t.vector(), strict=False))  # no low law: the first seven
     caps = dict(zip(TRIODE_CAPS, (cgk, cga, cak), strict=True))
     return {k: float(f"{v:.6g}") for k, v in laws.items()} | {

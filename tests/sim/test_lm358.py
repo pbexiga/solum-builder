@@ -1,4 +1,4 @@
-"""The LM358's output has no current at rest (D-536): TI's own crossover test, and its cure."""
+"""The LM358's output has no current at rest (D-1009): TI's own crossover test, and its cure."""
 
 import numpy as np
 import pytest

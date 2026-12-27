@@ -88,7 +88,7 @@ PARTS["NE5532"] = {
     'Absolute Maximum Ratings, note 4: "approximately 0.6V"; and its Description, '
     '"input-protection diodes"), '
     "which gives no curve: "
-    "they take the junction TI's macromodels use (10 µA at 0.6 V, D-535).",
+    "they take the junction TI's macromodels use (10 µA at 0.6 V, D-1008).",
     "fit": dict(
         aol_db=100.0,
         gbw=10e6,
@@ -217,7 +217,7 @@ PARTS["LM833"] = {
     "note": "The back-to-back diodes across its inputs are in, from TI's sheet (SLOS481B, "
     'Absolute Maximum Ratings, note 4: "approximately 0.6 V"), '
     "which gives no curve: "
-    "they take the junction TI's macromodels use (10 µA at 0.6 V, D-535).",
+    "they take the junction TI's macromodels use (10 µA at 0.6 V, D-1008).",
     "fit": dict(
         aol_db=110.0,
         gbw=9e6,
@@ -339,7 +339,7 @@ PARTS["OPA2134"] = {
     "note": "The diodes from its inputs to both supplies are in, from TI's sheet (SBOS058B, "
     'Absolute Maximum Ratings, note 2: "diode-clamped to the power-supply rails"), '
     "which gives no curve: "
-    "they take the junction TI's macromodels use (10 µA at 0.6 V, D-535).",
+    "they take the junction TI's macromodels use (10 µA at 0.6 V, D-1008).",
     "fit": dict(
         aol_db=120.0,
         gbw=8e6,
@@ -1066,7 +1066,7 @@ PARTS["LM358"] = {
     "LM358's isn't given); at 1 mA the output stops 1.4 V under V+ and 0.75 V over V− (5.5)",
     "method": "Its output has no current at rest, as TI draws it (SLOA277B 4.3): a Darlington up, "
     "a PNP down and a steady 30 µA sink, so it steps each time the load's current turns round "
-    "(D-536). Transistors of 0.72 V at 1 mA, the drive stopping at V+ and 0.03 V over V−. "
+    "(D-1009). Transistors of 0.72 V at 1 mA, the drive stopping at V+ and 0.03 V over V−. "
     "Checked against TI's Figure 4-8: a load stepped by ±1 mA throws it 2 V off for 7 µs.",
     "fit": dict(
         aol_db=db(100),

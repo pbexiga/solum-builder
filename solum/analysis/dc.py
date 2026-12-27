@@ -47,7 +47,7 @@ def opamp_input_limits(model: Model, high: float, low: float) -> tuple[float, fl
 
 def opamp_input_typical(model: Model, high: float, low: float) -> tuple[float, float] | None:
     """The same as a typical chip has it, where its datasheet says (`cm_neg_typ`,
-    `cm_pos_typ`, D-537); else what the datasheet guarantees."""
+    `cm_pos_typ`, D-1010); else what the datasheet guarantees."""
     ratings = model.info.ratings
     if "cm_neg_typ" not in ratings or "cm_pos_typ" not in ratings:
         return opamp_input_limits(model, high, low)

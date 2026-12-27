@@ -77,7 +77,7 @@ Everything downloaded is pinned with its SHA-256, at the top of `scripts/mac_app
 
 - **uv, micromamba**: set the new version and the checksum their release pages publish. Give `UV_IMAGE` in the `Makefile` the same uv version (`make constraints` runs it).
 - **ngspice**: built by `scripts/ngspice_build.sh`, the same script the Docker image runs (D-327), so the app and the image always have the same one. A new version may move the acceptance values: set `NGSPICE_VERSION` and the tarball's checksum there, then run `make dev-image`, `make check` and `make accept` (the image) and the full `make mac-app`. Keep `-ffp-contract=off` (D-322).
-- **Eigen** (solum-engine's one dependency, D-528): set `EIGEN_VERSION` and the tarball's checksum in `engine/build.sh`, and the version in `THIRD-PARTY-NOTICES.md`, then `make dev-image` and `make check`.
+- **Eigen** (solum-engine's one dependency, D-1001): set `EIGEN_VERSION` and the tarball's checksum in `engine/build.sh`, and the version in `THIRD-PARTY-NOTICES.md`, then `make dev-image` and `make check`.
 - **The PDF libraries**: make a fresh environment and export it over the lock, keeping the comment lines at its top:
   ```
   export MAMBA_ROOT_PREFIX=$PWD/build/mac/mamba-root

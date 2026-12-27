@@ -1,4 +1,4 @@
-"""A circuit as the element list solum-engine plays (`engine/README.md`, D-531).
+"""A circuit as the element list solum-engine plays (`engine/README.md`, D-1004).
 
 Reads the elements `solum.netlist` writes, the one owner of circuit → elements, and their
 cards. What the engine can't play is refused by part, all of it at once. Not carried over from
@@ -41,7 +41,7 @@ _NOT_YET = {
 }
 _STEEPEST = 40.0  # a junction's exponent at rest is held to this
 # a transistor with less than either keeps its capacitances as they rest: silicon, at a few
-# picofarads. Germanium's hundreds bend a Fuzz Face's sound as they move (D-534)
+# picofarads. Germanium's hundreds bend a Fuzz Face's sound as they move (D-1007)
 _MOVING_FARADS, _MOVING_SECONDS = 50e-12, 20e-9
 
 

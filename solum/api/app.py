@@ -575,7 +575,7 @@ def health_report(engine: SimEngine | None, problem: str | None) -> dict[str, An
 
 
 def live_engine_build() -> str | None:
-    """Which build of solum-engine this computer runs (D-528), or None without one."""
+    """Which build of solum-engine this computer runs (D-1001), or None without one."""
     try:
         return load_library().build_name
     except RealtimeUnavailable:

@@ -1,4 +1,4 @@
-"""solum-engine's full table (D-531): every starter it plays against ngspice at three levels,
+"""solum-engine's full table (D-1004): every starter it plays against ngspice at three levels,
 and at its knobs' corners with inputs no guitar gives. The known misses are listed with what
 they measure, so none grows unseen; one that's gone fails too, to be taken off the list."""
 
@@ -79,7 +79,7 @@ def starter(name: str) -> Circuit:
 @pytest.mark.parametrize("name", ["boss-bd2", "boss-bd2-aion"])
 def test_the_bd2s_dont_blow_up(sim: Simulator, name: str) -> None:
     """Thirty junctions, the most of any starter: at 5 V they need more than a sample's usual
-    steps, and once came out at up to a million volts (D-532)."""
+    steps, and once came out at up to a million volts (D-1005)."""
     player = Player(sim, starter(name))
     t = np.arange(RATE // 16) / RATE
     for knobs in knob_corners(player.circuit):
@@ -99,7 +99,7 @@ LOUD_TREBLE = [
     ("fuzz-face", 1.0, 3000.0, 3e-3),  # its transistors' charge
     ("big-muff-pi-v3", 5.0, 3000.0, 1e-3),
     ("ts808", 5.0, 3000.0, 3e-3),
-    ("proco-rat", 5.0, 3000.0, 3e-4),  # its op-amp's input diodes conduct (D-535)
+    ("proco-rat", 5.0, 3000.0, 3e-4),  # its op-amp's input diodes conduct (D-1008)
 ]
 
 
@@ -108,7 +108,7 @@ def test_loud_treble_plays_as_ngspice_has_it(
     sim: Simulator, name: str, volts: float, hertz: float, most: float
 ) -> None:
     """What finer steps, the op-amps' second stage, a transistor's moving charge and a treble
-    filter that lets go are for (D-534). The peak too: a Big Muff's was half as high again."""
+    filter that lets go are for (D-1007). The peak too: a Big Muff's was half as high again."""
     player = Player(sim, starter(name))
     player.turn(knob_corners(player.circuit)[-1])
     seconds = 0.015
@@ -122,7 +122,7 @@ def test_loud_treble_plays_as_ngspice_has_it(
 
 def test_it_rests_at_the_same_point_at_any_rate(sim: Simulator) -> None:
     """Its supply comes through a protection diode: at some rates the Aion's operating point was
-    found with the pedal off, and its treble filter then silenced it (D-534)."""
+    found with the pedal off, and its treble filter then silenced it (D-1007)."""
     player = Player(sim, starter("boss-bd2-aion"))
     player.turn(knob_corners(player.circuit)[-1])
     circuit, knobs = player.circuit, knob_ohms(player.circuit)

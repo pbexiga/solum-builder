@@ -2,7 +2,7 @@
 
 Plays a drawn circuit in real time: volts in, volts out, a block at a time. It takes a list of elements, finds the circuit's operating point, and then solves the whole circuit once a sample. ngspice stays Solum Builder's reference; this engine is held to it by tolerance.
 
-It knows nothing of Solum's circuit files, Python, browsers, plugins, sound cards or threads, and depends on nothing else in this repository. NAM amps, cabs and chains belong to the app around it (D-530).
+It knows nothing of Solum's circuit files, Python, browsers, plugins, sound cards or threads, and depends on nothing else in this repository. NAM amps, cabs and chains belong to the app around it (D-1003).
 
 - [How it works](docs/how-it-works.md): the method, the technologies, the decisions worth knowing, the limits.
 - [Using it in your own application](docs/using-it.md): building, an example, what to get right.

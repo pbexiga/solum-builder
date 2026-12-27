@@ -1,4 +1,4 @@
-"""`solum live` on real circuits (D-533): its marks and the starters' are in tests/acceptance."""
+"""`solum live` on real circuits (D-1006): its marks and the starters' are in tests/acceptance."""
 
 import json
 from pathlib import Path

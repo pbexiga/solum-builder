@@ -554,7 +554,7 @@ class Simulator:
         nets: Sequence[str], keep_from: float = 0.0,
     ) -> tuple[Array, dict[str, Array]]:  # fmt: skip
         """A sine at the guitar starting from the operating point, with no wait for the
-        circuit to settle (what a live engine started at rest plays too, D-531): as
+        circuit to settle (what a live engine started at rest plays too, D-1004): as
         `recording`, charge pumps at their average, the points from `keep_from` on."""
         biased = self._biased(circuit).circuit
         nets_of = connect(biased)

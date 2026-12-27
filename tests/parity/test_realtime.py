@@ -1,4 +1,4 @@
-"""solum-engine against ngspice on every starter it plays, and the ones it refuses (D-531). One
+"""solum-engine against ngspice on every starter it plays, and the ones it refuses (D-1004). One
 note at one level here; every level, the knobs and hard inputs: `tests/acceptance`."""
 
 from pathlib import Path

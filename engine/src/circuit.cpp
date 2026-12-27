@@ -109,10 +109,10 @@ class Reader {
     if (farads > 0) circuit_.reactances.push_back({{a, b}, farads, false});
   }
   // The next port, driven where it's read unless told otherwise.
-  int port(NodePair read_at) { return port(read_at, {read_at}); }
-  int port(NodePair read_at, Circuit::Drive drive) {
+  int port(NodePair read_at) { return port(read_at, {{read_at}}); }
+  int port(NodePair read_at, std::vector<Circuit::Flow> flows) {
     circuit_.ports.push_back(read_at);
-    circuit_.drives.push_back(drive);
+    circuit_.drives.push_back(std::move(flows));
     return (int)circuit_.ports.size() - 1;
   }
 
@@ -134,6 +134,7 @@ class Reader {
       case 'T': return read_triode(e);
       case 'O': return read_opamp(e);
       case 'P': return read_macromodel_opamp(e);
+      case 'A': return read_ota(e);
       default: e.fail("is of a kind the engine doesn't know");
     }
   }
@@ -252,7 +253,7 @@ class Reader {
   // one input to the other.
   void input_stage(InputStage &input, const OpampPins &pins, NodePair into, double bias) {
     const NodePair across{pins.plus, pins.minus};
-    input.port = port(across, {into, across, std::fabs(bias) / input.most_amps});
+    input.port = port(across, {{into}, {across, std::fabs(bias) / input.most_amps}});
     circuit_.devices.inputs.push_back(std::move(input));
   }
 
@@ -318,7 +319,40 @@ class Reader {
     clamp.half_supply = e.number();
     input.curve = read_curve(e);
     input_stage(input, pins, {first, kGround}, bias);
-    clamp.port = port({pins.out, middle}, {{second, middle}});
+    clamp.port = port({pins.out, middle}, {{{second, middle}}});
+    circuit_.devices.clamps.push_back(clamp);
+  }
+
+  // An OTA: the current into its bias pin, split by the inputs between the output's two halves,
+  // one from V+ into it and one from it to V-. Each input's base takes its loss of the current,
+  // more or less of it as they steer. A half whose share is 0 is off.
+  void read_ota(Element &e) {
+    const OpampPins pins = read_pins(e);
+    const int bias = node(e), middle = node("_middle" + e.name());
+    circuit_.midpoints.push_back({middle, pins.high, pins.low});
+    Ota d{};
+    d.saturation = e.positive();
+    d.emission_volts = e.positive() * kThermalVolts;
+    const int inside = behind(bias, e.number());
+    const double loss = e.number(), drawn = e.number();
+    const double source = e.number() / 2, sink = e.number() / 2;
+    d.port = port({pins.plus, pins.minus}, {{{pins.high, pins.out}, source},
+                                            {{pins.low, pins.out}, sink},
+                                            {{pins.plus, pins.minus}, loss}});
+    port({inside, pins.low}, {{{inside, pins.low}},
+                              {{pins.high, pins.out}, source},
+                              {{pins.out, pins.low}, sink},
+                              {{pins.high, pins.low}, drawn},
+                              {{pins.plus, pins.low}, loss},
+                              {{pins.minus, pins.low}, loss}});
+    circuit_.devices.otas.push_back(d);
+    RailClamp clamp{};
+    clamp.saturation = kClampSaturation;
+    clamp.emission_volts = kClampVolts;
+    clamp.headroom_high = e.number();
+    clamp.headroom_low = e.number();
+    clamp.half_supply = e.number();
+    clamp.port = port({pins.out, middle});
     circuit_.devices.clamps.push_back(clamp);
   }
 

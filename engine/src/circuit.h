@@ -60,14 +60,13 @@ struct Circuit {
 
   DeviceBank devices;
   std::vector<NodePair> ports;   // where each port's volts are read
-  // Where its current flows: the same pair but in op-amps, whose input pair also draws a share
-  // of it from its own inputs.
-  struct Drive {
+  // Where its current flows: through the same pair, but in op-amps and OTAs, where shares of it
+  // flow between other nodes too.
+  struct Flow {
     NodePair at;
-    NodePair also{kGround, kGround};
-    double share = 0;
+    double share = 1;
   };
-  std::vector<Drive> drives;
+  std::vector<std::vector<Flow>> drives;
 };
 
 // Throws std::invalid_argument, saying what's wrong with which element.

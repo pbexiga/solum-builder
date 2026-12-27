@@ -7,6 +7,7 @@ high-current figures, a substrate; `solum.realtime.check` measures what that cos
 """
 
 import math
+from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
@@ -24,6 +25,7 @@ from solum.circuit.schema import (
     Led,
     Mc34063,
     Opamp,
+    Ota,
     Part,
     Pot,
     Regulator,
@@ -41,6 +43,7 @@ from solum.realtime.cards import (
     macromodel,
     numbers,
     own_opamp,
+    own_ota,
     subcircuit,
 )
 from solum.realtime.straight import Line, straight_line
@@ -50,7 +53,6 @@ from solum.units import parse_spice_number, parse_value
 _NOT_YET = {
     "inverter": "a CMOS inverter",
     "mosfet": "a MOSFET",
-    "ota": "an OTA",
 }
 # chips that only make a supply: the netlist has each averaged, and the engine plays that as the
 # straight line it is at rest (D-1011)
@@ -108,6 +110,8 @@ def compile_circuit(
     writer.supply = sum(
         abs(_source(e.tokens)[0]) for e in netlist.elements if e.tokens[0][0].upper() == "V"
     )
+    ends = Counter(node for e in netlist.elements for node in set(e.tokens[1:]))
+    writer.alone = {node for node, count in ends.items() if count == 1}
     refused: dict[str | None, Refusal] = {}
     for element in netlist.elements:
         if element.ref not in refused and (why := writer.write(element.ref, element.tokens)):
@@ -150,6 +154,7 @@ class _Writer:
                  cards: Mapping[str, ModelCard]) -> None:  # fmt: skip
         self.circuit, self.models, self.volts, self.cards = circuit, models, volts, cards
         self.supply = 0.0  # volts: every source in the circuit added up
+        self.alone: set[str] = set()  # nodes with one pin on them
         self.switches = _boost_switches(circuit)
         # a node a formula holds (one inside a supply chip) → its volts from this other node
         self.held: dict[str, tuple[str, Line]] = {}
@@ -249,10 +254,12 @@ class _Writer:
 
     def _subcircuit(self, part: Part, words: tuple[str, ...]) -> None:
         name, *nodes, _ = words
-        assert isinstance(part, Opamp | Triode | Diode | Led | Bjt | Jfet)
+        assert isinstance(part, Opamp | Ota | Triode | Diode | Led | Bjt | Jfet)
         model = self.models.get(part.model)
         if isinstance(part, Opamp):
             self._opamp(name, dict(zip(model.info.pins, nodes, strict=True)), model)
+        elif isinstance(part, Ota):
+            self._ota(name, dict(zip(model.info.pins, nodes, strict=True)), model)
         elif isinstance(part, Triode):
             self._triode(name, dict(zip(model.info.pins, nodes, strict=True)), model)
         else:
@@ -377,6 +384,46 @@ class _Writer:
         else:
             self._add("O", name, *ends, o.siemens, o.most_amps, o.gain_ohms, o.gain_farads,
                       *_opamp_ends(o, half))  # fmt: skip
+
+    def _ota(self, name: str, pins: Mapping[str, str], model: Model) -> None:
+        k = model.info.params
+        if "bias_is" not in k:
+            raise Unreadable("an OTA model that isn't one of ours")
+        if "dbias" in pins:
+            self._ota_extras(name, pins, k)
+        if pins["iabc"] in self.alone:  # no current into it, none out: a spare
+            return
+        o = own_ota(k, self._across(pins["iabc"], pins["V-"]))
+        plus, minus, high, low, out = (pins[p] for p in ("+", "-", "V+", "V-", "out"))
+        inputs = (self._across(plus, low) + self._across(minus, low)) / 2
+        if not k["cm_neg"] < inputs < self._across(high, low) - k["cm_pos"]:
+            raise Unreadable("inputs that rest outside the range they work in")
+        # where the rest of the circuit holds the output past its swing, that half of it is off
+        source = self._across(high, out) > o.headroom_high
+        sink = self._across(out, low) > o.headroom_low
+        self._add("A", name, plus, minus, high, low, out, pins["iabc"], *o.bias, o.loss,
+                  o.supply_share, int(source), int(sink), source * o.headroom_high,
+                  sink * o.headroom_low, self._across(high, low) / 2)  # fmt: skip
+        if o.output_siemens:  # to halfway between its supplies
+            for rail in (high, low):
+                self._add("R", f"R{name}{rail}", out, rail, 2 / o.output_siemens)
+        self._add("C", f"C{name}out", out, low, k["c_out"])
+        self._add("C", f"C{name}through", minus, out, k["c_through"])
+        for i in ("+", "-"):
+            self._add("C", f"C{name}{i}", pins[i], low, k["c_in"])
+
+    def _ota_extras(self, name: str, pins: Mapping[str, str], k: Mapping[str, float]) -> None:
+        """An LM13700's linearising diodes and its buffer, those that are wired."""
+        junction = {"is": str(k["junction_is"])}
+        if pins["dbias"] not in self.alone:
+            card = ModelCard(f"{name}.dlin", "D", junction)
+            for i in ("+", "-"):
+                self._diode(f"D{name}{i}", pins["dbias"], pins[i], card)
+        if self.alone.isdisjoint((pins["bufin"], pins["bufout"])):
+            card = ModelCard("qbuf", "NPN", junction | {"bf": str(k["buffer_bf"])})
+            middle = f"{name}.q13b".lower()
+            self._bjt((f"Q{name}12", pins["V+"], pins["bufin"], middle), card)
+            self._bjt((f"Q{name}13", pins["V+"], middle, pins["bufout"]), card)
 
 
 def _opamp_ends(o: OpampNumbers, half_supply: float) -> tuple[str | float, ...]:

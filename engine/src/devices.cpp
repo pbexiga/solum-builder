@@ -106,6 +106,22 @@ void evaluate_jfet(const Jfet &j, const double *volts, const double *exponential
   slopes[2 * k + 3] = drain / kThermalVolts - id.d1;
 }
 
+// `exponentials`: of the inputs' volts (without their sign), and of the bias pin's.
+void evaluate_ota(const Ota &d, const double *volts, const double *exponentials, double *amps,
+                  double *slopes) {
+  const int k = d.port;
+  const double q = 2 / (1 + exponentials[0]);  // 1 - tanh
+  const double steered = volts[k] < 0 ? q - 1 : 1 - q;
+  const double conducted = d.saturation * exponentials[1], bias = conducted - d.saturation;
+  const double by_pin = conducted / d.emission_volts;
+  amps[k] = bias * steered;
+  amps[k + 1] = bias;
+  slopes[2 * k] = bias * q * (2 - q) / (2 * kThermalVolts);
+  slopes[2 * k + 1] = by_pin * steered;
+  slopes[2 * k + 2] = 0;
+  slopes[2 * k + 3] = by_pin;
+}
+
 void evaluate_tabled(const InputStage &d, const double *volts, double *amps, double *slopes) {
   const InputStage::Curve &c = d.curve;
   const int k = d.port, last = (int)c.share.size() - 1;
@@ -210,6 +226,7 @@ void DeviceBank::each_port(Visit visit) {
   for (auto &d : bjts) visit(d.port, true);
   for (auto &d : jfets) visit(d.port, true);
   for (auto &d : inputs) visit(d.port, false);
+  for (auto &d : otas) visit(d.port, true);
   for (auto &d : clamps) visit(d.port, false);
   for (auto &d : triodes) visit(d.port, true);
 }
@@ -360,6 +377,10 @@ void DeviceBank::evaluate_junctions(const double *volts, double *amps, double *s
     *x++ = d.polarity * volts[d.port] / kThermalVolts;
     *x++ = d.polarity * volts[d.port + 1] / kThermalVolts;
   }
+  for (const Ota &d : otas) {
+    *x++ = std::fabs(volts[d.port]) / kThermalVolts;
+    *x++ = volts[d.port + 1] / d.emission_volts;
+  }
   const int count = (int)(x - exponents);
   for (int j = count; j < padded(count); j++) exponents[j] = 0;
   for (int j = 0; j < count; j++) exponents[j] = std::min(std::max(exponents[j], -300.), 200.);
@@ -394,6 +415,10 @@ void DeviceBank::evaluate_junctions(const double *volts, double *amps, double *s
     evaluate_jfet(d, volts, e, amps, slopes);
     e += 2;
   }
+  for (const Ota &d : otas) {
+    evaluate_ota(d, volts, e, amps, slopes);
+    e += 2;
+  }
 }
 
 double DeviceBank::limit(const double *from, double *to) const {
@@ -426,10 +451,15 @@ double DeviceBank::limit(const double *from, double *to) const {
     else if (-d.low - x > d.knee)
       set(d.port, std::max(x, -d.low - limited(-d.low - x, -d.low - old, d.emission_volts, d.knee)));
   }
-  for (const InputStage &d : inputs) {
-    // each half of a tanh is a curve Newton can follow: stop at the centre between them
-    const double wide = .5 * d.most_amps / d.conductance, x = to[d.port], old = from[d.port];
-    if (x * old < 0 && (std::fabs(x) > wide || std::fabs(old) > wide)) set(d.port, 0);
+  // each half of a tanh is a curve Newton can follow: stop at the centre between them
+  auto tanh_halves = [&](int port, double wide) {
+    const double x = to[port], old = from[port];
+    if (x * old < 0 && (std::fabs(x) > wide || std::fabs(old) > wide)) set(port, 0);
+  };
+  for (const InputStage &d : inputs) tanh_halves(d.port, .5 * d.most_amps / d.conductance);
+  for (const Ota &d : otas) {
+    tanh_halves(d.port, kThermalVolts);
+    junction(d.port + 1, 1, d.emission_volts, d.knee);
   }
   for (const Triode &d : triodes) {
     set(d.port, std::min(to[d.port], from[d.port] + kTriodeStep));
@@ -451,6 +481,7 @@ void DeviceBank::set_knees(const std::vector<double> &resistance) {
   }
   for (Jfet &d : jfets)
     for (int q = 0; q < 2; q++) d.knee[q] = knee(d.port + q, d.saturation, kThermalVolts);
+  for (Ota &d : otas) d.knee = knee(d.port + 1, d.saturation, d.emission_volts);
   for (RailClamp &d : clamps) d.knee = knee(d.port, d.saturation, d.emission_volts);
 }
 
@@ -468,6 +499,10 @@ std::vector<double> DeviceBank::lead_limits() const {
   }
   for (const Jfet &d : jfets) lead[d.port] = lead[d.port + 1] = kEFolds * kThermalVolts;
   for (const InputStage &d : inputs) lead[d.port] = kEFolds * .5 * d.most_amps / d.conductance;
+  for (const Ota &d : otas) {
+    lead[d.port] = kEFolds * kThermalVolts;
+    lead[d.port + 1] = kEFolds * d.emission_volts;
+  }
   for (const RailClamp &d : clamps) lead[d.port] = kEFolds * d.emission_volts;
   for (const Triode &d : triodes) lead[d.port] = lead[d.port + 1] = kEFolds * kTriodeLead;
   return lead;

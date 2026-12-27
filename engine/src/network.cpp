@@ -105,9 +105,9 @@ MatrixXd Network::reduced(const Circuit &c, bool at_rest) {
     stamp_pair(driven.col(column++), c.reactances[j].at, inductor_[j] ? -1. : 1.);
   driven.col(column++) = nodal.input;
   driven.col(column++) = nodal.constant;
-  for (const auto &d : c.drives) {
-    stamp_pair(driven.col(column), d.at, -1);
-    stamp_pair(driven.col(column++), d.also, -d.share);
+  for (const auto &flows : c.drives) {
+    for (const auto &f : flows) stamp_pair(driven.col(column), f.at, -f.share);
+    column++;
   }
   for (const auto &k : c.knobs) stamp_pair(driven.col(column++), k.at, -1);
 

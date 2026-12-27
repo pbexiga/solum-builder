@@ -35,6 +35,27 @@
     "cm_neg_headroom": "TI LM13700 data sheet SNOSBW2F (November 2015), 6.4 Electrical Characteristics: common-mode range ±12 V min (±13.5 V typ) at VS = ±15 V, so 3 V from each supply",
     "cm_pos_headroom": "TI LM13700 data sheet SNOSBW2F (November 2015), 6.4 Electrical Characteristics: common-mode range ±12 V min (±13.5 V typ) at VS = ±15 V, so 3 V from each supply"
   },
+  "params": {
+    "bias_is": 2.39893e-15,
+    "bias_n": 2.1709,
+    "bias_rs": 0.0,
+    "base_0": -2.03586,
+    "base_1": 1.24808,
+    "base_2": 0.041643,
+    "iq_share": 2.1,
+    "head_pos": 0.8,
+    "head_pos_decade": 0.0,
+    "head_neg": 0.6,
+    "head_neg_decade": 0.0,
+    "cm_pos": 1.5,
+    "cm_neg": 1.5,
+    "early": 1503.96,
+    "c_out": 4.75e-12,
+    "c_in": 5.96e-12,
+    "c_through": 0.0,
+    "junction_is": 2.65763e-16,
+    "buffer_bf": 104.3
+  },
   "validation": [
     {
       "quantity": "gm",

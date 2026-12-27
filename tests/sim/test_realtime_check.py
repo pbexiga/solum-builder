@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from solum import cli
+from solum.circuit.io import circuit_to_dict
 from solum.models import load_models
 from solum.realtime.check import LOUD, Player, tone_errors
 from solum.sim.native import NativeNgspice
@@ -35,6 +36,11 @@ def test_a_silent_circuit_has_no_harmonics_to_compare(engine: NativeNgspice) -> 
     assert tone_errors(Player(sim, b.build()), LOUD) == [None] * 5
 
 
-def test_one_it_doesnt(capsys: pytest.CaptureFixture[str]) -> None:
-    assert cli.main(["live", str(STARTERS / "mxr-dyna-comp.json")]) == 1
-    assert "U1 is an OTA, which the live engine can't play yet." in capsys.readouterr().out
+def test_one_it_doesnt(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    b = CircuitBuilder("mosfet").rail("V+", 9.0).part("IN", "guitar", "in")
+    b.part("R1", "resistor", "V+", "d", value="1k").part("R2", "resistor", "in", "0", value="1M")
+    b.part("Q1", "mosfet", "d", "in", "0", model="2N7000").part("OUT", "amp", "d")
+    path = tmp_path / "mosfet.json"
+    path.write_text(json.dumps(circuit_to_dict(b.build())))
+    assert cli.main(["live", str(path)]) == 1
+    assert "Q1 is a MOSFET, which the live engine can't play yet." in capsys.readouterr().out

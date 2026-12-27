@@ -166,6 +166,47 @@ def own_opamp(params: Mapping[str, float]) -> OpampNumbers:
     )  # fmt: skip
 
 
+@dataclass(frozen=True)
+class OtaNumbers:
+    """An OTA as the engine plays it, at the control current it rests at. `loss`: what each
+    input's base takes of that current; `supply_share`: what V+ gives V- of it, besides the
+    output's."""
+
+    bias: tuple[float, float, float]  # the bias pin's junction: IS, N, RS
+    loss: float
+    supply_share: float
+    headroom_high: float
+    headroom_low: float
+    output_siemens: float
+
+
+def own_ota(k: Mapping[str, float], pin_volts: float) -> OtaNumbers:
+    """Our own card's OTA, from its record, its bias pin resting `pin_volts` over V-."""
+    bias = k["bias_is"], k["bias_n"], k["bias_rs"]
+    amps = _junction_amps(*bias, pin_volts)
+    held = min(max(amps, 1e-7), 1e-3)  # the range its sheet's figures cover
+    decades = math.log10(held)
+    base = 10 ** (k["base_0"] + decades * (k["base_1"] + decades * k["base_2"]))
+    over = math.log10(max(amps, 1e-7) / 1e-6)
+    return OtaNumbers(
+        bias, base / held, k["iq_share"], k["head_pos"] + over * k["head_pos_decade"],
+        k["head_neg"] + over * k["head_neg_decade"], amps / k["early"],
+    )  # fmt: skip
+
+
+def _junction_amps(saturation: float, emission: float, ohms: float, volts: float) -> float:
+    """What flows through a junction and its series resistance, by halving."""
+    slope = emission * THERMAL_VOLTS
+    low, high = 0.0, max(volts, 0.0)  # the junction's own share of the volts
+    for _ in range(60):
+        middle = (low + high) / 2
+        if middle + ohms * saturation * math.expm1(middle / slope) < volts:
+            low = middle
+        else:
+            high = middle
+    return saturation * math.expm1(low / slope)
+
+
 # Boyle's macromodel: every element it may have, the nodes it's wired to and what drives it.
 # Inputs on 1 and 2, supplies on 3 and 4, output on 5 (6 and 7 the integrator's ends)
 _COMMON = {

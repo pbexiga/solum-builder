@@ -157,6 +157,92 @@ def test_triodes_amplify_and_clip(sim: Simulator, name: str) -> None:
     assert_close(sim, b.build(), 1.0)
 
 
+def ota_stage(
+    name: str, extras: bool = False, load: str = "10k", driver: bool = False
+) -> CircuitBuilder:
+    """An OTA on ±9 V as a voltage-controlled amplifier: 1 V comes in as 10 mV, 0.25 mA goes
+    into its bias pin. `extras`: an LM13700's linearising diodes and its buffer wired too.
+    `driver`: the bias current comes from a PNP's collector, nothing else on the pin."""
+    b = CircuitBuilder("vca").rail("V+", 9.0).rail("V-", -9.0).part("IN", "guitar", "in")
+    b.part("C1", "capacitor", "in", "a", value="1u").part("R1", "resistor", "a", "p", value="47k")
+    b.part("R2", "resistor", "p", "0", value="470").part("R3", "resistor", "m", "0", value="470")
+    b.part("R5", "resistor", "x", "0", value=load)
+    if driver:
+        b.part("R4", "resistor", "V+", "e", value="4k7").part(
+            "Q1", "bjt", "i", "b", "e", model="2N3906"
+        )
+        b.part("R8", "resistor", "V+", "b", value="10k").part(
+            "R9", "resistor", "b", "0", value="33k"
+        )
+    else:
+        b.part("R4", "resistor", "V+", "i", value="68k")
+    pins = {"iabc": "i"}
+    if extras:
+        pins |= {"dbias": "d", "bufin": "x", "bufout": "y"}
+        b.part("R6", "resistor", "V+", "d", value="15k").part(
+            "R7", "resistor", "y", "V-", value="5k1"
+        )
+    if name == "CA3080":
+        b.part("U1", "ota", "p", "m", "x", model=name, pins=pins | {"V-": "V-"})
+    else:
+        b.part("IC1A", "ota", "p", "m", "x", model=name, half="a", pins=pins | {"V-": "V-"})
+        b.part("IC1B", "ota", model=name, half="b")
+    b.part("C2", "capacitor", "y" if extras else "x", "out", value="1u")
+    return b.part("OUT", "amp", "out", value="1M")
+
+
+@pytest.mark.parametrize("volts", [0.5, 5.0, 30.0])  # straight, bent, and a square wave
+@pytest.mark.parametrize("name", LIBRARY.ids("ota"))
+def test_otas_amplify_and_clip(sim: Simulator, name: str, volts: float) -> None:
+    assert_close(sim, ota_stage(name).build(), volts)
+
+
+@pytest.mark.parametrize("name", LIBRARY.ids("ota"))
+def test_an_otas_bias_current_from_a_transistor(sim: Simulator, name: str) -> None:
+    circuit = ota_stage(name, driver=True).build()
+    assert_close(sim, circuit, 5.0)
+    player = Player(sim, circuit)
+    player.play(5 * np.sin(2 * np.pi * 200 * np.arange(9600) / RATE))
+    counts = player.engine.counts()
+    assert (counts.unsolved, counts.resets, counts.mutes) == (0, 0, 0)
+
+
+def test_an_lm13700s_diodes_and_buffer(sim: Simulator) -> None:
+    assert_close(sim, ota_stage("LM13700", extras=True).build(), 5.0)
+
+
+@pytest.mark.parametrize("name", LIBRARY.ids("ota"))
+def test_an_ota_stops_at_its_swing(sim: Simulator, name: str) -> None:
+    """Into 100k its current would make 25 V: it stops about a volt inside ±9 V."""
+    circuit = ota_stage(name, load="100k").build()
+    assert_close(sim, circuit, 5.0, 0.3)
+    out = Player(sim, circuit).play(5 * np.sin(2 * np.pi * 200 * np.arange(9600) / RATE))
+    assert 15.5 < np.ptp(out[-960:]) < 16.9
+
+
+def test_an_otas_output_held_past_its_swing_is_left_there(sim: Simulator) -> None:
+    """Its output in a PNP's base, a volt under V+: the half that comes from V+ can't reach
+    there, and the other sinks the base's current."""
+    b = CircuitBuilder("into a PNP").rail("V+", 9.0).part("IN", "guitar", "in")
+    b.part("R1", "resistor", "V+", "ref", value="10k").part(
+        "R2", "resistor", "ref", "0", value="10k"
+    )
+    b.part("C1", "capacitor", "ref", "0", value="100u").part(
+        "C2", "capacitor", "in", "a", value="1u"
+    )
+    b.part("R3", "resistor", "a", "m", value="100k").part("R4", "resistor", "m", "ref", value="1k")
+    b.part("R5", "resistor", "p", "ref", value="1k").part("R6", "resistor", "p", "0", value="470k")
+    b.part("R7", "resistor", "V+", "i", value="82k").part("R8", "resistor", "V+", "x", value="15k")
+    b.part("U1", "ota", "p", "m", "x", model="CA3080", pins={"iabc": "i"})
+    b.part("Q1", "bjt", "c", "x", "e", model="2N3906").part(
+        "R9", "resistor", "V+", "e", value="100"
+    )
+    b.part("R10", "resistor", "c", "0", value="1k").part("C3", "capacitor", "c", "out", value="1u")
+    circuit = b.part("OUT", "amp", "out", value="1M").build()
+    assert sim.op(circuit).voltages["x"] > 7.8
+    assert_close(sim, circuit, 1.0)
+
+
 BLOCKS = Path(__file__).parents[2] / "library" / "blocks"
 # each kind of supply chip, by a block that is wired round it (D-1011)
 SUPPLIES = [

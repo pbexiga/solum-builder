@@ -3,12 +3,29 @@
 #pragma once
 #include <cstddef>
 #include <cstring>
+#include <new>
+#include <vector>
 
 namespace solum {
 
 typedef double Vec4 __attribute__((vector_size(32)));
 typedef long long Int4 __attribute__((vector_size(32)));
 typedef unsigned long long Uint4 __attribute__((vector_size(32)));
+
+// Memory that starts on a cache line, so that no four doubles straddle two of them: a plain
+// vector's start halfway through four, and half of its loads then cost twice.
+template <class T>
+struct OnALine {
+  using value_type = T;
+  static constexpr std::align_val_t kLine{64};
+  OnALine() = default;
+  template <class U>
+  OnALine(const OnALine<U> &) {}
+  T *allocate(std::size_t n) { return static_cast<T *>(::operator new(n * sizeof(T), kLine)); }
+  void deallocate(T *p, std::size_t) { ::operator delete(p, kLine); }
+  bool operator==(const OnALine &) const { return true; }
+};
+using Doubles = std::vector<double, OnALine<double>>;
 
 constexpr int padded(int n) { return (n + 3) & ~3; }
 

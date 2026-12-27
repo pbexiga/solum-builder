@@ -18,13 +18,13 @@ Strain::Strain(const DeviceBank &devices, int ports, double rate)
     if (s.two) own_[s.first + 1]++;
 }
 
-void Strain::rest(const std::vector<double> &volts) {
-  std::vector<double> amps(volts.size()), slopes(2 * usual_.size() + 2);
+void Strain::rest(const Doubles &volts) {
+  Doubles amps(volts.size()), slopes(2 * usual_.size() + 2);
   devices_.evaluate(volts.data(), amps.data(), slopes.data());
   for (std::size_t k = 0; k < usual_.size(); k++) usual_[k] = slopes[own_[k]];
 }
 
-double Strain::follow(const std::vector<double> &slopes, const std::vector<double> &resistance) {
+double Strain::follow(const Doubles &slopes, const Doubles &resistance) {
   double most = 0;
   for (std::size_t k = 0; k < usual_.size(); k++) {
     const double moved = slopes[own_[k]] - usual_[k];

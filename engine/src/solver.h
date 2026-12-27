@@ -43,8 +43,8 @@ class PortSolver {
                       double tolerance);
 
   // The devices' slopes where they were last evaluated, and the ohms each port sees.
-  const std::vector<double> &slopes() const { return slopes_; }
-  const std::vector<double> &own_resistance() const { return own_resistance_; }
+  const Doubles &slopes() const { return slopes_; }
+  const Doubles &own_resistance() const { return own_resistance_; }
 
   // Forget the carried inverse: the next solve starts from the kernel.
   void forget() { stale_ = true; }
@@ -58,7 +58,10 @@ class PortSolver {
   void fill_rows();
   // How strongly a port conducts now, against the resistance it sees. Below kConducting its
   // equation is linear, so its volts are already exact.
-  double conduction(int port, const std::vector<double> &resistance) const;
+  double conduction(int port, const Doubles &resistance) const;
+  // Whether this step, which has just reached `volts`, was the last one needed.
+  bool settled(const double *volts, const double *step, const Doubles &resistance,
+               double tolerance) const;
 
   // One step each, from work_.device_amps and slopes_ at `volts`. True when it has settled.
   bool afresh_step(const double *open, double *volts, double *amps, double tolerance);
@@ -70,7 +73,7 @@ class PortSolver {
   void follow_slopes(double slack);
   void follow_one(int port, double slack);
   void follow_two(int port, double slack);
-  void times_slopes(const std::vector<double> &slopes, const double *x, double *y) const;
+  void times_slopes(const double *slopes, const double *x, double *y) const;
 
   DeviceBank &devices_;
   Charging charging_{};
@@ -80,28 +83,30 @@ class PortSolver {
   int ports_;
   std::vector<int> partner_;  // a port's other port in its device, or -1
   std::vector<int> side_;     // which of its device's ports it is
+  std::vector<Straight> straights_;  // by port
 
   const double *kernel_ = nullptr;
   int stride_ = 0;
-  std::vector<double> slopes_;  // the devices' now, as DeviceBank::evaluate leaves them
+  Doubles slopes_;  // the devices' now, as DeviceBank::evaluate leaves them
 
   // The kernel by rows, block by block: K, K with each device's two columns swapped, identity.
-  std::vector<double> rows_;
+  Doubles rows_;
   std::vector<std::size_t> rows_at_;
-  std::vector<double> own_resistance_;    // the kernel's diagonal
-  std::vector<double> block_resistance_;  // the largest in a port's column within its block
+  Doubles own_resistance_;    // the kernel's diagonal
+  Doubles block_resistance_;  // the largest in a port's column within its block
 
   // (I - K G)^-1 K by columns, for the slopes G it was last put right for.
-  std::vector<double> inverse_, inverse_slopes_;
-  std::vector<double> resistance_;  // the largest in a port's column of K
+  Doubles inverse_, inverse_slopes_;
+  Doubles resistance_;  // the largest in a port's column of K
   bool stale_ = true;
 
   // A step's room, kept here so it isn't cleared every time. Padding stays 0 where it's read.
   struct Work {
-    alignas(32) double device_amps[kRoom], next[kRoom], step[kRoom], residual[kRoom];
-    alignas(32) double total[kRoom], missed[kRoom], kept[kRoom];
-    alignas(32) double own_slope[kRoom], cross_slope[kRoom];
-    alignas(32) double matrix[kMaxPorts * kMaxPorts];
+    alignas(64) double device_amps[kRoom], next[kRoom], step[kRoom], residual[kRoom];
+    alignas(64) double total[kRoom], missed[kRoom], kept[kRoom];
+    alignas(64) double drift[2 * kRoom];
+    alignas(64) double own_slope[kRoom], cross_slope[kRoom];
+    alignas(64) double matrix[kMaxPorts * kMaxPorts];
   } work_{};
 };
 

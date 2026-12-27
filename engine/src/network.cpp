@@ -145,7 +145,7 @@ void Network::reorder_ports(const std::vector<int> &old_port) {
   }
 }
 
-void Network::set_knobs(const std::vector<double> &ohms) {
+void Network::set_knobs(const Doubles &ohms) {
   change_.resize(knobs_);
   for (int j = 0; j < knobs_; j++) change_(j) = 1 / ohms[j] - drawn_siemens_[j];
   apply_knobs(playing_, playing_now_);
@@ -189,7 +189,7 @@ double Network::rest_history(int j, double volts) const {
   return (inductor_[j] ? kRestInductor : companion_[j]) * volts;
 }
 
-void Network::rest_states(const std::vector<double> &amps, std::vector<double> &states) const {
+void Network::rest_states(const Doubles &amps, Doubles &states) const {
   for (int j = 0; j < states_; j++) {
     const int row = ports_ + probes_ + j;
     double volts = resting_now_(row, states_ + 1);
@@ -198,26 +198,26 @@ void Network::rest_states(const std::vector<double> &amps, std::vector<double> &
   }
 }
 
-bool Network::polish_rest(const DeviceBank &devices, std::vector<double> &volts,
-                          std::vector<double> &amps, std::vector<double> &states) const {
+bool Network::polish_rest(const DeviceBank &devices, Doubles &volts,
+                          Doubles &amps, Doubles &states) const {
   return rest_rounds(devices, 1, true, volts, amps, states);
 }
 
-bool Network::settle_rest(const DeviceBank &devices, double share, std::vector<double> &volts,
-                          std::vector<double> &amps, std::vector<double> &states) const {
+bool Network::settle_rest(const DeviceBank &devices, double share, Doubles &volts,
+                          Doubles &amps, Doubles &states) const {
   return rest_rounds(devices, share, false, volts, amps, states);
 }
 
 bool Network::rest_rounds(const DeviceBank &devices, double share, bool from_near,
-                          std::vector<double> &volts, std::vector<double> &amps,
-                          std::vector<double> &states) const {
+                          Doubles &volts, Doubles &amps,
+                          Doubles &states) const {
   MatrixXd linear = whole_;
   for (int j = 0; j < knobs_; j++)
     linear -= whole_driven_.col(first_port_column() + ports_ + j) * change_(j) *
               whole_read_.row(ports_ + probes_ + states_ + j);
   const auto drives = whole_driven_.middleCols(first_port_column(), ports_);
   const auto reads = whole_read_.topRows(ports_);
-  std::vector<double> now = volts, device_amps(amps.size()), slopes(2 * ports_ + 2);
+  Doubles now = volts, device_amps(amps.size()), slopes(2 * ports_ + 2);
   const int rounds = from_near ? kPolishRounds : kSettleRounds;
   for (int round = 0; round < rounds; round++) {
     devices.evaluate(now.data(), device_amps.data(), slopes.data());
@@ -234,7 +234,7 @@ bool Network::rest_rounds(const DeviceBank &devices, double share, bool from_nea
     const double moved = ports_ ? (next - at).cwiseAbs().maxCoeff() : 0;
     if (!std::isfinite(moved) || (from_near && moved >= kPolishReach)) return false;
     const VectorXd current = source + conductance * next;
-    const std::vector<double> before = now;
+    const Doubles before = now;
     std::copy_n(next.data(), ports_, now.begin());
     if (!from_near && devices.limit(before.data(), now.data()) > kPolished) continue;
     if (moved > kPolished) continue;

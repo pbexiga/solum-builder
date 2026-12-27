@@ -235,17 +235,18 @@ class Reader {
   void read_triode(Element &e) {
     const int plate = node(e), grid = node(e), cathode = node(e);
     Triode d{};
-    auto space = [&](Triode::Space &s) {
-      s.gain = e.positive();
-      s.mu = e.positive();
-      s.power = e.positive();
-      s.sharpness = e.positive();
+    d.power = d.sharpness = all4(1.);
+    auto space = [&](Triode::Lane lane) {
+      d.gain[lane] = e.positive();
+      d.by_plate[lane] = 1 / e.positive();
+      d.power[lane] = e.positive();
+      d.sharpness[lane] = e.positive();
     };
-    space(d.high);
-    d.grid_gain = e.positive();
-    d.grid_power = e.positive();
-    d.grid_sharpness = e.positive();
-    space(d.low);
+    space(Triode::kHigh);
+    d.gain[Triode::kGrid] = e.positive();
+    d.power[Triode::kGrid] = e.positive();
+    d.sharpness[Triode::kGrid] = e.positive();
+    space(Triode::kLow);
     d.blend_volts = e.positive();
     capacitor(grid, cathode, e.number());
     capacitor(grid, plate, e.number());

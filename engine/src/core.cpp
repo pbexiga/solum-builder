@@ -20,6 +20,7 @@ constexpr int kStretch = 128, kStretchSteps = 24 * kStretch;
 // sample.
 constexpr int kFinerWork = 192, kMostFinerSteps = 16;  // ports x steps a sample; steps a sample
 constexpr double kTolerance = 1e-3;     // volts the last step may still move a port
+constexpr double kFinerTolerance = 2e-3;  // the same in a finer step
 constexpr double kMostDrift = 1e-6;     // volts the carried inverse may be out by
 constexpr double kRunaway = 1e5;        // a state or an output this large is a failure, not a sound
 constexpr double kNoDenormals = 1e-25;  // keeps silence out of the processor's slow numbers
@@ -105,7 +106,7 @@ bool Core::raise_supply(Settle settle) {
   std::fill(volts_.begin(), volts_.end(), 0.);
   std::fill(amps_.begin(), amps_.end(), 0.);
   for (double up = 0, step = kSupplyStep; ports_ && up < 1;) {
-    const std::vector<double> volts = volts_, amps = amps_;
+    const Doubles volts = volts_, amps = amps_;
     const double to = std::min(1., up + step);
     if (settle(to)) {
       up = to;
@@ -137,7 +138,7 @@ bool Core::rest() {
   // that was off. The whole network says, and looks for itself when it doesn't agree.
   bool found = network_.polish_rest(devices_, volts_, amps_, rest_state_);
   if (!found) {
-    const std::vector<double> volts = volts_, amps = amps_, state = rest_state_;
+    const Doubles volts = volts_, amps = amps_, state = rest_state_;
     found = raise_supply([this](double share) {
       devices_.set_supply(share);
       return network_.settle_rest(devices_, share, volts_, amps_, rest_state_);
@@ -191,7 +192,7 @@ void Core::lead_ports() {
 }
 
 // What the ports, the reactances and the probes get with no device current...
-void Core::open_row(const Network &network, double in, const std::vector<double> &state) {
+void Core::open_row(const Network &network, double in, const Doubles &state) {
   const StepMatrix &m = network.step();
   double *row = row_.data();
   for (int r = 0; r < m.stride; r++) row[r] = m.input()[r] * in + m.constant()[r];
@@ -199,9 +200,12 @@ void Core::open_row(const Network &network, double in, const std::vector<double>
 }
 
 // ...and with it: the reactances' next states go to `state`.
-void Core::close_row(const Network &network, std::vector<double> &state) {
+void Core::close_row(const Network &network, Doubles &state, bool with_ports) {
   const StepMatrix &m = network.step();
-  if (ports_) add_product(row_.data(), m.kernel(), m.stride, m.stride, amps_.data(), ports_);
+  const int from = with_ports ? 0 : ports_ & ~3;
+  if (ports_)
+    add_product(row_.data() + from, m.kernel() + from, m.stride - from, m.stride, amps_.data(),
+                ports_);
   const double *next = row_.data() + ports_;
   for (int j = 0; j < m.states; j++) state[j] = next[j] + kNoDenormals;
 }
@@ -264,7 +268,7 @@ bool Core::solve_in_finer_steps(double in) {
     start_charging(finer_solver_, finer_ * rate_, finer_charges_);
     open_row(finer_network_, heard_in_ + (in - heard_in_) * k / finer_, finer_state_);
     const int steps = finer_solver_.solve(row_.data(), volts_.data(), amps_.data(), kMostSteps,
-                                          kTolerance);
+                                          kFinerTolerance);
     spend(std::min(steps, kMostSteps));
     finer_left_ -= std::min(steps, kMostSteps);
     if (steps > kMostSteps) {
@@ -273,7 +277,7 @@ bool Core::solve_in_finer_steps(double in) {
     }
     finish_charging(finer_ * rate_, finer_charges_);
     std::swap(finer_state_, finer_across_);  // the states before this step
-    close_row(finer_network_, finer_state_);
+    close_row(finer_network_, finer_state_, k == finer_);  // drifted() asks after the last
     for (int j = 0; j < states(); j++)
       finer_across_[j] =
           finer_network_.volts_across(j, finer_across_[j], finer_state_[j]);
@@ -362,7 +366,7 @@ std::complex<double> Core::transfer(int probe, double hertz) const {
       m.data.data(), m.ports + m.states + m.probes, m.columns(), Eigen::OuterStride<>(m.stride));
   MatrixXd linear = step.leftCols(m.states + 1);  // by states and input
   if (m.ports) {
-    std::vector<double> amps(m.ports), slopes(2 * m.ports + 2);
+    Doubles amps(m.ports), slopes(2 * m.ports + 2);
     devices_.evaluate(volts_.data(), amps.data(), slopes.data());
     MatrixXd g = MatrixXd::Zero(m.ports, m.ports);
     for (const PortSpan &s : devices_.spans())

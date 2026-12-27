@@ -9,6 +9,9 @@ namespace {
 constexpr double kConducting = 1e-5;
 constexpr double kPivot = 1e-9;      // smaller than this isn't divided by
 constexpr double kSettled = 1e-9;    // volts the limiter may move a port by in a last step
+// Newton's error after a step goes by the step's square over the volts its port's curve bends in: a
+// millivolt on a junction (26 mV) leaves as much as this many on a port that is nearly straight.
+constexpr double kStraighter = 20;
 constexpr double kSlack = .1;        // how far slopes may drift before the inverse follows them
 constexpr double kTightSlack = 1e-3; // the same once a sample is slow to settle
 constexpr int kLooseSteps = 3;
@@ -117,6 +120,7 @@ void PortSolver::set_kernel(const double *kernel, int stride) {
   for (int k = 0; k < ports_; k++)
     own_resistance_[k] = std::fabs(kernel[(std::size_t)k * stride + k]);
   devices_.set_knees(own_resistance_);
+  straights_ = devices_.straights();
   fill_rows();
   for (int k = 0; k < ports_; k++) {
     const double *column = kernel + (std::size_t)k * stride;
@@ -146,11 +150,23 @@ void PortSolver::fill_rows() {
   }
 }
 
-double PortSolver::conduction(int port, const std::vector<double> &resistance) const {
+double PortSolver::conduction(int port, const Doubles &resistance) const {
   const int partner = partner_[port], side = side_[port];
   double g = std::fabs(slopes_[2 * port + side]) * resistance[port];
   if (partner >= 0) g += std::fabs(slopes_[2 * partner + side]) * resistance[partner];
   return g;
+}
+
+bool PortSolver::settled(const double *volts, const double *step, const Doubles &resistance,
+                         double tolerance) const {
+  for (int j = 0; j < ports_; j++) {
+    const double moved = std::fabs(step[j]);
+    if (moved < tolerance) continue;
+    const Straight &s = straights_[j];
+    if (moved < kStraighter * tolerance && s.at(volts[j]) && s.at(volts[j] - step[j])) continue;
+    if (conduction(j, resistance) > kConducting) return false;
+  }
+  return true;
 }
 
 int PortSolver::solve_afresh(const double *open, double *volts, double *amps, int most_steps,
@@ -216,17 +232,14 @@ bool PortSolver::afresh_step(const double *open, double *volts, double *amps, do
   }
   for (int j = 0; j < ports_; j++) next[j] = volts[j] + step[j];
   const double held_back = devices_.limit(volts, next);
-  double most = 0;
-  for (int j = 0; j < ports_; j++) {
-    step[j] = next[j] - volts[j];
-    if (conduction(j, block_resistance_) > kConducting) most = std::max(most, std::fabs(step[j]));
-  }
-  times_slopes(slopes_, step, amps);
+  for (int j = 0; j < ports_; j++) step[j] = next[j] - volts[j];
+  const bool last = held_back < kSettled && settled(next, step, block_resistance_, tolerance);
+  times_slopes(slopes_.data(), step, amps);
   for (int j = 0; j < ports_; j++) {
     amps[j] += device_amps[j];
     volts[j] = next[j];
   }
-  return held_back < kSettled && most < tolerance;
+  return last;
 }
 
 // (I - K G) step = residual, for one block.
@@ -371,42 +384,37 @@ bool PortSolver::carried_step(const double *open, double *volts, double *amps, d
     step[j] = open[j] - volts[j];
     next[j] = open[j];
   }
-  times_slopes(inverse_slopes_, step, total);
+  times_slopes(inverse_slopes_.data(), step, total);
   for (int j = 0; j < n; j++) total[j] += device_amps[j];
   add_product(next, inverse_.data(), rows, rows, total, n);
 
   // what the drift too small for the inverse to follow would have added
   for (int j = 0; j < n; j++) step[j] = next[j] - volts[j];
-  times_slopes(slopes_, step, missed);
-  times_slopes(inverse_slopes_, step, kept);
+  double *drift = work_.drift;
+  for (int j = 0; j < 2 * n; j += 4)
+    store4(drift + j, load4(&slopes_[j]) - load4(&inverse_slopes_[j]));
+  times_slopes(drift, step, missed);
   double worth = 0;
-  for (int j = 0; j < n; j++) {
-    missed[j] -= kept[j];
-    worth = std::max(worth, std::fabs(missed[j]) * resistance_[j]);
-  }
+  for (int j = 0; j < n; j++) worth = std::max(worth, std::fabs(missed[j]) * resistance_[j]);
   const bool second_pass = worth > kSecondPass;
   if (second_pass) add_product(next, inverse_.data(), rows, rows, missed, n);
 
   const double held_back = devices_.limit(volts, next);
-  double most = 0;
-  for (int j = 0; j < n; j++) {
-    step[j] = next[j] - volts[j];
-    if (conduction(j, resistance_) > kConducting) most = std::max(most, std::fabs(step[j]));
-  }
-  times_slopes(inverse_slopes_, step, kept);
+  for (int j = 0; j < n; j++) step[j] = next[j] - volts[j];
+  const bool last = held_back < kSettled && settled(next, step, resistance_, tolerance);
+  times_slopes(inverse_slopes_.data(), step, kept);
   for (int j = 0; j < n; j++) {
     amps[j] = device_amps[j] + kept[j] + (second_pass ? missed[j] : 0);
     volts[j] = next[j];
   }
-  return held_back < kSettled && most < tolerance;
+  return last;
 }
 
 // y = slopes x, device by device.
-void PortSolver::times_slopes(const std::vector<double> &slopes, const double *x,
-                              double *y) const {
+void PortSolver::times_slopes(const double *slopes, const double *x, double *y) const {
   for (const PortSpan &s : spans_) {
     const int k = s.first;
-    const double *g = &slopes[2 * k];
+    const double *g = slopes + 2 * k;
     if (s.two) {
       y[k] = g[0] * x[k] + g[1] * x[k + 1];
       y[k + 1] = g[2] * x[k] + g[3] * x[k + 1];

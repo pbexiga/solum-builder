@@ -24,7 +24,7 @@ This is known as nodal state-space or the *DK method*, a known one in the litera
 |---|---|
 | **C++20**, behind a **plain C interface** | Fast, runs everywhere, and any language can call it. |
 | **Nodal state-space (DK)** | Works from any drawing. The main alternative, wave digital filters, is cheaper for simple circuits but needs the same matrix and solver for the rest. |
-| **Newton's method**, with junction limiting | Solves the ports. Usual playing takes one or two steps a sample. A sample that needs more than three is taken again in finer time steps, and one that still can't be solved in stages. |
+| **Newton's method**, with junction limiting | Solves the ports. Usual playing takes one or two steps a sample. A sample that needs more than three is taken again in finer time steps, and one that still can't be solved in stages. When a port counts as solved goes by how sharply its part bends there. |
 | **Eigen 3.4** | Matrix arithmetic when an engine is made or a knob turns. Headers only, so there is nothing to install beside the engine. |
 | **SIMD** (AVX2, SSE2, NEON) through the compiler's own vectors | Four numbers at a time from one source, with our own exponential and logarithm. |
 | **SPICE's own device equations** | Gummel-Poon transistors, Shichman-Hodges JFETs, ngspice's VDMOS for MOSFETs, Dempwolf triodes, op-amps from their macromodels, OTAs from their input pair's. The same cards ngspice uses. |
@@ -54,19 +54,21 @@ This is known as nodal state-space or the *DK method*, a known one in the litera
 
 **A MOSFET stops at its threshold.** Its current bends where either end of its channel crosses the gate's threshold, and it is nearly straight on both sides. In a chain of CMOS inverters with little feedback, Newton's method jumped from one side to the other and back. Now a step that would cross the bend stops on it, as one does at the middle of an op-amp's input curve. The capacitance from its drain to its gate moves with the signal: held still, a small MOSFET behind 470k came out 2.9 dB wrong. A CMOS inverter is two MOSFETs and its input's protection diode.
 
+**Nearly straight parts are solved loosely.** Newton's error after a step goes by the square of that step over the volts a part's curve bends in. A diode bends within 26 millivolts, a triode's plate over many volts. So a plate may still move twenty times as far as a diode when the sample is called solved, and the error left is no larger. Polishing plates as finely as diodes was a large part of what a tube pedal cost.
+
 **A half-solved sample is never played on from.** Newton's method can circle around the answer instead of reaching it: a 3 kHz sine at 5 V does that to a BD-2. The engine used to carry on from wherever the 12th step had got to, each wrong sample spoiling the next, and three volts became thousands. Now it goes back to the last sample it solved and moves the input to the new one in stages, half as long each time one fails. No starter pedal is left with an unsolved sample at 5 V, at any corner of its knobs, and the hardest blocks cost no more than before.
 
 **It fails safely.** A sample that still can't be solved is skipped: the circuit stands still for it. The work is bounded too, at 24 steps a sample averaged over 128, so a hopeless circuit can't take the processor with it. When more than a millisecond of samples close together went unsolved, **the output is muted**: it fades out in 2 ms, and opens again a quarter of a second after the last trouble. If a value runs away or a NaN comes in, the engine goes back to rest and mutes at once. The mute goes by the solver failing, never by how loud the sound is.
 
 **Two builds for PCs.** The AVX2 build costs about 0.4 times as much, and an old processor can't run it. So both exist, and the plain one says which to load.
 
-The record of each choice, with its measurements and what was turned down, is in Solum Builder's `docs/DECISIONS.md` (D-1001 to D-1013).
+The record of each choice, with its measurements and what was turned down, is in Solum Builder's `docs/DECISIONS.md` (D-1001 to D-1017).
 
 ## What it can't do
 
 - **Parts it doesn't know:** 555 timers that oscillate, analog delay chips, MOSFET cards other than VDMOS.
 - **A supply chip that runs out.** It is a straight line around where the circuit rests, so it doesn't stop at the most it can give, and a regulator doesn't fall out of regulation while playing.
-- **Signals no guitar gives.** A hundred volts into a triode's grid needs more steps than a sample may have, and the output is muted.
+- **Signals no guitar gives.** A hundred volts into a triode's grid, or 5 V of steady 10 kHz into a high-voltage tube preamp, can need more steps than a sample may have, and the output is muted.
 - **An OTA's inputs outside their range** shut a real one off, and not here. Its output resistance, its swing and what its inputs draw are those at its bias current at rest.
 - **A pin fed by an ideal current source and nothing else** leaves the solver a node with no resistance to work from, and it can fail there. A transistor's collector in its place is fine.
 - **A CMOS inverter's output pushed past its supply** from outside is stopped by its body diodes in a real chip, and not here. Its own transistors can't take it there: a two-stage overdrive's outputs stay within 0.06 V of the supply even with 20 V at its input.
@@ -79,4 +81,6 @@ The record of each choice, with its measurements and what was turned down, is in
 
 ## What it costs
 
-Percent of one core of a Ryzen 7 5800X3D, AVX2 build, a guitar at 0.3 V with the knobs as drawn: a Fuzz Face about 4, a Tube Screamer and a Big Muff 5, a Klon 5, a DS-1 and a Dyna Comp 7, a MOSFET boost 3, a 4049 overdrive 3 a stage, a BD-2 16, a high-voltage tube preamp 12 to 22. Loud playing with the knobs up costs more: the BD-2 reaches about 50 in its busiest moments, and 5 V of steady treble, which no guitar gives, takes one to two and a half whole cores. Measure with the knobs up before promising anything.
+Percent of one core of a Ryzen 7 5800X3D, AVX2 build, a hard-picked note of 1 V with the knobs as drawn: a Fuzz Face about 4, a Tube Screamer and a Big Muff 5, a Klon 5 to 6, a DS-1 7 to 9, a Dyna Comp 7 to 8, a MOSFET boost 3, a two-stage 4049 overdrive 5, a high-voltage tube preamp 7 to 12, a BD-2 16.
+
+A sound card waits for the busiest block, not the average. At any knobs that is at most about 33 for every starter pedal but the BD-2s, which reach 47 to 57. 5 V of steady treble, which no guitar gives, takes far more: up to about a core at 3 kHz and one and two thirds at 10 kHz. Measure with the knobs up before promising anything.

@@ -106,6 +106,7 @@ class OpampNumbers:
     tail_amps: float = 0.0
     input_kind: str = "bjt"
     input_diode: ModelCard | None = None  # one each way across the inputs
+    rail_diode: ModelCard | None = None  # from each input to V+, and from V- to each
 
 
 @dataclass(frozen=True)
@@ -123,14 +124,18 @@ class SecondStage:
     clamp_emission: float
 
 
+def _junction(name: str, saturation: float | None) -> ModelCard | None:
+    return None if saturation is None else ModelCard(name, "D", {"is": str(saturation)})
+
+
 def own_opamp(params: Mapping[str, float]) -> OpampNumbers:
     """Our own card's op-amp, from its record (`OpAmpFit.params`)."""
     return OpampNumbers(
         siemens=params["gm"], most_amps=params["i_max"], gain_ohms=params["r1"],
         gain_farads=params["c1"], headroom_high=params["head_pos"],
         headroom_low=params["head_neg"], output_ohms=params["rout"], supply_amps=params["iq"],
-        input_diode=ModelCard("din", "D", {"is": str(params["input_is"])}) if "input_is" in params
-        else None,
+        input_diode=_junction("din", params.get("input_is")),
+        rail_diode=_junction("drail", params.get("rail_is")),
     )  # fmt: skip
 
 

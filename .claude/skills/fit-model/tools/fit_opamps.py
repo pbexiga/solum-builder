@@ -331,6 +331,7 @@ PARTS["OPA2134"] = {
         slew=20e6,
         phase_margin=45.0,
         rout=10.0,
+        rail_diodes=True,
         head_pos=1.1,
         head_neg=0.4,
         iq=4e-3,

@@ -276,6 +276,11 @@ class _Writer:
             card = replace(o.input_diode, name=f"{name}.{o.input_diode.name}")
             self._diode(f"D{name}", pins["+"], pins["-"], card)
             self._diode(f"D{name}_back", pins["-"], pins["+"], card)
+        if o.rail_diode:
+            card = replace(o.rail_diode, name=f"{name}.{o.rail_diode.name}")
+            for i in ("+", "-"):
+                self._diode(f"D{name}{i}high", pins[i], pins["V+"], card)
+                self._diode(f"D{name}{i}low", pins["V-"], pins[i], card)
         if (stage := o.second) is not None:
             inside = [pins.get(p, f"{name}.{p}".lower()) for p in ("comp1", "comp2")]
             self._add("P", name, *ends, *inside, o.siemens, o.most_amps,

@@ -85,6 +85,22 @@ def test_an_op_amps_input_diodes_clip_what_comes_in(sim: Simulator, name: str) -
     assert 0.55 < np.abs(out[-960:]).max() < 0.72
 
 
+def test_an_opa2134s_input_stops_at_its_supplies(sim: Simulator) -> None:
+    """12 V through 100k into a buffer on 9 V: held a diode past each supply (D-535)."""
+    b = CircuitBuilder("past the supply").rail("V+", 9.0).part("IN", "guitar", "in")
+    b.part("C1", "capacitor", "in", "a", value="1u").part("R1", "resistor", "a", "p", value="100k")
+    b.part("R2", "resistor", "V+", "p", value="1M").part("R3", "resistor", "p", "0", value="1M")
+    b.part("IC1A", "opamp", "p", "x", "x", model="OPA2134", half="a")
+    b.part("IC1B", "opamp", model="OPA2134", half="b")
+    b.part("R4", "resistor", "x", "0", value="10k")
+    b.part("C2", "capacitor", "p", "out", value="1u").part("OUT", "amp", "out", value="10M")
+    circuit = b.build()
+    assert_close(sim, circuit, 12.0)
+    player = Player(sim, circuit)
+    out = player.play(12 * np.sin(2 * np.pi * 200 * np.arange(19200) / 96000))[-960:]
+    assert 9.9 < np.ptp(out) < 10.5
+
+
 PLAIN = [i for t in ("diode", "led") for i in LIBRARY.ids(t) if not LIBRARY.get(i).zener]  # type: ignore[arg-type]
 
 

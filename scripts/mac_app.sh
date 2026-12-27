@@ -88,6 +88,7 @@ FOUND="$NG/lib:$LIBS/lib"
 export SOLUM_ENGINE_DIR="$ENGINE/lib"
 
 if [ -z "${SKIP_TESTS:-}" ]; then
+  ulimit -n 4096 || true  # macOS gives a shell 256 open files: too few for a worker's tests
   # not the layout tests: plain Python, the same on any machine and checked on Linux before
   # every merge (make layout), and 25-40 min on GitHub's 3-core Mac (D-475)
   say "Tests against this ngspice: unit, simulation, rules, acceptance (not layout)"

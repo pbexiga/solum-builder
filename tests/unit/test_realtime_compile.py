@@ -178,6 +178,15 @@ def test_an_op_amps_input_diodes_are_one_back_to_back_pair(model: str) -> None:
     assert not any(k.startswith("DX") for k in lines(op_amp("LM741"), {"V+": 9.0}))
 
 
+def test_an_opa2134s_inputs_are_clamped_to_its_supplies() -> None:
+    b = simple().rail("V+", 9.0).part("R1", "resistor", "n", "a", value="1k")
+    b.part("IC1A", "opamp", "in", "n", "a", model="OPA2134", half="a")
+    b.part("IC1B", "opamp", "a", "out", "out", model="OPA2134", half="b")
+    got = lines(b.build(), {"V+": 9.0})
+    clamps = {k: v[1:3] for k, v in got.items() if k.startswith("DX_IC1A")}
+    assert sorted(clamps.values()) == [["0", "in"], ["0", "n"], ["in", "v_"], ["n", "v_"]]
+
+
 def test_only_a_large_transistor_moves_its_charge() -> None:
     """Silicon's few picofarads stay as they rest; germanium's follow the signal."""
 

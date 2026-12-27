@@ -27,8 +27,9 @@ CUTOFF_CURRENT = 1e-7  # amps: below this a transistor is effectively off
 # tens of µA at 0 V on our models, as much as a starved stage's plate current (D-428)
 GRID_CONDUCTS = 0.0
 # Volts: an output this close to a supply rail is stuck there. Classic op-amps (TL072,
-# 4558) can't swing closer than ~1.5 V, so a railed output sits just inside this.
-OPAMP_RAIL_MARGIN = 2.0
+# 4558) can't swing closer than ~1.5 V, the LM308's card than 2.01 V, so a railed output
+# sits just inside this.
+OPAMP_RAIL_MARGIN = 2.1
 # Volts: how close a classic op-amp's output gets to a rail before it clips, as a rule of
 # thumb where the model records no output swing (D-106; Phase 9's model pass adds them).
 OPAMP_SWING_MARGIN = 1.5

@@ -182,7 +182,7 @@ class OpAmpFit:
     unity gain (sets a second pole); rout: output resistance (Ω), with head_pos/head_neg
     the output's distance from each rail at no load (V); iq: quiescent supply current (A);
     rin: differential input resistance (Ω); input_diodes: the chip has back-to-back diodes
-    across its inputs (D-535)."""
+    across its inputs, rail_diodes: from each input to both supplies (D-535)."""
 
     aol_db: float
     gbw: float
@@ -194,6 +194,7 @@ class OpAmpFit:
     iq: float
     rin: float = 1e12
     input_diodes: bool = False
+    rail_diodes: bool = False
 
     IMAX = 10e-6  # the gain stage's current limit, A: sets the scale of C1, R1 and gm
 
@@ -225,6 +226,8 @@ class OpAmpFit:
         }  # fmt: skip
         if self.input_diodes:
             exact["input_is"] = INPUT_DIODE_IS
+        if self.rail_diodes:
+            exact["rail_is"] = INPUT_DIODE_IS
         return {k: float(f"{v:.6g}") for k, v in exact.items()}
 
 
@@ -236,6 +239,12 @@ INPUT_DIODE_IS = 8e-16
 
 def _input_diodes(saturation: str) -> list[str]:
     return ["Dip 1 2 DIN", "Din 2 1 DIN", f".model DIN D(is={saturation})"]
+
+
+def _rail_diodes(saturation: str) -> list[str]:
+    ends = {"Dph": "1 3", "Dnh": "2 3", "Dpl": "4 1", "Dnl": "4 2"}
+    return [*(f"{d} {nodes} DRAIL" for d, nodes in ends.items()),
+            f".model DRAIL D(is={saturation})"]  # fmt: skip
 
 
 def opamp_card(name: str, params: Mapping[str, float]) -> str:
@@ -252,6 +261,7 @@ def opamp_card(name: str, params: Mapping[str, float]) -> str:
             "(D-162)",
             f"Rin 1 2 {g['rin']}",
             *(_input_diodes(g["input_is"]) if "input_is" in g else []),
+            *(_rail_diodes(g["rail_is"]) if "rail_is" in g else []),
             "Rc1 1 mid 1e12",
             "Rc2 2 mid 1e12",
             "Emid mid 4 3 4 0.5",

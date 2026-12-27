@@ -229,17 +229,108 @@ def test_an_op_amp_wired_otherwise_isnt_taken_for_the_usual_macromodel() -> None
     ("ref", "kind", "model", "what"),
     [
         ("Q1", "mosfet", "2N7000", "a MOSFET"),
-        ("U1", "ota", "CA3080", "an OTA"),
     ],
 )
 def test_parts_it_has_no_element_for(ref: str, kind: str, model: str, what: str) -> None:
     b = simple().rail("V+", 18.0).part("R1", "resistor", "in", "out", value="1k")
-    nets = {"mosfet": ("out", "in", "0")}.get(kind, ("in", "0", "out", "in"))
     with pytest.raises(NotPlayable) as refused:
-        compile_circuit(b.part(ref, kind, *nets, model=model).build(), LIBRARY, {})
+        compile_circuit(b.part(ref, kind, "out", "in", "0", model=model).build(), LIBRARY, {})
     [reason] = refused.value.reasons
     assert reason.ref == ref
     assert reason.text == f"{ref} is {what}, which the live engine can't play yet."
+
+
+def ota(model: str, **pins: str) -> Circuit:
+    b = simple().rail("V+", 9.0).part("R1", "resistor", "V+", "i", value="27k")
+    b.part("R2", "resistor", "V+", "m", value="1k").part("R3", "resistor", "V+", "x", value="1k")
+    pins = {"iabc": "i"} | pins
+    if model == "CA3080":
+        return b.part("U1", "ota", "in", "m", "out", model=model, pins=pins).build()
+    b.part("U1A", "ota", "in", "m", "out", model=model, half="a", pins=pins)
+    return b.part("U1B", "ota", model=model, half="b").build()
+
+
+OTA_REST = {"V+": 9.0, "in": 4.5, "m": 4.5, "out": 4.0, "i": 0.65}
+
+
+def test_an_ota_plays_its_records_numbers() -> None:
+    """CA3080 with 0.65 V on its bias pin: 47 µA through its junction and 16 ohms, worked out
+    again from the current; each base's share by the sheet's line, the swing by its."""
+    got = lines(ota("CA3080"), OTA_REST)
+    kind, *nodes = got["X_U1"][:7]
+    values = [float(x) for x in got["X_U1"][7:]]
+    k = LIBRARY.get("CA3080").info.params
+    assert (kind, nodes) == ("A", ["in", "m", "v_", "0", "out", "i"])
+    assert values[:3] == [k["bias_is"], k["bias_n"], k["bias_rs"]]
+    loss, drawn, source, sink, high, low, half = values[3:]
+    amps = k["early"] * 2 / float(got["RX_U10"][-1])
+    volts = k["bias_n"] * THERMAL_VOLTS * math.log(amps / k["bias_is"] + 1) + k["bias_rs"] * amps
+    assert volts == pytest.approx(0.65, abs=1e-6)
+    assert loss == pytest.approx(10 ** (-2.85139 + 0.863627 * math.log10(amps)) / amps, rel=1e-6)
+    assert (drawn, source, sink, half) == (1.5, 1, 1, 4.5)
+    assert high == pytest.approx(1.09515 + 0.15 * math.log10(amps / 1e-6))
+    assert low == pytest.approx(0.465051 + 0.05 * math.log10(amps / 1e-6))
+    assert got["CX_U1out"] == ["C", "out", "0", "5.6e-12"]
+
+
+def test_the_half_of_an_otas_output_that_cant_reach_is_off() -> None:
+    """Held 0.6 V under V+ it only sinks; 0.2 V over V- it only gives. Then only the supply
+    itself stops it."""
+    for out, halves, room in ((8.4, ["0", "1"], 0), (0.2, ["1", "0"], 1)):
+        got = lines(ota("CA3080"), OTA_REST | {"out": out})["X_U1"]
+        assert got[12:14] == halves
+        assert float(got[14 + room]) == 0 < float(got[15 - room])
+
+
+def test_only_what_is_wired_of_an_lm13700_plays() -> None:
+    bare = lines(ota("LM13700"), OTA_REST | {"i": 1.3})
+    assert "X_U1A" in bare
+    assert not [n for n in bare if "U1B" in n or n.startswith(("DX", "QX"))]
+    full = lines(ota("LM13700", dbias="x", bufin="out", bufout="x"), OTA_REST | {"i": 1.3})
+    assert [full[f"DX_U1A{i}"][1:3] for i in "+-"] == [["x", "in"], ["x", "m"]]
+    assert full["QX_U1A12"][1:4] == ["v_", "out", "x_u1a.q13b"]
+    assert full["QX_U1A13"][1:4] == ["v_", "x_u1a.q13b", "x"]
+
+
+def test_an_ota_whose_inputs_rest_where_they_dont_work() -> None:
+    with pytest.raises(NotPlayable) as refused:
+        compile_circuit(ota("CA3080"), LIBRARY, OTA_REST | {"in": 0.0, "m": 0.0})
+    [reason] = refused.value.reasons
+    assert reason.text == ("U1 uses CA3080: inputs that rest outside the range they work in, "
+                           "which the live engine can't play.")  # fmt: skip
+
+
+@pytest.mark.parametrize("name", LIBRARY.ids("ota"))
+def test_an_otas_record_has_its_cards_numbers(name: str) -> None:
+    """The live engine plays the record's numbers, ngspice the card (D-1012)."""
+    model = LIBRARY.get(name)
+    k = {n: f"{v:.6g}" for n, v in model.info.params.items()}
+    rs = k["bias_rs"]
+    said = [
+        f".model DBIAS D(IS={k['bias_is']} N={k['bias_n']} RS={rs})",
+        f"*log10(min(max(v(ia),1e-7),1e-3))+({k['base_0']})",
+        f"Bq vp vn I={k['iq_share']}*v(ia)",
+        f"v(vp)-{k['cm_pos']}-(0.5*",
+        f"-v(vn)-{k['cm_neg']},0)",
+        f"/{k['early']})",
+        f"Cout out vn {k['c_out']}\n",
+        f"Cinp inp vn {k['c_in']}\n",
+        f"Cinn inn vn {k['c_in']}\n",
+    ]
+    for rail, side in (("v(vp)-", "pos"), ("v(out)-v(vn)-", "neg")):
+        head, decade = k[f"head_{side}"], k[f"head_{side}_decade"]
+        moves = f"({head}+({decade})*log10(max(v(ia),1e-7)/1e-6))"
+        said.append(rail + (head if decade == "0" else moves))
+    if k["base_2"] == "0":
+        said.append(f"pwr(10,({k['base_1']})*log10(")
+    else:
+        said.append(f"pwr(10,(({k['base_2']})*log10(min(max(v(ia),1e-7),1e-3))+({k['base_1']}))")
+    if k["c_through"] != "0":
+        said.append(f"Cio inn out {k['c_through']}\n")
+    if "junction_is" in k:
+        said += [f".model DLIN D(IS={k['junction_is']} N=1)",
+                 f".model QBUF NPN(IS={k['junction_is']} BF={k['buffer_bf']})"]  # fmt: skip
+    assert [s for s in said if s not in model.card] == []
 
 
 def starter(name: str) -> Circuit:
@@ -309,12 +400,14 @@ def test_every_part_in_the_way_is_named_at_once() -> None:
         ("BAT41", "diode", ".subckt MINE 1 2 params: x=1\nR1 1 2 1\n.ends", "parameters"),
         ("12AX7", "triode", ".subckt MINE P G K\nB1 P K I=V(G,K)\n.ends", "one of ours"),
         ("TL071", "opamp", ".subckt MINE 1 2 3 4 5\nE1 5 0 1 2 1e5\n.ends", "macromodel"),
+        ("CA3080", "ota", ".subckt MINE 1 2 3 4 5 6\nG1 3 0 1 2 1\n.ends", "one of ours"),
     ],
 )
 def test_cards_it_cant_read(base: str, kind: str, card: str, why: str) -> None:
     b = simple().rail("V+", 9.0).part("R1", "resistor", "in", "out", value="1k")
-    nets = {"jfet": ("V+", "in", "out"), "diode": ("out", "0"), "opamp": ("in", "out", "out")}
-    ref = {"jfet": "Q1", "diode": "D1", "opamp": "U1", "triode": "V1A"}[kind]
+    nets = {"jfet": ("V+", "in", "out"), "diode": ("out", "0"), "opamp": ("in", "out", "out"),
+            "ota": ("in", "0", "out", "V+")}  # fmt: skip
+    ref = {"jfet": "Q1", "diode": "D1", "opamp": "U1", "ota": "U1", "triode": "V1A"}[kind]
     if kind == "triode":
         b.part("V1A", kind, "V+", "in", "out", model="MINE", half="a")
         b.part("V1B", kind, "V+", "0", "0", model="MINE", half="b")

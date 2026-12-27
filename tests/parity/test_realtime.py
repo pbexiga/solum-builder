@@ -1,5 +1,5 @@
-"""solum-engine against ngspice on every starter it plays, and the ones it refuses (D-1004). One
-note at one level here; every level, the knobs and hard inputs: `tests/acceptance`."""
+"""solum-engine against ngspice on every starter (D-1004). One note at one level here; every
+level, the knobs and hard inputs: `tests/acceptance`."""
 
 from pathlib import Path
 
@@ -9,17 +9,11 @@ import pytest
 from solum.circuit.io import load_circuit
 from solum.models import load_models
 from solum.realtime.check import HARMONICS_DB, RESPONSE_DB, Player, response_errors, tone_errors
-from solum.realtime.compile import NotPlayable
 from solum.sim.native import NativeNgspice
 from solum.simulate import Simulator
 
 REPO = Path(__file__).parents[2]
-REFUSED = {
-    "mxr-dyna-comp": {"U1": "an OTA"},
-    "mxr-dyna-comp-aion": {"IC1A": "an OTA", "IC1B": "an OTA"},
-}
 STARTERS = sorted((REPO / "library" / "starters").glob("*.json"))
-PLAYED = [p for p in STARTERS if p.stem not in REFUSED]
 
 
 @pytest.fixture(scope="module")
@@ -27,7 +21,7 @@ def sim(engine: NativeNgspice) -> Simulator:
     return Simulator(engine, load_models([REPO / "library" / "models"]))
 
 
-@pytest.mark.parametrize("path", PLAYED, ids=lambda p: p.stem)
+@pytest.mark.parametrize("path", STARTERS, ids=lambda p: p.stem)
 def test_starters_play_as_ngspice_has_them(sim: Simulator, path: Path) -> None:
     player = Player(sim, load_circuit(path))
     assert player.rested
@@ -37,14 +31,3 @@ def test_starters_play_as_ngspice_has_them(sim: Simulator, path: Path) -> None:
     assert max(abs(d) for d in harmonics) < HARMONICS_DB
     counts = player.engine.counts()
     assert (counts.retried, counts.unsolved, counts.resets) == (0, 0, 0)
-
-
-@pytest.mark.parametrize("name", REFUSED)
-def test_starters_it_cant_play_name_the_part(sim: Simulator, name: str) -> None:
-    with pytest.raises(NotPlayable) as refused:
-        Player(sim, load_circuit(REPO / "library" / "starters" / f"{name}.json"))
-    said = {r.ref: r.text for r in refused.value.reasons}
-    assert said == {
-        ref: f"{ref} is {what}, which the live engine can't play yet."
-        for ref, what in REFUSED[name].items()
-    }

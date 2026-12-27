@@ -27,7 +27,7 @@ This is known as nodal state-space or the *DK method*, a known one in the litera
 | **Newton's method**, with junction limiting | Solves the ports. Usual playing takes one or two steps a sample. A sample that needs more than three is taken again in finer time steps, and one that still can't be solved in stages. |
 | **Eigen 3.4** | Matrix arithmetic when an engine is made or a knob turns. Headers only, so there is nothing to install beside the engine. |
 | **SIMD** (AVX2, SSE2, NEON) through the compiler's own vectors | Four numbers at a time from one source, with our own exponential and logarithm. |
-| **SPICE's own device equations** | Gummel-Poon transistors, Shichman-Hodges JFETs, Dempwolf triodes, op-amps from their macromodels. The same cards ngspice uses. |
+| **SPICE's own device equations** | Gummel-Poon transistors, Shichman-Hodges JFETs, Dempwolf triodes, op-amps from their macromodels, OTAs from their input pair's. The same cards ngspice uses. |
 | **2x oversampling and a warp filter** | Clipping makes harmonics that would fold back as noise, and a finite rate dulls the treble. |
 
 ## Decisions worth knowing
@@ -50,19 +50,23 @@ This is known as nodal state-space or the *DK method*, a known one in the litera
 
 **Supply chips are straight lines.** A charge pump, a regulator or a boost converter switches far above what a sample can follow, and only its average reaches the sound. Solum Builder already has each as an average; the engine is given that average's straight line where the circuit rests: a voltage behind a resistance that draws from its own input, and for a boost its feedback too. So the supply sags as it should, at no cost to the solver.
 
+**An OTA is its bias current, shared out.** A transconductance amplifier takes a current into its bias pin, and its inputs decide how much of it reaches the output. So it needs two ports, one for the inputs and one for the pin, and every other current it makes is a share of those. The bias current moves freely while playing, which is how a compressor turns itself down.
+
 **A half-solved sample is never played on from.** Newton's method can circle around the answer instead of reaching it: a 3 kHz sine at 5 V does that to a BD-2. The engine used to carry on from wherever the 12th step had got to, each wrong sample spoiling the next, and three volts became thousands. Now it goes back to the last sample it solved and moves the input to the new one in stages, half as long each time one fails. No starter pedal is left with an unsolved sample at 5 V, at any corner of its knobs, and the hardest blocks cost no more than before.
 
 **It fails safely.** A sample that still can't be solved is skipped: the circuit stands still for it. The work is bounded too, at 24 steps a sample averaged over 128, so a hopeless circuit can't take the processor with it. When more than a millisecond of samples close together went unsolved, **the output is muted**: it fades out in 2 ms, and opens again a quarter of a second after the last trouble. If a value runs away or a NaN comes in, the engine goes back to rest and mutes at once. The mute goes by the solver failing, never by how loud the sound is.
 
 **Two builds for PCs.** The AVX2 build costs about 0.4 times as much, and an old processor can't run it. So both exist, and the plain one says which to load.
 
-The record of each choice, with its measurements and what was turned down, is in Solum Builder's `docs/DECISIONS.md` (D-1001 to D-1011).
+The record of each choice, with its measurements and what was turned down, is in Solum Builder's `docs/DECISIONS.md` (D-1001 to D-1012).
 
 ## What it can't do
 
-- **Parts it doesn't know:** MOSFETs, OTAs, 555 timers that oscillate, analog delay chips.
+- **Parts it doesn't know:** MOSFETs, 555 timers that oscillate, analog delay chips.
 - **A supply chip that runs out.** It is a straight line around where the circuit rests, so it doesn't stop at the most it can give, and a regulator doesn't fall out of regulation while playing.
 - **Signals no guitar gives.** A hundred volts into a triode's grid needs more steps than a sample may have, and the output is muted.
+- **An OTA's inputs outside their range** shut a real one off, and not here. Its output resistance, its swing and what its inputs draw are those at its bias current at rest.
+- **A pin fed by an ideal current source and nothing else** leaves the solver a node with no resistance to work from, and it can fail there. A transistor's collector in its place is fine.
 - **An op-amp's input driven past its own supply** conducts in a real chip, and not here. None of the pedals tested gets there, even with 5 V from the guitar.
 - **Loud treble is the hardest.** At the rate it plays at, the original Fuzz War is still up to 12 % off ngspice (squared error) at 3 kHz with its knobs up; ngspice itself needs steps of under a microsecond there.
 - **Op-amps are simplified:** a second pole near 10 MHz and a supply that sags under the op-amp's own current are left out.
@@ -72,4 +76,4 @@ The record of each choice, with its measurements and what was turned down, is in
 
 ## What it costs
 
-Percent of one core of a Ryzen 7 5800X3D, AVX2 build, a guitar at 0.3 V with the knobs as drawn: a Fuzz Face about 4, a Tube Screamer and a Big Muff 5, a Klon 5, a DS-1 7, a BD-2 16, a high-voltage tube preamp 12 to 22. Loud playing with the knobs up costs more: the BD-2 reaches about 50 in its busiest moments, and 5 V of steady treble, which no guitar gives, takes one to two and a half whole cores. Measure with the knobs up before promising anything.
+Percent of one core of a Ryzen 7 5800X3D, AVX2 build, a guitar at 0.3 V with the knobs as drawn: a Fuzz Face about 4, a Tube Screamer and a Big Muff 5, a Klon 5, a DS-1 and a Dyna Comp 7, a BD-2 16, a high-voltage tube preamp 12 to 22. Loud playing with the knobs up costs more: the BD-2 reaches about 50 in its busiest moments, and 5 V of steady treble, which no guitar gives, takes one to two and a half whole cores. Measure with the knobs up before promising anything.

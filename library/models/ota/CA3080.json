@@ -32,6 +32,25 @@
     "cm_neg_headroom": "Intersil CA3080/CA3080A data sheet File Number 475.4 (September 1998): Electrical Specifications, common-mode input-voltage range 12 to -12 V min (13.6 to -14.6 V typ) at VSUPPLY = ±15 V, so 3 V from each supply",
     "cm_pos_headroom": "Intersil CA3080/CA3080A data sheet File Number 475.4 (September 1998): Electrical Specifications, common-mode input-voltage range 12 to -12 V min (13.6 to -14.6 V typ) at VSUPPLY = ±15 V, so 3 V from each supply"
   },
+  "params": {
+    "bias_is": 1.17975e-16,
+    "bias_n": 0.939612,
+    "bias_rs": 15.9617,
+    "base_0": -2.85139,
+    "base_1": 0.863627,
+    "base_2": 0.0,
+    "iq_share": 1.5,
+    "head_pos": 1.09515,
+    "head_pos_decade": 0.15,
+    "head_neg": 0.465051,
+    "head_neg_decade": 0.05,
+    "cm_pos": 1.4,
+    "cm_neg": 0.4,
+    "early": 7500.0,
+    "c_out": 5.6e-12,
+    "c_in": 3.6e-12,
+    "c_through": 2.4e-14
+  },
   "validation": [
     {
       "quantity": "gm",

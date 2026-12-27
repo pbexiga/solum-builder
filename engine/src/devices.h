@@ -96,6 +96,14 @@ struct InputStage {
   static Curve jfet_curve(double beta, double tail);
 };
 
+// An OTA. Port 0 is its inputs, port 1 its bias pin's junction to V-. The current into the pin is
+// what the inputs share out: port 1 takes all of it, port 0 what they steer to the output.
+struct Ota {
+  int port;
+  double saturation, emission_volts;  // the pin's junction: IS, N kT/q
+  double knee = 0;
+};
+
 // What keeps an op-amp's output inside its supply: a diode to each rail.
 struct RailClamp {
   int port;
@@ -135,6 +143,7 @@ class DeviceBank {
   std::vector<Bjt> bjts;
   std::vector<Jfet> jfets;
   std::vector<InputStage> inputs;
+  std::vector<Ota> otas;
   std::vector<RailClamp> clamps;
   std::vector<Triode> triodes;
 

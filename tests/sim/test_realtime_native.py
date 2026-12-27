@@ -109,6 +109,28 @@ def test_a_current_set_by_volts(library: Library) -> None:
     assert e.process(np.array([0.0, 0.5]))[:, 0] == pytest.approx([6.0, 7.0], abs=1e-5)
 
 
+# 0.7 V on its bias pin's junction is 57 µA; a 10k beside it takes 70 µA
+PIN_AMPS = 1e-16 * math.expm1(0.7 / 0.025864926)
+OTA = (
+    "V VP up 0 9 0\nR RP up vp 1000\nV VN vn 0 -9 0\nV VIN in 0 0 1\n"
+    f"I IB 0 i {PIN_AMPS + 7e-5}\nR RI i vn 10000\nR RL out 0 10000\n"
+    "A U1 in 0 vp vn out i 1e-16 1 0 0 1.5 {halves} 1 1 9\n"
+)
+
+
+def test_an_ota_by_hand(library: Library) -> None:
+    """The bias pin's current steered by tanh(v / 2 kT/q) into 10k: half of it at 28.4 mV, and
+    V+ gives twice the current. With the half from V+ off, the other sinks half at rest."""
+    e = playing(OTA.format(halves="1 1"), "out", "vp", library=library)
+    half, most = 2 * 0.025864926 * math.atanh(0.5), PIN_AMPS * 1e4
+    assert abs(e.transfer([100.0])[0]) == pytest.approx(most / (2 * 0.025864926), rel=1e-4)
+    out = e.process(np.array([0.0, half, -half, 5.0]))
+    assert out[:, 0] == pytest.approx([0, most / 2, -most / 2, most], abs=1e-5)
+    assert out[0, 1] == pytest.approx(9 - 2 * PIN_AMPS * 1e3, abs=1e-5)
+    sinking = playing(OTA.format(halves="0 1"), library=library)
+    assert sinking.process(np.zeros(1))[0, 0] == pytest.approx(-most / 2, abs=1e-5)
+
+
 def test_rc_corner(library: Library) -> None:
     e = playing(RC, library=library)
     corner = 1 / (2 * math.pi * 1000 * 1e-7)  # 1592 Hz

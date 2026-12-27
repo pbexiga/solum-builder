@@ -1,4 +1,4 @@
-"""solum-engine's full table (D-1004): every starter it plays against ngspice at three levels,
+"""solum-engine's full table (D-1004): every starter against ngspice at three levels,
 and at its knobs' corners with inputs no guitar gives. The known misses are listed with what
 they measure, so none grows unseen; one that's gone fails too, to be taken off the list."""
 
@@ -29,7 +29,7 @@ from solum.realtime.compile import compile_circuit, knob_ohms
 from solum.realtime.native import RealtimeEngine
 from solum.sim.native import NativeNgspice
 from solum.simulate import Simulator
-from tests.parity.test_realtime import PLAYED, REPO
+from tests.parity.test_realtime import REPO, STARTERS
 from tests.sim.conftest import engine
 
 __all__ = ["engine"]
@@ -45,7 +45,7 @@ def sim(engine: NativeNgspice) -> Simulator:
     return Simulator(engine, load_models([REPO / "library" / "models"]))
 
 
-@pytest.mark.parametrize("path", PLAYED, ids=lambda p: p.stem)
+@pytest.mark.parametrize("path", STARTERS, ids=lambda p: p.stem)
 def test_harmonics_at_every_level(sim: Simulator, path: Path) -> None:
     player = Player(sim, load_circuit(path))
     for volts in LEVELS:
@@ -53,7 +53,7 @@ def test_harmonics_at_every_level(sim: Simulator, path: Path) -> None:
         assert worst < HARMONICS_DB, volts
 
 
-@pytest.mark.parametrize("path", PLAYED, ids=lambda p: p.stem)
+@pytest.mark.parametrize("path", STARTERS, ids=lambda p: p.stem)
 def test_knob_corners(sim: Simulator, path: Path) -> None:
     player = Player(sim, load_circuit(path))
     worst = 0.0
@@ -139,3 +139,29 @@ def test_it_rests_at_the_same_point_at_any_rate(sim: Simulator) -> None:
         assert to_db(engine.transfer(ngspice.freq[:1])) == pytest.approx(said, abs=0.1), rate
     slow = Player(sim, circuit, rate=384e3)
     assert slow.engine.design_warp(ohms).sum() == pytest.approx(1.0, abs=0.05)
+
+
+@pytest.mark.parametrize("name", ["mxr-dyna-comp", "mxr-dyna-comp-aion"])
+def test_a_compressor_grabs_and_lets_go_as_ngspice_has_it(
+    sim: Simulator, name: str, tmp_path: Path
+) -> None:
+    """A loud note, then one 26 dB softer, Sustain up: how loud each cycle is while the OTA's
+    control current falls and comes back (D-1012)."""
+    player = Player(sim, starter(name))
+    player.turn(knob_corners(player.circuit)[-1])
+    hertz, seconds = 200, 1.0
+    t = np.arange(round(seconds * RATE)) / RATE
+    x = np.where(t < 0.4, 1.0, 0.05) * np.sin(2 * np.pi * hertz * t)
+    played = tmp_path / "loud-then-soft.txt"
+    np.savetxt(played, np.column_stack([t, x]), fmt="%.9e")
+    time, waves = sim.recording(
+        player.circuit, str(played), 1.0, seconds, RATE, [player.output], pump_ripple=False
+    )
+
+    def loudness(wave: np.ndarray) -> np.ndarray:
+        return np.sqrt((wave.reshape(-1, RATE // hertz) ** 2).mean(axis=1))
+
+    ours, theirs = loudness(player.play(x)), loudness(np.interp(t, time, waves[player.output]))
+    assert theirs[0] > 3 * theirs[79]  # it grabbed...
+    assert theirs[-1] > 1.5 * theirs[81]  # ...and let go
+    assert np.abs(20 * np.log10(ours / theirs)).max() < 0.4

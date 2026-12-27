@@ -6,8 +6,14 @@ from pathlib import Path
 
 import pytest
 
-from solum.sim.engine import SimError
-from solum.sim.native import NativeNgspice, native_engine
+from solum.circuit.connectivity import connect
+from solum.circuit.io import load_circuit
+from solum.models import load_models
+from solum.netlist import Ac, Op, generate_netlist
+from solum.sim.engine import SimError, fell_back, prepare_netlist
+from solum.sim.native import NativeNgspice, _FellBack, native_engine
+
+REPO = Path(__file__).parents[2]
 
 
 def spice(*lines: str) -> str:
@@ -111,6 +117,41 @@ def test_a_progress_callback_that_raises_stops_the_run(engine: NativeNgspice) ->
         engine.run(slow, timeout=120, progress=stop)
     assert len(calls) == 1 and time.monotonic() - calls[0] < 5  # halted, not run to the end
     assert engine.run(divider()).plot("op").vectors["b"][0] == pytest.approx(6.0)
+
+
+def test_a_hard_operating_point_is_solved_not_guessed(engine: NativeNgspice) -> None:
+    """D-529: a Hermida Zendrive (Aion FX's Azimuth) with a microohm in its MOSFETs' drains, as
+    a card someone adds may have. Its rounding fails ngspice's usual tries, and the answer would
+    be a transient's first volts: the op-amp's output near 0 instead of half the supply. A curve
+    is worked out at the same point, so it's taken again too."""
+    circuit = load_circuit(REPO / "tests" / "fixtures" / "circuits" / "mosfet-clippers.json")
+    models = load_models([REPO / "library" / "models"])
+    out = connect(circuit).resolve("IC1A.out")
+    for analysis in (Op(), Ac()):
+        net = generate_netlist(circuit, models, analysis)
+        text = net.text.replace(" rd=0 ", " rd=1.0117e-06 ")
+        assert text != net.text
+        engine._stop_fallback = True
+        try:
+            with pytest.raises(_FellBack):  # else this circuit no longer tests it
+                engine._run_locked(prepare_netlist(text), 10)
+        finally:
+            engine._stop_fallback = False
+        result = engine.run(text)
+        assert not any(map(fell_back, result.log))
+        if isinstance(analysis, Op):
+            volts = result.plots[0].vectors
+            assert volts["va"][0].real > 7.5
+            assert volts[net.nodes[out]][0].real == pytest.approx(volts["va"][0].real / 2, abs=0.02)
+
+
+def test_mosfets_as_diodes_need_no_second_try(engine: NativeNgspice) -> None:
+    """D-529: our own cards have no such drain resistance, so one run does."""
+    circuit = load_circuit(REPO / "tests" / "fixtures" / "circuits" / "mosfet-clippers.json")
+    models = load_models([REPO / "library" / "models"])
+    for gain in (0.0, 0.5, 1.0):
+        net = generate_netlist(circuit.with_part("VR1", rotation=gain), models, Op())
+        assert not any(map(fell_back, engine._run_locked(prepare_netlist(net.text), 10).log))
 
 
 def test_a_file_source_plays_its_recording(engine: NativeNgspice, tmp_path: Path) -> None:

@@ -2,8 +2,8 @@
 in CACHE_DIR).
 
 The key covers everything that decides a result: the full netlist text (circuit, models,
-analysis) and the engine name and version. Everything here is safe to delete at any
-time: a missing index is rebuilt empty, a missing blob is a miss.
+analysis), the engine name and version, and how we run it (`run_key`). Everything here is
+safe to delete at any time: a missing index is rebuilt empty, a missing blob is a miss.
 """
 
 import hashlib
@@ -25,6 +25,8 @@ from solum.config import Settings
 from solum.settings_file import SettingsFile, cache_max_gb
 from solum.sim.engine import DEFAULT_TIMEOUT, Plot, SimEngine, SimResult
 
+RUN_VERSION = "2"  # bump when the same netlist and ngspice give another answer (D-529)
+
 
 def content_hash(*parts: str | bytes) -> str:
     """SHA-256 over the parts, each length-prefixed so ("ab", "c") != ("a", "bc")."""
@@ -34,6 +36,11 @@ def content_hash(*parts: str | bytes) -> str:
         h.update(len(data).to_bytes(8, "big"))
         h.update(data)
     return h.hexdigest()
+
+
+def run_key(engine: SimEngine, *parts: str) -> str:
+    """The key of what `engine` answers for `parts` (a netlist, or what decides it)."""
+    return content_hash(RUN_VERSION, engine.name, engine.version(), *parts)
 
 
 def result_to_bytes(result: SimResult) -> bytes:
@@ -253,7 +260,7 @@ class CachedEngine:
         return self.engine.version()
 
     def key(self, netlist: str) -> str:
-        return content_hash(self.engine.name, self.engine.version(), netlist)
+        return run_key(self.engine, netlist)
 
     def run(
         self,

@@ -15,12 +15,6 @@ from solum.simulate import Simulator
 
 REPO = Path(__file__).parents[2]
 REFUSED = {
-    "archibald2022": {"IC2": "a charge pump", "IC3": "a voltage regulator"},
-    "black-eye": {"U1": "a 555 timer", "Q2": "a MOSFET"},
-    "king-nothing": {"U101": "a 555 timer", "Q102": "a MOSFET"},
-    "klon-centaur": {"U3": "a charge pump"},
-    "klon-centaur-aion": {"IC3": "a charge pump"},
-    "klon-centaur-aion-built": {"IC3": "a charge pump"},
     "mxr-dyna-comp": {"U1": "an OTA"},
     "mxr-dyna-comp-aion": {"IC1A": "an OTA", "IC1B": "an OTA"},
 }

@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from solum.circuit.build import CircuitBuilder
+from solum.circuit.io import circuit_to_dict, load_circuit, parse_circuit
 from solum.circuit.pot import pot_resistances
 from solum.circuit.schema import Circuit
 from solum.models import Model, ModelLibrary, load_models
@@ -228,20 +229,65 @@ def test_an_op_amp_wired_otherwise_isnt_taken_for_the_usual_macromodel() -> None
     ("ref", "kind", "model", "what"),
     [
         ("Q1", "mosfet", "2N7000", "a MOSFET"),
-        ("U1", "regulator", "78L12", "a voltage regulator"),
         ("U1", "ota", "CA3080", "an OTA"),
     ],
 )
 def test_parts_it_has_no_element_for(ref: str, kind: str, model: str, what: str) -> None:
     b = simple().rail("V+", 18.0).part("R1", "resistor", "in", "out", value="1k")
-    nets = {"mosfet": ("out", "in", "0"), "regulator": ("V+", "0", "out")}.get(
-        kind, ("in", "0", "out", "in")
-    )
+    nets = {"mosfet": ("out", "in", "0")}.get(kind, ("in", "0", "out", "in"))
     with pytest.raises(NotPlayable) as refused:
         compile_circuit(b.part(ref, kind, *nets, model=model).build(), LIBRARY, {})
     [reason] = refused.value.reasons
     assert reason.ref == ref
     assert reason.text == f"{ref} is {what}, which the live engine can't play yet."
+
+
+def starter(name: str) -> Circuit:
+    return load_circuit(Path(__file__).parents[2] / "library" / "starters" / f"{name}.json")
+
+
+def test_an_inverting_pump_is_a_resistor_and_what_it_draws() -> None:
+    """MAX1044 with its sheet's 10 µF: -V+ behind r_out. On 9 V with -8 V out, it gives
+    (9 - 8) / r_out and draws that and its own current."""
+    b = simple().rail("V+", 9.0).part("R1", "resistor", "in", "out", value="1k")
+    b.part("C1", "capacitor", "cp", "cm", value="10u").part(
+        "C2", "capacitor", "n", "0", value="10u"
+    )
+    b.part("U1", "chargepump", model="MAX1044",
+           pins={"in": "V+", "gnd": "0", "cap+": "cp", "cap-": "cm", "out": "n"})  # fmt: skip
+    got = lines(b.build(), {"V+": 9.0, "n": -8.0})
+    k = LIBRARY.get("MAX1044").info.params
+    volts = {"v_": 9.0, "n": -8.0}
+
+    def amps(name: str) -> float:
+        given = [w for n, w in got.items() if n.startswith(f"{name}_") and w[0] == "G"]
+        return float(got[name][-1]) + sum(float(w[-1]) * volts[w[3]] for w in given)
+
+    assert got["B_U1_out"][:3] == ["I", "0", "n"]
+    assert amps("B_U1_out") == pytest.approx(-1 / k["r_out"])
+    assert amps("B_U1_in") == pytest.approx(1 / k["r_out"] + k["i_q"])
+
+
+def test_a_boosts_mosfet_is_left_out_and_no_other() -> None:
+    circuit = starter("king-nothing")
+    rest = {"V+": 12.0}
+    assert "Q102" not in compile_circuit(circuit, LIBRARY, rest).text
+    with pytest.raises(NotPlayable, match="Q9 is a MOSFET"):
+        b = CircuitBuilder("more").part("Q9", "mosfet", "V+", "0", "0", model="2N7000")
+        data = circuit_to_dict(circuit)
+        for kind in ("parts", "labels"):  # clear of the drawing
+            data[kind] += [{**i, "pos": [i["pos"][0], i["pos"][1] + 9000]} for i in b.data()[kind]]
+        compile_circuit(parse_circuit(data), LIBRARY, rest)
+
+
+def test_a_diode_that_would_break_down_on_what_a_boost_makes() -> None:
+    """A 1N4148's 100 V is fine on a 12 V supply, and beside a boost's 250 V, but not
+    where it rests at 60 and may swing to 120."""
+    b = simple().rail("V+", 12.0).part("R1", "resistor", "in", "out", value="1k")
+    circuit = b.part("D1", "diode", "0", "out", model="1N4148").build()
+    compile_circuit(circuit, LIBRARY, {"out": 12.0, "in": 250.0})
+    with pytest.raises(NotPlayable, match="breaks down"):
+        compile_circuit(circuit, LIBRARY, {"out": 60.0})
 
 
 def test_every_part_in_the_way_is_named_at_once() -> None:

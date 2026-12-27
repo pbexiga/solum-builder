@@ -103,6 +103,12 @@ def test_divider(library: Library) -> None:
     assert (e.states, e.ports) == (0, 0)
 
 
+def test_a_current_set_by_volts(library: Library) -> None:
+    """1 mA a volt of a 3 V node, out of a 2k: 6 V, and the input the same way."""
+    e = playing("V V1 a 0 3 1\nG G1 0 out a 0 1e-3\nR R1 out 0 2000\n", library=library)
+    assert e.process(np.array([0.0, 0.5]))[:, 0] == pytest.approx([6.0, 7.0], abs=1e-5)
+
+
 def test_rc_corner(library: Library) -> None:
     e = playing(RC, library=library)
     corner = 1 / (2 * math.pi * 1000 * 1e-7)  # 1592 Hz

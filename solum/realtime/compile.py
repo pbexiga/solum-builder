@@ -10,10 +10,27 @@ import math
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
+from solum.circuit.boost import boost_wiring
 from solum.circuit.chips import left_out
 from solum.circuit.connectivity import connect
 from solum.circuit.pot import pot_resistances
-from solum.circuit.schema import Bjt, Circuit, Diode, Jfet, Led, Opamp, Part, Pot, Triode
+from solum.circuit.schema import (
+    Bjt,
+    ChargePump,
+    Circuit,
+    Diode,
+    HvModule,
+    Jfet,
+    Led,
+    Mc34063,
+    Opamp,
+    Part,
+    Pot,
+    Regulator,
+    Timer,
+    Triode,
+)
+from solum.circuit.timer import timer_wiring
 from solum.models import Model, ModelCard, ModelLibrary, parse_model_cards
 from solum.netlist import Ac, element_name, generate_netlist, spice_number
 from solum.realtime.cards import (
@@ -26,19 +43,18 @@ from solum.realtime.cards import (
     own_opamp,
     subcircuit,
 )
+from solum.realtime.straight import Line, straight_line
 from solum.units import parse_spice_number, parse_value
 
 # part type → what it is, for those the engine has no element for (yet)
 _NOT_YET = {
-    "chargepump": "a charge pump",
-    "hvmodule": "a high-voltage module",
     "inverter": "a CMOS inverter",
-    "mc34063": "a boost converter",
     "mosfet": "a MOSFET",
     "ota": "an OTA",
-    "regulator": "a voltage regulator",
-    "timer": "a 555 timer",
 }
+# chips that only make a supply: the netlist has each averaged, and the engine plays that as the
+# straight line it is at rest (D-1011)
+_SUPPLY_CHIPS = ChargePump | HvModule | Mc34063 | Regulator | Timer
 _STEEPEST = 40.0  # a junction's exponent at rest is held to this
 # a transistor with less than either keeps its capacitances as they rest: silicon, at a few
 # picofarads. Germanium's hundreds bend a Fuzz Face's sound as they move (D-1007)
@@ -101,6 +117,17 @@ def compile_circuit(
     return ElementList("\n".join(writer.lines) + "\n", netlist.nodes)
 
 
+def _boost_switches(circuit: Circuit) -> set[str]:
+    """The MOSFETs that boost converters switch. Averaged, a boost never does (D-444, D-455):
+    its MOSFET stays off."""
+    nets = connect(circuit)
+    timers = [timer_wiring(circuit, nets, p).switch for p in circuit.parts if isinstance(p, Timer)]
+    boosts = [
+        boost_wiring(circuit, nets, p).switch for p in circuit.parts if isinstance(p, Mc34063)
+    ]
+    return {switch.ref for switch in (*timers, *boosts) if switch}
+
+
 @dataclass(frozen=True)
 class _DiodeLine:
     """A diode; `twin`: a second one back to back with it, sharing its port."""
@@ -123,18 +150,25 @@ class _Writer:
                  cards: Mapping[str, ModelCard]) -> None:  # fmt: skip
         self.circuit, self.models, self.volts, self.cards = circuit, models, volts, cards
         self.supply = 0.0  # volts: every source in the circuit added up
+        self.switches = _boost_switches(circuit)
+        # a node a formula holds (one inside a supply chip) → its volts from this other node
+        self.held: dict[str, tuple[str, Line]] = {}
         self.lines: list[str] = []
         self.diodes: dict[int, _DiodeLine] = {}  # line number → a diode still without a twin
 
     def write(self, ref: str | None, words: tuple[str, ...]) -> str | None:
         """The line for one netlist element of part `ref`; why not, when it can't be."""
         part = self.circuit.part(ref) if ref else None
+        if ref in self.switches and words[0][0].upper() == "M":
+            return None
         if part is not None and part.type in _NOT_YET:
             return f"{part.ref} is {_NOT_YET[part.type]}, which the live engine can't play yet."
         try:
             if words[0][0].upper() == "X":
                 assert part is not None
                 self._subcircuit(part, words)
+            elif isinstance(part, _SUPPLY_CHIPS):
+                self._supply_chip(words)
             else:
                 self._element(words, self.cards)
         except Unreadable as err:
@@ -171,6 +205,48 @@ class _Writer:
             case _:
                 raise Unreadable("a card with formulas in it")
 
+    # ---- supply chips ----
+
+    def _supply_chip(self, words: tuple[str, ...]) -> None:
+        """An element of an averaged supply chip: its formulas as straight lines, the nodes
+        they hold folded into what looks at them."""
+        name, a, b = words[:3]
+        if name[0].upper() == "B":
+            kind, _, formula = " ".join(words[3:]).partition("=")
+            line = straight_line(formula.strip("{}"), self._line_of)
+            if kind.upper() == "V":
+                self.held[a] = b, line
+            else:
+                self._current(name, a, b, line)
+        elif a in self.held:  # the resistor behind a held node: the same current as
+            assert name[0].upper() == "R"  # this resistor and a source beside it
+            beside, line = self.held[a]
+            ohms = parse_spice_number(words[3])
+            self._add("R", name, beside, b, ohms)
+            self._current(f"{name}_held", beside, b, line.through(line.value / ohms, 1 / ohms))
+        else:
+            self._element(words, self.cards)
+
+    def _line_of(self, node: str) -> Line:
+        if node in self.held:
+            beside, line = self.held[node]
+            return self._line_of(beside) + line
+        if node == "0":
+            return Line(0.0)
+        # one inside a chip (a pump's own output) isn't known at rest: only where a formula is
+        # straight anyway
+        return Line(self.volts.get(node, 0.0), {node: 1.0})
+
+    def _current(self, name: str, a: str, b: str, line: Line) -> None:
+        """A current from `a` to `b` that follows other nodes' volts."""
+        rest = {n: self.volts.get(n, 0.0) for n in line.slopes}
+        self._add("I", name, a, b, line.constant(rest))
+        for n, slope in line.slopes.items():
+            if slope:
+                self._add("G", f"{name}_{n}", a, b, n, "0", slope)
+
+    # ---- devices of their own ----
+
     def _subcircuit(self, part: Part, words: tuple[str, ...]) -> None:
         name, *nodes, _ = words
         assert isinstance(part, Opamp | Triode | Diode | Led | Bjt | Jfet)
@@ -197,8 +273,10 @@ class _Writer:
         k = numbers(card)
         _level_one(k)
         breakdown = k.get("bv", math.inf)
+        # a boost makes more than the sources give: a plate halfway up it swings to twice its rest
+        most = max(self.supply, -2 * self._across(anode, cathode))
         # an LED's card gives its sheet's reverse limit, which nobody designs to reach
-        if breakdown <= self.supply and not self._is_led(name):
+        if breakdown <= most and not self._is_led(name):
             raise Unreadable(f"a diode that breaks down at {breakdown:g} V")
         farads = _junction(k.get("cjo", 0.0), k.get("vj", 1.0), k.get("m", 0.5),
                            k.get("fc", 0.5), self._across(anode, cathode))  # fmt: skip

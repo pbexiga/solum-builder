@@ -36,7 +36,7 @@ from solum.audio.wav import WavError
 from solum.bias import BiasError
 from solum.bias_sheet import bias_page, bias_sheet
 from solum.build_notes import notes_page
-from solum.cache import cache_from_settings, content_hash
+from solum.cache import cache_from_settings, run_key
 from solum.calculators import KINDS as FILTER_KINDS
 from solum.calculators import (
     SERIES_CHOICES,
@@ -783,8 +783,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         stage, aim or arrangements), the engine and the models, so asking again for the
         same circuit is instant; any change to it is a new key (D-127)."""
         asked = json.dumps(req.model_dump(exclude={"progress"}), sort_keys=True)
-        key = content_hash(FIXES_VERSION, kind, asked, s.engine.name, s.engine.version(),
-                           s.models.fingerprint, str(s.settle_limit))  # fmt: skip
+        key = run_key(
+            s.engine, FIXES_VERSION, kind, asked, s.models.fingerprint, str(s.settle_limit)
+        )
         kept = renders.get_bytes(key)
         if kept is not None:
             found: dict[str, Any] = json.loads(kept)

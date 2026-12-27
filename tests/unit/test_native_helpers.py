@@ -1,7 +1,7 @@
 import pytest
 
 from solum.sim import native
-from solum.sim.engine import EngineStuck, EngineUnavailable
+from solum.sim.engine import EngineStuck, EngineUnavailable, Plot, SimError, SimResult
 
 
 @pytest.mark.parametrize(
@@ -62,6 +62,7 @@ def test_a_run_that_ignores_its_halt_leaves_the_engine_stuck_and_saying_so(
     engine._lib = lib = _SpinningLib()
     engine._lock = threading.Lock()
     engine._finished = threading.Event()
+    engine._ended = threading.Event()
     engine._stopped = None
     engine._progress = None
     engine._stuck = False
@@ -74,5 +75,64 @@ def test_a_run_that_ignores_its_halt_leaves_the_engine_stuck_and_saying_so(
         engine.run("t\n.op\n.end")
     assert lib.commands == [b"bg_run", b"bg_halt"]  # nothing was sent to it
     lib.running = False  # it stopped in the end: the next run is tried
-    monkeypatch.setattr(engine, "_run_locked", lambda netlist, timeout: "ran")
+    monkeypatch.setattr(engine, "_run_locked", lambda lines, timeout: "ran")
     assert engine.run("t\n.op\n.end") == "ran" and engine._stuck is False
+
+
+def _scripted(
+    monkeypatch: pytest.MonkeyPatch, *answers: object
+) -> tuple[native.NativeNgspice, list[list[str]]]:
+    """An engine whose runs give `answers` in turn (an exception is raised), and the
+    netlists it was asked to run."""
+    engine = object.__new__(native.NativeNgspice)
+    engine._stuck = engine._stop_fallback = False
+    asked: list[list[str]] = []
+    left = list(answers)
+
+    def run(lines: list[str], timeout: float | None) -> SimResult:
+        asked.append(lines)
+        answer = left.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        assert isinstance(answer, SimResult)
+        return answer
+
+    monkeypatch.setattr(engine, "_run_locked", run)
+    return engine, asked
+
+
+FALLBACK = ["stderr Warning: source stepping failed", "stderr Note: Transient op started"]
+
+
+def test_a_fallen_back_run_is_taken_again_with_more_tries(monkeypatch: pytest.MonkeyPatch) -> None:
+    """D-529: only the run that needs it."""
+    good = SimResult([Plot("op1", {})], [])
+    engine, asked = _scripted(monkeypatch, good)
+    assert engine._solve(["t", ".op", ".end"], None) is good
+    assert asked == [["t", ".op", ".end"]]
+    engine, asked = _scripted(monkeypatch, native._FellBack(), good)
+    assert engine._solve(["t", ".op", ".end"], None) is good
+    assert asked[1] == ["t", ".options itl1=5000", ".op", ".end"]
+
+
+def test_an_operating_point_that_falls_back_twice_is_an_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Its log says what the no-convergence rule looks for. A transient goes on."""
+    still = SimResult([Plot("op1", {})], FALLBACK)
+    engine, _ = _scripted(monkeypatch, native._FellBack(), still)
+    with pytest.raises(SimError, match="couldn't be worked out") as err:
+        engine._solve(["t", ".op", ".end"], None)
+    assert err.value.log == FALLBACK
+    played = SimResult([Plot("tran1", {})], FALLBACK)
+    engine, asked = _scripted(monkeypatch, played)
+    assert engine._solve(["t", ".tran 1u 1m", ".end"], None) is played
+    assert len(asked) == 1 and not engine._stop_fallback
+
+
+def test_a_fallen_back_run_that_wont_stop_is_not_run_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    engine, asked = _scripted(monkeypatch, native._FellBack())
+    engine._stuck = True
+    with pytest.raises(EngineStuck):
+        engine._solve(["t", ".op", ".end"], None)
+    assert len(asked) == 1

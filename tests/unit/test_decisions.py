@@ -5,6 +5,7 @@ from pathlib import Path
 
 DECISIONS = Path(__file__).resolve().parents[2] / "docs" / "DECISIONS.md"
 HEADING = re.compile(r"^\*\*D-(\d{3}) — .*?\*\*")
+VERSION_1 = 901
 TAGS_AT_END = re.compile(r"((?: `[a-z]+`)+)$")
 
 
@@ -27,8 +28,13 @@ def entries(text: str) -> list[tuple[int, list[str], str]]:
 
 
 def test_entries_are_numbered_in_order_without_gaps() -> None:
+    """Two runs: from 1, and from 901 for version 1's while `v2` is under way (D-901)."""
     numbers = [n for n, _, _ in entries(DECISIONS.read_text())]
-    assert numbers == list(range(1, len(numbers) + 1))
+    for first, run in (
+        (1, [n for n in numbers if n < VERSION_1]),
+        (VERSION_1, [n for n in numbers if n >= VERSION_1]),
+    ):
+        assert run == list(range(first, first + len(run)))
 
 
 def test_every_entry_ends_with_known_tags() -> None:

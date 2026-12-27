@@ -27,7 +27,7 @@ When two disagree, the newer wins: **DECISIONS.md over a spec in `docs/specs/`**
 
 ## DECISIONS.md
 
-One entry per decision a future session would otherwise re-debate, numbered in order. Numbers are never reused or removed. A decision that changes gets a new entry, and the old one becomes a one-line stub: `**D-NNN — Title** (date) — superseded by D-xxx: <what replaced it>.` Write each entry as `**D-NNN — Title** (date)`, then:
+One entry per decision a future session would otherwise re-debate, numbered in order. Numbers are never reused or removed. Until 2.0 is out, those made on `main` for version 1 are numbered from D-901, so they never meet `v2`'s ([Branches and versions](branches.md), D-901). A decision that changes gets a new entry, and the old one becomes a one-line stub: `**D-NNN — Title** (date) — superseded by D-xxx: <what replaced it>.` Write each entry as `**D-NNN — Title** (date)`, then:
 
 - **What was decided**, precisely enough to check the code against.
 - **Why**: what prompted it (a bug, the person's request, a measurement) and the reason, in a line or two.

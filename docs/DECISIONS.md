@@ -3385,3 +3385,10 @@ A label renamed, or IN's or OUT's *Net name* set, to a name another net already 
 **D-527 — View → Problem marks is View → Warnings** (2026-12-20) `look` `rules`
 - The menu item that marks each problem on the sheet and the board (D-176, D-398) is **Warnings**, its hint "each problem marked on the sheet and the board": the user looked for a way to hide the board's warnings and didn't find it under *Problem marks*. Errors are marked by it too; the word is the one people look for. The id (`menu-marks`), the setting (`solum.problemMarks`) and the code's `marks` keep their names, so a choice already made is kept. The guide's pages follow.
 *Alternatives:* a second toggle in the Board view's settings for the board's marks alone (one switch for both views is simpler, and it already existed); *Problem marks* kept.
+
+**D-901 — `main` is version 1 and `v2` the next until 2.0 is out; version 1's decisions are numbered from 901** (2026-12-27) `project` `docs`
+- **Why:** 2.0 (live play) is a long piece of work, and version 1 may need releases meanwhile. The user wants to move between the two and to keep a pull request for everything that goes in.
+- **What** (`docs/maintain/branches.md`): 2.0's work goes by pull request into `v2`, started from `main`; version 1's into `main`, then `main` into `v2` by a merge commit, never the other way. At the release `main` as it stands becomes the branch `v1`, and `v2` is merged into `main`.
+- **Its version is `2.0.0-dev`** on `v2`, so a build says which it is; `updates.is_newer` there puts it just before 2.0.0, so it's offered that and never a 1.x.
+- **Numbers:** `v2` had used D-528 onwards before `main` needed its next, and numbers are permanent. So version 1's take 901 to 999, and `tests/unit/test_decisions.py` checks each run for gaps.
+*Alternatives:* everything into `main`, with tags for version 1 (whoever clones gets unfinished work, and a fix to version 1 needs a branch all the same); `main` as 2.0 at once and a `v1` branch for fixes (the same trouble for whoever clones); renumbering 2.0's decisions (cited all through its code and commits).

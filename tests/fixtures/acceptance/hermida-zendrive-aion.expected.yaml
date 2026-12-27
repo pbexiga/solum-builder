@@ -1,0 +1,87 @@
+# Expected values for library/starters/hermida-zendrive-aion.json (D-019, D-213).
+# Refs follow Aion's schematic. Aion's RPD is RPD1 (D-232); VR1 Gain, VR2 Voice, VR3 Tone,
+# VR4 Volume.
+circuit: hermida-zendrive-aion
+source:
+  title: Aion FX, "Azimuth Dynamic Overdrive" kit build documentation 1.1.4 (2025-09-17), based on the Hermida Zendrive
+  url: https://aionfx.com/app/files/docs/azimuth_kit_documentation.pdf
+  snapshot: http://web.archive.org/web/20260805194419/https://aionfx.com/app/files/docs/azimuth_kit_documentation.pdf
+  read: 2026-12-27
+  licence: Aion FX kit documentation (short quotes, for testing); kits may be built and sold, commercially too, without attribution (its Resale Terms)
+substitutions:
+  - >-
+    The Zendrive as Aion's kit has it, with true bypass (not drawn), without the bypass
+    board, LED and LEDR.
+  - >-
+    D3 is the kit's "Germanium" diode as a 1N34A, which its schematic names. Aion's
+    PCB-only document lists a BAT41 there ("Some versions of the Zendrive use a 1N34A
+    germanium diode here").
+  - The supply is an ideal 9 V into D1, as the other starters'; the checks below run at the prototype's 9.6 V.
+
+# The kit document's benchmark readings: "The following voltages are taken from our
+# prototype unit using a 9.60V supply ... if you see anything more than +/-0.5V from the
+# listed voltages, it's a good indicator of an issue". Its tolerance is used as is.
+checks:
+  - id: va
+    kind: dc
+    node: IC1C.V+
+    supply: 9.6
+    volts: 8.75
+    tol: 0.5
+    from: text
+    quote: "IC1 … 8 8.75V"
+  - id: drive-stage-output
+    kind: dc
+    node: IC1A.out
+    supply: 9.6
+    volts: 4.28
+    tol: 0.5
+    from: text
+    quote: "IC1 … 1 4.28V"
+  - id: drive-stage-inverting-input
+    kind: dc
+    node: IC1A.-
+    supply: 9.6
+    volts: 4.27
+    tol: 0.5
+    from: text
+    quote: "IC1 … 2 4.27V"
+  - id: buffer-input
+    kind: dc
+    node: IC1B.+
+    supply: 9.6
+    volts: 4.26
+    tol: 0.5
+    from: text
+    quote: "IC1 … 5 4.26V"
+  - id: buffer-output
+    kind: dc
+    node: IC1B.out
+    supply: 9.6
+    volts: 4.27
+    tol: 0.5
+    from: text
+    quote: "IC1 … 7 4.27V"
+
+omitted:
+  - what: "IC1 pin 3, 4.16V (falling)"
+    why: >-
+      Fed through R1 (470k), so the meter loads it, and the document gives a reading that is
+      still moving. The simulation has no meter on it.
+  - what: "IC1 pin 6, 4.27V"
+    why: The same net as pin 7, checked as the buffer's output.
+  - what: Gains, clipping levels, frequency curves
+    why: >-
+      Neither of Aion's documents publishes any. They say what the Voice knob does (more gain
+      as it's turned up) but give no figures.
+
+build:
+  sources:
+    - title: Aion FX, "Azimuth Dynamic Overdrive" documentation (the PCB alone)
+      url: https://aionfx.com/app/files/docs/azimuth_documentation.pdf
+      snapshot: http://web.archive.org/web/20251115195817/https://aionfx.com/app/files/docs/azimuth_documentation.pdf
+      read: 2026-12-27
+      licence: Aion FX project documentation (short quotes, for testing); the projects may be built, commercially too, without attribution (its License & Usage page)
+  parts:
+    - "Every capacitor's type from the two parts lists: C2 \"MLCC capacitor, NP0/C0G\", C8 \"MLCC capacitor, X7R\", C6 and C7 electrolytic, the rest film."
+    - "The electrolytics' ratings aren't given: 16 V, the app's advice on a 9 V pedal."

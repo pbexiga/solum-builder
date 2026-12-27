@@ -11,6 +11,7 @@ namespace solum {
 namespace {
 
 // our own op-amp cards' clamps: IS, and N kT/q
+constexpr double kLeastSeries = 1e-3;  // ohms: less in series with a device is a wire
 constexpr double kClampSaturation = 1e-15, kClampVolts = 0.05 * kThermalVolts;
 
 std::vector<std::string> words_of(const std::string &text) {
@@ -98,9 +99,10 @@ class Reader {
     return {a, node(e)};
   }
 
-  // The far side of a device's own series resistance, or the node itself when it has none.
+  // The far side of a device's own series resistance, or the node itself when it has none to speak
+  // of: a MOSFET card's microohm drowns the rest of the circuit in rounding.
   int behind(int from, double ohms) {
-    if (ohms <= 0) return from;
+    if (ohms < kLeastSeries) return from;
     const int inside = node("_inside" + std::to_string(insides_++));
     circuit_.resistors.push_back({{from, inside}, 1 / ohms});
     return inside;
@@ -131,6 +133,7 @@ class Reader {
       case 'D': return read_diode(e);
       case 'Q': return read_bjt(e);
       case 'J': return read_jfet(e);
+      case 'M': return read_mosfet(e);
       case 'T': return read_triode(e);
       case 'O': return read_opamp(e);
       case 'P': return read_macromodel_opamp(e);
@@ -203,6 +206,30 @@ class Reader {
     d.port = port({gate, so});
     port({gate, dr});
     circuit_.devices.jfets.push_back(d);
+  }
+
+  void read_mosfet(Element &e) {
+    const int drain = node(e), gate = node(e), source = node(e);
+    Mosfet d{};
+    d.polarity = e.number() < 0 ? -1 : 1;
+    d.threshold = d.polarity * e.number();
+    d.gain = e.positive();
+    d.lambda = e.number();
+    d.theta = e.number();
+    d.softness = e.positive();
+    d.shift = e.number();
+    d.triode = e.positive();
+    const int dr = behind(drain, e.number()), so = behind(source, e.number());
+    const int g = behind(gate, e.number());
+    capacitor(g, so, e.number());
+    capacitor(g, dr, e.number());
+    const double least = e.number(), most = e.number();
+    d.swing = (most - least) / (1 + std::acos(0.));  // from its tanh's 1 to its arctangent's -pi/2
+    d.middle = most - d.swing;
+    d.bend = e.positive();
+    d.port = port({g, so});
+    port({g, dr});
+    circuit_.devices.mosfets.push_back(d);
   }
 
   void read_triode(Element &e) {

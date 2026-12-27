@@ -16,6 +16,7 @@ from solum.realtime.compile import NotPlayable
 from solum.sim.native import NativeNgspice
 from solum.simulate import Simulator
 from tests.sim.test_model_import import engine_measure
+from tests.unit.test_realtime_compile import with_card
 
 LIBRARY = load_models([Path(__file__).parents[2] / "library" / "models"])
 RESPONSE_DB, HARMONICS_DB = 0.1, 0.2  # one device alone: closer than the starters' marks
@@ -143,6 +144,150 @@ def test_jfets_amplify_and_clip(sim: Simulator, name: str) -> None:
     b.part("R3", "resistor", "V+", "d", value="4k7").part("R4", "resistor", "s", "0", value="1k")
     b.part("Q1", "jfet", "d", "g", "s", model=name).part("C2", "capacitor", "d", "out", value="1u")
     assert_close(sim, b.part("OUT", "amp", "out", value="100k").build(), 1.0)
+
+
+def test_every_mosfet_is_tried() -> None:
+    assert LIBRARY.ids("mosfet") == ["2N7000", "BS170", "IRF740", "LND150"]
+    assert LIBRARY.ids("inverter") == ["CD4049UB"]
+
+
+def assert_solved(sim: Simulator, circuit: Circuit) -> None:
+    """No sample goes unsolved at 5 V, low or high."""
+    player = Player(sim, circuit)
+    for hertz in (200, 3000):
+        player.play(5 * np.sin(2 * np.pi * hertz * np.arange(9600) / RATE))
+    counts = player.engine.counts()
+    assert (counts.unsolved, counts.resets, counts.mutes) == (0, 0, 0)
+
+
+def mosfet_boost(name: str, source: str = "10k") -> Circuit:
+    b = CircuitBuilder("common source").rail("V+", 9.0).part("IN", "guitar", "in")
+    b.part("R1", "resistor", "in", "i", value=source).part("C1", "capacitor", "i", "g", value="10n")
+    if name != "LND150":  # which is on with its gate at 0 V
+        b.part("R2", "resistor", "V+", "g", value="10M")
+    b.part("R3", "resistor", "g", "0", value="4M7").part("R4", "resistor", "V+", "d", value="4k7")
+    b.part("R5", "resistor", "s", "0", value="1k").part("C2", "capacitor", "s", "0", value="10u")
+    b.part("Q1", "mosfet", "d", "g", "s", model=name).part(
+        "C3", "capacitor", "d", "out", value="1u"
+    )
+    return b.part("OUT", "amp", "out", value="100k").build()
+
+
+# an IRF740's 2 nF needs ngspice at a finer tolerance: tests/sim/test_realtime_native.py
+@pytest.mark.parametrize("name", ["2N7000", "BS170", "LND150"])
+def test_mosfets_amplify_and_clip(sim: Simulator, name: str) -> None:
+    assert_close(sim, mosfet_boost(name), 0.1)
+    assert_close(sim, mosfet_boost(name), 1.0)
+    assert_solved(sim, mosfet_boost(name))
+
+
+def test_a_mosfets_gate_charge_is_heard_behind_a_high_resistance(sim: Simulator) -> None:
+    """470k at its gate: with the capacitance to its drain held as it rests, 2.9 dB off."""
+    assert_close(sim, mosfet_boost("BS170", source="470k"), 5.0, 0.3)
+
+
+@pytest.mark.parametrize("name", LIBRARY.ids("mosfet"))
+def test_a_mosfets_body_diode_clips(sim: Simulator, name: str) -> None:
+    """Two back to back, gates on their drains: one way through a channel, back through a body
+    diode."""
+    b = CircuitBuilder("clippers").part("IN", "guitar", "in")
+    b.part("C1", "capacitor", "in", "i", value="1u").part("R1", "resistor", "i", "out", value="2k2")
+    b.part("Q1", "mosfet", "out", "out", "m", model=name)
+    b.part("Q2", "mosfet", "0", "0", "m", model=name)
+    circuit = b.part("OUT", "amp", "out", value="1M").build()
+    assert_close(sim, circuit, 5.0)
+    assert_solved(sim, circuit)
+
+
+def test_a_mosfet_as_a_diode_keeps_its_treble(sim: Simulator) -> None:
+    """Gate on its drain, resting at 0.8 V behind 470k. The 2N7000's card once had a drain
+    resistance of a microohm, as an added one may: taken as a resistor, its rounding hid the
+    rest and cost 1.1 dB at 20 kHz."""
+    card = LIBRARY.get("2N7000").card.replace(" rd=0 ", " rd=1.0117e-06 ")
+    assert "rd=1.0117e-06" in card
+    added = Simulator(sim.engine, with_card("2N7000", "MINE", card, "2N7000"))
+    b = CircuitBuilder("a MOSFET as a diode").rail("V+", 9.0).part("IN", "guitar", "in")
+    b.part("C1", "capacitor", "in", "a", value="1u").part("R1", "resistor", "a", "m", value="470k")
+    b.part("R2", "resistor", "a", "bias", value="100k")
+    b.part("R3", "resistor", "V+", "bias", value="10k")
+    b.part("R4", "resistor", "bias", "0", value="1k")
+    b.part("Q1", "mosfet", "m", "m", "0", model="MINE")
+    b.part("C2", "capacitor", "m", "out", value="1u")
+    circuit = b.part("OUT", "amp", "out", value="10M").build()
+    _, errors = response_errors(Player(added, circuit))
+    assert np.abs(errors).max() < 0.05
+
+
+def test_mosfets_as_diodes_clip_in_an_op_amps_feedback(sim: Simulator) -> None:
+    """A Zendrive's: each in series with a Schottky, one with a germanium diode too. The second
+    harmonic is 56 dB down at 0.1 V, hence its wider mark."""
+    b = CircuitBuilder("lopsided clipping").rail("V+", 9.0).part("IN", "guitar", "in")
+    b.part("R1", "resistor", "V+", "vb", value="10k").part("R2", "resistor", "vb", "0", value="10k")
+    b.part("C1", "capacitor", "vb", "0", value="47u")
+    b.part("C2", "capacitor", "in", "p", value="470n")
+    b.part("R3", "resistor", "vb", "p", value="470k")
+    b.part("IC1A", "opamp", "p", "n", "x", model="RC4558", half="a")
+    b.part("IC1B", "opamp", "x", "y", "y", model="RC4558", half="b")
+    b.part("R4", "resistor", "n", "g", value="6k2").part("C3", "capacitor", "g", "vb", value="100n")
+    b.part("R5", "resistor", "n", "x", value="470k").part("C4", "capacitor", "n", "x", value="100p")
+    b.part("D1", "diode", "n", "s", model="BAT41").part("D2", "diode", "s", "t", model="1N34A")
+    b.part("Q1", "mosfet", "x", "x", "t", model="2N7000")
+    b.part("D3", "diode", "x", "u", model="BAT41")
+    b.part("Q2", "mosfet", "n", "n", "u", model="2N7000")
+    b.part("C5", "capacitor", "y", "out", value="470n")
+    circuit = b.part("OUT", "amp", "out", value="100k").build()
+    assert_close(sim, circuit, 0.1, 0.3)
+    assert_close(sim, circuit, 1.0)
+    assert_solved(sim, circuit)
+
+
+def inverter_drive(stages: int, series: str = "100k", feedback: str = "1M") -> Circuit:
+    """4049 stages in a row as overdrives have them, the spare ones' inputs grounded."""
+    b, at = CircuitBuilder("4049").rail("V+", 9.0).part("IN", "guitar", "in"), "in"
+    for k, unit in enumerate("ABCDEF"):
+        if k >= stages:
+            b.part(f"IC1{unit}", "inverter", pins={"in": "0"}, model="CD4049UB", half=unit.lower())
+            continue
+        b.part(f"C{k + 1}", "capacitor", at, f"i{k}", value="68n")
+        b.part(f"R{k + 1}", "resistor", f"i{k}", f"n{k}", value=series)
+        b.part(f"R{k + 11}", "resistor", f"n{k}", f"o{k}", value=feedback)
+        b.part(f"C{k + 11}", "capacitor", f"n{k}", f"o{k}", value="47p")
+        b.part(f"IC1{unit}", "inverter", f"n{k}", f"o{k}", model="CD4049UB", half=unit.lower())
+        at = f"o{k}"
+    b.part("C9", "capacitor", at, "out", value="1u")
+    return b.part("OUT", "amp", "out", value="100k").build()
+
+
+@pytest.mark.parametrize("volts", [0.1, 1.0, 5.0])
+@pytest.mark.parametrize("stages", [1, 2, 3])
+def test_a_4049_overdrives(sim: Simulator, stages: int, volts: float) -> None:
+    assert_close(sim, inverter_drive(stages), volts)
+
+
+def test_a_4049_with_all_its_gain_is_solved(sim: Simulator) -> None:
+    """Four stages with next to no feedback, a gain of a million: at 3 kHz the solver went round
+    in circles until it stopped at each transistor's threshold on the way over."""
+    circuit = inverter_drive(4, series="10k", feedback="10M")
+    assert_close(sim, circuit, 1.0)
+    assert_solved(sim, circuit)
+
+
+def test_a_mosfet_the_user_added_plays(engine: NativeNgspice) -> None:
+    """A P-channel, as a source follower's current source would have it: common source to V+."""
+    card = (".model MYP VDMOS(pchan vto=-2 kp=0.5 lambda=0.01 rs=0.5 cgs=60p cgdmin=5p cgdmax=60p "
+            "a=0.4 cjo=30p is=1p rb=0.2)")  # fmt: skip
+    added = make_model(card, "MYP", "mosfet", "MYP", "myp.lib", LIBRARY, engine_measure(engine))
+    mine = ModelLibrary({**{i: LIBRARY.get(i) for i in LIBRARY.ids()}, "MYP": added.model})
+    b = CircuitBuilder("P-channel").rail("V+", 9.0).part("IN", "guitar", "in")
+    b.part("R1", "resistor", "in", "i", value="10k").part("C1", "capacitor", "i", "g", value="10n")
+    b.part("R2", "resistor", "V+", "g", value="4M7").part("R3", "resistor", "g", "0", value="10M")
+    b.part("R4", "resistor", "V+", "s", value="1k").part("R5", "resistor", "d", "0", value="4k7")
+    b.part("Q1", "mosfet", "d", "g", "s", model="MYP").part(
+        "C2", "capacitor", "d", "out", value="1u"
+    )
+    circuit = b.part("OUT", "amp", "out", value="100k").build()
+    for volts in (0.1, 1.0):
+        assert_close(Simulator(engine, mine), circuit, volts)
 
 
 @pytest.mark.parametrize("name", LIBRARY.ids("triode"))
@@ -347,8 +492,8 @@ def test_the_reference_starts_at_the_operating_point(sim: Simulator) -> None:
 
 
 def test_a_circuit_it_cant_play_says_which_part(sim: Simulator) -> None:
-    b = CircuitBuilder("mosfet").rail("V+", 9.0).part("IN", "guitar", "in")
+    b = CircuitBuilder("breaks down").rail("V+", 110.0).part("IN", "guitar", "in")
     b.part("R1", "resistor", "V+", "d", value="1k").part("R2", "resistor", "in", "0", value="1M")
-    b.part("Q1", "mosfet", "d", "in", "0", model="2N7000").part("OUT", "amp", "d")
-    with pytest.raises(NotPlayable, match="Q1 is a MOSFET, which the live engine can't play yet"):
+    b.part("D1", "diode", "0", "d", model="1N4148").part("OUT", "amp", "d")
+    with pytest.raises(NotPlayable, match="D1 uses 1N4148: a diode that breaks down"):
         Player(sim, b.build())

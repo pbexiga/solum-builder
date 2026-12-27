@@ -15,7 +15,7 @@ Changes go one way, from `main` into `v2`. `v2` is never merged into `main` befo
 - **Work for 2.0:** a branch off `v2`, its pull request into `v2`. GitHub offers `main` as the target of every new pull request: change it, or `gh pr create --base v2`.
 - **Not sure:** if people should get it before 2.0, it's for `main`.
 
-Name a branch for what it does (`engine`, `branches-doc`). Every change goes in by a pull request, to either branch, so the history says what came in and why. No tests run on GitHub for a pull request: run `make check` and `make accept` before opening it. On a branch off `v2`, `make accept LAYOUT_BASE=v2` compares the layout code with `v2` and not with `main`.
+Name a branch for what it does (`engine`, `branches-doc`). Every change goes in by a pull request, to either branch, so the history says what came in and why. No tests run on GitHub for a pull request: run `make check` and `make accept` before opening it. On a branch off `v2`, `make accept LAYOUT_BASE=v2` compares with `v2`, not `main`, when it says whether `make layout` is due.
 
 ## Merging
 

@@ -1484,3 +1484,39 @@
 - circuit: black-eye
   mutation: remove-part V2C
   reason: "A tube without its heater: a file can't hold one (the loader refuses a tube missing a unit, D-427), and the mutation skips the loader. The triode model doesn't depend on the filament's heat, so the run goes on; only the supply's current changes."
+- circuit: hermida-zendrive-aion
+  mutation: lift-pin VR1.1
+  reason: "The Gain pot's end at the op-amp's output: without it only the clipping diodes and C2 feed the output back. Nothing pulls the stage away from VB in the simulation, so its DC voltages stay right; the pot's other end is still in, so it reads as a variable resistor."
+- circuit: hermida-zendrive-aion
+  mutation: lift-pin VR1.3
+  reason: "Gain's wiper still reaches the op-amp's input through R2 (1k), so the feedback is in place and the gain changes by at most 1k's worth."
+- circuit: hermida-zendrive-aion
+  mutation: lift-pin VR3.1
+  reason: "Tone's end 1 and its wiper are joined, so lifting the end leaves the same variable resistor."
+- circuit: hermida-zendrive-aion
+  mutation: lift-pin VR4.1
+  reason: "The pot then works as a variable resistor, a legitimate wiring (pot ends may be left open, so unconnected-pin skips them); only the knob's range changes."
+- circuit: hermida-zendrive-aion
+  mutation: remove-part C2
+  reason: "Part of a filter or tone network: leaving it out changes the frequency response, not whether the circuit works. No rule can know the response you intended."
+- circuit: hermida-zendrive-aion
+  mutation: remove-part C4
+  reason: "Part of a filter or tone network: leaving it out changes the frequency response, not whether the circuit works. No rule can know the response you intended."
+- circuit: hermida-zendrive-aion
+  mutation: remove-part C7
+  reason: "Supply or VREF filter capacitor: leaving it out lets hum and noise through, which a DC operating point can't show."
+- circuit: hermida-zendrive-aion
+  mutation: remove-part C8
+  reason: "Supply or VREF filter capacitor: leaving it out lets hum and noise through, which a DC operating point can't show."
+- circuit: hermida-zendrive-aion
+  mutation: remove-part RPD1
+  reason: "Pull-down resistor on the input or output: without it the coupling cap's free side floats and pops when a footswitch switches it, but no footswitch is drawn here, so switch-pulldown-missing can't see it."
+- circuit: hermida-zendrive-aion
+  mutation: reverse D2
+  reason: "Clipping diode: without it (or turned round, so a pair clips one side only) the stage clips less or asymmetrically, a change of sound rather than a fault."
+- circuit: hermida-zendrive-aion
+  mutation: reverse D3
+  reason: "Clipping diode: without it (or turned round, so a pair clips one side only) the stage clips less or asymmetrically, a change of sound rather than a fault."
+- circuit: hermida-zendrive-aion
+  mutation: reverse D4
+  reason: "Clipping diode: without it (or turned round, so a pair clips one side only) the stage clips less or asymmetrically, a change of sound rather than a fault."

@@ -28,7 +28,8 @@ Keep throwaway work (exploration scripts, dumps, screenshots) in `scratch/`, whi
 | `make lint` | `ruff`, `jslint` and `mypy --strict`. | Part of `check`. |
 | `make check` | `lint`, then the unit, simulation, rules and parity tests with a coverage report (85 % floor on the core). A few minutes. | Before every commit. |
 | `make accept` | The acceptance tests (each starter against its published figures) and the browser tests (Playwright). | Before ending a session or merging. |
-| `make layout` | The full layouts' rules on every starter: When needed falls back to Start a board only where Never does, and no part stands that needn't (D-405, D-410). | Before merging any layout change, and after changing a footprint or the simulation; `make accept` runs it when the branch changes the layout code. |
+| `make layout` | The full layouts' rules on every starter: When needed falls back to Start a board only where Never does, and no part stands that needn't (D-405, D-410). | By hand (D-1016): before merging a change to the layout code, a footprint or a starter, and at every release. `make accept` reminds you, and never runs it. |
+| `make full` | `make check`, `make accept` and `make layout`, one after the other, stopping at the first that fails (D-1016). | The final check, before every release. |
 | `make perf` | The timing tests (how fast Start a board, a knob turn, a node click are), one at a time (D-405). | On an idle machine, before merging a change that could slow things. |
 | `make bench` | `solum bench` in the runtime image: times a bench circuit through the simulator and prints a JSON report. See [Benchmarks and profiling](#benchmarks-and-profiling). | After performance work, or on a new machine. |
 | `make schema` | Regenerates `docs/circuit.schema.json` from the circuit models. A test fails when it's stale. | After changing the circuit format. |

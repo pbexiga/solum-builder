@@ -7,7 +7,8 @@ Thanks for wanting to help. Read `AGENTS.md` first: it is the working agreement 
 
 1. Open an issue first for anything bigger than a small fix, so we can agree on the idea before
    you spend time on it.
-2. Fork the repo and make a branch.
+2. Fork the repo and make a branch: off `main` for a fix to the released app, off `v2` for the next
+   version ([which is which](docs/maintain/branches.md)). Open the pull request into the same one.
 3. Keep the change small and focused, with its tests written alongside the code.
 4. Open a pull request and fill in the template. Every pull request is reviewed by the owner
    (see `CODEOWNERS`); nothing merges without that.

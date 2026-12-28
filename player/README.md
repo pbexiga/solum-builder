@@ -1,0 +1,43 @@
+# solum-player
+
+Plays a pedal drawn in Solum Builder live: guitar in, the pedal, a NAM amp, a cab, out. This is the basic player (D-1019): one pedal, plain controls, unreleased. The pedal is played by [solum-engine](../engine/README.md); there's no Python in the player.
+
+## Building it
+
+    make player
+
+puts `solum-player` in `build/player/` (`solum-player.app` on a Mac). On Linux it's built in a container, so nothing is installed on the computer. On a Mac it needs Apple's command-line tools (`xcode-select --install`). It's built for the computer it's built on. The first time it fetches JUCE and NAM's core, pinned in `build.sh`.
+
+## Playing
+
+1. Write the pedal's file, from the app's image or wherever `solum` runs:
+
+       solum live my-pedal.json --player my-pedal.solum
+
+   Its switches stay as they're drawn: write a file for each position you want.
+2. Start `solum-player`. On Linux with PipeWire, `pw-jack build/player/solum-player` gives the shortest delay: then choose *JACK* in **Sound card…**.
+3. **Sound card…**: your interface, the input the guitar is in, 48 kHz, and the smallest buffer that doesn't crackle (64 or 128 samples).
+4. **Interface input level**: the maximum level of the interface's instrument input, in dBu, from its manual, with the input's gain at minimum. It tells the player how many volts your guitar gives. 12 until you change it.
+5. **Pedal…**, **Amp…** (a `.nam`), **Cab…** (an impulse response, WAV). Each is remembered.
+6. Turn **Volume** up slowly. It starts at -40 dB every time.
+
+Watch *CPU at worst*: near 100 % the sound breaks up. **Measure again** starts that figure over.
+
+## How it works
+
+| File in `src/` | What |
+|---|---|
+| `chain` | the sound card's samples to volts, a list of blocks in order, the volume |
+| `block.h` | what a block is |
+| `pedal`, `pedal_file` | solum-engine with its knobs gliding and its warp filter; the `.solum` file |
+| `amp` | a NAM capture, through NAM's own C++ core |
+| `cab`, `wav` | an impulse response at unit energy; reading WAVs and changing their rate |
+| `levels.h`, `load.h` | volts and dBu, a gain that moves smoothly; what it all costs |
+| `window`, `app` | the window and the sound card |
+| `render` | `solum-player-render`: a WAV through the same chain, with no sound card |
+
+Levels are those of Solum Builder's renders (`solum/audio/render.py`): the capture's `input_level_dbu`, or 12 dBu when it has none, and the amp's Input on top. With a pickup drawn in the circuit, the file also carries the filter that takes your own guitar's pickup out first, or it would count twice (D-096).
+
+`make player-test` plays the same clip through `solum-player-render` and through Python, and fails when the difference is louder than 80 dB under the sound. It runs on Linux, after `make player`; `make check` never builds or tests the player.
+
+It uses `engine/` only through its C interface, and nothing outside `player/` depends on it.

@@ -10,12 +10,11 @@ import numpy as np
 from numpy.typing import NDArray
 
 from solum.analysis.measures import to_db
-from solum.audio.render import amp_net
-from solum.circuit.connectivity import connect
 from solum.circuit.schema import Circuit, Pot
 from solum.netlist import Ac
-from solum.realtime.compile import NotPlayable, Refusal, compile_circuit, knob_ohms
+from solum.realtime.compile import NotPlayable, Refusal, knob_ohms
 from solum.realtime.native import Library, RealtimeEngine, Samples
+from solum.realtime.pedal import compile_pedal
 from solum.simulate import Simulator
 
 RATE = 96000  # the rate the marks are held at: the engine doesn't oversample there
@@ -53,13 +52,10 @@ class Player:
     rested: bool = field(init=False)  # its operating point was found
 
     def __post_init__(self) -> None:
-        self.circuit = self.sim.solve_bias(self.drawn).circuit
-        self.output = connect(self.circuit).resolve(amp_net(self.circuit))
-        elements = compile_circuit(
-            self.circuit, self.sim.models, self.sim.op(self.circuit).voltages
-        )
+        pedal = compile_pedal(self.sim, self.drawn)
+        self.circuit, self.output = pedal.circuit, pedal.output
         self.engine = RealtimeEngine(
-            elements.text, [elements.nodes[self.output]], self.rate,
+            pedal.elements.text, [pedal.probe], self.rate,
             tuple(knob_ohms(self.circuit)), library=self.library,
         )  # fmt: skip
         self._settle()

@@ -101,7 +101,24 @@ def _live(args: argparse.Namespace, circuit: "Circuit", sim: "Simulator") -> int
         print(json.dumps({"circuit": args.circuit, **report.live_summary(check)}, indent=2))
     else:
         print(f"{circuit.name} ({args.circuit})\n\n{report.live_text(check, circuit)}")
-    return 1 if check.reasons else 0
+    if check.reasons:
+        return 1
+    if args.player:
+        _write_player_file(Path(args.player), circuit, sim)
+    return 0
+
+
+def _write_player_file(path: Path, circuit: "Circuit", sim: "Simulator") -> None:
+    from solum.realtime.native import load_library
+    from solum.realtime.pedal import compile_pedal, guitar_taps, player_file
+
+    engine = load_library().source_checksum
+    pedal = player_file(compile_pedal(sim, circuit), engine, guitar_taps(sim, circuit))
+    try:
+        path.write_text(json.dumps(pedal) + "\n")
+    except OSError as err:
+        raise ValueError(f"Couldn't write {path}: {err.strerror}.") from err
+    print(f"\nWrote {path}, for solum-player.", file=sys.stderr)
 
 
 def _report(args: argparse.Namespace, circuit: "Circuit", sim: "Simulator") -> int:
@@ -161,6 +178,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     live.add_argument("circuit", help="circuit .json file; its switches stay as drawn")
     live.add_argument("--json", action="store_true", help="print JSON instead of text")
+    live.add_argument("--player", metavar="FILE", help="also write the pedal, for solum-player")
     live.set_defaults(func=cmd_live)
 
     serve = sub.add_parser("serve", help="run the web app")

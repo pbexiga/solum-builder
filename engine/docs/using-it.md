@@ -87,6 +87,10 @@ makes `out/lib/solum-engine.wasm` (450 KB). It needs Emscripten's `em++`: its im
 3. Copy strings and numbers in and out through `memory`. Make the typed arrays afresh after a call that takes memory (`create`, `rest`, a warp design): the memory may have grown, and the old ones are then empty.
 4. `create`, `rest` and the warp design take milliseconds here too. Do them before the sound starts, or in a second instance in a worker.
 
+## From C++
+
+`player/src/pedal.cpp` is solum-player's: knobs that glide, the warp filter designed on a thread of its own, the volts at rest taken off.
+
 ## From Python
 
 Solum Builder's binding, `solum/realtime/native.py`, is a complete example of all of this through `ctypes`: `RealtimeEngine(elements, ["out"], 48000)`, then `rest()` and `process(volts)`.

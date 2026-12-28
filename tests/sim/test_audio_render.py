@@ -11,16 +11,18 @@ from solum.audio.render import (
     DEFAULT_INPUT_DBU,
     Inputs,
     RenderError,
+    di_response,
     full_scale_volts,
     render,
     render_key,
+    undo_taps,
 )
 from solum.audio.wav import Audio, read_wav, write_wav
 from solum.cache import SimCache
 from solum.circuit.build import CircuitBuilder
 from solum.circuit.schema import Circuit
 from solum.models import ModelLibrary
-from solum.netlist import NetlistError
+from solum.netlist import NetlistError, input_part
 from solum.sim.native import NativeNgspice
 from solum.simulate import Simulator
 
@@ -196,3 +198,23 @@ def test_a_change_after_the_pedal_doesnt_simulate_again(
     assert counting.runs == first
     render(sim, lowpass(circuit, 10e-9), Inputs(tone(200), nam), tmp_path, cache=cache)
     assert counting.runs > first  # a circuit change simulates
+
+
+@pytest.mark.parametrize("cable", [0.0, 3.0, 10.0])
+def test_the_live_filter_takes_the_pickup_out_as_a_render_does(
+    sim: Simulator, circuit: Builder, cable: float
+) -> None:
+    """`undo_taps` times the guitar into a DI is flat, but where the boost is held to 24 dB."""
+    pickup = {"r": "6k38", "l": "2.55", "c": "151p"}
+    b = circuit("guitar").part("IN", "guitar", "in", source="pickup", pickup=pickup,
+                               cable=cable, volume="250k")  # fmt: skip
+    drawn = b.part("OUT", "amp", "in", value="1M").build()
+    guitar = input_part(drawn)
+    assert guitar is not None
+    freq, colour = di_response(sim, guitar)
+    taps = undo_taps(sim, guitar)
+    heard = (freq > 20) & (freq < 20e3) & (np.abs(colour) > 10 ** (-23 / 20))
+    turns = np.exp(-2j * np.pi * freq[heard, None] / 48000 * np.arange(len(taps)))
+    left_db = 20 * np.log10(np.abs(turns @ taps) * np.abs(colour[heard]))
+    assert heard.sum() > 200
+    assert np.abs(left_db).max() < 0.05

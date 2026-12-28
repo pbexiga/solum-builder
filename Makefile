@@ -32,7 +32,7 @@ LAYOUT_JOBS ?= $(shell [ $(CORES) -ge 8 ] && expr $(CORES) / 4 || echo 0)
 PAR := -n $(JOBS)
 ACCEPT_PAR := -n $(ACCEPT_JOBS) --dist loadfile
 
-.PHONY: help dev-image image run test ruff jslint lint check accept layout full perf bench hooks schema constraints mac-app links
+.PHONY: help dev-image image run test ruff jslint lint check accept layout full perf bench hooks schema constraints mac-app links player player-test
 
 help:
 	@echo "make dev-image  build the dev image (do this first, and after changing dependencies)"
@@ -51,6 +51,7 @@ help:
 	@echo "make hooks      install the git pre-commit hook"
 	@echo "make schema     regenerate docs/circuit.schema.json from the Pydantic models"
 	@echo "make constraints  pin what pyproject.toml added in requirements.txt; UPGRADE=1 moves every pin to the newest (D-469)"
+	@echo "make player     build solum-player into build/player/ (player/README.md); make player-test checks its sound"
 	@echo "make mac-app    build the Mac app into dist/ (on an Apple Silicon Mac; docs/maintain/mac-app.md)"
 
 dev-image:
@@ -144,3 +145,19 @@ constraints:
 # ngspice and libraries into build/mac/ and runs the tests against them.
 mac-app:
 	scripts/mac_app.sh
+
+# solum-player, the live player (D-1019): outside the dev image and make check, as it fetches JUCE.
+# On Linux in a container of its own, on a Mac on the Mac itself.
+PLAYER_IMAGE ?= solum-player-build
+player:
+ifeq ($(shell uname -s),Darwin)
+	player/build.sh build/player build/player-work
+else
+	$(CONTAINER) build -t $(PLAYER_IMAGE) -f player/Containerfile player
+	$(CONTAINER) run --rm $(USER_FLAG) -v $(CURDIR):/src$(MOUNT_OPT) -w /src -e HOME=/tmp $(PLAYER_IMAGE) \
+		player/build.sh build/player build/player-work
+endif
+
+# Its sound against Python's, with what `make player` built (Linux: it runs in the dev image).
+player-test:
+	$(PYTEST) -q $(PAR) tests/player

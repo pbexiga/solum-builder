@@ -34,9 +34,11 @@ Name every node you may want to listen to when you make the engine, and choose w
 
 On x86-64 there are two libraries: `libsolum-engine` runs on any processor, `libsolum-engine-v3` needs AVX2 and costs about 0.4 times as much. Load the first, ask `solum_engine_best_build`, and load the other if it says `x86-64-v3`. They play the same.
 
+**Light mode**, for slower computers and long chains, is `SOLUM_ENGINE_LIGHT` as the `oversampling` of both the engine and its warp filter's designer: about 0.6 times the cost, no delay, and more false tones on loud high notes ([what it gives up](docs/how-it-works.md#light-mode)).
+
 ## The version
 
-`solum_engine_version` gives two numbers, now **1.0** (`SOLUM_ENGINE_MAJOR` and `SOLUM_ENGINE_MINOR` in the header). They cover the functions in `solum_engine.h` and the element list below.
+`solum_engine_version` gives two numbers, now **1.1** (`SOLUM_ENGINE_MAJOR` and `SOLUM_ENGINE_MINOR` in the header). They cover the functions in `solum_engine.h` and the element list below.
 
 - **The first goes up** when an application, or an element list, made for the version before would no longer do: a function or a value changed or gone.
 - **The second goes up** when something is added, or a circuit plays differently.

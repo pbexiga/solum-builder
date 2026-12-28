@@ -58,7 +58,10 @@ class Main : public juce::Component, private juce::Timer {
   // The guitar this pedal had the last time: buffered when it's new.
   Plugged rememberedGuitar(const PedalFile &file) const;
   void rememberGuitar();
-  void changeGuitar(Plugged wanted);  // another pickup or pot: makes the pedal again
+  void changeGuitar(Plugged wanted);  // another pickup or pot
+  void changeMode();                  // to what the Light switch says
+  // Makes the pedal again, its knobs where they are now, or says why not.
+  bool remake(Plugged plugged, Mode mode, const char *failed);
   void showGuitar();
   void playBlocks();
   void openSoundCard();
@@ -71,6 +74,7 @@ class Main : public juce::Component, private juce::Timer {
   juce::AudioDeviceManager cards_;
   PedalFile drawn_;  // the pedal's file, as read
   Plugged plugged_;
+  Mode mode_ = Mode::normal;
   std::shared_ptr<Pedal> pedal_;
   std::shared_ptr<Amp> amp_ = std::make_shared<Amp>();
   std::shared_ptr<Cab> cab_;
@@ -78,7 +82,7 @@ class Main : public juce::Component, private juce::Timer {
 
   juce::TextButton openPedal_{"Pedal..."}, openAmp_{"Amp..."}, openCab_{"Cab..."};
   juce::Label pedalName_, ampName_, cabName_;
-  juce::ToggleButton ampOn_{"On"}, cabOn_{"On"};
+  juce::ToggleButton light_{"Light"}, ampOn_{"On"}, cabOn_{"On"};
   juce::TextButton openGuitar_{"Guitar..."};  // shows and hides the row of these five
   Dial guitarVolume_;
   juce::ComboBox pickup_, pot_;

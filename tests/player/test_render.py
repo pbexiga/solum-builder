@@ -20,7 +20,7 @@ from solum.guides import pickup_guide
 from solum.models import load_models
 from solum.netlist import input_part
 from solum.realtime.check import Player
-from solum.realtime.native import Samples, load_library
+from solum.realtime.native import LIGHT, Samples, load_library
 from solum.realtime.pedal import compile_guitars, player_file
 from solum.sim.native import NativeNgspice, native_engine
 from solum.simulate import Simulator
@@ -92,10 +92,12 @@ def pedal_file(sim: Simulator, name: str, folder: Path) -> Path:
     return path
 
 
-def through_pedal(sim: Simulator, name: str, volts: Samples, **turned: float) -> Samples:
+def through_pedal(
+    sim: Simulator, name: str, volts: Samples, oversampling: int = 0, **turned: float
+) -> Samples:
     """The pedal's output as a render hears it, less its volts at rest."""
     circuit = load_circuit(ROOT / "library" / "starters" / f"{name}.json")
-    player = Player(sim, circuit, rate=RATE)
+    player = Player(sim, circuit, rate=RATE, oversampling=oversampling)
     if turned:
         player.turn(turned)
     resting = player.play(np.zeros(256))[-1]
@@ -114,6 +116,16 @@ def test_the_whole_chain(sim: Simulator, name: str, tmp_path: Path) -> None:
     volts = through_pedal(sim, name, x * full_scale_volts(INTERFACE))
     theirs = through_amp(volts, load_nam(capture.read_bytes()), load_ir(cab(RATE), RATE), -6.0)[0]
     assert_same(ours, theirs)
+
+
+def test_light_mode(sim: Simulator, tmp_path: Path) -> None:
+    """The engine's own (D-1023), its warp filter's too; and not what normal mode plays."""
+    x = clip()
+    pedal = f"--pedal={pedal_file(sim, 'boss-ds1', tmp_path)}"
+    volts = through_pedal(sim, "boss-ds1", x * full_scale_volts(INTERFACE), LIGHT)
+    theirs = through_amp(volts, None, None)[0]
+    assert_same(played(tmp_path, x, pedal, "--light"), theirs)
+    assert np.abs(played(tmp_path, x, pedal) - theirs).max() > 0.01 * np.abs(theirs).max()
 
 
 def through_paf(sim: Simulator, name: str, x: Samples, pot: str, volume: float) -> Samples:

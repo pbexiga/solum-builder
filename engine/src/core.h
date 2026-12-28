@@ -13,9 +13,16 @@
 
 namespace solum {
 
+// How finely a circuit is played: normal mode, but where light mode says otherwise.
+struct Care {
+  int finest = 8;         // the most parts a hard sample is taken in
+  int allowance = 1;      // times the solver steps a sample may take, on average
+  double treble = 21000;  // hertz: where the warp filter stops putting the treble right
+};
+
 class Core {
  public:
-  Core(Circuit circuit, double rate);
+  Core(Circuit circuit, double rate, const Care &care = {});
   Core(const Core &) = delete;  // the solver holds on to the devices and the kernel
   Core &operator=(const Core &) = delete;
 
@@ -74,7 +81,8 @@ class Core {
   Network finer_network_;    // the same circuit at that many times the rate
   std::vector<PortBlock> blocks_;
   PortSolver solver_, finer_solver_;
-  int finer_most_;           // solver steps finer samples may take a stretch
+  int stretch_steps_;        // solver steps a stretch of samples may take, see kStretch
+  int finer_most_;           // and of those, the ones in finer steps
   bool finer_knobs_moved_ = false;
   Doubles knob_ohms_;
   Doubles lead_limits_;

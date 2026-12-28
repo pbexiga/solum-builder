@@ -22,6 +22,7 @@ const char *const kUsage =
     "  --pickup=NAME         the guitar's, of those in the file (Off)\n"
     "  --pot=NAME            its volume pot: 250k, 500k or 1M (the pickup's usual one)\n"
     "  --guitar-volume=PERCENT, --turn-guitar=PERCENT  the pot's place, and halfway through\n"
+    "  --light               the engine's light mode\n"
     "  --interface=DBU       the interface's input level (12)\n"
     "  --input=DB            the amp's Input (0)\n"
     "  --volume=DB           (0)\n"
@@ -89,7 +90,9 @@ void render(const juce::ArgumentList &args) {
     plugged.pot = drawn.potCalled(args.getValueForOption("--pot"), plugged.guitar);
     plugged.volume = number(args, "--guitar-volume", 100) / 100;
     for (const auto &[k, at] : knobs(drawn, "knob", args)) drawn.knobs[k].at = at;
-    blocks.push_back(pedal = std::make_shared<player::Pedal>(std::move(drawn), plugged));
+    blocks.push_back(pedal = std::make_shared<player::Pedal>(
+        std::move(drawn), plugged,
+        args.containsOption("--light") ? player::Mode::light : player::Mode::normal));
   }
   const juce::String capture = args.getValueForOption("--amp");
   const auto amp = capture.isEmpty() ? std::make_shared<player::Amp>()

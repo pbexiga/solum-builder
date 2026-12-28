@@ -25,7 +25,8 @@ puts `solum-player` in `build/player/` (`solum-player.app` on a Mac). On Linux i
    - **Guitar volume**: leave your real one at 10 and turn this one, and a fuzz cleans up as it does with a guitar plugged straight in. Your real one only turns the level down.
 
    It's remembered for each pedal, and the button says what's set.
-7. Turn **Volume** up slowly. It starts at -40 dB every time.
+7. **Light**, beside the guitar, plays the pedal in the engine's light mode: a bit over half the CPU, and 31 samples less delay, for a slow computer. Loud high notes get more false tones, most of all on a fuzz with its knobs up; on a mild overdrive you may hear nothing. It's off until you turn it on, and remembered for each pedal. Changing it starts the pedal again, its knobs where they are.
+8. Turn **Volume** up slowly. It starts at -40 dB every time.
 
 Watch *CPU at worst*: near 100 % the sound breaks up. **Measure again** starts that figure over.
 

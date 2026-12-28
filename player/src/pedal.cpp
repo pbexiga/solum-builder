@@ -43,18 +43,19 @@ std::vector<Knob> Pedal::turned(const PedalFile &file, const Plugged &plugged) {
   return out;
 }
 
-Pedal::Pedal(PedalFile file, Plugged plugged)
+Pedal::Pedal(PedalFile file, Plugged plugged, Mode mode)
     : Thread("warp filter"),
       file_(std::move(file)),
       plugged_(file_.guitars.at(plugged.guitar)),
       knobs_(turned(file_, plugged)),
       wanted_(knobs_.size()) {
   const std::string knobs = knobNames(knobs_);
+  const int oversampling = mode == Mode::light ? SOLUM_ENGINE_LIGHT : 0;  // 0: the engine's choice
   engine_.reset(solum_engine_create(plugged_.elements.c_str(), plugged_.output.c_str(), knobs.c_str(),
-                                    kRate, 0));
+                                    kRate, oversampling));
   if (const std::string why = solum_engine_error(engine_.get()); !why.empty()) cantPlay(file_, why);
   designer_.reset(solum_engine_warp_create(plugged_.elements.c_str(), plugged_.output.c_str(),
-                                           knobs.c_str(), kRate, 0));
+                                           knobs.c_str(), kRate, oversampling));
   if (const std::string why = solum_engine_warp_error(designer_.get()); !why.empty())
     cantPlay(file_, why);
 

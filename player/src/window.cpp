@@ -6,7 +6,7 @@
 namespace player {
 namespace {
 
-constexpr int kGuitarButton = 260;
+constexpr int kGuitarButton = 260, kSwitch = 60;
 constexpr int kRow = 28, kGap = 10, kDial = 92, kDials = kDial + 20, kKnobsInRow = 7;
 constexpr double kQuiet = -40;  // dB, where the volume starts every time
 
@@ -17,6 +17,7 @@ juce::String guitarKey(const char *what, const PedalFile &pedal) {
   return juce::String("guitar ") + what + ": " + pedal.name;
 }
 
+juce::String lightKey(const PedalFile &pedal) { return "light: " + pedal.name; }
 
 }  // namespace
 
@@ -67,6 +68,10 @@ Main::Main(juce::PropertiesFile &settings) : settings_(settings) {
     cab_->switchOn(cabOn_.getToggleState());
     sound_.load.startAgain();
   };
+
+  light_.setEnabled(false);
+  light_.onClick = [this] { changeMode(); };
+  addAndMakeVisible(light_);
 
   openGuitar_.setClickingTogglesState(true);
   openGuitar_.setEnabled(false);
@@ -204,14 +209,18 @@ void Main::open(const char *key, const juce::File &file, void (Main::*load)(cons
 void Main::openPedal(const juce::File &file) {
   PedalFile read = readPedalFile(file);
   const Plugged guitar = rememberedGuitar(read);
-  pedal_ = std::make_shared<Pedal>(read, guitar);
+  const Mode mode = settings_.getBoolValue(lightKey(read)) ? Mode::light : Mode::normal;
+  pedal_ = std::make_shared<Pedal>(read, guitar, mode);
   plugged_ = guitar;
+  mode_ = mode;
   drawn_ = std::move(read);
   pickup_.clear(juce::dontSendNotification);
   for (const Guitar &each : drawn_.guitars) pickup_.addItem(each.name, pickup_.getNumItems() + 1);
   pot_.clear(juce::dontSendNotification);
   for (const Knob &each : drawn_.guitarPots) pot_.addItem(each.name, pot_.getNumItems() + 1);
   openGuitar_.setEnabled(true);
+  light_.setEnabled(true);
+  light_.setToggleState(mode_ == Mode::light, juce::dontSendNotification);
   showGuitar();
   pedalName_.setText(pedal_->file().name + (pedal_->rightEngine()
                                                 ? juce::String()
@@ -248,19 +257,31 @@ void Main::rememberGuitar() {
   settings_.setValue(guitarKey("volume", drawn_), plugged_.volume);
 }
 
-void Main::changeGuitar(Plugged wanted) {
+bool Main::remake(Plugged plugged, Mode mode, const char *failed) {
   try {
-    PedalFile here = drawn_;  // its knobs where they are now
+    PedalFile here = drawn_;
     for (size_t k = 0; k < knobs_.size(); k++) here.knobs[k].at = knobs_[k]->slider.getValue() / 100;
-    pedal_ = std::make_shared<Pedal>(std::move(here), wanted);
-    plugged_ = wanted;
-    rememberGuitar();
-    playBlocks();
+    pedal_ = std::make_shared<Pedal>(std::move(here), plugged, mode);
   } catch (const std::exception &err) {
-    juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon,
-                                           "Can't change the guitar", err.what());
+    juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon, failed, err.what());
+    return false;
   }
+  plugged_ = plugged;
+  mode_ = mode;
+  playBlocks();
+  return true;
+}
+
+void Main::changeGuitar(Plugged wanted) {
+  if (remake(wanted, mode_, "Can't change the guitar")) rememberGuitar();
   showGuitar();
+}
+
+void Main::changeMode() {
+  const bool light = light_.getToggleState();
+  if (remake(plugged_, light ? Mode::light : Mode::normal, "Can't change the mode"))
+    settings_.setValue(lightKey(drawn_), light);
+  light_.setToggleState(mode_ == Mode::light, juce::dontSendNotification);
 }
 
 void Main::showGuitar() {
@@ -356,11 +377,10 @@ void Main::resized() {
     area.removeFromTop(kGap);
     return taken;
   };
-  const auto block = [&row](juce::Component &open, juce::Component &name, juce::Component *on,
-                           int width) {
+  const auto block = [&row](juce::Component &open, juce::Component &name, juce::Component &on) {
     juce::Rectangle<int> line = row(kRow);
     open.setBounds(line.removeFromLeft(kDial));
-    on->setBounds(line.removeFromRight(width));
+    on.setBounds(line.removeFromRight(kSwitch));
     name.setBounds(line);
   };
   const auto dial = [](Dial &each, juce::Rectangle<int> place) {
@@ -368,7 +388,11 @@ void Main::resized() {
     each.slider.setBounds(place);
   };
 
-  block(openPedal_, pedalName_, &openGuitar_, kGuitarButton);
+  juce::Rectangle<int> pedal = row(kRow);
+  openPedal_.setBounds(pedal.removeFromLeft(kDial));
+  openGuitar_.setBounds(pedal.removeFromRight(kGuitarButton));
+  light_.setBounds(pedal.removeFromRight(kSwitch + kGap));
+  pedalName_.setBounds(pedal);
   const bool guitar = openGuitar_.getToggleState();
   for (juce::Component *each : std::initializer_list<juce::Component *>{
            &guitarVolume_.name, &guitarVolume_.slider, &pickup_, &pot_, &pickupName_, &potName_,
@@ -393,8 +417,8 @@ void Main::resized() {
     for (int j = 0; j < kKnobsInRow && k < knobs_.size(); j++, k++)
       dial(*knobs_[k], line.removeFromLeft(kDial));
   }
-  block(openAmp_, ampName_, &ampOn_, 60);
-  block(openCab_, cabName_, &cabOn_, 60);
+  block(openAmp_, ampName_, ampOn_);
+  block(openCab_, cabName_, cabOn_);
   juce::Rectangle<int> levels = row(kDials);
   dial(input_, levels.removeFromLeft(kDial));
   dial(volume_, levels.removeFromLeft(kDial));

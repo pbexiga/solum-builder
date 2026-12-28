@@ -20,11 +20,24 @@ constexpr int kBlock = 64;  // samples taken at once, at the caller's rate
 constexpr double kSlowest = 44100;  // below it 20 kHz doesn't fit
 constexpr double kFastEnough = 88200;
 
-int checked_oversampling(double rate, int asked) {
+// Light mode's. Below kFastEnough a sample lasts twice as long as normal mode's, so it may take
+// twice the steps; and there the filter would have to lift the last octave by up to 40 dB, false
+// tones and all.
+constexpr Care kLight{4, 1, 21000}, kLightAndSlow{4, 2, 12000};
+
+struct Pace {
+  int oversampling;
+  Care care;
+};
+
+Pace checked_pace(double rate, int asked) {
   if (!(rate >= kSlowest) || !std::isfinite(rate))
     throw std::invalid_argument("the rate must be 44100 samples a second or more");
-  if (asked < 0 || asked > 2) throw std::invalid_argument("the oversampling must be 0, 1 or 2");
-  return asked ? asked : rate < kFastEnough ? 2 : 1;
+  const bool slow = rate < kFastEnough;
+  if (asked == SOLUM_ENGINE_LIGHT) return {1, slow ? kLightAndSlow : kLight};
+  if (asked < 0 || asked > 2)
+    throw std::invalid_argument("the oversampling must be 0, 1, 2 or light mode's -1");
+  return {asked ? asked : slow ? 2 : 1, {}};
 }
 
 Circuit read(const char *elements, const char *probes, const char *knobs) {
@@ -33,10 +46,10 @@ Circuit read(const char *elements, const char *probes, const char *knobs) {
 
 class Engine {
  public:
-  Engine(Circuit circuit, double rate, int oversampling)
-      : oversampling_(oversampling),
-        own_rate_(rate * oversampling),
-        core_(std::move(circuit), own_rate_),
+  Engine(Circuit circuit, double rate, const Pace &pace)
+      : oversampling_(pace.oversampling),
+        own_rate_(rate * oversampling_),
+        core_(std::move(circuit), own_rate_, pace.care),
         half_band_(rate),
         up_(half_band_),
         warps_(core_.probes(), WarpFilter(own_rate_)),
@@ -209,8 +222,8 @@ solum_engine *solum_engine_create(const char *elements, const char *probes, cons
   auto *e = new (std::nothrow) solum_engine;
   if (!e) return nullptr;
   solum::guarded(e->error, [&] {
-    const int times = solum::checked_oversampling(rate, oversampling);
-    e->engine = std::make_unique<solum::Engine>(solum::read(elements, probes, knobs), rate, times);
+    const solum::Pace pace = solum::checked_pace(rate, oversampling);
+    e->engine = std::make_unique<solum::Engine>(solum::read(elements, probes, knobs), rate, pace);
   });
   return e;
 }
@@ -257,9 +270,9 @@ solum_engine_warp *solum_engine_warp_create(const char *elements, const char *pr
   auto *w = new (std::nothrow) solum_engine_warp;
   if (!w) return nullptr;
   solum::guarded(w->error, [&] {
-    const int times = solum::checked_oversampling(rate, oversampling);
+    const solum::Pace pace = solum::checked_pace(rate, oversampling);
     w->designer = std::make_unique<solum::WarpDesigner>(solum::read(elements, probes, knobs),
-                                                        rate * times);
+                                                        rate * pace.oversampling, pace.care);
   });
   return w;
 }

@@ -14,7 +14,7 @@ constexpr int kWarpTaps = SOLUM_ENGINE_WARP_TAPS;
 
 class WarpDesigner {
  public:
-  WarpDesigner(const Circuit &circuit, double rate);
+  WarpDesigner(const Circuit &circuit, double rate, const Care &care = {});
   // False when an ohms isn't above 0: nothing changes.
   bool set_knobs(const double *ohms);
   // One of the circuit's probes' filter, kWarpTaps of `taps`; for a circuit without an operating
@@ -24,7 +24,7 @@ class WarpDesigner {
  private:
   void rest();
 
-  double rate_;
+  double rate_, treble_;
   int probes_;
   Core coarse_, fine_;
   bool rested_ = false, found_ = false;  // gone to rest since the knobs moved; both found it

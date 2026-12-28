@@ -12,6 +12,7 @@ import pytest
 
 from solum.realtime.native import (
     FILES,
+    LIGHT,
     WARP_TAPS,
     Library,
     RealtimeEngine,
@@ -512,6 +513,48 @@ def test_the_version_is_the_headers(library: Library) -> None:
     header = (ENGINE / "solum_engine.h").read_text()
     numbers = re.findall(r"#define SOLUM_ENGINE_(?:MAJOR|MINOR) (\d+)", header)
     assert library.version == ".".join(numbers)
+
+
+def test_light_mode_is_the_headers() -> None:
+    header = (ENGINE / "solum_engine.h").read_text()
+    assert re.findall(r"#define SOLUM_ENGINE_LIGHT \((-\d+)\)", header) == [str(LIGHT)]
+
+
+@pytest.mark.parametrize("rate", [44100, 48000, 96000])
+def test_light_mode_has_no_delay_at_any_rate(rate: float, library: Library) -> None:
+    assert playing(RC, library=library, rate=rate, oversampling=LIGHT).latency == 0
+
+
+def test_light_modes_treble_is_right_up_to_12_khz(library: Library) -> None:
+    """At 48 kHz, two low-passes at 8 kHz with a buffer between (D-1023). Without its filter
+    the engine would be 3.1 dB low at 12 kHz; at 96 kHz light mode's is normal mode's."""
+    two = "V VIN in 0 0 1\nR R1 in a 1000\nC C1 a 0 2e-8\nG G1 0 b a 0 0.001\n"
+    two += "R R2 b 0 1000\nR R3 b out 1e5\nC C2 out 0 2e-10\n"
+
+    def off(rate: float, hertz: float, mode: int) -> float:
+        e = playing(two, library=library, rate=rate, oversampling=mode)
+        e.set_warp(e.design_warp())
+        true = 1 / (1 + 2j * np.pi * hertz * 2e-5) / (1 + 2j * np.pi * hertz * 2.02e-5)
+        return decibels(e.transfer([hertz])[0] / true)
+
+    for hertz in (1000, 6000, 11500):
+        assert off(48000, hertz, LIGHT) == pytest.approx(0, abs=0.1)
+    assert off(48000, 20000, LIGHT) < -5
+    assert off(48000, 20000, 0) == pytest.approx(0, abs=0.1)
+    assert off(96000, 20000, LIGHT) == pytest.approx(0, abs=0.1)
+
+
+def test_light_mode_takes_hard_samples_in_fewer_parts(library: Library) -> None:
+    """The same samples are hard, and cost fewer steps each."""
+    x = sine(3000, 5.0, 0.05, 48000)
+    spent = []
+    for mode in (1, LIGHT):
+        e = playing(GAIN_OF_11, library=library, rate=48000, oversampling=mode)
+        e.process(x)
+        spent.append(e.counts())
+    normal, light = spent
+    assert light.finer > 100
+    assert light.steps < 0.8 * normal.steps
 
 
 def test_rest_doesnt_click(library: Library) -> None:

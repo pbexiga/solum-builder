@@ -20,12 +20,15 @@ struct Plugged {
   double volume = 1;  // that pot's place, 0 to 1
 };
 
+// solum-engine's two modes: light costs about 0.6 times as much, and lets in more false tones.
+enum class Mode { normal, light };
+
 // A drawn circuit played by solum-engine: the guitar's volts in, the amp's volts out. Its own
 // thread designs the warp filter again when a knob has moved.
 class Pedal : public Block, private juce::Thread {
  public:
   // Takes tens of milliseconds. Throws std::runtime_error with a message to show.
-  Pedal(PedalFile file, Plugged plugged);
+  Pedal(PedalFile file, Plugged plugged, Mode mode);
   ~Pedal() override;
 
   void process(double *x, int n) override;

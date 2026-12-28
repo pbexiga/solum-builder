@@ -18,6 +18,7 @@ from numpy.typing import NDArray
 from solum.config import load_settings
 
 WARP_TAPS = 32  # SOLUM_ENGINE_WARP_TAPS
+LIGHT = -1  # SOLUM_ENGINE_LIGHT: light mode, as `oversampling` (D-1023)
 PLAIN = "libsolum-engine"
 FILES = {"x86-64-v3": "libsolum-engine-v3"}  # builds that aren't the plain one
 

@@ -51,8 +51,9 @@ void minimum_phase(const std::vector<double> &log_gain, double *taps) {
 
 }  // namespace
 
-WarpDesigner::WarpDesigner(const Circuit &circuit, double rate)
+WarpDesigner::WarpDesigner(const Circuit &circuit, double rate, const Care &care)
     : rate_(rate),
+      treble_(std::min(care.treble, kHighest)),
       probes_((int)circuit.probes.size()),
       coarse_(circuit, rate), fine_(circuit, rate * kFiner) {}
 
@@ -87,7 +88,7 @@ bool WarpDesigner::design(int probe, double *taps) {
     ratio[j] = here > kSilent && meant > kSilent ? std::log(meant / here) : 0;
   }
   for (int k = 0; k <= kGrid / 2; k++)
-    log_gain[k] = interpolated(hertz, ratio, std::clamp(k * rate_ / kGrid, kLowest, kHighest));
+    log_gain[k] = interpolated(hertz, ratio, std::clamp(k * rate_ / kGrid, kLowest, treble_));
   minimum_phase(log_gain, taps);
   return true;
 }

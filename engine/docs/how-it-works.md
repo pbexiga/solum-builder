@@ -72,7 +72,7 @@ This is known as nodal state-space or the *DK method*, a known one in the litera
 
 **Two builds for PCs.** The AVX2 build costs about a third as much, and an old processor can't run it. So both exist, and the plain one says which to load.
 
-The record of each choice, with its measurements and what was turned down, is in Solum Builder's `docs/DECISIONS.md` (D-1001 to D-1018, D-1020 to D-1022).
+The record of each choice, with its measurements and what was turned down, is in Solum Builder's `docs/DECISIONS.md` (D-1001 to D-1018, D-1020 to D-1023).
 
 ## Charge pumps and other supply chips
 
@@ -95,6 +95,52 @@ A charge pump, a boost converter or a 555 driving one switches thousands of time
 **What it leaves out:** the pump's whine. A slow one (a TC1044S without its boost runs at 5 kHz) can be heard in a real pedal, and a render in Solum Builder with the pump's ripple turned on has it. Also a chip asked for more than it can give, and a regulator that falls into dropout while playing.
 
 **What it costs:** next to nothing, a diode's port for a doubler.
+
+## Light mode
+
+A cheaper way to play the same circuit, for slower computers and long chains. The application asks for it when it makes the engine, and a person should choose it, pedal by pedal: the engine never goes there by itself. Normal mode is untouched by it.
+
+**What it does differently:**
+
+- **No oversampling.** The circuit is solved once a sample at the sound card's own rate. That is nearly all of what it saves, and it takes the 31 samples of delay away too (0.65 ms at 48 kHz, for each pedal).
+- **A hard sample is taken in at most four parts**, not eight.
+- **The warp filter puts the treble right up to 12 kHz only.** Solved at 48 kHz, a pedal's last octave is so squeezed that the filter would have to lift it by as much as 40 dB, and it lifts false tones as readily: a Big Muff's came out nearly as loud as the note.
+- **A sample may take twice the steps**, as it lasts twice as long. Without that, loud treble muted a tube preamp.
+
+At 88.2 kHz and above normal mode doesn't oversample either, so only the second of these is left and light mode saves little.
+
+**What it doesn't touch is how closely each sample is solved.** Looser tolerances would save a few points more, and were measured. They go wrong now and then, not a little all the time: a compressor's harmonics 4 dB off at some levels and right at others, a pedal silent at one setting.
+
+**What it gives up,** at 48 kHz, against ngspice:
+
+| | Normal | Light |
+|---|---|---|
+| Small signal, to 11.5 kHz | within 0.1 dB | within 0.1 dB |
+| The same at 16 kHz, at 20 kHz | within 0.1 dB | 3 dB low, 12 dB low (typical) |
+| Harmonics of a 200 Hz note, 0.1 to 1 V, knobs as drawn | within 0.8 dB | within 1.2 dB |
+| False tones under a 1340 Hz note of 1 V, typical | -48 dB | -37 dB |
+
+The first two rows leave out the few corners where a curve is hard for ngspice too.
+
+**False tones are the price.** A circuit that clips makes harmonics without end, and those past half the rate fold back as tones that aren't in the note. Oversampling pushes them out of the way; light mode lets them in. The engine does the same for every circuit and knows none by name, so what you hear goes by what you've built and what you play:
+
+- **The harder it clips, the more there is to hear:** most in fuzzes and high-gain distortions with their knobs up, little in soft-clipping overdrives and compressors, least in clean boosts.
+- **High notes show it, low ones hide it.** A note held or bent high on the neck is where to listen; chords and low notes are hard to tell from normal mode on nearly anything.
+- **Playing softer, or turning the gain down, brings it closer** to normal mode.
+
+Some of Solum's starters as examples, their knobs up: the error between 80 Hz and 8 kHz, under the sound of a bend from B5 to D6, against the same circuit at 1.5 MHz.
+
+| | Normal | Light |
+|---|---|---|
+| Fuzz War mk1 | -17 dB | -3 dB |
+| Fuzz War mk2, BD-2 (Aion) | -35, -39 | -25 |
+| DS-1, Tone Bender, Big Muff | -37 to -40 | -27 to -28 |
+| BD-2, Fuzz Face, Black Eye, Rat | -41 to -51 | -30 to -40 |
+| Tube Screamer, Dyna Comp, Bluesbreaker, Klon | -53 to -63 | -46 to -54 |
+
+The first is the extreme: a fuzz that is hard for normal mode too, and comes out as another sound in light. Your ears decide for a circuit of your own: play a high note and switch between the two.
+
+What it costs is under *What it costs*, below.
 
 ## What it can't do
 
@@ -131,6 +177,24 @@ Percent of one core of a Ryzen 7 5800X3D, AVX2 build, a hard-picked note of 1 V.
 | Fuzz Face | 3 | 6 |
 
 Every other starter pedal is at 21 or less. **The plain build**, for PCs without AVX2, costs about three times as much on the same processor: a BD-2 94 in its busiest block, a DS-1 47.
+
+### In light mode
+
+As above, a 1 V note at any knob setting, but played at 48 kHz as a player would, in blocks of 32 samples, which last as long. Usual, then busiest.
+
+| | AVX2: normal | light | Plain: normal | light | WebAssembly (Node): normal | light |
+|---|---|---|---|---|---|---|
+| BD-2 (Aion) | 10, 39 | 6, 28 | 30, 112 | 18, 79 | 22, 86 | 14, 61 |
+| BD-2 | 10, 33 | 6, 22 | 30, 93 | 18, 63 | 22, 72 | 13, 50 |
+| Archibald (tube preamp) | 6, 27 | 4, 16 | 17, 71 | 10, 38 | 13, 55 | 7, 30 |
+| Black Eye (tube preamp) | 9, 26 | 6, 19 | 24, 65 | 15, 50 | 20, 57 | 12, 44 |
+| DS-1 | 5, 20 | 3, 17 | 14, 51 | 9, 40 | 12, 45 | 8, 35 |
+| Klon | 4, 13 | 2, 8 | 10, 31 | 6, 17 | 8, 26 | 4, 15 |
+| Tube Screamer | 3, 9 | 2, 6 | 9, 23 | 5, 14 | 7, 18 | 4, 12 |
+| Big Muff | 3, 6 | 2, 4 | 9, 17 | 5, 11 | 7, 12 | 4, 9 |
+| Fuzz Face | 3, 7 | 2, 7 | 7, 15 | 4, 15 | 7, 14 | 4, 14 |
+
+Over all the starters light mode costs 0.58 times normal's on average, and 0.7 in the busiest block: a hard sample is as hard at any rate, and there it has less to save. The plain and WebAssembly columns are each pedal as drawn and at its three dearest settings. It hasn't been timed on a Mac or in a browser.
 
 ### Listening to more nodes
 

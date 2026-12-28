@@ -12,7 +12,6 @@ constexpr int kMostSteps = 12;          // a sample; usual playing takes 1 or 2
 // opens, an op-amp that slews. It is taken again in finer steps, at about this rate.
 constexpr int kEasySteps = 3;
 constexpr double kFinerRate = 768e3;
-constexpr int kFinest = 8;
 constexpr int kRetrySteps = 200;        // for a sample that ran out of them
 // The work is bounded, so that a circuit that can't be solved doesn't take the processor with it:
 // this many steps a sample, on average over a stretch of samples. A BD-2 at 5 V needs up to 14.
@@ -31,12 +30,12 @@ constexpr double kSupplyStep = .1, kLeastSupplyStep = 1e-4;  // shares of the su
 
 }  // namespace
 
-Core::Core(Circuit circuit, double rate)
+Core::Core(Circuit circuit, double rate, const Care &care)
     : rate_(rate),
       devices_(std::move(circuit.devices)),
       ports_((int)circuit.ports.size()),
       network_(circuit, rate),
-      finer_(std::clamp((int)std::lround(kFinerRate / rate), 1, kFinest)),
+      finer_(std::clamp((int)std::lround(kFinerRate / rate), 1, care.finest)),
       finer_network_(circuit, rate * finer_),
       blocks_([this] {
         PortOrder order = order_ports(
@@ -53,7 +52,9 @@ Core::Core(Circuit circuit, double rate)
       }()),
       solver_(devices_, blocks_, ports_),
       finer_solver_(devices_, blocks_, ports_),
-      finer_most_(kStretch * std::min(kFinerWork / std::max(ports_, 1), kMostFinerSteps)),
+      stretch_steps_(kStretchSteps * care.allowance),
+      finer_most_(kStretch * care.allowance *
+                  std::min(kFinerWork / std::max(ports_, 1), kMostFinerSteps)),
       lead_limits_(devices_.lead_limits()),
       before_(circuit.reactances.size() + 4, 0.),
       state_(circuit.reactances.size() + 4, 0.),
@@ -364,7 +365,7 @@ void Core::run(const double *in, double *out, int n) {
   for (int t = 0; t < n; t++, out += m.probes) {
     if (stretch_left_-- <= 0) {
       stretch_left_ = kStretch - 1;
-      steps_left_ = kStretchSteps;
+      steps_left_ = stretch_steps_;
       finer_left_ = finer_most_;
     }
     bool failed = !std::isfinite(in[t]);

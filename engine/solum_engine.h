@@ -19,9 +19,15 @@ extern "C" {
  * a circuit plays differently. So a library does for whatever was made with the same first number
  * and the same second or an earlier one. */
 #define SOLUM_ENGINE_MAJOR 1
-#define SOLUM_ENGINE_MINOR 0
+#define SOLUM_ENGINE_MINOR 1
 
 #define SOLUM_ENGINE_WARP_TAPS 32
+
+/* For `oversampling` (since 1.1): light mode, about 0.6 times the cost and with no delay, for
+ * slower computers and long chains. No oversampling at any rate, hard samples taken in half as many
+ * parts, and below 88.2 kHz the treble put right up to 12 kHz only. Loud high notes get more
+ * false tones than in normal mode. Give the warp filter's designer the same value. */
+#define SOLUM_ENGINE_LIGHT (-1)
 
 typedef struct solum_engine solum_engine;
 typedef struct solum_engine_warp solum_engine_warp;
@@ -46,8 +52,8 @@ SOLUM_ENGINE_API const char *solum_engine_source(void);
 /* `elements`: the element list. `probes`: every node that may be listened to, by name, space
  * separated; see solum_engine_set_probes.
  * `knobs`: names of the resistors that will change, space separated.
- * `rate`: the caller's samples a second. `oversampling`: 1, 2, or 0 for the engine's choice
- * (2 below 88.2 kHz). Never null, unless there is no memory: ask solum_engine_error. */
+ * `rate`: the caller's samples a second. `oversampling`: 1, 2, 0 for the engine's choice
+ * (2 below 88.2 kHz), or SOLUM_ENGINE_LIGHT. Never null, unless there is no memory: ask solum_engine_error. */
 SOLUM_ENGINE_API solum_engine *solum_engine_create(const char *elements, const char *probes,
                                                    const char *knobs, double rate,
                                                    int oversampling);

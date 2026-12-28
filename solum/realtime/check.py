@@ -45,6 +45,7 @@ class Player:
     sim: Simulator
     drawn: Circuit
     rate: float = RATE
+    oversampling: int = 0  # as `RealtimeEngine` has it
     library: Library | None = None
     circuit: Circuit = field(init=False)  # as it's playing: trimmers solved, knobs turned
     engine: RealtimeEngine = field(init=False)
@@ -56,7 +57,7 @@ class Player:
         self.circuit, self.output = pedal.circuit, pedal.output
         self.engine = RealtimeEngine(
             pedal.elements.text, [pedal.probe], self.rate,
-            tuple(knob_ohms(self.circuit)), library=self.library,
+            tuple(knob_ohms(self.circuit)), self.oversampling, library=self.library,
         )  # fmt: skip
         self._settle()
 
@@ -91,16 +92,18 @@ def tone_errors(player: Player, volts: float) -> list[float | None]:
     """How many dB the first five harmonics of a tone are over ngspice's, both starting from
     rest; None for one too faint to compare (`FAINT_DB` under the first), and for all of a
     tone neither lets through."""
-    grid = np.arange(round(SECONDS * RATE)) / RATE
-    window = grid[-round(CYCLES * RATE / TONE) :]
+    grid = np.arange(round(SECONDS * player.rate)) / player.rate
+    # ngspice's wave always at RATE: at a slower player's rate its harmonics would fold back as the
+    # player's do, and hide them
+    window = np.arange(round((SECONDS - CYCLES / TONE) * RATE), round(SECONDS * RATE)) / RATE
     time, waves = player.sim.from_rest(
         player.circuit, TONE, volts, SECONDS, STEP_RATE, [player.output],
         keep_from=float(window[0] - 1 / TONE),
     )  # fmt: skip
     theirs = _harmonics(np.interp(window, time, waves[player.output]))
     played = player.play(volts * np.sin(2 * np.pi * TONE * grid))
-    ours = _harmonics(played[-len(window) :])
-    silence = float(to_db(np.array([SILENT * len(window) / 2 + 0j]))[0])
+    ours = _harmonics(played[-round(CYCLES * player.rate / TONE) :])
+    silence = float(to_db(np.array([SILENT + 0j]))[0])
     if max(ours[0], theirs[0]) < silence:
         return [None] * HARMONICS
     faint = theirs < theirs[0] + FAINT_DB
@@ -108,8 +111,8 @@ def tone_errors(player: Player, volts: float) -> list[float | None]:
 
 
 def _harmonics(wave: Samples) -> NDArray[np.float64]:
-    """The first five harmonics' levels (dB) in `CYCLES` whole cycles."""
-    lines = np.abs(np.fft.rfft(wave))[CYCLES * np.arange(1, HARMONICS + 1)]
+    """The first five harmonics' peaks (dB over 1 V) in `CYCLES` whole cycles."""
+    lines = np.abs(np.fft.rfft(wave))[CYCLES * np.arange(1, HARMONICS + 1)] * 2 / len(wave)
     return np.asarray(to_db(lines.astype(np.complex128)))
 
 
@@ -128,19 +131,19 @@ def knob_corners(circuit: Circuit) -> list[dict[str, float]]:
     return [dict(zip(knobs, t, strict=True)) for t in itertools.product(turns, repeat=len(knobs))]
 
 
-def pluck(volts: float) -> Samples:
+def pluck(volts: float, rate: int = RATE) -> Samples:
     """A hard-picked low E, `volts` at its peak: harmonics that die away, the high ones first."""
-    t = np.arange(RATE // 8) / RATE
+    t = np.arange(rate // 8) / rate
     k = np.arange(1, 25)[:, None]
     x = (np.sin(2 * np.pi * 82.4 * k * t) / k * np.exp(-t * (2 + k))).sum(axis=0)
     return np.asarray(volts * x / np.abs(x).max())
 
 
-def hard_inputs() -> dict[str, Samples]:
+def hard_inputs(rate: int = RATE) -> dict[str, Samples]:
     """The stress test's inputs by name, `HARD` volts each."""
-    t = np.arange(RATE // 16) / RATE
+    t = np.arange(rate // 16) / rate
     return {
-        "a hard-picked low E": pluck(HARD),
+        "a hard-picked low E": pluck(HARD, rate),
         "an 82 Hz square wave": HARD * np.sign(np.sin(2 * np.pi * 82 * t)),
         "a 3 kHz sine wave": HARD * np.sin(2 * np.pi * 3000 * t),
     }
@@ -156,7 +159,9 @@ class Cost:
 
 def cost(player: Player) -> Cost:
     """What a loud note costs, timed here."""
-    blocks = np.split(note := pluck(LOUD), range(BLOCK, len(note), BLOCK))
+    rate = round(player.rate)
+    note, size = pluck(LOUD, rate), BLOCK * rate // RATE  # as long a block at any rate
+    blocks = np.split(note, range(size, len(note), size))
     seconds = np.empty((PASSES, len(blocks)))
     for row in seconds:
         player.engine.rest()
@@ -164,8 +169,8 @@ def cost(player: Player) -> Cost:
             started = time.perf_counter()
             player.engine.process(block)
             row[k] = time.perf_counter() - started
-    shares = seconds.min(axis=0) * RATE / [len(b) for b in blocks]
-    return Cost(float(seconds.min(axis=0).sum() * RATE / len(note)), float(shares.max()))
+    shares = seconds.min(axis=0) * rate / [len(b) for b in blocks]
+    return Cost(float(seconds.min(axis=0).sum() * rate / len(note)), float(shares.max()))
 
 
 @dataclass(frozen=True)

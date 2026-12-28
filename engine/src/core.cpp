@@ -97,6 +97,11 @@ bool Core::set_knobs(const double *ohms) {
   return true;
 }
 
+void Core::set_probes(const int *which, int count) {
+  network_.set_probes(which, count);
+  for (int p = 0; p < count; p++) heard_[p] = probe_volts(p);
+}
+
 // The ports' volts with this share of the supply up, starting from where they are.
 bool Core::settle_with_supply(double share) {
   devices_.set_supply(share);
@@ -229,7 +234,7 @@ void Core::close_row(const Network &network, Doubles &state, Doubles &held, bool
     store4(by + k, load4(&amps_[k]) - before);
     store4(&held[k], 2 * load4(network.port_companion() + k) * load4(&volts_[k]) - before + least);
   }
-  const int rows = m.stride - m.first_state();
+  const int rows = m.rows_after_ports();
   std::fill_n(next, rows, 0.);
   add_product(next, m.data.data() + m.first_state(), rows, m.stride, driving_.data(), m.columns());
   for (int j = 0; j < m.states; j += 4) store4(&state[j], load4(next + j) + least);

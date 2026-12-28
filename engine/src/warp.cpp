@@ -52,32 +52,43 @@ void minimum_phase(const std::vector<double> &log_gain, double *taps) {
 }  // namespace
 
 WarpDesigner::WarpDesigner(const Circuit &circuit, double rate)
-    : rate_(rate), coarse_(circuit, rate), fine_(circuit, rate * kFiner) {}
+    : rate_(rate),
+      probes_((int)circuit.probes.size()),
+      coarse_(circuit, rate), fine_(circuit, rate * kFiner) {}
 
-bool WarpDesigner::design(const double *ohms, double *taps) {
-  bool rested = true;
-  for (Core *core : {&coarse_, &fine_}) {
-    if (!core->set_knobs(ohms)) return false;
-    rested &= core->rest();
-  }
-  if (!rested) {  // the two may be at different points: no telling what one lacks of the other
-    std::fill_n(taps, (std::size_t)coarse_.probes() * kWarpTaps, 0.);
-    for (int probe = 0; probe < coarse_.probes(); probe++) taps[(std::size_t)probe * kWarpTaps] = 1;
+bool WarpDesigner::set_knobs(const double *ohms) {
+  if (!coarse_.set_knobs(ohms)) return false;
+  fine_.set_knobs(ohms);
+  rested_ = false;
+  return true;
+}
+
+void WarpDesigner::rest() {
+  const bool coarse = coarse_.rest(), fine = fine_.rest();
+  found_ = coarse && fine;
+  rested_ = true;
+}
+
+bool WarpDesigner::design(int probe, double *taps) {
+  if (probe < 0 || probe >= probes_) return false;
+  if (!rested_) rest();
+  if (!found_) {  // the two may be at different points: no telling what one lacks of the other
+    std::fill_n(taps, kWarpTaps, 0.);
+    taps[0] = 1;
     return true;
   }
+  coarse_.set_probes(&probe, 1);
+  fine_.set_probes(&probe, 1);
   const std::vector<double> hertz = comparison_points();
   std::vector<double> ratio(hertz.size()), log_gain(kGrid / 2 + 1);
-  for (int probe = 0; probe < coarse_.probes(); probe++) {
-    for (std::size_t j = 0; j < hertz.size(); j++) {
-      const double here = std::abs(coarse_.transfer(probe, hertz[j]));
-      const double meant = std::abs(fine_.transfer(probe, hertz[j]));
-      ratio[j] = here > kSilent && meant > kSilent ? std::log(meant / here) : 0;
-    }
-    for (int k = 0; k <= kGrid / 2; k++)
-      log_gain[k] =
-          interpolated(hertz, ratio, std::clamp(k * rate_ / kGrid, kLowest, kHighest));
-    minimum_phase(log_gain, taps + (std::size_t)probe * kWarpTaps);
+  for (std::size_t j = 0; j < hertz.size(); j++) {
+    const double here = std::abs(coarse_.transfer(0, hertz[j]));
+    const double meant = std::abs(fine_.transfer(0, hertz[j]));
+    ratio[j] = here > kSilent && meant > kSilent ? std::log(meant / here) : 0;
   }
+  for (int k = 0; k <= kGrid / 2; k++)
+    log_gain[k] = interpolated(hertz, ratio, std::clamp(k * rate_ / kGrid, kLowest, kHighest));
+  minimum_phase(log_gain, taps);
   return true;
 }
 

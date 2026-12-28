@@ -29,7 +29,7 @@ struct Guitar {
 
 struct PedalFile {
   juce::String name;
-  std::string engine;  // the checksum of the solum-engine source it was checked with
+  int major = 0, minor = 0;  // the solum-engine version it was written for; 0: before 1.0
   std::vector<Guitar> guitars;  // at least one: the first is after a buffer
   std::vector<Knob> knobs;
 

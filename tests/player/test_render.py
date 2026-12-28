@@ -86,7 +86,7 @@ def assert_same(ours: Samples, theirs: Samples) -> None:
 def pedal_file(sim: Simulator, name: str, folder: Path) -> Path:
     circuit = load_circuit(ROOT / "library" / "starters" / f"{name}.json")
     guitars = compile_guitars(sim, circuit, pickup_guide(ROOT / "library"))
-    file = player_file(guitars, load_library().source_checksum)
+    file = player_file(guitars, load_library().version)
     path = folder / f"{name}.solum"
     path.write_text(json.dumps(file))
     return path

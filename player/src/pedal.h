@@ -35,8 +35,8 @@ class Pedal : public Block, private juce::Thread {
   void turnGuitar(double rotation) { if (pickup()) wanted_.back() = rotation; }  // any thread
   bool pickup() const { return !plugged_.taps.empty(); }
   bool muted() const { return muted_; }                                  // any thread
-  // The file was checked with this very solum-engine.
-  bool sameEngine() const { return file_.engine == solum_engine_source(); }
+  // The file was written for this version of solum-engine, or one it still does for.
+  bool rightEngine() const { return file_.major == SOLUM_ENGINE_MAJOR && file_.minor <= SOLUM_ENGINE_MINOR; }
 
  private:
   struct Free {
@@ -46,6 +46,7 @@ class Pedal : public Block, private juce::Thread {
   using Taps = std::array<double, SOLUM_ENGINE_WARP_TAPS>;
 
   void run() override;
+  bool design(const std::vector<double> &ohms, Taps &taps);
   static std::vector<Knob> turned(const PedalFile &file, const Plugged &plugged);
   std::vector<double> wanted() const;
   void glide(int samples);

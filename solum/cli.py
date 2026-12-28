@@ -114,7 +114,7 @@ def _write_player_file(path: Path, circuit: "Circuit", sim: "Simulator") -> None
     from solum.realtime.pedal import compile_guitars, player_file
 
     guitars = compile_guitars(sim, circuit, pickup_guide(load_settings().library_dir))
-    pedal = player_file(guitars, load_library().source_checksum)
+    pedal = player_file(guitars, load_library().version)
     try:
         path.write_text(json.dumps(pedal) + "\n")
     except OSError as err:

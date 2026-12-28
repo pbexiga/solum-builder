@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <map>
+#include <set>
 #include <sstream>
 #include <stdexcept>
 
@@ -66,6 +67,7 @@ class Reader {
       std::vector<std::string> words = words_of(line);
       if (words.empty()) continue;
       Element element(std::move(words));
+      if (!names_.insert(element.kind() + element.name()).second) element.fail("is there twice");
       read(element);
       element.done();
     }
@@ -410,6 +412,7 @@ class Reader {
 
   Circuit circuit_;
   std::map<std::string, int> nodes_;
+  std::set<std::string> names_;  // each after its kind
   std::vector<std::string> knob_names_;
   int insides_ = 0;
 };

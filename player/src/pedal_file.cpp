@@ -81,7 +81,11 @@ PedalFile readPedalFile(const juce::File &file) {
         "solum live circuit.json --player pedal.solum");
   PedalFile out;
   out.name = text(from, "name");
-  out.engine = text(from, "engine");
+  const juce::StringArray version = juce::StringArray::fromTokens(from["engine"].toString(), ".", "");
+  if (version.size() == 2) {  // before 1.0 it was a checksum
+    out.major = version[0].getIntValue();
+    out.minor = version[1].getIntValue();
+  }
   for (const juce::var &each : list(from, "guitar_pots")) out.guitarPots.push_back(knob(each, 1));
   for (const juce::var &each : list(from, "guitars")) out.guitars.push_back(guitar(each, out));
   if (out.guitars.empty()) damaged();

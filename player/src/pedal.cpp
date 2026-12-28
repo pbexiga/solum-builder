@@ -63,8 +63,8 @@ Pedal::Pedal(PedalFile file, Plugged plugged)
   ohmsAt(at_, ohms_);
   if (solum_engine_set_knobs(engine_.get(), ohms_.data()) != 0) cantPlay(file_, "a knob has no ohms");
   if (solum_engine_rest(engine_.get()) != 0) cantPlay(file_, "its resting voltages weren't found");
-  if (solum_engine_warp_design(designer_.get(), ohms_.data(), taps_.data()) == 0) {
-    solum_engine_set_warp(engine_.get(), taps_.data());
+  if (design(ohms_, taps_)) {
+    solum_engine_set_warp(engine_.get(), 0, taps_.data());
     solum_engine_rest(engine_.get());  // past the fade to the new filter
   }
 
@@ -93,6 +93,11 @@ void Pedal::ohmsAt(const std::vector<double> &turns, std::vector<double> &ohms) 
       ohms.push_back(along(resistor.ohms, turns[k]));
 }
 
+bool Pedal::design(const std::vector<double> &ohms, Taps &taps) {
+  return solum_engine_warp_set_knobs(designer_.get(), ohms.data()) == 0 &&
+         solum_engine_warp_design(designer_.get(), 0, taps.data()) == 0;
+}
+
 void Pedal::run() {
   std::vector<double> designed = wanted(), ohms;
   while (!threadShouldExit()) {
@@ -102,7 +107,7 @@ void Pedal::run() {
     designed = now;
     ohmsAt(now, ohms);
     Taps taps;
-    if (solum_engine_warp_design(designer_.get(), ohms.data(), taps.data()) != 0) continue;
+    if (!design(ohms, taps)) continue;
     const juce::SpinLock::ScopedLockType guard(handover_);
     taps_ = taps;
     fresh_ = true;
@@ -112,7 +117,7 @@ void Pedal::run() {
 void Pedal::takeNewTaps() {
   const juce::SpinLock::ScopedTryLockType guard(handover_);
   if (!guard.isLocked() || !fresh_) return;
-  solum_engine_set_warp(engine_.get(), taps_.data());
+  solum_engine_set_warp(engine_.get(), 0, taps_.data());
   fresh_ = false;
 }
 

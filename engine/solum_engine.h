@@ -14,6 +14,13 @@
 extern "C" {
 #endif
 
+/* The version, as solum_engine_version gives it. The first number goes up when an application or an
+ * element list made for the one before would no longer do; the second when something is added, or
+ * a circuit plays differently. So a library does for whatever was made with the same first number
+ * and the same second or an earlier one. */
+#define SOLUM_ENGINE_MAJOR 1
+#define SOLUM_ENGINE_MINOR 0
+
 #define SOLUM_ENGINE_WARP_TAPS 32
 
 typedef struct solum_engine solum_engine;
@@ -29,13 +36,15 @@ typedef struct {
   long long mutes;     /* times the output was muted for either of those two */
 } solum_engine_counts;
 
+SOLUM_ENGINE_API void solum_engine_version(int *major, int *minor);
 /* The build this is ("x86-64", "x86-64-v3", "arm64"...), the fastest build this processor can
  * run, and the checksum of the source it was built from. */
 SOLUM_ENGINE_API const char *solum_engine_build(void);
 SOLUM_ENGINE_API const char *solum_engine_best_build(void);
 SOLUM_ENGINE_API const char *solum_engine_source(void);
 
-/* `elements`: the element list. `probes`: node names, space separated, one output each.
+/* `elements`: the element list. `probes`: every node that may be listened to, by name, space
+ * separated; see solum_engine_set_probes.
  * `knobs`: names of the resistors that will change, space separated.
  * `rate`: the caller's samples a second. `oversampling`: 1, 2, or 0 for the engine's choice
  * (2 below 88.2 kHz). Never null, unless there is no memory: ask solum_engine_error. */
@@ -55,30 +64,38 @@ SOLUM_ENGINE_API int solum_engine_latency(const solum_engine *);
 SOLUM_ENGINE_API int solum_engine_rest(solum_engine *);
 /* Every knob resistor's ohms, in the order of `knobs`; heard from the next block. 0 when taken. */
 SOLUM_ENGINE_API int solum_engine_set_knobs(solum_engine *, const double *ohms);
-/* `in`: n samples, in volts. `out`: n x probes, a sample's probes side by side. */
+/* Which probes are heard, by their place in `probes` (0 the first), in the order they come out;
+ * all of them until this is called. From the next block, and the circuit plays on undisturbed. A
+ * probe that is named and not heard costs next to nothing. 0 when taken: they must be there, one
+ * at least, none twice. */
+SOLUM_ENGINE_API int solum_engine_set_probes(solum_engine *, const int *which, int count);
+/* `in`: n samples, in volts. `out`: n x probes heard, a sample's side by side. */
 SOLUM_ENGINE_API void solum_engine_process(solum_engine *, const double *in, double *out, int n);
 SOLUM_ENGINE_API void solum_engine_read_counts(const solum_engine *, solum_engine_counts *);
 /* 1 while the output is muted: the circuit couldn't be solved for a millisecond or more, or it
  * failed and went back to rest. It opens by itself a quarter of a second after the last trouble,
  * or at solum_engine_rest. Loudness never sets it off: it isn't a limiter. */
 SOLUM_ENGINE_API int solum_engine_muted(const solum_engine *);
-/* What a small signal hears from the input to a probe, at the present point, the delay of the
- * oversampling left out. Not for the audio thread. 0 when `probe` exists. */
+/* What a small signal hears from the input to a probe (its place in `probes`), at the present
+ * point, the delay of the oversampling left out. Not for the audio thread. 0 when it's heard. */
 SOLUM_ENGINE_API int solum_engine_transfer(const solum_engine *, int probe, double hertz,
                                            double *re, double *im);
 
 /* The warp filter makes up for what a finite rate does to the treble (up to 7 dB at 20 kHz).
- * Designing it takes milliseconds: do it off the audio thread, when the knobs have moved, and
- * hand the taps over with set_warp, which fades to them over the next block. */
+ * Each probe has its own. Designing one takes milliseconds: do it off the audio thread, when the
+ * knobs have moved, and hand the taps over with set_warp, which fades to them over the next
+ * block. A probe without one plays, its treble a little dull. */
 SOLUM_ENGINE_API solum_engine_warp *solum_engine_warp_create(const char *elements,
                                                              const char *probes, const char *knobs,
                                                              double rate, int oversampling);
 SOLUM_ENGINE_API const char *solum_engine_warp_error(const solum_engine_warp *);
 SOLUM_ENGINE_API void solum_engine_warp_destroy(solum_engine_warp *);
-/* `ohms`: as set_knobs. `taps`: probes x SOLUM_ENGINE_WARP_TAPS. 0 when designed. */
-SOLUM_ENGINE_API int solum_engine_warp_design(solum_engine_warp *, const double *ohms,
-                                              double *taps);
-SOLUM_ENGINE_API void solum_engine_set_warp(solum_engine *, const double *taps);
+/* As solum_engine_set_knobs, for the filters designed from now on. */
+SOLUM_ENGINE_API int solum_engine_warp_set_knobs(solum_engine_warp *, const double *ohms);
+/* `probe`: its place in `probes`. `taps`: SOLUM_ENGINE_WARP_TAPS. 0 when designed. */
+SOLUM_ENGINE_API int solum_engine_warp_design(solum_engine_warp *, int probe, double *taps);
+/* For a probe that isn't heard now too: it's kept until it is. 0 when there is such a probe. */
+SOLUM_ENGINE_API int solum_engine_set_warp(solum_engine *, int probe, const double *taps);
 
 #ifdef __cplusplus
 }

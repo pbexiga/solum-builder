@@ -213,7 +213,7 @@ void Main::openPedal(const juce::File &file) {
   for (const Knob &each : drawn_.guitarPots) pot_.addItem(each.name, pot_.getNumItems() + 1);
   openGuitar_.setEnabled(true);
   showGuitar();
-  pedalName_.setText(pedal_->file().name + (pedal_->sameEngine()
+  pedalName_.setText(pedal_->file().name + (pedal_->rightEngine()
                                                 ? juce::String()
                                                 : "  (written for another version of the engine)"),
                      juce::dontSendNotification);

@@ -21,11 +21,14 @@ class Core {
 
   int states() const { return network_.step().states; }
   int ports() const { return ports_; }
-  int probes() const { return network_.step().probes; }
+  int probes() const { return network_.step().probes; }  // heard now
   int knobs() const { return (int)knob_ohms_.size(); }
 
   // False when an ohms isn't above 0: nothing changes.
   bool set_knobs(const double *ohms);
+  // Which of the circuit's probes are heard, and in what order; all of them at first. Below, a
+  // probe is its place among those.
+  void set_probes(const int *which, int count);
   // Go to the operating point. False when it wasn't found.
   bool rest();
   // A probe's volts with no input, from the state now.

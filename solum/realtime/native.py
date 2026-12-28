@@ -59,17 +59,20 @@ class Counts:
 
 _Doubles = POINTER(c_double)
 _CREATE = (c_char_p, c_char_p, c_char_p, c_double, c_int)
+_Ints = POINTER(c_int)
 _FUNCTIONS: dict[str, tuple[object, tuple[object, ...]]] = {
+    "version": (None, (_Ints, _Ints)),
     "build": (c_char_p, ()),
     "best_build": (c_char_p, ()),
     "source": (c_char_p, ()),
     "create": (c_void_p, _CREATE),
     "error": (c_char_p, (c_void_p,)),
     "destroy": (None, (c_void_p,)),
-    "size": (None, (c_void_p, POINTER(c_int), POINTER(c_int))),
+    "size": (None, (c_void_p, _Ints, _Ints)),
     "latency": (c_int, (c_void_p,)),
     "rest": (c_int, (c_void_p,)),
     "set_knobs": (c_int, (c_void_p, _Doubles)),
+    "set_probes": (c_int, (c_void_p, _Ints, c_int)),
     "process": (None, (c_void_p, _Doubles, _Doubles, c_int)),
     "read_counts": (None, (c_void_p, POINTER(_Counts))),
     "muted": (c_int, (c_void_p,)),
@@ -77,8 +80,9 @@ _FUNCTIONS: dict[str, tuple[object, tuple[object, ...]]] = {
     "warp_create": (c_void_p, _CREATE),
     "warp_error": (c_char_p, (c_void_p,)),
     "warp_destroy": (None, (c_void_p,)),
-    "warp_design": (c_int, (c_void_p, _Doubles, _Doubles)),
-    "set_warp": (None, (c_void_p, _Doubles)),
+    "warp_set_knobs": (c_int, (c_void_p, _Doubles)),
+    "warp_design": (c_int, (c_void_p, c_int, _Doubles)),
+    "set_warp": (c_int, (c_void_p, c_int, _Doubles)),
 }
 
 
@@ -91,9 +95,17 @@ class Library:
         except OSError as err:
             raise RealtimeUnavailable(f"Couldn't load the live engine from {path}: {err}") from err
         for name, (result, arguments) in _FUNCTIONS.items():
-            function = getattr(lib, f"solum_engine_{name}")
+            function = getattr(lib, f"solum_engine_{name}", None)
+            if function is None:
+                raise RealtimeUnavailable(
+                    f"The live engine at {path} is an older one than this Solum Builder needs. "
+                    "Build it again (engine/README.md)."
+                )
             function.restype, function.argtypes = result, arguments
             setattr(self, name, function)
+        major, minor = c_int(), c_int()
+        lib.solum_engine_version(major, minor)
+        self.version = f"{major.value}.{minor.value}"
         self.build_name: str = lib.solum_engine_build().decode()
         self.best_build_name: str = lib.solum_engine_best_build().decode()
         # the checksum of engine/ it was built from (engine/build.sh)
@@ -137,7 +149,8 @@ def _doubles(values: Iterable[float] | Samples) -> Samples:
 
 class RealtimeEngine:
     """One circuit, playing. `elements` is the element list (engine/README.md), `probes` the
-    nodes heard (one output each), `knobs` the names of the resistors that will change."""
+    nodes that may be heard (all of them until `set_probes`), `knobs` the names of the resistors
+    that will change."""
 
     def __init__(
         self,
@@ -156,6 +169,7 @@ class RealtimeEngine:
             float(rate), oversampling,
         )  # fmt: skip
         self.probes, self.knobs = tuple(probes), tuple(knobs)
+        self.heard = self.probes
         self.build = self._lib.build_name
         self._handle = self._lib.create(*self._made_from)
         self._refuse(self._lib.error(self._handle))
@@ -178,37 +192,55 @@ class RealtimeEngine:
         if self._lib.set_knobs(self._handle, _pointer(self._knob_ohms(ohms))):
             raise RealtimeError("a knob's resistance must be above 0")
 
+    def set_probes(self, heard: Sequence[str]) -> None:
+        """Which of `probes` are heard, in the order of `process`'s columns, from the next block
+        on: the circuit plays on undisturbed."""
+        which = [self._place(p) for p in heard]
+        if self._lib.set_probes(self._handle, (c_int * len(which))(*which), len(which)):
+            raise RealtimeError("name at least one probe, and none twice")
+        self.heard = tuple(heard)
+
+    def _place(self, probe: str) -> int:
+        if probe not in self.probes:
+            raise RealtimeError(f"there is no probe {probe}")
+        return self.probes.index(probe)
+
     def process(self, volts: Sequence[float] | Samples) -> Samples:
-        """The probes' volts for these input volts: a row a sample, a column a probe."""
+        """The volts of the probes heard for these input volts: a row a sample, a column a probe."""
         x = _doubles(volts)
-        out = np.empty((len(x), len(self.probes)))
+        out = np.empty((len(x), len(self.heard)))
         self._lib.process(self._handle, _pointer(x), _pointer(out), len(x))
         return out
 
     def transfer(self, hertz: Iterable[float], probe: int = 0) -> NDArray[np.complex128]:
-        """What a small signal hears from the input to a probe, at the present point."""
+        """What a small signal hears from the input to a probe that is heard (its place in
+        `probes`), at the present point."""
         re, im, heard = c_double(), c_double(), []
         for f in hertz:
             if self._lib.transfer(self._handle, probe, f, re, im):
-                raise RealtimeError(f"there is no probe {probe}")
+                raise RealtimeError(f"there is no probe {probe}, or it isn't heard")
             heard.append(complex(re.value, im.value))
         return np.array(heard, dtype=np.complex128)
 
     def design_warp(self, ohms: Sequence[float] = ()) -> Samples:
-        """The filter that puts right what a finite rate does to the treble, for these knobs
-        (`ohms` as for `set_knobs`). Takes milliseconds; hand it to `set_warp`."""
+        """The filters that put right what a finite rate does to the treble, a row for each probe
+        heard, for these knobs (`ohms` as for `set_knobs`). Takes milliseconds a probe; hand them
+        to `set_warp`."""
         if self._warp is None:
             self._warp = self._lib.warp_create(*self._made_from)
             self._refuse(self._lib.warp_error(self._warp))
-        taps = np.empty((len(self.probes), WARP_TAPS))
-        if self._lib.warp_design(self._warp, _pointer(self._knob_ohms(ohms)), _pointer(taps)):
+        if self._lib.warp_set_knobs(self._warp, _pointer(self._knob_ohms(ohms))):
             raise RealtimeError("a knob's resistance must be above 0")
+        taps = np.empty((len(self.heard), WARP_TAPS))
+        for probe, row in zip(self.heard, taps, strict=True):
+            self._lib.warp_design(self._warp, self._place(probe), _pointer(row))
         return taps
 
     def set_warp(self, taps: Samples) -> None:
-        if taps.shape != (len(self.probes), WARP_TAPS):
-            raise ValueError(f"the warp filter has {WARP_TAPS} taps for each probe")
-        self._lib.set_warp(self._handle, _pointer(_doubles(taps)))
+        if taps.shape != (len(self.heard), WARP_TAPS):
+            raise ValueError(f"the warp filter has {WARP_TAPS} taps for each probe heard")
+        for probe, row in zip(self.heard, _doubles(taps), strict=True):
+            self._lib.set_warp(self._handle, self._place(probe), _pointer(row))
 
     def counts(self) -> Counts:
         c = _Counts()

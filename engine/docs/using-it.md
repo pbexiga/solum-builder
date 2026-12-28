@@ -2,7 +2,7 @@
 
 The engine is a small library with a plain C interface (`solum_engine.h`). Any language that can call C can use it. It reads no files, opens no sound card and starts no threads: your application does that.
 
-**The interface isn't frozen yet.** Until it has a version number, expect it to change, and keep the header and the library from the same checkout.
+**The version** is two numbers, `SOLUM_ENGINE_MAJOR` and `SOLUM_ENGINE_MINOR` in the header, and `solum_engine_version` gives the library's own. If you load the library while running, check that its first number is the header's and its second no lower. What each one promises is in the [README](../README.md#the-version).
 
 **Licence.** The engine is part of Solum Builder, under the AGPL-3.0 (`LICENSE`). An application you distribute, or offer over a network, with the engine in it has to be available under terms the AGPL allows, with its source. Eigen, compiled into it, is under the MPL 2.0.
 
@@ -64,15 +64,25 @@ It prints `peak 0.71 V, 31 samples late`: 3 dB down at the corner, as it should 
 
    ```c
    solum_engine_warp *designer = solum_engine_warp_create(elements, "out", "R1", 48000, 0);
-   double taps[SOLUM_ENGINE_WARP_TAPS]; /* times the number of probes */
-   solum_engine_warp_design(designer, &ohms, taps);   /* milliseconds: not the audio thread */
-   solum_engine_set_warp(engine, taps);               /* on the audio thread */
+   double taps[SOLUM_ENGINE_WARP_TAPS];
+   solum_engine_warp_set_knobs(designer, &ohms);
+   solum_engine_warp_design(designer, 0, taps);   /* the first probe's; milliseconds: not the audio thread */
+   solum_engine_set_warp(engine, 0, taps);        /* on the audio thread */
    ```
 
-   Handing `taps` from one thread to the other is up to you.
-6. **Threads.** One engine, one thread at a time. Different engines share nothing and can run side by side.
-7. **Protect the ears.** The engine mutes its output by itself when it can't solve the circuit (*It fails safely* in [How it works](how-it-works.md)). `solum_engine_muted` says so while it lasts, so tell the player; `solum_engine_read_counts` counts the times, and how many samples were hard. It isn't a limiter: a circuit that is truly loud comes out loud, so keep a limiter of your own before the speakers.
-8. **On x86-64, pick the build.** Load `libsolum-engine`, ask `solum_engine_best_build()`, and load `libsolum-engine-v3` instead if it says `x86-64-v3`.
+   Each probe has a filter of its own. Handing `taps` from one thread to the other is up to you. A new filter fades in over a block; after `solum_engine_rest` it is simply there.
+6. **Listening to more than the output.** Name every node you may want to see when you create the engine: naming one costs next to nothing. Then choose which come out, on the audio thread, while it plays:
+
+   ```c
+   /* created with the probes "out base collector" */
+   int which[] = {0, 2};                          /* the output, and the collector */
+   solum_engine_set_probes(engine, which, 2);     /* `out` now has two volts a sample */
+   ```
+
+   The rest plays on undisturbed. A node that is new needs about a millisecond for its filters to fill, which a scope shows and an ear might hear: don't switch the one you listen to. Each node that is heard costs about 0.4 % of a core, and its warp filter a few milliseconds to design each time a knob moves. For a picture on a screen you may leave that filter out: the treble is then low, by less than 1 dB up to 8 kHz on any of Solum's starters.
+7. **Threads.** One engine, one thread at a time. Different engines share nothing and can run side by side.
+8. **Protect the ears.** The engine mutes its output by itself when it can't solve the circuit (*It fails safely* in [How it works](how-it-works.md)). `solum_engine_muted` says so while it lasts, so tell the player; `solum_engine_read_counts` counts the times, and how many samples were hard. It isn't a limiter: a circuit that is truly loud comes out loud, so keep a limiter of your own before the speakers.
+9. **On x86-64, pick the build.** Load `libsolum-engine`, ask `solum_engine_best_build()`, and load `libsolum-engine-v3` instead if it says `x86-64-v3`.
 
 Several circuits in a row are several engines, each one's output the next one's input. They don't load each other, so put anything that must (a fuzz straight into a wah) in one list.
 
@@ -80,7 +90,7 @@ Several circuits in a row are several engines, each one's output the next one's 
 
     engine/build.sh out work wasm
 
-makes `out/lib/solum-engine.wasm` (450 KB). It needs Emscripten's `em++`: its image, `docker.io/emscripten/emsdk:7.0.5`, has everything. The file is the C interface above plus `malloc` and `free`, with no JavaScript of its own. It runs in the audio thread, an `AudioWorklet`:
+makes `out/lib/solum-engine.wasm` (490 KB). It needs Emscripten's `em++`: its image, `docker.io/emscripten/emsdk:7.0.5`, has everything. The file is the C interface above plus `malloc` and `free`, with no JavaScript of its own. It runs in the audio thread, an `AudioWorklet`:
 
 1. Compile it on the page and pass the `WebAssembly.Module` in `processorOptions`: the audio thread can't fetch.
 2. Make the instance there. The few system functions it imports are never needed: give each one `() => 0`. Then call `_initialize()` once.
@@ -93,7 +103,7 @@ makes `out/lib/solum-engine.wasm` (450 KB). It needs Emscripten's `em++`: its im
 
 ## From Python
 
-Solum Builder's binding, `solum/realtime/native.py`, is a complete example of all of this through `ctypes`: `RealtimeEngine(elements, ["out"], 48000)`, then `rest()` and `process(volts)`.
+Solum Builder's binding, `solum/realtime/native.py`, is a complete example of all of this through `ctypes`: `RealtimeEngine(elements, ["out"], 48000)`, then `rest()` and `process(volts)`, with `set_probes([...])` in between by name.
 
 ## Making the element list
 

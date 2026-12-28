@@ -5,12 +5,15 @@ import pytest
 from solum.circuit.pot import TAPERS
 from solum.circuit.schema import Circuit
 from solum.realtime.compile import ElementList
-from solum.realtime.pedal import TURN_STEPS, Pedal, player_file
+from solum.realtime.pedal import BUFFERED, TURN_STEPS, GuitarPedal, Pedal, player_file
 from tests.conftest import CircuitBuilder
 
 
 def written(circuit: Circuit) -> dict[str, object]:
-    return player_file(Pedal(circuit, "out", ElementList("R R1 a 0 1\n", {"out": "n1"})), "abc")
+    pedal = Pedal(circuit, "out", ElementList("R R1 a 0 1\n", {"out": "n1"}))
+    return player_file(
+        [GuitarPedal(BUFFERED, pedal), GuitarPedal("P-90", pedal, (1.0, 0.5))], "abc"
+    )
 
 
 def pots() -> CircuitBuilder:
@@ -22,7 +25,12 @@ def test_a_knob_is_its_name_its_place_and_its_ohms() -> None:
                     label="Gain")  # fmt: skip
     file = written(b.build())
     assert (file["format"], file["draft"], file["engine"]) == ("solum-player pedal", True, "abc")
-    assert (file["elements"], file["output"], file["name"]) == ("R R1 a 0 1\n", "n1", "two knobs")
+    assert file["name"] == "two knobs"
+    as_wired = {"elements": "R R1 a 0 1\n", "output": "n1"}
+    assert file["guitars"] == [
+        {"name": "Off (buffered)", "taps": [], **as_wired},
+        {"name": "P-90", "taps": [1.0, 0.5], **as_wired},
+    ]
     [knob] = file["knobs"]  # type: ignore[misc]
     assert (knob["name"], knob["at"]) == ("Gain", 0.3)
     low, high = (r["ohms"] for r in knob["resistors"])

@@ -16,11 +16,12 @@ from solum.audio.nam import load_nam
 from solum.audio.render import RATE, full_scale_volts, through_amp, undo_taps
 from solum.audio.wav import Audio, read_wav, write_wav
 from solum.circuit.io import load_circuit
+from solum.guides import pickup_guide
 from solum.models import load_models
 from solum.netlist import input_part
 from solum.realtime.check import Player
 from solum.realtime.native import Samples, load_library
-from solum.realtime.pedal import compile_buffered, compile_pedal, guitar_taps, player_file
+from solum.realtime.pedal import compile_guitars, player_file
 from solum.sim.native import NativeNgspice, native_engine
 from solum.simulate import Simulator
 
@@ -83,12 +84,8 @@ def assert_same(ours: Samples, theirs: Samples) -> None:
 
 def pedal_file(sim: Simulator, name: str, folder: Path) -> Path:
     circuit = load_circuit(ROOT / "library" / "starters" / f"{name}.json")
-    file = player_file(
-        compile_pedal(sim, circuit),
-        load_library().source_checksum,
-        guitar_taps(sim, circuit),
-        compile_buffered(sim, circuit),
-    )
+    guitars = compile_guitars(sim, circuit, pickup_guide(ROOT / "library"))
+    file = player_file(guitars, load_library().source_checksum)
     path = folder / f"{name}.solum"
     path.write_text(json.dumps(file))
     return path
@@ -118,26 +115,38 @@ def test_the_whole_chain(sim: Simulator, name: str, tmp_path: Path) -> None:
     assert_same(ours, theirs)
 
 
-def test_a_pickup_drawn_is_taken_out_of_the_guitar_first(sim: Simulator, tmp_path: Path) -> None:
-    """What `undo_taps` does to the sound is `test_audio_render.py`'s; here, that it's applied."""
+@pytest.mark.parametrize("name", ["fuzz-face", "ts808"])
+def test_the_pickup_chosen_is_loaded_by_the_pedal(
+    sim: Simulator, name: str, tmp_path: Path
+) -> None:
+    """Whatever is drawn: the real guitar's colour out, then the chosen pickup into the pedal.
+    What `undo_taps` does to the sound is `test_audio_render.py`'s."""
     x = clip()
-    circuit = load_circuit(ROOT / "library" / "starters" / "fuzz-face.json")
+    paf = next(p for p in pickup_guide(ROOT / "library").pickups if p.kind == "paf")
+    circuit = load_circuit(ROOT / "library" / "starters" / f"{name}.json").with_part(
+        "IN", source="pickup", pickup={"r": paf.r, "l": paf.l, "c": paf.c}, volume=paf.volume,
+        cable=3.0,
+    )  # fmt: skip
     guitar = input_part(circuit)
-    assert guitar is not None and guitar.source == "pickup"
+    assert guitar is not None
     volts = np.convolve(x * full_scale_volts(INTERFACE), undo_taps(sim, guitar))[: len(x)]
-    ours = played(tmp_path, x, f"--pedal={pedal_file(sim, 'fuzz-face', tmp_path)}")
-    assert_same(ours, through_amp(through_pedal(sim, "fuzz-face", volts), None, None)[0])
+    player = Player(sim, circuit, rate=RATE)
+    resting = player.play(np.zeros(256))[-1]
+    theirs = through_amp(player.play(volts) - resting, None, None)[0]
+    pedal = f"--pedal={pedal_file(sim, name, tmp_path)}"
+    assert_same(played(tmp_path, x, pedal, f"--pickup={paf.name}"), theirs)
+    off = played(tmp_path, x, pedal)
+    apart = np.sqrt(np.mean((off - theirs) ** 2) / np.mean(theirs**2))
+    assert apart > 0.5 if name == "fuzz-face" else apart < 0.2
 
 
-def test_the_pickups_loading_switched_off(sim: Simulator, tmp_path: Path) -> None:
-    """The guitar as it comes, into the pedal from a stiff source."""
+def test_with_no_pickup_the_guitar_comes_as_after_a_buffer(sim: Simulator, tmp_path: Path) -> None:
     x = clip()
     drawn = load_circuit(ROOT / "library" / "starters" / "fuzz-face.json")
     player = Player(sim, drawn.with_part("IN", source="ideal"), rate=RATE)
     resting = player.play(np.zeros(256))[-1]
     volts = player.play(x * full_scale_volts(INTERFACE)) - resting
-    pedal = pedal_file(sim, "fuzz-face", tmp_path)
-    ours = played(tmp_path, x, f"--pedal={pedal}", "--no-pickup")
+    ours = played(tmp_path, x, f"--pedal={pedal_file(sim, 'fuzz-face', tmp_path)}")
     assert_same(ours, through_amp(volts, None, None)[0])
 
 
@@ -239,7 +248,8 @@ def test_files_it_cant_play_are_refused_in_plain_english(sim: Simulator, tmp_pat
 
     pedal = json.loads(pedal_file(sim, "ts808", tmp_path).read_text())
     odd = tmp_path / "odd.solum"
-    odd.write_text(json.dumps({k: v for k, v in pedal.items() if k != "output"}))
+    odd.write_text(json.dumps(pedal | {"guitars": []}))
     assert "is damaged" in refused(tmp_path, f"--pedal={odd}")
-    odd.write_text(json.dumps(pedal | {"elements": pedal["elements"] + "Z Z1 in 0 1\n"}))
+    pedal["guitars"][0]["elements"] += "Z Z1 in 0 1\n"
+    odd.write_text(json.dumps(pedal))
     assert "can't play Ibanez TS808" in refused(tmp_path, f"--pedal={odd}")

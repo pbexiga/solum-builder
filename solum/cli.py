@@ -109,14 +109,12 @@ def _live(args: argparse.Namespace, circuit: "Circuit", sim: "Simulator") -> int
 
 
 def _write_player_file(path: Path, circuit: "Circuit", sim: "Simulator") -> None:
+    from solum.guides import pickup_guide
     from solum.realtime.native import load_library
-    from solum.realtime.pedal import compile_buffered, compile_pedal, guitar_taps, player_file
+    from solum.realtime.pedal import compile_guitars, player_file
 
-    engine = load_library().source_checksum
-    pedal = player_file(
-        compile_pedal(sim, circuit), engine, guitar_taps(sim, circuit),
-        compile_buffered(sim, circuit),
-    )  # fmt: skip
+    guitars = compile_guitars(sim, circuit, pickup_guide(load_settings().library_dir))
+    pedal = player_file(guitars, load_library().source_checksum)
     try:
         path.write_text(json.dumps(pedal) + "\n")
     except OSError as err:

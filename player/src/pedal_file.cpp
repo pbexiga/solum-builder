@@ -45,13 +45,10 @@ Knob knob(const juce::var &from) {
 
 }  // namespace
 
-PedalFile PedalFile::withoutPickup() const {
-  PedalFile out = *this;
-  if (!buffered) return out;
-  out.elements = buffered->elements;
-  out.output = buffered->output;
-  out.guitar.clear();
-  return out;
+size_t PedalFile::guitarCalled(const juce::String &wanted) const {
+  for (size_t g = 0; g < guitars.size(); g++)
+    if (guitars[g].name == wanted) return g;
+  return 0;
 }
 
 PedalFile readPedalFile(const juce::File &file) {
@@ -63,11 +60,10 @@ PedalFile readPedalFile(const juce::File &file) {
   PedalFile out;
   out.name = text(from, "name");
   out.engine = text(from, "engine");
-  out.guitar = numbers(from, "guitar");
-  out.elements = text(from, "elements");
-  out.output = text(from, "output");
-  if (const juce::var buffered = from["buffered"]; buffered.isObject())
-    out.buffered = Buffered{text(buffered, "elements"), text(buffered, "output")};
+  for (const juce::var &each : list(from, "guitars"))
+    out.guitars.push_back({text(each, "name"), numbers(each, "taps"), text(each, "elements"),
+                           text(each, "output")});
+  if (out.guitars.empty()) damaged();
   for (const juce::var &each : list(from, "knobs")) out.knobs.push_back(knob(each));
   return out;
 }

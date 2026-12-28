@@ -10,7 +10,7 @@ constexpr int kRow = 28, kGap = 10, kDial = 92, kDials = kDial + 20, kKnobsInRow
 constexpr double kQuiet = -40;  // dB, where the volume starts every time
 
 const char *const kPedal = "pedal", *const kAmp = "amp", *const kCab = "cab";
-const char *const kCard = "sound card", *const kInterface = "interface dBu", *const kPickup = "pickup loading";
+const char *const kCard = "sound card", *const kInterface = "interface dBu", *const kPickup = "pickup";
 
 }  // namespace
 
@@ -62,9 +62,10 @@ Main::Main(juce::PropertiesFile &settings) : settings_(settings) {
     sound_.load.startAgain();
   };
 
-  pickup_.setToggleState(settings_.getBoolValue(kPickup, true), juce::dontSendNotification);
+  pickup_.setTextWhenNothingSelected("Your guitar's pickup");
+  pickup_.setTooltip("Which pickup is in your guitar, for the pedal to load. Off: as after a buffer");
   pickup_.setEnabled(false);
-  pickup_.onClick = [this] { switchPickup(); };
+  pickup_.onChange = [this] { changePickup(); };
   addAndMakeVisible(pickup_);
 
   addDial(input_, "Amp input");
@@ -175,7 +176,12 @@ void Main::openPedal(const juce::File &file) {
   PedalFile read = readPedalFile(file);
   pedal_ = makePedal(read);
   drawn_ = std::move(read);
-  pickup_.setEnabled(drawn_.buffered.has_value());
+  pickup_.clear(juce::dontSendNotification);
+  for (const Guitar &guitar : drawn_.guitars)
+    pickup_.addItem("Pickup: " + guitar.name, pickup_.getNumItems() + 1);
+  pickup_.setSelectedItemIndex(static_cast<int>(drawn_.guitarCalled(settings_.getValue(kPickup))),
+                               juce::dontSendNotification);
+  pickup_.setEnabled(true);
   pedalName_.setText(pedal_->file().name + (pedal_->sameEngine()
                                                 ? juce::String()
                                                 : "  (written for another version of the engine)"),
@@ -197,18 +203,18 @@ void Main::openPedal(const juce::File &file) {
 }
 
 std::shared_ptr<Pedal> Main::makePedal(const PedalFile &file) const {
-  return std::make_shared<Pedal>(pickup_.getToggleState() ? file : file.withoutPickup());
+  return std::make_shared<Pedal>(file, file.guitarCalled(settings_.getValue(kPickup)));
 }
 
-void Main::switchPickup() {
-  settings_.setValue(kPickup, pickup_.getToggleState());
+void Main::changePickup() {
+  settings_.setValue(kPickup, drawn_.guitars[static_cast<size_t>(pickup_.getSelectedItemIndex())].name);
   try {
     PedalFile here = drawn_;  // its knobs where they are now
     for (size_t k = 0; k < knobs_.size(); k++) here.knobs[k].at = knobs_[k]->slider.getValue() / 100;
     pedal_ = makePedal(here);
   } catch (const std::exception &err) {
     juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon,
-                                           "Can't switch the pickup", err.what());
+                                           "Can't change the pickup", err.what());
     return;
   }
   playBlocks();
@@ -306,7 +312,7 @@ void Main::resized() {
     each.slider.setBounds(place);
   };
 
-  block(openPedal_, pedalName_, &pickup_, 130);
+  block(openPedal_, pedalName_, &pickup_, 210);
   for (size_t k = 0, r = 0; r < static_cast<size_t>(knobRows()); r++) {
     juce::Rectangle<int> line = row(kDials);
     for (int j = 0; j < kKnobsInRow && k < knobs_.size(); j++, k++)

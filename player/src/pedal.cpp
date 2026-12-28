@@ -35,13 +35,13 @@ double along(const std::vector<double> &table, double turn) {
 
 }  // namespace
 
-Pedal::Pedal(PedalFile file)
-    : Thread("warp filter"), file_(std::move(file)), wanted_(file_.knobs.size()) {
+Pedal::Pedal(PedalFile file, size_t guitar)
+    : Thread("warp filter"), file_(std::move(file)), plugged_(file_.guitars.at(guitar)), wanted_(file_.knobs.size()) {
   const std::string knobs = knobNames(file_);
-  engine_.reset(solum_engine_create(file_.elements.c_str(), file_.output.c_str(), knobs.c_str(),
+  engine_.reset(solum_engine_create(plugged_.elements.c_str(), plugged_.output.c_str(), knobs.c_str(),
                                     kRate, 0));
   if (const std::string why = solum_engine_error(engine_.get()); !why.empty()) cantPlay(file_, why);
-  designer_.reset(solum_engine_warp_create(file_.elements.c_str(), file_.output.c_str(),
+  designer_.reset(solum_engine_warp_create(plugged_.elements.c_str(), plugged_.output.c_str(),
                                            knobs.c_str(), kRate, 0));
   if (const std::string why = solum_engine_warp_error(designer_.get()); !why.empty())
     cantPlay(file_, why);
@@ -62,10 +62,10 @@ Pedal::Pedal(PedalFile file)
   resting_ = out.back();
   solum_engine_rest(engine_.get());
 
-  if (!file_.guitar.empty()) {
-    guitar_.coefficients =
-        new juce::dsp::FIR::Coefficients<double>(file_.guitar.data(), file_.guitar.size());
-    guitar_.prepare({kRate, static_cast<juce::uint32>(kBlock), 1});
+  if (!plugged_.taps.empty()) {
+    unpickup_.coefficients =
+        new juce::dsp::FIR::Coefficients<double>(plugged_.taps.data(), plugged_.taps.size());
+    unpickup_.prepare({kRate, static_cast<juce::uint32>(kBlock), 1});
   }
   startThread();
 }
@@ -121,8 +121,8 @@ void Pedal::glide(int samples) {
 
 void Pedal::process(double *x, int n) {
   takeNewTaps();
-  if (!file_.guitar.empty())
-    for (int j = 0; j < n; j++) x[j] = guitar_.processSample(x[j]);
+  if (!plugged_.taps.empty())
+    for (int j = 0; j < n; j++) x[j] = unpickup_.processSample(x[j]);
   double out[kBlock];
   for (int done = 0; done < n; done += kTurnEvery) {
     const int part = std::min(kTurnEvery, n - done);

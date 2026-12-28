@@ -7,9 +7,12 @@ import pytest
 
 from solum import cli
 from solum.circuit.io import circuit_to_dict
+from solum.guides import pickup_guide
 from solum.models import load_models
+from solum.netlist import input_part
 from solum.realtime.check import LOUD, Player, tone_errors
 from solum.realtime.native import RealtimeEngine, load_library
+from solum.realtime.pedal import compile_guitars
 from solum.sim.native import NativeNgspice
 from solum.simulate import Simulator
 from tests.conftest import CircuitBuilder
@@ -36,12 +39,25 @@ def test_the_file_for_the_player(tmp_path: Path, capsys: pytest.CaptureFixture[s
     assert "Can it be played live? Yes." in said.out and str(path) in said.err
     file = json.loads(path.read_text())
     assert file["engine"] == load_library().source_checksum
-    assert len(file["guitar"]) == 128
-    assert "V_IN" in file["buffered"]["elements"] != file["elements"]
+    guide = [p.name for p in pickup_guide(LIBRARY).pickups]
+    assert [g["name"] for g in file["guitars"]] == ["Off (buffered)", *guide]  # it has the Strat's
+    assert [len(g["taps"]) for g in file["guitars"]] == [0] + [128] * len(guide)
     names = [r["name"] for k in file["knobs"] for r in k["resistors"]]
-    engine = RealtimeEngine(file["elements"], [file["output"]], 48000, names)
-    engine.set_knobs([r["ohms"][50] for k in file["knobs"] for r in k["resistors"]])
-    assert engine.rest()
+    for guitar in file["guitars"]:
+        engine = RealtimeEngine(guitar["elements"], [guitar["output"]], 48000, names)
+        engine.set_knobs([r["ohms"][50] for k in file["knobs"] for r in k["resistors"]])
+        assert engine.rest()
+
+
+def test_a_pickup_of_your_own_is_offered_too(engine: NativeNgspice) -> None:
+    b = CircuitBuilder("own").part("OUT", "amp", "in", value="1M")
+    coil = {"r": "10k", "l": "4", "c": "100p"}
+    b.part("IN", "guitar", "in", source="pickup", pickup=coil, volume="500k", rotation=0.2)
+    offered = compile_guitars(Simulator(engine, load_models([])), b.build(), pickup_guide(LIBRARY))
+    assert [g.name for g in offered][:3] == ["Off (buffered)", "Your pickup", "Strat single coil"]
+    guitar = input_part(offered[1].pedal.circuit)
+    assert guitar is not None and guitar.pickup is not None
+    assert (guitar.pickup.r, guitar.rotation) == ("10k", 1.0)
 
 
 def test_no_file_where_it_cant_be_written(

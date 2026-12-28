@@ -55,7 +55,7 @@ class Main : public juce::Component, private juce::Timer {
   void openPedal(const juce::File &file);
   void openAmp(const juce::File &file);
   void openCab(const juce::File &file);
-  void switchPickup();
+  void changePickup();
   std::shared_ptr<Pedal> makePedal(const PedalFile &file) const;
   void playBlocks();
   void openSoundCard();
@@ -74,7 +74,9 @@ class Main : public juce::Component, private juce::Timer {
 
   juce::TextButton openPedal_{"Pedal..."}, openAmp_{"Amp..."}, openCab_{"Cab..."};
   juce::Label pedalName_, ampName_, cabName_;
-  juce::ToggleButton ampOn_{"On"}, cabOn_{"On"}, pickup_{"Pickup loading"};
+  juce::ToggleButton ampOn_{"On"}, cabOn_{"On"};
+  juce::ComboBox pickup_;
+  juce::TooltipWindow tips_{this};
   std::vector<std::unique_ptr<Dial>> knobs_;
   Dial input_, volume_, interface_;
   juce::Label interfaceHelp_, card_, load_, muted_;

@@ -2,7 +2,6 @@
 #pragma once
 #include <juce_core/juce_core.h>
 
-#include <optional>
 #include <string>
 #include <vector>
 
@@ -19,20 +18,21 @@ struct Knob {
   std::vector<KnobResistor> resistors;
 };
 
-struct Buffered {
+// The pedal with one of the guitars offered plugged in.
+struct Guitar {
+  juce::String name;
+  std::vector<double> taps;  // the filter that takes the real pickup out; empty after a buffer
   std::string elements, output;
 };
 
 struct PedalFile {
   juce::String name;
-  std::string engine;          // the checksum of the solum-engine source it was checked with
-  std::vector<double> guitar;  // the filter that takes the guitar's pickup out; may be empty
-  std::string elements, output;
-  std::optional<Buffered> buffered;  // the same without the pickup; none when none is drawn
+  std::string engine;  // the checksum of the solum-engine source it was checked with
+  std::vector<Guitar> guitars;  // at least one: the first is after a buffer
   std::vector<Knob> knobs;
 
-  // The pedal after a buffer: no pickup for it to load, and none to take out of the guitar.
-  PedalFile withoutPickup() const;
+  // Which of `guitars` has this name; the first when none has.
+  size_t guitarCalled(const juce::String &wanted) const;
 };
 
 // Throws std::runtime_error with a message to show.

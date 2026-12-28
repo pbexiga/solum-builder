@@ -2,8 +2,9 @@
 
 The file holds what a player without Python needs: the element list, and for each knob its
 name, where it's drawn and its resistors' ohms all along its turn, so the pot model keeps its
-one owner (`solum.circuit.pot`). With a pickup drawn, also the filter that takes the pickup of
-the guitar being played back out, as a render does for its clip (D-096), or it would count
+one owner (`solum.circuit.pot`). It holds the pedal once for each guitar the player offers: after
+a buffer, and with each pickup of the guide for it to load, as a render has it (D-096). A pickup
+comes with the filter that takes the real guitar's own colour out first, or it would count
 twice. A draft: the format is settled with the full player.
 """
 
@@ -14,11 +15,14 @@ from typing import Any
 from solum.audio.render import amp_net, undo_taps
 from solum.circuit.connectivity import connect
 from solum.circuit.schema import Circuit, Pot
+from solum.guides import PickupGuide
 from solum.netlist import input_part
 from solum.realtime.compile import ElementList, compile_circuit, knob_ohms
 from solum.simulate import Simulator
 
 FORMAT = "solum-player pedal"
+BUFFERED, DRAWN = "Off (buffered)", "Your pickup"
+CABLE_M = 3.0  # the lead between a pickup and a pedal drawn without one, as the starters have
 TURN_STEPS = 100  # a knob's turn in the file: every taper bends on one of these (a test checks)
 
 
@@ -43,29 +47,44 @@ def compile_pedal(sim: Simulator, drawn: Circuit) -> Pedal:
     return Pedal(circuit, output, compile_circuit(circuit, sim.models, sim.op(circuit).voltages))
 
 
-def guitar_taps(sim: Simulator, circuit: Circuit) -> list[float]:
-    """The filter for what comes in from the guitar; none when no pickup is drawn."""
-    guitar = input_part(circuit)
-    if guitar is None or guitar.source != "pickup":
-        return []
-    return [float(t) for t in undo_taps(sim, guitar)]
+@dataclass(frozen=True)
+class GuitarPedal:
+    """The pedal with one of the guitars the player offers plugged in."""
+
+    name: str
+    pedal: Pedal
+    taps: tuple[float, ...] = ()  # the filter for what comes in from the real guitar
 
 
-def compile_buffered(sim: Simulator, drawn: Circuit) -> Pedal | None:
-    """The pedal with a stiff source for its guitar, as after a buffer: what's played when the
-    pickup's loading is switched off. None when no pickup is drawn."""
+def compile_guitars(
+    sim: Simulator, drawn: Circuit, pickups: PickupGuide
+) -> tuple[GuitarPedal, ...]:
+    """`drawn` after a buffer, then with each of the guide's pickups, and with its own when
+    that isn't one of them. The guitar's volume is up: the player has a real one to turn."""
     guitar = input_part(drawn)
-    if guitar is None or guitar.source != "pickup":
-        return None
-    return compile_pedal(sim, drawn.with_part(guitar.ref, source="ideal"))
+    if guitar is None:
+        return (GuitarPedal(BUFFERED, compile_pedal(sim, drawn)),)
+    up = {"rotation": 1.0, "cable": guitar.cable if guitar.source == "pickup" else CABLE_M}
+    plugged: list[tuple[str, dict[str, Any]]] = [(BUFFERED, up | {"source": "ideal"})]
+    if guitar.pickup and guitar.pickup.kind not in {p.kind for p in pickups.pickups}:
+        plugged.append((DRAWN, up | {"source": "pickup"}))
+    for p in pickups.pickups:
+        coil = {"r": p.r, "l": p.l, "c": p.c, "kind": p.kind}
+        plugged.append((p.name, up | {"source": "pickup", "pickup": coil, "volume": p.volume}))
+    out = []
+    for name, fields in plugged:
+        circuit = drawn.with_part(guitar.ref, **fields)
+        real = input_part(circuit)
+        assert real is not None
+        taps = undo_taps(sim, real) if real.source == "pickup" else ()
+        out.append(GuitarPedal(name, compile_pedal(sim, circuit), tuple(map(float, taps))))
+    return tuple(out)
 
 
-def player_file(
-    pedal: Pedal, engine: str, guitar: Sequence[float] = (), buffered: Pedal | None = None
-) -> dict[str, Any]:
+def player_file(guitars: Sequence[GuitarPedal], engine: str) -> dict[str, Any]:
     """What solum-player opens. `engine`: the checksum of the solum-engine source this was
-    checked with (`Library.source_checksum`); `guitar`: `guitar_taps`; `buffered`:
-    `compile_buffered`."""
+    checked with (`Library.source_checksum`)."""
+    pedal = guitars[0].pedal  # its knobs are the same with any guitar
     knobs = []
     pots = [p for p in pedal.circuit.parts if isinstance(p, Pot)]
     for knob, pot in {p.knob: p for p in pots}.items():  # a dual pot's two are one
@@ -82,9 +101,14 @@ def player_file(
         "draft": True,
         "name": pedal.circuit.name,
         "engine": engine,
-        "guitar": list(guitar),
-        "elements": pedal.elements.text,
-        "output": pedal.probe,
-        "buffered": buffered and {"elements": buffered.elements.text, "output": buffered.probe},
+        "guitars": [
+            {
+                "name": g.name,
+                "taps": list(g.taps),
+                "elements": g.pedal.elements.text,
+                "output": g.pedal.probe,
+            }
+            for g in guitars
+        ],
         "knobs": knobs,
     }

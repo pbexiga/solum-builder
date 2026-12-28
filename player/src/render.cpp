@@ -19,7 +19,7 @@ const char *const kUsage =
     "  --pedal=FILE.solum  --amp=FILE.nam  --cab=FILE.wav\n"
     "  --knob=NAME:PERCENT   a pedal's knob, instead of where it's drawn (as often as needed)\n"
     "  --turn=NAME:PERCENT   the same, turned there halfway through\n"
-    "  --no-pickup           without the pickup drawn: Pickup loading off\n"
+    "  --pickup=NAME         the guitar's, of those in the file (Off)\n"
     "  --interface=DBU       the interface's input level (12)\n"
     "  --input=DB            the amp's Input (0)\n"
     "  --volume=DB           (0)\n"
@@ -82,9 +82,9 @@ void render(const juce::ArgumentList &args) {
   std::shared_ptr<player::Pedal> pedal;
   if (const juce::String path = args.getValueForOption("--pedal"); path.isNotEmpty()) {
     player::PedalFile drawn = player::readPedalFile(file(path));
-    if (args.containsOption("--no-pickup")) drawn = drawn.withoutPickup();
+    const size_t guitar = drawn.guitarCalled(args.getValueForOption("--pickup"));
     for (const auto &[k, at] : knobs(drawn, "knob", args)) drawn.knobs[k].at = at;
-    blocks.push_back(pedal = std::make_shared<player::Pedal>(std::move(drawn)));
+    blocks.push_back(pedal = std::make_shared<player::Pedal>(std::move(drawn), guitar));
   }
   const juce::String capture = args.getValueForOption("--amp");
   const auto amp = capture.isEmpty() ? std::make_shared<player::Amp>()

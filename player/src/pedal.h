@@ -18,7 +18,7 @@ namespace player {
 class Pedal : public Block, private juce::Thread {
  public:
   // Takes tens of milliseconds. Throws std::runtime_error with a message to show.
-  explicit Pedal(PedalFile file);
+  Pedal(PedalFile file, size_t guitar);
   ~Pedal() override;
 
   void process(double *x, int n) override;
@@ -44,13 +44,14 @@ class Pedal : public Block, private juce::Thread {
   void ohmsAt(const std::vector<double> &turns, std::vector<double> &ohms) const;
 
   const PedalFile file_;
+  const Guitar &plugged_;  // one of the file's
   std::unique_ptr<solum_engine, Free> engine_;
   std::unique_ptr<solum_engine_warp, Free> designer_;  // only its thread's, once playing
   std::vector<std::atomic<double>> wanted_;            // each knob, 0 to 1
   std::atomic<bool> muted_{false};
 
   // the audio thread's
-  juce::dsp::FIR::Filter<double> guitar_;
+  juce::dsp::FIR::Filter<double> unpickup_;
   std::vector<double> at_, ohms_;
   double resting_ = 0;  // volts at the output with no signal
 

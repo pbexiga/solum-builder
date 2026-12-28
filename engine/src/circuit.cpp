@@ -84,9 +84,33 @@ class Reader {
                                   std::to_string(kMaxPorts));
   }
 
-  Circuit take() { return std::move(circuit_); }
+  Circuit take() {
+    give_ports_their_capacitors();
+    return std::move(circuit_);
+  }
 
  private:
+  // A capacitor right across a port, whichever way round, is the port's own.
+  void give_ports_their_capacitors() {
+    circuit_.farads.assign(circuit_.ports.size(), 0.);
+    std::erase_if(circuit_.reactances, [this](const Circuit::Reactance &r) {
+      if (r.inductor) return false;
+      for (std::size_t p = 0; p < circuit_.ports.size(); p++) {
+        const NodePair at = circuit_.ports[p];
+        const auto &drive = circuit_.drives[p];
+        const bool across =
+            (at.a == r.at.a && at.b == r.at.b) || (at.a == r.at.b && at.b == r.at.a);
+        // its current must flow where the port's does
+        const bool alone = drive.size() == 1 && drive[0].share == 1 &&
+                           drive[0].at.a == at.a && drive[0].at.b == at.b;
+        if (!across || !alone) continue;
+        circuit_.farads[p] += r.value;
+        return true;
+      }
+      return false;
+    });
+  }
+
   int node(const std::string &name) {
     if (name == "0") return kGround;
     const auto [at, is_new] = nodes_.try_emplace(name, circuit_.nodes);

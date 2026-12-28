@@ -10,7 +10,7 @@ namespace solum {
 
 struct PortOrder {
   std::vector<PortBlock> blocks;  // in signal order
-  std::vector<int> old_port;      // old_port[k]: which port becomes port k
+  std::vector<int> old_port;      // old_port[k]: which port becomes port k; -1: none, a filler
 };
 
 // `kernel(port, from)`: how much a port's current moves another port's volts.

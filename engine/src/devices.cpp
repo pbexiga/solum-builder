@@ -31,6 +31,9 @@ double limited(double to, double from, double emission_volts, double knee) {
   return to;
 }
 
+// Where a one-port device's slope goes: by whether its port is odd, as a pair's do.
+int own_slope(int port) { return 2 * port + port % 2; }
+
 // A value and its slopes to a device's two port volts.
 struct Sloped {
   double value, d0, d1;
@@ -72,10 +75,8 @@ void evaluate_jfet(const Jfet &j, const double *volts, const double *exponential
   const Sloped id = channel(j, s * volts[k], s * volts[k + 1]);
   amps[k] = s * (source - j.saturation + id.value);
   amps[k + 1] = s * (drain - j.saturation - id.value);
-  slopes[2 * k] = source / kThermalVolts + id.d0;
-  slopes[2 * k + 1] = id.d1;
-  slopes[2 * k + 2] = -id.d0;
-  slopes[2 * k + 3] = drain / kThermalVolts - id.d1;
+  store4(slopes + 2 * k, Vec4{source * kPerThermalVolt + id.d0, id.d1, -id.d0,
+                                   drain * kPerThermalVolt - id.d1});
 }
 
 void evaluate_mosfet(const Mosfet &d, const double *volts, double *amps, double *slopes) {
@@ -119,10 +120,10 @@ void evaluate_ota(const Ota &d, const double *volts, const double *exponentials,
   const double q = 2 / (1 + exponentials[0]);  // 1 - tanh
   const double steered = volts[k] < 0 ? q - 1 : 1 - q;
   const double conducted = d.saturation * exponentials[1], bias = conducted - d.saturation;
-  const double by_pin = conducted / d.emission_volts;
+  const double by_pin = conducted * d.per_volt;
   amps[k] = bias * steered;
   amps[k + 1] = bias;
-  slopes[2 * k] = bias * q * (2 - q) / (2 * kThermalVolts);
+  slopes[2 * k] = bias * q * (2 - q) * (.5 * kPerThermalVolt);
   slopes[2 * k + 1] = by_pin * steered;
   slopes[2 * k + 2] = 0;
   slopes[2 * k + 3] = by_pin;
@@ -134,7 +135,7 @@ void evaluate_tabled(const InputStage &d, const double *volts, double *amps, dou
   const double x = (volts[k] + c.span) / c.step;
   if (!(x > 0 && x < last)) {
     amps[k] = volts[k] < 0 ? -d.most_amps : d.most_amps;
-    slopes[2 * k] = 0;
+    slopes[own_slope(k)] = 0;
     return;
   }
   // a cubic through both ends' values and slopes
@@ -142,8 +143,10 @@ void evaluate_tabled(const InputStage &d, const double *volts, double *amps, dou
   const double f = x - j, rise = c.share[j + 1] - c.share[j], m0 = c.slope[j], m1 = c.slope[j + 1];
   const double c2 = 3 * rise - 2 * m0 - m1, c3 = m0 + m1 - 2 * rise;
   amps[k] = d.most_amps * (c.share[j] + f * (m0 + f * (c2 + f * c3)));
-  slopes[2 * k] = d.most_amps * (m0 + f * (2 * c2 + 3 * f * c3)) / c.step;
+  slopes[own_slope(k)] = d.most_amps * (m0 + f * (2 * c2 + 3 * f * c3)) / c.step;
 }
+
+constexpr double kNearOne = .07;  // the series' next term is then under 1e-9
 
 Vec4 bounded_exp(Vec4 x) {
   const Vec4 top = all4(200.), bottom = all4(-300.);
@@ -163,7 +166,7 @@ void evaluate_triode(const Triode &t, const double *volts, double *amps, double 
   const Sloped forward = volts[k + 1] >= 0 ? plate : Sloped{0, 0, 0};
   Vec4 z = t.sharpness * (volts[k] + t.by_plate * volts[k + 1]);
   z[Triode::kSpare] = -forward.value / kPlateCutOff;
-  const Vec4 e = bounded_exp(z), base = log_of_one_more(e) / t.sharpness;
+  const Vec4 e = bounded_exp(z), base = log_of_one_more(e) * t.per_sharpness;
   const Vec4 value = t.gain * bounded_exp(t.power * log4(base));
   const Vec4 by_grid = value * t.power * e / (base * (1. + e)), by_plate = by_grid * t.by_plate;
   auto lane = [&](int n) { return Sloped{value[n], by_grid[n], by_plate[n]}; };
@@ -176,16 +179,14 @@ void evaluate_triode(const Triode &t, const double *volts, double *amps, double 
   const double off = e[Triode::kSpare];
   const Sloped plate_amps = cathode * chained(1 - off, off / kPlateCutOff, forward);
   amps[k] = grid.value;
-  slopes[2 * k] = grid.d0;
-  slopes[2 * k + 1] = 0;
   amps[k + 1] = plate_amps.value;
-  slopes[2 * k + 2] = plate_amps.d0;
-  slopes[2 * k + 3] = plate_amps.d1;
+  store4(slopes + 2 * k, Vec4{grid.d0, 0, plate_amps.d0, plate_amps.d1});
 }
 
 void junction_volts(const int *port, Vec4 polarity, const double *volts, Vec4 *v) {
   for (int side = 0; side < 2; side++) {
-    for (int lane = 0; lane < 4; lane++) v[side][lane] = volts[port[lane] + side];
+    v[side] = Vec4{volts[port[0] + side], volts[port[1] + side], volts[port[2] + side],
+                   volts[port[3] + side]};
     v[side] = polarity * v[side];
   }
 }
@@ -293,6 +294,13 @@ std::vector<PortSpan> DeviceBank::spans() const {
 
 void DeviceBank::renumber(const std::vector<int> &new_port) {
   each_port([&](int &port, bool) { port = new_port[port]; });
+  for (Diode &d : diodes) d.per_volt = 1 / d.emission_volts;
+  for (DiodePair &d : pairs) d.per_volt = 1 / d.emission_volts;
+  for (RailClamp &d : clamps) d.per_volt = 1 / d.emission_volts;
+  for (Ota &d : otas) d.per_volt = 1 / d.emission_volts;
+  for (InputStage &d : inputs) d.per_volt = 2 * d.conductance / d.most_amps;
+  for (Triode &t : triodes) t.per_sharpness = 1. / t.sharpness;
+  list_exponents();
   fours_.clear();
   std::stable_partition(bjts.begin(), bjts.end(), [](const Bjt &d) { return d.holds_charge(); });
   for (const Bjt &d : bjts) {
@@ -306,6 +314,11 @@ void DeviceBank::renumber(const std::vector<int> &new_port) {
       for (int c = 0; c < Bjt::kChargeParameters; c++) q.charge[c][lane] = d.charge[c];
     }
     q.count++;
+  }
+  for (BjtFour &q : fours_) {
+    Vec4 c = all4(1.);
+    for (int n = 0; n < 7; n++)
+      q.binomial[n] = c = c * (q.p[Bjt::kKneePower] - (double)n) / (n + 1.);
   }
 }
 
@@ -370,9 +383,10 @@ void DeviceBank::evaluate_bjts(const BjtFour &q, const double *volts, double *am
   const Vec4 deep_f = -cube / (xf * xf * xf), deep_r = -cube / (xr * xr * xr);
   Vec4 ef = bounded_exp(xf), er = bounded_exp(xr), sf = ef, sr = er;
   ef = xf < -3. ? deep_f : ef;
-  sf = xf < -3. ? -3. * deep_f / xf : sf;
+  const Vec4 over_f = 1. / xf, over_r = 1. / xr;
+  sf = xf < -3. ? -3. * deep_f * over_f : sf;
   er = xr < -3. ? deep_r : er;
-  sr = xr < -3. ? -3. * deep_r / xr : sr;
+  sr = xr < -3. ? -3. * deep_r * over_r : sr;
   const Vec4 is = p[Bjt::kSaturation];
   ef *= is;
   er *= is;
@@ -395,7 +409,18 @@ void DeviceBank::evaluate_bjts(const BjtFour &q, const double *volts, double *am
   const Vec4 q1 = 1. / (1. - vbc * early_f - vbe * early_r);
   Vec4 a = 1. + 4. * (forward * knee_f + reverse * knee_r);
   a = a > 1e-9 ? a : all4(1e-9);
-  const Vec4 power = p[Bjt::kKneePower], root = exp4(power * log4(a)), half = .5 * (1. + root);
+  const Vec4 power = p[Bjt::kKneePower];
+  const Vec4 u = a - 1.;
+  Vec4 root;
+  if (largest(u) < kNearOne && largest(-u) < kNearOne) {
+    // a^power by its series, the waiting for a logarithm and an exponential saved
+    const Vec4 *c = q.binomial, u2 = u * u, u4 = u2 * u2;
+    root = (1. + c[0] * u) + u2 * (c[1] + c[2] * u) +
+           u4 * ((c[3] + c[4] * u) + u2 * (c[5] + c[6] * u));
+  } else {
+    root = exp4(power * log4(a));
+  }
+  const Vec4 half = .5 * (1. + root);
   const Vec4 qb = q1 * half, over_qb = 1. / qb, d_root = 2. * q1 * power * root / a;
   const Vec4 dqb_e = q1 * q1 * early_r * half + d_root * gf * knee_f;
   const Vec4 dqb_c = q1 * q1 * early_f * half + d_root * gr * knee_r;
@@ -405,15 +430,19 @@ void DeviceBank::evaluate_bjts(const BjtFour &q, const double *volts, double *am
   const Vec4 by_vbe = (gf - through * dqb_e) * over_qb, by_vbc = (-gr - through * dqb_c) * over_qb;
 
   const Vec4 i0 = p[Bjt::kPolarity] * (ibe + through), i1 = p[Bjt::kPolarity] * (ibc - through);
-  const Vec4 g00 = gbe + by_vbe, g11 = gbc - by_vbc;
+  const Vec4 g00 = gbe + by_vbe, g01 = by_vbc, g10 = -by_vbe, g11 = gbc - by_vbc;
+  // each transistor's four slopes side by side
+  auto low = [](Vec4 x, Vec4 y) { return __builtin_shufflevector(x, y, 0, 4, 2, 6); };
+  auto high = [](Vec4 x, Vec4 y) { return __builtin_shufflevector(x, y, 1, 5, 3, 7); };
+  const Vec4 a02 = low(g00, g01), a13 = high(g00, g01), b02 = low(g10, g11), b13 = high(g10, g11);
+  const Vec4 of[4] = {
+      __builtin_shufflevector(a02, b02, 0, 1, 4, 5), __builtin_shufflevector(a13, b13, 0, 1, 4, 5),
+      __builtin_shufflevector(a02, b02, 2, 3, 6, 7), __builtin_shufflevector(a13, b13, 2, 3, 6, 7)};
   for (int lane = 0; lane < q.count; lane++) {
     const int k = q.port[lane];
     amps[k] = i0[lane];
     amps[k + 1] = i1[lane];
-    slopes[2 * k] = g00[lane];
-    slopes[2 * k + 1] = by_vbc[lane];
-    slopes[2 * k + 2] = -by_vbe[lane];
-    slopes[2 * k + 3] = g11[lane];
+    store4(slopes + 2 * k, of[lane]);
   }
   if (!charging || !q.charged) return;
   Stored held[2];
@@ -434,40 +463,53 @@ void DeviceBank::evaluate_bjts(const BjtFour &q, const double *volts, double *am
 }
 
 // The devices made of plain exponentials, all of which are taken in one go.
-void DeviceBank::evaluate_junctions(const double *volts, double *amps, double *slopes) const {
-  alignas(32) double exponents[2 * kMaxPorts + 4], exponentials[2 * kMaxPorts + 4];
-  double *x = exponents;
-  for (const Diode &d : diodes) *x++ = volts[d.port] / d.emission_volts;
-  for (const DiodePair &d : pairs) *x++ = std::fabs(volts[d.port]) / d.emission_volts;
-  for (const InputStage &d : inputs)
-    *x++ = 2 * d.conductance / d.most_amps * std::fabs(volts[d.port]);
+// In the order evaluate_junctions takes their exponentials.
+void DeviceBank::list_exponents() {
+  exponents_.clear();
+  int n = 0;
+  auto add = [&](int port, double per_volt, double offset = 0, bool without_sign = false) {
+    if (n % 4 == 0) exponents_.emplace_back();
+    ExponentFour &q = exponents_.back();
+    const int lane = n++ % 4;
+    q.port[lane] = port;
+    q.keep[lane] = without_sign ? 0x7fffffffffffffffLL : -1;
+    q.per_volt[lane] = per_volt;
+    q.offset[lane] = offset;
+  };
+  for (const Diode &d : diodes) add(d.port, d.per_volt);
+  for (const DiodePair &d : pairs) add(d.port, d.per_volt, 0, true);
+  for (const InputStage &d : inputs) add(d.port, d.per_volt, 0, true);
   for (const RailClamp &d : clamps) {
-    *x++ = (volts[d.port] - d.high) / d.emission_volts;
-    *x++ = (-d.low - volts[d.port]) / d.emission_volts;
+    add(d.port, d.per_volt, -d.high * d.per_volt);
+    add(d.port, -d.per_volt, -d.low * d.per_volt);
   }
-  for (const Jfet &d : jfets) {
-    *x++ = d.polarity * volts[d.port] / kThermalVolts;
-    *x++ = d.polarity * volts[d.port + 1] / kThermalVolts;
-  }
+  for (const Jfet &d : jfets)
+    for (int side = 0; side < 2; side++) add(d.port + side, d.polarity * kPerThermalVolt);
   for (const Ota &d : otas) {
-    *x++ = std::fabs(volts[d.port]) / kThermalVolts;
-    *x++ = volts[d.port + 1] / d.emission_volts;
+    add(d.port, kPerThermalVolt, 0, true);
+    add(d.port + 1, d.per_volt);
   }
-  const int count = (int)(x - exponents);
-  for (int j = count; j < padded(count); j++) exponents[j] = 0;
-  for (int j = 0; j < count; j++) exponents[j] = std::min(std::max(exponents[j], -300.), 200.);
-  for (int j = 0; j < count; j += 4) store4(exponentials + j, exp4(load4(exponents + j)));
+}
+
+void DeviceBank::evaluate_junctions(const double *volts, double *amps, double *slopes) const {
+  alignas(32) double exponentials[2 * kMaxPorts + 4];
+  double *out = exponentials;
+  for (const ExponentFour &q : exponents_) {
+    const Vec4 v = {volts[q.port[0]], volts[q.port[1]], volts[q.port[2]], volts[q.port[3]]};
+    store4(out, bounded_exp((Vec4)((Int4)v & q.keep) * q.per_volt + q.offset));
+    out += 4;
+  }
 
   const double *e = exponentials;
   for (const Diode &d : diodes) {
     const double q = d.saturation * *e++;
     amps[d.port] = q - d.saturation;
-    slopes[2 * d.port] = q / d.emission_volts;
+    slopes[own_slope(d.port)] = q * d.per_volt;
   }
   for (const DiodePair &d : pairs) {
     const double q = *e++, back = 1 / q, c = d.saturation * (q - back);
     amps[d.port] = volts[d.port] < 0 ? -c : c;
-    slopes[2 * d.port] = d.saturation * (q + back) / d.emission_volts;
+    slopes[own_slope(d.port)] = d.saturation * (q + back) * d.per_volt;
   }
   for (const InputStage &d : inputs) {
     const double q = 2 / (1 + *e++), share = 1 - q;  // tanh, from its exponential
@@ -476,12 +518,12 @@ void DeviceBank::evaluate_junctions(const double *volts, double *amps, double *s
       continue;
     }
     amps[d.port] = volts[d.port] < 0 ? -d.most_amps * share : d.most_amps * share;
-    slopes[2 * d.port] = d.conductance * q * (2 - q);
+    slopes[own_slope(d.port)] = d.conductance * q * (2 - q);
   }
   for (const RailClamp &d : clamps) {
     const double up = d.saturation * *e++, down = d.saturation * *e++;
     amps[d.port] = up - down;
-    slopes[2 * d.port] = (up + down) / d.emission_volts;
+    slopes[own_slope(d.port)] = (up + down) * d.per_volt;
   }
   for (const Jfet &d : jfets) {
     evaluate_jfet(d, volts, e, amps, slopes);
@@ -549,6 +591,25 @@ double DeviceBank::limit(const double *from, double *to) const {
   return moved;
 }
 
+void DeviceBank::free_steps(Doubles &most, Doubles &floor) const {
+  for (const Diode &d : diodes) most[d.port] = 2 * d.emission_volts;
+  for (const DiodePair &d : pairs) most[d.port] = 2 * d.emission_volts;
+  for (const Bjt &d : bjts) {
+    most[d.port] = 2 / d.p[Bjt::kForwardSlope];
+    most[d.port + 1] = 2 / d.p[Bjt::kReverseSlope];
+  }
+  for (const Jfet &d : jfets) most[d.port] = most[d.port + 1] = 2 * kThermalVolts;
+  for (const Mosfet &d : mosfets) most[d.port] = most[d.port + 1] = d.softness;
+  for (const InputStage &d : inputs) most[d.port] = .5 * d.most_amps / d.conductance;
+  for (const Ota &d : otas) most[d.port] = kThermalVolts, most[d.port + 1] = 2 * d.emission_volts;
+  for (const RailClamp &d : clamps) most[d.port] = 2 * d.emission_volts;
+  for (const Triode &d : triodes) {
+    most[d.port] = kTriodeStep;
+    most[d.port + 1] = HUGE_VAL;
+    floor[d.port + 1] = 0;
+  }
+}
+
 void DeviceBank::set_knees(const Doubles &resistance) {
   auto knee = [&](int port, double saturation, double emission_volts) {
     return knee_of(resistance[port], saturation, emission_volts);
@@ -567,6 +628,7 @@ void DeviceBank::set_knees(const Doubles &resistance) {
 
 void DeviceBank::set_supply(double share) {
   for (RailClamp &d : clamps) d.set_supply(share);
+  list_exponents();
 }
 
 Doubles DeviceBank::lead_limits() const {

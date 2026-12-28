@@ -3,6 +3,7 @@
 // `open`: the ports' volts with no device current. K: the kernel, what each port's current adds
 // to every port's volts.
 #pragma once
+#include <cstdint>
 #include <vector>
 
 #include "devices.h"
@@ -42,15 +43,16 @@ class PortSolver {
   int solve_in_stages(const double *open, double *volts, double *amps, int most_steps,
                       double tolerance);
 
-  // The devices' slopes where they were last evaluated, and the ohms each port sees.
+  // The devices' slopes where they were last evaluated, and what each port sees, in siemens.
   const Doubles &slopes() const { return slopes_; }
-  const Doubles &own_resistance() const { return own_resistance_; }
+  const Doubles &own_conductance() const { return own_conductance_; }
 
   // Forget the carried inverse: the next solve starts from the kernel.
   void forget() { stale_ = true; }
 
  private:
   static constexpr int kRoom = kMaxPorts + 8;
+  static constexpr int kPending = 8;  // corrections written into the inverse together
 
   void evaluate(const double *volts) {
     devices_.evaluate(volts, work_.device_amps, slopes_.data(), charged_ ? &charging_ : nullptr);
@@ -69,11 +71,18 @@ class PortSolver {
   void block_step(const PortBlock &b, const double *rows);
 
   void start_inverse();
-  int devices_moved(double slack) const;
-  void follow_slopes(double slack);
-  void follow_one(int port, double slack);
-  void follow_two(int port, double slack);
-  void times_slopes(const double *slopes, const double *x, double *y) const;
+  void find_moved(double slack);
+  int pairs_moved() const;
+  void follow_slopes();
+  void follow(int port);
+  void follow_both(int pair);
+  void followed(int port);
+  void add_column(double *to, int c, double x) const;
+  void take_row(double *to, int r) const;
+  void write_corrections();
+  void measure_within();
+  void through(const double *g0, const double *g1, const double *x, const double *z,
+               double *y) const;
 
   DeviceBank &devices_;
   Charging charging_{};
@@ -82,7 +91,6 @@ class PortSolver {
   std::vector<PortSpan> spans_;
   int ports_;
   std::vector<int> partner_;  // a port's other port in its device, or -1
-  std::vector<int> side_;     // which of its device's ports it is
   std::vector<Straight> straights_;  // by port
 
   const double *kernel_ = nullptr;
@@ -93,10 +101,17 @@ class PortSolver {
   Doubles rows_;
   std::vector<std::size_t> rows_at_;
   Doubles own_resistance_;    // the kernel's diagonal
+  Doubles own_conductance_;
   Doubles block_resistance_;  // the largest in a port's column within its block
 
   // (I - K G)^-1 K by columns, for the slopes G it was last put right for.
-  Doubles inverse_, inverse_slopes_;
+  Doubles inverse_, followed_[2];
+  // corrections to the inverse not written into it yet: left right^T for each
+  alignas(64) double left_[kPending][kRoom], right_[kPending][kRoom];
+  int pending_ = 0;
+  Doubles within_[2];  // the inverse from the even and the odd port of a port's pair
+  std::uint64_t moved_ = 0;  // the ports whose devices' slopes to them have moved
+  Doubles free_, floor_;
   Doubles resistance_;  // the largest in a port's column of K
   bool stale_ = true;
 
@@ -104,7 +119,7 @@ class PortSolver {
   struct Work {
     alignas(64) double device_amps[kRoom], next[kRoom], step[kRoom], residual[kRoom];
     alignas(64) double total[kRoom], missed[kRoom], kept[kRoom];
-    alignas(64) double drift[2 * kRoom];
+    alignas(64) double drift[2][kRoom], zero[kRoom];
     alignas(64) double own_slope[kRoom], cross_slope[kRoom];
     alignas(64) double matrix[kMaxPorts * kMaxPorts];
   } work_{};

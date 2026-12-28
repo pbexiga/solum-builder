@@ -12,8 +12,9 @@ class Strain {
   Strain(const DeviceBank &devices, int ports, double rate);
   // At the operating point: the slopes there are the usual ones.
   void rest(const Doubles &volts);
-  // One sample on. `slopes` as DeviceBank::evaluate leaves them, `resistance` what each port sees.
-  double follow(const Doubles &slopes, const Doubles &resistance);
+  // One sample on. `slopes` as DeviceBank::evaluate leaves them, `conductance`: what each port
+  // sees, in siemens.
+  double follow(const Doubles &slopes, const Doubles &conductance);
 
  private:
   const DeviceBank &devices_;

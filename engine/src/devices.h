@@ -1,6 +1,7 @@
 // The nonlinear parts. Each has one or two ports; from the ports' volts it gives their currents
 // and the slopes of those currents. `amps[port]` flows into the port; `slopes[2 * port + q]` is
-// d amps[port] / d volts of the device's port q.
+// d amps[port] / d volts of the even (q 0) or odd (q 1) port of the pair it is in. A device
+// with two ports has them on such a pair.
 #pragma once
 #include <vector>
 
@@ -9,6 +10,7 @@
 namespace solum {
 
 constexpr double kThermalVolts = 0.025864926;  // kT/q at ngspice's 27 C
+constexpr double kPerThermalVolt = 1 / kThermalVolts;
 constexpr int kMaxPorts = 64;
 
 // The ports a device has: `first`, and the one after it when `two`.
@@ -28,6 +30,7 @@ struct Diode {
   int port;
   double saturation, emission_volts;  // IS, N kT/q
   double knee = 0;
+  double per_volt = 0;  // 1 / emission_volts, see DeviceBank::renumber
 };
 
 // Two equal diodes back to back.
@@ -35,6 +38,7 @@ struct DiodePair {
   int port;
   double saturation, emission_volts;
   double knee = 0;
+  double per_volt = 0;  // 1 / emission_volts, see DeviceBank::renumber
 };
 
 // Gummel-Poon. Port 0 is base-emitter, port 1 base-collector.
@@ -116,6 +120,7 @@ struct InputStage {
   static Curve bipolar_curve(double knee_volts);
   // A JFET pair's square law.
   static Curve jfet_curve(double beta, double tail);
+  double per_volt = 0;  // 2 conductance / most_amps
 };
 
 // An OTA. Port 0 is its inputs, port 1 its bias pin's junction to V-. The current into the pin is
@@ -124,6 +129,7 @@ struct Ota {
   int port;
   double saturation, emission_volts;  // the pin's junction: IS, N kT/q
   double knee = 0;
+  double per_volt = 0;  // 1 / emission_volts, see DeviceBank::renumber
 };
 
 // What keeps an op-amp's output inside its supply: a diode to each rail.
@@ -134,6 +140,7 @@ struct RailClamp {
   double half_supply;  // at rest
   double high = 0, low = 0, knee = 0;
   void set_supply(double share);  // `share` of the supply is up
+  double per_volt = 0;  // 1 / emission_volts, see DeviceBank::renumber
 };
 
 // Dempwolf's triode. Port 0 is grid-cathode, port 1 plate-cathode. Three currents of one form,
@@ -145,9 +152,11 @@ struct Triode {
   int port;
   Vec4 gain, by_plate, power, sharpness;
   double blend_volts;
+  Vec4 per_sharpness = {};
 };
 
-// Playing, a transistor's junctions (and a MOSFET's gate-drain capacitance) also take the current that changes their charge. The linear
+// Playing, a transistor's junctions (and a MOSFET's gate-drain capacitance) also take the current
+// that changes their charge. The linear
 // network has each junction's capacitance where it rests; what the devices add is the charge
 // beyond that, by the trapezoidal rule: conductance x charge - history.
 struct Charging {
@@ -184,6 +193,8 @@ class DeviceBank {
   // Hold back a solver step from `from` to `to` where a device's curve is too sharp to follow.
   // The most a port was moved by.
   double limit(const double *from, double *to) const;
+  // How far a port may move without `limit` holding it back, and the volts under which it may.
+  void free_steps(Doubles &most, Doubles &floor) const;
   // Where each junction starts to conduct, for the resistance the circuit shows its port.
   void set_knees(const Doubles &resistance);
   void set_supply(double share);
@@ -196,17 +207,27 @@ class DeviceBank {
   struct BjtFour {
     Vec4 p[Bjt::kParameters];
     Vec4 charge[Bjt::kChargeParameters];
+    Vec4 binomial[7];  // of (1 + u)^kKneePower
     Vec4 rest_volts[2] = {}, rest_coulombs[2] = {}, rest_farads[2] = {};
     int port[4];
     int count = 0;
     bool charged = false;  // all of them hold charge, or none
   };
   std::vector<BjtFour> fours_;
+  // Four of the exponentials the other junctions need: of volts x per_volt + offset, their sign
+  // dropped where `keep` drops it.
+  struct ExponentFour {
+    Vec4 per_volt, offset;
+    Int4 keep;
+    int port[4];
+  };
+  std::vector<ExponentFour> exponents_;
 
   template <class Visit>
   void each_port(Visit visit);
   void evaluate_bjts(const BjtFour &q, const double *volts, double *amps, double *slopes,
                      const Charging *charging) const;
+  void list_exponents();
   void evaluate_junctions(const double *volts, double *amps, double *slopes) const;
 };
 

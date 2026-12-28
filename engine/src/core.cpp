@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <stdexcept>
 
 namespace solum {
 namespace {
@@ -22,6 +23,7 @@ constexpr int kFinerWork = 192, kMostFinerSteps = 16;  // ports x steps a sample
 constexpr double kTolerance = 1e-3;     // volts the last step may still move a port
 constexpr double kFinerTolerance = 2e-3;  // the same in a finer step
 constexpr double kMostDrift = 1e-6;     // volts the carried inverse may be out by
+constexpr int kUnchecked = 8;           // samples between two looks at that
 constexpr double kRunaway = 1e5;        // a state or an output this large is a failure, not a sound
 constexpr double kNoDenormals = 1e-25;  // keeps silence out of the processor's slow numbers
 
@@ -39,18 +41,25 @@ Core::Core(Circuit circuit, double rate)
       blocks_([this] {
         PortOrder order = order_ports(
             devices_.spans(), [this](int port, int from) { return network_.kernel(port, from); });
-        std::vector<int> new_port(order.old_port.size());
-        for (std::size_t k = 0; k < new_port.size(); k++) new_port[order.old_port[k]] = (int)k;
+        std::vector<int> new_port(ports_);
+        for (std::size_t k = 0; k < order.old_port.size(); k++)
+          if (order.old_port[k] >= 0) new_port[order.old_port[k]] = (int)k;
         devices_.renumber(new_port);
         network_.reorder_ports(order.old_port);
         finer_network_.reorder_ports(order.old_port);
+        ports_ = (int)order.old_port.size();
+        if (ports_ > kMaxPorts) throw std::invalid_argument("too many nonlinear parts");
         return order.blocks;
       }()),
       solver_(devices_, blocks_, ports_),
       finer_solver_(devices_, blocks_, ports_),
       finer_most_(kStretch * std::min(kFinerWork / std::max(ports_, 1), kMostFinerSteps)),
       lead_limits_(devices_.lead_limits()),
-      state_(circuit.reactances.size(), 0.),
+      before_(circuit.reactances.size() + 4, 0.),
+      state_(circuit.reactances.size() + 4, 0.),
+      held_(padded(ports_), 0.),
+      finer_held_(held_),
+      driving_(circuit.reactances.size() + ports_ + 10, 0.),
       across_(state_),
       finer_state_(state_),
       finer_across_(state_),
@@ -71,7 +80,7 @@ Core::Core(Circuit circuit, double rate)
   finer_charges_ = charges_;
   for (const auto &k : circuit.knobs) knob_ohms_.push_back(k.drawn_ohms);
   network_.set_knobs(knob_ohms_);
-  row_.assign(network_.step().stride + 8, 0.);
+  row_.assign(network_.step().stride + 12, 0.);
   heard_.assign(network_.step().probes, 0.);
   solver_.set_kernel(network_.step().kernel(), network_.step().stride);
   finer_network_.set_knobs(knob_ohms_);
@@ -159,6 +168,7 @@ bool Core::rest() {
 
 void Core::go_to_rest() {
   state_ = rest_state_;
+  for (int k = 0; k < ports_; k++) held_[k] = network_.port_companion()[k] * rest_volts_[k];
   volts_ = volts_before_ = rest_volts_;
   amps_ = rest_amps_;
   for (int j = 0; j < states(); j++) across_[j] = network_.rest_volts_across(j, state_[j]);
@@ -173,10 +183,11 @@ void Core::go_to_rest() {
 
 double Core::probe_volts(int probe) const {
   const StepMatrix &m = network_.step();
-  const int row = m.ports + m.states + probe;
+  const int row = m.first_probe() + probe;
   double volts = m.constant()[row];
   for (int j = 0; j < m.states; j++) volts += m.column(j)[row] * state_[j];
-  for (int k = 0; k < m.ports; k++) volts += m.kernel()[(std::size_t)k * m.stride + row] * amps_[k];
+  for (int k = 0; k < m.ports; k++)
+    volts += m.kernel()[(std::size_t)k * m.stride + row] * (amps_[k] - held_[k]);
   return volts;
 }
 
@@ -191,23 +202,35 @@ void Core::lead_ports() {
   }
 }
 
-// What the ports, the reactances and the probes get with no device current...
-void Core::open_row(const Network &network, double in, const Doubles &state) {
+// What the ports get with no device current...
+void Core::open_row(const Network &network, double in, const Doubles &state, const Doubles &held) {
   const StepMatrix &m = network.step();
-  double *row = row_.data();
-  for (int r = 0; r < m.stride; r++) row[r] = m.input()[r] * in + m.constant()[r];
-  add_product(row, m.column(0), m.stride, m.stride, state.data(), m.states);
+  double *by = driving_.data();
+  for (int j = 0; j < m.states; j += 4) store4(by + j, load4(&state[j]));
+  by[m.states] = in;
+  by[m.states + 1] = 1;
+  for (int k = 0; k < ports_; k += 4) store4(by + m.states + 2 + k, -load4(&held[k]));
+  std::fill_n(row_.data(), m.first_state(), 0.);
+  add_product(row_.data(), m.data.data(), m.first_state(), m.stride, by, m.columns());
 }
 
-// ...and with it: the reactances' next states go to `state`.
-void Core::close_row(const Network &network, Doubles &state, bool with_ports) {
+// ...and the reactances' next states and the probes with it. With the ports' volts only when
+// something will ask for them.
+void Core::close_row(const Network &network, Doubles &state, Doubles &held, bool with_ports) {
   const StepMatrix &m = network.step();
-  const int from = with_ports ? 0 : ports_ & ~3;
-  if (ports_)
-    add_product(row_.data() + from, m.kernel() + from, m.stride - from, m.stride, amps_.data(),
-                ports_);
-  const double *next = row_.data() + ports_;
-  for (int j = 0; j < m.states; j++) state[j] = next[j] + kNoDenormals;
+  double *by = driving_.data() + m.states + 2, *next = row_.data() + m.first_state();
+  const Vec4 least = all4(kNoDenormals);
+  if (with_ports)
+    add_product(row_.data(), m.kernel(), m.first_state(), m.stride, amps_.data(), ports_);
+  for (int k = 0; k < ports_; k += 4) {
+    const Vec4 before = load4(&held[k]);
+    store4(by + k, load4(&amps_[k]) - before);
+    store4(&held[k], 2 * load4(network.port_companion() + k) * load4(&volts_[k]) - before + least);
+  }
+  const int rows = m.stride - m.first_state();
+  std::fill_n(next, rows, 0.);
+  add_product(next, m.data.data() + m.first_state(), rows, m.stride, driving_.data(), m.columns());
+  for (int j = 0; j < m.states; j += 4) store4(&state[j], load4(next + j) + least);
 }
 
 void Core::start_charging(PortSolver &solver, double rate, const Charges &before) {
@@ -260,13 +283,14 @@ bool Core::solve_in_finer_steps(double in) {
     finer_solver_.set_kernel(finer_network_.step().kernel(), finer_network_.step().stride);
     finer_knobs_moved_ = false;
   }
-  for (int j = 0; j < states(); j++)
-    finer_state_[j] = network_.state_at(finer_network_, j, state_[j], across_[j]);
+  network_.states_at(finer_network_, state_.data(), across_.data(), finer_state_.data());
   volts_ = volts_before_;
+  const double *ours = network_.port_companion(), *finers = finer_network_.port_companion();
+  for (int k = 0; k < ports_; k++) finer_held_[k] = held_[k] + (finers[k] - ours[k]) * volts_[k];
   finer_charges_ = charges_;
   for (int k = 1; k <= finer_; k++) {
     start_charging(finer_solver_, finer_ * rate_, finer_charges_);
-    open_row(finer_network_, heard_in_ + (in - heard_in_) * k / finer_, finer_state_);
+    open_row(finer_network_, heard_in_ + (in - heard_in_) * k / finer_, finer_state_, finer_held_);
     const int steps = finer_solver_.solve(row_.data(), volts_.data(), amps_.data(), kMostSteps,
                                           kFinerTolerance);
     spend(std::min(steps, kMostSteps));
@@ -277,16 +301,15 @@ bool Core::solve_in_finer_steps(double in) {
     }
     finish_charging(finer_ * rate_, finer_charges_);
     std::swap(finer_state_, finer_across_);  // the states before this step
-    close_row(finer_network_, finer_state_, k == finer_);  // drifted() asks after the last
-    for (int j = 0; j < states(); j++)
-      finer_across_[j] =
-          finer_network_.volts_across(j, finer_across_[j], finer_state_[j]);
+    // drifted() asks after the last
+    close_row(finer_network_, finer_state_, finer_held_, k == finer_);
+    finer_network_.volts_across(finer_across_.data(), finer_state_.data(), finer_across_.data());
   }
   if (drifted()) finer_solver_.forget();
   across_ = finer_across_;
   charges_ = finer_charges_;
-  for (int j = 0; j < states(); j++)
-    state_[j] = finer_network_.state_at(network_, j, finer_state_[j], across_[j]);
+  for (int k = 0; k < ports_; k++) held_[k] = finer_held_[k] + (ours[k] - finers[k]) * volts_[k];
+  finer_network_.states_at(network_, finer_state_.data(), across_.data(), state_.data());
   counts_.finer++;
   return true;
 }
@@ -299,7 +322,7 @@ bool Core::drifted() const {
 }
 
 Core::Solved Core::solve_sample(double in) {
-  open_row(network_, in, state_);
+  open_row(network_, in, state_, held_);
   bool in_stages = false;
   if (ports_) {
     if (steps_left_ <= 0) return Solved::no;
@@ -309,7 +332,7 @@ Core::Solved Core::solve_sample(double in) {
     if (!solve_ports(may_be_finer ? kEasySteps : kMostSteps)) {
       if (may_be_finer) {
         if (solve_in_finer_steps(in)) return Solved::in_finer_steps;
-        open_row(network_, in, state_);
+        open_row(network_, in, state_, held_);
         start_charging(solver_, rate_, charges_);
       }
       if (!solve_in_stages()) return Solved::no;
@@ -317,11 +340,14 @@ Core::Solved Core::solve_sample(double in) {
     }
   }
   finish_charging(rate_, charges_);
-  finer_state_ = state_;
-  close_row(network_, state_);
-  for (int j = 0; j < states(); j++)
-    across_[j] = network_.volts_across(j, finer_state_[j], state_[j]);
-  if (!in_stages && drifted()) solver_.forget();
+  std::swap(before_, state_);
+  const bool check = !in_stages && ++unchecked_ >= kUnchecked;
+  close_row(network_, state_, held_, check);
+  network_.volts_across(before_.data(), state_.data(), across_.data());
+  if (check) {
+    unchecked_ = 0;
+    if (drifted()) solver_.forget();
+  }
   return Solved::at_once;
 }
 
@@ -344,8 +370,8 @@ void Core::run(const double *in, double *out, int n) {
       }
       heard_in_ = in[t];
       const PortSolver &solver = solved == Solved::at_once ? solver_ : finer_solver_;
-      strain_[t] = strain_now_.follow(solver.slopes(), solver_.own_resistance());
-      const double *next = row_.data() + ports_;
+      strain_[t] = strain_now_.follow(solver.slopes(), solver_.own_conductance());
+      const double *next = row_.data() + m.first_state();
       std::copy_n(next + m.states, m.probes, heard_.data());
       // written so that a NaN counts
       for (int j = 0; j < m.states + m.probes; j++) failed |= !(std::fabs(next[j]) < kRunaway);
@@ -363,26 +389,28 @@ std::complex<double> Core::transfer(int probe, double hertz) const {
   using Eigen::MatrixXd;
   const StepMatrix &m = network_.step();
   const Eigen::Map<const MatrixXd, 0, Eigen::OuterStride<>> step(
-      m.data.data(), m.ports + m.states + m.probes, m.columns(), Eigen::OuterStride<>(m.stride));
-  MatrixXd linear = step.leftCols(m.states + 1);  // by states and input
+      m.data.data(), m.first_probe() + m.probes, m.columns(), Eigen::OuterStride<>(m.stride));
+  const std::complex<double> z = std::polar(1., 2 * M_PI * hertz / rate_);
+  Eigen::MatrixXcd linear =  // by states and input
+      step.leftCols(m.states + 1).cast<std::complex<double>>();
   if (m.ports) {
-    Doubles amps(m.ports), slopes(2 * m.ports + 2);
+    Doubles amps(m.ports + 4), slopes(2 * m.ports + 8);
     devices_.evaluate(volts_.data(), amps.data(), slopes.data());
-    MatrixXd g = MatrixXd::Zero(m.ports, m.ports);
+    Eigen::MatrixXcd g = Eigen::MatrixXcd::Zero(m.ports, m.ports);
     for (const PortSpan &s : devices_.spans())
       for (int q = s.first; q <= s.last(); q++)
-        for (int c = 0; c <= s.two; c++) g(q, s.first + c) = slopes[2 * q + c];
+        for (int c = 0; c <= s.two; c++) g(q, s.first + c) = slopes[2 * q + (s.first + c) % 2];
+    // a capacitor across a port: its history now is 2 companion volts / (z + 1)
+    for (int k = 0; k < m.ports; k++) g(k, k) -= 2 * network_.port_companion()[k] / (z + 1.);
     const MatrixXd kernel = step.block(0, m.states + 2, m.ports, m.ports);
-    const MatrixXd loop = MatrixXd::Identity(m.ports, m.ports) - kernel * g;
+    const Eigen::MatrixXcd loop = Eigen::MatrixXcd::Identity(m.ports, m.ports) - kernel * g;
     linear += step.rightCols(m.ports) * g *
-              loop.partialPivLu().solve(MatrixXd(step.block(0, 0, m.ports, m.states + 1)));
+              loop.partialPivLu().solve(Eigen::MatrixXcd(linear.topRows(m.ports)));
   }
-  const std::complex<double> z = std::polar(1., 2 * M_PI * hertz / rate_);
-  const int out = m.ports + m.states + probe;
-  Eigen::MatrixXcd a = -linear.block(m.ports, 0, m.states, m.states).cast<std::complex<double>>();
+  const int out = m.first_probe() + probe;
+  Eigen::MatrixXcd a = -linear.block(m.first_state(), 0, m.states, m.states);
   a.diagonal().array() += z;
-  const Eigen::VectorXcd driven = linear.block(m.ports, m.states, m.states, 1)
-                                      .cast<std::complex<double>>();
+  const Eigen::VectorXcd driven = linear.block(m.first_state(), m.states, m.states, 1);
   const Eigen::VectorXcd state = a.partialPivLu().solve(driven);
   std::complex<double> heard = linear(out, m.states);
   for (int j = 0; j < m.states; j++) heard += linear(out, j) * state(j);

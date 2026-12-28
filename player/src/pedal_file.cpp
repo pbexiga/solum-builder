@@ -28,18 +28,34 @@ double number(const juce::var &value) {
   return value;
 }
 
-std::vector<double> numbers(const juce::var &from, const char *key) {
+std::vector<double> numbers(const juce::var &from) {
+  const juce::Array<juce::var> *values = from.getArray();
+  if (values == nullptr) damaged();
   std::vector<double> out;
-  for (const juce::var &value : list(from, key)) out.push_back(number(value));
+  for (const juce::var &value : *values) out.push_back(number(value));
   return out;
 }
 
-Knob knob(const juce::var &from) {
-  Knob out{text(from, "name"), number(from["at"]), {}};
+Knob knob(const juce::var &from, double at) {
+  Knob out{text(from, "name"), at, {}};
   for (const juce::var &resistor : list(from, "resistors")) {
-    out.resistors.push_back({text(resistor, "name"), numbers(resistor, "ohms")});
+    out.resistors.push_back({text(resistor, "name"), numbers(resistor["ohms"])});
     if (out.resistors.back().ohms.size() < 2) damaged();
   }
+  return out;
+}
+
+Guitar guitar(const juce::var &from, const PedalFile &file) {
+  Guitar out;
+  out.name = text(from, "name");
+  out.elements = text(from, "elements");
+  out.output = text(from, "output");
+  for (const juce::var &taps : list(from, "taps")) out.taps.push_back(numbers(taps));
+  if (out.taps.empty()) return out;
+  const juce::String usual = text(from, "pot");
+  while (out.usualPot < file.guitarPots.size() && file.guitarPots[out.usualPot].name != usual)
+    out.usualPot++;
+  if (out.usualPot == file.guitarPots.size() || out.taps.size() != file.guitarPots.size()) damaged();
   return out;
 }
 
@@ -51,6 +67,12 @@ size_t PedalFile::guitarCalled(const juce::String &wanted) const {
   return 0;
 }
 
+size_t PedalFile::potCalled(const juce::String &wanted, size_t guitar) const {
+  for (size_t p = 0; p < guitarPots.size(); p++)
+    if (guitarPots[p].name == wanted) return p;
+  return guitars.at(guitar).usualPot;
+}
+
 PedalFile readPedalFile(const juce::File &file) {
   const juce::var from = juce::JSON::parse(file);
   if (from["format"].toString() != kFormat)
@@ -60,11 +82,11 @@ PedalFile readPedalFile(const juce::File &file) {
   PedalFile out;
   out.name = text(from, "name");
   out.engine = text(from, "engine");
-  for (const juce::var &each : list(from, "guitars"))
-    out.guitars.push_back({text(each, "name"), numbers(each, "taps"), text(each, "elements"),
-                           text(each, "output")});
+  for (const juce::var &each : list(from, "guitar_pots")) out.guitarPots.push_back(knob(each, 1));
+  for (const juce::var &each : list(from, "guitars")) out.guitars.push_back(guitar(each, out));
   if (out.guitars.empty()) damaged();
-  for (const juce::var &each : list(from, "knobs")) out.knobs.push_back(knob(each));
+  for (const juce::var &each : list(from, "knobs"))
+    out.knobs.push_back(knob(each, number(each["at"])));
   return out;
 }
 

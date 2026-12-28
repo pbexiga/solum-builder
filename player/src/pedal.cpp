@@ -15,9 +15,9 @@ constexpr double kGlide = 0.01;      // seconds a knob takes to follow
 constexpr double kThere = 1e-5;      // of a turn: close enough to stop gliding
 constexpr int kLookEvery = 10;       // milliseconds between the designer's looks at the knobs
 
-std::string knobNames(const PedalFile &file) {
+std::string knobNames(const std::vector<Knob> &knobs) {
   std::string names;
-  for (const Knob &knob : file.knobs)
+  for (const Knob &knob : knobs)
     for (const KnobResistor &resistor : knob.resistors) names += resistor.name + " ";
   return names;
 }
@@ -35,9 +35,21 @@ double along(const std::vector<double> &table, double turn) {
 
 }  // namespace
 
-Pedal::Pedal(PedalFile file, size_t guitar)
-    : Thread("warp filter"), file_(std::move(file)), plugged_(file_.guitars.at(guitar)), wanted_(file_.knobs.size()) {
-  const std::string knobs = knobNames(file_);
+std::vector<Knob> Pedal::turned(const PedalFile &file, const Plugged &plugged) {
+  std::vector<Knob> out = file.knobs;
+  if (file.guitars.at(plugged.guitar).taps.empty()) return out;
+  out.push_back(file.guitarPots.at(plugged.pot));
+  out.back().at = plugged.volume;
+  return out;
+}
+
+Pedal::Pedal(PedalFile file, Plugged plugged)
+    : Thread("warp filter"),
+      file_(std::move(file)),
+      plugged_(file_.guitars.at(plugged.guitar)),
+      knobs_(turned(file_, plugged)),
+      wanted_(knobs_.size()) {
+  const std::string knobs = knobNames(knobs_);
   engine_.reset(solum_engine_create(plugged_.elements.c_str(), plugged_.output.c_str(), knobs.c_str(),
                                     kRate, 0));
   if (const std::string why = solum_engine_error(engine_.get()); !why.empty()) cantPlay(file_, why);
@@ -46,7 +58,7 @@ Pedal::Pedal(PedalFile file, size_t guitar)
   if (const std::string why = solum_engine_warp_error(designer_.get()); !why.empty())
     cantPlay(file_, why);
 
-  for (size_t k = 0; k < file_.knobs.size(); k++) wanted_[k] = file_.knobs[k].at;
+  for (size_t k = 0; k < knobs_.size(); k++) wanted_[k] = knobs_[k].at;
   at_ = wanted();
   ohmsAt(at_, ohms_);
   if (solum_engine_set_knobs(engine_.get(), ohms_.data()) != 0) cantPlay(file_, "a knob has no ohms");
@@ -62,9 +74,9 @@ Pedal::Pedal(PedalFile file, size_t guitar)
   resting_ = out.back();
   solum_engine_rest(engine_.get());
 
-  if (!plugged_.taps.empty()) {
-    unpickup_.coefficients =
-        new juce::dsp::FIR::Coefficients<double>(plugged_.taps.data(), plugged_.taps.size());
+  if (pickup()) {
+    const std::vector<double> &taps = plugged_.taps.at(plugged.pot);
+    unpickup_.coefficients = new juce::dsp::FIR::Coefficients<double>(taps.data(), taps.size());
     unpickup_.prepare({kRate, static_cast<juce::uint32>(kBlock), 1});
   }
   startThread();
@@ -77,7 +89,7 @@ std::vector<double> Pedal::wanted() const { return {wanted_.begin(), wanted_.end
 void Pedal::ohmsAt(const std::vector<double> &turns, std::vector<double> &ohms) const {
   ohms.clear();  // keeps its memory: the audio thread calls this too
   for (size_t k = 0; k < turns.size(); k++)
-    for (const KnobResistor &resistor : file_.knobs[k].resistors)
+    for (const KnobResistor &resistor : knobs_[k].resistors)
       ohms.push_back(along(resistor.ohms, turns[k]));
 }
 
@@ -121,7 +133,7 @@ void Pedal::glide(int samples) {
 
 void Pedal::process(double *x, int n) {
   takeNewTaps();
-  if (!plugged_.taps.empty())
+  if (pickup())
     for (int j = 0; j < n; j++) x[j] = unpickup_.processSample(x[j]);
   double out[kBlock];
   for (int done = 0; done < n; done += kTurnEvery) {

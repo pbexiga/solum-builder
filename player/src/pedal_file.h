@@ -21,7 +21,9 @@ struct Knob {
 // The pedal with one of the guitars offered plugged in.
 struct Guitar {
   juce::String name;
-  std::vector<double> taps;  // the filter that takes the real pickup out; empty after a buffer
+  size_t usualPot = 0;  // the pickup's, of the file's `guitarPots`
+  // the filter that takes the real pickup out, with each of `guitarPots`; empty after a buffer
+  std::vector<std::vector<double>> taps;
   std::string elements, output;
 };
 
@@ -31,8 +33,12 @@ struct PedalFile {
   std::vector<Guitar> guitars;  // at least one: the first is after a buffer
   std::vector<Knob> knobs;
 
+  std::vector<Knob> guitarPots;  // the guitar's volume pots offered
+
   // Which of `guitars` has this name; the first when none has.
   size_t guitarCalled(const juce::String &wanted) const;
+  // Which of `guitarPots` has this name; the usual one of `guitar` when none has.
+  size_t potCalled(const juce::String &wanted, size_t guitar) const;
 };
 
 // Throws std::runtime_error with a message to show.

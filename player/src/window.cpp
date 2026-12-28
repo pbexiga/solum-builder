@@ -6,11 +6,17 @@
 namespace player {
 namespace {
 
+constexpr int kGuitarButton = 260;
 constexpr int kRow = 28, kGap = 10, kDial = 92, kDials = kDial + 20, kKnobsInRow = 7;
 constexpr double kQuiet = -40;  // dB, where the volume starts every time
 
 const char *const kPedal = "pedal", *const kAmp = "amp", *const kCab = "cab";
-const char *const kCard = "sound card", *const kInterface = "interface dBu", *const kPickup = "pickup";
+const char *const kCard = "sound card", *const kInterface = "interface dBu";
+
+juce::String guitarKey(const char *what, const PedalFile &pedal) {
+  return juce::String("guitar ") + what + ": " + pedal.name;
+}
+
 
 }  // namespace
 
@@ -62,11 +68,34 @@ Main::Main(juce::PropertiesFile &settings) : settings_(settings) {
     sound_.load.startAgain();
   };
 
-  pickup_.setTextWhenNothingSelected("Your guitar's pickup");
-  pickup_.setTooltip("Which pickup is in your guitar, for the pedal to load. Off: as after a buffer");
-  pickup_.setEnabled(false);
-  pickup_.onChange = [this] { changePickup(); };
-  addAndMakeVisible(pickup_);
+  openGuitar_.setClickingTogglesState(true);
+  openGuitar_.setEnabled(false);
+  openGuitar_.onClick = [this] { fit(); };
+  addDial(guitarVolume_, "Guitar volume");
+  guitarVolume_.slider.setRange(0, 10, 0.1);
+  guitarVolume_.slider.setDoubleClickReturnValue(true, 10);
+  guitarVolume_.slider.onValueChange = [this] {
+    plugged_.volume = guitarVolume_.slider.getValue() / 10;
+    pedal_->turnGuitar(plugged_.volume);
+    rememberGuitar();
+    showGuitar();
+  };
+  pickup_.onChange = [this] {
+    const size_t guitar = static_cast<size_t>(pickup_.getSelectedItemIndex());
+    changeGuitar({guitar, drawn_.guitars[guitar].usualPot, plugged_.volume});
+  };
+  pot_.onChange = [this] {
+    changeGuitar({plugged_.guitar, static_cast<size_t>(pot_.getSelectedItemIndex()), plugged_.volume});
+  };
+  pickupName_.setText("Pickup", juce::dontSendNotification);
+  potName_.setText("Volume pot", juce::dontSendNotification);
+  guitarHelp_.setText(
+      "Choose the pickup in your guitar and the pedal loads it. Leave your guitar's own volume at "
+      "10 and turn this one.",
+      juce::dontSendNotification);
+  for (juce::Component *each : std::initializer_list<juce::Component *>{
+           &openGuitar_, &pickup_, &pot_, &pickupName_, &potName_, &guitarHelp_})
+    addAndMakeVisible(each);
 
   addDial(input_, "Amp input");
   input_.slider.setRange(-40, 20, 0.5);  // the builder's own (TRIM_DB)
@@ -174,14 +203,16 @@ void Main::open(const char *key, const juce::File &file, void (Main::*load)(cons
 
 void Main::openPedal(const juce::File &file) {
   PedalFile read = readPedalFile(file);
-  pedal_ = makePedal(read);
+  const Plugged guitar = rememberedGuitar(read);
+  pedal_ = std::make_shared<Pedal>(read, guitar);
+  plugged_ = guitar;
   drawn_ = std::move(read);
   pickup_.clear(juce::dontSendNotification);
-  for (const Guitar &guitar : drawn_.guitars)
-    pickup_.addItem("Pickup: " + guitar.name, pickup_.getNumItems() + 1);
-  pickup_.setSelectedItemIndex(static_cast<int>(drawn_.guitarCalled(settings_.getValue(kPickup))),
-                               juce::dontSendNotification);
-  pickup_.setEnabled(true);
+  for (const Guitar &each : drawn_.guitars) pickup_.addItem(each.name, pickup_.getNumItems() + 1);
+  pot_.clear(juce::dontSendNotification);
+  for (const Knob &each : drawn_.guitarPots) pot_.addItem(each.name, pot_.getNumItems() + 1);
+  openGuitar_.setEnabled(true);
+  showGuitar();
   pedalName_.setText(pedal_->file().name + (pedal_->sameEngine()
                                                 ? juce::String()
                                                 : "  (written for another version of the engine)"),
@@ -202,22 +233,47 @@ void Main::openPedal(const juce::File &file) {
   fit();
 }
 
-std::shared_ptr<Pedal> Main::makePedal(const PedalFile &file) const {
-  return std::make_shared<Pedal>(file, file.guitarCalled(settings_.getValue(kPickup)));
+Plugged Main::rememberedGuitar(const PedalFile &file) const {
+  Plugged out;
+  out.guitar = file.guitarCalled(settings_.getValue(guitarKey("pickup", file)));
+  out.pot = file.potCalled(settings_.getValue(guitarKey("pot", file)), out.guitar);
+  out.volume = juce::jlimit(0.0, 1.0, settings_.getDoubleValue(guitarKey("volume", file), 1));
+  return out;
 }
 
-void Main::changePickup() {
-  settings_.setValue(kPickup, drawn_.guitars[static_cast<size_t>(pickup_.getSelectedItemIndex())].name);
+void Main::rememberGuitar() {
+  settings_.setValue(guitarKey("pickup", drawn_), drawn_.guitars[plugged_.guitar].name);
+  if (pedal_->pickup())
+    settings_.setValue(guitarKey("pot", drawn_), drawn_.guitarPots[plugged_.pot].name);
+  settings_.setValue(guitarKey("volume", drawn_), plugged_.volume);
+}
+
+void Main::changeGuitar(Plugged wanted) {
   try {
     PedalFile here = drawn_;  // its knobs where they are now
     for (size_t k = 0; k < knobs_.size(); k++) here.knobs[k].at = knobs_[k]->slider.getValue() / 100;
-    pedal_ = makePedal(here);
+    pedal_ = std::make_shared<Pedal>(std::move(here), wanted);
+    plugged_ = wanted;
+    rememberGuitar();
+    playBlocks();
   } catch (const std::exception &err) {
     juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon,
-                                           "Can't change the pickup", err.what());
-    return;
+                                           "Can't change the guitar", err.what());
   }
-  playBlocks();
+  showGuitar();
+}
+
+void Main::showGuitar() {
+  const bool pickup = pedal_->pickup();
+  const double volume = 10 * plugged_.volume;
+  pickup_.setSelectedItemIndex(static_cast<int>(plugged_.guitar), juce::dontSendNotification);
+  pot_.setSelectedItemIndex(pickup ? static_cast<int>(plugged_.pot) : -1, juce::dontSendNotification);
+  guitarVolume_.slider.setValue(volume, juce::dontSendNotification);
+  pot_.setEnabled(pickup);
+  guitarVolume_.slider.setEnabled(pickup);
+  openGuitar_.setButtonText(pickup ? "Guitar: " + drawn_.guitars[plugged_.guitar].name + ", volume " +
+                                         juce::String(juce::roundToInt(10 * volume) / 10.0)
+                                   : juce::String("Guitar..."));
 }
 
 void Main::openAmp(const juce::File &file) {
@@ -288,8 +344,8 @@ int Main::knobRows() const {
 }
 
 void Main::fit() {
-  setSize(kGap * 2 + kKnobsInRow * kDial,
-          kGap + 6 * (kRow + kGap) + (knobRows() + 1) * (kDials + kGap));
+  const int dialRows = knobRows() + 1 + (openGuitar_.getToggleState() ? 1 : 0);
+  setSize(kGap * 2 + kKnobsInRow * kDial, kGap + 6 * (kRow + kGap) + dialRows * (kDials + kGap));
   resized();  // the knobs may be new ones though the size is the same
 }
 
@@ -312,7 +368,26 @@ void Main::resized() {
     each.slider.setBounds(place);
   };
 
-  block(openPedal_, pedalName_, &pickup_, 210);
+  block(openPedal_, pedalName_, &openGuitar_, kGuitarButton);
+  const bool guitar = openGuitar_.getToggleState();
+  for (juce::Component *each : std::initializer_list<juce::Component *>{
+           &guitarVolume_.name, &guitarVolume_.slider, &pickup_, &pot_, &pickupName_, &potName_,
+           &guitarHelp_})
+    each->setVisible(guitar);
+  if (guitar) {
+    juce::Rectangle<int> line = row(kDials);
+    dial(guitarVolume_, line.removeFromLeft(kDial));
+    line.removeFromLeft(kGap * 2);
+    const auto choice = [&line](juce::Label &name, juce::ComboBox &box, int width) {
+      juce::Rectangle<int> place = line.removeFromLeft(width);
+      line.removeFromLeft(kGap);
+      name.setBounds(place.removeFromTop(20));
+      box.setBounds(place.removeFromTop(kRow));
+    };
+    choice(pickupName_, pickup_, 180);
+    choice(potName_, pot_, 90);
+    guitarHelp_.setBounds(line);
+  }
   for (size_t k = 0, r = 0; r < static_cast<size_t>(knobRows()); r++) {
     juce::Rectangle<int> line = row(kDials);
     for (int j = 0; j < kKnobsInRow && k < knobs_.size(); j++, k++)

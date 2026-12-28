@@ -19,7 +19,12 @@ puts `solum-player` in `build/player/` (`solum-player.app` on a Mac). On Linux i
 3. **Sound card…**: your interface, the input the guitar is in, 48 kHz, and the smallest buffer that doesn't crackle (64 or 128 samples).
 4. **Interface input level**: the maximum level of the interface's instrument input, in dBu, from its manual, with the input's gain at minimum. It tells the player how many volts your guitar gives. 12 until you change it.
 5. **Pedal…**, **Amp…** (a `.nam`), **Cab…** (an impulse response, WAV). Each is remembered.
-6. **Pickup**, beside the pedal: which pickup is in your guitar. A fuzz loads the pickup it's plugged into, which changes its sound; your interface keeps your real pickup from feeling that. With a pickup chosen, the player takes your pickup's own tone out and lets the pedal load a simulated one like it instead, as Solum Builder's renders do. It doesn't make one guitar sound like another. *Off (buffered)*: your guitar goes in as it comes, as after a buffer, which makes a fuzz much louder and brighter. Your guitar's volume knob only turns the level down either way.
+6. **Guitar…**, beside the pedal, is for pedals that react to the guitar, fuzzes mostly. You can leave it alone: every pedal starts buffered, with your guitar going in as it comes. A fuzz loads the pickup it's plugged into, which changes its sound, and your interface keeps your real pickup from feeling that, so buffered it's much louder and brighter.
+   - **Pickup**: the one in your guitar. The player takes your pickup's own tone out and lets the pedal load a simulated one like it instead, as Solum Builder's renders do. It doesn't make one guitar sound like another.
+   - **Volume pot**: your guitar's. It starts at the usual value for the pickup.
+   - **Guitar volume**: leave your real one at 10 and turn this one, and a fuzz cleans up as it does with a guitar plugged straight in. Your real one only turns the level down.
+
+   It's remembered for each pedal, and the button says what's set.
 7. Turn **Volume** up slowly. It starts at -40 dB every time.
 
 Watch *CPU at worst*: near 100 % the sound breaks up. **Measure again** starts that figure over.
@@ -37,7 +42,7 @@ Watch *CPU at worst*: near 100 % the sound breaks up. **Measure again** starts t
 | `window`, `app` | the window and the sound card |
 | `render` | `solum-player-render`: a WAV through the same chain, with no sound card |
 
-Levels are those of Solum Builder's renders (`solum/audio/render.py`): the capture's `input_level_dbu`, or 12 dBu when it has none, and the amp's Input on top. The pedal's file has its element list once for each pickup, with the filter that takes your real one out first (D-096).
+Levels are those of Solum Builder's renders (`solum/audio/render.py`): the capture's `input_level_dbu`, or 12 dBu when it has none, and the amp's Input on top. The pedal's file has its element list once for each pickup, with the filters that take your real one out first, one for each volume pot (D-096).
 
 `make player-test` plays the same clip through `solum-player-render` and through Python, and fails when the difference is louder than 80 dB under the sound. It runs on Linux, after `make player`; `make check` never builds or tests the player.
 

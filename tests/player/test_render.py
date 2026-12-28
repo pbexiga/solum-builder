@@ -29,6 +29,7 @@ ROOT = Path(__file__).parents[2]
 RENDER = ROOT / "build" / "player" / "solum-player-render"
 CAPTURES = ROOT / "tests" / "fixtures" / "nam"
 CLOSE_DB = -80.0  # the difference's loudness under the sound's
+PAF = "PAF humbucker"
 INTERFACE = 14.0  # dBu, not the default, so a player that ignored it would fail
 
 
@@ -115,29 +116,51 @@ def test_the_whole_chain(sim: Simulator, name: str, tmp_path: Path) -> None:
     assert_same(ours, theirs)
 
 
-@pytest.mark.parametrize("name", ["fuzz-face", "ts808"])
-def test_the_pickup_chosen_is_loaded_by_the_pedal(
-    sim: Simulator, name: str, tmp_path: Path
-) -> None:
-    """Whatever is drawn: the real guitar's colour out, then the chosen pickup into the pedal.
+def through_paf(sim: Simulator, name: str, x: Samples, pot: str, volume: float) -> Samples:
+    """Python's: the real guitar's colour out, its volume up, then a PAF into the pedal.
     What `undo_taps` does to the sound is `test_audio_render.py`'s."""
-    x = clip()
-    paf = next(p for p in pickup_guide(ROOT / "library").pickups if p.kind == "paf")
+    paf = next(p for p in pickup_guide(ROOT / "library").pickups if p.name == PAF)
     circuit = load_circuit(ROOT / "library" / "starters" / f"{name}.json").with_part(
-        "IN", source="pickup", pickup={"r": paf.r, "l": paf.l, "c": paf.c}, volume=paf.volume,
-        cable=3.0,
+        "IN", source="pickup", pickup={"r": paf.r, "l": paf.l, "c": paf.c}, volume=pot, cable=3.0,
+        rotation=1.0,
     )  # fmt: skip
     guitar = input_part(circuit)
     assert guitar is not None
     volts = np.convolve(x * full_scale_volts(INTERFACE), undo_taps(sim, guitar))[: len(x)]
-    player = Player(sim, circuit, rate=RATE)
+    player = Player(sim, circuit.with_part("IN", rotation=volume), rate=RATE)
     resting = player.play(np.zeros(256))[-1]
-    theirs = through_amp(player.play(volts) - resting, None, None)[0]
+    return through_amp(player.play(volts) - resting, None, None)[0]
+
+
+@pytest.mark.parametrize("name", ["fuzz-face", "ts808"])
+def test_the_pickup_chosen_is_loaded_by_the_pedal(
+    sim: Simulator, name: str, tmp_path: Path
+) -> None:
+    """Whatever guitar is drawn."""
+    x = clip()
+    theirs = through_paf(sim, name, x, "500k", 1.0)
     pedal = f"--pedal={pedal_file(sim, name, tmp_path)}"
-    assert_same(played(tmp_path, x, pedal, f"--pickup={paf.name}"), theirs)
+    assert_same(played(tmp_path, x, pedal, f"--pickup={PAF}"), theirs)
     off = played(tmp_path, x, pedal)
     apart = np.sqrt(np.mean((off - theirs) ** 2) / np.mean(theirs**2))
     assert apart > 0.5 if name == "fuzz-face" else apart < 0.2
+
+
+@pytest.mark.parametrize("pot", ["250k", "500k", "1M"])
+def test_the_guitars_volume_pot(sim: Simulator, pot: str, tmp_path: Path) -> None:
+    x = clip()
+    pedal = f"--pedal={pedal_file(sim, 'fuzz-face', tmp_path)}"
+    ours = played(tmp_path, x, pedal, f"--pickup={PAF}", f"--pot={pot}", "--guitar-volume=80")
+    assert_same(ours, through_paf(sim, "fuzz-face", x, pot, 0.8))
+
+
+def test_the_guitars_volume_turned_while_playing(sim: Simulator, tmp_path: Path) -> None:
+    x = np.concatenate([clip(), clip()])
+    pedal = f"--pedal={pedal_file(sim, 'fuzz-face', tmp_path)}"
+    during = played(tmp_path, x, pedal, f"--pickup={PAF}", "--turn-guitar=0")
+    half = len(x) // 2
+    assert np.abs(during[:half]).max() > 0.01
+    assert np.abs(during[-RATE // 10 :]).max() < 0.01 * np.abs(during[:half]).max()
 
 
 def test_with_no_pickup_the_guitar_comes_as_after_a_buffer(sim: Simulator, tmp_path: Path) -> None:
@@ -249,6 +272,8 @@ def test_files_it_cant_play_are_refused_in_plain_english(sim: Simulator, tmp_pat
     pedal = json.loads(pedal_file(sim, "ts808", tmp_path).read_text())
     odd = tmp_path / "odd.solum"
     odd.write_text(json.dumps(pedal | {"guitars": []}))
+    assert "is damaged" in refused(tmp_path, f"--pedal={odd}")
+    odd.write_text(json.dumps(pedal | {"guitar_pots": []}))
     assert "is damaged" in refused(tmp_path, f"--pedal={odd}")
     pedal["guitars"][0]["elements"] += "Z Z1 in 0 1\n"
     odd.write_text(json.dumps(pedal))

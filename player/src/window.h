@@ -55,8 +55,11 @@ class Main : public juce::Component, private juce::Timer {
   void openPedal(const juce::File &file);
   void openAmp(const juce::File &file);
   void openCab(const juce::File &file);
-  void changePickup();
-  std::shared_ptr<Pedal> makePedal(const PedalFile &file) const;
+  // The guitar this pedal had the last time: buffered when it's new.
+  Plugged rememberedGuitar(const PedalFile &file) const;
+  void rememberGuitar();
+  void changeGuitar(Plugged wanted);  // another pickup or pot: makes the pedal again
+  void showGuitar();
   void playBlocks();
   void openSoundCard();
   juce::String cardText() const;
@@ -67,6 +70,7 @@ class Main : public juce::Component, private juce::Timer {
   Sound sound_;
   juce::AudioDeviceManager cards_;
   PedalFile drawn_;  // the pedal's file, as read
+  Plugged plugged_;
   std::shared_ptr<Pedal> pedal_;
   std::shared_ptr<Amp> amp_ = std::make_shared<Amp>();
   std::shared_ptr<Cab> cab_;
@@ -75,8 +79,10 @@ class Main : public juce::Component, private juce::Timer {
   juce::TextButton openPedal_{"Pedal..."}, openAmp_{"Amp..."}, openCab_{"Cab..."};
   juce::Label pedalName_, ampName_, cabName_;
   juce::ToggleButton ampOn_{"On"}, cabOn_{"On"};
-  juce::ComboBox pickup_;
-  juce::TooltipWindow tips_{this};
+  juce::TextButton openGuitar_{"Guitar..."};  // shows and hides the row of these five
+  Dial guitarVolume_;
+  juce::ComboBox pickup_, pot_;
+  juce::Label pickupName_, potName_, guitarHelp_;
   std::vector<std::unique_ptr<Dial>> knobs_;
   Dial input_, volume_, interface_;
   juce::Label interfaceHelp_, card_, load_, muted_;

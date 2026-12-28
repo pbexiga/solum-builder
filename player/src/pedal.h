@@ -13,18 +13,27 @@
 
 namespace player {
 
+// The guitar in front of the pedal.
+struct Plugged {
+  size_t guitar = 0;  // of the file's `guitars`
+  size_t pot = 0;     // of its `guitarPots`, for a guitar with a pickup
+  double volume = 1;  // that pot's place, 0 to 1
+};
+
 // A drawn circuit played by solum-engine: the guitar's volts in, the amp's volts out. Its own
 // thread designs the warp filter again when a knob has moved.
 class Pedal : public Block, private juce::Thread {
  public:
   // Takes tens of milliseconds. Throws std::runtime_error with a message to show.
-  Pedal(PedalFile file, size_t guitar);
+  Pedal(PedalFile file, Plugged plugged);
   ~Pedal() override;
 
   void process(double *x, int n) override;
 
   const PedalFile &file() const { return file_; }
   void turn(size_t knob, double rotation) { wanted_[knob] = rotation; }  // any thread
+  void turnGuitar(double rotation) { if (pickup()) wanted_.back() = rotation; }  // any thread
+  bool pickup() const { return !plugged_.taps.empty(); }
   bool muted() const { return muted_; }                                  // any thread
   // The file was checked with this very solum-engine.
   bool sameEngine() const { return file_.engine == solum_engine_source(); }
@@ -37,6 +46,7 @@ class Pedal : public Block, private juce::Thread {
   using Taps = std::array<double, SOLUM_ENGINE_WARP_TAPS>;
 
   void run() override;
+  static std::vector<Knob> turned(const PedalFile &file, const Plugged &plugged);
   std::vector<double> wanted() const;
   void glide(int samples);
   void takeNewTaps();
@@ -44,7 +54,8 @@ class Pedal : public Block, private juce::Thread {
   void ohmsAt(const std::vector<double> &turns, std::vector<double> &ohms) const;
 
   const PedalFile file_;
-  const Guitar &plugged_;  // one of the file's
+  const Guitar &plugged_;          // one of the file's
+  const std::vector<Knob> knobs_;  // the file's, then the guitar's volume when it has a pickup
   std::unique_ptr<solum_engine, Free> engine_;
   std::unique_ptr<solum_engine_warp, Free> designer_;  // only its thread's, once playing
   std::vector<std::atomic<double>> wanted_;            // each knob, 0 to 1

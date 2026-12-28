@@ -20,6 +20,8 @@ const char *const kUsage =
     "  --knob=NAME:PERCENT   a pedal's knob, instead of where it's drawn (as often as needed)\n"
     "  --turn=NAME:PERCENT   the same, turned there halfway through\n"
     "  --pickup=NAME         the guitar's, of those in the file (Off)\n"
+    "  --pot=NAME            its volume pot: 250k, 500k or 1M (the pickup's usual one)\n"
+    "  --guitar-volume=PERCENT, --turn-guitar=PERCENT  the pot's place, and halfway through\n"
     "  --interface=DBU       the interface's input level (12)\n"
     "  --input=DB            the amp's Input (0)\n"
     "  --volume=DB           (0)\n"
@@ -82,9 +84,12 @@ void render(const juce::ArgumentList &args) {
   std::shared_ptr<player::Pedal> pedal;
   if (const juce::String path = args.getValueForOption("--pedal"); path.isNotEmpty()) {
     player::PedalFile drawn = player::readPedalFile(file(path));
-    const size_t guitar = drawn.guitarCalled(args.getValueForOption("--pickup"));
+    player::Plugged plugged;
+    plugged.guitar = drawn.guitarCalled(args.getValueForOption("--pickup"));
+    plugged.pot = drawn.potCalled(args.getValueForOption("--pot"), plugged.guitar);
+    plugged.volume = number(args, "--guitar-volume", 100) / 100;
     for (const auto &[k, at] : knobs(drawn, "knob", args)) drawn.knobs[k].at = at;
-    blocks.push_back(pedal = std::make_shared<player::Pedal>(std::move(drawn), guitar));
+    blocks.push_back(pedal = std::make_shared<player::Pedal>(std::move(drawn), plugged));
   }
   const juce::String capture = args.getValueForOption("--amp");
   const auto amp = capture.isEmpty() ? std::make_shared<player::Amp>()
@@ -111,8 +116,10 @@ void render(const juce::ArgumentList &args) {
       turned = true;
       const auto turns = knobs(pedal->file(), "turn", args);
       for (const auto &[k, at] : turns) pedal->turn(k, at);
+      const bool guitar = args.containsOption("--turn-guitar");
+      if (guitar) pedal->turnGuitar(number(args, "--turn-guitar", 100) / 100);
       // this runs faster than time: let the pedal's thread design its filter, as it would live
-      if (!turns.empty()) juce::Thread::sleep(200);
+      if (guitar || !turns.empty()) juce::Thread::sleep(200);
     }
     const auto block = player::Load::Clock::now();
     const int n = juce::jmin(buffer, length - j);

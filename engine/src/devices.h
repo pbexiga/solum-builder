@@ -1,7 +1,7 @@
 // The nonlinear parts. Each has one or two ports; from the ports' volts it gives their currents
 // and the slopes of those currents. `amps[port]` flows into the port; `slopes[2 * port + q]` is
-// d amps[port] / d volts of the even (q 0) or odd (q 1) port of the pair it is in. A device with two
-// ports has them on such a pair.
+// d amps[port] / d volts of the even (q 0) or odd (q 1) port of the pair it is in. A device
+// with two ports has them on such a pair.
 #pragma once
 #include <vector>
 

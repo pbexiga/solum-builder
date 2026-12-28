@@ -232,8 +232,6 @@ def test_the_dearest_starters_settle_in_few_steps(sim: Simulator, name: str) -> 
 
 
 BUSIEST = 0.40  # of a core of the maintainer's Ryzen 7 5800X3D, at any knobs (D-1017)
-# starter → what it misses the mark by, with room for the timing to wander (D-1020)
-COST_MISSES = {"boss-bd2-aion": 0.48}
 
 
 @pytest.mark.timing
@@ -248,4 +246,4 @@ def test_a_loud_notes_busiest_block(sim: Simulator, path: Path) -> None:
     for knobs in settings:
         player.turn(knobs)
         dearest = max(dearest, cost(player).busiest)
-    assert dearest < COST_MISSES.get(path.stem, BUSIEST)
+    assert dearest < BUSIEST

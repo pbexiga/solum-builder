@@ -60,13 +60,13 @@ This is known as nodal state-space or the *DK method*, a known one in the litera
 
 **Capacitors across a junction cost nothing extra.** Every transistor and most diodes carry one or two small capacitors straight across their ports. The solver works out a port's volts anyway, so such a capacitor's next state is one multiplication, and it needs no row or column in the big matrix. On a BD-2 that takes 28 of 57 states out, on the Aion's 26 of 56.
 
-**The small drift is always counted.** The carried inverse follows a slope only when it has moved by a tenth. What the rest has drifted by goes into each step as a correction, however small, and on a sample's last step twice more, for what the drift does to its own correction. Volts and currents are corrected together: put right on one side only, a circuit with much gain amplified the difference and couldn't be solved. Before this, a compressor's faint even harmonics came out up to 1.8 dB wrong at some levels, and a BD-2's note, dying away, was for a moment only 20 dB clear of the error.
+**The small drift is always counted.** The carried inverse follows a slope only when it has moved by a tenth. What the rest has drifted by goes into each step as a correction, however small, and on a sample's last step up to twice more, for what the drift does to its own correction, unless that is worth less than 10 microvolts. Volts and currents are corrected together: put right on one side only, a circuit with much gain amplified the difference and couldn't be solved. Before this, a compressor's faint even harmonics came out up to 1.8 dB wrong at some levels, and a BD-2's note, dying away, was for a moment only 20 dB clear of the error.
 
-**Four at a time, everywhere it counts.** Matrix products keep their sums in registers from the first column to the last, up to eight corrections go into the inverse in one pass, a transistor's four slopes are stored side by side, and a device's two ports always start on an even number so that a pair is never split. A transistor's knee, a power near 1, is a short series and not a logarithm and an exponential. The exponents its cards need are worked out once, when the engine is made.
+**Four at a time, everywhere it counts,** or two on a processor that takes two: a compiler keeps a wider vector in memory, not in registers, which cost the plain build a third. Matrix products keep their sums in registers from the first column to the last, up to eight corrections go into the inverse in one pass, a transistor's four slopes are stored side by side, and a device's two ports always start on an even number so that a pair is never split. A transistor's knee, a power near 1, is a short series and not a logarithm and an exponential. The exponents its cards need are worked out once, when the engine is made.
 
 **It fails safely.** A sample that still can't be solved is skipped: the circuit stands still for it. The work is bounded too, at 24 steps a sample averaged over 128, so a hopeless circuit can't take the processor with it. When more than a millisecond of samples close together went unsolved, **the output is muted**: it fades out in 2 ms, and opens again a quarter of a second after the last trouble. If a value runs away or a NaN comes in, the engine goes back to rest and mutes at once. The mute goes by the solver failing, never by how loud the sound is.
 
-**Two builds for PCs.** The AVX2 build costs about 0.4 times as much, and an old processor can't run it. So both exist, and the plain one says which to load.
+**Two builds for PCs.** The AVX2 build costs about a third as much, and an old processor can't run it. So both exist, and the plain one says which to load.
 
 The record of each choice, with its measurements and what was turned down, is in Solum Builder's `docs/DECISIONS.md` (D-1001 to D-1018, D-1020).
 
@@ -113,18 +113,18 @@ Percent of one core of a Ryzen 7 5800X3D, AVX2 build, a hard-picked note of 1 V.
 
 | | Usual | Busiest |
 |---|---|---|
-| BD-2 (Aion) | 11 | 41 |
-| BD-2 | 10 | 36 |
-| Archibald (tube preamp) | 6 | 28 |
-| Black Eye (tube preamp) | 9 | 26 |
+| BD-2 (Aion) | 10 | 39 to 40 |
+| BD-2 | 10 | 33 |
+| Archibald (tube preamp) | 6 | 29 |
+| Black Eye (tube preamp) | 9 | 25 |
 | DS-1 | 6 | 21 |
-| Dyna Comp | 4 to 5 | 13 to 19 |
-| Klon | 4 to 5 | 12 to 16 |
+| Dyna Comp | 4 to 6 | 13 to 18 |
+| Klon | 4 to 5 | 11 to 16 |
 | Tube Screamer | 3 | 8 |
 | Big Muff | 3 to 4 | 6 to 8 |
-| Fuzz Face | 3 | 7 |
+| Fuzz Face | 3 | 6 |
 
-Every other starter pedal is at 21 or less.
+Every other starter pedal is at 21 or less. **The plain build**, for PCs without AVX2, costs about three times as much on the same processor: a BD-2 94 in its busiest block, a DS-1 47.
 
 ### Several pedals at once
 
@@ -132,18 +132,18 @@ Every other starter pedal is at 21 or less.
 
 | Chain on one core | Usual | Busiest |
 |---|---|---|
-| Tube Screamer, Big Muff, DS-1, Rat | 20 | 44 |
-| Klon, Tube Screamer, BD-2 (Aion) | 25 | 61 |
-| Two BD-2s (Aion), at their dearest | 25 | 79 |
-| Dyna Comp, Tube Screamer, BD-2, Big Muff, Klon, Black Eye | 38 | 95 |
+| Tube Screamer, Big Muff, DS-1, Rat | 18 | 42 |
+| Klon, Tube Screamer, BD-2 (Aion) | 23 | 58 |
+| Two BD-2s (Aion), at their dearest | 25 | 77 |
+| Dyna Comp, Tube Screamer, BD-2, Big Muff, Klon, Black Eye | 36 | 92 |
 
-Knobs as drawn but for the third. **A pedal costs more when another drives it harder:** a BD-2 with 2.2 V from the one before takes 52 in its busiest block, and 40 with the guitar's 1 V. The last chain leaves nothing for an amp and a cab on the same core.
+Knobs as drawn but for the third. **A pedal costs more when another drives it harder:** a BD-2 with 2.2 V from the one before takes about 50 in its busiest block, and 39 with the guitar's 1 V. The last chain leaves nothing for an amp and a cab on the same core.
 
-**On cores of their own** they hardly notice each other: eight BD-2s (Aion) on eight cores each take 41 in their busiest block, one alone 39. Engines share nothing, so an app may give each its own thread; a pedal that waits for the one before then adds a block of delay.
+**On cores of their own** they hardly notice each other: eight BD-2s (Aion) on eight cores each take 40 in their busiest block, one alone 38. Engines share nothing, so an app may give each its own thread; a pedal that waits for the one before then adds a block of delay.
 
 ### In a browser
 
-These figures are from before the last round of savings (D-1020), and are to be measured again. The same source built to WebAssembly (`build.sh PREFIX WORKDIR wasm`) costs about twice the AVX2 build on a PC, a fifth more than the native one on Apple's M4 Pro, and plays a hard-picked note the same, within a millionth of the peak. Timed inside the browser's audio thread, playing live, in its own blocks of 128 samples at 48 kHz (2.7 ms to work one out). Percent of one core, the 1 V note: the average with the knobs as drawn, then the busiest block at the dearest knobs found.
+These figures are from before the last round of savings (D-1020), and are to be measured again: in Node, which runs what Chromium does, that took a third off (the Aion BD-2's busiest 64 samples from 123 to 84 on the PC). The same source built to WebAssembly (`build.sh PREFIX WORKDIR wasm`) costs about twice the AVX2 build on a PC, a fifth more than the native one on Apple's M4 Pro, and plays a hard-picked note the same, within a millionth of the peak. Timed inside the browser's audio thread, playing live, in its own blocks of 128 samples at 48 kHz (2.7 ms to work one out). Percent of one core, the 1 V note: the average with the knobs as drawn, then the busiest block at the dearest knobs found.
 
 | | PC: native | PC: Chromium 161 | PC: Firefox 160 | Mac: native | Mac: Safari 27 |
 |---|---|---|---|---|---|

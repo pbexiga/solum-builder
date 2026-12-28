@@ -18,6 +18,7 @@ constexpr double kSlack = .1;        // how far slopes may drift before the inve
 constexpr double kTightSlack = 1e-3; // the same once a sample is slow to settle
 constexpr int kLooseSteps = 3;
 constexpr int kLastPasses = 2;       // see carried_step
+constexpr double kWorthwhile = 1e-5; // volts; a pass worth less is left out
 constexpr double kLeastOhms = 1e-3;  // keeps a port with none out of a division
 constexpr int kStageSteps = 20;      // more only cycles: half the stage gets there sooner
 constexpr double kLeastStage = 1e-6;
@@ -67,9 +68,6 @@ bool eliminate_rows_of(int width, double *a, double *x, const int *on, int n_on,
   else return eliminate_rows_of<W + 4>(width, a, x, on, n_on, off, n_off);
 }
 
-// Each pair's even one twice, or its odd one.
-Vec4 evens(Vec4 x) { return __builtin_shufflevector(x, x, 0, 0, 2, 2); }
-Vec4 odds(Vec4 x) { return __builtin_shufflevector(x, x, 1, 1, 3, 3); }
 
 }  // namespace
 
@@ -298,18 +296,15 @@ void PortSolver::start_inverse() {
 // inverse's own block of a pair times the drift.
 void PortSolver::find_moved(double slack) {
   std::uint64_t rows[2] = {0, 0};
-  const Vec4 most = all4(slack);
-  const Int4 bits = {1, 2, 4, 8};
-  for (int j = 0; j < ports_; j += 4) {  // a port's two slopes are side by side
-    const Vec4 a = load4(&slopes_[2 * j]), b = load4(&slopes_[2 * j + 4]);
-    const Vec4 drift[2] = {__builtin_shufflevector(a, b, 0, 2, 4, 6) - load4(&followed_[0][j]),
-                           __builtin_shufflevector(a, b, 1, 3, 5, 7) - load4(&followed_[1][j])};
-    const Vec4 from_even = load4(&within_[0][j]), from_odd = load4(&within_[1][j]);
+  for (int j = 0; j < ports_; j += kWide) {  // a port's two slopes are side by side
+    const Wide a = load_wide(&slopes_[2 * j]), b = load_wide(&slopes_[2 * j + kWide]);
+    const Wide drift[2] = {evens_of(a, b) - load_wide(&followed_[0][j]),
+                           odds_of(a, b) - load_wide(&followed_[1][j])};
+    const Wide from_even = load_wide(&within_[0][j]), from_odd = load_wide(&within_[1][j]);
     for (int q = 0; q < 2; q++) {
-      store4(work_.drift[q] + j, drift[q]);
-      const Vec4 worth = abs4(from_even * evens(drift[q]) + from_odd * odds(drift[q]));
-      const Int4 over = (worth > most) & bits;
-      rows[q] |= (std::uint64_t)((over[0] + over[1]) + (over[2] + over[3])) << j;
+      store_wide(work_.drift[q] + j, drift[q]);
+      const Wide worth = abs_wide(from_even * evens(drift[q]) + from_odd * odds(drift[q]));
+      rows[q] |= (std::uint64_t)above(worth, slack) << j;
     }
   }
   constexpr std::uint64_t kEven = 0x5555555555555555;
@@ -441,9 +436,10 @@ void PortSolver::measure_within() {
 // y = z + slopes x, slopes[q][port] a port's to the even (0) or odd (1) port of its pair.
 void PortSolver::through(const double *g0, const double *g1, const double *x, const double *z,
                          double *y) const {
-  for (int j = 0; j < ports_; j += 4) {
-    const Vec4 v = load4(x + j);
-    store4(y + j, load4(z + j) + load4(g0 + j) * evens(v) + load4(g1 + j) * odds(v));
+  for (int j = 0; j < ports_; j += kWide) {
+    const Wide v = load_wide(x + j);
+    store_wide(y + j,
+               load_wide(z + j) + load_wide(g0 + j) * evens(v) + load_wide(g1 + j) * odds(v));
   }
 }
 
@@ -452,47 +448,55 @@ bool PortSolver::carried_step(const double *open, double *volts, double *amps, d
   const double *device_amps = work_.device_amps;
   const double *g0 = followed_[0].data(), *g1 = followed_[1].data();
   double *next = work_.next, *step = work_.step, *total = work_.total, *missed = work_.missed;
-  for (int j = 0; j < rows; j += 4) {
-    store4(next + j, load4(open + j));
-    store4(step + j, load4(open + j) - load4(volts + j));
+  for (int j = 0; j < rows; j += kWide) {
+    store_wide(next + j, load_wide(open + j));
+    store_wide(step + j, load_wide(open + j) - load_wide(volts + j));
   }
   through(g0, g1, step, device_amps, total);
   add_product(next, inverse_.data(), rows, rows, total, ports_);
 
   // what the drift too small for the inverse to follow would have added
-  for (int j = 0; j < rows; j += 4) store4(step + j, load4(next + j) - load4(volts + j));
+  for (int j = 0; j < rows; j += kWide)
+    store_wide(step + j, load_wide(next + j) - load_wide(volts + j));
   through(work_.drift[0], work_.drift[1], step, work_.zero, missed);
   add_product(next, inverse_.data(), rows, rows, missed, ports_);
 
-  Vec4 far = all4(0), moved = all4(0);
-  for (int j = 0; j < rows; j += 4) {
-    const Vec4 to = load4(next + j), by = to - load4(volts + j), size = abs4(by);
-    store4(step + j, by);
-    moved = max4(moved, size);
-    far = max4(far, max4(size - load4(&free_[j]), load4(&floor_[j]) - to));
+  Wide far = wide(0), moved = wide(0);
+  for (int j = 0; j < rows; j += kWide) {
+    const Wide to = load_wide(next + j), by = to - load_wide(volts + j), size = abs_wide(by);
+    store_wide(step + j, by);
+    moved = max_wide(moved, size);
+    far = max_wide(far, max_wide(size - load_wide(&free_[j]), load_wide(&floor_[j]) - to));
   }
   bool last = true;
-  if (largest(far) > 0) {
+  if (largest_of(far) > 0) {
     last = devices_.limit(volts, next) < kSettled;
     for (int j = 0; j < ports_; j++) step[j] = next[j] - volts[j];
-    moved = all4(tolerance);
+    moved = wide(tolerance);
   }
-  if (last && largest(moved) >= tolerance) last = settled(next, step, resistance_, tolerance);
+  if (last && largest_of(moved) >= tolerance) last = settled(next, step, resistance_, tolerance);
   // The answer: again for what the drift does to its own correction, volts and amps together.
   for (int pass = 0; last && pass < kLastPasses; pass++) {
     double *wanted = work_.kept, *more = work_.residual;
     through(work_.drift[0], work_.drift[1], step, work_.zero, wanted);
-    for (int j = 0; j < rows; j += 4) store4(more + j, load4(wanted + j) - load4(missed + j));
+    Wide worth = wide(0);
+    for (int j = 0; j < rows; j += kWide) {
+      const Wide by = load_wide(wanted + j) - load_wide(missed + j);
+      store_wide(more + j, by);
+      worth = max_wide(worth, abs_wide(by) * load_wide(&resistance_[j]));
+    }
+    if (largest_of(worth) < kWorthwhile) break;
     add_product(next, inverse_.data(), rows, rows, more, ports_);
-    for (int j = 0; j < rows; j += 4) {
-      store4(missed + j, load4(wanted + j));
-      store4(step + j, load4(next + j) - load4(volts + j));
+    for (int j = 0; j < rows; j += kWide) {
+      store_wide(missed + j, load_wide(wanted + j));
+      store_wide(step + j, load_wide(next + j) - load_wide(volts + j));
     }
   }
-  for (int j = 0; j < rows; j += 4) store4(volts + j, load4(next + j));
+  for (int j = 0; j < rows; j += kWide) store_wide(volts + j, load_wide(next + j));
   if (!last) return false;
   through(g0, g1, step, device_amps, amps);
-  for (int j = 0; j < rows; j += 4) store4(amps + j, load4(amps + j) + load4(missed + j));
+  for (int j = 0; j < rows; j += kWide)
+    store_wide(amps + j, load_wide(amps + j) + load_wide(missed + j));
   return true;
 }
 

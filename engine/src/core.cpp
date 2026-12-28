@@ -186,7 +186,7 @@ double Core::probe_volts(int probe) const {
   const int row = m.first_probe() + probe;
   double volts = m.constant()[row];
   for (int j = 0; j < m.states; j++) volts += m.column(j)[row] * state_[j];
-  for (int k = 0; k < m.ports; k++) 
+  for (int k = 0; k < m.ports; k++)
     volts += m.kernel()[(std::size_t)k * m.stride + row] * (amps_[k] - held_[k]);
   return volts;
 }

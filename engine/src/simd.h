@@ -74,27 +74,73 @@ static inline Vec4 log4(Vec4 x) {
   return 2. * f * series + e * 0.6931471805599453;
 }
 
-// `Tall` fours of rows of y += matrix x: y stays in registers from the first column to the last.
+// As many doubles as the processor takes at once, for the loops that matter most: a Vec4 that has
+// to be split the compiler keeps in memory, and not in registers. Pairs are never split.
+#if defined(__AVX__)
+typedef Vec4 Wide;
+typedef Int4 WideInt;
+#else
+typedef double Wide __attribute__((vector_size(16)));
+typedef long long WideInt __attribute__((vector_size(16)));
+#endif
+constexpr int kWide = sizeof(Wide) / sizeof(double);
+#if defined(__aarch64__)
+constexpr int kTallest = 16;  // Wides of sums kept in registers: half of what there are
+#else
+constexpr int kTallest = 8;
+#endif
+
+static inline Wide load_wide(const double *p) {
+  Wide x;
+  std::memcpy(&x, p, sizeof x);
+  return x;
+}
+static inline void store_wide(double *p, Wide x) { std::memcpy(p, &x, sizeof x); }
+static inline Wide wide(double x) { return x - Wide{}; }  // x in each
+static inline Wide abs_wide(Wide x) { return (Wide)((WideInt)x & 0x7fffffffffffffffLL); }
+static inline Wide max_wide(Wide x, Wide y) { return x > y ? x : y; }
+// Each pair's even one twice, or its odd one; and two Wides' even ones, or their odd ones.
+#if defined(__AVX__)
+static inline Wide evens(Wide x) { return __builtin_shufflevector(x, x, 0, 0, 2, 2); }
+static inline Wide odds(Wide x) { return __builtin_shufflevector(x, x, 1, 1, 3, 3); }
+static inline Wide evens_of(Wide x, Wide y) { return __builtin_shufflevector(x, y, 0, 2, 4, 6); }
+static inline Wide odds_of(Wide x, Wide y) { return __builtin_shufflevector(x, y, 1, 3, 5, 7); }
+static inline double largest_of(Wide x) { return largest(x); }
+// A bit for every one that is above.
+static inline unsigned above(Wide x, double y) {
+  const WideInt bits = {1, 2, 4, 8}, over = (x > y) & bits;
+  return (unsigned)((over[0] + over[1]) + (over[2] + over[3]));
+}
+#else
+static inline Wide evens(Wide x) { return __builtin_shufflevector(x, x, 0, 0); }
+static inline Wide odds(Wide x) { return __builtin_shufflevector(x, x, 1, 1); }
+static inline Wide evens_of(Wide x, Wide y) { return __builtin_shufflevector(x, y, 0, 2); }
+static inline Wide odds_of(Wide x, Wide y) { return __builtin_shufflevector(x, y, 1, 3); }
+static inline double largest_of(Wide x) { return x[0] > x[1] ? x[0] : x[1]; }
+static inline unsigned above(Wide x, double y) { return (x[0] > y) | (x[1] > y) << 1; }
+#endif
+
+// `Tall` Wides of rows of y += matrix x: y stays in registers from the first column to the last.
 template <int Tall>
 static inline void add_product_tile(double *__restrict y, const double *__restrict matrix,
                                     int stride, const double *__restrict x, int columns) {
-  Vec4 sum[Tall];
-  for (int q = 0; q < Tall; q++) sum[q] = load4(y + 4 * q);
-  for (int c = 0; c < columns; c++, matrix += stride) {
-    const Vec4 by = all4(x[c]);
-    for (int q = 0; q < Tall; q++) sum[q] += load4(matrix + 4 * q) * by;
-  }
-  for (int q = 0; q < Tall; q++) store4(y + 4 * q, sum[q]);
+  Wide sum[Tall];
+  for (int q = 0; q < Tall; q++) sum[q] = load_wide(y + kWide * q);
+  for (int c = 0; c < columns; c++, matrix += stride)
+    for (int q = 0; q < Tall; q++) sum[q] += load_wide(matrix + kWide * q) * x[c];
+  for (int q = 0; q < Tall; q++) store_wide(y + kWide * q, sum[q]);
 }
 
 // y += matrix x, the matrix by columns `stride` apart. Most of the engine's time is spent here.
+template <int Tall = kTallest>
 static inline void add_product(double *__restrict y, const double *__restrict matrix, int rows,
                                int stride, const double *__restrict x, int columns) {
+  constexpr int kRows = Tall * kWide;
   int r = 0;
-  for (; r + 32 <= rows; r += 32) add_product_tile<8>(y + r, matrix + r, stride, x, columns);
-  if (r + 16 <= rows) add_product_tile<4>(y + r, matrix + r, stride, x, columns), r += 16;
-  if (r + 8 <= rows) add_product_tile<2>(y + r, matrix + r, stride, x, columns), r += 8;
-  if (r < rows) add_product_tile<1>(y + r, matrix + r, stride, x, columns);
+  for (; r + kRows <= rows; r += kRows)
+    add_product_tile<Tall>(y + r, matrix + r, stride, x, columns);
+  if constexpr (kRows > 4)
+    if (r < rows) add_product<Tall / 2>(y + r, matrix + r, rows - r, stride, x, columns);
 }
 
 // matrix += left right^T for `Many` pairs of vectors, `room` apart.
@@ -102,26 +148,25 @@ template <int Many, int Tall>
 static inline void add_outer_tile(double *__restrict matrix, int stride, int columns,
                                   const double *__restrict left, const double *__restrict right,
                                   int room) {
-  Vec4 u[Many][Tall];
+  Wide u[Many][Tall];
   for (int k = 0; k < Many; k++)
-    for (int q = 0; q < Tall; q++) u[k][q] = load4(left + k * room + 4 * q);
+    for (int q = 0; q < Tall; q++) u[k][q] = load_wide(left + k * room + kWide * q);
   for (int c = 0; c < columns; c++, matrix += stride) {
-    Vec4 at[Tall];
-    for (int q = 0; q < Tall; q++) at[q] = load4(matrix + 4 * q);
-    for (int k = 0; k < Many; k++) {
-      const Vec4 by = all4(right[k * room + c]);
-      for (int q = 0; q < Tall; q++) at[q] += u[k][q] * by;
-    }
-    for (int q = 0; q < Tall; q++) store4(matrix + 4 * q, at[q]);
+    Wide at[Tall];
+    for (int q = 0; q < Tall; q++) at[q] = load_wide(matrix + kWide * q);
+    for (int k = 0; k < Many; k++)
+      for (int q = 0; q < Tall; q++) at[q] += u[k][q] * right[k * room + c];
+    for (int q = 0; q < Tall; q++) store_wide(matrix + kWide * q, at[q]);
   }
 }
 template <int Many>
 static inline void add_outer(double *matrix, int rows, int stride, int columns, const double *left,
                              const double *right, int room) {
+  constexpr int kTall = 2, kRows = kTall * kWide;
   int r = 0;
-  for (; r + 8 <= rows; r += 8)
-    add_outer_tile<Many, 2>(matrix + r, stride, columns, left + r, right, room);
-  if (r < rows) add_outer_tile<Many, 1>(matrix + r, stride, columns, left + r, right, room);
+  for (; r + kRows <= rows; r += kRows)
+    add_outer_tile<Many, kTall>(matrix + r, stride, columns, left + r, right, room);
+  if (r < rows) add_outer_tile<Many, 4 / kWide>(matrix + r, stride, columns, left + r, right, room);
 }
 
 }  // namespace solum

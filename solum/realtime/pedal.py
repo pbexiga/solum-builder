@@ -107,8 +107,8 @@ def guitar_pots(ref: str) -> list[dict[str, Any]]:
 
 
 def player_file(guitars: Sequence[GuitarPedal], engine: str) -> dict[str, Any]:
-    """What solum-player opens. `engine`: the checksum of the solum-engine source this was
-    checked with (`Library.source_checksum`)."""
+    """What solum-player opens. `engine`: the solum-engine version this was checked
+    with (`Library.version`)."""
     pedal = guitars[0].pedal  # its knobs are the same with any guitar
     knobs = []
     pots = [p for p in pedal.circuit.parts if isinstance(p, Pot)]

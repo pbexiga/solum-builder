@@ -66,9 +66,13 @@ This is known as nodal state-space or the *DK method*, a known one in the litera
 
 **It fails safely.** A sample that still can't be solved is skipped: the circuit stands still for it. The work is bounded too, at 24 steps a sample averaged over 128, so a hopeless circuit can't take the processor with it. When more than a millisecond of samples close together went unsolved, **the output is muted**: it fades out in 2 ms, and opens again a quarter of a second after the last trouble. If a value runs away or a NaN comes in, the engine goes back to rest and mutes at once. The mute goes by the solver failing, never by how loud the sound is.
 
+**Rest means rest.** After `solum_engine_rest` the same input gives the same output, to the last bit, whatever was played before. It didn't always: a counter and one of the carried inverses were left as they stood. That is only rounding, but a hard sample can go one way or the other on it, and a tube preamp's note then differed by a thousandth of its peak.
+
+**Any node can be listened to, while it plays.** The volts of every node named when the engine was made are kept as a row of the matrix each, and only the rows of those listened to are worked out. So a scope can move from node to node with no new engine, and the sound isn't interrupted.
+
 **Two builds for PCs.** The AVX2 build costs about a third as much, and an old processor can't run it. So both exist, and the plain one says which to load.
 
-The record of each choice, with its measurements and what was turned down, is in Solum Builder's `docs/DECISIONS.md` (D-1001 to D-1018, D-1020).
+The record of each choice, with its measurements and what was turned down, is in Solum Builder's `docs/DECISIONS.md` (D-1001 to D-1018, D-1020 to D-1022).
 
 ## Charge pumps and other supply chips
 
@@ -105,7 +109,9 @@ A charge pump, a boost converter or a 555 driving one switches thousands of time
 - **Op-amps are simplified:** a second pole near 10 MHz and a supply that sags under the op-amp's own current are left out.
 - **Junction capacitances are fixed** at their value at rest, but for large transistors and a MOSFET's drain to gate.
 - **At most 64 ports.**
-- **A knob rebuilds a matrix**: a few microseconds for most pedals, about 16 for a BD-2.
+- **A knob rebuilds a matrix**: 4 to 8 microseconds for most pedals, 13 to 15 for a BD-2.
+- **The builds agree to rounding, not to the bit.** The two for PCs, a Mac's and the browser's round differently, and now and then a hard sample goes another way: a thousandth or two of the peak on the Black Eye.
+- **Only nodes can be listened to**, not the current through a part. A resistor's follows from the volts at its two ends.
 
 ## What it costs
 
@@ -126,6 +132,19 @@ Percent of one core of a Ryzen 7 5800X3D, AVX2 build, a hard-picked note of 1 V.
 
 Every other starter pedal is at 21 or less. **The plain build**, for PCs without AVX2, costs about three times as much on the same processor: a BD-2 94 in its busiest block, a DS-1 47.
 
+### Listening to more nodes
+
+Each node heard costs about 0.4 % of a core, on any pedal, nearly all of it in the filters on its way out. Naming a node and not listening to it costs nothing that can be measured.
+
+| Percent of one core, knobs as drawn | The output | and two more nodes | every node named, the output heard |
+|---|---|---|---|
+| Tube Screamer (28 nodes) | 3.0 | 3.8 | 3.0 |
+| Big Muff (30) | 3.2 | 4.0 | 3.2 |
+| Black Eye (43) | 6.2 | 7.2 | 6.3 |
+| BD-2 (Aion, 47) | 8.0 | 9.2 | 8.1 |
+
+Choosing others takes 2 microseconds. With all its nodes named, a BD-2 takes 2 microseconds more for a knob. A node's warp filter takes half a millisecond (Fuzz Face) to 10 (BD-2) to design, on another thread, and that adds up when a knob turns with many nodes heard.
+
 ### Several pedals at once
 
 **Pedals add up, and that is all.** In a chain on one core, 64 samples through each in turn, the whole costs what its pedals cost alone, within 1 %: they don't push each other out of the processor's memory. Hard moments tend to fall together, so count on the sum of the busiest blocks.
@@ -143,22 +162,22 @@ Knobs as drawn but for the third. **A pedal costs more when another drives it ha
 
 ### In a browser
 
-The same source built to WebAssembly (`build.sh PREFIX WORKDIR wasm`) costs about twice the AVX2 build on a PC, a fifth more than the native one on Apple's M4 Pro, and plays a hard-picked note the same, within a millionth of the peak. Timed inside the browser's audio thread, playing live, in its own blocks of 128 samples at 48 kHz (2.7 ms to work one out). Percent of one core, the 1 V note: the average with the knobs as drawn, then the busiest block at the dearest knobs found.
+The same source built to WebAssembly (`build.sh PREFIX WORKDIR wasm`) costs about twice the AVX2 build on a PC and a third more than the native one on Apple's M4 Pro, and plays a hard-picked note the same, within a millionth of the peak (the Black Eye now and then within two thousandths, as the builds do among themselves). Timed inside the browser's audio thread, playing live, in its own blocks of 128 samples at 48 kHz (2.7 ms to work one out). Percent of one core, the 1 V note: the average with the knobs as drawn, then the busiest block at the dearest knobs found.
 
-| | PC: native | PC: Chromium 158 | PC: Firefox 160 | Mac: native, before | Mac: Safari 27, before |
+| | PC: native | PC: Chromium 158 | PC: Firefox 160 | Mac: native | Mac: Safari 27 |
 |---|---|---|---|---|---|
-| BD-2 (Aion) | 10, 22 | 21, 47 | 23, 59 | 12, 30 | 14, 34 |
-| BD-2 | 9, 20 | 21, 44 | 22, 48 | 12, 26 | 14, 31 |
-| Black Eye (tube preamp) | 9, 17 | 19, 35 | 21, 34 | 8, 16 | 11, 21 |
-| DS-1 | 5, 15 | 12, 33 | 12, 36 | 5, 17 | 6, 19 |
-| Archibald (tube preamp) | 6, 13 | 13, 25 | 15, 30 | 6, 11 | 7, 14 |
-| Big Muff | 4, 6 | 9, 15 | 9, 15 | 3, 4 | 4, 5 |
-| Tube Screamer | 3, 6 | 7, 12 | 7, 11 | 3, 5 | 3, 7 |
-| Fuzz Face | 3, 4 | 7, 10 | 7, 10 | 3, 4 | 4, 5 |
+| BD-2 (Aion) | 10, 22 | 21, 47 | 23, 59 | 7, 18 | 10, 26 |
+| BD-2 | 9, 20 | 21, 44 | 22, 48 | 7, 16 | 10, 22 |
+| Black Eye (tube preamp) | 9, 17 | 19, 35 | 21, 34 | 6, 13 | 9, 19 |
+| DS-1 | 5, 15 | 12, 33 | 12, 36 | 4, 12 | 5, 15 |
+| Archibald (tube preamp) | 6, 13 | 13, 25 | 15, 30 | 5, 10 | 6, 13 |
+| Big Muff | 4, 6 | 9, 15 | 9, 15 | 3, 5 | 3, 5 |
+| Tube Screamer | 3, 6 | 7, 12 | 7, 11 | 2, 4 | 3, 5 |
+| Fuzz Face | 3, 4 | 7, 10 | 7, 10 | 2, 3 | 3, 4 |
 
-The PC is a Ryzen 7 5800X3D on Linux, the Mac an M4 Pro. **The Mac's columns are from before the last round of savings** (D-1020), which took about a third off the BD-2s in both of the PC's browsers; it hasn't been timed since. No browser was timed on both, so the table compares computers, not browsers. These blocks are twice as long as those above, so a hard moment weighs less in them.
+The PC is a Ryzen 7 5800X3D on Linux, the Mac an M4 Pro. The last round of savings (D-1020) took about 40 % off the BD-2s' busiest blocks natively on the Mac, and a quarter to a third in the browsers. No browser was timed on both, so the table compares computers, not browsers. These blocks are twice as long as those above, so a hard moment weighs less in them.
 
 - **No starter is too heavy** for a hard-picked note on either computer, and not one block came late.
-- **On the Mac there is room to spare**, on battery too: the BD-2s take a third of a core, every other starter 21 or less. Now and then a block of any pedal took half its time, light ones too: the computer's doing, not the pedal's.
+- **On the Mac there is room to spare:** the BD-2s take a quarter of a core, every other starter 19 or less. Now and then a block of any pedal took half its time or more (68 at worst), light ones too: the computer's doing, not the pedal's.
 - **On the PC the two BD-2s are the ones to watch:** single blocks reached 61, which leaves room for an amp and a cab on the same thread. The rest stay under 45 (55 in Firefox). A computer half as fast would still drop out now and then on the BD-2s in a browser.
-- **5 V of steady 3 kHz**, which no guitar gives, was timed before those savings only: too much in Chromium on the PC for both BD-2s (about 210), the Black Eye and the Fuzz War mk1 (about 165), the Aion Dyna Comp and the Zendrive (about 120), with nothing to spare for King Nothing (99). Natively only the Aion BD-2 went over, at 103; on the Mac none did, and it took 97. Safari wasn't timed on it.
+- **5 V of steady 3 kHz**, which no guitar gives, was timed before those savings only: too much in Chromium on the PC for both BD-2s (about 210), the Black Eye and the Fuzz War mk1 (about 165), the Aion Dyna Comp and the Zendrive (about 120), with nothing to spare for King Nothing (99). Natively only the Aion BD-2 went over, at 103. On the Mac none does: it took 97 before and takes 72 now. Safari wasn't timed on it.

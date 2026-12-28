@@ -77,6 +77,8 @@ PortSolver::PortSolver(DeviceBank &devices, std::vector<PortBlock> blocks, int p
       spans_(devices.spans()),
       ports_(ports),
       partner_(ports, -1),
+      knees_(ports, 0.),
+      straights_(ports, {1, -HUGE_VAL}),
       slopes_(2 * ports + 8, 0.),
       own_resistance_(ports, 0.),
       own_conductance_(ports + 4, 1.),
@@ -105,9 +107,9 @@ void PortSolver::set_kernel(const double *kernel, int stride) {
   stride_ = stride;
   for (int k = 0; k < ports_; k++)
     own_resistance_[k] = std::fabs(kernel[(std::size_t)k * stride + k]);
-  devices_.set_knees(own_resistance_);
+  devices_.find_knees(own_resistance_, knees_);
   for (int k = 0; k < ports_; k++) own_conductance_[k] = 1 / (own_resistance_[k] + kLeastOhms);
-  straights_ = devices_.straights();
+  devices_.find_straights(knees_, straights_);
   devices_.free_steps(free_, floor_);
   fill_rows();
   for (int k = 0; k < ports_; k++) {
@@ -219,7 +221,7 @@ bool PortSolver::afresh_step(const double *open, double *volts, double *amps, do
     }
   }
   for (int j = 0; j < ports_; j++) next[j] = volts[j] + step[j];
-  const double held_back = devices_.limit(volts, next);
+  const double held_back = devices_.limit(volts, next, knees_);
   for (int j = 0; j < ports_; j++) step[j] = next[j] - volts[j];
   const bool last = held_back < kSettled && settled(next, step, block_resistance_, tolerance);
   for (int j = 0; j < ports_; j++) {
@@ -470,7 +472,7 @@ bool PortSolver::carried_step(const double *open, double *volts, double *amps, d
   }
   bool last = true;
   if (largest_of(far) > 0) {
-    last = devices_.limit(volts, next) < kSettled;
+    last = devices_.limit(volts, next, knees_) < kSettled;
     for (int j = 0; j < ports_; j++) step[j] = next[j] - volts[j];
     moved = wide(tolerance);
   }

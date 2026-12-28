@@ -26,15 +26,34 @@ It knows nothing of Solum's circuit files, Python, browsers, plugins, sound card
 
 ## Using it
 
-Create an engine, call `solum_engine_rest`, then `solum_engine_process` a block at a time. Engines share nothing, so each can have its own thread. `process`, `set_knobs` and `set_warp` are for the audio thread; `create`, `rest`, `transfer` and everything named `warp_` take milliseconds and are for another. The engine has no locks: don't call two functions on one engine at once.
+Create an engine, call `solum_engine_rest`, then `solum_engine_process` a block at a time. Engines share nothing, so each can have its own thread. `process`, `set_knobs`, `set_probes` and `set_warp` are for the audio thread; `create`, `rest`, `transfer` and everything named `warp_` take milliseconds and are for another. The engine has no locks: don't call two functions on one engine at once.
 
 A knob is one or more resistors named when the engine is made. When a knob has moved, call `set_knobs` with every one's ohms, then design a new warp filter for them off the audio thread and hand it over.
 
+Name every node you may want to listen to when you make the engine, and choose with `solum_engine_set_probes` which of them come out, as often as you like while it plays.
+
 On x86-64 there are two libraries: `libsolum-engine` runs on any processor, `libsolum-engine-v3` needs AVX2 and costs about 0.4 times as much. Load the first, ask `solum_engine_best_build`, and load the other if it says `x86-64-v3`. They play the same.
+
+## The version
+
+`solum_engine_version` gives two numbers, now **1.0** (`SOLUM_ENGINE_MAJOR` and `SOLUM_ENGINE_MINOR` in the header). They cover the functions in `solum_engine.h` and the element list below.
+
+- **The first goes up** when an application, or an element list, made for the version before would no longer do: a function or a value changed or gone.
+- **The second goes up** when something is added, or a circuit plays differently.
+
+So a library does for whatever was made with the same first number, and the same second or an earlier one. Raise it once in each change that is merged, not in every commit. The build's name and the source's checksum are for tests and bug reports: they say nothing about what fits what.
 
 ## The element list
 
-One element a line: a letter, a name, its nodes, its values, separated by spaces. Nodes are words, `0` is ground. Values are plain numbers in SI units (`4700`, `2.2e-08`), every one of them given.
+Plain text, one element a line: a letter, a name, its nodes, its values, separated by spaces. An empty line is skipped; there are no comments.
+
+- **The letter** is one of those below, a capital.
+- **The name** is any word, once for each letter. A resistor's is what `knobs` calls it by.
+- **Nodes** are words, made by being used. `0` is ground. Names that start with `_` are the engine's own.
+- **Values** are plain numbers in SI units (`4700`, `2.2e-08`), every one of them given, in this order. IS, BETA, resistances and the like must be above 0; a series resistance (RS, RE, RC...) may be 0, and one under a milliohm is a wire.
+- **The order of the lines** makes no difference to what's played beyond rounding.
+
+A list the engine can't take is refused as a whole, and `solum_engine_error` says which element and why: `element R1 has too few values`. The text is English, for a person to read; its wording may change.
 
 | Element | Nodes | Values |
 |---|---|---|

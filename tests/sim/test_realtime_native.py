@@ -3,6 +3,7 @@ and against ngspice, in every build this processor can run. Drawn circuits: the 
 
 import hashlib
 import math
+import re
 from itertools import pairwise
 from pathlib import Path
 
@@ -433,6 +434,86 @@ def test_oversampling_is_the_engines_choice(library: Library) -> None:
     assert playing(RC, library=library, rate=96000, oversampling=0).latency == 0
 
 
+@pytest.mark.parametrize("elements", [CLIPPER, TRIODE_STAGE], ids=["clipper", "triode"])
+def test_the_same_note_twice(elements: str, library: Library) -> None:
+    """Rest leaves nothing behind, whatever was played before it and wherever the knobs went: to
+    the last bit, as a hard sample can turn on it. The Black Eye's note came out up to 2
+    thousandths of its peak different, a Bluesbreaker's harsh one 9 % (D-1021)."""
+    knob, drawn = ("R1", 2200) if elements == CLIPPER else ("RP", 1e5)
+    e = playing(elements, library=library, rate=48000, oversampling=2, knobs=(knob,))
+    e.set_warp(e.design_warp([drawn]))
+    note, harsh = (sine(f, 5.0, 0.0201, 48000) for f in (220, 7000))
+    outs = []
+    for before in (note[:0], harsh, note[:101], harsh[:7]):
+        e.set_knobs([3 * drawn])
+        e.process(before)
+        e.set_knobs([drawn])
+        assert e.rest()
+        outs.append(e.process(note))
+    assert e.counts().finer > 0  # the finer steps' solver is in it too
+    for again in outs[1:]:
+        assert np.array_equal(again, outs[0])
+
+
+def test_listening_elsewhere_doesnt_disturb_it(library: Library) -> None:
+    """A Scope moves from node to node while the amp plays on. To rounding, not to the last bit:
+    how many rows are taken at once decides whether the compiler fuses a multiply and an add."""
+
+    def made() -> RealtimeEngine:
+        e = playing(TRIODE_STAGE, "out", "p", "g", library=library, rate=48000, oversampling=2)
+        e.set_warp(e.design_warp())
+        assert e.rest()
+        return e
+
+    x = sine(220, 1.0, 0.06, 48000)
+    whole, e = made().process(x), made()
+    e.set_probes(["out"])
+    parts = [e.process(x[:960])]
+    e.set_probes(["g", "out"])
+    parts.append(e.process(x[960:1920]))
+    e.set_probes(["p", "out", "g"])
+    parts.append(e.process(x[1920:]))
+    assert [p.shape for p in parts] == [(960, 1), (960, 2), (960, 3)]
+    heard = np.concatenate([parts[0][:, 0], parts[1][:, 1], parts[2][:, 1]])
+    assert heard == pytest.approx(whole[:, 0], abs=1e-9)
+    # one that is new is there from the first sample, and right once its filters have filled
+    grid, plate = parts[1][:, 0], parts[2][:, 0]
+    assert np.abs(grid).max() < 2.5 and np.abs(grid - whole[960:1920, 2])[100:].max() < 1e-4
+    assert plate.min() > 0 and plate.max() < 9
+    assert np.abs(plate - whole[1920:, 1])[100:].max() < 1e-4
+    assert parts[2][:, 2] == pytest.approx(whole[1920:, 2], abs=1e-6)  # heard before: no gap
+
+
+def test_each_probe_has_its_own_warp_filter(library: Library) -> None:
+    """Designed and handed over while it isn't heard, it's there when it is."""
+    e = playing(RC, "in", "out", library=library)
+    both = e.design_warp()
+    e.set_probes(["out"])
+    assert e.design_warp() == pytest.approx(both[1:], abs=1e-12)
+    corner = 10 / (2 * math.pi * 1000 * 1e-7)
+    e.set_probes(["in", "out"])
+    e.set_warp(both)
+    e.set_probes(["out"])
+    assert decibels(e.transfer([corner], probe=1)[0]) == pytest.approx(-20.0432, abs=0.02)
+
+
+def test_refused_probes(library: Library) -> None:
+    e = playing(RC, "in", "out", library=library)
+    for wrong in ([], ["out", "out"], ["c"]):
+        with pytest.raises(RealtimeError):
+            e.set_probes(wrong)
+    assert e.process([1.0]).shape == (1, 2)  # as before
+    e.set_probes(["out"])
+    with pytest.raises(RealtimeError, match="isn't heard"):
+        e.transfer([100.0], probe=0)
+
+
+def test_the_version_is_the_headers(library: Library) -> None:
+    header = (ENGINE / "solum_engine.h").read_text()
+    numbers = re.findall(r"#define SOLUM_ENGINE_(?:MAJOR|MINOR) (\d+)", header)
+    assert library.version == ".".join(numbers)
+
+
 def test_rest_doesnt_click(library: Library) -> None:
     """A probe with volts at rest is there from the first sample, through the filters too."""
     e = playing("V V1 vcc 0 9 0\n" + STAGE, "c", library=library, rate=48000, oversampling=2)
@@ -475,6 +556,7 @@ def test_a_new_warp_filter_fades_in(library: Library) -> None:
         ("R R1 a 0 1 2\n", "a", "element R1 has too many values"),
         ("R R1 a 0 4k7\n", "a", "element R1 has '4k7' for a number"),
         ("R R1 a 0 0\n", "a", "element R1 has a value that must be above 0"),
+        ("R R1 a 0 1\nR R1 a 0 2\n", "a", "element R1 is there twice"),
         ("R R1 a 0 1\n", "b", "no node called b"),
         ("R R1 a 0 1\n", "", "no probe was asked for"),
         ("V V1 a 0 9 0\nV V2 a 0 5 0\n", "a", "the circuit has no solution"),

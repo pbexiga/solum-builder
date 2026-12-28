@@ -1,5 +1,6 @@
 #include "network.h"
 
+#include <algorithm>
 #include <cmath>
 #include <stdexcept>
 
@@ -89,6 +90,7 @@ Network::Network(const Circuit &circuit, double rate)
   for (Doubles *x : {&sign_, &over_, &companion_}) x->resize(padded(states_), 0.);
   for (double farads : circuit.farads) port_companion_.push_back(2 * farads / (1 / rate));
   port_companion_.resize(padded(ports_), 0.);
+  for (int p = 0; p < probes_; p++) heard_.push_back(p);
   for (const auto &k : circuit.knobs) drawn_siemens_.push_back(1 / k.drawn_ohms);
   resting_ = reduced(circuit, true);
   playing_ = reduced(circuit, false);
@@ -194,7 +196,6 @@ void Network::fill_step() {
   StepMatrix &m = step_;
   m.ports = ports_;
   m.states = states_;
-  m.probes = probes_;
   m.stride = (m.first_probe() + probes_ + 7) & ~7;
   m.data.assign((std::size_t)m.stride * m.columns(), 0);
   for (int c = 0; c < m.columns(); c++) {
@@ -205,8 +206,23 @@ void Network::fill_step() {
       const double history = c == r ? (inductor_[r] ? 1. : -1.) : 0.;
       *out++ = 2 * companion_[r] * playing_now_(ports_ + probes_ + r, c) + history;
     }
-    for (int r = 0; r < probes_; r++) *out++ = playing_now_(ports_ + r, c);
   }
+  fill_probes();
+}
+
+void Network::fill_probes() {
+  StepMatrix &m = step_;
+  m.probes = (int)heard_.size();
+  for (int c = 0; c < m.columns(); c++) {
+    double *out = m.data.data() + (std::size_t)c * m.stride + m.first_probe();
+    for (int p : heard_) *out++ = playing_now_(ports_ + p, c);
+    std::fill_n(out, probes_ - m.probes, 0.);  // rows are taken four at a time
+  }
+}
+
+void Network::set_probes(const int *which, int count) {
+  heard_.assign(which, which + count);  // never more than at first: asks for no memory
+  fill_probes();
 }
 
 double Network::rest_history(int j, double volts) const {
@@ -224,15 +240,15 @@ void Network::rest_states(const Doubles &amps, Doubles &states) const {
 
 bool Network::polish_rest(const DeviceBank &devices, Doubles &volts,
                           Doubles &amps, Doubles &states) const {
-  return rest_rounds(devices, 1, true, volts, amps, states);
+  return rest_rounds(devices, 1, nullptr, volts, amps, states);
 }
 
-bool Network::settle_rest(const DeviceBank &devices, double share, Doubles &volts,
+bool Network::settle_rest(const DeviceBank &devices, const Doubles &knees, double share, Doubles &volts,
                           Doubles &amps, Doubles &states) const {
-  return rest_rounds(devices, share, false, volts, amps, states);
+  return rest_rounds(devices, share, &knees, volts, amps, states);
 }
 
-bool Network::rest_rounds(const DeviceBank &devices, double share, bool from_near,
+bool Network::rest_rounds(const DeviceBank &devices, double share, const Doubles *knees,
                           Doubles &volts, Doubles &amps,
                           Doubles &states) const {
   MatrixXd linear = whole_;
@@ -242,7 +258,7 @@ bool Network::rest_rounds(const DeviceBank &devices, double share, bool from_nea
   const auto drives = whole_driven_.middleCols(first_port_column(), ports_);
   const auto reads = whole_read_.topRows(ports_);
   Doubles now = volts, device_amps(amps.size()), slopes(2 * ports_ + 8);
-  const int rounds = from_near ? kPolishRounds : kSettleRounds;
+  const int rounds = knees ? kSettleRounds : kPolishRounds;
   for (int round = 0; round < rounds; round++) {
     devices.evaluate(now.data(), device_amps.data(), slopes.data());
     MatrixXd conductance = MatrixXd::Zero(ports_, ports_);
@@ -257,11 +273,11 @@ bool Network::rest_rounds(const DeviceBank &devices, double share, bool from_nea
         lu.solve(share * whole_driven_.col(states_ + 1) + drives * source);
     const VectorXd next = reads * solution;
     const double moved = ports_ ? (next - at).cwiseAbs().maxCoeff() : 0;
-    if (!std::isfinite(moved) || (from_near && moved >= kPolishReach)) return false;
+    if (!std::isfinite(moved) || (!knees && moved >= kPolishReach)) return false;
     const VectorXd current = source + conductance * next;
     const Doubles before = now;
     std::copy_n(next.data(), ports_, now.begin());
-    if (!from_near && devices.limit(before.data(), now.data()) > kPolished) continue;
+    if (knees && devices.limit(before.data(), now.data(), *knees) > kPolished) continue;
     if (moved > kPolished) continue;
     volts = now;
     std::copy_n(current.data(), ports_, amps.begin());

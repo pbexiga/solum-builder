@@ -535,28 +535,29 @@ void DeviceBank::evaluate_junctions(const double *volts, double *amps, double *s
   }
 }
 
-double DeviceBank::limit(const double *from, double *to) const {
+double DeviceBank::limit(const double *from, double *to, const Doubles &knees) const {
   double moved = 0;
   auto set = [&](int port, double x) {
     moved = std::max(moved, std::fabs(x - to[port]));
     to[port] = x;
   };
-  auto junction = [&](int port, double polarity, double emission_volts, double knee) {
-    set(port, polarity * limited(polarity * to[port], polarity * from[port], emission_volts, knee));
+  auto junction = [&](int port, double polarity, double emission_volts) {
+    set(port, polarity * limited(polarity * to[port], polarity * from[port], emission_volts,
+                                 knees[port]));
   };
-  for (const Diode &d : diodes) junction(d.port, 1, d.emission_volts, d.knee);
+  for (const Diode &d : diodes) junction(d.port, 1, d.emission_volts);
   for (const DiodePair &d : pairs) {
     const double s = to[d.port] < 0 ? -1 : 1;
     set(d.port, s * limited(s * to[d.port], std::max(s * from[d.port], 0.), d.emission_volts,
-                            d.knee));
+                            knees[d.port]));
   }
   for (const Bjt &d : bjts) {
-    junction(d.port, d.p[Bjt::kPolarity], 1 / d.p[Bjt::kForwardSlope], d.knee[0]);
-    junction(d.port + 1, d.p[Bjt::kPolarity], 1 / d.p[Bjt::kReverseSlope], d.knee[1]);
+    junction(d.port, d.p[Bjt::kPolarity], 1 / d.p[Bjt::kForwardSlope]);
+    junction(d.port + 1, d.p[Bjt::kPolarity], 1 / d.p[Bjt::kReverseSlope]);
   }
   for (const Jfet &d : jfets) {
-    junction(d.port, d.polarity, kThermalVolts, d.knee[0]);
-    junction(d.port + 1, d.polarity, kThermalVolts, d.knee[1]);
+    junction(d.port, d.polarity, kThermalVolts);
+    junction(d.port + 1, d.polarity, kThermalVolts);
   }
   // its channel bends where either end crosses the threshold: stop there on the way over
   for (const Mosfet &d : mosfets)
@@ -567,11 +568,11 @@ double DeviceBank::limit(const double *from, double *to) const {
         set(port, bend);
     }
   for (const RailClamp &d : clamps) {
-    const double x = to[d.port], old = from[d.port];
-    if (x - d.high > d.knee)
-      set(d.port, std::min(x, d.high + limited(x - d.high, old - d.high, d.emission_volts, d.knee)));
-    else if (-d.low - x > d.knee)
-      set(d.port, std::max(x, -d.low - limited(-d.low - x, -d.low - old, d.emission_volts, d.knee)));
+    const double x = to[d.port], old = from[d.port], knee = knees[d.port];
+    if (x - d.high > knee)
+      set(d.port, std::min(x, d.high + limited(x - d.high, old - d.high, d.emission_volts, knee)));
+    else if (-d.low - x > knee)
+      set(d.port, std::max(x, -d.low - limited(-d.low - x, -d.low - old, d.emission_volts, knee)));
   }
   // each half of a tanh is a curve Newton can follow: stop at the centre between them
   auto tanh_halves = [&](int port, double wide) {
@@ -581,7 +582,7 @@ double DeviceBank::limit(const double *from, double *to) const {
   for (const InputStage &d : inputs) tanh_halves(d.port, .5 * d.most_amps / d.conductance);
   for (const Ota &d : otas) {
     tanh_halves(d.port, kThermalVolts);
-    junction(d.port + 1, 1, d.emission_volts, d.knee);
+    junction(d.port + 1, 1, d.emission_volts);
   }
   for (const Triode &d : triodes) {
     set(d.port, std::min(to[d.port], from[d.port] + kTriodeStep));
@@ -610,20 +611,20 @@ void DeviceBank::free_steps(Doubles &most, Doubles &floor) const {
   }
 }
 
-void DeviceBank::set_knees(const Doubles &resistance) {
-  auto knee = [&](int port, double saturation, double emission_volts) {
-    return knee_of(resistance[port], saturation, emission_volts);
+void DeviceBank::find_knees(const Doubles &resistance, Doubles &knees) const {
+  auto junction = [&](int port, double saturation, double emission_volts) {
+    knees[port] = knee_of(resistance[port], saturation, emission_volts);
   };
-  for (Diode &d : diodes) d.knee = knee(d.port, d.saturation, d.emission_volts);
-  for (DiodePair &d : pairs) d.knee = knee(d.port, d.saturation, d.emission_volts);
-  for (Bjt &d : bjts) {
-    d.knee[0] = knee(d.port, d.p[Bjt::kSaturation], 1 / d.p[Bjt::kForwardSlope]);
-    d.knee[1] = knee(d.port + 1, d.p[Bjt::kSaturation], 1 / d.p[Bjt::kReverseSlope]);
+  for (const Diode &d : diodes) junction(d.port, d.saturation, d.emission_volts);
+  for (const DiodePair &d : pairs) junction(d.port, d.saturation, d.emission_volts);
+  for (const Bjt &d : bjts) {
+    junction(d.port, d.p[Bjt::kSaturation], 1 / d.p[Bjt::kForwardSlope]);
+    junction(d.port + 1, d.p[Bjt::kSaturation], 1 / d.p[Bjt::kReverseSlope]);
   }
-  for (Jfet &d : jfets)
-    for (int q = 0; q < 2; q++) d.knee[q] = knee(d.port + q, d.saturation, kThermalVolts);
-  for (Ota &d : otas) d.knee = knee(d.port + 1, d.saturation, d.emission_volts);
-  for (RailClamp &d : clamps) d.knee = knee(d.port, d.saturation, d.emission_volts);
+  for (const Jfet &d : jfets)
+    for (int q = 0; q < 2; q++) junction(d.port + q, d.saturation, kThermalVolts);
+  for (const Ota &d : otas) junction(d.port + 1, d.saturation, d.emission_volts);
+  for (const RailClamp &d : clamps) junction(d.port, d.saturation, d.emission_volts);
 }
 
 void DeviceBank::set_supply(double share) {
@@ -652,12 +653,10 @@ Doubles DeviceBank::lead_limits() const {
 }
 
 // A transistor's collector and a triode's plate: every other port bends within a volt.
-std::vector<Straight> DeviceBank::straights() const {
-  std::vector<Straight> found(kMaxPorts, {1, -HUGE_VAL});
+void DeviceBank::find_straights(const Doubles &knees, std::vector<Straight> &found) const {
   for (const Bjt &d : bjts)
-    found[d.port + 1] = {d.p[Bjt::kPolarity], d.knee[1] - kShut / d.p[Bjt::kReverseSlope]};
+    found[d.port + 1] = {d.p[Bjt::kPolarity], knees[d.port + 1] - kShut / d.p[Bjt::kReverseSlope]};
   for (const Triode &d : triodes) found[d.port + 1] = {-1, -kPlateStraight};
-  return found;
 }
 
 }  // namespace solum

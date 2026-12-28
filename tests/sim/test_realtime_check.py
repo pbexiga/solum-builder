@@ -37,7 +37,7 @@ def test_the_file_for_the_player(tmp_path: Path, capsys: pytest.CaptureFixture[s
     said = capsys.readouterr()
     assert "Can it be played live? Yes." in said.out and str(path) in said.err
     file = json.loads(path.read_text())
-    assert file["engine"] == load_library().source_checksum
+    assert file["engine"] == load_library().version
     guide = [p.name for p in pickup_guide(LIBRARY).pickups]
     assert [g["name"] for g in file["guitars"]] == ["Off (buffered)", *guide]  # it has the Strat's
     assert [[len(t) for t in g["taps"]] for g in file["guitars"]] == [[], *[[128] * 3] * len(guide)]

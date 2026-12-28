@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <memory>
+#include <numeric>
 #include <stdexcept>
 #include <string>
 
@@ -42,7 +43,11 @@ class Engine {
         mute_(rate),
         down_(core_.probes(), Downsampler(half_band_)),
         in_(2 * kBlock),
-        out_((std::size_t)2 * kBlock * core_.probes()) {}
+        out_((std::size_t)2 * kBlock * core_.probes()),
+        heard_(core_.probes()),
+        was_heard_(core_.probes(), true) {
+    std::iota(heard_.begin(), heard_.end(), 0);
+  }
 
   const Core &core() const { return core_; }
   bool set_knobs(const double *ohms) { return core_.set_knobs(ohms); }
@@ -58,20 +63,31 @@ class Engine {
     const bool found = core_.rest();
     up_.fill(0);
     mute_.clear();
-    for (int p = 0; p < core_.probes(); p++) {
-      const double volts = core_.probe_volts(p);
-      warps_[p].fill(volts);
-      down_[p].fill(volts * warps_[p].rest_gain());
-    }
+    for (int p = 0; p < core_.probes(); p++) start_hearing(p);
     return found;
   }
 
-  void set_warp(const double *taps) {
-    for (WarpFilter &w : warps_) {
-      w.set(taps);
-      taps += kWarpTaps;
-    }
+  bool named(int probe) const { return probe >= 0 && probe < (int)warps_.size(); }
+  // Where a named probe comes out, or -1.
+  int place_of(int probe) const {
+    const auto at = std::find(heard_.begin(), heard_.end(), probe);
+    return at == heard_.end() ? -1 : (int)(at - heard_.begin());
   }
+
+  bool set_probes(const int *which, int count) {
+    if (count < 1 || count > (int)warps_.size()) return false;
+    for (int p = 0; p < count; p++)
+      if (!named(which[p]) || std::find(which, which + p, which[p]) != which + p) return false;
+    std::fill(was_heard_.begin(), was_heard_.end(), false);
+    for (int probe : heard_) was_heard_[probe] = true;
+    heard_.assign(which, which + count);  // never more than at first: asks for no memory
+    core_.set_probes(which, count);
+    for (int p = 0; p < count; p++)
+      if (!was_heard_[which[p]]) start_hearing(p);
+    return true;
+  }
+
+  void set_warp(int probe, const double *taps) { warps_[probe].set(taps); }
 
   void process(const double *in, double *out, int n) {
     const int probes = core_.probes();
@@ -88,11 +104,19 @@ class Engine {
     }
   }
 
-  std::complex<double> transfer(int probe, double hertz) const {
-    return core_.transfer(probe, hertz) * warps_[probe].transfer(hertz, own_rate_);
+  std::complex<double> transfer(int place, double hertz) const {
+    return core_.transfer(place, hertz) * warps_[heard_[place]].transfer(hertz, own_rate_);
   }
 
  private:
+  // The filters of the probe that comes out at `place`, as if its volts now had always been there.
+  void start_hearing(int place) {
+    const double volts = core_.probe_volts(place);
+    WarpFilter &warp = warps_[heard_[place]];
+    warp.fill(volts);
+    down_[heard_[place]].fill(volts * warp.rest_gain());
+  }
+
   void process_once(const double *in, double *out, int n) {
     core_.run(in, out, n);
     warp(out, n);
@@ -106,13 +130,14 @@ class Engine {
     for (int p = 0; p < probes; p++) {
       // the downsampler wants a probe's samples side by side
       for (int j = 0; j < 2 * n; j++) in_[j] = out_[(std::size_t)j * probes + p];
-      down_[p].process(in_.data(), out + p, n, probes);
+      down_[heard_[p]].process(in_.data(), out + p, n, probes);
     }
   }
 
   void warp(double *volts, int n) {
     const int probes = core_.probes();
-    for (int p = 0; p < probes; p++) warps_[p].process(volts + p, core_.strain().data(), n, probes);
+    for (int p = 0; p < probes; p++)
+      warps_[heard_[p]].process(volts + p, core_.strain().data(), n, probes);
   }
 
   int oversampling_;
@@ -120,10 +145,12 @@ class Engine {
   Core core_;
   HalfBand half_band_;
   Upsampler up_;
-  std::vector<WarpFilter> warps_;
+  std::vector<WarpFilter> warps_;  // of every probe named, as down_
   Mute mute_;
   std::vector<Downsampler> down_;
   std::vector<double> in_, out_;
+  std::vector<int> heard_;  // the probes that come out, by their place among those named
+  std::vector<char> was_heard_;
 };
 
 // Makes something of ours, or says in `error` why it can't be.
@@ -157,6 +184,11 @@ struct solum_engine_warp {
 #endif
 
 extern "C" {
+
+void solum_engine_version(int *major, int *minor) {
+  *major = SOLUM_ENGINE_MAJOR;
+  *minor = SOLUM_ENGINE_MINOR;
+}
 
 const char *solum_engine_build(void) { return SOLUM_ENGINE_BUILD; }
 
@@ -197,6 +229,10 @@ int solum_engine_set_knobs(solum_engine *e, const double *ohms) {
   return e->engine->set_knobs(ohms) ? 0 : 1;
 }
 
+int solum_engine_set_probes(solum_engine *e, const int *which, int count) {
+  return e->engine->set_probes(which, count) ? 0 : 1;
+}
+
 void solum_engine_process(solum_engine *e, const double *in, double *out, int n) {
   e->engine->process(in, out, n);
 }
@@ -208,8 +244,9 @@ void solum_engine_read_counts(const solum_engine *e, solum_engine_counts *counts
 int solum_engine_muted(const solum_engine *e) { return e->engine->muted(); }
 
 int solum_engine_transfer(const solum_engine *e, int probe, double hertz, double *re, double *im) {
-  if (probe < 0 || probe >= e->engine->core().probes()) return 1;
-  const std::complex<double> heard = e->engine->transfer(probe, hertz);
+  const int place = e->engine->place_of(probe);
+  if (place < 0) return 1;
+  const std::complex<double> heard = e->engine->transfer(place, hertz);
   *re = heard.real();
   *im = heard.imag();
   return 0;
@@ -230,10 +267,18 @@ solum_engine_warp *solum_engine_warp_create(const char *elements, const char *pr
 const char *solum_engine_warp_error(const solum_engine_warp *w) { return w->error.c_str(); }
 void solum_engine_warp_destroy(solum_engine_warp *w) { delete w; }
 
-int solum_engine_warp_design(solum_engine_warp *w, const double *ohms, double *taps) {
-  return w->designer->design(ohms, taps) ? 0 : 1;
+int solum_engine_warp_set_knobs(solum_engine_warp *w, const double *ohms) {
+  return w->designer->set_knobs(ohms) ? 0 : 1;
 }
 
-void solum_engine_set_warp(solum_engine *e, const double *taps) { e->engine->set_warp(taps); }
+int solum_engine_warp_design(solum_engine_warp *w, int probe, double *taps) {
+  return w->designer->design(probe, taps) ? 0 : 1;
+}
+
+int solum_engine_set_warp(solum_engine *e, int probe, const double *taps) {
+  if (!e->engine->named(probe)) return 1;
+  e->engine->set_warp(probe, taps);
+  return 0;
+}
 
 }  // extern "C"

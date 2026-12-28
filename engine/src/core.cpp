@@ -97,6 +97,11 @@ bool Core::set_knobs(const double *ohms) {
   return true;
 }
 
+void Core::set_probes(const int *which, int count) {
+  network_.set_probes(which, count);
+  for (int p = 0; p < count; p++) heard_[p] = probe_volts(p);
+}
+
 // The ports' volts with this share of the supply up, starting from where they are.
 bool Core::settle_with_supply(double share) {
   devices_.set_supply(share);
@@ -150,7 +155,7 @@ bool Core::rest() {
     const Doubles volts = volts_, amps = amps_, state = rest_state_;
     found = raise_supply([this](double share) {
       devices_.set_supply(share);
-      return network_.settle_rest(devices_, share, volts_, amps_, rest_state_);
+      return network_.settle_rest(devices_, solver_.knees(), share, volts_, amps_, rest_state_);
     });
     if (!found) {
       volts_ = volts;
@@ -173,10 +178,12 @@ void Core::go_to_rest() {
   amps_ = rest_amps_;
   for (int j = 0; j < states(); j++) across_[j] = network_.rest_volts_across(j, state_[j]);
   heard_in_ = 0;
+  unchecked_ = 0;
   devices_.set_rest(volts_.data());
   std::fill(charges_.coulombs.begin(), charges_.coulombs.end(), 0.);
   std::fill(charges_.amps.begin(), charges_.amps.end(), 0.);
   solver_.forget();
+  finer_solver_.forget();
   strain_now_.rest(volts_);
   for (int p = 0; p < probes(); p++) heard_[p] = probe_volts(p);
 }
@@ -227,7 +234,7 @@ void Core::close_row(const Network &network, Doubles &state, Doubles &held, bool
     store4(by + k, load4(&amps_[k]) - before);
     store4(&held[k], 2 * load4(network.port_companion() + k) * load4(&volts_[k]) - before + least);
   }
-  const int rows = m.stride - m.first_state();
+  const int rows = m.rows_after_ports();
   std::fill_n(next, rows, 0.);
   add_product(next, m.data.data() + m.first_state(), rows, m.stride, driving_.data(), m.columns());
   for (int j = 0; j < m.states; j += 4) store4(&state[j], load4(next + j) + least);

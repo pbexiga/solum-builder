@@ -12,10 +12,10 @@ namespace solum {
 //   port volts   = kernel amps + open-circuit volts
 //   next states  = by the same matrix, from [states, input, 1, amps]
 //   probe volts  = likewise
-// stored by columns [states | input | 1 | ports], rows [ports, padded | states | probes].
+// stored by columns [states | input | 1 | ports], rows [ports, padded | states | probes heard].
 struct StepMatrix {
   int ports = 0, states = 0, probes = 0;
-  int stride = 0;  // rows, padded for the vectors
+  int stride = 0;  // rows with every probe heard, padded for the vectors
   Doubles data;
 
   const double *column(int c) const { return data.data() + (std::size_t)c * stride; }
@@ -25,6 +25,7 @@ struct StepMatrix {
   int columns() const { return states + 2 + ports; }
   int first_state() const { return padded(ports); }
   int first_probe() const { return first_state() + states; }
+  int rows_after_ports() const { return padded(states + probes); }
 };
 
 class Network {
@@ -39,6 +40,8 @@ class Network {
 
   // The step with these ohms at the knobs.
   void set_knobs(const Doubles &ohms);
+  // Which of the circuit's probes the step has, in this order.
+  void set_probes(const int *which, int count);
   const StepMatrix &step() const { return step_; }
 
   double rest_volts_across(int j, double state) const {
@@ -80,18 +83,20 @@ class Network {
                    Doubles &amps, Doubles &states) const;
   // The same from nothing, at this share of the supply: as many rounds as it takes, each no
   // longer than the devices' curves let it be.
-  bool settle_rest(const DeviceBank &devices, double share, Doubles &volts,
+  bool settle_rest(const DeviceBank &devices, const Doubles &knees, double share, Doubles &volts,
                    Doubles &amps, Doubles &states) const;
 
  private:
   int first_port_column() const { return states_ + 2; }
-  bool rest_rounds(const DeviceBank &devices, double share, bool from_near,
+  // `knees` null: from near it.
+  bool rest_rounds(const DeviceBank &devices, double share, const Doubles *knees,
                    Doubles &volts, Doubles &amps,
                    Doubles &states) const;
   Eigen::MatrixXd reduced(const Circuit &circuit, bool at_rest);
   double rest_history(int j, double volts) const;
   void apply_knobs(const Eigen::MatrixXd &drawn, Eigen::MatrixXd &out);
   void fill_step();
+  void fill_probes();
 
   int states_, ports_, probes_, knobs_;
   Doubles companion_;  // each reactance's conductance in the trapezoidal rule
@@ -107,6 +112,7 @@ class Network {
   // with the knobs taken in: rows and columns without them
   Eigen::MatrixXd playing_now_, resting_now_;
   StepMatrix step_;
+  std::vector<int> heard_;  // of the circuit's probes, those in the step
   // set_knobs' own room, so a turning knob asks for no memory
   Eigen::VectorXd change_;
   Eigen::MatrixXd loop_, knob_volts_, knob_gain_;

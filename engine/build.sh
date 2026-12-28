@@ -3,7 +3,8 @@
 # Eigen's version and checksum and the compiler's flags live here only. Puts the libraries in
 # PREFIX/lib, with Eigen's release kept in WORKDIR. On x86-64 there are two builds: one for any
 # processor and one for AVX2 (most since 2013); the first says which to use.
-#   build.sh PREFIX WORKDIR
+#   build.sh PREFIX WORKDIR         for this computer
+#   build.sh PREFIX WORKDIR wasm    solum-engine.wasm, for browsers (needs Emscripten's em++)
 #   CXX   the C++20 compiler (default: g++ on Linux, clang++ on a Mac)
 # Needs that compiler, curl and tar. Eigen is headers only: nothing of it ships but compiled code.
 set -eu
@@ -14,10 +15,10 @@ EIGEN_SHA256=8586084f71f9bde545ee7fa6d00288b264a2b7ac3607b974e54d13e7162c1c72
 EIGEN_URL="https://gitlab.com/libeigen/eigen/-/archive/$EIGEN_VERSION/eigen-$EIGEN_VERSION.tar.gz"
 # Fused multiply-add stays on, unlike our ngspice (D-327): the engine is held to ngspice by
 # tolerance. psabi: gcc's note that vectors are passed another way without AVX (never between files).
-FLAGS="-std=c++20 -O3 -fno-math-errno -fno-trapping-math -ffp-contract=fast -fPIC
+FLAGS="-std=c++20 -O3 -fno-math-errno -fno-trapping-math -ffp-contract=fast
   -fvisibility=hidden -Wall -Wextra -Wno-psabi -DEIGEN_MPL2_ONLY -DNDEBUG"
 
-[ $# -eq 2 ] || { echo "usage: $0 PREFIX WORKDIR" >&2; exit 2; }
+[ $# -eq 2 ] || [ "$#:${3:-}" = 3:wasm ] || { echo "usage: $0 PREFIX WORKDIR [wasm]" >&2; exit 2; }
 HERE="$(cd "$(dirname "$0")" && pwd)"
 PREFIX="$1"
 WORK="$2"
@@ -45,18 +46,41 @@ esac
 
 JOBS="$(nproc 2>/dev/null || sysctl -n hw.ncpu)"
 
-build() {  # build FILE BUILD-NAME [flags...]
-  file="$1.$EXT"; name="$2"; shift 2
+compile() {  # compile BUILD-NAME [flags...]: the source's objects, in $objects
+  name="$1"; shift
   objects="$WORK/$name"
   rm -rf "$objects" && mkdir -p "$objects"
   # shellcheck disable=SC2086
   (cd "$HERE/src" && ls ./*.cpp) | xargs -P "$JOBS" -I{} "$CXX" $FLAGS "$@" -isystem "$EIGEN" \
     "-DSOLUM_ENGINE_BUILD=\"$name\"" "-DSOLUM_ENGINE_SOURCE=\"$SOURCE\"" \
     -c "$HERE/src/{}" -o "$objects/{}.o"
+}
+
+build() {  # build FILE BUILD-NAME [flags...]
+  file="$1.$EXT"; shift
+  compile "$@" -fPIC
   "$CXX" -shared "$objects"/*.o $NAME"$file" -o "$PREFIX/lib/$file"
   rm -rf "$objects"
   echo "built $PREFIX/lib/$file ($name)"
 }
+
+# For the browser: one file with no JavaScript of Emscripten's beside it, for a page to load into
+# its audio thread. WebAssembly's own exceptions and 128-bit SIMD: every browser since 2023.
+build_wasm() {
+  compile wasm -msimd128 -fwasm-exceptions
+  # everything the header declares
+  names="$(sed -n 's/^SOLUM_ENGINE_API.*[ *]\(solum_engine_[a-z_]*\)(.*/_\1/p' "$HERE/solum_engine.h" | paste -sd, -)"
+  "$CXX" -O3 -fwasm-exceptions "$objects"/*.o --no-entry -sSTANDALONE_WASM -sALLOW_MEMORY_GROWTH \
+    -sSTACK_SIZE=1MB "-sEXPORTED_FUNCTIONS=_malloc,_free,$names" -o "$PREFIX/lib/solum-engine.wasm"
+  rm -rf "$objects"
+  echo "built $PREFIX/lib/solum-engine.wasm"
+}
+
+if [ "${3:-}" = wasm ]; then
+  CXX=em++
+  build_wasm
+  exit
+fi
 
 case "$(uname -m)" in
   x86_64)

@@ -76,6 +76,17 @@ It prints `peak 0.71 V, 31 samples late`: 3 dB down at the corner, as it should 
 
 Several circuits in a row are several engines, each one's output the next one's input. They don't load each other, so put anything that must (a fuzz straight into a wah) in one list.
 
+## In a browser
+
+    engine/build.sh out work wasm
+
+makes `out/lib/solum-engine.wasm` (450 KB). It needs Emscripten's `em++`: its image, `docker.io/emscripten/emsdk:7.0.5`, has everything. The file is the C interface above plus `malloc` and `free`, with no JavaScript of its own. It runs in the audio thread, an `AudioWorklet`:
+
+1. Compile it on the page and pass the `WebAssembly.Module` in `processorOptions`: the audio thread can't fetch.
+2. Make the instance there. The few system functions it imports are never needed: give each one `() => 0`. Then call `_initialize()` once.
+3. Copy strings and numbers in and out through `memory`. Make the typed arrays afresh after a call that takes memory (`create`, `rest`, a warp design): the memory may have grown, and the old ones are then empty.
+4. `create`, `rest` and the warp design take milliseconds here too. Do them before the sound starts, or in a second instance in a worker.
+
 ## From Python
 
 Solum Builder's binding, `solum/realtime/native.py`, is a complete example of all of this through `ctypes`: `RealtimeEngine(elements, ["out"], 48000)`, then `rest()` and `process(volts)`.

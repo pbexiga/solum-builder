@@ -62,7 +62,7 @@ This is known as nodal state-space or the *DK method*, a known one in the litera
 
 **Two builds for PCs.** The AVX2 build costs about 0.4 times as much, and an old processor can't run it. So both exist, and the plain one says which to load.
 
-The record of each choice, with its measurements and what was turned down, is in Solum Builder's `docs/DECISIONS.md` (D-1001 to D-1017).
+The record of each choice, with its measurements and what was turned down, is in Solum Builder's `docs/DECISIONS.md` (D-1001 to D-1018).
 
 ## What it can't do
 
@@ -84,3 +84,25 @@ The record of each choice, with its measurements and what was turned down, is in
 Percent of one core of a Ryzen 7 5800X3D, AVX2 build, a hard-picked note of 1 V with the knobs as drawn: a Fuzz Face about 4, a Tube Screamer and a Big Muff 5, a Klon 5 to 6, a DS-1 7 to 9, a Dyna Comp 7 to 8, a MOSFET boost 3, a two-stage 4049 overdrive 5, a high-voltage tube preamp 7 to 12, a BD-2 16.
 
 A sound card waits for the busiest block, not the average. At any knobs that is at most about 33 for every starter pedal but the BD-2s, which reach 47 to 57. 5 V of steady treble, which no guitar gives, takes far more: up to about a core at 3 kHz and one and two thirds at 10 kHz. Measure with the knobs up before promising anything.
+
+### In a browser
+
+The same source built to WebAssembly (`build.sh PREFIX WORKDIR wasm`) costs about twice the AVX2 build on a PC, a fifth more than the native one on Apple's M4 Pro, and plays a hard-picked note the same, within a millionth of the peak. Timed inside the browser's audio thread, playing live, in its own blocks of 128 samples at 48 kHz (2.7 ms to work one out). Percent of one core, the 1 V note: the average with the knobs as drawn, then the busiest block at the dearest knobs found.
+
+| | PC: native | PC: Chromium 161 | PC: Firefox 160 | Mac: native | Mac: Safari 27 |
+|---|---|---|---|---|---|
+| BD-2 (Aion) | 15, 34 | 33, 72 | 37, 77 | 12, 30 | 14, 34 |
+| BD-2 | 16, 32 | 31, 65 | 35, 68 | 12, 26 | 14, 31 |
+| Black Eye (tube preamp) | 11, 22 | 23, 42 | 27, 44 | 8, 16 | 11, 21 |
+| DS-1 | 7, 20 | 17, 41 | 17, 53 | 5, 17 | 6, 19 |
+| Archibald (tube preamp) | 8, 16 | 17, 31 | 18, 32 | 6, 11 | 7, 14 |
+| Big Muff | 4, 6 | 10, 12 | 11, 13 | 3, 4 | 4, 5 |
+| Tube Screamer | 4, 8 | 10, 15 | 9, 15 | 3, 5 | 3, 7 |
+| Fuzz Face | 4, 5 | 9, 12 | 9, 14 | 3, 4 | 4, 5 |
+
+The PC is a Ryzen 7 5800X3D on Linux, the Mac an M4 Pro. No browser was timed on both, so the table compares computers, not browsers. These blocks are twice as long as those above, so a hard moment weighs less in them.
+
+- **No starter is too heavy** for a hard-picked note on either computer, and not one block came late.
+- **On the Mac there is room to spare**, on battery too: the BD-2s take a third of a core, every other starter 21 or less. Now and then a block of any pedal took half its time, light ones too: the computer's doing, not the pedal's.
+- **On the PC the two BD-2s are the ones to watch:** single blocks reached 90, which leaves nothing for an amp and a cab on the same thread. The rest stay under 45 (55 in Firefox). A computer half as fast can't play the BD-2s in a browser.
+- **5 V of steady 3 kHz**, which no guitar gives, is too much in Chromium on the PC for both BD-2s (about 210), the Black Eye and the Fuzz War mk1 (about 165), the Aion Dyna Comp and the Zendrive (about 120), and leaves King Nothing nothing to spare (99). Natively only the Aion BD-2 goes over, at 103; on the Mac none does, and it takes 97. Safari wasn't timed on it.

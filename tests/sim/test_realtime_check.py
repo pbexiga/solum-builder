@@ -37,6 +37,7 @@ def test_the_file_for_the_player(tmp_path: Path, capsys: pytest.CaptureFixture[s
     file = json.loads(path.read_text())
     assert file["engine"] == load_library().source_checksum
     assert len(file["guitar"]) == 128
+    assert "V_IN" in file["buffered"]["elements"] != file["elements"]
     names = [r["name"] for k in file["knobs"] for r in k["resistors"]]
     engine = RealtimeEngine(file["elements"], [file["output"]], 48000, names)
     engine.set_knobs([r["ohms"][50] for k in file["knobs"] for r in k["resistors"]])

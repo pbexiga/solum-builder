@@ -19,7 +19,8 @@ puts `solum-player` in `build/player/` (`solum-player.app` on a Mac). On Linux i
 3. **Sound card…**: your interface, the input the guitar is in, 48 kHz, and the smallest buffer that doesn't crackle (64 or 128 samples).
 4. **Interface input level**: the maximum level of the interface's instrument input, in dBu, from its manual, with the input's gain at minimum. It tells the player how many volts your guitar gives. 12 until you change it.
 5. **Pedal…**, **Amp…** (a `.nam`), **Cab…** (an impulse response, WAV). Each is remembered.
-6. Turn **Volume** up slowly. It starts at -40 dB every time.
+6. **Pickup loading**, for pedals drawn with a pickup (fuzzes mostly). A fuzz loads the pickup it's plugged into, which changes its sound; your interface keeps your real pickup from feeling that. On, the player takes your pickup's own tone out and lets the pedal load the drawn one instead: draw one like yours. Off, your guitar goes in as it comes, as after a buffer: brighter and louder into a fuzz. Your guitar's volume knob only turns the level down either way.
+7. Turn **Volume** up slowly. It starts at -40 dB every time.
 
 Watch *CPU at worst*: near 100 % the sound breaks up. **Measure again** starts that figure over.
 

@@ -109,7 +109,7 @@ void Pedal::glide(int samples) {
   const double share = 1 - std::exp(-samples / (kRate * kGlide));
   for (size_t k = 0; k < at_.size(); k++) {
     const double to = wanted_[k];
-    if (at_[k] == to) continue;
+    if (juce::exactlyEqual(at_[k], to)) continue;
     at_[k] += (to - at_[k]) * share;
     if (std::abs(at_[k] - to) < kThere) at_[k] = to;
     moved = true;

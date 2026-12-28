@@ -51,9 +51,21 @@ def guitar_taps(sim: Simulator, circuit: Circuit) -> list[float]:
     return [float(t) for t in undo_taps(sim, guitar)]
 
 
-def player_file(pedal: Pedal, engine: str, guitar: Sequence[float] = ()) -> dict[str, Any]:
+def compile_buffered(sim: Simulator, drawn: Circuit) -> Pedal | None:
+    """The pedal with a stiff source for its guitar, as after a buffer: what's played when the
+    pickup's loading is switched off. None when no pickup is drawn."""
+    guitar = input_part(drawn)
+    if guitar is None or guitar.source != "pickup":
+        return None
+    return compile_pedal(sim, drawn.with_part(guitar.ref, source="ideal"))
+
+
+def player_file(
+    pedal: Pedal, engine: str, guitar: Sequence[float] = (), buffered: Pedal | None = None
+) -> dict[str, Any]:
     """What solum-player opens. `engine`: the checksum of the solum-engine source this was
-    checked with (`Library.source_checksum`); `guitar`: `guitar_taps`."""
+    checked with (`Library.source_checksum`); `guitar`: `guitar_taps`; `buffered`:
+    `compile_buffered`."""
     knobs = []
     pots = [p for p in pedal.circuit.parts if isinstance(p, Pot)]
     for knob, pot in {p.knob: p for p in pots}.items():  # a dual pot's two are one
@@ -73,5 +85,6 @@ def player_file(pedal: Pedal, engine: str, guitar: Sequence[float] = ()) -> dict
         "guitar": list(guitar),
         "elements": pedal.elements.text,
         "output": pedal.probe,
+        "buffered": buffered and {"elements": buffered.elements.text, "output": buffered.probe},
         "knobs": knobs,
     }

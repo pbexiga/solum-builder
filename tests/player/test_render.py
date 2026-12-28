@@ -20,7 +20,7 @@ from solum.models import load_models
 from solum.netlist import input_part
 from solum.realtime.check import Player
 from solum.realtime.native import Samples, load_library
-from solum.realtime.pedal import compile_pedal, guitar_taps, player_file
+from solum.realtime.pedal import compile_buffered, compile_pedal, guitar_taps, player_file
 from solum.sim.native import NativeNgspice, native_engine
 from solum.simulate import Simulator
 
@@ -84,7 +84,10 @@ def assert_same(ours: Samples, theirs: Samples) -> None:
 def pedal_file(sim: Simulator, name: str, folder: Path) -> Path:
     circuit = load_circuit(ROOT / "library" / "starters" / f"{name}.json")
     file = player_file(
-        compile_pedal(sim, circuit), load_library().source_checksum, guitar_taps(sim, circuit)
+        compile_pedal(sim, circuit),
+        load_library().source_checksum,
+        guitar_taps(sim, circuit),
+        compile_buffered(sim, circuit),
     )
     path = folder / f"{name}.solum"
     path.write_text(json.dumps(file))
@@ -124,6 +127,18 @@ def test_a_pickup_drawn_is_taken_out_of_the_guitar_first(sim: Simulator, tmp_pat
     volts = np.convolve(x * full_scale_volts(INTERFACE), undo_taps(sim, guitar))[: len(x)]
     ours = played(tmp_path, x, f"--pedal={pedal_file(sim, 'fuzz-face', tmp_path)}")
     assert_same(ours, through_amp(through_pedal(sim, "fuzz-face", volts), None, None)[0])
+
+
+def test_the_pickups_loading_switched_off(sim: Simulator, tmp_path: Path) -> None:
+    """The guitar as it comes, into the pedal from a stiff source."""
+    x = clip()
+    drawn = load_circuit(ROOT / "library" / "starters" / "fuzz-face.json")
+    player = Player(sim, drawn.with_part("IN", source="ideal"), rate=RATE)
+    resting = player.play(np.zeros(256))[-1]
+    volts = player.play(x * full_scale_volts(INTERFACE)) - resting
+    pedal = pedal_file(sim, "fuzz-face", tmp_path)
+    ours = played(tmp_path, x, f"--pedal={pedal}", "--no-pickup")
+    assert_same(ours, through_amp(volts, None, None)[0])
 
 
 def test_knobs_turned_before_and_while_playing(sim: Simulator, tmp_path: Path) -> None:

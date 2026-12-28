@@ -10,7 +10,7 @@ constexpr int kRow = 28, kGap = 10, kDial = 92, kDials = kDial + 20, kKnobsInRow
 constexpr double kQuiet = -40;  // dB, where the volume starts every time
 
 const char *const kPedal = "pedal", *const kAmp = "amp", *const kCab = "cab";
-const char *const kCard = "sound card", *const kInterface = "interface dBu";
+const char *const kCard = "sound card", *const kInterface = "interface dBu", *const kPickup = "pickup loading";
 
 }  // namespace
 
@@ -61,6 +61,11 @@ Main::Main(juce::PropertiesFile &settings) : settings_(settings) {
     cab_->switchOn(cabOn_.getToggleState());
     sound_.load.startAgain();
   };
+
+  pickup_.setToggleState(settings_.getBoolValue(kPickup, true), juce::dontSendNotification);
+  pickup_.setEnabled(false);
+  pickup_.onClick = [this] { switchPickup(); };
+  addAndMakeVisible(pickup_);
 
   addDial(input_, "Amp input");
   input_.slider.setRange(-40, 20, 0.5);  // the builder's own (TRIM_DB)
@@ -167,7 +172,10 @@ void Main::open(const char *key, const juce::File &file, void (Main::*load)(cons
 }
 
 void Main::openPedal(const juce::File &file) {
-  pedal_ = std::make_shared<Pedal>(readPedalFile(file));
+  PedalFile read = readPedalFile(file);
+  pedal_ = makePedal(read);
+  drawn_ = std::move(read);
+  pickup_.setEnabled(drawn_.buffered.has_value());
   pedalName_.setText(pedal_->file().name + (pedal_->sameEngine()
                                                 ? juce::String()
                                                 : "  (written for another version of the engine)"),
@@ -186,6 +194,24 @@ void Main::openPedal(const juce::File &file) {
     slider.onValueChange = [this, k, &slider] { pedal_->turn(k, slider.getValue() / 100); };
   }
   fit();
+}
+
+std::shared_ptr<Pedal> Main::makePedal(const PedalFile &file) const {
+  return std::make_shared<Pedal>(pickup_.getToggleState() ? file : file.withoutPickup());
+}
+
+void Main::switchPickup() {
+  settings_.setValue(kPickup, pickup_.getToggleState());
+  try {
+    PedalFile here = drawn_;  // its knobs where they are now
+    for (size_t k = 0; k < knobs_.size(); k++) here.knobs[k].at = knobs_[k]->slider.getValue() / 100;
+    pedal_ = makePedal(here);
+  } catch (const std::exception &err) {
+    juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon,
+                                           "Can't switch the pickup", err.what());
+    return;
+  }
+  playBlocks();
 }
 
 void Main::openAmp(const juce::File &file) {
@@ -268,10 +294,11 @@ void Main::resized() {
     area.removeFromTop(kGap);
     return taken;
   };
-  const auto block = [&row](juce::Component &open, juce::Component &name, juce::Component *on) {
+  const auto block = [&row](juce::Component &open, juce::Component &name, juce::Component *on,
+                           int width) {
     juce::Rectangle<int> line = row(kRow);
     open.setBounds(line.removeFromLeft(kDial));
-    if (on != nullptr) on->setBounds(line.removeFromRight(60));
+    on->setBounds(line.removeFromRight(width));
     name.setBounds(line);
   };
   const auto dial = [](Dial &each, juce::Rectangle<int> place) {
@@ -279,14 +306,14 @@ void Main::resized() {
     each.slider.setBounds(place);
   };
 
-  block(openPedal_, pedalName_, nullptr);
+  block(openPedal_, pedalName_, &pickup_, 130);
   for (size_t k = 0, r = 0; r < static_cast<size_t>(knobRows()); r++) {
     juce::Rectangle<int> line = row(kDials);
     for (int j = 0; j < kKnobsInRow && k < knobs_.size(); j++, k++)
       dial(*knobs_[k], line.removeFromLeft(kDial));
   }
-  block(openAmp_, ampName_, &ampOn_);
-  block(openCab_, cabName_, &cabOn_);
+  block(openAmp_, ampName_, &ampOn_, 60);
+  block(openCab_, cabName_, &cabOn_, 60);
   juce::Rectangle<int> levels = row(kDials);
   dial(input_, levels.removeFromLeft(kDial));
   dial(volume_, levels.removeFromLeft(kDial));

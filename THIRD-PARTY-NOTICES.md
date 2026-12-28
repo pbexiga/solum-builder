@@ -16,6 +16,18 @@ other people and keep their own terms; `LICENSE` does not cover them.
 |---|---|---|---|
 | Eigen 3.4.0 (matrix arithmetic) | not in this repository: `engine/build.sh` fetches it, and compiled code from it is in `libsolum-engine` in the Docker image and the Mac app | The Eigen authors, https://gitlab.com/libeigen/eigen (the source, unchanged: tag 3.4.0) | MPL 2.0, https://www.mozilla.org/MPL/2.0/ |
 
+## Compiled into solum-player
+
+Neither is in this repository, the Docker image or the Mac app: `player/build.sh` fetches them when someone builds the player.
+
+| What | Whose | Licence |
+|---|---|---|
+| JUCE 9.0.7 (window, sound cards, convolution) | Raw Material Software Limited, https://github.com/juce-framework/JUCE | AGPLv3 (its other choice is commercial) |
+| NeuralAmpModelerCore 0.6.2 (NAM captures) | Steven Atkinson, https://github.com/sdatkinson/NeuralAmpModelerCore | MIT |
+| JSON for Modern C++ (inside NeuralAmpModelerCore) | Niels Lohmann, https://github.com/nlohmann/json | MIT |
+
+It also contains Eigen, as the live engine does.
+
 ## Fonts
 
 | What | Where | Whose | Licence |

@@ -17,6 +17,7 @@ Two long jobs have skills in `.claude/skills/`: `fit-model` (our own SPICE model
 ## Stack (see DECISIONS.md for why)
 - Backend: Python 3.12, FastAPI, numpy/scipy. Simulator: ngspice as a shared library (`libngspice`) via ctypes (no WASM fallback, D-087).
 - Live play: solum-engine, C++20 with Eigen, in `engine/` (its own README and build script, D-1001); ngspice stays the reference.
+- solum-player, the desktop app that plays a pedal live: C++20 with JUCE and NAM's core, in `player/` (D-1019).
 - Frontend: plain JavaScript ES modules served by FastAPI. **No bundler, no npm, no framework.** Charts: uPlot (vendored). Schematic canvas: SVG.
 - Storage: JSON files are the source of truth. SQLite (stdlib `sqlite3`) is a rebuildable index and cache only.
 - Packaging: one Docker image, `docker compose up`.
@@ -83,6 +84,7 @@ Tests are written **with** the code, not after. A function isn't done until its 
 - `make accept`: acceptance and UI tests (run before ending a session); says so when the branch changes what `make layout` tests, and never runs it (D-1016)
 - `make layout`: the full layouts' rules on every starter (minutes): run it by hand before merging a change to the layout code, a footprint or a starter, and at every release (D-405, D-1016)
 - `make full`: `check`, `accept` and `layout` in turn: the final check before a release, so the layout tests are never left out (D-1016)
+- `make player`, `make player-test`: build solum-player and hold its sound to Python's. By hand, after a change to `player/`, `engine/`, `solum/realtime/pedal.py` or a render's levels (never in `check`, D-1019)
 - `make perf`: the timing tests, one at a time, on an idle machine (never in `check` or `accept`, D-405)
 A pre-commit hook runs ruff, `make jslint` and `make test`, except on commits that only change Markdown notes in `docs/` or the top folder (D-194).
 

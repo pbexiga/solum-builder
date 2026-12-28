@@ -58,6 +58,7 @@ DEFAULT_INPUT_DBU = 12.0
 SIM_SHARE = 0.9  # of the progress bar: the ngspice run; the rest is resampling and NAM
 DI_INPUT = "1M"  # what a DI is recorded into: an audio interface's Hi-Z input (D-096)
 UNDO_MAX_DB = 24.0  # the undo boosts at most this (above the pickup's peak a DI is mostly noise)
+UNDO_TAPS = 128  # the live filter's length (`undo_taps`)
 UNDO_FADE_S = 0.005  # the undone clip fades in over this (see `undo_pickup`)
 
 
@@ -243,7 +244,7 @@ def render(
         pedal_rate = float(SIM_RATE)
         volts = resample(pedal, SIM_RATE, RATE)
     report(SIM_SHARE)
-    out, amp_in, squash = _through_amp(volts, nam, ir, input_db)
+    out, amp_in, squash = through_amp(volts, nam, ir, input_db)
     spectra = take_spectra(sim, circuit, pedal, out, pedal_rate)
     report(1.0)
     return Rendered(
@@ -385,15 +386,10 @@ def di_response(sim: Simulator, guitar: Guitar) -> tuple[Array, Complex]:
 def undo_pickup(sim: Simulator, guitar: Guitar, x: Array) -> Array:
     """`x` (at `SIM_RATE`) with the guitar's own colour taken out (D-096): divided, per
     frequency, by `di_response`, boosting at most `UNDO_MAX_DB`."""
-    at, h_at = di_response(sim, guitar)
     n = len(x)
     spectrum = np.fft.rfft(x, 2 * n)  # padded: the filter doesn't wrap around
-    f = np.log10(np.clip(np.fft.rfftfreq(2 * n, 1 / SIM_RATE), at[0], at[-1]))
-    grid = np.log10(at)
-    h = np.interp(f, grid, h_at.real) + 1j * np.interp(f, grid, h_at.imag)
-    floor = 10 ** (-UNDO_MAX_DB / 20)
-    h = np.where(np.abs(h) < floor, h / np.abs(h) * floor, h)
-    y = np.fft.irfft(spectrum / h, 2 * n)[:n]
+    undo = _undo_response(sim, guitar, np.fft.rfftfreq(2 * n, 1 / SIM_RATE))
+    y = np.fft.irfft(spectrum * undo, 2 * n)[:n]
     # The filter rings a little at a sudden start; the take's DC is read at t = 0 (the
     # operating point), so the clip must start from 0 as it did: fade in over UNDO_FADE_S.
     k = min(n, int(UNDO_FADE_S * SIM_RATE))
@@ -401,7 +397,28 @@ def undo_pickup(sim: Simulator, guitar: Guitar, x: Array) -> Array:
     return np.asarray(y, dtype=np.float64)
 
 
-def _through_amp(
+def _undo_response(sim: Simulator, guitar: Guitar, hertz: Array) -> Complex:
+    """1 / `di_response` at these frequencies, held to `UNDO_MAX_DB`."""
+    at, h_at = di_response(sim, guitar)
+    f, grid = np.log10(np.clip(hertz, at[0], at[-1])), np.log10(at)
+    h = np.interp(f, grid, h_at.real) + 1j * np.interp(f, grid, h_at.imag)
+    floor = 10 ** (-UNDO_MAX_DB / 20)
+    h = np.where(np.abs(h) < floor, h / np.abs(h) * floor, h)
+    return np.asarray(1 / h, dtype=np.complex128)
+
+
+def undo_taps(sim: Simulator, guitar: Guitar) -> Array:
+    """`undo_pickup` for playing live (D-1019): the same response as a short filter at `RATE`
+    that doesn't delay (minimum phase, from the logarithm of its size)."""
+    n = 8192
+    log_size = np.log(np.abs(_undo_response(sim, guitar, np.fft.rfftfreq(n, 1 / RATE))))
+    cepstrum = np.fft.irfft(log_size, n)
+    cepstrum[1 : n // 2] *= 2
+    cepstrum[n // 2 + 1 :] = 0
+    return np.asarray(np.fft.irfft(np.exp(np.fft.rfft(cepstrum)), n)[:UNDO_TAPS])
+
+
+def through_amp(
     volts: Array, nam: NamModel | None, ir: Array | None, input_db: float = 0.0
 ) -> tuple[Array, float, float]:
     """Volts → the capture's digital level → Input → NAM → cab IR, with the peak

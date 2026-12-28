@@ -47,6 +47,9 @@ class PortSolver {
   const Doubles &slopes() const { return slopes_; }
   const Doubles &own_conductance() const { return own_conductance_; }
 
+  // By port, for the kernel as last set (see DeviceBank::find_knees).
+  const Doubles &knees() const { return knees_; }
+
   // Forget the carried inverse: the next solve starts from the kernel.
   void forget() { stale_ = true; }
 
@@ -91,6 +94,7 @@ class PortSolver {
   std::vector<PortSpan> spans_;
   int ports_;
   std::vector<int> partner_;  // a port's other port in its device, or -1
+  Doubles knees_;
   std::vector<Straight> straights_;  // by port
 
   const double *kernel_ = nullptr;

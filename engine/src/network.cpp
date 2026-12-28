@@ -224,15 +224,15 @@ void Network::rest_states(const Doubles &amps, Doubles &states) const {
 
 bool Network::polish_rest(const DeviceBank &devices, Doubles &volts,
                           Doubles &amps, Doubles &states) const {
-  return rest_rounds(devices, 1, true, volts, amps, states);
+  return rest_rounds(devices, 1, nullptr, volts, amps, states);
 }
 
-bool Network::settle_rest(const DeviceBank &devices, double share, Doubles &volts,
+bool Network::settle_rest(const DeviceBank &devices, const Doubles &knees, double share, Doubles &volts,
                           Doubles &amps, Doubles &states) const {
-  return rest_rounds(devices, share, false, volts, amps, states);
+  return rest_rounds(devices, share, &knees, volts, amps, states);
 }
 
-bool Network::rest_rounds(const DeviceBank &devices, double share, bool from_near,
+bool Network::rest_rounds(const DeviceBank &devices, double share, const Doubles *knees,
                           Doubles &volts, Doubles &amps,
                           Doubles &states) const {
   MatrixXd linear = whole_;
@@ -242,7 +242,7 @@ bool Network::rest_rounds(const DeviceBank &devices, double share, bool from_nea
   const auto drives = whole_driven_.middleCols(first_port_column(), ports_);
   const auto reads = whole_read_.topRows(ports_);
   Doubles now = volts, device_amps(amps.size()), slopes(2 * ports_ + 8);
-  const int rounds = from_near ? kPolishRounds : kSettleRounds;
+  const int rounds = knees ? kSettleRounds : kPolishRounds;
   for (int round = 0; round < rounds; round++) {
     devices.evaluate(now.data(), device_amps.data(), slopes.data());
     MatrixXd conductance = MatrixXd::Zero(ports_, ports_);
@@ -257,11 +257,11 @@ bool Network::rest_rounds(const DeviceBank &devices, double share, bool from_nea
         lu.solve(share * whole_driven_.col(states_ + 1) + drives * source);
     const VectorXd next = reads * solution;
     const double moved = ports_ ? (next - at).cwiseAbs().maxCoeff() : 0;
-    if (!std::isfinite(moved) || (from_near && moved >= kPolishReach)) return false;
+    if (!std::isfinite(moved) || (!knees && moved >= kPolishReach)) return false;
     const VectorXd current = source + conductance * next;
     const Doubles before = now;
     std::copy_n(next.data(), ports_, now.begin());
-    if (!from_near && devices.limit(before.data(), now.data()) > kPolished) continue;
+    if (knees && devices.limit(before.data(), now.data(), *knees) > kPolished) continue;
     if (moved > kPolished) continue;
     volts = now;
     std::copy_n(current.data(), ports_, amps.begin());

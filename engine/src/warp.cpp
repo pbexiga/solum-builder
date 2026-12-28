@@ -95,6 +95,8 @@ void WarpFilter::set(const double *taps) {
 void WarpFilter::fill(double value) {
   std::fill(past_.begin(), past_.end(), value);
   held_ = 0;
+  now_ = next_;  // nothing to fade from
+  changed_ = false;
 }
 
 double WarpFilter::rest_gain() const { return std::accumulate(next_.begin(), next_.end(), 0.); }

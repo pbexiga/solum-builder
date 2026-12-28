@@ -80,12 +80,13 @@ class Network {
                    Doubles &amps, Doubles &states) const;
   // The same from nothing, at this share of the supply: as many rounds as it takes, each no
   // longer than the devices' curves let it be.
-  bool settle_rest(const DeviceBank &devices, double share, Doubles &volts,
+  bool settle_rest(const DeviceBank &devices, const Doubles &knees, double share, Doubles &volts,
                    Doubles &amps, Doubles &states) const;
 
  private:
   int first_port_column() const { return states_ + 2; }
-  bool rest_rounds(const DeviceBank &devices, double share, bool from_near,
+  // `knees` null: from near it.
+  bool rest_rounds(const DeviceBank &devices, double share, const Doubles *knees,
                    Doubles &volts, Doubles &amps,
                    Doubles &states) const;
   Eigen::MatrixXd reduced(const Circuit &circuit, bool at_rest);

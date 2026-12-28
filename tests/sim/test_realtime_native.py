@@ -433,6 +433,27 @@ def test_oversampling_is_the_engines_choice(library: Library) -> None:
     assert playing(RC, library=library, rate=96000, oversampling=0).latency == 0
 
 
+@pytest.mark.parametrize("elements", [CLIPPER, TRIODE_STAGE], ids=["clipper", "triode"])
+def test_the_same_note_twice(elements: str, library: Library) -> None:
+    """Rest leaves nothing behind, whatever was played before it and wherever the knobs went: to
+    the last bit, as a hard sample can turn on it. The Black Eye's note came out up to 2
+    thousandths of its peak different, a Bluesbreaker's harsh one 9 % (D-1021)."""
+    knob, drawn = ("R1", 2200) if elements == CLIPPER else ("RP", 1e5)
+    e = playing(elements, library=library, rate=48000, oversampling=2, knobs=(knob,))
+    e.set_warp(e.design_warp([drawn]))
+    note, harsh = (sine(f, 5.0, 0.0201, 48000) for f in (220, 7000))
+    outs = []
+    for before in (note[:0], harsh, note[:101], harsh[:7]):
+        e.set_knobs([3 * drawn])
+        e.process(before)
+        e.set_knobs([drawn])
+        assert e.rest()
+        outs.append(e.process(note))
+    assert e.counts().finer > 0  # the finer steps' solver is in it too
+    for again in outs[1:]:
+        assert np.array_equal(again, outs[0])
+
+
 def test_rest_doesnt_click(library: Library) -> None:
     """A probe with volts at rest is there from the first sample, through the filters too."""
     e = playing("V V1 vcc 0 9 0\n" + STAGE, "c", library=library, rate=48000, oversampling=2)

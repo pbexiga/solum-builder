@@ -29,7 +29,6 @@ struct Straight {
 struct Diode {
   int port;
   double saturation, emission_volts;  // IS, N kT/q
-  double knee = 0;
   double per_volt = 0;  // 1 / emission_volts, see DeviceBank::renumber
 };
 
@@ -37,7 +36,6 @@ struct Diode {
 struct DiodePair {
   int port;
   double saturation, emission_volts;
-  double knee = 0;
   double per_volt = 0;  // 1 / emission_volts, see DeviceBank::renumber
 };
 
@@ -79,7 +77,6 @@ struct Bjt {
   bool holds_charge() const {
     return charge[kEmitterFarads] > 0 || charge[kCollectorFarads] > 0 || charge[kTransit] > 0;
   }
-  double knee[2] = {0, 0};
 };
 
 // Shichman-Hodges. Port 0 is gate-source, port 1 gate-drain.
@@ -87,7 +84,6 @@ struct Jfet {
   int port;
   double polarity;  // 1 for N-channel, -1 for P-channel
   double pinch_off, gain, lambda, saturation;   // VTO, BETA, LAMBDA, IS
-  double knee[2] = {0, 0};
 };
 
 // ngspice's VDMOS, without its body diode (a diode of its own). Port 0 is gate-source, port 1
@@ -128,7 +124,6 @@ struct InputStage {
 struct Ota {
   int port;
   double saturation, emission_volts;  // the pin's junction: IS, N kT/q
-  double knee = 0;
   double per_volt = 0;  // 1 / emission_volts, see DeviceBank::renumber
 };
 
@@ -138,7 +133,7 @@ struct RailClamp {
   double saturation, emission_volts;  // IS, N kT/q
   double headroom_high, headroom_low;
   double half_supply;  // at rest
-  double high = 0, low = 0, knee = 0;
+  double high = 0, low = 0;
   void set_supply(double share);  // `share` of the supply is up
   double per_volt = 0;  // 1 / emission_volts, see DeviceBank::renumber
 };
@@ -191,17 +186,18 @@ class DeviceBank {
   // The circuit rests here: from here on, charges are what's beyond the capacitance at rest.
   void set_rest(const double *volts);
   // Hold back a solver step from `from` to `to` where a device's curve is too sharp to follow.
-  // The most a port was moved by.
-  double limit(const double *from, double *to) const;
+  // `knees`: see below. The most a port was moved by.
+  double limit(const double *from, double *to, const Doubles &knees) const;
   // How far a port may move without `limit` holding it back, and the volts under which it may.
   void free_steps(Doubles &most, Doubles &floor) const;
-  // Where each junction starts to conduct, for the resistance the circuit shows its port.
-  void set_knees(const Doubles &resistance);
+  // By port, the volts where its junction starts to conduct, for the resistance the circuit shows
+  // it. That goes by the rate, so each solver keeps its own: the devices are shared.
+  void find_knees(const Doubles &resistance, Doubles &knees) const;
   void set_supply(double share);
   // How far each port's start may be moved ahead of the last sample: about an e-fold.
   Doubles lead_limits() const;
-  // By port, for the knees as last set.
-  std::vector<Straight> straights() const;
+  // By port.
+  void find_straights(const Doubles &knees, std::vector<Straight> &found) const;
 
  private:
   struct BjtFour {

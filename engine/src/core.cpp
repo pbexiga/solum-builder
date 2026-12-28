@@ -150,7 +150,7 @@ bool Core::rest() {
     const Doubles volts = volts_, amps = amps_, state = rest_state_;
     found = raise_supply([this](double share) {
       devices_.set_supply(share);
-      return network_.settle_rest(devices_, share, volts_, amps_, rest_state_);
+      return network_.settle_rest(devices_, solver_.knees(), share, volts_, amps_, rest_state_);
     });
     if (!found) {
       volts_ = volts;
@@ -173,10 +173,12 @@ void Core::go_to_rest() {
   amps_ = rest_amps_;
   for (int j = 0; j < states(); j++) across_[j] = network_.rest_volts_across(j, state_[j]);
   heard_in_ = 0;
+  unchecked_ = 0;
   devices_.set_rest(volts_.data());
   std::fill(charges_.coulombs.begin(), charges_.coulombs.end(), 0.);
   std::fill(charges_.amps.begin(), charges_.amps.end(), 0.);
   solver_.forget();
+  finer_solver_.forget();
   strain_now_.rest(volts_);
   for (int p = 0; p < probes(); p++) heard_[p] = probe_volts(p);
 }

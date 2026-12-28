@@ -33,6 +33,8 @@ fetch "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.ta
 fetch "https://github.com/sdatkinson/NeuralAmpModelerCore/archive/refs/tags/v$NAM_VERSION.tar.gz" \
   "NeuralAmpModelerCore-$NAM_VERSION" "$NAM_SHA256"
 
+export MACOSX_DEPLOYMENT_TARGET=14.0  # the oldest macOS it runs on, as scripts/mac_app.sh; ignored on Linux
+
 # solum-engine by its own recipe, which also brings the Eigen that NAM's core is built with
 "$HERE/../engine/build.sh" "$WORK/engine" "$WORK/engine-work"
 EIGEN="$(ls -d "$WORK"/engine-work/eigen-*/)"
@@ -58,7 +60,8 @@ if ! command -v cmake >/dev/null; then
   }
 fi
 MADE="$WORK/build"
-"$CMAKE" -S "$HERE" -B "$MADE" -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0 \
+"$CMAKE" -S "$HERE" -B "$MADE" -DCMAKE_BUILD_TYPE=Release \
+  "-DCMAKE_OSX_DEPLOYMENT_TARGET=$MACOSX_DEPLOYMENT_TARGET" \
   "-DJUCE_DIR=$WORK/JUCE-$JUCE_VERSION" "-DNAM_DIR=$WORK/NeuralAmpModelerCore-$NAM_VERSION" \
   "-DEIGEN_DIR=$EIGEN" "-DENGINE_LIB=$WORK/engine/lib/$ENGINE" "-DPLAYER_FLAGS=$FLAGS"
 "$CMAKE" --build "$MADE" --parallel "$(nproc 2>/dev/null || sysctl -n hw.ncpu)"

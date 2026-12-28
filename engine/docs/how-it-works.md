@@ -143,22 +143,22 @@ Knobs as drawn but for the third. **A pedal costs more when another drives it ha
 
 ### In a browser
 
-These figures are from before the last round of savings (D-1020), and are to be measured again: in Node, which runs what Chromium does, that took a third off (the Aion BD-2's busiest 64 samples from 123 to 84 on the PC). The same source built to WebAssembly (`build.sh PREFIX WORKDIR wasm`) costs about twice the AVX2 build on a PC, a fifth more than the native one on Apple's M4 Pro, and plays a hard-picked note the same, within a millionth of the peak. Timed inside the browser's audio thread, playing live, in its own blocks of 128 samples at 48 kHz (2.7 ms to work one out). Percent of one core, the 1 V note: the average with the knobs as drawn, then the busiest block at the dearest knobs found.
+The same source built to WebAssembly (`build.sh PREFIX WORKDIR wasm`) costs about twice the AVX2 build on a PC, a fifth more than the native one on Apple's M4 Pro, and plays a hard-picked note the same, within a millionth of the peak. Timed inside the browser's audio thread, playing live, in its own blocks of 128 samples at 48 kHz (2.7 ms to work one out). Percent of one core, the 1 V note: the average with the knobs as drawn, then the busiest block at the dearest knobs found.
 
-| | PC: native | PC: Chromium 161 | PC: Firefox 160 | Mac: native | Mac: Safari 27 |
+| | PC: native | PC: Chromium 158 | PC: Firefox 160 | Mac: native, before | Mac: Safari 27, before |
 |---|---|---|---|---|---|
-| BD-2 (Aion) | 15, 34 | 33, 72 | 37, 77 | 12, 30 | 14, 34 |
-| BD-2 | 16, 32 | 31, 65 | 35, 68 | 12, 26 | 14, 31 |
-| Black Eye (tube preamp) | 11, 22 | 23, 42 | 27, 44 | 8, 16 | 11, 21 |
-| DS-1 | 7, 20 | 17, 41 | 17, 53 | 5, 17 | 6, 19 |
-| Archibald (tube preamp) | 8, 16 | 17, 31 | 18, 32 | 6, 11 | 7, 14 |
-| Big Muff | 4, 6 | 10, 12 | 11, 13 | 3, 4 | 4, 5 |
-| Tube Screamer | 4, 8 | 10, 15 | 9, 15 | 3, 5 | 3, 7 |
-| Fuzz Face | 4, 5 | 9, 12 | 9, 14 | 3, 4 | 4, 5 |
+| BD-2 (Aion) | 10, 22 | 21, 47 | 23, 59 | 12, 30 | 14, 34 |
+| BD-2 | 9, 20 | 21, 44 | 22, 48 | 12, 26 | 14, 31 |
+| Black Eye (tube preamp) | 9, 17 | 19, 35 | 21, 34 | 8, 16 | 11, 21 |
+| DS-1 | 5, 15 | 12, 33 | 12, 36 | 5, 17 | 6, 19 |
+| Archibald (tube preamp) | 6, 13 | 13, 25 | 15, 30 | 6, 11 | 7, 14 |
+| Big Muff | 4, 6 | 9, 15 | 9, 15 | 3, 4 | 4, 5 |
+| Tube Screamer | 3, 6 | 7, 12 | 7, 11 | 3, 5 | 3, 7 |
+| Fuzz Face | 3, 4 | 7, 10 | 7, 10 | 3, 4 | 4, 5 |
 
-The PC is a Ryzen 7 5800X3D on Linux, the Mac an M4 Pro. No browser was timed on both, so the table compares computers, not browsers. These blocks are twice as long as those above, so a hard moment weighs less in them.
+The PC is a Ryzen 7 5800X3D on Linux, the Mac an M4 Pro. **The Mac's columns are from before the last round of savings** (D-1020), which took about a third off the BD-2s in both of the PC's browsers; it hasn't been timed since. No browser was timed on both, so the table compares computers, not browsers. These blocks are twice as long as those above, so a hard moment weighs less in them.
 
 - **No starter is too heavy** for a hard-picked note on either computer, and not one block came late.
 - **On the Mac there is room to spare**, on battery too: the BD-2s take a third of a core, every other starter 21 or less. Now and then a block of any pedal took half its time, light ones too: the computer's doing, not the pedal's.
-- **On the PC the two BD-2s are the ones to watch:** single blocks reached 90, which leaves nothing for an amp and a cab on the same thread. The rest stay under 45 (55 in Firefox). A computer half as fast can't play the BD-2s in a browser.
-- **5 V of steady 3 kHz**, which no guitar gives, is too much in Chromium on the PC for both BD-2s (about 210), the Black Eye and the Fuzz War mk1 (about 165), the Aion Dyna Comp and the Zendrive (about 120), and leaves King Nothing nothing to spare (99). Natively only the Aion BD-2 goes over, at 103; on the Mac none does, and it takes 97. Safari wasn't timed on it.
+- **On the PC the two BD-2s are the ones to watch:** single blocks reached 61, which leaves room for an amp and a cab on the same thread. The rest stay under 45 (55 in Firefox). A computer half as fast would still drop out now and then on the BD-2s in a browser.
+- **5 V of steady 3 kHz**, which no guitar gives, was timed before those savings only: too much in Chromium on the PC for both BD-2s (about 210), the Black Eye and the Fuzz War mk1 (about 165), the Aion Dyna Comp and the Zendrive (about 120), with nothing to spare for King Nothing (99). Natively only the Aion BD-2 went over, at 103; on the Mac none did, and it took 97. Safari wasn't timed on it.

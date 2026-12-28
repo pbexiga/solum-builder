@@ -19,7 +19,7 @@ class Core {
   Core(const Core &) = delete;  // the solver holds on to the devices and the kernel
   Core &operator=(const Core &) = delete;
 
-  int states() const { return (int)state_.size(); }
+  int states() const { return network_.step().states; }
   int ports() const { return ports_; }
   int probes() const { return network_.step().probes; }
   int knobs() const { return (int)knob_ohms_.size(); }
@@ -53,9 +53,9 @@ class Core {
   };
   void start_charging(PortSolver &solver, double rate, const Charges &before);
   void finish_charging(double rate, Charges &charges);
-  void open_row(const Network &network, double in, const Doubles &state);
+  void open_row(const Network &network, double in, const Doubles &state, const Doubles &held);
   // Without the ports' volts when nothing will ask for them.
-  void close_row(const Network &network, Doubles &state, bool with_ports = true);
+  void close_row(const Network &network, Doubles &state, Doubles &held, bool with_ports);
   void lead_ports();
   bool solve_ports(int most_steps);
   bool solve_in_stages();
@@ -76,7 +76,11 @@ class Core {
   Doubles knob_ohms_;
   Doubles lead_limits_;
 
+  Doubles before_;                       // the states a step ago, its room
+  int unchecked_ = 0;                    // samples since the inverse was checked
   Doubles state_;                        // the reactances' history
+  Doubles held_, finer_held_;  // and that of the capacitors across the ports
+  Doubles driving_;                      // what a step's matrix multiplies, see StepMatrix
   Doubles across_;                       // the volts across them
   Doubles finer_state_, finer_across_;
   Charges charges_, finer_charges_;
@@ -87,7 +91,7 @@ class Core {
   Doubles volts_before_;                 // one sample ago
   Doubles rest_state_, rest_volts_, rest_amps_;
   Doubles rest_kernel_, rest_open_;
-  Doubles row_;                          // a step's results: ports, states, probes
+  Doubles row_;                          // a step's results: ports, padded, states, probes
   Doubles heard_;                        // the probes' volts at the last sample solved
   int stretch_left_ = 0, steps_left_ = 0, finer_left_ = 0;  // samples and steps, see kStretch
   Strain strain_now_;

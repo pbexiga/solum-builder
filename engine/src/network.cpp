@@ -82,6 +82,13 @@ Network::Network(const Circuit &circuit, double rate)
     companion_.push_back(r.inductor ? 1 / rate / (2 * r.value) : 2 * r.value / (1 / rate));
     inductor_.push_back(r.inductor);
   }
+  for (int j = 0; j < states_; j++) {
+    sign_.push_back(inductor_[j] ? -1 : 1);
+    over_.push_back(1 / (2 * companion_[j]));
+  }
+  for (Doubles *x : {&sign_, &over_, &companion_}) x->resize(padded(states_), 0.);
+  for (double farads : circuit.farads) port_companion_.push_back(2 * farads / (1 / rate));
+  port_companion_.resize(padded(ports_), 0.);
   for (const auto &k : circuit.knobs) drawn_siemens_.push_back(1 / k.drawn_ohms);
   resting_ = reduced(circuit, true);
   playing_ = reduced(circuit, false);
@@ -96,6 +103,8 @@ MatrixXd Network::reduced(const Circuit &c, bool at_rest) {
     const double open = inductor_[j] ? kRestInductor : 0;
     stamp(matrix, c.reactances[j].at, at_rest ? open : companion_[j]);
   }
+  if (!at_rest)
+    for (int p = 0; p < ports_; p++) stamp(matrix, c.ports[p], port_companion_[p]);
   for (int j = 0; j < knobs_; j++) stamp(matrix, c.knobs[j].at, drawn_siemens_[j]);
 
   // a capacitor's history current flows into its first node, an inductor's out of it
@@ -131,18 +140,32 @@ MatrixXd Network::reduced(const Circuit &c, bool at_rest) {
 }
 
 void Network::reorder_ports(const std::vector<int> &old_port) {
-  for (MatrixXd *m : {&playing_, &resting_}) {
-    MatrixXd before = *m;
-    for (int k = 0; k < ports_; k++) m->row(k) = before.row(old_port[k]);
-    before = *m;
-    for (int k = 0; k < ports_; k++)
-      m->col(first_port_column() + k) = before.col(first_port_column() + old_port[k]);
-  }
-  const MatrixXd read = whole_read_, driven = whole_driven_;
-  for (int k = 0; k < ports_; k++) {
-    whole_read_.row(k) = read.row(old_port[k]);
-    whole_driven_.col(first_port_column() + k) = driven.col(first_port_column() + old_port[k]);
-  }
+  const int before = ports_, now = (int)old_port.size();
+  auto rows = [&](const MatrixXd &m) {
+    MatrixXd out = MatrixXd::Zero(m.rows() - before + now, m.cols());
+    for (int k = 0; k < now; k++)
+      if (old_port[k] >= 0) out.row(k) = m.row(old_port[k]);
+    out.bottomRows(m.rows() - before) = m.bottomRows(m.rows() - before);
+    return out;
+  };
+  auto columns = [&](const MatrixXd &m) {
+    const int first = first_port_column(), after = (int)m.cols() - first - before;
+    MatrixXd out = MatrixXd::Zero(m.rows(), m.cols() - before + now);
+    out.leftCols(first) = m.leftCols(first);
+    for (int k = 0; k < now; k++)
+      if (old_port[k] >= 0) out.col(first + k) = m.col(first + old_port[k]);
+    out.rightCols(after) = m.rightCols(after);
+    return out;
+  };
+  playing_ = columns(rows(playing_));
+  resting_ = columns(rows(resting_));
+  whole_read_ = rows(whole_read_);
+  whole_driven_ = columns(whole_driven_);
+  Doubles companion(padded(now), 0.);
+  for (int k = 0; k < now; k++)
+    if (old_port[k] >= 0) companion[k] = port_companion_[old_port[k]];
+  port_companion_ = std::move(companion);
+  ports_ = now;
 }
 
 void Network::set_knobs(const Doubles &ohms) {
@@ -172,11 +195,12 @@ void Network::fill_step() {
   m.ports = ports_;
   m.states = states_;
   m.probes = probes_;
-  m.stride = (ports_ + states_ + probes_ + 7) & ~7;
+  m.stride = (m.first_probe() + probes_ + 7) & ~7;
   m.data.assign((std::size_t)m.stride * m.columns(), 0);
   for (int c = 0; c < m.columns(); c++) {
     double *out = m.data.data() + (std::size_t)c * m.stride;
-    for (int r = 0; r < ports_; r++) *out++ = playing_now_(r, c);
+    for (int r = 0; r < ports_; r++) out[r] = playing_now_(r, c);
+    out += m.first_state();
     for (int r = 0; r < states_; r++) {
       const double history = c == r ? (inductor_[r] ? 1. : -1.) : 0.;
       *out++ = 2 * companion_[r] * playing_now_(ports_ + probes_ + r, c) + history;
@@ -217,14 +241,15 @@ bool Network::rest_rounds(const DeviceBank &devices, double share, bool from_nea
               whole_read_.row(ports_ + probes_ + states_ + j);
   const auto drives = whole_driven_.middleCols(first_port_column(), ports_);
   const auto reads = whole_read_.topRows(ports_);
-  Doubles now = volts, device_amps(amps.size()), slopes(2 * ports_ + 2);
+  Doubles now = volts, device_amps(amps.size()), slopes(2 * ports_ + 8);
   const int rounds = from_near ? kPolishRounds : kSettleRounds;
   for (int round = 0; round < rounds; round++) {
     devices.evaluate(now.data(), device_amps.data(), slopes.data());
     MatrixXd conductance = MatrixXd::Zero(ports_, ports_);
     for (const PortSpan &s : devices.spans())
       for (int q = s.first; q <= s.last(); q++)
-        for (int c = 0; c <= s.two; c++) conductance(q, s.first + c) = slopes[2 * q + c];
+        for (int c = 0; c <= s.two; c++)
+          conductance(q, s.first + c) = slopes[2 * q + (s.first + c) % 2];
     const Eigen::Map<const VectorXd> at(now.data(), ports_), flowing(device_amps.data(), ports_);
     const VectorXd source = flowing - conductance * at;  // the devices' lines, at 0 volts
     const Eigen::PartialPivLU<MatrixXd> lu(linear - drives * conductance * reads);

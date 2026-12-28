@@ -48,7 +48,7 @@ This is known as nodal state-space or the *DK method*, a known one in the litera
 
 **A large transistor's charge moves.** Junction capacitances are taken where the circuit rests. For silicon's few picofarads that is enough. A germanium transistor's hundreds bend a Fuzz Face's treble as they move, so a transistor given its capacitances' own numbers follows them.
 
-**Supply chips are straight lines.** A charge pump, a regulator or a boost converter switches far above what a sample can follow, and only its average reaches the sound. Solum Builder already has each as an average; the engine is given that average's straight line where the circuit rests: a voltage behind a resistance that draws from its own input, and for a boost its feedback too. So the supply sags as it should, at no cost to the solver.
+**Supply chips are averages, and then straight lines.** See "Charge pumps and other supply chips" below.
 
 **An OTA is its bias current, shared out.** A transconductance amplifier takes a current into its bias pin, and its inputs decide how much of it reaches the output. So it needs two ports, one for the inputs and one for the pin, and every other current it makes is a share of those. The bias current moves freely while playing, which is how a compressor turns itself down.
 
@@ -58,11 +58,39 @@ This is known as nodal state-space or the *DK method*, a known one in the litera
 
 **A half-solved sample is never played on from.** Newton's method can circle around the answer instead of reaching it: a 3 kHz sine at 5 V does that to a BD-2. The engine used to carry on from wherever the 12th step had got to, each wrong sample spoiling the next, and three volts became thousands. Now it goes back to the last sample it solved and moves the input to the new one in stages, half as long each time one fails. No starter pedal is left with an unsolved sample at 5 V, at any corner of its knobs, and the hardest blocks cost no more than before.
 
+**Capacitors across a junction cost nothing extra.** Every transistor and most diodes carry one or two small capacitors straight across their ports. The solver works out a port's volts anyway, so such a capacitor's next state is one multiplication, and it needs no row or column in the big matrix. On a BD-2 that takes 28 of 57 states out, on the Aion's 26 of 56.
+
+**The small drift is always counted.** The carried inverse follows a slope only when it has moved by a tenth. What the rest has drifted by goes into each step as a correction, however small, and on a sample's last step twice more, for what the drift does to its own correction. Volts and currents are corrected together: put right on one side only, a circuit with much gain amplified the difference and couldn't be solved. Before this, a compressor's faint even harmonics came out up to 1.8 dB wrong at some levels, and a BD-2's note, dying away, was for a moment only 20 dB clear of the error.
+
+**Four at a time, everywhere it counts.** Matrix products keep their sums in registers from the first column to the last, up to eight corrections go into the inverse in one pass, a transistor's four slopes are stored side by side, and a device's two ports always start on an even number so that a pair is never split. A transistor's knee, a power near 1, is a short series and not a logarithm and an exponential. The exponents its cards need are worked out once, when the engine is made.
+
 **It fails safely.** A sample that still can't be solved is skipped: the circuit stands still for it. The work is bounded too, at 24 steps a sample averaged over 128, so a hopeless circuit can't take the processor with it. When more than a millisecond of samples close together went unsolved, **the output is muted**: it fades out in 2 ms, and opens again a quarter of a second after the last trouble. If a value runs away or a NaN comes in, the engine goes back to rest and mutes at once. The mute goes by the solver failing, never by how loud the sound is.
 
 **Two builds for PCs.** The AVX2 build costs about 0.4 times as much, and an old processor can't run it. So both exist, and the plain one says which to load.
 
-The record of each choice, with its measurements and what was turned down, is in Solum Builder's `docs/DECISIONS.md` (D-1001 to D-1018).
+The record of each choice, with its measurements and what was turned down, is in Solum Builder's `docs/DECISIONS.md` (D-1001 to D-1018, D-1020).
+
+## Charge pumps and other supply chips
+
+A charge pump, a boost converter or a 555 driving one switches thousands of times a second. At 96,000 samples a second there are only four samples to a 25 kHz cycle, too few to follow it, and what reaches the sound is nearly all in the average. So the engine never sees the switching. It gets there in two steps, both before it plays.
+
+**1. Solum Builder's netlist has each chip as its average**, a few formulas from the maker's sheet and the parts drawn around it. A charge pump moves a parcel of charge from one capacitor to another each cycle. Over many cycles that is the same as a voltage behind a resistance:
+
+| | Its output, unloaded | The resistance behind it | What it draws |
+|---|---|---|---|
+| **Doubler** (9 V to 18 V) | 2 x in, less the chip's own drop, through a copy of the drawn diode D1 | the sheet's, corrected for the drawn pump capacitor: `r_out - 1/(f x sheet's C) + 1/(f x drawn C)` | twice its output current, and its own idle current |
+| **Inverter** (9 V to -9 V) | -in, plus the drop | the same | its output current, and its own idle current |
+| **Both at once** (a Klon) | the two above | one for each path | both, and one idle current |
+
+`f` is the chip's pump frequency, its boosted one when pin 1 is wired for it. So a smaller pump capacitor or a slower chip makes a softer supply, as on a real board. **A regulator** is its rated output, moved a little by its input, never above the input less its dropout, behind its output resistance. **A boost** gives what its inductor can carry each cycle while its feedback pin is under the threshold, and draws that power over its efficiency.
+
+**2. The engine gets the straight line those formulas are where the circuit rests:** fixed currents, resistors, and currents that follow another node's volts (`G`). A pump's formulas are straight already, so nothing is lost there; only its diode bends, and the engine plays that as a diode. A regulator's and a boost's are straight only around that point.
+
+**What this keeps:** the supply's level, its sag when a stage draws more, the way that reaches the other stages, and what the drawn reservoir capacitors do about it. They are ngspice's averaged ones within 0.1 dB from 20 Hz to 20 kHz.
+
+**What it leaves out:** the pump's whine. A slow one (a TC1044S without its boost runs at 5 kHz) can be heard in a real pedal, and a render in Solum Builder with the pump's ripple turned on has it. Also a chip asked for more than it can give, and a regulator that falls into dropout while playing.
+
+**What it costs:** next to nothing, a diode's port for a doubler.
 
 ## What it can't do
 
@@ -81,13 +109,41 @@ The record of each choice, with its measurements and what was turned down, is in
 
 ## What it costs
 
-Percent of one core of a Ryzen 7 5800X3D, AVX2 build, a hard-picked note of 1 V with the knobs as drawn: a Fuzz Face about 4, a Tube Screamer and a Big Muff 5, a Klon 5 to 6, a DS-1 7 to 9, a Dyna Comp 7 to 8, a MOSFET boost 3, a two-stage 4049 overdrive 5, a high-voltage tube preamp 7 to 12, a BD-2 16.
+Percent of one core of a Ryzen 7 5800X3D, AVX2 build, a hard-picked note of 1 V. **Usual** is the average with the knobs as drawn; **busiest** the dearest block of 64 samples at any of some 60 knob settings. A sound card waits for the busiest block, not the average, so measure with the knobs up before promising anything.
 
-A sound card waits for the busiest block, not the average. At any knobs that is at most about 33 for every starter pedal but the BD-2s, which reach 47 to 57. 5 V of steady treble, which no guitar gives, takes far more: up to about a core at 3 kHz and one and two thirds at 10 kHz. Measure with the knobs up before promising anything.
+| | Usual | Busiest |
+|---|---|---|
+| BD-2 (Aion) | 11 | 41 |
+| BD-2 | 10 | 36 |
+| Archibald (tube preamp) | 6 | 28 |
+| Black Eye (tube preamp) | 9 | 26 |
+| DS-1 | 6 | 21 |
+| Dyna Comp | 4 to 5 | 13 to 19 |
+| Klon | 4 to 5 | 12 to 16 |
+| Tube Screamer | 3 | 8 |
+| Big Muff | 3 to 4 | 6 to 8 |
+| Fuzz Face | 3 | 7 |
+
+Every other starter pedal is at 21 or less.
+
+### Several pedals at once
+
+**Pedals add up, and that is all.** In a chain on one core, 64 samples through each in turn, the whole costs what its pedals cost alone, within 1 %: they don't push each other out of the processor's memory. Hard moments tend to fall together, so count on the sum of the busiest blocks.
+
+| Chain on one core | Usual | Busiest |
+|---|---|---|
+| Tube Screamer, Big Muff, DS-1, Rat | 20 | 44 |
+| Klon, Tube Screamer, BD-2 (Aion) | 25 | 61 |
+| Two BD-2s (Aion), at their dearest | 25 | 79 |
+| Dyna Comp, Tube Screamer, BD-2, Big Muff, Klon, Black Eye | 38 | 95 |
+
+Knobs as drawn but for the third. **A pedal costs more when another drives it harder:** a BD-2 with 2.2 V from the one before takes 52 in its busiest block, and 40 with the guitar's 1 V. The last chain leaves nothing for an amp and a cab on the same core.
+
+**On cores of their own** they hardly notice each other: eight BD-2s (Aion) on eight cores each take 41 in their busiest block, one alone 39. Engines share nothing, so an app may give each its own thread; a pedal that waits for the one before then adds a block of delay.
 
 ### In a browser
 
-The same source built to WebAssembly (`build.sh PREFIX WORKDIR wasm`) costs about twice the AVX2 build on a PC, a fifth more than the native one on Apple's M4 Pro, and plays a hard-picked note the same, within a millionth of the peak. Timed inside the browser's audio thread, playing live, in its own blocks of 128 samples at 48 kHz (2.7 ms to work one out). Percent of one core, the 1 V note: the average with the knobs as drawn, then the busiest block at the dearest knobs found.
+These figures are from before the last round of savings (D-1020), and are to be measured again. The same source built to WebAssembly (`build.sh PREFIX WORKDIR wasm`) costs about twice the AVX2 build on a PC, a fifth more than the native one on Apple's M4 Pro, and plays a hard-picked note the same, within a millionth of the peak. Timed inside the browser's audio thread, playing live, in its own blocks of 128 samples at 48 kHz (2.7 ms to work one out). Percent of one core, the 1 V note: the average with the knobs as drawn, then the busiest block at the dearest knobs found.
 
 | | PC: native | PC: Chromium 161 | PC: Firefox 160 | Mac: native | Mac: Safari 27 |
 |---|---|---|---|---|---|

@@ -12,7 +12,7 @@ namespace solum {
 //   port volts   = kernel amps + open-circuit volts
 //   next states  = by the same matrix, from [states, input, 1, amps]
 //   probe volts  = likewise
-// stored by columns [states | input | 1 | ports], rows [ports | states | probes].
+// stored by columns [states | input | 1 | ports], rows [ports, padded | states | probes].
 struct StepMatrix {
   int ports = 0, states = 0, probes = 0;
   int stride = 0;  // rows, padded for the vectors
@@ -23,6 +23,8 @@ struct StepMatrix {
   const double *constant() const { return column(states + 1); }
   const double *kernel() const { return column(states + 2); }
   int columns() const { return states + 2 + ports; }
+  int first_state() const { return padded(ports); }
+  int first_probe() const { return first_state() + states; }
 };
 
 class Network {
@@ -39,17 +41,27 @@ class Network {
   void set_knobs(const Doubles &ohms);
   const StepMatrix &step() const { return step_; }
 
-  // What a reactance's state is worth across it: a sample's two states to its volts, and a state
-  // of ours to one of `other`'s, the same circuit at another rate, with these volts across it.
-  double volts_across(int j, double state, double next) const {
-    return (inductor_[j] ? next - state : next + state) / (2 * companion_[j]);
-  }
   double rest_volts_across(int j, double state) const {
     return inductor_[j] ? 0 : state / companion_[j];
   }
-  double state_at(const Network &other, int j, double state, double volts) const {
-    return state + (other.companion_[j] - companion_[j]) * volts;
+  // The volts across every reactance, from its states a sample apart...
+  void volts_across(const double *state, const double *next, double *across) const {
+    for (int j = 0; j < states_; j += 4)
+      store4(across + j,
+             (load4(next + j) + load4(&sign_[j]) * load4(state + j)) * load4(&over_[j]));
   }
+  // ...and our states as `other`'s, the same circuit at another rate, with these volts across.
+  void states_at(const Network &other, const double *state, const double *volts,
+                 double *out) const {
+    for (int j = 0; j < states_; j += 4)
+      store4(out + j, load4(state + j) + (load4(&other.companion_[j]) - load4(&companion_[j])) *
+                                             load4(volts + j));
+  }
+
+  // The capacitors across the ports: 2 C / step, what multiplies the volts in the trapezoidal rule.
+  // Their history flows like the port's own current, so the matrix needs neither row nor column
+  // for them.
+  const double *port_companion() const { return port_companion_.data(); }
 
   // The circuit at rest with the same knobs; call it before the next three.
   void update_rest() { apply_knobs(resting_, resting_now_); }
@@ -84,6 +96,8 @@ class Network {
   int states_, ports_, probes_, knobs_;
   Doubles companion_;  // each reactance's conductance in the trapezoidal rule
   std::vector<bool> inductor_;
+  Doubles port_companion_;
+  Doubles sign_, over_;  // -1 for an inductor, else 1; 1 / (2 companion)
   Doubles drawn_siemens_;
   // rows [ports probes reactances knobs], columns [reactances input 1 ports knobs]
   Eigen::MatrixXd playing_, resting_;

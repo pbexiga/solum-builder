@@ -78,6 +78,37 @@ def test_knob_corners(sim: Simulator, path: Path) -> None:
         assert worst == pytest.approx(miss, abs=0.1)
 
 
+@pytest.mark.parametrize("volts", [0.7, 0.9, 1.1, 1.2])
+def test_a_compressors_harmonics_between_the_levels(sim: Simulator, volts: float) -> None:
+    """Slopes that drift while the solver's inverse stands still made its faint even harmonics up
+    to 1.8 dB wrong at 0.9 and 1.1 V, and right at 1.0 (D-1020)."""
+    player = Player(sim, starter("mxr-dyna-comp-aion"))
+    assert max(abs(d) for d in tone_errors(player, volts) if d is not None) < HARMONICS_DB
+
+
+def test_a_note_dies_away_cleanly(sim: Simulator) -> None:
+    """A loud note left to ring for a second and a half, every knob up, against the engine at 16
+    times the rate: in no 10 ms may the error stand out from what is left of the note. A solver
+    that leaves a transistor's slope behind as it stops conducting is 20 dB under it (D-1020)."""
+    drawn, times, window = starter("boss-bd2-aion"), 16, RATE // 100
+
+    def note(rate: float) -> np.ndarray:
+        t = np.arange(round(1.5 * rate)) / rate
+        k = np.arange(1, 25)
+        return np.asarray(
+            sum(0.6 * np.sin(2 * np.pi * 82.4 * n * t) / n * np.exp(-t * (5 + 1.5 * n)) for n in k)
+        )
+
+    waves = []
+    for by in (1, times):
+        player = Player(sim, drawn, rate=RATE * by)
+        player.turn(dict.fromkeys(knob_corners(player.circuit)[0], 1.0))
+        waves.append(player.play(note(RATE * by))[::by].reshape(-1, window))
+    played, truth = (w - w.mean(axis=1, keepdims=True) for w in waves)
+    error = np.sqrt(((played - truth) ** 2).mean(axis=1) / (truth**2).mean(axis=1))
+    assert to_db(error.astype(np.complex128)).max() < -35
+
+
 def starter(name: str) -> Circuit:
     return load_circuit(REPO / "library" / "starters" / f"{name}.json")
 
@@ -201,8 +232,8 @@ def test_the_dearest_starters_settle_in_few_steps(sim: Simulator, name: str) -> 
 
 
 BUSIEST = 0.40  # of a core of the maintainer's Ryzen 7 5800X3D, at any knobs (D-1017)
-# starter → what it misses the mark by, with room for the timing to wander
-COST_MISSES = {"boss-bd2": 0.60, "boss-bd2-aion": 0.70}
+# starter → what it misses the mark by, with room for the timing to wander (D-1020)
+COST_MISSES = {"boss-bd2-aion": 0.48}
 
 
 @pytest.mark.timing

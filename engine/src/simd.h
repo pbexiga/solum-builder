@@ -37,7 +37,13 @@ static inline Vec4 load4(const double *p) {
 
 static inline void store4(double *p, Vec4 x) { std::memcpy(p, &x, sizeof x); }
 
-static inline Vec4 all4(double x) { return Vec4{} + x; }
+static inline Vec4 all4(double x) { return Vec4{x, x, x, x}; }
+static inline Vec4 abs4(Vec4 x) { return (Vec4)((Int4)x & 0x7fffffffffffffffLL); }
+static inline Vec4 max4(Vec4 x, Vec4 y) { return x > y ? x : y; }
+static inline double largest(Vec4 x) {
+  const double a = x[0] > x[1] ? x[0] : x[1], b = x[2] > x[3] ? x[2] : x[3];
+  return a > b ? a : b;
+}
 
 // Adding this puts a whole number in a double's low bits.
 constexpr double kWholeInLowBits = 6755399441055744.0;
@@ -68,20 +74,54 @@ static inline Vec4 log4(Vec4 x) {
   return 2. * f * series + e * 0.6931471805599453;
 }
 
+// `Tall` fours of rows of y += matrix x: y stays in registers from the first column to the last.
+template <int Tall>
+static inline void add_product_tile(double *__restrict y, const double *__restrict matrix,
+                                    int stride, const double *__restrict x, int columns) {
+  Vec4 sum[Tall];
+  for (int q = 0; q < Tall; q++) sum[q] = load4(y + 4 * q);
+  for (int c = 0; c < columns; c++, matrix += stride) {
+    const Vec4 by = all4(x[c]);
+    for (int q = 0; q < Tall; q++) sum[q] += load4(matrix + 4 * q) * by;
+  }
+  for (int q = 0; q < Tall; q++) store4(y + 4 * q, sum[q]);
+}
+
 // y += matrix x, the matrix by columns `stride` apart. Most of the engine's time is spent here.
 static inline void add_product(double *__restrict y, const double *__restrict matrix, int rows,
-                               int stride, const double *x, int columns) {
-  int c = 0;
-  for (; c + 4 <= columns; c += 4, matrix += 4 * (std::size_t)stride) {
-    const double *m1 = matrix + stride, *m2 = m1 + stride, *m3 = m2 + stride;
-    const double x0 = x[c], x1 = x[c + 1], x2 = x[c + 2], x3 = x[c + 3];
-    for (int r = 0; r < rows; r += 4)
-      store4(y + r, load4(y + r) + load4(matrix + r) * x0 + load4(m1 + r) * x1 +
-                        load4(m2 + r) * x2 + load4(m3 + r) * x3);
+                               int stride, const double *__restrict x, int columns) {
+  int r = 0;
+  for (; r + 32 <= rows; r += 32) add_product_tile<8>(y + r, matrix + r, stride, x, columns);
+  if (r + 16 <= rows) add_product_tile<4>(y + r, matrix + r, stride, x, columns), r += 16;
+  if (r + 8 <= rows) add_product_tile<2>(y + r, matrix + r, stride, x, columns), r += 8;
+  if (r < rows) add_product_tile<1>(y + r, matrix + r, stride, x, columns);
+}
+
+// matrix += left right^T for `Many` pairs of vectors, `room` apart.
+template <int Many, int Tall>
+static inline void add_outer_tile(double *__restrict matrix, int stride, int columns,
+                                  const double *__restrict left, const double *__restrict right,
+                                  int room) {
+  Vec4 u[Many][Tall];
+  for (int k = 0; k < Many; k++)
+    for (int q = 0; q < Tall; q++) u[k][q] = load4(left + k * room + 4 * q);
+  for (int c = 0; c < columns; c++, matrix += stride) {
+    Vec4 at[Tall];
+    for (int q = 0; q < Tall; q++) at[q] = load4(matrix + 4 * q);
+    for (int k = 0; k < Many; k++) {
+      const Vec4 by = all4(right[k * room + c]);
+      for (int q = 0; q < Tall; q++) at[q] += u[k][q] * by;
+    }
+    for (int q = 0; q < Tall; q++) store4(matrix + 4 * q, at[q]);
   }
-  for (; c < columns; c++, matrix += stride)
-    for (int r = 0; r < rows; r += 4)
-      store4(y + r, load4(y + r) + load4(matrix + r) * x[c]);
+}
+template <int Many>
+static inline void add_outer(double *matrix, int rows, int stride, int columns, const double *left,
+                             const double *right, int room) {
+  int r = 0;
+  for (; r + 8 <= rows; r += 8)
+    add_outer_tile<Many, 2>(matrix + r, stride, columns, left + r, right, room);
+  if (r < rows) add_outer_tile<Many, 1>(matrix + r, stride, columns, left + r, right, room);
 }
 
 }  // namespace solum

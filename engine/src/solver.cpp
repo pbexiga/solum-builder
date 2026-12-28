@@ -1,7 +1,9 @@
 #include "solver.h"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
+#include <cstdint>
 
 namespace solum {
 namespace {
@@ -15,7 +17,8 @@ constexpr double kStraighter = 20;
 constexpr double kSlack = .1;        // how far slopes may drift before the inverse follows them
 constexpr double kTightSlack = 1e-3; // the same once a sample is slow to settle
 constexpr int kLooseSteps = 3;
-constexpr double kSecondPass = 1e-5; // volts; a drift worth more is put in the step itself
+constexpr int kLastPasses = 2;       // see carried_step
+constexpr double kLeastOhms = 1e-3;  // keeps a port with none out of a division
 constexpr int kStageSteps = 20;      // more only cycles: half the stage gets there sooner
 constexpr double kLeastStage = 1e-6;
 constexpr double kMostMoved = .75;   // with more of the devices moving, solving afresh is cheaper
@@ -64,26 +67,9 @@ bool eliminate_rows_of(int width, double *a, double *x, const int *on, int n_on,
   else return eliminate_rows_of<W + 4>(width, a, x, on, n_on, off, n_off);
 }
 
-// A two-port device's slopes, or anything else that's two by two.
-struct Two {
-  double m00, m01, m10, m11;
-  double largest() const {
-    return std::max(std::max(std::fabs(m00), std::fabs(m01)),
-                    std::max(std::fabs(m10), std::fabs(m11)));
-  }
-};
-
-// How far a device's slopes have drifted from those the inverse was made for...
-Two drift_of(const double *now, const double *then) {
-  return {now[0] - then[0], now[1] - then[1], now[2] - then[2], now[3] - then[3]};
-}
-// ...and what that's worth with every loop around the device counted, so a high-gain loop
-// can't hide it: the inverse's own block times the drift.
-Two drift_in_loop(const double *column0, const double *column1, int k, const Two &d) {
-  return {column0[k] * d.m00 + column1[k] * d.m10, column0[k] * d.m01 + column1[k] * d.m11,
-          column0[k + 1] * d.m00 + column1[k + 1] * d.m10,
-          column0[k + 1] * d.m01 + column1[k + 1] * d.m11};
-}
+// Each pair's even one twice, or its odd one.
+Vec4 evens(Vec4 x) { return __builtin_shufflevector(x, x, 0, 0, 2, 2); }
+Vec4 odds(Vec4 x) { return __builtin_shufflevector(x, x, 1, 1, 3, 3); }
 
 }  // namespace
 
@@ -93,18 +79,20 @@ PortSolver::PortSolver(DeviceBank &devices, std::vector<PortBlock> blocks, int p
       spans_(devices.spans()),
       ports_(ports),
       partner_(ports, -1),
-      side_(ports, 0),
-      slopes_(2 * ports + 2, 0.),
+      slopes_(2 * ports + 8, 0.),
       own_resistance_(ports, 0.),
+      own_conductance_(ports + 4, 1.),
       block_resistance_(ports, 0.),
       inverse_((std::size_t)padded(ports) * ports + 4, 0.),
-      inverse_slopes_(slopes_.size(), 0.),
-      resistance_(ports, 0.) {
+      followed_{Doubles(ports + 4, 0.), Doubles(ports + 4, 0.)},
+      within_{Doubles(ports + 4, 0.), Doubles(ports + 4, 0.)},
+      free_(ports + 4, HUGE_VAL),
+      floor_(ports + 4, -HUGE_VAL),
+      resistance_(ports + 4, 0.) {
   for (const PortSpan &s : spans_)
     if (s.two) {
       partner_[s.first] = s.first + 1;
       partner_[s.first + 1] = s.first;
-      side_[s.first + 1] = 1;
     }
   std::size_t at = 0;
   for (const PortBlock &b : blocks_) {
@@ -120,12 +108,15 @@ void PortSolver::set_kernel(const double *kernel, int stride) {
   for (int k = 0; k < ports_; k++)
     own_resistance_[k] = std::fabs(kernel[(std::size_t)k * stride + k]);
   devices_.set_knees(own_resistance_);
+  for (int k = 0; k < ports_; k++) own_conductance_[k] = 1 / (own_resistance_[k] + kLeastOhms);
   straights_ = devices_.straights();
+  devices_.free_steps(free_, floor_);
   fill_rows();
   for (int k = 0; k < ports_; k++) {
     const double *column = kernel + (std::size_t)k * stride;
     resistance_[k] = 0;
-    for (int j = 0; j < ports_; j++) resistance_[k] = std::max(resistance_[k], std::fabs(column[j]));
+    for (int j = 0; j < ports_; j++)
+      resistance_[k] = std::max(resistance_[k], std::fabs(column[j]));
   }
   stale_ = true;
 }
@@ -151,7 +142,7 @@ void PortSolver::fill_rows() {
 }
 
 double PortSolver::conduction(int port, const Doubles &resistance) const {
-  const int partner = partner_[port], side = side_[port];
+  const int partner = partner_[port], side = port % 2;
   double g = std::fabs(slopes_[2 * port + side]) * resistance[port];
   if (partner >= 0) g += std::fabs(slopes_[2 * partner + side]) * resistance[partner];
   return g;
@@ -223,8 +214,7 @@ bool PortSolver::afresh_step(const double *open, double *volts, double *amps, do
     for (int d = b.first_span; d < b.last_span; d++) {  // what this step does to later blocks
       const PortSpan s = spans_[d];
       for (int q = s.first; q <= s.last(); q++) {
-        const double change = slopes_[2 * q] * step[s.first] +
-                              (s.two ? slopes_[2 * q + 1] * step[s.first + 1] : 0);
+        const double change = slopes_[2 * q] * step[q & ~1] + slopes_[2 * q + 1] * step[q | 1];
         const double *column = kernel_ + (std::size_t)q * stride_;
         for (int j = after; j < ports_; j++) residual[j] += column[j] * change;
       }
@@ -234,9 +224,9 @@ bool PortSolver::afresh_step(const double *open, double *volts, double *amps, do
   const double held_back = devices_.limit(volts, next);
   for (int j = 0; j < ports_; j++) step[j] = next[j] - volts[j];
   const bool last = held_back < kSettled && settled(next, step, block_resistance_, tolerance);
-  times_slopes(slopes_.data(), step, amps);
   for (int j = 0; j < ports_; j++) {
-    amps[j] += device_amps[j];
+    const int pair = j & ~1;
+    amps[j] = device_amps[j] + slopes_[2 * j] * step[pair] + slopes_[2 * j + 1] * step[pair + 1];
     volts[j] = next[j];
   }
   return last;
@@ -251,8 +241,8 @@ void PortSolver::block_step(const PortBlock &b, const double *rows) {
   int on[kMaxPorts], off[kMaxPorts], n_on = 0, n_off = 0;
   for (int j = 0; j < n; j++) {
     const int port = b.first + j;
-    own_slope[j] = slopes_[2 * port + side_[port]];
-    cross_slope[j] = partner_[port] >= 0 ? slopes_[2 * partner_[port] + side_[port]] : 0;
+    own_slope[j] = slopes_[2 * port + port % 2];
+    cross_slope[j] = partner_[port] >= 0 ? slopes_[2 * partner_[port] + port % 2] : 0;
     step[port] = work_.residual[port];
     if (conduction(port, block_resistance_) > kConducting) on[n_on++] = j;
     else off[n_off++] = j;
@@ -277,11 +267,14 @@ int PortSolver::solve(const double *open, double *volts, double *amps, int most_
     evaluate(volts);
     if (stale_) start_inverse();
     const double slack = step <= kLooseSteps ? kSlack : kTightSlack;
-    if (step > 1 && devices_moved(slack) > kMostMoved * (double)spans_.size()) {
-      if (afresh_step(open, volts, amps, tolerance)) return step;
-      continue;
+    find_moved(slack);
+    if (moved_) {
+      if (step > 1 && pairs_moved() > kMostMoved * (double)spans_.size()) {
+        if (afresh_step(open, volts, amps, tolerance)) return step;
+        continue;
+      }
+      follow_slopes();
     }
-    follow_slopes(slack);
     if (stale_) continue;
     if (carried_step(open, volts, amps, tolerance)) return step;
   }
@@ -292,136 +285,215 @@ int PortSolver::solve(const double *open, double *volts, double *amps, int most_
 void PortSolver::start_inverse() {
   const int rows = padded(ports_);
   std::fill(inverse_.begin(), inverse_.end(), 0.);
-  std::fill(inverse_slopes_.begin(), inverse_slopes_.end(), 0.);
   for (int c = 0; c < ports_; c++)
     std::copy_n(kernel_ + (std::size_t)c * stride_, ports_, &inverse_[(std::size_t)c * rows]);
+  for (Doubles &g : followed_) std::fill(g.begin(), g.end(), 0.);
+  pending_ = 0;
+  measure_within();
   stale_ = false;
 }
 
-int PortSolver::devices_moved(double slack) const {
-  int moved = 0;
-  for (const PortSpan &s : spans_) {
-    const int k = s.first;
-    const double *column0 = &inverse_[(std::size_t)k * padded(ports_)];
-    if (s.two) {
-      const Two drift = drift_of(&slopes_[2 * k], &inverse_slopes_[2 * k]);
-      moved += drift_in_loop(column0, column0 + padded(ports_), k, drift).largest() > slack;
-    } else {
-      moved += std::fabs((slopes_[2 * k] - inverse_slopes_[2 * k]) * column0[k]) > slack;
+// The slopes' drift since the inverse last followed them, and the columns of it that are worth
+// more than `slack` with every loop around them counted, so a high-gain loop can't hide one: the
+// inverse's own block of a pair times the drift.
+void PortSolver::find_moved(double slack) {
+  std::uint64_t rows[2] = {0, 0};
+  const Vec4 most = all4(slack);
+  const Int4 bits = {1, 2, 4, 8};
+  for (int j = 0; j < ports_; j += 4) {  // a port's two slopes are side by side
+    const Vec4 a = load4(&slopes_[2 * j]), b = load4(&slopes_[2 * j + 4]);
+    const Vec4 drift[2] = {__builtin_shufflevector(a, b, 0, 2, 4, 6) - load4(&followed_[0][j]),
+                           __builtin_shufflevector(a, b, 1, 3, 5, 7) - load4(&followed_[1][j])};
+    const Vec4 from_even = load4(&within_[0][j]), from_odd = load4(&within_[1][j]);
+    for (int q = 0; q < 2; q++) {
+      store4(work_.drift[q] + j, drift[q]);
+      const Vec4 worth = abs4(from_even * evens(drift[q]) + from_odd * odds(drift[q]));
+      const Int4 over = (worth > most) & bits;
+      rows[q] |= (std::uint64_t)((over[0] + over[1]) + (over[2] + over[3])) << j;
     }
   }
-  return moved;
+  constexpr std::uint64_t kEven = 0x5555555555555555;
+  moved_ = ((rows[0] | rows[0] >> 1) & kEven) | ((rows[1] | rows[1] >> 1) & kEven) << 1;
 }
 
-// Put the inverse right for every device whose slopes have drifted by more than `slack`. Leaves
-// it stale when it can't be.
-void PortSolver::follow_slopes(double slack) {
-  for (const PortSpan &s : spans_) {
-    if (s.two) follow_two(s.first, slack);
-    else follow_one(s.first, slack);
+int PortSolver::pairs_moved() const {
+  return std::popcount((moved_ | moved_ >> 1) & 0x5555555555555555);
+}
+
+void PortSolver::follow_slopes() {
+  for (std::uint64_t left = moved_; left;) {
+    const int port = std::countr_zero(left), pair = port & ~1;
+    if ((left >> pair & 3) == 3) follow_both(pair);
+    else follow(port);
     if (stale_) return;
+    left &= ~(3ULL << pair);
+  }
+  write_corrections();
+}
+
+// Column `c` of the inverse times `x`, and one of its rows, the corrections waiting counted.
+void PortSolver::add_column(double *to, int c, double x) const {
+  const int rows = padded(ports_);
+  const double *column = &inverse_[(std::size_t)c * rows];
+  for (int j = 0; j < rows; j += 4) store4(to + j, load4(to + j) + load4(column + j) * x);
+  for (int k = 0; k < pending_; k++) {
+    const double *u = left_[k];
+    const double w = right_[k][c] * x;
+    for (int j = 0; j < rows; j += 4) store4(to + j, load4(to + j) + load4(u + j) * w);
+  }
+}
+void PortSolver::take_row(double *to, int r) const {
+  const int rows = padded(ports_);
+  const double *at = &inverse_[r];
+  for (int c = 0; c < ports_; c++, at += rows) to[c] = *at;
+  for (int c = ports_; c < rows; c++) to[c] = 0;
+  for (int k = 0; k < pending_; k++) {
+    const double w = left_[k][r];
+    for (int j = 0; j < rows; j += 4) store4(to + j, load4(to + j) + load4(right_[k] + j) * w);
   }
 }
 
-void PortSolver::follow_one(int k, double slack) {
-  const int rows = padded(ports_);
-  double *inverse = inverse_.data();
-  const double *own = inverse + (std::size_t)k * rows;
-  const double drift = slopes_[2 * k] - inverse_slopes_[2 * k], in_loop = drift * own[k];
-  if (std::fabs(in_loop) <= slack) return;
-  if (std::fabs(1 - in_loop) < kPivot) {
+// Slopes to one port moved by d: B' = B + B d (1 - B^c d)^-1 B^c.
+void PortSolver::follow(int c) {
+  if (pending_ + 1 > kPending) write_corrections();
+  const int rows = padded(ports_), pair = c & ~1;
+  double *u = left_[pending_];
+  const double *drift = work_.drift[c % 2];
+  for (int j = 0; j < rows; j += 4) store4(u + j, all4(0));
+  for (int p = pair; p < pair + 2; p++)
+    if (drift[p] != 0) add_column(u, p, drift[p]);
+  const double left = 1 - u[c];
+  if (std::fabs(left) < kPivot) {
     stale_ = true;
     return;
   }
-  alignas(32) double scaled[kRoom];
-  const double scale = drift / (1 - in_loop);
-  for (int j = 0; j < rows; j += 4) store4(scaled + j, load4(own + j) * scale);
-  for (int c = 0; c < ports_; c++) {
-    double *column = inverse + (std::size_t)c * rows;
-    const double x = column[k];
-    if (x == 0) continue;
-    for (int j = 0; j < rows; j += 4) store4(column + j, load4(column + j) + load4(scaled + j) * x);
-  }
-  inverse_slopes_[2 * k] = slopes_[2 * k];
+  const double over = 1 / left;
+  for (int j = 0; j < rows; j += 4) store4(u + j, load4(u + j) * over);
+  take_row(right_[pending_], c);
+  pending_++;
+  followed(c);
 }
 
-void PortSolver::follow_two(int k, double slack) {
+// To both ports of a pair.
+void PortSolver::follow_both(int c) {
+  if (pending_ + 2 > kPending) write_corrections();
   const int rows = padded(ports_);
-  double *inverse = inverse_.data();
-  const double *own0 = inverse + (std::size_t)k * rows, *own1 = own0 + rows;
-  const Two d = drift_of(&slopes_[2 * k], &inverse_slopes_[2 * k]);
-  const Two m = drift_in_loop(own0, own1, k, d);
-  if (m.largest() <= slack) return;
-  const double a = 1 - m.m00, b = 1 - m.m11, determinant = a * b - m.m01 * m.m10;
+  double *u = left_[pending_], *v = left_[pending_ + 1];
+  for (int j = 0; j < rows; j += 4) store4(u + j, all4(0)), store4(v + j, all4(0));
+  for (int p = c; p < c + 2; p++) {
+    if (work_.drift[0][p] != 0) add_column(u, p, work_.drift[0][p]);
+    if (work_.drift[1][p] != 0) add_column(v, p, work_.drift[1][p]);
+  }
+  const double a = 1 - u[c], b = 1 - v[c + 1], m01 = v[c], m10 = u[c + 1];
+  const double determinant = a * b - m01 * m10;
   if (std::fabs(determinant) < kPivot) {
     stale_ = true;
     return;
   }
   const double w = 1 / determinant;
-  const Two x = {(d.m00 * b + d.m01 * m.m10) * w, (d.m00 * m.m01 + d.m01 * a) * w,
-                 (d.m10 * b + d.m11 * m.m10) * w, (d.m10 * m.m01 + d.m11 * a) * w};
-  alignas(32) double scaled0[kRoom], scaled1[kRoom];
   for (int j = 0; j < rows; j += 4) {
-    store4(scaled0 + j, load4(own0 + j) * x.m00 + load4(own1 + j) * x.m10);
-    store4(scaled1 + j, load4(own0 + j) * x.m01 + load4(own1 + j) * x.m11);
+    const Vec4 x = load4(u + j) * w, y = load4(v + j) * w;
+    store4(u + j, x * b + y * m10);
+    store4(v + j, x * m01 + y * a);
   }
-  for (int c = 0; c < ports_; c++) {
-    double *column = inverse + (std::size_t)c * rows;
-    const double x0 = column[k], x1 = column[k + 1];
-    for (int j = 0; j < rows; j += 4)
-      store4(column + j,
-             load4(column + j) + load4(scaled0 + j) * x0 + load4(scaled1 + j) * x1);
+  take_row(right_[pending_], c);
+  take_row(right_[pending_ + 1], c + 1);
+  pending_ += 2;
+  followed(c);
+  followed(c + 1);
+}
+
+// The inverse has the slopes to port `c` as they are now.
+void PortSolver::followed(int c) {
+  const int pair = c & ~1, q = c % 2;
+  for (int p = pair; p < pair + 2; p++) {
+    followed_[q][p] = slopes_[2 * p + q];
+    work_.drift[q][p] = 0;
   }
-  std::copy_n(&slopes_[2 * k], 4, &inverse_slopes_[2 * k]);
+}
+
+void PortSolver::write_corrections() {
+  if (!pending_) return;
+  const int rows = padded(ports_);
+  for (int k = 0; k < pending_;) {
+    const double *u = left_[k], *y = right_[k];
+    const int many = std::min(pending_ - k, 4);
+    if (many == 4) add_outer<4>(inverse_.data(), rows, rows, ports_, u, y, kRoom);
+    else if (many == 3) add_outer<3>(inverse_.data(), rows, rows, ports_, u, y, kRoom);
+    else if (many == 2) add_outer<2>(inverse_.data(), rows, rows, ports_, u, y, kRoom);
+    else add_outer<1>(inverse_.data(), rows, rows, ports_, u, y, kRoom);
+    k += many;
+  }
+  pending_ = 0;
+  measure_within();
+}
+
+// The inverse between the two ports of each pair.
+void PortSolver::measure_within() {
+  const std::size_t rows = padded(ports_);
+  for (int j = 0; j < ports_; j += 2) {
+    const double *even = &inverse_[j * rows + j], *odd = even + rows;
+    std::copy_n(even, 2, &within_[0][j]);
+    if (j + 1 < ports_) std::copy_n(odd, 2, &within_[1][j]);
+  }
+}
+
+// y = z + slopes x, slopes[q][port] a port's to the even (0) or odd (1) port of its pair.
+void PortSolver::through(const double *g0, const double *g1, const double *x, const double *z,
+                         double *y) const {
+  for (int j = 0; j < ports_; j += 4) {
+    const Vec4 v = load4(x + j);
+    store4(y + j, load4(z + j) + load4(g0 + j) * evens(v) + load4(g1 + j) * odds(v));
+  }
 }
 
 bool PortSolver::carried_step(const double *open, double *volts, double *amps, double tolerance) {
-  const int n = ports_, rows = padded(n);
+  const int rows = padded(ports_);
   const double *device_amps = work_.device_amps;
-  double *next = work_.next, *step = work_.step;
-  double *total = work_.total, *missed = work_.missed, *kept = work_.kept;
-  for (int j = 0; j < n; j++) {
-    step[j] = open[j] - volts[j];
-    next[j] = open[j];
+  const double *g0 = followed_[0].data(), *g1 = followed_[1].data();
+  double *next = work_.next, *step = work_.step, *total = work_.total, *missed = work_.missed;
+  for (int j = 0; j < rows; j += 4) {
+    store4(next + j, load4(open + j));
+    store4(step + j, load4(open + j) - load4(volts + j));
   }
-  times_slopes(inverse_slopes_.data(), step, total);
-  for (int j = 0; j < n; j++) total[j] += device_amps[j];
-  add_product(next, inverse_.data(), rows, rows, total, n);
+  through(g0, g1, step, device_amps, total);
+  add_product(next, inverse_.data(), rows, rows, total, ports_);
 
   // what the drift too small for the inverse to follow would have added
-  for (int j = 0; j < n; j++) step[j] = next[j] - volts[j];
-  double *drift = work_.drift;
-  for (int j = 0; j < 2 * n; j += 4)
-    store4(drift + j, load4(&slopes_[j]) - load4(&inverse_slopes_[j]));
-  times_slopes(drift, step, missed);
-  double worth = 0;
-  for (int j = 0; j < n; j++) worth = std::max(worth, std::fabs(missed[j]) * resistance_[j]);
-  const bool second_pass = worth > kSecondPass;
-  if (second_pass) add_product(next, inverse_.data(), rows, rows, missed, n);
+  for (int j = 0; j < rows; j += 4) store4(step + j, load4(next + j) - load4(volts + j));
+  through(work_.drift[0], work_.drift[1], step, work_.zero, missed);
+  add_product(next, inverse_.data(), rows, rows, missed, ports_);
 
-  const double held_back = devices_.limit(volts, next);
-  for (int j = 0; j < n; j++) step[j] = next[j] - volts[j];
-  const bool last = held_back < kSettled && settled(next, step, resistance_, tolerance);
-  times_slopes(inverse_slopes_.data(), step, kept);
-  for (int j = 0; j < n; j++) {
-    amps[j] = device_amps[j] + kept[j] + (second_pass ? missed[j] : 0);
-    volts[j] = next[j];
+  Vec4 far = all4(0), moved = all4(0);
+  for (int j = 0; j < rows; j += 4) {
+    const Vec4 to = load4(next + j), by = to - load4(volts + j), size = abs4(by);
+    store4(step + j, by);
+    moved = max4(moved, size);
+    far = max4(far, max4(size - load4(&free_[j]), load4(&floor_[j]) - to));
   }
-  return last;
-}
-
-// y = slopes x, device by device.
-void PortSolver::times_slopes(const double *slopes, const double *x, double *y) const {
-  for (const PortSpan &s : spans_) {
-    const int k = s.first;
-    const double *g = slopes + 2 * k;
-    if (s.two) {
-      y[k] = g[0] * x[k] + g[1] * x[k + 1];
-      y[k + 1] = g[2] * x[k] + g[3] * x[k + 1];
-    } else {
-      y[k] = g[0] * x[k];
+  bool last = true;
+  if (largest(far) > 0) {
+    last = devices_.limit(volts, next) < kSettled;
+    for (int j = 0; j < ports_; j++) step[j] = next[j] - volts[j];
+    moved = all4(tolerance);
+  }
+  if (last && largest(moved) >= tolerance) last = settled(next, step, resistance_, tolerance);
+  // The answer: again for what the drift does to its own correction, volts and amps together.
+  for (int pass = 0; last && pass < kLastPasses; pass++) {
+    double *wanted = work_.kept, *more = work_.residual;
+    through(work_.drift[0], work_.drift[1], step, work_.zero, wanted);
+    for (int j = 0; j < rows; j += 4) store4(more + j, load4(wanted + j) - load4(missed + j));
+    add_product(next, inverse_.data(), rows, rows, more, ports_);
+    for (int j = 0; j < rows; j += 4) {
+      store4(missed + j, load4(wanted + j));
+      store4(step + j, load4(next + j) - load4(volts + j));
     }
   }
+  for (int j = 0; j < rows; j += 4) store4(volts + j, load4(next + j));
+  if (!last) return false;
+  through(g0, g1, step, device_amps, amps);
+  for (int j = 0; j < rows; j += 4) store4(amps + j, load4(amps + j) + load4(missed + j));
+  return true;
 }
 
 }  // namespace solum

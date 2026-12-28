@@ -71,12 +71,23 @@ PortOrder order_ports(const std::vector<PortSpan> &spans,
                       const std::function<double(int, int)> &kernel) {
   PortOrder order;
   int span = 0;
+  auto &ports = order.old_port;
   for (const auto &group : groups_in_order(reach_table(spans, kernel))) {
-    PortBlock block{(int)order.old_port.size(), 0, span, 0};
-    for (int device : group)
-      for (int p = spans[device].first; p <= spans[device].last(); p++)
-        order.old_port.push_back(p);
-    block.ports = (int)order.old_port.size() - block.first;
+    // Two-port devices start on an even port (see PortSolver): one-port ones make up the numbers.
+    std::vector<int> singles, pairs;
+    for (int device : group) (spans[device].two ? pairs : singles).push_back(device);
+    if (!pairs.empty() && ports.size() % 2 && singles.empty()) ports.push_back(-1);
+    PortBlock block{(int)ports.size(), 0, span, 0};
+    if (!pairs.empty() && ports.size() % 2) {
+      ports.push_back(spans[singles.back()].first);
+      singles.pop_back();
+    }
+    for (int device : pairs) {
+      ports.push_back(spans[device].first);
+      ports.push_back(spans[device].first + 1);
+    }
+    for (int device : singles) ports.push_back(spans[device].first);
+    block.ports = (int)ports.size() - block.first;
     block.last_span = span += (int)group.size();
     order.blocks.push_back(block);
   }

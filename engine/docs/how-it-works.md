@@ -122,7 +122,13 @@ At 88.2 kHz and above normal mode doesn't oversample either, so only the second 
 
 The first two rows leave out the few corners where a curve is hard for ngspice too.
 
-**False tones are the price.** A pedal that clips makes harmonics without end, and those past half the rate fold back as tones that aren't in the note. Oversampling pushes them out of the way; light mode lets them in. So it goes by the pedal and by what's played: a clean boost, an overdrive or a compressor is hard to tell from normal mode, chords and low notes on anything nearly so, and a high note bent on a fuzz with everything up is where to listen. Pedals with their knobs up, the error between 80 Hz and 8 kHz under the sound of a bend from B5 to D6, against the same circuit at 1.5 MHz:
+**False tones are the price.** A circuit that clips makes harmonics without end, and those past half the rate fold back as tones that aren't in the note. Oversampling pushes them out of the way; light mode lets them in. The engine does the same for every circuit and knows none by name, so what you hear goes by what you've built and what you play:
+
+- **The harder it clips, the more there is to hear:** most in fuzzes and high-gain distortions with their knobs up, little in soft-clipping overdrives and compressors, least in clean boosts.
+- **High notes show it, low ones hide it.** A note held or bent high on the neck is where to listen; chords and low notes are hard to tell from normal mode on nearly anything.
+- **Playing softer, or turning the gain down, brings it closer** to normal mode.
+
+Some of Solum's starters as examples, their knobs up: the error between 80 Hz and 8 kHz, under the sound of a bend from B5 to D6, against the same circuit at 1.5 MHz.
 
 | | Normal | Light |
 |---|---|---|
@@ -132,7 +138,7 @@ The first two rows leave out the few corners where a curve is hard for ngspice t
 | BD-2, Fuzz Face, Black Eye, Rat | -41 to -51 | -30 to -40 |
 | Tube Screamer, Dyna Comp, Bluesbreaker, Klon | -53 to -63 | -46 to -54 |
 
-**The Fuzz War mk1 with its knobs up isn't for light mode:** it comes out as another sound.
+The first is the extreme: a fuzz that is hard for normal mode too, and comes out as another sound in light. Your ears decide for a circuit of your own: play a high note and switch between the two.
 
 What it costs is under *What it costs*, below.
 

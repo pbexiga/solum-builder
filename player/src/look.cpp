@@ -13,13 +13,18 @@ void list(juce::Component &window, juce::Component &of, juce::Array<juce::var> &
     const auto *button = dynamic_cast<juce::Button *>(each);
     const auto *slider = dynamic_cast<juce::Slider *>(each);
     const auto *label = dynamic_cast<juce::Label *>(each);
-    if (button != nullptr || slider != nullptr || label != nullptr) {
+    const auto *line = dynamic_cast<juce::TextEditor *>(each);
+    const auto *words = dynamic_cast<player::Words *>(each);
+    if (button != nullptr || slider != nullptr || label != nullptr || line != nullptr || words != nullptr) {
       auto *part = new juce::DynamicObject();
-      part->setProperty("is", button != nullptr ? "button" : slider != nullptr ? "knob" : "text");
+      part->setProperty("is", button != nullptr ? "button" : slider != nullptr ? "knob" : line != nullptr ? "line" : "text");
       part->setProperty("name", label != nullptr ? label->getText()
                                                  : each->getTitle().isNotEmpty() ? each->getTitle() : each->getName());
       if (const auto *text = dynamic_cast<const juce::TextButton *>(button)) part->setProperty("name", text->getButtonText());
+      if (words != nullptr) part->setProperty("name", words->said());
+      if (line != nullptr) part->setProperty("at", line->getText());
       if (slider != nullptr) part->setProperty("at", slider->getValue());
+      if (button != nullptr && button->getToggleState()) part->setProperty("lit", true);
       part->setProperty("enabled", each->isEnabled());
       const juce::Rectangle<int> area = window.getLocalArea(each, each->getLocalBounds());
       part->setProperty("area", juce::Array<juce::var>{area.getX(), area.getY(), area.getRight(), area.getBottom()});
@@ -41,28 +46,114 @@ template <class Part> Part *called(juce::Component &in, const juce::String &name
   return nullptr;
 }
 
+// What's in front is looked in first.
+template <class Part> Part *named(juce::Component &window, const juce::String &name) {
+  std::function<juce::Component *(juce::Component &)> front = [&](juce::Component &in) -> juce::Component * {
+    for (juce::Component *each : in.getChildren()) {
+      if (!each->isVisible()) continue;
+      if (dynamic_cast<player::Sheets *>(each) != nullptr) return each->getChildComponent(each->getNumChildComponents() - 1);
+      if (dynamic_cast<player::PresetList *>(each) != nullptr) return each;
+      if (juce::Component *found = front(*each)) return found;
+    }
+    return nullptr;
+  };
+  juce::Component *first = front(window);
+  Part *found = first == nullptr ? nullptr : called<Part>(*first, name);
+  return found != nullptr ? found : called<Part>(window, name);
+}
+
 void wait(int ms = 150) { juce::MessageManager::getInstance()->runDispatchLoopUntil(ms); }
 
 int run(const juce::ArgumentList &args) {
-  juce::TemporaryFile where(".settings");
-  juce::PropertiesFile settings(where.getFile(), {});
-  settings.setValue("rig", juce::File::getCurrentWorkingDirectory().getChildFile(args[0].text).loadFileAsString());
+  const juce::File here = juce::File::getCurrentWorkingDirectory();
+  // what's remembered is in a folder: a new one each time, or the one given, for a second start
+  const bool kept = args.containsOption("--home");
+  const juce::File home = kept ? here.getChildFile(args.getValueForOption("--home"))
+                               : juce::File::createTempFile("look");
+  home.createDirectory();
+  struct Gone {
+    ~Gone() { if (!folder.getFullPathName().isEmpty()) folder.deleteRecursively(); }
+    juce::File folder;
+  } gone{kept ? juce::File() : home};
+  juce::PropertiesFile settings(home.getChildFile("look.settings"), {});
   player::Sound sound;
-  player::Main window(settings, sound, nullptr);
+  sound.rig.load(juce::JSON::parse(here.getChildFile(args[0].text)), here);
+  player::Main window(settings, sound, nullptr, home.getChildFile("Solum Player"));
+  // no system windows: a menu's line, and a file, are the next ones given
+  juce::StringArray picks, files;
+  for (const juce::ArgumentList::Argument &arg : args.arguments) {
+    if (arg.isLongOption("pick")) picks.add(arg.getLongOptionValue());
+    if (arg.isLongOption("file")) files.add(arg.getLongOptionValue());
+  }
+  juce::StringArray menus;
+  window.popped = [&](juce::PopupMenu menu, juce::Component &) {
+    juce::String all;
+    std::function<void()> does;
+    const juce::String wanted = picks[0];
+    for (juce::PopupMenu::MenuItemIterator item(menu, true); item.next();) {
+      const juce::PopupMenu::Item &its = item.getItem();
+      if (its.isSeparator) continue;
+      all << (its.isEnabled ? "" : "-") << its.text << (its.isTicked ? "*" : "") << "|";
+      if (its.text == wanted && its.isEnabled) does = its.action;
+    }
+    menus.add(all.dropLastCharacters(1));
+    if (does == nullptr) return;
+    picks.remove(0);
+    does();
+  };
+  window.chosen = [&](const player::Desk::Wanted &, std::function<void(const juce::File &)> then) {
+    if (files.isEmpty()) return;
+    const juce::File file = here.getChildFile(files[0]);
+    files.remove(0);
+    then(file);
+  };
   const juce::StringArray size = juce::StringArray::fromTokens(args.getValueForOption("--size"), "x", "");
   if (size.size() == 2) window.setSize(size[0].getIntValue(), size[1].getIntValue());
+  window.setVisible(true);
   wait();
+  bool left = false;
   // in the order they're given
   for (const juce::ArgumentList::Argument &arg : args.arguments) {
     const juce::String what = arg.getLongOptionValue();
     if (arg.isLongOption("press")) {
-      auto *button = called<juce::Button>(window, what);
+      auto *button = named<juce::Button>(window, what);
       if (button == nullptr) throw std::runtime_error("There's no button called " + what.toStdString());
       if (button->isEnabled()) button->triggerClick();
       wait();
+    } else if (arg.isLongOption("menu")) {  // a right click
+      auto *button = named<juce::Button>(window, what);
+      if (button == nullptr) throw std::runtime_error("There's no button called " + what.toStdString());
+      const juce::Point<float> at(5, 5);
+      const juce::Time now = juce::Time::getCurrentTime();
+      static_cast<juce::Component *>(button)->mouseDown({juce::Desktop::getInstance().getMainMouseSource(), at, juce::ModifierKeys::rightButtonModifier, 1, 0, 0, 0, 0,
+                         button, button, now, at, now, 1, false});
+      wait();
+    } else if (arg.isLongOption("type")) {
+      const juce::String name = what.upToFirstOccurrenceOf(":", false, false);
+      auto *line = named<juce::TextEditor>(window, name);
+      if (line == nullptr) throw std::runtime_error("There's no line called " + name.toStdString());
+      line->setText(what.fromFirstOccurrenceOf(":", false, false), true);
+      wait();
+    } else if (arg.isLongOption("drag") || arg.isLongOption("drop")) {  // FILE:X,Y
+      const juce::StringArray at = juce::StringArray::fromTokens(what.fromLastOccurrenceOf(":", false, false), ",", "");
+      const juce::StringArray dragged{here.getChildFile(what.upToLastOccurrenceOf(":", false, false)).getFullPathName()};
+      if (!window.isInterestedInFileDrag(dragged)) throw std::runtime_error("The window doesn't want that file.");
+      window.fileDragMove(dragged, at[0].getIntValue(), at[1].getIntValue());
+      if (arg.isLongOption("drop")) window.filesDropped(dragged, at[0].getIntValue(), at[1].getIntValue());
+      wait();
+    } else if (arg.isLongOption("delete")) {  // from outside, and back to the window
+      here.getChildFile(what).deleteRecursively();
+      window.lookAgain();
+      wait();
+    } else if (arg.isLongOption("leave")) {
+      window.leave([&] { left = true; });
+      wait();
+    } else if (arg.isLongOption("save")) {
+      window.keyPressed(juce::KeyPress('s', juce::ModifierKeys::commandModifier, 0));
+      wait();
     } else if (arg.isLongOption("turn")) {
       const juce::String name = what.upToLastOccurrenceOf(":", false, false);
-      auto *slider = called<juce::Slider>(window, name);
+      auto *slider = named<juce::Slider>(window, name);
       if (slider == nullptr) throw std::runtime_error("There's no knob called " + name.toStdString());
       slider->setValue(what.fromLastOccurrenceOf(":", false, false).getDoubleValue(), juce::sendNotificationSync);
       wait();
@@ -80,6 +171,11 @@ int run(const juce::ArgumentList &args) {
   auto *said = new juce::DynamicObject();
   said->setProperty("parts", parts);
   said->setProperty("rig", sound.rig.state().state);
+  juce::Array<juce::var> heard;
+  for (const player::Entry &each : sound.rig.blocks()) heard.add((each.global ? "global " : "") + each.name);
+  said->setProperty("heard", heard);
+  said->setProperty("menus", menus);
+  said->setProperty("left", left);
   std::cout << juce::JSON::toString(juce::var(said)) << "\n";
   return 0;
 }
@@ -91,7 +187,10 @@ int main(int argc, char **argv) {
   const juce::ArgumentList args(argc, argv);
   try {
     if (args.size() < 2) throw std::runtime_error(
-        "usage: solum-player-look RIG.json OUT.png [--size=WxH] [--sharp] [--press=NAME] [--turn=NAME:PLACE]");
+        "usage: solum-player-look RIG.json OUT.png [--size=WxH] [--sharp] [--home=FOLDER]\n"
+        "       and in the order given: --press=NAME --turn=NAME:PLACE --type=LINE:WORDS --menu=NAME --save --leave\n"
+        "       --drag=FILE:X,Y --drop=FILE:X,Y --delete=FILE; --pick=LINE and --file=FILE answer the next menu\n"
+        "       and the next file asked for");
     return run(args);
   } catch (const std::exception &why) {
     std::cerr << "solum-player-look: " << why.what() << "\n";

@@ -33,6 +33,7 @@ class Theme : public juce::LookAndFeel_V4 {
                juce::uint32 colour, float x, float y, float width) const;
 
   void panel(juce::Graphics &g, juce::Rectangle<float> area, juce::uint32 edge = kLine) const;
+  void window(juce::Graphics &g, juce::Rectangle<float> area) const;  // over everything else
   void card(juce::Graphics &g, juce::Rectangle<float> area, bool over) const;  // a box to pick
   void sheet(juce::Graphics &g, juce::Rectangle<float> area) const;  // what opens over the rest
   void dashed(juce::Graphics &g, juce::Rectangle<float> area, juce::uint32 colour) const;
@@ -40,6 +41,8 @@ class Theme : public juce::LookAndFeel_V4 {
   // A block's tile: full when it's on, an outline when it isn't.
   void tile(juce::Graphics &g, juce::Rectangle<float> area, juce::Colour colour, bool on) const;
   void chosen(juce::Graphics &g, juce::Rectangle<float> area) const;  // behind the open block's
+  void star(juce::Graphics &g, juce::Rectangle<float> area, bool on) const;
+  void mute(juce::Graphics &g, juce::Point<float> centre, bool on, bool over) const;  // its button, lamp and word
   void lamp(juce::Graphics &g, juce::Point<float> centre, bool on) const;
   void footswitch(juce::Graphics &g, juce::Point<float> centre, float radius, bool over) const;
   // A switch's slot with its lever at one of `places`.
@@ -47,6 +50,8 @@ class Theme : public juce::LookAndFeel_V4 {
   void logo(juce::Graphics &g, juce::Rectangle<float> area) const;
   void focus(juce::Graphics &g, juce::Rectangle<float> area) const;
 
+  void drawScrollbar(juce::Graphics &, juce::ScrollBar &, int x, int y, int width, int height, bool upright, int start,
+                     int size, bool over, bool down) override;
   void drawRotarySlider(juce::Graphics &, int x, int y, int width, int height, float place,
                         float start, float end, juce::Slider &) override;
   void drawButtonBackground(juce::Graphics &, juce::Button &, const juce::Colour &, bool over,

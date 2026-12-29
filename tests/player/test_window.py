@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from solum.simulate import Simulator
-from tests.player.playing import CAPTURES, ROOT, pedal_file
+from tests.player.playing import CAPTURES, ROOT, SOMEONE, pedal_file
 
 LOOK = ROOT / "build/player/solum-player-look"
 STARTERS = sorted(path.stem for path in (ROOT / "library/starters").glob("*.json"))
@@ -20,14 +20,21 @@ Json = dict[str, Any]
 
 def look(folder: Path, blocks: list[Json], *options: str, **more: Any) -> tuple[list[Json], Json]:
     """What's in the window, and the rig as it ends."""
+    said = look_at(folder, blocks, *options, **more)
+    return said["parts"], said["rig"]
+
+
+def look_at(folder: Path, blocks: list[Json], *options: str, **more: Any) -> Json:
+    """All it says."""
     rig = folder / "rig.json"
     rig.write_text(json.dumps({"blocks": blocks, **more}))
     done = subprocess.run(
-        [LOOK, rig, folder / "look.png", *options], capture_output=True, text=True, timeout=60
-    )
+        [LOOK, rig, folder / "look.png", *options],
+        capture_output=True, text=True, timeout=60, env=SOMEONE,
+    )  # fmt: skip
     assert done.returncode == 0, done.stderr
-    said = json.loads(done.stdout)
-    return said["parts"], said["rig"]
+    said: Json = json.loads(done.stdout)
+    return said
 
 
 def pedal(sim: Simulator, name: str, folder: Path, **more: Any) -> Json:

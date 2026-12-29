@@ -3444,6 +3444,11 @@ A label renamed, or IN's or OUT's *Net name* set, to a name another net already 
 - **Copies already out** keep the terms they came with; this goes with every version from here on. Nothing is registered by it. Not legal advice.
 *Alternatives:* the terms written into `LICENSE` (GitHub stops recognising it); a copyright line in every file (hundreds of edits to say what one place says); forbidding the names outright (nobody could say what a fork is a fork of).
 
+**D-532 — 1.8.0: a circuit's Type** (2026-12-29) `project`
+- **What:** the release after 1.7.2 is **1.8.0**, with PRs #117 to #121, #127, #135 and #136 (D-525 to D-531): a circuit's *Type*, with the detected one offered; About's *Update…* and what's new in its window; the settling search with charge pumps at their average; View → *Warnings*; an operating point ngspice couldn't solve solved again, or said; the Solum names and logo kept apart from the licence.
+- **Why the middle number:** Type is a feature people would look for in the release notes (D-328). The circuit format is 54: older files are migrated as they open, and a file saved by 1.8.0 doesn't open in 1.7.
+*Alternatives:* 1.7.3 (hides a new feature and a format change behind a fix's number); 2.0.0 (nobody's files or setup break, and 2.0 is `v2`'s, D-528).
+
 **D-1001 — solum-engine: a second engine for live play, in C++ with Eigen; ngspice stays the reference** (2026-12-26) `project` `sim`
 - **What:** `engine/` plays a drawn circuit in real time from a flat list of its elements. ngspice still does everything it did and is what the engine is checked against. D-003's "no SPICE engine of our own" now holds for every result the app shows, not for live play.
 - **Method:** nodal state-space (DK). The netlist's own elements make one matrix, the trapezoidal rule turns capacitors and inductors into resistors, and the nonlinear parts are ports solved by Newton once a sample, with the Jacobian's inverse carried from sample to sample. It's made from any drawing; nothing is written or tuned for one circuit.

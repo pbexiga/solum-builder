@@ -95,7 +95,7 @@ Main::Main(juce::PropertiesFile &settings, Sound &sound, juce::AudioDeviceManage
   if (const juce::var last = juce::JSON::parse(settings_.getValue(kRig)); last.isObject()) rig.load(last, {});
   for (const Entry &each : rig.blocks())
     if (open_ == kNothing && (each.kind == Kind::pedal || each.kind == Kind::eq)) open_ = shown_ = each.id;
-  saved_ = juce::JSON::toString(rig.state(), true);
+  saved_ = juce::JSON::toString(rig.state().state, true);
 
   if (cards_ != nullptr) {
     const std::unique_ptr<juce::XmlElement> card = settings_.getXmlValue(kCard);
@@ -203,7 +203,7 @@ void Main::timerCallback() {
 }
 
 void Main::remember() {
-  const juce::String now = juce::JSON::toString(rig().state(), true);
+  const juce::String now = juce::JSON::toString(rig().state().state, true);
   if (now != saved_) settings_.setValue(kRig, now);
   saved_ = now;
   if (cards_ != nullptr)

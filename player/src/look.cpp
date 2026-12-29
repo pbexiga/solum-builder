@@ -79,7 +79,7 @@ int run(const juce::ArgumentList &args) {
   list(window, window, parts);
   auto *said = new juce::DynamicObject();
   said->setProperty("parts", parts);
-  said->setProperty("rig", sound.rig.state());
+  said->setProperty("rig", sound.rig.state().state);
   std::cout << juce::JSON::toString(juce::var(said)) << "\n";
   return 0;
 }

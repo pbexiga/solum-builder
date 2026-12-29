@@ -6,6 +6,7 @@
 #include <stdexcept>
 
 #include "load.h"
+#include "preset.h"
 #include "rig.h"
 #include "wav.h"
 
@@ -25,8 +26,9 @@ const char *const kUsage =
     "  --input=DB            the amp's Input (0)\n"
     "  --volume=DB           (0)\n"
     "  --amp-off  --cab-off  the block's switch\n"
-    "  --rig=FILE.json       instead of the above but --interface: a whole rig, as Rig::state has\n"
-    "                        it, and what's done to it while it plays, in \"events\"\n"
+    "  --rig=FILE.json       instead of the above but --interface: a whole rig, or a\n"
+    "                        .solumpreset, and what's done to it while it plays, in \"events\"\n"
+    "  --save=FILE           the rig as it is at the end, as a preset\n"
     "  --buffer=SAMPLES      what the sound card would ask for at a time (64)\n"
     "IN.wav is what the interface gives, at 48 kHz.\n";
 
@@ -68,7 +70,6 @@ void build(player::Rig &rig, const juce::ArgumentList &args) {
   rig.setGuitar(player::guitarCalled(args.getValueForOption("--pickup"),
                                      args.getValueForOption("--pot"),
                                      number(args, "--guitar-volume", 100) / 100));
-  rig.setVolume(number(args, "--volume", 0));
   if (const juce::String path = args.getValueForOption("--pedal"); path.isNotEmpty())
     turn(rig, rig.add(player::Kind::pedal, file(path), 0), "set", args);
   if (const juce::String path = args.getValueForOption("--amp"); path.isNotEmpty()) {
@@ -78,7 +79,23 @@ void build(player::Rig &rig, const juce::ArgumentList &args) {
   }
   if (const juce::String path = args.getValueForOption("--cab"); path.isNotEmpty())
     rig.switchOn(rig.add(player::Kind::cab, file(path), 9), !args.containsOption("--cab-off"));
-  rig.load(rig.state(), {});  // made with everything there from the start: nothing glides
+  rig.load(rig.state());  // made with everything there from the start: nothing glides
+  rig.setVolume(number(args, "--volume", 0));  // further than a preset may
+}
+
+// A preset with its files, and what couldn't be found said. They're looked for as the window does,
+// in the folder "library" beside it for the library.
+player::Package opened(const juce::File &from) {
+  player::Preset preset = player::readPreset(from);
+  const juce::File beside = from.getParentDirectory();
+  for (const player::Lost &each : player::findFiles(preset.holds, beside, beside.getChildFile("library")))
+    std::cout << "lost: " << each.kind << " " << preset.holds.files[each.which].called
+              << (each.other.data != nullptr ? " (another has its name)" : "") << "\n";
+  return preset.holds;
+}
+
+player::Chain::How fade(const juce::var &event) {
+  return event["seamless"] ? player::Chain::How::seamless : player::Chain::How::dip;
 }
 
 // What `event` says: {"at": seconds, "do": "on", "block": 2, "to": false}.
@@ -104,6 +121,17 @@ void happen(player::Rig &rig, const juce::var &event, const juce::File &folder) 
   else if (what == "add eq") rig.addEq(static_cast<size_t>(static_cast<int>(to)));
   else if (what == "turn") rig.turn(id, static_cast<size_t>(static_cast<int>(event["control"])), to);
   else if (what == "quality") id > 0 ? rig.setQuality(id, quality()) : rig.setQuality(quality());
+  else if (what == "open")
+    rig.load(opened(folder.getChildFile(to.toString())), fade(event));
+  else if (what == "new") rig.clear(fade(event));
+  else if (what == "global") rig.setGlobal(to, fade(event));
+  else if (what == "pair") rig.setPair(player::readPreset(folder.getChildFile(to.toString())).holds);
+  else if (what == "use") rig.useInPreset(to.toString() == "amp" ? player::Kind::amp : player::Kind::cab);
+  else if (what == "add amp" || what == "add cab")
+    rig.add(what == "add amp" ? player::Kind::amp : player::Kind::cab,
+            folder.getChildFile(event["file"].toString()), static_cast<size_t>(static_cast<int>(to)));
+  else if (what == "volume") rig.setVolume(to);
+  else if (what == "mute") rig.chain.setMute(to);
   else if (what == "guitar")
     rig.setGuitar(player::guitarCalled(to["pickup"].toString(), to["pot"].toString(),
                                        to.getProperty("volume", 1)));
@@ -139,7 +167,8 @@ void render(const juce::ArgumentList &args) {
   if (const juce::String path = args.getValueForOption("--rig"); path.isNotEmpty()) {
     const juce::var from = juce::JSON::parse(file(path));
     folder = file(path).getParentDirectory();
-    rig.load(from, folder);
+    if (file(path).hasFileExtension(player::kPresetEnding)) rig.load(opened(file(path)));
+    else rig.load(from, folder);
     if (from["events"].isArray()) events = *from["events"].getArray();
   } else {
     build(rig, args);
@@ -181,6 +210,8 @@ void render(const juce::ArgumentList &args) {
     rig.tidy();
   }
   write(file(args[1].text), out);
+  if (const juce::String to = args.getValueForOption("--save"); to.isNotEmpty())
+    player::writePreset(file(to), "Saved", rig.state());
   std::cout << "CPU " << juce::roundToInt(100 * took.count() * player::kRate / length)
             << " % of a core, " << juce::roundToInt(100 * load.worst()) << " % at worst, " << late
             << " blocks late, delay " << rig.delay() << " samples\n";

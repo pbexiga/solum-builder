@@ -3,6 +3,7 @@
 
 #include <array>
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "chain.h"
@@ -14,6 +15,9 @@
 namespace player {
 
 enum class Kind { pedal, amp, cab, eq };
+inline constexpr size_t kMostBlocks = 16;  // the amp, the cab and EQs counted
+inline constexpr double kLeastVolume = -60, kMostVolume = 12, kNewVolume = -12;  // dB
+
 enum class Quality { usual, high, saver };  // `usual`: the rig's own, which is one of the other two
 
 // A block as the person has it. Its address is its `id`, which nothing else in the rig ever has,
@@ -39,8 +43,14 @@ struct Entry {
   // The circuit's own bypass is in it.
   bool heard() const { return problem.isEmpty() && !out && (on || bypass >= 0); }
 
+  // The global amp or cab, in the place of the preset's own; and that one's name, if it has one.
+  bool global = false;
+  juce::String instead;
+
  private:
   friend class Rig;
+  bool bare = false;      // an amp's or a cab's place, with nothing in it
+  bool byItself = false;  // a bare one made only for the global one, not put there by the person
   std::shared_ptr<PedalFile> file;
   juce::var saved;  // its controls as they were saved, when it has a problem
   std::array<std::shared_ptr<Pedal>, 2> pedals;  // after a buffer, and with the pickup plugged in
@@ -56,6 +66,9 @@ class Rig {
  public:
   Chain chain;
 
+  Rig();
+
+  // What's heard, in order: with the global amp and cab on, those instead of the preset's own.
   const std::vector<Entry> &blocks() const { return blocks_; }
   const Entry *find(int id) const;
   const Entry *first(Kind kind) const;  // the amp, say; null when there's none
@@ -89,24 +102,53 @@ class Rig {
   void restart(int id);      // from rest, a muted pedal
   void tidy();               // call it now and then: frees what's no longer played
 
-  // All of it, to save and to put back. Files are by their path, taken from `folder` when it isn't
-  // a full one. `load` takes the place of everything there is; a block that can't be played says
-  // why in its `problem`.
-  juce::var state() const;
+  // The global amp and cab (D-1030): a pair of the computer's own, which with the switch on is
+  // heard in the place of the preset's. What replaces, turns or removes an amp or a cab is then
+  // done to the pair; where they stand, and whether they're on or out, stays the preset's.
+  bool global() const { return global_; }
+  void setGlobal(bool on, Chain::How how);
+  Package pair() const;  // to save: its blocks alone
+  void setPair(const Package &pair);  // before it's heard
+  void useInPreset(Kind kind);  // the global one becomes the preset's own too
+  bool hasOwn(Kind kind) const;  // the preset does, heard or not
+
+  // All that's the preset's, to save and to put back: as with the global pair off, whether or not
+  // it is. `load` takes the place of everything but the pair, faded as `how` has it; a block that
+  // can't be played says why in its `problem`.
+  Package state() const;
+  void load(const Package &preset, Chain::How how = Chain::How::dip);
+  // From a file by hand, for the tests: `file` is a path, taken from `folder` when it isn't a
+  // full one.
   void load(const juce::var &state, const juce::File &folder);
+  // An empty chain at the usual volume; the guitar's pickup and the quality stay.
+  void clear(Chain::How how);
+  // Whether a file can be played as this kind: throws what's wrong with it.
+  static void check(Kind kind, const Source &source);
 
  private:
+  using Fade = std::optional<Chain::How>;  // of the whole chain; none: each block where it stands
+
   static Entry made(Kind kind, Source source);
-  Entry &entry(int id);
+  static void fill(Entry &entry);  // the block of an amp, a cab or an EQ, new
+  static Entry read(const juce::var &from, const std::vector<Source> &files);
+  static Entry *of(Kind kind, std::vector<Entry> &in);
+  std::vector<Entry *> line();
+  Entry &entry(int id);  // what's heard
+  Entry &place(int id);  // where it stands in the preset: the same, but for the global pair
+  void putIn(Entry entry, size_t place);
   void insert(Entry entry, size_t place);
-  template <class Change> void change(Change how);
+  void settlePlaces();
+  template <class Change> void change(Change how, Fade whole = {});
   std::shared_ptr<Pedal> &pedal(Entry &entry, bool pickup);
   bool saver(const Entry &entry) const;
-  int loading() const;
-  void update();
+  static int loading(const std::vector<Entry *> &line, const Guitar &guitar);
+  void update(Fade whole = {});
   void prepare();
 
-  std::vector<Entry> blocks_;
+  std::vector<Entry> all_;     // the preset's
+  std::array<Entry, 2> pair_;  // the global amp and cab; bare: none
+  bool global_ = false;
+  std::vector<Entry> blocks_;  // what's heard, for whoever asks
   Guitar guitar_;
   Quality quality_ = Quality::high;
   double volume_ = 0;

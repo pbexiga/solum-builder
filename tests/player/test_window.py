@@ -224,6 +224,6 @@ def test_the_window_under_the_plus(sim: Simulator, tmp_path: Path) -> None:
 
 
 def test_a_long_chain_stays_in_the_window(sim: Simulator, tmp_path: Path) -> None:
-    parts, _ = look(tmp_path, [pedal(sim, "ts808", tmp_path)] * 20, "--size=1100x670")
+    parts, _ = look(tmp_path, [pedal(sim, "ts808", tmp_path)] * 16, "--size=1100x670")
     assert_in_place(parts, 1100, 670)
-    assert sum(name.startswith("Ibanez") for name in names(parts, "button")) == 20
+    assert sum(name.startswith("Ibanez") for name in names(parts, "button")) == 16

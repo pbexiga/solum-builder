@@ -57,13 +57,13 @@ set_target_properties(player-data PROPERTIES POSITION_INDEPENDENT_CODE ON)
 foreach(app solum-player solum-player-look solum-player-render)
   target_sources(${app} PRIVATE
     src/amp.cpp src/cab.cpp src/chain.cpp src/control.cpp src/eq.cpp src/guitar.cpp
-    src/pedal.cpp src/pedal_file.cpp src/rig.cpp src/wav.cpp)
+    src/pedal.cpp src/pedal_file.cpp src/preset.cpp src/rig.cpp src/wav.cpp)
   target_compile_options(${app} PRIVATE ${PLAYER_FLAGS})
   target_compile_definitions(${app} PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
     JUCE_JACK=$<PLATFORM_ID:Linux>  # a Mac has no JACK, and Core Audio needs none
     JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:${app},JUCE_PRODUCT_NAME>"
     JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:${app},JUCE_VERSION>")
-  target_link_libraries(${app} PRIVATE nam solum-engine player-data juce::juce_audio_formats juce::juce_dsp
+  target_link_libraries(${app} PRIVATE nam solum-engine player-data juce::juce_audio_formats juce::juce_cryptography juce::juce_dsp
     juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
   # solum-engine's library beside the program, or in the Mac app's Frameworks
   if(APPLE)

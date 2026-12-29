@@ -1,0 +1,25 @@
+// What a pedal's type looks like: its colour, its art and its icon. The same in every theme.
+#pragma once
+#include <juce_graphics/juce_graphics.h>
+
+#include "rig.h"
+
+namespace player::art {
+
+enum class Look {
+  overdrive, distortion, fuzz, boost, compressor, modulation, delay, octave, eq, preamp, filter,
+  amp, cab, sliders, other
+};
+
+Look lookOf(const Entry &entry);  // by its kind and its first type; `other` for one not known
+juce::Colour colourOf(Look look);
+// What's said of it: "Overdrive", "Amp", "Built in"; a type not known as it's written.
+juce::String wordOf(const Entry &entry);
+
+// The engraving in a pedal's title: what the type does to a note, turned up line by line.
+void engrave(juce::Graphics &g, juce::Rectangle<float> area, Look look, juce::Colour colour);
+// The icon, in a square of 48 by 48 scaled into `area`; `line`: its width in that square.
+void icon(juce::Graphics &g, juce::Rectangle<float> area, Look look, juce::Colour colour,
+          float line = 2.8f);
+
+}  // namespace player::art

@@ -323,3 +323,16 @@ def test_a_change_that_cant_be_made_leaves_all_as_it_was(sim: Simulator, tmp_pat
     event = {"at": 0, "do": "replace", "block": 1, "to": "broken.solum"}
     chain = rig(tmp_path, pedal(sim, "ts808", tmp_path), events=[event])
     assert "can't play Ibanez TS808" in refused(tmp_path, chain)
+
+
+def test_a_missing_file_is_a_wire_until_it_is_found(sim: Simulator, tmp_path: Path) -> None:
+    """The others play, a pedal behind it loads the pickup, and it comes back as it was set."""
+    ts = pedal(sim, "ts808", tmp_path)
+    paf = {"pickup": PAF}
+    gone = {"kind": "pedal", "file": str(tmp_path / "gone.solum"), "controls": {"VR1": 0.1}}
+    alone = played(tmp_path, held(), rig(tmp_path, ts, guitar=paf))
+    assert np.array_equal(played(tmp_path, held(), rig(tmp_path, gone, ts, guitar=paf)), alone)
+    found = [{"at": 0, "do": "replace", "block": 1, "to": ts["file"]}]
+    ours = played(tmp_path, held(), rig(tmp_path, gone, events=found))
+    theirs = played(tmp_path, held(), rig(tmp_path, ts | {"controls": {"VR1": 0.1}}))
+    assert np.abs(ours[RATE:] - theirs[RATE:]).max() < 0.02 * np.abs(theirs).max()

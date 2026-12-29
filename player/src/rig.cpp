@@ -30,6 +30,23 @@ int ownBypass(const std::vector<Control> &controls) {
   return -1;
 }
 
+// Its sound goes past it.
+class Wire : public Block {
+ public:
+  void process(double *, int) override {}
+  void set(size_t, double) override {}
+};
+
+// Puts `controls` where `saved` has them, by their `ref`, and the block they belong to.
+void put(const juce::var &saved, std::vector<Control> &controls, Block *block) {
+  for (size_t k = 0; k < controls.size(); k++) {
+    Control &control = controls[k];
+    if (const juce::Identifier ref(control.ref); saved.hasProperty(ref))
+      control.at = control.held(saved[ref]);
+    if (block != nullptr) block->set(k, control.at);
+  }
+}
+
 // `to`'s controls put where those of the same name are in `from`.
 void keep(const std::vector<Control> &from, std::vector<Control> &to) {
   for (Control &control : to)
@@ -130,12 +147,12 @@ int Rig::addEq(size_t place) {
 
 int Rig::duplicate(int id) {
   const Entry &old = entry(id);
+  if (old.problem.isNotEmpty()) throw std::runtime_error(old.problem.toStdString());
   if (old.kind == Kind::amp || old.kind == Kind::cab)
     throw std::runtime_error("There can be one amp and one cab in the chain.");
   Entry copy = made(old.kind, old.source);
   copy.controls = old.controls;
-  if (copy.block != nullptr)
-    for (size_t k = 0; k < copy.controls.size(); k++) copy.block->set(k, copy.controls[k].at);
+  put({}, copy.controls, copy.block.get());
   copy.on = old.on;
   copy.out = old.out;
   copy.buffered = old.buffered;
@@ -166,8 +183,7 @@ void Rig::replace(int id, const juce::File &file) {
   Entry &old = entry(id);
   Entry fresh = made(old.kind, readSource(file));
   keep(old.controls, fresh.controls);
-  if (fresh.block != nullptr)
-    for (size_t k = 0; k < fresh.controls.size(); k++) fresh.block->set(k, fresh.controls[k].at);
+  put(old.saved, fresh.controls, fresh.block.get());
   fresh.id = old.id;
   fresh.on = old.on;
   fresh.out = old.out;
@@ -263,6 +279,7 @@ std::shared_ptr<Pedal> &Rig::pedal(Entry &entry, bool pickup) {
 int Rig::loading() const {
   if (guitar_.buffered()) return 0;
   for (const Entry &each : blocks_) {
+    if (each.problem.isNotEmpty()) continue;
     if (each.heard()) return each.kind == Kind::pedal && !each.file->input.empty() ? each.id : 0;
     if (!each.out && each.kind == Kind::pedal && each.buffered) return 0;
   }
@@ -274,7 +291,7 @@ void Rig::update() {
   const int loads = loading();
   std::vector<std::shared_ptr<Block>> now;
   for (Entry &each : blocks_)
-    now.push_back(each.kind == Kind::pedal ? pedal(each, each.id == loads) : each.block);
+    now.push_back(each.block != nullptr ? each.block : pedal(each, each.id == loads));
   loaded_ = loads;
   Chain::Slots slots;
   for (size_t k = 0; k < blocks_.size(); k++) {
@@ -304,7 +321,7 @@ void Rig::update() {
 void Rig::prepare() {
   if (guitar_.buffered()) return;
   for (Entry &each : blocks_) {
-    if (each.out) continue;
+    if (each.out || each.problem.isNotEmpty()) continue;
     if (each.kind != Kind::pedal || each.file->input.empty()) return;
     for (const bool pickup : {false, true}) try {
         pedal(each, pickup);
@@ -326,6 +343,10 @@ bool Rig::muted(int id) const {
   if (its == nullptr || !its->heard()) return false;
   const auto *pedal = dynamic_cast<const Pedal *>(its->slot->block.get());
   return pedal != nullptr && pedal->muted();
+}
+
+void Rig::restart(int id) {
+  change([&] { entry(id).pedals = {}; });
 }
 
 void Rig::tidy() {
@@ -353,7 +374,7 @@ juce::var Rig::state() const {
     }
     auto *controls = new juce::DynamicObject();
     for (const Control &control : each.controls) controls->setProperty(control.ref, control.at);
-    block->setProperty("controls", controls);
+    block->setProperty("controls", each.problem.isEmpty() ? juce::var(controls) : each.saved);
     blocks.add(block);
   }
   auto *out = new juce::DynamicObject();
@@ -376,18 +397,27 @@ void Rig::load(const juce::var &state, const juce::File &folder) {
     for (const juce::var &each : *blocks) {
       const Kind kind = static_cast<Kind>(called(each["kind"], kKinds, 0));
       if ((kind == Kind::amp || kind == Kind::cab) && fresh.first(kind) != nullptr) continue;
-      Entry entry = fresh.made(kind, kind == Kind::eq ? Source{}
-                                                      : readSource(folder.getChildFile(
-                                                            each["file"].toString())));
-      for (Control &control : entry.controls)
-        if (each["controls"].hasProperty(juce::Identifier(control.ref)))
-          control.at = control.held(each["controls"][juce::Identifier(control.ref)]);
-      if (entry.block != nullptr)
-        for (size_t k = 0; k < entry.controls.size(); k++)
-          entry.block->set(k, entry.controls[k].at);
+      Entry entry;
+      Source source;
+      if (kind != Kind::eq) source.file = folder.getChildFile(each["file"].toString());
+      try {
+        if (kind != Kind::eq) source = readSource(source.file);
+        entry = made(kind, source);
+        put(each["controls"], entry.controls, entry.block.get());
+        entry.quality = static_cast<Quality>(called(each["quality"], kQualities, 0));
+        if (kind == Kind::pedal) fresh.pedal(entry, false);  // whether the engine can play it
+      } catch (const std::runtime_error &why) {
+        entry = {};
+        entry.kind = kind;
+        entry.name = source.name();
+        entry.missing = !source.file.existsAsFile();
+        entry.source = std::move(source);
+        entry.block = std::make_shared<Wire>();
+        entry.saved = each["controls"];
+        entry.problem = why.what();
+      }
       entry.on = each.getProperty("on", true);
-      if (entry.bypass >= 0)
-        entry.on = entry.controls[static_cast<size_t>(entry.bypass)].at < 0.5;
+      if (entry.bypass >= 0) entry.controls[static_cast<size_t>(entry.bypass)].at = entry.on ? 0 : 1;
       entry.out = each.getProperty("out", false);
       entry.buffered = each["bypass"].toString() == "buffered";
       entry.quality = static_cast<Quality>(called(each["quality"], kQualities, 0));

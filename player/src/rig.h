@@ -31,11 +31,18 @@ struct Entry {
   Quality quality = Quality::usual;  // a pedal's
   int bypass = -1;       // the control that is the circuit's own bypass, or -1
 
-  bool heard() const { return !out && (on || bypass >= 0); }  // the circuit's own bypass is in it
+  // Why it can't be played, when a saved rig named a file that's gone or damaged: the sound goes
+  // past it until it's replaced, and how it was set is kept.
+  juce::String problem;
+  bool missing = false;  // `problem` is that its file isn't there
+
+  // The circuit's own bypass is in it.
+  bool heard() const { return problem.isEmpty() && !out && (on || bypass >= 0); }
 
  private:
   friend class Rig;
   std::shared_ptr<PedalFile> file;
+  juce::var saved;  // its controls as they were saved, when it has a problem
   std::array<std::shared_ptr<Pedal>, 2> pedals;  // after a buffer, and with the pickup plugged in
   std::shared_ptr<Block> block;                  // an amp, a cab, an EQ
   std::shared_ptr<Slot> slot;
@@ -76,18 +83,20 @@ class Rig {
   double volume() const { return volume_; }  // dB
   void setVolume(double db);
 
-  bool pickupLoaded() const { return loaded_ != 0; }  // a pedal loads the pickup chosen
+  int loadedBy() const { return loaded_; }  // the pedal that loads the pickup chosen; 0: none
   int delay() const;         // samples the whole chain delays the sound by; it changes with it
   bool muted(int id) const;  // the engine can't follow this pedal
+  void restart(int id);      // from rest, a muted pedal
   void tidy();               // call it now and then: frees what's no longer played
 
   // All of it, to save and to put back. Files are by their path, taken from `folder` when it isn't
-  // a full one. `load` takes the place of everything there is, and throws as `add` does.
+  // a full one. `load` takes the place of everything there is; a block that can't be played says
+  // why in its `problem`.
   juce::var state() const;
   void load(const juce::var &state, const juce::File &folder);
 
  private:
-  Entry made(Kind kind, Source source);
+  static Entry made(Kind kind, Source source);
   Entry &entry(int id);
   void insert(Entry entry, size_t place);
   template <class Change> void change(Change how);

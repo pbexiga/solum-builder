@@ -1,0 +1,188 @@
+#include "art.h"
+
+#include <algorithm>
+#include <cmath>
+#include <functional>
+
+namespace player::art {
+namespace {
+
+struct Style {
+  const char *word;
+  juce::uint32 colour;
+};
+constexpr juce::uint32 kGrey = 0xffb0b8bd;
+constexpr Style kStyles[] = {
+    {"Overdrive", 0xffa9ae78}, {"Distortion", 0xffd39a6c}, {"Fuzz", 0xffa78dc6},
+    {"Boost", 0xffd3c294},     {"Compressor", 0xffcb8078}, {"Modulation", 0xff93a3ce},
+    {"Delay", 0xffa9b3ba},     {"Octave", 0xffac8468},     {"EQ", 0xff93b8ae},
+    {"Preamp", 0xffc8ab8c},    {"Filter", 0xff78afb4},     {"Amp", kGrey},
+    {"Cab", kGrey},            {"Built in", kGrey},        {"Pedal", kGrey}};
+constexpr int kTypes = static_cast<int>(Look::amp);
+
+double turn(double x) { return std::sin(2 * juce::MathConstants<double>::pi * x); }
+double bump(double u, double at, double width) { return std::exp(-std::pow((u - at) / width, 2)); }
+
+// Line k (0 to 1) of the engraving, u (0 to 1) along it. Turning k up is turning the pedal up, so
+// the lines pile up where the pedal acts.
+double wave(Look look, double u, double k) {
+  switch (look) {
+    case Look::overdrive: return .92 * std::tanh((.25 + 4.2 * std::pow(k, 1.5)) * turn(2.5 * u));
+    case Look::distortion: {
+      const double top = .56 + .36 * k;
+      return std::clamp((.4 + 7 * std::pow(k, 1.3)) * turn(2.5 * u), -top, top);
+    }
+    case Look::fuzz: {
+      const double x = std::fmod(5 * u, 1), top = .3 + .65 * k;
+      return (x < .36 ? top * (1 - .45 * x / .36) : -top * (.55 - .3 * (x - .36) / .64)) +
+             .035 * turn(60 * u + k * 2.3);
+    }
+    case Look::boost: return k * (.1 + .9 * std::pow(u, 1.5)) * turn(5 * u);
+    case Look::compressor: return turn(9 * u) * (.4 + .6 * std::exp(-5 * u));
+    case Look::modulation: return .85 * turn(2 * u + .67 * (k - .5) * turn(u + .25));
+    case Look::delay: {
+      const int echo = std::min(4, static_cast<int>(5 * u));
+      const double x = 5 * u - echo;
+      return .95 * k * std::pow(.64, echo) * turn(4 * x) * bump(x, .42, .2);
+    }
+    case Look::octave: {
+      const double much = std::pow(k, .55);
+      return .9 * ((1 - much) * turn(2 * u) + much * (2 * std::abs(turn(2 * u)) - 1));
+    }
+    case Look::eq: return bump(u, .2, .1) - .95 * bump(u, .5, .1) + .7 * bump(u, .79, .1);
+    case Look::preamp: {
+      const double s = turn(3 * u);
+      return s > 0 ? .95 * k * s : .36 * std::tanh(7 * k * s) + .1 * k * s;
+    }
+    case Look::filter: {
+      const double at = .16 + .66 * std::pow(k, .8);
+      return -.78 + 1.3 * bump(u, at, .045) + (u < at ? .32 : .32 * std::exp(-9 * (u - at)));
+    }
+    case Look::amp: case Look::cab: case Look::sliders: case Look::other:
+    default: return .7 * k * turn(1.5 * u);
+  }
+}
+
+// How the lines of an engraving stand: over how much of the height, how tall, and which `k`.
+struct Sheet {
+  double spread = .5, tall = .27, k = 0;
+};
+Sheet sheet(Look look, double k, double much) {
+  switch (look) {
+    case Look::overdrive: return {.46, .29 * (.3 + .7 * much), much};
+    case Look::distortion: return {.42, .30 * (.25 + .75 * much), much};
+    case Look::fuzz: return {.44, .27 * (.15 + .85 * much), much};
+    case Look::boost:
+    case Look::delay: return {.40, .38, much};
+    case Look::compressor: return {.30, .36 * (.3 + .7 * much), 1};
+    case Look::modulation: return {.42, .27 * (.35 + .65 * much), k};
+    case Look::octave: return {.5, .27 * (.3 + .7 * much), .15 + .85 * much};
+    case Look::eq: return {.5, .30 * (.25 + .75 * much), much};
+    case Look::filter: return {.44, .2, k};
+    case Look::preamp: case Look::amp: case Look::cab: case Look::sliders: case Look::other:
+    default: return {.5, .27, much};
+  }
+}
+
+juce::Path drawn(const std::function<double(double)> &shape, double x, double y, double width,
+                 double tall, int points) {
+  juce::Path out;
+  for (int i = 0; i <= points; i++) {
+    const double u = static_cast<double>(i) / points;
+    const auto at = juce::Point<double>(x + width * u, y - tall * shape(u)).toFloat();
+    if (i == 0) out.startNewSubPath(at);
+    else out.lineTo(at);
+  }
+  return out;
+}
+
+// The icon's lines, in 48 by 48.
+juce::Path glyph(Look look) {
+  const auto line = [](const std::function<double(double)> &shape) {
+    return drawn(shape, 7, 24, 34, 13, 120);
+  };
+  const auto written = [](const char *path) { return juce::Drawable::parseSVGPath(path); };
+  switch (look) {
+    case Look::overdrive: return line([](double u) { return .85 * std::tanh(2.2 * turn(1.5 * u)); });
+    case Look::distortion:
+      return line([](double u) { return std::clamp(5 * turn(1.5 * u), -.8, .8); });
+    case Look::fuzz: return written("M7 24V12l7 5V35l6-4V11l6 6V36l6-5V12l5 4v20l4-3");
+    case Look::boost:
+      return line([](double u) { return (.12 + .88 * std::pow(u, 1.3)) * turn(3 * u); });
+    case Look::compressor:
+      return written("M9 9h30M9 39h30M12 23.5v1M18 17v14M24 15v18M30 15v18M36 15v18");
+    case Look::modulation: {
+      juce::Path both = line([](double u) { return .8 * turn(1.5 * u); });
+      both.addPath(line([](double u) { return .8 * turn(1.5 * u + .28); }));
+      return both;
+    }
+    case Look::delay: return written("M10 11v26M19 16v16M28 20v8M37 23v2");
+    case Look::octave: return line([](double u) { return 1.7 * std::abs(turn(1.5 * u)) - .85; });
+    case Look::eq: return written("M10 37v-9M17 37v-24M24 37v-18M31 37v-9M38 37v-21");
+    case Look::preamp:
+      return line([](double u) {
+        return turn(2 * u) > 0 ? turn(2 * u) : std::max(-.3, 3 * turn(2 * u));
+      });
+    case Look::filter:
+      return line([](double u) {
+        return -.6 + (u < .6 ? .35 : .35 * std::exp(-14 * (u - .6))) + 1.25 * bump(u, .6, .07);
+      });
+    case Look::amp: return written("M9 17h30v20H9zM9 24h30M19 17v-5h10v5");
+    case Look::cab: {
+      juce::Path rings;
+      rings.addEllipse(10, 10, 28, 28);
+      rings.addEllipse(19, 19, 10, 10);
+      return rings;
+    }
+    case Look::sliders:
+      return written("M14 10v28M24 10v28M34 10v28M10 18h8M20 30h8M30 15h8");
+    case Look::other:
+    default: return line([](double u) { return .6 * turn(u); });
+  }
+}
+
+}  // namespace
+
+Look lookOf(const Entry &entry) {
+  if (entry.kind == Kind::amp) return Look::amp;
+  if (entry.kind == Kind::cab) return Look::cab;
+  if (entry.kind == Kind::eq) return Look::sliders;
+  for (int k = 0; k < kTypes; k++)
+    if (entry.types[0].equalsIgnoreCase(kStyles[k].word)) return static_cast<Look>(k);
+  return Look::other;
+}
+
+juce::Colour colourOf(Look look) { return juce::Colour(kStyles[static_cast<int>(look)].colour); }
+
+juce::String wordOf(const Entry &entry) {
+  const Look look = lookOf(entry);
+  if (look != Look::other || entry.types.isEmpty()) return kStyles[static_cast<int>(look)].word;
+  return entry.types[0].substring(0, 1).toUpperCase() + entry.types[0].substring(1);
+}
+
+void engrave(juce::Graphics &g, juce::Rectangle<float> area, Look look, juce::Colour colour) {
+  constexpr int kLines = 20;
+  const bool fine = look == Look::fuzz || look == Look::compressor || look == Look::delay;
+  const juce::Rectangle<double> in = area.toDouble();
+  for (int i = 0; i < kLines; i++) {
+    const double k = static_cast<double>(i) / (kLines - 1);
+    const double much = std::sin(juce::MathConstants<double>::pi * (i + .6) / (kLines + .2));
+    const Sheet how = sheet(look, k, much);
+    const double y = in.getY() + in.getHeight() * (.5 + how.spread * (k - .5) * 1.35);
+    g.setColour(colour.withMultipliedAlpha(static_cast<float>(.35 + .6 * much)));
+    g.strokePath(drawn([&](double u) { return wave(look, u, how.k); }, in.getX(), y, in.getWidth(),
+                       in.getHeight() * how.tall, fine ? 420 : 200),
+                 juce::PathStrokeType(1, juce::PathStrokeType::curved));
+  }
+}
+
+void icon(juce::Graphics &g, juce::Rectangle<float> area, Look look, juce::Colour colour,
+          float line) {
+  g.setColour(colour);
+  g.strokePath(glyph(look),
+               {line, juce::PathStrokeType::curved, juce::PathStrokeType::rounded},
+               juce::AffineTransform::scale(area.getWidth() / 48, area.getHeight() / 48)
+                   .translated(area.getPosition()));
+}
+
+}  // namespace player::art

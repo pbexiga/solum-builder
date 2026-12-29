@@ -1,0 +1,37 @@
+// Where a pedal's knobs and switches stand in its panel, for any number of them. No drawing.
+#pragma once
+#include <juce_graphics/juce_graphics.h>
+
+#include <vector>
+
+#include "control.h"
+
+namespace player {
+
+inline constexpr float kPanelWide = 708, kPanelHigh = 360;
+inline constexpr float kTitleHigh = 92, kFootHigh = 54;  // the panel's title bar and bottom row
+inline constexpr float kFootX = kPanelWide - 60;         // the footswitch, from the panel's left
+inline constexpr size_t kPage = 10;                      // the most controls at a time
+
+struct Page {
+  struct Dial {
+    size_t control;
+    juce::Point<float> centre;
+    float width;  // for its name
+  };
+  struct Toggle {
+    size_t control;
+    juce::Rectangle<float> area;
+    bool beside;  // every position's name beside it, or only the one it's in, under it
+  };
+  float radius = 40;  // the knobs'
+  bool two = false;   // rows
+  std::vector<Dial> dials;
+  std::vector<Toggle> toggles;
+  std::vector<size_t> feet;  // on every page: the drawn footswitches that aren't the bypass
+};
+
+// `bypass`: the control that is the circuit's own, or -1. At least one page.
+std::vector<Page> pages(const std::vector<Control> &controls, int bypass);
+
+}  // namespace player

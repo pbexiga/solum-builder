@@ -11,6 +11,8 @@ namespace {
 constexpr float kWire = 45, kTile = 52, kPitch = 132, kRound = 9;
 constexpr float kNamed = 112;  // narrower than this only the open block has its name
 constexpr float kRoom = 5;      // between a wire that goes round a block and the block's space
+constexpr float kInside = 5;    // between that wire and the box in it, at the top and the sides
+constexpr float kOver = 4;      // how high the wire goes
 constexpr float kAfter = 114;  // for + and the way out
 }  // namespace
 
@@ -75,15 +77,15 @@ class ChainBar::Tile : public juce::Button {
     const Theme &theme = themeOf(*this);
     // one the wire goes round stands inside it
     const bool passed = its.out || its.problem.isNotEmpty();
-    const float in = passed ? kRoom + std::min(6.0f, bar_.pitch_ / 20) : 0;
+    const float in = passed ? kRoom + kInside : 0;
     const float size = std::min(kTile, bar_.pitch_ - (passed ? 2 * in + 6 : 12));
     const auto box = juce::Rectangle<float>(size, size).withCentre({x(), kWire});
     const art::Look look = art::lookOf(its);
     const bool muted = bar_.desk_.rig().muted(id), on = its.on && !its.out && its.problem.isEmpty() && !muted;
     const juce::uint32 wrong = its.problem.isNotEmpty() ? Theme::kWarning : Theme::kError;
-    const auto round = getLocalBounds().toFloat().withTrimmedTop(9).withTrimmedBottom(3).reduced(in, 0);
+    const auto round = getLocalBounds().toFloat().withTrimmedTop(kOver + kInside).withTrimmedBottom(3).reduced(in, 0);
     if (open()) theme.chosen(g, round);
-    const auto dashes = passed ? round.reduced(0, 2) : round.reduced(2);
+    const auto dashes = passed && !open() ? round : round.reduced(2);
     if (its.problem.isNotEmpty() || muted) theme.dashed(g, dashes, wrong);
     else if (its.out) theme.dashed(g, dashes, Theme::kText3);
     theme.tile(g, box, art::colourOf(look), on);
@@ -205,7 +207,7 @@ void ChainBar::paint(juce::Graphics &g) {
   for (size_t k = 0; k < tiles_.size() && dragged_ == nullptr; k++) {
     const float x = tiles_[k]->getBounds().toFloat().getCentreX();
     if (passed(k)) {  // round it, and in one go round several
-      const float a = x - pitch_ / 2 + kRoom, b = x + pitch_ / 2 - kRoom, top = 4, r = std::min(kRound, pitch_ / 6);
+      const float a = x - pitch_ / 2 + kRoom, b = x + pitch_ / 2 - kRoom, top = kOver, r = std::min(kRound, pitch_ / 6);
       if (!over) {
         path.lineTo(a - r, kWire);
         path.quadraticTo(a, kWire, a, kWire - r);

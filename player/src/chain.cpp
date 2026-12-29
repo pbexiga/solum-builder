@@ -75,16 +75,47 @@ void Slot::process(double *x, int n, bool &crossing) {
 void Chain::setSlots(Slots slots) {
   {
     const juce::SpinLock::ScopedLockType guard(handover_);
-    std::swap(next_, slots);
-    fresh_ = true;
+    std::swap(freshLine_ ? nextLine_.slots : next_, slots);
+    if (!freshLine_) fresh_ = true;
   }
   // `slots`, never to be played or no longer, are freed here
 }
 
+void Chain::setAll(Slots slots, double guitar, double volumeDb, How how) {
+  levels_ = std::make_shared<Levels>();
+  setGuitarLevel(guitar);
+  setVolume(volumeDb);
+  Line line{std::move(slots), levels_, how};
+  Slots old;
+  const juce::SpinLock::ScopedLockType guard(handover_);
+  std::swap(nextLine_, line);
+  std::swap(next_, old);  // meant for what goes away
+  freshLine_ = true;
+  fresh_ = false;
+}
+
 void Chain::tidy() {
   Slots played;
+  Line line;
   const juce::SpinLock::ScopedLockType guard(handover_);
   if (!fresh_) std::swap(next_, played);
+  if (!freshLine_) std::swap(nextLine_, line);
+}
+
+bool Chain::takeLine() {
+  if (crossing_) return true;
+  const juce::SpinLock::ScopedTryLockType guard(handover_);
+  if (!guard.isLocked() || waiting_) return false;
+  if (!freshLine_) {
+    // what the last one took over from, given back for tidy to free
+    if (line_.levels != nullptr && nextLine_.levels == nullptr) std::swap(line_, nextLine_);
+    return false;
+  }
+  std::swap(line_, nextLine_);  // and the same here, if it's still held
+  freshLine_ = false;
+  crossed_ = 0;
+  crossing_ = true;
+  return true;
 }
 
 void Chain::takeSlots() {
@@ -110,13 +141,68 @@ void Chain::takeSlots() {
     for (const auto &slot : playing_) slot->settle();
 }
 
-void Chain::process(double *x, int n) {
-  takeSlots();
-  volts_.process(x, n);
-  guitar_.process(x, n);
+void Chain::Line::settle() const {
+  for (const auto &slot : slots) slot->settle();
+}
+
+void Chain::play(const Slots &slots, Levels &levels, double *x, int n) {
+  levels.guitar.process(x, n);
   bool crossing = false;
-  for (const auto &slot : playing_) slot->process(x, n, crossing);
-  volume_.process(x, n);
+  for (const auto &slot : slots) slot->process(x, n, crossing);
+  levels.volume.process(x, n);
+}
+
+// One line giving way to another. In a dip only one of them is worked out at a time.
+void Chain::cross(double *x, int n) {
+  const bool dip = line_.how == How::dip;
+  const int begins = dip ? kFadeSamples : kWarm;               // when the new one is heard
+  const int ends = dip ? kFadeSamples : kWarm + kFadeSamples;  // when the old one no longer is
+  const int over = begins + kFadeSamples;
+  for (int done = 0; done < n;) {
+    const int next = crossed_ < begins ? begins : over;
+    const int part = std::min(n - done, next - crossed_);
+    double old[kBlock] = {}, fresh[kBlock] = {};
+    if (crossed_ < ends) {
+      std::copy_n(x + done, part, old);
+      play(playing_, *heard_, old, part);
+    }
+    if (crossed_ == (dip ? begins : 0)) line_.settle();
+    if (!dip || crossed_ >= begins) {
+      std::copy_n(x + done, part, fresh);
+      play(line_.slots, *line_.levels, fresh, part);
+    }
+    for (int j = 0; j < part; j++) {
+      crossed_++;
+      const double in = std::clamp(static_cast<double>(crossed_ - begins) / kFadeSamples, 0.0, 1.0);
+      const double out = std::clamp(static_cast<double>(ends - crossed_) / kFadeSamples, 0.0, 1.0);
+      x[done + j] = out * old[j] + in * fresh[j];
+    }
+    done += part;
+    if (crossed_ < over) continue;
+    arrive();
+    if (done < n) play(playing_, *heard_, x + done, n - done);
+    return;
+  }
+}
+
+void Chain::arrive() {
+  std::swap(playing_, line_.slots);
+  std::swap(heard_, line_.levels);
+  crossing_ = false;
+}
+
+void Chain::process(double *x, int n) {
+  bool another = takeLine();
+  if (another && !started_) {  // nothing has been heard yet: no need to fade
+    line_.settle();
+    arrive();
+    another = false;
+  }
+  if (!another) takeSlots();
+  volts_.process(x, n);
+  if (another) cross(x, n);
+  else play(playing_, *heard_, x, n);
+  mute_.process(x, n);
 }
 
 void Chain::process(const float *in, float *out, int n) {

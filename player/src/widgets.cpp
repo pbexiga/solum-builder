@@ -231,8 +231,8 @@ void Knob::show(double at) {
   if (!figure_.isBeingEdited()) say();
 }
 
-void Knob::centre(Point at, float width) {
-  const float high = radius_ + 5, low = radius_ + (small_ ? 36 : 46);
+void Knob::centre(Point at, float width, float words) {
+  const float high = radius_ + 5, low = radius_ + (words > 0 ? words : small_ ? 36 : 46);
   setBounds(Area(at.x - width / 2, at.y - high, width, high + low).toNearestInt());
 }
 

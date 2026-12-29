@@ -14,8 +14,18 @@ class ChainBar : public juce::Component {
   ~ChainBar() override;
   void refresh();
   juce::Point<float> plus() const;  // the middle of the +
+  // Where something dragged over the bar would go: between two blocks, or over one; or the whole
+  // chain gives way to it.
+  struct Aim {
+    enum What { nowhere, whole, between, over } what = nowhere;
+    size_t place = 0;  // `between`: before this one
+    int id = 0;        // `over`
+  };
+  Aim aimAt(float x) const;
+  void show(const Aim &aim);
   void resized() override;
   void paint(juce::Graphics &g) override;
+  void paintOverChildren(juce::Graphics &g) override;
 
  private:
   class Tile;
@@ -32,6 +42,7 @@ class ChainBar : public juce::Component {
   Tile *dragged_ = nullptr;
   size_t to_ = 0;  // where the one dragged would go
   float x_ = 0, pitch_ = 132;
+  Aim aim_;
 };
 
 }  // namespace player

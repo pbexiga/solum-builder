@@ -28,6 +28,19 @@ class Desk {
   virtual void menu(int id, juce::Component &at) = 0;  // what else can be done with a block
   virtual void toggleAdd() = 0;  // the window to add a block
   virtual bool adding() const = 0;
+
+  virtual void setGlobal(bool on) = 0;  // the global amp and cab, or the preset's own
+  virtual void setMute(bool on) = 0;
+  virtual bool muted() const = 0;
+
+  // A menu by `at`, and a file asked for: `folder`, the key its folder is remembered by.
+  virtual void pop(juce::PopupMenu menu, juce::Component &at) = 0;
+  struct Wanted {
+    juce::String title, pattern, folder;
+    juce::File first;        // the folder, or to save the file, to begin with; none: the last one's
+    bool save = false;
+  };
+  virtual void choose(const Wanted &wanted, std::function<void(const juce::File &)> chosen) = 0;
 };
 
 }  // namespace player

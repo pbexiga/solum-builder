@@ -52,7 +52,7 @@ void Panel::refresh() {
   const Entry *block = its();
   const juce::String now = juce::String(id_) + "/" + juce::String(static_cast<int>(page_)) +
                            (block == nullptr ? juce::String(desk_.rig().blocks().empty() ? "empty" : "")
-                                             : "/" + block->source.file.getFullPathName() + "/" + block->problem +
+                                             : "/" + block->source.called + "/" + block->problem +
                                                    "/" + juce::String(juce::pointer_sized_int(block->source.data.get())) +
                                                    (desk_.rig().muted(id_) ? "/muted" : ""));
   if (now != made_ || parts_.empty()) {
@@ -311,9 +311,10 @@ void Panel::paint(juce::Graphics &g) {
                 theme.text(13), mark, 34, 126, 640);
     juce::AttributedString why(muted ? "The engine can't follow this pedal as it's set. No sound gets through it. Turn "
                                        "one of its knobs back, start it again, or take it out."
-                               : block->missing ? block->source.file.getFileName() + " was last in " +
-                                                      block->source.file.getParentDirectory().getFullPathName() +
-                                                      ". The sound goes past it."
+                               : block->missing ? block->source.called +
+                                                      (block->source.file == juce::File() ? juce::String(" isn't in the preset.")
+                                                                                          : " was last in " + block->source.file.getParentDirectory().getFullPathName() + ".") +
+                                                      " The sound goes past it."
                                                 : block->problem + " The sound goes past it.");
     why.setFont(theme.text(13));
     why.setColour(juce::Colour(Theme::kText2));

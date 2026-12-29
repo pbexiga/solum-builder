@@ -12,7 +12,7 @@ class Window : public juce::DocumentWindow {
   explicit Window(juce::PropertiesFile &settings)
       : DocumentWindow("solum-player", juce::Colour(player::Theme::kBack), allButtons), settings_(settings) {
     setUsingNativeTitleBar(true);
-    setContentOwned(new player::Main(settings, sound_, &cards_), true);
+    setContentOwned(main_ = new player::Main(settings, sound_, &cards_, library()), true);
     setResizable(true, false);
     setResizeLimits(player::kLeastWide, player::kLeastHigh, 1 << 15, 1 << 15);
     const juce::String place = settings_.getValue(kPlace);
@@ -24,8 +24,20 @@ class Window : public juce::DocumentWindow {
     clearContentComponent();  // before the sound it plays
   }
   void closeButtonPressed() override { juce::JUCEApplication::getInstance()->systemRequestedQuit(); }
+  void activeWindowStatusChanged() override {
+    DocumentWindow::activeWindowStatusChanged();
+    if (isActiveWindow() && main_ != nullptr) main_->lookAgain();
+  }
+  bool keyPressed(const juce::KeyPress &key) override {  // when nothing in it has the keyboard
+    return main_->keyPressed(key) || DocumentWindow::keyPressed(key);
+  }
+  void leave(std::function<void()> then) { main_->leave(std::move(then)); }
 
  private:
+  static juce::File library() {
+    return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("Solum Player");
+  }
+  player::Main *main_ = nullptr;  // the content, which the window owns
   static constexpr const char *kPlace = "window";
   juce::PropertiesFile &settings_;
   player::Sound sound_;
@@ -52,6 +64,10 @@ class App : public juce::JUCEApplication {
     RuntimePermissions::request(RuntimePermissions::recordAudio, [this](bool) {
       window_ = std::make_unique<Window>(*settings_.getUserSettings());
     });
+  }
+  void systemRequestedQuit() override {
+    if (window_ == nullptr) return quit();
+    window_->leave([] { quit(); });
   }
   void shutdown() override {
     window_.reset();

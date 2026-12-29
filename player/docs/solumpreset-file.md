@@ -1,0 +1,41 @@
+# The `.solumpreset` file
+
+A whole chain, as solum-player plays it: its blocks and how they're set, the guitar, Volume, and the files it's played from (D-1028). It opens on another computer as it is, unless it was exported without its amp and cab.
+
+| Bytes | What |
+|---|---|
+| 12 | the mark: `solumpreset` and a zero |
+| 4 | the format's number, now **1**. Like every number here outside `preset.json`, it's an unsigned 32-bit one, lowest byte first |
+| 32 | the SHA-256 of everything after it |
+| the rest | one zlib stream |
+
+Unpacked, the stream is: 4 bytes, the length of `preset.json`; it, UTF-8, 1 MB at most; then the files that are inside, one straight after the other in `files`' order. All the files together are 128 MB at most.
+
+A preset whose checksum doesn't match, or that isn't exactly so inside, is refused as damaged. One with a higher format number is refused as newer. The checksum isn't a lock: it finds a file that broke on its way.
+
+## `preset.json`
+
+| Field | What |
+|---|---|
+| `name` | the preset's, 40 letters at most |
+| `guitar` | `pickup` (its name, or empty: buffered), `pot` with a pickup, `volume` 0 to 1 |
+| `quality` | `high fidelity` or `cpu saver`, for the pedals that have none of their own |
+| `volume` | in dB, -60 to 12 |
+| `blocks` | in order, 16 at most: below |
+| `files` | below |
+
+**A block** has its `kind` (`pedal`, `amp`, `cab` or `eq`), `on`, `out` (taken out), `controls` (each knob's and switch's place by its `ref`) and `file`: its place in `files`, 0 the first. The same file used twice is there once. A pedal also has `bypass` (`true` or `buffered`) and `quality` (`default`, `high fidelity` or `cpu saver`). An EQ has no file. **An amp or a cab without `file`** is only a place: where the global one stands with this preset (D-1030).
+
+**A file** has:
+
+| Field | What |
+|---|---|
+| `name` | its name, with its ending and no folders |
+| `sha256`, `size` | what it's known by, whatever it's called |
+| `place` | where it was, from the home folder (`~/Amps/Plexi.nam`); a full path when it was elsewhere; empty when a folder in it has the user's name |
+| `inside` | whether its bytes are in the preset |
+| `left out` | only when true: the person has said it can stay missing, so they aren't asked again |
+
+**A file that isn't inside** is looked for at its `place`, then in the preset's own folder, then in the library's (`Pedals`, `Amps`, `Cabs`), by its size and checksum. One with its name and other contents isn't taken for it: the person chooses.
+
+What a player doesn't know in `preset.json` it passes over, and drops when the preset is saved again.

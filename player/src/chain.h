@@ -43,7 +43,8 @@ class Slot {
 
 // The sound card's input to its output: volts, the blocks in order, the volume. A block that comes,
 // goes, moves or is switched fades where it stands, in kFade, and the others play on: so there's
-// never a gap nor a jump. Knows nothing of windows, sound cards or files.
+// never a gap nor a jump. All of it can also give way to another at once (`setAll`). Knows nothing
+// of windows, sound cards or files.
 class Chain {
  public:
   using Slots = std::vector<std::shared_ptr<Slot>>;
@@ -51,28 +52,59 @@ class Chain {
   // Not for the audio thread, both. A slot that's in the last list and not in this one fades out,
   // then one that's only in this one fades in; to move a block, give it a new slot.
   void setSlots(Slots slots);
+  // Everything at once, for another preset. `dip`: the old one fades out and then the new one in,
+  // so a slot may be in both. `seamless`: they play together for kWarm + kFade, at the cost of both,
+  // with no gap; no slot may be in both. A preset asked for while one is coming takes its place.
+  enum class How { dip, seamless };
+  void setAll(Slots slots, double guitar, double volumeDb, How how);
   void tidy();  // frees what's no longer played; call it now and then
 
   // any thread
   void setInterfaceLevel(double dbu) { volts_.set(fullScaleVolts(dbu)); }
-  void setGuitarLevel(double gain) { guitar_.set(gain); }  // a guitar's volume, loading nothing
-  void setVolume(double db) { volume_.set(fromDb(db) / fullScaleVolts(kDefaultDbu)); }
+  void setMute(bool on) { mute_.set(on ? 0 : 1); }
+  // any thread but the audio's
+  void setGuitarLevel(double gain) { levels_->guitar.set(gain); }  // its volume, loading nothing
+  void setVolume(double db) { levels_->volume.set(fromDb(db) / fullScaleVolts(kDefaultDbu)); }
 
   // For the audio thread. Never louder than full scale.
   void process(const float *in, float *out, int n);
 
  private:
-  void takeSlots();
-  void process(double *x, int n);
+  // What belongs to a preset beside its slots.
+  struct Levels {
+    Gain guitar{1}, volume{1 / fullScaleVolts(kDefaultDbu)};
+  };
+  struct Line {
+    Slots slots;
+    std::shared_ptr<Levels> levels;
+    How how = How::dip;
+    void settle() const;
+  };
 
-  Gain volts_{fullScaleVolts(kDefaultDbu)}, guitar_{1}, volume_{1 / fullScaleVolts(kDefaultDbu)};
+  void takeSlots();
+  bool takeLine();  // whether another line is taking over
+  void process(double *x, int n);
+  static void play(const Slots &slots, Levels &levels, double *x, int n);
+  void cross(double *x, int n);
+  void arrive();  // `line_` is what plays now
+
+  static constexpr int kWarm = static_cast<int>(kRate * .04);  // what a new line hears before it's heard
+
+  Gain volts_{fullScaleVolts(kDefaultDbu)}, mute_{1};
+  std::shared_ptr<Levels> levels_ = std::make_shared<Levels>();  // the last line's
   // the audio thread's
+  std::shared_ptr<Levels> heard_ = levels_;
+  Line line_;      // taking over; once it has, what it took over from, to give back
+  bool crossing_ = false;
+  int crossed_ = 0;  // samples since it began
   Slots playing_, coming_;  // `coming_`: once taken over, what was played, to give back
   bool waiting_ = false;    // `coming_` waits for a slot of `playing_` to fade out
   bool started_ = false;
-  juce::SpinLock handover_;  // guards the two below
+  juce::SpinLock handover_;  // guards what follows
   Slots next_;  // what to play; when it isn't fresh, what was played, for tidy to free
   bool fresh_ = false;
+  Line nextLine_;  // the same for a whole line
+  bool freshLine_ = false;
 };
 
 }  // namespace player

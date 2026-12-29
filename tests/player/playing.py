@@ -3,6 +3,7 @@ played in Python."""
 
 import json
 import math
+import os
 import subprocess
 from collections.abc import Mapping
 from pathlib import Path
@@ -25,6 +26,8 @@ RENDER = ROOT / "build" / "player" / "solum-player-render"
 CAPTURES = ROOT / "tests" / "fixtures" / "nam"
 CLOSE_DB = -80.0  # the difference's loudness under the sound's
 PAF = "PAF humbucker"
+# pytest's folders have the user's name in them, and a preset leaves such places out
+SOMEONE = os.environ | {"USER": "someone"}
 INTERFACE = 14.0  # dBu, not the default, so a player that ignored it would fail
 
 
@@ -62,7 +65,9 @@ def played(folder: Path, x: Samples, *options: str) -> Samples:
 def run(*arguments: str) -> "subprocess.CompletedProcess[str]":
     if not RENDER.exists():
         pytest.fail("Build the player first: make player")
-    return subprocess.run([str(RENDER), *arguments], capture_output=True, text=True, timeout=60)
+    return subprocess.run(
+        [str(RENDER), *arguments], capture_output=True, text=True, timeout=60, env=SOMEONE
+    )
 
 
 def assert_same(ours: Samples, theirs: Samples) -> None:

@@ -44,7 +44,8 @@ juce_add_binary_data(player-look NAMESPACE LookData HEADER_NAME LookData.h SOURC
   ${WEB}/assets/brand/solum-logo-outlined.svg)
 foreach(app solum-player solum-player-look)
   target_sources(${app} PRIVATE
-    src/add_block.cpp src/art.cpp src/boxes.cpp src/chain_bar.cpp src/layout.cpp src/panel.cpp src/sound.cpp
+    src/add_block.cpp src/art.cpp src/boxes.cpp src/chain_bar.cpp src/layout.cpp src/library.cpp
+    src/lost_files.cpp src/panel.cpp src/preset_list.cpp src/presets.cpp src/session.cpp src/sheets.cpp src/sound.cpp
     src/sound_card.cpp src/theme.cpp src/widgets.cpp src/window.cpp
     $<IF:$<PLATFORM_ID:Darwin>,src/calm.mm,src/calm.cpp>)
   target_link_libraries(${app} PRIVATE player-look juce::juce_audio_utils)
@@ -57,13 +58,13 @@ set_target_properties(player-data PROPERTIES POSITION_INDEPENDENT_CODE ON)
 foreach(app solum-player solum-player-look solum-player-render)
   target_sources(${app} PRIVATE
     src/amp.cpp src/cab.cpp src/chain.cpp src/control.cpp src/eq.cpp src/guitar.cpp
-    src/pedal.cpp src/pedal_file.cpp src/rig.cpp src/wav.cpp)
+    src/pedal.cpp src/pedal_file.cpp src/preset.cpp src/rig.cpp src/wav.cpp)
   target_compile_options(${app} PRIVATE ${PLAYER_FLAGS})
   target_compile_definitions(${app} PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
     JUCE_JACK=$<PLATFORM_ID:Linux>  # a Mac has no JACK, and Core Audio needs none
     JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:${app},JUCE_PRODUCT_NAME>"
     JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:${app},JUCE_VERSION>")
-  target_link_libraries(${app} PRIVATE nam solum-engine player-data juce::juce_audio_formats juce::juce_dsp
+  target_link_libraries(${app} PRIVATE nam solum-engine player-data juce::juce_audio_formats juce::juce_cryptography juce::juce_dsp
     juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
   # solum-engine's library beside the program, or in the Mac app's Frameworks
   if(APPLE)

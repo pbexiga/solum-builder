@@ -97,6 +97,7 @@ class ChainBar::Tile : public juce::Button {
                                : its.out                    ? juce::String("Taken out")
                                : muted                      ? mark + "Muted"
                                : !its.on                    ? juce::String("Bypassed")
+                               : its.global                 ? juce::String("Global")
                                                             : art::wordOf(its);
     names(g, its.name.upToFirstOccurrenceOf(" (", false, false), state, on || muted ? Theme::kText : Theme::kText3,
           its.problem.isNotEmpty() || muted ? wrong : open() ? Theme::kText : Theme::kText2, 2 * in);
@@ -188,6 +189,28 @@ void ChainBar::drop(Tile &tile) {
   const size_t to = to_;
   desk_.change([id, to](Rig &rig) { rig.move(id, to); });
   place();
+}
+
+ChainBar::Aim ChainBar::aimAt(float x) const {
+  const float along = (x - kFirst) / pitch_, count = static_cast<float>(tiles_.size());
+  const float at = std::floor(juce::jlimit(0.0f, count, along)), in = along - at;
+  if (along >= 0 && at < count && in > .25f && in < .75f) return {Aim::over, 0, tiles_[static_cast<size_t>(at)]->id};
+  return {Aim::between, static_cast<size_t>(juce::jlimit(0.0f, count, std::round(along))), 0};
+}
+
+void ChainBar::show(const Aim &aim) {
+  aim_ = aim;
+  repaint();
+}
+
+void ChainBar::paintOverChildren(juce::Graphics &g) {
+  if (aim_.what == Aim::nowhere) return;
+  g.setColour(juce::Colour(Theme::kHigh));
+  if (aim_.what == Aim::whole) g.drawRect(getLocalBounds().toFloat().reduced(1), 2);
+  if (aim_.what == Aim::between) g.fillRoundedRectangle(kFirst + pitch_ * static_cast<float>(aim_.place) - 1.5f, 12, 3, 66, 1.5f);
+  for (const auto &tile : tiles_)
+    if (aim_.what == Aim::over && tile->id == aim_.id)
+      g.drawRoundedRectangle(tile->getBounds().toFloat().withTrimmedTop(9).withTrimmedBottom(3).reduced(1), 3, 2);
 }
 
 void ChainBar::paint(juce::Graphics &g) {

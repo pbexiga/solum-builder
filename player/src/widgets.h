@@ -27,8 +27,9 @@ class Knob : public juce::Component {
   void show(double at);
   void resized() override;
   void paint(juce::Graphics &g) override;
-  // It, with the centre of the knob there and names at most `width` wide.
-  void centre(juce::Point<float> at, float width);
+  // It, with the centre of the knob there and names at most `width` wide; `words`: how far they
+  // reach under it, if not as usual.
+  void centre(juce::Point<float> at, float width, float words = 0);
 
  private:
   void say();

@@ -5,18 +5,15 @@
 #include <iostream>
 #include <stdexcept>
 
-#include "amp.h"
-#include "cab.h"
-#include "chain.h"
 #include "load.h"
-#include "pedal.h"
+#include "rig.h"
 #include "wav.h"
 
 namespace {
 
 const char *const kUsage =
     "usage: solum-player-render IN.wav OUT.wav [options]\n"
-    "  --pedal=FILE.solum  --amp=FILE.nam  --cab=FILE.wav\n"
+    "  --pedal=FILE.solum  --amp=FILE.nam  --cab=FILE.wav   in that order\n"
     "  --set=NAME:PLACE      a pedal's knob (percent) or switch (its position's name), instead of\n"
     "                        where it's drawn (as often as needed)\n"
     "  --turn=NAME:PLACE     the same, put there halfway through\n"
@@ -28,6 +25,8 @@ const char *const kUsage =
     "  --input=DB            the amp's Input (0)\n"
     "  --volume=DB           (0)\n"
     "  --amp-off  --cab-off  the block's switch\n"
+    "  --rig=FILE.json       instead of the above but --interface: a whole rig, as Rig::state has\n"
+    "                        it, and what's done to it while it plays, in \"events\"\n"
     "  --buffer=SAMPLES      what the sound card would ask for at a time (64)\n"
     "IN.wav is what the interface gives, at 48 kHz.\n";
 
@@ -40,29 +39,75 @@ double number(const juce::ArgumentList &args, const char *option, double otherwi
   return given.isEmpty() ? otherwise : given.getDoubleValue();
 }
 
-// Each `option`'s knob or switch, by its place in the pedal's file, and where to put it.
-std::vector<std::pair<size_t, double>> controls(const player::PedalFile &pedal, const char *option,
-                                                const juce::ArgumentList &args) {
-  std::vector<std::pair<size_t, double>> out;
+// Puts the pedal's knobs and switches where each `option` says.
+void turn(player::Rig &rig, int pedal, const char *option, const juce::ArgumentList &args) {
   for (const juce::ArgumentList::Argument &arg : args.arguments) {
     if (!arg.isLongOption(option)) continue;
     const juce::String setting = arg.getLongOptionValue();
     const juce::String name = setting.upToLastOccurrenceOf(":", false, false);
     const juce::String place = setting.fromLastOccurrenceOf(":", false, false);
-    const size_t k = pedal.controlCalled(name);
-    if (k == pedal.controls.size())
+    const std::vector<player::Control> &controls = rig.find(pedal)->controls;
+    size_t k = 0;
+    while (k < controls.size() && controls[k].name != name) k++;
+    if (k == controls.size())
       throw std::runtime_error("The pedal has no knob or switch called " + name.toStdString() + ".");
-    const juce::StringArray &positions = pedal.controls[k].positions;
-    if (positions.isEmpty()) {
-      out.emplace_back(k, place.getDoubleValue() / 100);
+    if (!controls[k].isSwitch()) {
+      rig.turn(pedal, k, place.getDoubleValue() / 100);
+    } else if (controls[k].positions.contains(place)) {
+      rig.turn(pedal, k, controls[k].positions.indexOf(place));
     } else {
-      if (!positions.contains(place))
-        throw std::runtime_error(name.toStdString() + " has no position called " +
-                                 place.toStdString() + ".");
-      out.emplace_back(k, positions.indexOf(place));
+      throw std::runtime_error(name.toStdString() + " has no position called " +
+                               place.toStdString() + ".");
     }
   }
-  return out;
+}
+
+// The rig the options describe; a pedal is its first block.
+void build(player::Rig &rig, const juce::ArgumentList &args) {
+  if (args.containsOption("--light")) rig.setQuality(player::Quality::saver);
+  rig.setGuitar(player::guitarCalled(args.getValueForOption("--pickup"),
+                                     args.getValueForOption("--pot"),
+                                     number(args, "--guitar-volume", 100) / 100));
+  rig.setVolume(number(args, "--volume", 0));
+  if (const juce::String path = args.getValueForOption("--pedal"); path.isNotEmpty())
+    turn(rig, rig.add(player::Kind::pedal, file(path), 0), "set", args);
+  if (const juce::String path = args.getValueForOption("--amp"); path.isNotEmpty()) {
+    const int amp = rig.add(player::Kind::amp, file(path), 9);
+    rig.turn(amp, 0, number(args, "--input", 0));
+    rig.switchOn(amp, !args.containsOption("--amp-off"));
+  }
+  if (const juce::String path = args.getValueForOption("--cab"); path.isNotEmpty())
+    rig.switchOn(rig.add(player::Kind::cab, file(path), 9), !args.containsOption("--cab-off"));
+  rig.load(rig.state(), {});  // made with everything there from the start: nothing glides
+}
+
+// What `event` says: {"at": seconds, "do": "on", "block": 2, "to": false}.
+void happen(player::Rig &rig, const juce::var &event, const juce::File &folder) {
+  const juce::String what = event["do"].toString();
+  const int id = event["block"];
+  const juce::var to = event["to"];
+  const auto quality = [&] {
+    return to.toString() == "cpu saver"       ? player::Quality::saver
+           : to.toString() == "high fidelity" ? player::Quality::high
+                                              : player::Quality::usual;
+  };
+  if (what == "on") rig.switchOn(id, to);
+  else if (what == "out") rig.takeOut(id, to);
+  else if (what == "buffered") rig.setBuffered(id, to);
+  else if (what == "move") rig.move(id, static_cast<size_t>(static_cast<int>(to)));
+  else if (what == "remove") rig.remove(id);
+  else if (what == "duplicate") rig.duplicate(id);
+  else if (what == "replace") rig.replace(id, folder.getChildFile(to.toString()));
+  else if (what == "add pedal")
+    rig.add(player::Kind::pedal, folder.getChildFile(event["file"].toString()),
+            static_cast<size_t>(static_cast<int>(to)));
+  else if (what == "add eq") rig.addEq(static_cast<size_t>(static_cast<int>(to)));
+  else if (what == "turn") rig.turn(id, static_cast<size_t>(static_cast<int>(event["control"])), to);
+  else if (what == "quality") id > 0 ? rig.setQuality(id, quality()) : rig.setQuality(quality());
+  else if (what == "guitar")
+    rig.setGuitar(player::guitarCalled(to["pickup"].toString(), to["pot"].toString(),
+                                       to.getProperty("volume", 1)));
+  else throw std::runtime_error("There's nothing to do called " + what.toStdString() + ".");
 }
 
 void write(const juce::File &to, const std::vector<float> &samples) {
@@ -83,65 +128,64 @@ void write(const juce::File &to, const std::vector<float> &samples) {
 }
 
 void render(const juce::ArgumentList &args) {
-  const player::Audio clip = player::readWav(file(args[0].text), 60);
+  const player::Audio clip = player::readWav(*player::readSource(file(args[0].text)).data, 60);
   if (clip.rate != static_cast<int>(player::kRate))
     throw std::runtime_error("The input has to be at 48 kHz.");
 
-  player::Chain chain;
-  chain.setInterfaceLevel(number(args, "--interface", player::kDefaultDbu));
-  chain.setVolume(number(args, "--volume", 0));
-  player::Chain::Blocks blocks;
-  std::shared_ptr<player::Pedal> pedal;
-  if (const juce::String path = args.getValueForOption("--pedal"); path.isNotEmpty()) {
-    player::PedalFile drawn = player::readPedalFile(file(path));
-    const player::Guitar guitar =
-        player::guitarCalled(args.getValueForOption("--pickup"), args.getValueForOption("--pot"),
-                             number(args, "--guitar-volume", 100) / 100);
-    for (const auto &[k, at] : controls(drawn, "set", args)) drawn.controls[k].at = at;
-    blocks.push_back(pedal = std::make_shared<player::Pedal>(
-        std::move(drawn), guitar,
-        args.containsOption("--light") ? player::Mode::light : player::Mode::normal));
+  player::Rig rig;
+  rig.chain.setInterfaceLevel(number(args, "--interface", player::kDefaultDbu));
+  juce::Array<juce::var> events;
+  juce::File folder;
+  if (const juce::String path = args.getValueForOption("--rig"); path.isNotEmpty()) {
+    const juce::var from = juce::JSON::parse(file(path));
+    folder = file(path).getParentDirectory();
+    rig.load(from, folder);
+    if (from["events"].isArray()) events = *from["events"].getArray();
+  } else {
+    build(rig, args);
   }
-  const juce::String capture = args.getValueForOption("--amp");
-  const auto amp = capture.isEmpty() ? std::make_shared<player::Amp>()
-                                     : std::make_shared<player::Amp>(file(capture));
-  amp->setInput(number(args, "--input", 0));
-  amp->switchOn(!args.containsOption("--amp-off"));
-  blocks.push_back(amp);
-  if (const juce::String path = args.getValueForOption("--cab"); path.isNotEmpty()) {
-    const auto cab = std::make_shared<player::Cab>(file(path));
-    cab->switchOn(!args.containsOption("--cab-off"));
-    blocks.push_back(cab);
-  }
-  chain.setBlocks(blocks);
 
   const std::vector<float> in(clip.samples.begin(), clip.samples.end());
   std::vector<float> out(in.size());
   const int buffer = juce::jmax(1, static_cast<int>(number(args, "--buffer", 64)));
   const int length = static_cast<int>(in.size());
   player::Load load;
-  const auto started = player::Load::Clock::now();
-  bool turned = pedal == nullptr;
+  int late = 0, next = 0;
+  const bool guitar = args.containsOption("--turn-guitar"), knob = args.containsOption("--turn");
+  bool turned = !guitar && !knob;
+  std::chrono::duration<double> took{0};
   for (int j = 0; j < length; j += buffer) {
+    bool changed = false;
     if (!turned && j >= length / 2) {
-      turned = true;
-      const auto turns = controls(pedal->file(), "turn", args);
-      for (const auto &[k, at] : turns) pedal->turn(k, at);
-      const bool guitar = args.containsOption("--turn-guitar");
-      if (guitar) pedal->turnGuitar(number(args, "--turn-guitar", 100) / 100);
-      // this runs faster than time: let the pedal's thread design its filter, as it would live
-      if (guitar || !turns.empty()) juce::Thread::sleep(200);
+      turned = changed = true;
+      if (knob) turn(rig, rig.blocks().at(0).id, "turn", args);
+      if (guitar) {
+        player::Guitar now = rig.guitar();
+        now.volume = number(args, "--turn-guitar", 100) / 100;
+        rig.setGuitar(now);
+      }
     }
+    for (; next < events.size() && j >= static_cast<double>(events[next]["at"]) * player::kRate; next++) {
+      happen(rig, events[next], folder);
+      changed = true;
+    }
+    // this runs faster than time: let the pedals' threads design their filters, as they would live
+    if (changed) juce::Thread::sleep(200);
     const auto block = player::Load::Clock::now();
     const int n = juce::jmin(buffer, length - j);
-    chain.process(in.data() + j, out.data() + j, n);
+    rig.chain.process(in.data() + j, out.data() + j, n);
+    const std::chrono::duration<double> once = player::Load::Clock::now() - block;
+    took += once;
+    late += once.count() * player::kRate > n;
     load.add(block, n);
+    rig.tidy();
   }
-  const std::chrono::duration<double> took = player::Load::Clock::now() - started;
   write(file(args[1].text), out);
   std::cout << "CPU " << juce::roundToInt(100 * took.count() * player::kRate / length)
-            << " % of a core, " << juce::roundToInt(100 * load.worst()) << " % at worst\n";
-  if (pedal != nullptr && pedal->muted()) std::cout << "the pedal ended muted\n";
+            << " % of a core, " << juce::roundToInt(100 * load.worst()) << " % at worst, " << late
+            << " blocks late, delay " << rig.delay() << " samples\n";
+  for (const player::Entry &each : rig.blocks())
+    if (rig.muted(each.id)) std::cout << each.name << " ended muted\n";
 }
 
 }  // namespace

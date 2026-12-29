@@ -11,7 +11,7 @@ struct Audio {
 };
 
 // Throws std::runtime_error with a message to show, also when it's longer than `mostSeconds`.
-Audio readWav(const juce::File &file, double mostSeconds);
+Audio readWav(const juce::MemoryBlock &wav, double mostSeconds);
 
 // `x` at another rate, as solum/audio/resample.py does it.
 std::vector<double> resample(const std::vector<double> &x, int rateIn, int rateOut);

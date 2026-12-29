@@ -1,0 +1,324 @@
+#include "widgets.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace player {
+namespace {
+
+using Point = juce::Point<float>;
+using Area = juce::Rectangle<float>;
+
+bool isPercent(const Control &control) { return control.unit.isEmpty(); }
+
+// "V1 (pre-95)" where only "V1" fits.
+juce::String fitted(const juce::String &words, const juce::Font &font, float width) {
+  return juce::GlyphArrangement::getStringWidth(font, words) <= width ? words : words.upToFirstOccurrenceOf(" (", false, false);
+}
+
+// ---- the switches ----
+
+// A lever in a slot; pressed, it goes to the position under the mouse, or to the next one.
+class Lever : public Thrown {
+ public:
+  Lever(const Control &control, Names names, std::function<void(double)> put)
+      : Thrown(control, std::move(put)), names_(names), press_(*this) {
+    press_.setTooltip(control.name + ": " + control.positions.joinIntoString(", "));
+    addAndMakeVisible(press_);
+  }
+  void resized() override { press_.setBounds(getLocalBounds()); }
+
+ private:
+  struct Press : juce::Button {
+    explicit Press(Lever &its) : Button(its.control_.name), of(its) {}
+    void paintButton(juce::Graphics &g, bool over, bool) override { of.draw(g, over); }
+    using Button::clicked;
+    void clicked() override { of.press(isMouseOver() ? getMouseXYRelative().toFloat() : Point(-1, -1)); }
+    Lever &of;
+  };
+
+  int count() const { return control_.positions.size(); }
+  float row() const { return names_ == Names::beside ? 21.0f : 17.0f; }
+  Area slot() const {
+    const float height = row() * static_cast<float>(count()) + 6, wide = static_cast<float>(getWidth());
+    if (names_ == Names::beside) return {0, (static_cast<float>(getHeight()) - 20 - height) / 2, 24, height};
+    return {wide / 2 - 10, static_cast<float>(getHeight()) - 40 - height, 20, height};
+  }
+  void press(Point mouse) {
+    const Area in = slot();
+    const int row = static_cast<int>(std::floor((mouse.y - in.getY() - 3) / this->row()));
+    const bool named = mouse.x > in.getRight() && row >= 0 && row < count();
+    put(names_ == Names::beside && named ? row : (at() + 1) % count());
+  }
+  void draw(juce::Graphics &g, bool over) {
+    const Theme &theme = themeOf(*this);
+    const Area in = slot();
+    const float wide = static_cast<float>(getWidth());
+    theme.lever(g, in, count(), at(), true);
+    if (over || press_.hasKeyboardFocus(true)) theme.focus(g, in);
+    if (names_ == Names::beside) {
+      for (int k = 0; k < count(); k++)
+        theme.write(g, control_.positions[k], theme.text(12, k == at()),
+                    k == at() ? Theme::kText : Theme::kText2, 31,
+                    in.getY() + 18 + row() * static_cast<float>(k), wide - 31);
+      theme.write(g, control_.name, theme.text(12.5f), Theme::kText, 0, in.getBottom() + 16, wide);
+    } else {
+      theme.centred(g, control_.name, theme.text(12.5f), Theme::kText, wide / 2, in.getBottom() + 18, wide);
+      theme.centred(g, fitted(position(), theme.text(12), wide), theme.text(12), Theme::kText2, wide / 2, in.getBottom() + 34, wide);
+    }
+  }
+
+  const Names names_;
+  Press press_;
+};
+
+// DIP switches side by side, numbered: the position is which of them are on, the first being 1,
+// the second 2, the third 4.
+class Dip : public Thrown {
+ public:
+  Dip(const Control &control, std::function<void(double)> put) : Thrown(control, std::move(put)) {
+    for (int k = 0; k < dipLevers(control); k++) {
+      levers_.push_back(std::make_unique<One>(*this, k));
+      addAndMakeVisible(*levers_.back());
+    }
+  }
+  void resized() override {
+    const int all = 20 * static_cast<int>(levers_.size()) - 5;
+    for (size_t k = 0; k < levers_.size(); k++)
+      levers_[k]->setBounds((getWidth() - all) / 2 + 20 * static_cast<int>(k), getHeight() - 87, 15, 47);
+  }
+  void paint(juce::Graphics &g) override {
+    const Theme &theme = themeOf(*this);
+    const float wide = static_cast<float>(getWidth()), foot = static_cast<float>(getHeight());
+    theme.centred(g, control_.name, theme.text(12.5f), Theme::kText, wide / 2, foot - 22, wide);
+    theme.centred(g, fitted(position(), theme.text(12), wide), theme.text(12), Theme::kText2, wide / 2, foot - 6, wide);
+  }
+
+ private:
+  struct One : juce::Button {
+    One(Dip &its, int which) : Button(its.control_.name + " " + juce::String(which + 1)), of(its), bit(which) {
+      setTooltip(its.control_.name + ", switch " + juce::String(which + 1));
+    }
+    using Button::clicked;
+    void clicked() override { of.put(of.at() ^ (1 << bit)); }
+    void paintButton(juce::Graphics &g, bool over, bool) override {
+      const Theme &theme = themeOf(*this);
+      const bool on = (of.at() >> bit) & 1;
+      const Area in(0, 0, 15, 34);
+      theme.lever(g, in, 2, on ? 0 : 1, on);
+      if (over || hasKeyboardFocus(true)) theme.focus(g, in);
+      theme.centred(g, juce::String(bit + 1), theme.figures(10), Theme::kText, 7.5f, 45, 15);
+    }
+    Dip &of;
+    const int bit;
+  };
+  std::vector<std::unique_ptr<One>> levers_;
+};
+
+// A switch with more positions than there's room for: a list.
+class Pick : public Thrown {
+ public:
+  Pick(const Control &control, std::function<void(double)> put) : Thrown(control, std::move(put)) {
+    open_.setName(control.name);
+    open_.onClick = [this] {
+      juce::PopupMenu menu;
+      for (int k = 0; k < control_.positions.size(); k++)
+        menu.addItem(k + 1, control_.positions[k], true, k == at());
+      menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(open_),
+                         [safe = SafePointer<Pick>(this)](int chosen) {
+                           if (safe != nullptr && chosen > 0) safe->put(chosen - 1);
+                         });
+    };
+    addAndMakeVisible(open_);
+    Pick::show(control.at);
+  }
+  void show(double at) override {
+    Thrown::show(at);
+    open_.setButtonText(position());
+  }
+  void resized() override { open_.setBounds(0, getHeight() / 2 - 24, getWidth(), 28); }
+  void paint(juce::Graphics &g) override {
+    const Theme &theme = themeOf(*this);
+    theme.centred(g, control_.name, theme.text(12.5f), Theme::kText, static_cast<float>(getWidth()) / 2,
+                  static_cast<float>(getHeight()) / 2 + 22, static_cast<float>(getWidth()));
+  }
+
+ private:
+  juce::TextButton open_;
+};
+
+}  // namespace
+
+int dipLevers(const Control &control) {
+  if (control.kind != "dip") return 0;
+  int levers = 0;
+  while ((1 << levers) < control.positions.size()) levers++;
+  return (1 << levers) == control.positions.size() ? levers : 0;
+}
+
+std::unique_ptr<Thrown> makeSwitch(const Control &control, Names names, std::function<void(double)> put) {
+  if (dipLevers(control) > 0) return std::make_unique<Dip>(control, std::move(put));
+  if (control.positions.size() > 3) return std::make_unique<Pick>(control, std::move(put));
+  return std::make_unique<Lever>(control, names, std::move(put));
+}
+
+// ---- a knob ----
+
+juce::String sayPlace(const Control &control) {
+  if (isPercent(control)) return juce::String(10 * control.at, 1);
+  if (control.unit == "dB") return juce::String(control.at, 1) + " dB";
+  if ((control.ref == "low cut" && control.at <= control.low) ||
+      (control.ref == "high cut" && control.at >= control.high))
+    return "Off";
+  if (control.at >= 1000) return juce::String(control.at / 1000, 2) + " k" + control.unit;
+  return juce::String(juce::roundToInt(control.at)) + " " + control.unit;
+}
+
+double readPlace(const Control &control, const juce::String &typed) {
+  const juce::String number = typed.trim().replaceCharacter(',', '.');
+  if (number.equalsIgnoreCase("off")) return control.ref == "high cut" ? control.high : control.low;
+  if (!number.containsAnyOf("0123456789")) return control.at;
+  double value = number.getDoubleValue();
+  if (isPercent(control)) value /= 10;
+  else if (control.unit == "Hz" && number.containsIgnoreCase("k")) value *= 1000;
+  return control.held(value);
+}
+
+Knob::Knob(const Control &control, float radius, bool small, std::function<void(double)> turned)
+    : control_(control), radius_(radius), small_(small) {
+  slider_.setName(control.name);
+  slider_.setTitle(control.name);
+  slider_.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
+  slider_.setTextBoxStyle(juce::Slider::NoTextBox, true, 0, 0);
+  slider_.setRotaryParameters(1.25f * juce::MathConstants<float>::pi,
+                              2.75f * juce::MathConstants<float>::pi, true);
+  slider_.setRange(control.low, control.high, isPercent(control) ? .001 : control.unit == "dB" ? .1 : 1);
+  if (control.unit == "Hz") slider_.setSkewFactorFromMidPoint(std::sqrt(control.low * control.high));
+  slider_.setDoubleClickReturnValue(true, control.usual);
+  slider_.setWantsKeyboardFocus(true);
+  slider_.setTooltip("Drag up or down, or turn the wheel. Double click: back to " + [&] {
+    Control usual = control;
+    usual.at = control.usual;
+    return sayPlace(usual);
+  }());
+  slider_.setValue(control.at, juce::dontSendNotification);
+  slider_.onValueChange = [this, turned] {
+    control_.at = slider_.getValue();
+    say();
+    turned(control_.at);
+  };
+  figure_.setJustificationType(juce::Justification::centred);
+  figure_.setBorderSize({});
+  figure_.setMinimumHorizontalScale(1);
+  figure_.setColour(juce::Label::textColourId, juce::Colour(Theme::kText3));
+  figure_.setEditable(true);
+  figure_.setTooltip("Click to type");
+  figure_.onTextChange = [this] {
+    slider_.setValue(readPlace(control_, figure_.getText()), juce::sendNotificationSync);
+    say();
+  };
+  addAndMakeVisible(slider_);
+  addAndMakeVisible(figure_);
+  say();
+}
+
+void Knob::say() { figure_.setText(sayPlace(control_), juce::dontSendNotification); }
+
+void Knob::show(double at) {
+  if (slider_.isMouseButtonDown()) return;
+  control_.at = at;
+  slider_.setValue(at, juce::dontSendNotification);
+  if (!figure_.isBeingEdited()) say();
+}
+
+void Knob::centre(Point at, float width) {
+  const float high = radius_ + 5, low = radius_ + (small_ ? 36 : 46);
+  setBounds(Area(at.x - width / 2, at.y - high, width, high + low).toNearestInt());
+}
+
+void Knob::resized() {
+  const float r = radius_ + 5;
+  const float x = static_cast<float>(getWidth()) / 2;
+  slider_.setBounds(Area(x - r, 0, 2 * r, 2 * r).toNearestInt());
+  figure_.setFont(themeOf(*this).figures(small_ ? 12.0f : 13.0f));
+  figure_.setBounds(getLocalBounds().removeFromBottom(18).withSizeKeepingCentre(std::min(getWidth(), 64), 18));
+}
+
+void Knob::paint(juce::Graphics &g) {
+  const Theme &theme = themeOf(*this);
+  const float width = static_cast<float>(getWidth());
+  theme.centred(g, control_.name, theme.text(small_ ? 12.5f : 14.0f), Theme::kText, width / 2,
+                static_cast<float>(getHeight()) - (small_ ? 19.0f : 22.0f), width);
+}
+
+// ---- the rest ----
+
+void Foot::show(bool lit, juce::StringArray words) {
+  lit_ = lit;
+  words_ = std::move(words);
+  repaint();
+}
+
+void Foot::centre(Point at, float width) {
+  setBounds(Area(at.x - width / 2, at.y - radius_ - 24, width, 2 * radius_ + 92).toNearestInt());
+}
+
+bool Foot::hitTest(int, int y) { return y < 2 * radius_ + 34; }
+
+void Foot::paintButton(juce::Graphics &g, bool over, bool) {
+  const Theme &theme = themeOf(*this);
+  const float x = static_cast<float>(getWidth()) / 2, y = radius_ + 24;
+  theme.lamp(g, {x, y - radius_ - 17}, lit_ && isEnabled());
+  theme.footswitch(g, {x, y}, radius_, (over && isEnabled()) || hasKeyboardFocus(true));
+  for (int k = 0; k < words_.size(); k++)
+    theme.centred(g, words_[k], theme.text(k == 0 ? 14.0f : 11.0f), k == 0 ? Theme::kText : Theme::kText2, x,
+                  y + radius_ + (k == 0 ? 23.0f : 25.0f + 14 * static_cast<float>(k)),
+                  static_cast<float>(getWidth()));
+}
+
+void Dots::paintButton(juce::Graphics &g, bool over, bool) {
+  g.setColour(juce::Colour(over ? Theme::kText : Theme::kText2));
+  const Point middle = getLocalBounds().toFloat().getCentre();
+  for (const float x : {-6.0f, 0.0f, 6.0f}) g.fillEllipse(Area(3.4f, 3.4f).withCentre(middle.translated(x, 0)));
+  if (hasKeyboardFocus(true)) themeOf(*this).focus(g, getLocalBounds().toFloat());
+}
+
+OneOf::OneOf(const juce::StringArray &names, bool down, std::function<void(int)> chosen) : down_(down) {
+  for (int k = 0; k < names.size(); k++) {
+    buttons_.push_back(std::make_unique<juce::TextButton>(names[k]));
+    buttons_.back()->getProperties().set("one of several", true);
+    buttons_.back()->onClick = [this, k, chosen] {
+      show(k);
+      chosen(k);
+    };
+    addAndMakeVisible(*buttons_.back());
+  }
+}
+
+void OneOf::show(int which) {
+  for (size_t k = 0; k < buttons_.size(); k++)
+    buttons_[k]->setToggleState(static_cast<int>(k) == which, juce::dontSendNotification);
+}
+
+void OneOf::resized() {
+  const int count = static_cast<int>(buttons_.size());
+  if (down_) {
+    for (int k = 0; k < count; k++)
+      buttons_[static_cast<size_t>(k)]->setBounds(0, k * getHeight() / count, getWidth(), getHeight() / count);
+    return;
+  }
+  float all = 0;
+  std::vector<float> widths;
+  for (const auto &each : buttons_) {
+    widths.push_back(24 + juce::GlyphArrangement::getStringWidth(themeOf(*this).text(12), each->getButtonText()));
+    all += widths.back();
+  }
+  float x = 0;
+  for (size_t k = 0; k < buttons_.size(); k++) {
+    const float w = widths[k] * static_cast<float>(getWidth()) / all;
+    buttons_[k]->setBounds(Area(x, 0, w, static_cast<float>(getHeight())).toNearestInt());
+    x += w;
+  }
+}
+
+}  // namespace player

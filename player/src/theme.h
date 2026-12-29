@@ -1,0 +1,58 @@
+// Every colour, letter and shape of the window (docs/DESIGN.md): what's where is not its business,
+// so another theme is another one of these. Classic: thin lines, corners of 4.
+#pragma once
+#include <juce_gui_basics/juce_gui_basics.h>
+
+namespace player {
+
+class Theme : public juce::LookAndFeel_V4 {
+ public:
+  Theme();
+
+  static constexpr juce::uint32 kBack = 0xff1e1e1b, kPanel = 0xff262622, kRaised = 0xff2f2f2b,
+                                kLine = 0xff3d4145, kEdge = 0xff565a5c, kText = 0xfff0ede8,
+                                kText2 = 0xff9da8b0, kText3 = 0xff868e94, kAccent = 0xff8b7d5e,
+                                kHigh = 0xffb3a47e, kChosen = 0xff2c3d4f, kWell = 0xff141412,
+                                kCap = 0xff30302b, kOk = 0xff7fa07a, kWarning = 0xffc9a24a,
+                                kError = 0xffcf7466;
+
+  // Letters, by their size in pixels.
+  juce::Font title(float size, bool light = true) const;  // Fahkwang
+  juce::Font text(float size, bool bold = false) const;
+  juce::Font figures(float size) const;
+
+  // `words` on the line `y`, cut with "..." when they're wider than `width`.
+  void write(juce::Graphics &g, const juce::String &words, const juce::Font &font,
+             juce::uint32 colour, float x, float y, float width,
+             juce::Justification side = juce::Justification::left) const;
+  // Between two lines of text and its box: `write` centred at `x`.
+  void centred(juce::Graphics &g, const juce::String &words, const juce::Font &font,
+               juce::uint32 colour, float x, float y, float width) const;
+
+  void panel(juce::Graphics &g, juce::Rectangle<float> area, juce::uint32 edge = kLine) const;
+  void dashed(juce::Graphics &g, juce::Rectangle<float> area, juce::uint32 colour) const;
+  void wire(juce::Graphics &g, const juce::Path &path) const;
+  // A block's tile: full when it's on, an outline when it isn't.
+  void tile(juce::Graphics &g, juce::Rectangle<float> area, juce::Colour colour, bool on) const;
+  void chosen(juce::Graphics &g, juce::Rectangle<float> area) const;  // behind the open block's
+  void lamp(juce::Graphics &g, juce::Point<float> centre, bool on) const;
+  void footswitch(juce::Graphics &g, juce::Point<float> centre, float radius, bool over) const;
+  // A switch's slot with its lever at one of `places`.
+  void lever(juce::Graphics &g, juce::Rectangle<float> slot, int places, int at, bool lit) const;
+  void logo(juce::Graphics &g, juce::Rectangle<float> area) const;
+  void focus(juce::Graphics &g, juce::Rectangle<float> area) const;
+
+  void drawRotarySlider(juce::Graphics &, int x, int y, int width, int height, float place,
+                        float start, float end, juce::Slider &) override;
+  void drawButtonBackground(juce::Graphics &, juce::Button &, const juce::Colour &, bool over,
+                            bool down) override;
+  void drawButtonText(juce::Graphics &, juce::TextButton &, bool over, bool down) override;
+  juce::Font getTextButtonFont(juce::TextButton &, int height) override;
+  juce::Font getPopupMenuFont() override { return text(13); }
+
+ private:
+  juce::Typeface::Ptr light_, thin_;
+  std::unique_ptr<juce::Drawable> logo_;
+};
+
+}  // namespace player

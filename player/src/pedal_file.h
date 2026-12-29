@@ -23,8 +23,7 @@ struct PedalFile {
   size_t controlCalled(const juce::String &wanted) const;
 };
 
-// They throw std::runtime_error with a message to show.
+// Throws std::runtime_error with a message to show.
 PedalFile readPedal(const juce::String &json);
-PedalFile readPedalFile(const juce::File &file);
 
 }  // namespace player

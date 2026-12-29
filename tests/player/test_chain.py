@@ -1,0 +1,338 @@
+"""Chains of several blocks against the same in Python, and what's done to one while it plays: no
+gap, no jump, and where it ends (D-1025)."""
+
+import json
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pytest
+
+from solum.audio.ir import load_ir
+from solum.audio.nam import load_nam
+from solum.audio.render import RATE, full_scale_volts, through_amp
+from solum.realtime.native import LIGHT, Samples
+from solum.simulate import Simulator
+from tests.player.playing import (
+    CAPTURES,
+    INTERFACE,
+    PAF,
+    assert_same,
+    cab,
+    clip,
+    pedal_file,
+    played,
+    refused,
+    through_paf,
+    through_pedal,
+)  # fmt: skip
+
+CAPTURE = CAPTURES / "standard-random.nam"
+OUT = full_scale_volts(12)  # what full scale is worth between blocks
+Json = dict[str, Any]
+
+
+def rig(folder: Path, *blocks: Json, events: list[Json] | None = None, **more: Any) -> str:
+    path = folder / "rig.json"
+    path.write_text(json.dumps({"blocks": list(blocks), "events": events or [], **more}))
+    return f"--rig={path}"
+
+
+def pedal(sim: Simulator, name: str, folder: Path, **more: Any) -> Json:
+    return {"kind": "pedal", "file": str(pedal_file(sim, name, folder)), **more}
+
+
+def amp(**controls: float) -> Json:
+    return {"kind": "amp", "file": str(CAPTURE), "controls": controls}
+
+
+def speaker(folder: Path, **controls: float) -> Json:
+    path = folder / "cab.wav"
+    path.write_bytes(cab(RATE))
+    return {"kind": "cab", "file": str(path), "controls": controls}
+
+
+def amped(volts: Samples, input_db: float = 0.0, output_db: float = 0.0) -> Samples:
+    capture = load_nam(CAPTURE.read_bytes())
+    return through_amp(volts, capture, None, input_db)[0] * OUT * 10 ** (output_db / 20)
+
+
+def through_cab(volts: Samples) -> Samples:
+    return through_amp(volts, None, load_ir(cab(RATE), RATE))[0] * OUT
+
+
+def guitar() -> Samples:
+    return clip() * full_scale_volts(INTERFACE)
+
+
+def test_pedals_an_amp_and_a_cab_in_any_order(sim: Simulator, tmp_path: Path) -> None:
+    """A pedal after the amp and the cab before it, the same pedal twice, and the amp's Output."""
+    x = guitar()
+    volts = through_pedal(sim, "ts808", x)
+    volts = through_pedal(sim, "ts808", volts)
+    volts = through_cab(volts)
+    volts = through_pedal(sim, "klon-centaur", volts)
+    volts = amped(volts, -3.0, -9.0)
+    volts = through_pedal(sim, "proco-rat", volts)
+    ts808 = pedal(sim, "ts808", tmp_path)
+    blocks = [ts808, ts808, speaker(tmp_path), pedal(sim, "klon-centaur", tmp_path),
+              amp(input=-3, output=-9), pedal(sim, "proco-rat", tmp_path)]  # fmt: skip
+    assert_same(played(tmp_path, clip(), rig(tmp_path, *blocks)), volts / OUT)
+
+
+def test_what_is_off_or_taken_out_is_a_wire(sim: Simulator, tmp_path: Path) -> None:
+    rat = pedal(sim, "proco-rat", tmp_path)
+    blocks = [rat | {"on": False}, pedal(sim, "ts808", tmp_path), rat | {"out": True},
+              amp() | {"on": False}, speaker(tmp_path) | {"out": True}]  # fmt: skip
+    theirs = through_pedal(sim, "ts808", guitar()) / OUT
+    assert_same(played(tmp_path, clip(), rig(tmp_path, *blocks)), theirs)
+
+
+def test_nothing_in_the_chain(tmp_path: Path) -> None:
+    assert_same(played(tmp_path, clip(), rig(tmp_path)), guitar() / OUT)
+
+
+def test_volume_and_the_cabs_level(tmp_path: Path) -> None:
+    ours = played(tmp_path, clip(), rig(tmp_path, speaker(tmp_path, level=-6), volume=-6))
+    assert_same(ours, through_cab(guitar()) / OUT * 10 ** (-12 / 20))
+
+
+# ---- the EQ ----
+
+
+def biquad(kind: str, hertz: float, db: float = 0.0, q: float = 0.7) -> tuple[Samples, Samples]:
+    """The Audio EQ Cookbook's (Robert Bristow-Johnson)."""
+    w, a = 2 * np.pi * hertz / RATE, 10 ** (db / 40)
+    cos, alpha = np.cos(w), np.sin(w) / (2 * q)
+    if kind == "bell":
+        up, down = (
+            [1 + alpha * a, -2 * cos, 1 - alpha * a],
+            [1 + alpha / a, -2 * cos, 1 - alpha / a],
+        )
+    else:
+        side = 1 + cos if kind == "low cut" else cos - 1
+        up = [abs(side) / 2, -side, abs(side) / 2]
+        down = [1 + alpha, -2 * cos, 1 - alpha]
+    return np.array(up), np.array(down)
+
+
+def filtered(up: Samples, down: Samples, x: Samples) -> Samples:
+    y = np.zeros(len(x) + 2)
+    x = np.concatenate([np.zeros(2), x])
+    for n in range(2, len(x)):
+        y[n] = (up @ x[n - 2 : n + 1][::-1] - down[1] * y[n - 1] - down[2] * y[n - 2]) / down[0]
+    return y[2:]
+
+
+def test_the_eq_is_the_usual_filters(tmp_path: Path) -> None:
+    controls = {"low cut": 70, "low hz": 200, "low db": 3, "mid hz": 750, "mid db": -4,
+                "high hz": 3200, "high db": 2.5, "high cut": 9000}  # fmt: skip
+    volts = guitar()
+    for up, down in (
+        biquad("low cut", 70, q=2**-0.5), biquad("bell", 200, 3), biquad("bell", 750, -4),
+        biquad("bell", 3200, 2.5), biquad("high cut", 9000, q=2**-0.5),
+    ):  # fmt: skip
+        volts = filtered(up, down, volts)
+    ours = played(tmp_path, clip(), rig(tmp_path, {"kind": "eq", "controls": controls}))
+    assert_same(ours, volts / OUT)
+
+
+def test_a_new_eq_changes_nothing(tmp_path: Path) -> None:
+    assert_same(played(tmp_path, clip(), rig(tmp_path, {"kind": "eq"})), guitar() / OUT)
+
+
+# ---- quality ----
+
+
+def test_quality_is_the_chains_or_the_pedals_own(sim: Simulator, tmp_path: Path) -> None:
+    volts = through_pedal(sim, "ts808", guitar(), LIGHT)
+    volts = through_pedal(sim, "proco-rat", volts)
+    blocks = [pedal(sim, "ts808", tmp_path),
+              pedal(sim, "proco-rat", tmp_path, quality="high fidelity")]  # fmt: skip
+    ours = played(tmp_path, clip(), rig(tmp_path, *blocks, quality="cpu saver"))
+    assert_same(ours, volts / OUT)
+
+
+# ---- the guitar ----
+
+
+def test_the_first_pedal_that_is_on_loads_the_pickup(sim: Simulator, tmp_path: Path) -> None:
+    """With what's before it bypassed or taken out; the later ones hear the pedal before them."""
+    fuzz, rat = pedal(sim, "fuzz-face", tmp_path), pedal(sim, "proco-rat", tmp_path)
+    paf = {"pickup": PAF, "pot": "500k", "volume": 0.8}
+    theirs = through_paf(sim, "fuzz-face", clip(), "500k", 0.8)
+    alone = played(tmp_path, clip(), rig(tmp_path, fuzz, guitar=paf))
+    assert_same(alone, theirs)
+    before = [rat | {"on": False}, rat | {"out": True}]
+    assert_same(played(tmp_path, clip(), rig(tmp_path, *before, fuzz, guitar=paf)), theirs)
+    after = played(tmp_path, clip(), rig(tmp_path, fuzz, rat, guitar=paf))
+    assert_same(after, through_pedal(sim, "proco-rat", theirs * OUT) / OUT)
+
+
+@pytest.mark.parametrize("first", ["a buffered bypass", "an EQ"])
+def test_after_a_buffer_nothing_loads_the_pickup(
+    sim: Simulator, first: str, tmp_path: Path
+) -> None:
+    """And the guitar's volume only turns the level: an audio pot at half is a tenth."""
+    fuzz, rat = pedal(sim, "fuzz-face", tmp_path), pedal(sim, "proco-rat", tmp_path)
+    before = {"a buffered bypass": rat | {"on": False, "bypass": "buffered"},
+              "an EQ": {"kind": "eq"}}  # fmt: skip
+    ours = played(tmp_path, clip(), rig(tmp_path, before[first], fuzz,
+                                        guitar={"pickup": PAF, "volume": 0.5}))  # fmt: skip
+    assert_same(ours, through_pedal(sim, "fuzz-face", 0.1 * guitar()) / OUT)
+
+
+def test_the_circuits_own_bypass_is_the_blocks(sim: Simulator, tmp_path: Path) -> None:
+    """Switched off it still plays: its switch is in the circuit, and its buffer with it."""
+    klon = pedal(sim, "klon-centaur-aion-built", tmp_path)
+    off = [{"at": 0, "do": "on", "block": 1, "to": False}]
+    ours = played(tmp_path, clip(), rig(tmp_path, klon, events=off))
+    theirs = through_pedal(sim, "klon-centaur-aion-built", guitar(), positions={"SW2": 1}) / OUT
+    settled = RATE // 4  # its capacitors take their new charge
+    assert np.abs(ours[settled:] - theirs[settled:]).max() < 0.01 * np.abs(theirs).max()
+
+
+# ---- while it plays ----
+
+
+def held() -> Samples:
+    """A chord held for a second and a half, no louder nor softer: any jump in it is ours."""
+    t = np.arange(3 * RATE // 2) / RATE
+    swell = np.minimum(t / 0.05, 1)
+    x = sum(np.sin(2 * np.pi * f * t + f) for f in (110.0, 165.0, 220.0, 330.0))
+    return np.asarray(0.3 / full_scale_volts(INTERFACE) / 4 * swell * x)
+
+
+def changed(sim: Simulator, folder: Path, what: str) -> tuple[list[Json], list[Json], Json]:
+    """The chain before a change, the change as events, and the chain it should end as."""
+    ts, fuzz = pedal(sim, "ts808", folder), pedal(sim, "fuzz-face", folder)
+    klon, eq = pedal(sim, "klon-centaur", folder), {"kind": "eq", "controls": {"mid db": -6}}
+    chain = [ts, klon, eq]
+    event, after = {
+        "bypass": ({"do": "on", "block": 1, "to": False}, [ts | {"on": False}, klon, eq]),
+        "take out": ({"do": "out", "block": 2, "to": True}, [ts, klon | {"out": True}, eq]),
+        "remove": ({"do": "remove", "block": 1}, [klon, eq]),
+        "move": ({"do": "move", "block": 1, "to": 2}, [klon, eq, ts]),
+        "add": ({"do": "add pedal", "file": fuzz["file"], "to": 1}, [ts, fuzz, klon, eq]),
+        "add an EQ": ({"do": "add eq", "to": 0}, [{"kind": "eq"}, ts, klon, eq]),
+        "duplicate": ({"do": "duplicate", "block": 1}, [ts, ts, klon, eq]),
+        "replace": ({"do": "replace", "block": 1, "to": fuzz["file"]}, [fuzz, klon, eq]),
+        "one pedal's quality": (
+            {"do": "quality", "block": 1, "to": "cpu saver"},
+            [ts | {"quality": "cpu saver"}, klon, eq],
+        ),
+        "the chain's quality": ({"do": "quality", "block": 0, "to": "cpu saver"}, chain),
+        "the pickup": ({"do": "guitar", "to": {"pickup": PAF}}, chain),
+    }[what]
+    more: Json = {"the chain's quality": {"quality": "cpu saver"},
+                  "the pickup": {"guitar": {"pickup": PAF}}}.get(what, {})  # fmt: skip
+    return chain, [{"at": 0.5} | event], {"blocks": after} | more
+
+
+CHANGES = ["bypass", "take out", "remove", "move", "add", "add an EQ", "duplicate", "replace",
+           "one pedal's quality", "the chain's quality", "the pickup"]  # fmt: skip
+
+
+@pytest.mark.parametrize("what", CHANGES)
+def test_a_change_while_it_plays_has_no_gap_and_no_jump(
+    sim: Simulator, what: str, tmp_path: Path
+) -> None:
+    x, at = held(), RATE // 2
+    chain, events, after = changed(sim, tmp_path, what)
+    before = played(tmp_path, x, rig(tmp_path, *chain))
+    ours = played(tmp_path, x, rig(tmp_path, *chain, events=events))
+    ended = played(tmp_path, x, rig(tmp_path, *after.pop("blocks"), **after))
+    assert np.array_equal(ours[:at], before[:at])
+    assert np.abs(ours[-RATE // 5 :] - ended[-RATE // 5 :]).max() < 0.02 * np.abs(ended).max()
+    if what != "add an EQ":  # a new one is flat
+        assert np.abs(ours[at : at + RATE // 10] - before[at : at + RATE // 10]).max() > 1e-4
+
+    def steps(y: Samples) -> float:
+        return float(np.abs(np.diff(y[RATE // 4 :])).max())
+
+    def quietest(y: Samples) -> float:
+        cycles = y[at - RATE // 10 : at + RATE // 5].reshape(-1, RATE // 50)  # 20 ms, 2 of 110 Hz
+        return float(np.sqrt((cycles**2).mean(axis=1)).min())
+
+    assert steps(ours) < 1.15 * max(steps(before), steps(ended))
+    assert quietest(ours) > 0.7 * min(quietest(before), quietest(ended))
+
+
+def test_a_footswitch_pressed_quickly(sim: Simulator, tmp_path: Path) -> None:
+    """Every 4 ms, faster than it fades: no jump, and it ends as it was."""
+    x = held()
+    ts = pedal(sim, "ts808", tmp_path)
+    events = [{"at": 0.5 + 0.004 * k, "do": "on", "block": 1, "to": k % 2 == 1} for k in range(20)]
+    on, off = (played(tmp_path, x, rig(tmp_path, ts | {"on": on})) for on in (True, False))
+    ours = played(tmp_path, x, rig(tmp_path, ts, events=events))
+    assert np.abs(np.diff(ours)).max() < 1.15 * max(np.abs(np.diff(y)).max() for y in (on, off))
+    assert np.abs(ours[RATE:] - on[RATE:]).max() < 0.01 * np.abs(on).max()
+
+
+def test_several_changes_at_once(sim: Simulator, tmp_path: Path) -> None:
+    """Asked for before the first has been heard: all of them are, in the end."""
+    ts, klon = pedal(sim, "ts808", tmp_path), pedal(sim, "klon-centaur", tmp_path)
+    rat = pedal(sim, "proco-rat", tmp_path)
+    events = [
+        {"at": 0.5, "do": "replace", "block": 1, "to": rat["file"]},
+        {"at": 0.5, "do": "move", "block": 1, "to": 1},
+        {"at": 0.503, "do": "add eq", "to": 0},
+        {"at": 0.503, "do": "quality", "block": 0, "to": "cpu saver"},
+        {"at": 0.505, "do": "replace", "block": 1, "to": ts["file"]},
+        {"at": 0.505, "do": "remove", "block": 3},
+    ]
+    ours = played(tmp_path, held(), rig(tmp_path, ts, klon, events=events))
+    ended = played(tmp_path, held(), rig(tmp_path, klon, ts, quality="cpu saver"))
+    assert np.abs(ours[RATE:] - ended[RATE:]).max() < 0.02 * np.abs(ended).max()
+
+
+def test_nothing_old_is_heard_when_it_comes_back(tmp_path: Path) -> None:
+    """A cab switched off mid-note and on again in silence."""
+    x = np.concatenate([held()[: RATE // 2], np.zeros(RATE)])
+    events = [
+        {"at": at, "do": "on", "block": 1, "to": to} for at, to in ((0.4, False), (1.0, True))
+    ]
+    ours = played(tmp_path, x, rig(tmp_path, speaker(tmp_path), events=events))
+    assert np.abs(ours[: RATE // 2]).max() > 0.01
+    assert np.abs(ours[RATE:]).max() < 1e-6
+
+
+def test_replaced_it_keeps_the_knobs_of_the_same_name(sim: Simulator, tmp_path: Path) -> None:
+    """Tone and Level are the TS808's and the DS-1's; Distortion too. The Rat has only that one."""
+    ts = pedal(sim, "ts808", tmp_path)
+    ds1 = pedal(sim, "boss-ds1", tmp_path)
+    refs = {name: {k["name"]: k["ref"] for k in json.loads(Path(p["file"]).read_text())["knobs"]}
+            for name, p in (("ts", ts), ("ds1", ds1))}  # fmt: skip
+    turned = {"Distortion": 0.8, "Tone": 0.3, "Level": 0.6}
+    ts["controls"], there = ({refs[p][n]: at for n, at in turned.items()} for p in ("ts", "ds1"))
+    events = [{"at": 0, "do": "replace", "block": 1, "to": ds1["file"]}]
+    ours = played(tmp_path, held(), rig(tmp_path, ts, events=events))
+    theirs = played(tmp_path, held(), rig(tmp_path, ds1 | {"controls": there}))
+    assert np.array_equal(ours, theirs)
+
+
+def test_one_amp_and_one_cab(sim: Simulator, tmp_path: Path) -> None:
+    one = rig(tmp_path, amp(), events=[{"at": 0, "do": "duplicate", "block": 1}])
+    assert "one amp and one cab" in refused(tmp_path, one)
+
+
+def test_a_change_that_cant_be_made_leaves_all_as_it_was(sim: Simulator, tmp_path: Path) -> None:
+    broken = json.loads(pedal_file(sim, "ts808", tmp_path).read_text())
+    broken["elements"] += "Z Z1 in 0 1\n"
+    (tmp_path / "broken.solum").write_text(json.dumps(broken))
+    event = {"at": 0, "do": "replace", "block": 1, "to": "broken.solum"}
+    chain = rig(tmp_path, pedal(sim, "ts808", tmp_path), events=[event])
+    assert "can't play Ibanez TS808" in refused(tmp_path, chain)
+
+
+def test_a_missing_file_is_a_wire_until_it_is_found(sim: Simulator, tmp_path: Path) -> None:
+    """The others play, a pedal behind it loads the pickup, and it comes back as it was set."""
+    ts = pedal(sim, "ts808", tmp_path)
+    paf = {"pickup": PAF}
+    gone = {"kind": "pedal", "file": str(tmp_path / "gone.solum"), "controls": {"VR1": 0.1}}
+    alone = played(tmp_path, held(), rig(tmp_path, ts, guitar=paf))
+    assert np.array_equal(played(tmp_path, held(), rig(tmp_path, gone, ts, guitar=paf)), alone)
+    found = [{"at": 0, "do": "replace", "block": 1, "to": ts["file"]}]
+    ours = played(tmp_path, held(), rig(tmp_path, gone, events=found))
+    theirs = played(tmp_path, held(), rig(tmp_path, ts | {"controls": {"VR1": 0.1}}))
+    assert np.abs(ours[RATE:] - theirs[RATE:]).max() < 0.02 * np.abs(theirs).max()

@@ -2,102 +2,93 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 
 #include <memory>
-#include <vector>
 
-#include "amp.h"
-#include "cab.h"
-#include "chain.h"
-#include "load.h"
-#include "pedal.h"
+#include "boxes.h"
+#include "chain_bar.h"
+#include "desk.h"
+#include "panel.h"
+#include "sound.h"
+#include "sound_card.h"
+#include "theme.h"
 
 namespace player {
 
-// The chain at the sound card.
-class Sound : public juce::AudioIODeviceCallback {
- public:
-  void audioDeviceIOCallbackWithContext(const float *const *in, int ins, float *const *out,
-                                        int outs, int n,
-                                        const juce::AudioIODeviceCallbackContext &) override;
-  void audioDeviceAboutToStart(juce::AudioIODevice *device) override;
-  void audioDeviceStopped() override { cardRate = 0; }
+inline constexpr int kWide = 1280, kHigh = 780, kLeastWide = 1100, kLeastHigh = 670;
 
-  Chain chain;
-  Load load;
-  std::atomic<double> cardRate{0};  // 0: no sound card. It plays only at kRate
+// The line along the bottom: what the chain costs, how long it takes, and the sound card.
+class Status : public juce::SettableTooltipClient, public juce::Component {
+ public:
+  explicit Status(Sound &sound) : sound_(sound) {}
+  void show(CardSays card, double delay);  // seconds; under 0: not known
+  void paint(juce::Graphics &g) override;
+  void mouseUp(const juce::MouseEvent &) override { sound_.load.startAgain(); }
+  juce::String getTooltip() override;
 
  private:
-  std::vector<float> guitar_;
+  Sound &sound_;
+  CardSays card_{false, {}};
+  double delay_ = -1;
 };
 
-// Everything the player shows: the pedal and its knobs, the amp, the cab, the levels, how it's
-// doing. Loads files on the message thread and hands the chain its blocks.
-class Main : public juce::Component, private juce::Timer {
+// All the window shows. It's drawn at 1280 by 780: everything grows and shrinks with the window by
+// the smaller of the two, and what's left over goes to the chain, the scope and the spectrum, or
+// down to the pedal. Without `cards` there's no sound: for pictures of it, and the tests.
+class Main : public juce::Component, private Desk, private juce::Timer {
  public:
-  explicit Main(juce::PropertiesFile &settings);
+  Main(juce::PropertiesFile &settings, Sound &sound, juce::AudioDeviceManager *cards);
   ~Main() override;
 
   void resized() override;
+  void paint(juce::Graphics &g) override;
+  void refresh();  // every part shows the rig as it is
 
  private:
-  // A slider under its name.
-  struct Dial {
-    juce::Label name;
-    juce::Slider slider;
-  };
-  // A list under its name: a drawn switch.
-  struct Choice {
-    juce::Label name;
-    juce::ComboBox box;
+  // The part under the scale, in the drawing's own measures.
+  struct Drawn : juce::Component {
+    explicit Drawn(Main &its) : of(its) {}
+    void resized() override { of.place(); }
+    void paint(juce::Graphics &g) override { of.draw(g); }
+    Main &of;
   };
 
+  void place();
+  void draw(juce::Graphics &g);
   void timerCallback() override;
-  void addDial(Dial &dial, const juce::String &name);
-  void addBlock(juce::TextButton &open, juce::Label &name, const char *key, const char *pattern,
-                void (Main::*load)(const juce::File &));
-  void choose(const char *key, const char *pattern, void (Main::*load)(const juce::File &));
-  // Loads and remembers the file, or says why not and keeps what was playing.
-  void open(const char *key, const juce::File &file, void (Main::*load)(const juce::File &));
-  void openPedal(const juce::File &file);
-  void openAmp(const juce::File &file);
-  void openCab(const juce::File &file);
-  // The guitar this pedal had the last time: buffered when it's new.
-  Guitar rememberedGuitar(const PedalFile &file) const;
-  void rememberGuitar();
-  void changeGuitar(Guitar wanted);  // another pickup or pot
-  void changeMode();                  // to what the Light switch says
-  void addControls();                 // the pedal's knobs and switches
-  // Makes the pedal again, its knobs and switches where they are now, or says why not.
-  bool remake(Guitar guitar, Mode mode, const char *failed);
-  void showGuitar();
-  void playBlocks();
+  void remember();
+  void ask(Kind kind, std::function<void(Rig &, const juce::File &)> how);
   void openSoundCard();
-  juce::String cardText() const;
-  int controlRows() const;
-  void fit();  // the window's size to the pedal's knobs and switches
+  void showStatus();
+
+  // Desk
+  const Rig &rig() const override { return sound_.rig; }
+  void turn(int id, size_t control, double place) override;
+  void change(const std::function<void(Rig &)> &how) override;
+  int open() const override { return open_; }
+  void open(int id) override;
+  void add(Kind kind, size_t place) override;
+  void replace(int id) override;
+  void menu(int id, juce::Component &at) override;
+  void menuToAdd(juce::Component &at) override;
 
   juce::PropertiesFile &settings_;
-  Sound sound_;
-  juce::AudioDeviceManager cards_;
-  PedalFile drawn_;  // the pedal's file, its controls where they are now
-  Guitar guitar_;
-  Mode mode_ = Mode::normal;
-  std::shared_ptr<Pedal> pedal_;
-  std::shared_ptr<Amp> amp_ = std::make_shared<Amp>();
-  std::shared_ptr<Cab> cab_;
-  std::unique_ptr<juce::FileChooser> chooser_;
+  Sound &sound_;
+  juce::AudioDeviceManager *const cards_;
+  Theme theme_;
+  int open_ = kNothing;
+  int shown_ = kNothing;  // in the panel: the last pedal, EQ or guitar opened
+  juce::String saved_, muted_;
+  int ticks_ = 0;
 
-  juce::TextButton openPedal_{"Pedal..."}, openAmp_{"Amp..."}, openCab_{"Cab..."};
-  juce::Label pedalName_, ampName_, cabName_;
-  juce::ToggleButton light_{"Light"}, ampOn_{"On"}, cabOn_{"On"};
-  juce::TextButton openGuitar_{"Guitar..."};  // shows and hides the row of these five
-  Dial guitarVolume_;
-  juce::ComboBox pickup_, pot_;
-  juce::Label pickupName_, potName_, guitarHelp_;
-  std::vector<std::unique_ptr<Dial>> knobs_;
-  std::vector<std::unique_ptr<Choice>> switches_;
-  Dial input_, volume_, interface_;
-  juce::Label interfaceHelp_, card_, load_, muted_;
-  juce::TextButton openCard_{"Sound card..."}, loadAgain_{"Measure again"};
+  Drawn all_{*this};
+  juce::TextButton card_{"Sound card"};
+  ChainBar chain_{*this};
+  Panel panel_{*this};
+  Box amp_{*this, Kind::amp}, cab_{*this, Kind::cab};
+  VolumeBox volume_{*this};
+  Status status_;
+  juce::Rectangle<float> scope_, spectrum_;
+  std::unique_ptr<juce::FileChooser> chooser_;
+  juce::TooltipWindow tips_{this, 600};
 };
 
 }  // namespace player

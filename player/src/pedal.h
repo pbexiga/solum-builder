@@ -28,8 +28,11 @@ class Pedal : public Block, private juce::Thread {
   void process(double *x, int n) override;
 
   const PedalFile &file() const { return file_; }
-  // Any thread, all three. `control`: of the file's; `place`: a knob's turn, or a switch's position
-  void turn(size_t control, double place) { wanted_[control] = controls_[control].held(place); }
+  int delay() const override { return delay_; }
+  // Any thread, the next three. `control`: of the file's
+  void set(size_t control, double place) override {
+    wanted_[control] = controls_[control].held(place);
+  }
   void turnGuitar(double volume) { if (pickup()) wanted_.back() = controls_.back().held(volume); }
   bool muted() const { return muted_; }
   bool pickup() const { return !guitar_.buffered() && !file_.input.empty(); }
@@ -58,6 +61,7 @@ class Pedal : public Block, private juce::Thread {
   std::unique_ptr<solum_engine_warp, Free> designer_;  // only its thread's, once playing
   std::vector<std::atomic<double>> wanted_;            // each control's place
   std::atomic<bool> muted_{false};
+  int delay_ = 0;
 
   // the audio thread's
   juce::dsp::FIR::Filter<double> unpickup_;

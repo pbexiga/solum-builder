@@ -1,0 +1,102 @@
+// What a hand turns, throws and presses. Each shows where its control is and says where it's put;
+// how it looks is the theme's.
+#pragma once
+#include <juce_gui_basics/juce_gui_basics.h>
+
+#include <functional>
+#include <memory>
+#include <vector>
+
+#include "control.h"
+#include "theme.h"
+
+namespace player {
+
+inline Theme &themeOf(const juce::Component &of) { return dynamic_cast<Theme &>(of.getLookAndFeel()); }
+
+// Where a knob is, as it's written under it: a pedal's from 0 to 10, or in its unit.
+juce::String sayPlace(const Control &control);
+// What was typed there; where it is already when it isn't a number.
+double readPlace(const Control &control, const juce::String &typed);
+
+// A knob with its name and its figure under it. The figure can be typed.
+class Knob : public juce::Component {
+ public:
+  // `small`: the names and figures a size down, for two rows.
+  Knob(const Control &control, float radius, bool small, std::function<void(double)> turned);
+  void show(double at);
+  void resized() override;
+  void paint(juce::Graphics &g) override;
+  // It, with the centre of the knob there and names at most `width` wide.
+  void centre(juce::Point<float> at, float width);
+
+ private:
+  void say();
+  Control control_;
+  const float radius_;
+  const bool small_;
+  juce::Slider slider_;
+  juce::Label figure_;
+};
+
+// A drawn switch.
+class Thrown : public juce::Component {
+ public:
+  Thrown(const Control &control, std::function<void(double)> put) : control_(control), put_(std::move(put)) {}
+  virtual void show(double at) { control_.at = at; repaint(); }
+
+ protected:
+  void put(int place) {
+    show(place);
+    put_(place);
+  }
+  int at() const { return static_cast<int>(control_.at); }
+  juce::String position() const { return control_.positions[at()]; }
+  Control control_;
+
+ private:
+  std::function<void(double)> put_;
+};
+
+// How much is written by a switch: every position beside it, or only the one it's in, under it.
+enum class Names { beside, under };
+std::unique_ptr<Thrown> makeSwitch(const Control &control, Names names, std::function<void(double)> put);
+int dipLevers(const Control &control);  // 0: it isn't one
+
+// A footswitch, its lamp over it and up to three lines under it.
+class Foot : public juce::Button {
+ public:
+  explicit Foot(const juce::String &name, float radius = 26) : Button(name), radius_(radius) {}
+  // `lit`: its lamp. `words`: under it; the first is the larger.
+  void show(bool lit, juce::StringArray words);
+  void centre(juce::Point<float> at, float width);  // of the switch
+  void paintButton(juce::Graphics &g, bool over, bool down) override;
+  bool hitTest(int x, int y) override;
+
+ private:
+  const float radius_;
+  bool lit_ = true;
+  juce::StringArray words_;
+};
+
+// Three dots, for a menu.
+class Dots : public juce::Button {
+ public:
+  Dots() : Button("More") { setTooltip("More"); }
+  void paintButton(juce::Graphics &g, bool over, bool down) override;
+};
+
+// Several buttons in a row, one of them chosen.
+class OneOf : public juce::Component {
+ public:
+  OneOf(const juce::StringArray &names, bool down, std::function<void(int)> chosen);
+  void show(int which);
+  juce::TextButton &button(int which) { return *buttons_[static_cast<size_t>(which)]; }
+  void resized() override;  // widths by their words, across; the same height each, down
+
+ private:
+  const bool down_;
+  std::vector<std::unique_ptr<juce::TextButton>> buttons_;
+};
+
+}  // namespace player

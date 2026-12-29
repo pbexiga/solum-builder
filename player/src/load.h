@@ -21,15 +21,18 @@ class Load {
     const double slow = std::min(1.0, n / (kRate * kSettle));
     now_ = again ? share : now_ + (share - now_) * slow;
     worst_ = again ? share : std::max(worst_.load(), share);
+    late_ = (again ? 0 : late_.load()) + (share > 1 ? 1 : 0);
   }
   // any thread
   double now() const { return now_; }
   double worst() const { return worst_; }  // since startAgain
+  int late() const { return late_; }        // buffers that took longer than they last, since then
   void startAgain() { again_ = true; }
 
  private:
   static constexpr double kSettle = 0.3;  // seconds `now` is an average of
   std::atomic<double> now_{0}, worst_{0};
+  std::atomic<int> late_{0};
   std::atomic<bool> again_{true};
 };
 

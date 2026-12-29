@@ -53,6 +53,7 @@ Pedal::Pedal(PedalFile file, Guitar guitar, Mode mode)
   if (const std::string why = solum_engine_warp_error(designer_.get()); !why.empty())
     cantPlay(file_, why);
 
+  delay_ = solum_engine_latency(engine_.get());
   for (size_t k = 0; k < controls_.size(); k++) wanted_[k] = controls_[k].held(controls_[k].at);
   at_ = wanted();
   ohmsAt(at_, ohms_);

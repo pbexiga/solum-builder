@@ -1,0 +1,49 @@
+#pragma once
+#include <memory>
+#include <vector>
+
+#include "desk.h"
+#include "layout.h"
+#include "widgets.h"
+
+namespace player {
+
+// The large panel: a pedal or an EQ with its controls, or the guitar, or, when there's nothing to
+// show, how to begin.
+class Panel : public juce::Component {
+ public:
+  explicit Panel(Desk &desk) : desk_(desk) {}
+  void show(int id);  // of a pedal or an EQ, kGuitar or kNothing
+  void refresh();     // its state; made again only when it shows something else
+  void resized() override;
+  void paint(juce::Graphics &g) override;
+
+ private:
+  struct Placed {
+    std::unique_ptr<juce::Component> what;
+    std::function<void()> place, show;
+  };
+
+  template <class Part> Part &part(std::unique_ptr<Part> what, std::function<void(Part &)> place,
+                                   std::function<void(Part &)> show = nullptr);
+  juce::TextButton &button(const juce::String &words, juce::Rectangle<float> area,
+                           std::function<void()> pressed);
+  void build();
+  void buildBlock(const Entry &its);
+  void buildProblem(const Entry &its);
+  void buildGuitar();
+  void buildNothing();
+  void paintGuitar(juce::Graphics &g);
+  void title(juce::Graphics &g, const juce::String &name, const juce::String &under, juce::uint32 colour,
+             float width);
+  const Entry *its() const { return id_ > 0 ? desk_.rig().find(id_) : nullptr; }
+  float extra() const { return static_cast<float>(getHeight()) - kPanelHigh; }  // over the drawn height
+
+  Desk &desk_;
+  int id_ = kNothing;
+  size_t page_ = 0;
+  juce::String made_;  // what the parts were made for
+  std::vector<Placed> parts_;
+};
+
+}  // namespace player

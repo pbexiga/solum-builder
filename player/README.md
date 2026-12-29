@@ -17,7 +17,7 @@ puts `solum-player` in `build/player/` (`solum-player.app` on a Mac). On Linux i
    The file has every position of its drawn switches ([what's in it](docs/solum-file.md)). One written by an earlier player has to be written again.
 2. Start `solum-player`. On Linux with PipeWire, `pw-jack build/player/solum-player` gives the shortest delay: then choose *JACK* in **Sound card**.
 3. **Sound card**, at the top right: your interface, the input the guitar is in, 48 kHz, and the smallest buffer that doesn't crackle (64 or 128 samples). **Interface input level** is the maximum level of its instrument input, in dBu, from its manual, with the input's gain at minimum: it tells the player how many volts your guitar gives. 12 until you change it.
-4. **+** at the end of the chain adds a **pedal** (`.solum`), an **amp** (`.nam`), a **cab** (an impulse response, WAV) or an **EQ**, while you play. Pedals and EQs: as many as you like. One amp and one cab.
+4. **+** in the chain adds a **pedal** (`.solum`), an **EQ**, an **amp** (`.nam`) or a **cab** (an impulse response, WAV), while you play. Pedals and EQs: as many as you like. One amp and one cab: with one in the chain, its box says which it *Replaces*. By keys: the arrows and Enter, and Esc closes it.
 5. Turn **Volume** up slowly.
 
 Everything is as you left it the next time.
@@ -54,6 +54,8 @@ Everything is as you left it the next time.
 | `app`, `window` | the program; the window as a whole: what's where, what's remembered, the menus |
 | `desk.h` | what the window's parts ask of it. A part shows the rig and changes it only through here |
 | `chain_bar`, `panel`, `boxes` | the chain; the open pedal, EQ or guitar; the amp's and the cab's boxes and Volume |
+| `add_block` | the boxes of what can be added: in the window under the +, in an empty player, and the pedal's alone when only that is missing |
+| `calm` | whether the system asks for no motion (`calm.mm` on a Mac) |
 | `layout` | where any number of knobs and switches stand in a panel |
 | `widgets` | a knob, the drawn switches, a footswitch |
 | `theme`, `art` | every colour, letter and shape (another theme is another one of these); a type's colour, art and icon |

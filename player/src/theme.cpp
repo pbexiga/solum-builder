@@ -69,6 +69,20 @@ void Theme::panel(juce::Graphics &g, juce::Rectangle<float> area, juce::uint32 e
   g.drawRoundedRectangle(area.reduced(.5f), kCorner, edge == kLine ? 1.0f : 1.6f);
 }
 
+void Theme::card(juce::Graphics &g, juce::Rectangle<float> area, bool over) const {
+  g.setColour(colour(over ? kRaised : kBack));
+  g.fillRoundedRectangle(area, kCorner);
+  g.setColour(colour(over ? kAccent : kLine));
+  g.drawRoundedRectangle(area.reduced(over ? .8f : .5f), kCorner, over ? 1.6f : 1.0f);
+}
+
+void Theme::sheet(juce::Graphics &g, juce::Rectangle<float> area) const {
+  g.setColour(colour(kPanel));
+  g.fillRoundedRectangle(area, kCorner);
+  g.setColour(colour(kEdge));
+  g.drawRoundedRectangle(area.reduced(.5f), kCorner, 1);
+}
+
 void Theme::dashed(juce::Graphics &g, juce::Rectangle<float> area, juce::uint32 which) const {
   juce::Path box, dashes;
   box.addRoundedRectangle(area, kCorner - 1);

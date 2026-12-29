@@ -87,6 +87,7 @@ Main::Main(juce::PropertiesFile &settings, Sound &sound, juce::AudioDeviceManage
   addAndMakeVisible(all_);
   for (juce::Component *part : std::initializer_list<juce::Component *>{&card_, &chain_, &panel_, &amp_, &cab_, &volume_, &status_})
     all_.addAndMakeVisible(part);
+  all_.addChildComponent(adding_);
 
   Rig &rig = sound_.rig;
   rig.chain.setInterfaceLevel(settings_.getDoubleValue(kInterface, kDefaultDbu));
@@ -128,7 +129,11 @@ void Main::place() {
   put(card_, {wide - 124, 12, 96, 30});
   put(chain_, {0, kTop, wide, kBar});
   const float top = kTop + kBar + kGap, boxes = high - kStatus - kGap - kBoxes;
-  put(panel_, {kEdge, top, kPanelWide, boxes - kGap - top});
+  put(adding_, {0, 0, wide, high});
+  adding_.hang(chain_.plus().x, {0, kTop + kBar, wide, high - kStatus - kTop - kBar});
+  for (juce::Component *part : std::initializer_list<juce::Component *>{&amp_, &cab_, &volume_}) part->setVisible(!empty());
+  if (empty()) put(panel_, {kEdge, top, wide - 2 * kEdge, high - kStatus - kGap - top});
+  else put(panel_, {kEdge, top, kPanelWide, boxes - kGap - top});
   const float right = kEdge + kPanelWide + kGap, each = (boxes - 2 * kGap - top) / 2;
   scope_ = {right, top, wide - kEdge - right, each};
   spectrum_ = scope_.translated(0, each + kGap);
@@ -148,6 +153,7 @@ void Main::draw(juce::Graphics &g) {
   };
   spaced("SOLUM", false, Theme::kText, 60);
   spaced("PLAYER", true, Theme::kText2, 156);
+  if (empty()) return;
   for (const auto &[name, area] : {std::pair{"SCOPE", scope_}, {"SPECTRUM", spectrum_}}) {
     theme_.panel(g, area);
     theme_.write(g, name, theme_.title(13, false).withExtraKerningFactor(.08f), Theme::kText2, area.getX() + 20,
@@ -168,6 +174,9 @@ void Main::refresh() {
   amp_.refresh();
   cab_.refresh();
   volume_.refresh();
+  adding_.refresh();
+  if (all_.getWidth() > 0) place();
+  all_.repaint();
   leaveFocus(all_);
 }
 
@@ -249,9 +258,20 @@ void Main::ask(Kind kind, std::function<void(Rig &, const juce::File &)> how) {
                         });
 }
 
-void Main::add(Kind kind, size_t place) {
+void Main::add(Kind kind) {
+  const std::vector<Entry> &blocks = rig().blocks();
+  const auto before = [&](std::initializer_list<Kind> kinds) {
+    const auto at = std::find_if(blocks.begin(), blocks.end(), [&](const Entry &each) {
+      return std::find(kinds.begin(), kinds.end(), each.kind) != kinds.end();
+    });
+    return static_cast<size_t>(at - blocks.begin());
+  };
   if (kind == Kind::eq)
-    return change([this, place](Rig &rig) { open_ = shown_ = rig.addEq(place); });
+    return change([this, place = blocks.size()](Rig &rig) { open_ = shown_ = rig.addEq(place); });
+  if (const Entry *old = rig().first(kind); old != nullptr && kind != Kind::pedal) return replace(old->id);
+  // A pedal goes before the amp when there is one, an amp before the cab: where they nearly always
+  // belong. They can be dragged.
+  const size_t place = kind == Kind::pedal ? before({Kind::amp, Kind::cab}) : kind == Kind::amp ? before({Kind::cab}) : blocks.size();
   ask(kind, [this, kind, place](Rig &rig, const juce::File &file) {
     open_ = rig.add(kind, file, place);
     if (kind == Kind::pedal) shown_ = open_;
@@ -263,20 +283,9 @@ void Main::replace(int id) {
   if (its != nullptr) ask(its->kind, [id](Rig &rig, const juce::File &file) { rig.replace(id, file); });
 }
 
-void Main::menuToAdd(juce::Component &at) {
-  juce::PopupMenu menu;
-  const size_t last = rig().blocks().size();
-  // A pedal goes before the amp when there is one: where it nearly always belongs. It can be dragged.
-  size_t before = last;
-  for (size_t k = 0; k < last; k++)
-    if (before == last && (rig().blocks()[k].kind == Kind::amp || rig().blocks()[k].kind == Kind::cab)) before = k;
-  const bool amp = rig().first(Kind::amp) == nullptr, cab = rig().first(Kind::cab) == nullptr;
-  const size_t amps = cab ? last : static_cast<size_t>(rig().first(Kind::cab) - rig().blocks().data());
-  menu.addItem("Pedal...", [this, before] { add(Kind::pedal, before); });
-  menu.addItem(amp ? "Amp..." : "Amp: one already, use Replace", amp, false, [this, amps] { add(Kind::amp, amps); });
-  menu.addItem(cab ? "Cab..." : "Cab: one already, use Replace", cab, false, [this, last] { add(Kind::cab, last); });
-  menu.addItem("EQ", [this, last] { add(Kind::eq, last); });
-  menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(at));
+void Main::toggleAdd() {
+  if (empty()) return panel_.begin();  // the same boxes are there already
+  adding_.open(!adding_.isOpen());
 }
 
 void Main::menu(int id, juce::Component &at) {

@@ -1,5 +1,6 @@
 #include "panel.h"
 
+#include "add_block.h"
 #include "art.h"
 
 namespace player {
@@ -42,10 +43,15 @@ void Panel::show(int id) {
   refresh();
 }
 
+void Panel::begin() {
+  for (const Placed &each : parts_)
+    if (auto *boxes = dynamic_cast<AddBlock *>(each.what.get())) boxes->begin();
+}
+
 void Panel::refresh() {
   const Entry *block = its();
   const juce::String now = juce::String(id_) + "/" + juce::String(static_cast<int>(page_)) +
-                           (block == nullptr ? juce::String()
+                           (block == nullptr ? juce::String(desk_.rig().blocks().empty() ? "empty" : "")
                                              : "/" + block->source.file.getFullPathName() + "/" + block->problem +
                                                    "/" + juce::String(juce::pointer_sized_int(block->source.data.get())) +
                                                    (desk_.rig().muted(id_) ? "/muted" : ""));
@@ -245,12 +251,24 @@ void Panel::paintGuitar(juce::Graphics &g) {
 // ---- nothing yet ----
 
 void Panel::buildNothing() {
-  float x = 34;
-  for (const auto &[words, kind] : {std::pair{"Pedal...", Kind::pedal}, {"Amp...", Kind::amp}, {"Cab...", Kind::cab}}) {
-    if (kind != Kind::pedal && desk_.rig().first(kind) != nullptr) continue;
-    button(words, {x, 206, 90, 30}, [this, kind = kind] { desk_.add(kind, desk_.rig().blocks().size()); });
-    x += 100;
-  }
+  const bool all = desk_.rig().blocks().empty();  // with an amp or a cab, only the pedal is missing
+  // they go once one is picked: the keyboard isn't to jump to whatever is first in the window
+  part<AddBlock>(std::make_unique<AddBlock>(desk_, all ? AddBlock::Boxes::all : AddBlock::Boxes::pedal,
+                                            [] { juce::Component::unfocusAllComponents(); }),
+                 [this](AddBlock &its) {
+                   its.setTopLeftPosition((getWidth() - its.getWidth()) / 2, (getHeight() - its.getHeight()) / 2 + 40);
+                   boxes_ = static_cast<float>(its.getY());
+                 },
+                 [](AddBlock &its) { its.refresh(); });
+}
+
+void Panel::paintNothing(juce::Graphics &g) {
+  const Theme &theme = themeOf(*this);
+  const bool all = desk_.rig().blocks().empty();
+  const float x = static_cast<float>(getWidth()) / 2;
+  theme.centred(g, all ? "Start a chain" : "No pedal yet", theme.title(32, false), Theme::kText, x, boxes_ - 72, 600);
+  theme.centred(g, all ? "Pick what comes first. Everything can be moved later." : "The chain plays without one too.",
+                theme.text(14), Theme::kText2, x, boxes_ - 42, 600);
 }
 
 // ---- drawing ----
@@ -275,12 +293,7 @@ void Panel::paint(juce::Graphics &g) {
   const juce::uint32 mark = muted ? Theme::kError : Theme::kWarning;
   theme.panel(g, all, wrong ? mark : Theme::kLine);
   if (id_ == kGuitar) return paintGuitar(g);
-  if (block == nullptr) {
-    title(g, "Nothing here yet", "Add a pedal, an amp and a cab: these, or + in the chain", Theme::kText2, 640);
-    theme.write(g, "A pedal is a .solum file, from Solum Builder. An amp is a NAM capture. A cab is an impulse response.",
-                theme.text(13), Theme::kText2, 34, 150, kPanelWide - 68);
-    return;
-  }
+  if (block == nullptr) return paintNothing(g);
 
   const art::Look look = art::lookOf(*block);
   const bool lit = block->on && !block->out && !wrong;

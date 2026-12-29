@@ -45,7 +45,7 @@ void Box::build(const Entry *block) {
   second_.reset();
   if (block == nullptr) {
     first_ = std::make_unique<juce::TextButton>(kind_ == Kind::amp ? "Amp..." : "Cab...");
-    first_->onClick = [this] { desk_.add(kind_, desk_.rig().blocks().size()); };
+    first_->onClick = [this] { desk_.add(kind_); };
     addAndMakeVisible(*first_);
     return;
   }

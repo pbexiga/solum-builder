@@ -16,6 +16,9 @@ class Theme : public juce::LookAndFeel_V4 {
                                 kCap = 0xff30302b, kOk = 0xff7fa07a, kWarning = 0xffc9a24a,
                                 kError = 0xffcf7466;
 
+  // How long the window under the + takes to come and go, in seconds: it fades.
+  static constexpr double kAddOpens = .12, kAddCloses = .10;
+
   // Letters, by their size in pixels.
   juce::Font title(float size, bool light = true) const;  // Fahkwang
   juce::Font text(float size, bool bold = false) const;
@@ -30,6 +33,8 @@ class Theme : public juce::LookAndFeel_V4 {
                juce::uint32 colour, float x, float y, float width) const;
 
   void panel(juce::Graphics &g, juce::Rectangle<float> area, juce::uint32 edge = kLine) const;
+  void card(juce::Graphics &g, juce::Rectangle<float> area, bool over) const;  // a box to pick
+  void sheet(juce::Graphics &g, juce::Rectangle<float> area) const;  // what opens over the rest
   void dashed(juce::Graphics &g, juce::Rectangle<float> area, juce::uint32 colour) const;
   void wire(juce::Graphics &g, const juce::Path &path) const;
   // A block's tile: full when it's on, an outline when it isn't.

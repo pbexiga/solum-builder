@@ -22,18 +22,20 @@ export function listFiles(entries, order, currentOnly) {
 
 /**
  * Entries in sections by kind (D-461): each under the first of its own tags that is a
- * section's tag (case ignored), *Other* when none is; the sections in `sections`' order,
- * Other last, empty ones left out. Rows keep the order they came in.
- * @template {{tags?: string[]}} E
- * @param {E[]} entries @param {Section[]} sections
+ * section's tag (case ignored), else its main type when `types` are given (starters,
+ * D-530), *Other* when neither is; the types' sections first, then `sections`, each in
+ * its list's order, Other last, empty ones left out. Rows keep the order they came in.
+ * @template {{tags?: string[], type?: string[]}} E
+ * @param {E[]} entries @param {Section[]} sections @param {Section[]} [types]
  * @returns {Array<{tag: string | null, title: string, rows: E[]}>}
  */
-export function kindSections(entries, sections) {
+export function kindSections(entries, sections, types = []) {
   const known = new Set(sections.map((s) => s.tag));
+  const kinds = types.filter((t) => t.tag !== "other"); // its section is the last one
   /** @type {Array<{tag: string | null, title: string, rows: E[]}>} */
-  const out = [...sections.map((s) => ({ tag: s.tag, title: s.title })), { tag: null, title: "Other" }].map((s) => ({ ...s, rows: [] }));
+  const out = [...[...kinds, ...sections].map((s) => ({ tag: s.tag, title: s.title })), { tag: null, title: "Other" }].map((s) => ({ ...s, rows: [] }));
   for (const e of entries) {
-    const tag = (e.tags ?? []).map((t) => t.trim().toLowerCase()).find((t) => known.has(t)) ?? null;
+    const tag = (e.tags ?? []).map((t) => t.trim().toLowerCase()).find((t) => known.has(t)) ?? kinds.find((t) => t.tag === e.type?.[0])?.tag ?? null;
     out.find((s) => s.tag === tag)?.rows.push(e);
   }
   return out.filter((s) => s.rows.length);
@@ -65,6 +67,15 @@ export function openSections(entries, order, currentOnly, searching) {
  * tag has a space (`tag:"high voltage"`), as the server's `matches` reads it.
  * @param {string} tag @returns {string} */
 export const tagQuery = (tag) => (/\s/.test(tag.trim()) ? `tag:"${tag.trim()}"` : `tag:${tag.trim()}`);
+
+/** What a type is called in the lists (`Filter / wah`); one this copy doesn't know, as it is.
+ * @param {string} type @param {Section[]} types @returns {string} */
+export const typeTitle = (type, types) => types.find((t) => t.tag === type)?.title ?? type;
+
+/** A circuit's `type` from Properties' two lists (D-530): the main type, then the second
+ * unless it says the same; none without a main one.
+ * @param {string} main @param {string} second @returns {string[]} */
+export const typesPicked = (main, second) => (main ? [main, ...(second && second !== main ? [second] : [])] : []);
 
 /** `v1.12` from a circuit's version (v1.0 when the file has none yet). @param {any} c */
 export const versionTag = (c) => `v${c.version?.major ?? 1}.${c.version?.minor ?? 0}`;

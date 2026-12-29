@@ -1,32 +1,38 @@
 """The sections of New from starter and the Blocks dialog (D-461): every starter and core
-block sits under a named section, by its own first section tag, and a copy keeps its tags."""
+block sits under a named section, by its type (a starter, D-530) or its own first section
+tag, and a copy keeps its type and tags."""
 
 import json
 from pathlib import Path
+from typing import get_args
 
 import pytest
 
 from solum.circuit.io import load_circuit
+from solum.circuit.schema import PedalType
 from solum.store import CircuitStore
 
 LIBRARY = Path(__file__).parents[2] / "library"
 SECTIONS = json.loads((LIBRARY / "sections.json").read_text(encoding="utf-8"))
 
 
-def section(tags: list[str], kind: str) -> str | None:
-    """The first of `tags` that is one of `kind`'s section tags, as the browser picks it."""
+def section(tags: list[str], kind: str, types: list[PedalType] | None = None) -> str | None:
+    """The first of `tags` that is one of `kind`'s section tags, else the main type, as the
+    browser picks it."""
     known = {s["tag"] for s in SECTIONS[kind]}
-    return next((t.strip().lower() for t in tags if t.strip().lower() in known), None)
+    return next((t.strip().lower() for t in tags if t.strip().lower() in known),
+                types[0] if types else None)  # fmt: skip
 
 
 def placed(kind: str) -> dict[str, str | None]:
     folder = LIBRARY / kind
-    return {p.stem: section(load_circuit(p).tags, kind) for p in sorted(folder.glob("*.json"))}
+    files = {p.stem: load_circuit(p) for p in sorted(folder.glob("*.json"))}
+    return {name: section(c.tags, kind, c.type) for name, c in files.items()}
 
 
 def test_the_lists_are_in_the_agreed_order() -> None:
-    assert [s["tag"] for s in SECTIONS["starters"]] == [
-        "boost", "overdrive", "distortion", "fuzz", "compressor", "preamp", "tube"]  # fmt: skip
+    assert [s["tag"] for s in SECTIONS["types"]] == list(get_args(PedalType))
+    assert [s["tag"] for s in SECTIONS["starters"]] == ["tube"]
     assert [s["tag"] for s in SECTIONS["blocks"]] == [
         "power", "bypass", "buffer", "gain", "clipping", "tone", "tube"]  # fmt: skip
     for kind in ("starters", "blocks"):
@@ -39,7 +45,7 @@ def test_every_starter_and_core_block_has_a_section(kind: str) -> None:
     assert [name for name, s in placed(kind).items() if s is None] == []
 
 
-def test_starters_sit_under_their_own_first_section_tag() -> None:
+def test_starters_sit_under_tube_or_their_main_type() -> None:
     by = placed("starters")
     assert {n for n, s in by.items() if s == "tube"} == {
         "archibald2022", "black-eye", "king-nothing", "valvecaster"}  # fmt: skip
@@ -63,9 +69,10 @@ def test_blocks_sit_under_their_own_first_section_tag() -> None:
     assert section([], "blocks") is None
 
 
-def test_save_as_from_a_starter_keeps_its_tags(tmp_path: Path) -> None:
+def test_save_as_from_a_starter_keeps_its_type_and_tags(tmp_path: Path) -> None:
     store = CircuitStore(tmp_path / "data", tmp_path / "cache")
     starter = load_circuit(LIBRARY / "starters" / "valvecaster.json")
     copy = store.create(starter, "My Valvecaster")
-    assert copy.tags == starter.tags == ["tube", "overdrive", "boost", "starved plate"]
-    assert store.load(copy.id).tags == starter.tags
+    assert copy.tags == starter.tags == ["tube", "starved plate"]
+    assert copy.type == starter.type == ["overdrive", "boost"]
+    assert store.load(copy.id) == copy

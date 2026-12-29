@@ -142,6 +142,10 @@ Everything for people who work on the code is in **[Maintaining Solum Builder](d
 
 ## Licence
 
+Copyright © 2026 Pedro Miguel Bexiga.
+
 GNU Affero General Public License v3.0 (AGPL-3.0): see [`LICENSE`](LICENSE). In short, anyone may use, change and share Solum Builder. Anyone who shares a changed version, or lets others use one over a network (a hosted service, say), must give those people its source under the same licence, so a paid version has to stay open too. Designing, building and selling pedals with it is allowed: using the app doesn't make your pedals subject to it. This is a summary, not legal advice.
+
+**The Solum names and logo aren't licensed with the code** (Solum, Solum Builder, Solum Engine, Solum Player). You may say something is based on Solum Builder or works with it; a changed version you publish needs its own name and logo. These are additional terms under section 7 of the licence: see [`TRADEMARKS.md`](TRADEMARKS.md).
 
 Fonts, the plotting library, makers' SPICE models and the sources the starter circuits follow keep their own terms: see [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md).

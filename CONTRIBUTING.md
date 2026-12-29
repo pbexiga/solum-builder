@@ -27,7 +27,8 @@ Thanks for wanting to help. Read `AGENTS.md` first: it is the working agreement 
 ## Licence
 
 By contributing you agree that your contribution is released under the repo's licence: AGPL-3.0
-(see `LICENSE`).
+(see `LICENSE`, and `TRADEMARKS.md` for the Solum names and logo, which aren't licensed with the
+code).
 
 ## Security problems
 

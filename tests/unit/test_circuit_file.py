@@ -358,8 +358,8 @@ def test_rails_are_v_plus_and_v_minus_only(
 
 
 def test_tags_round_trip(data: dict[str, Any]) -> None:
-    data["tags"] = ["fuzz", "germanium"]
-    assert circuit_to_dict(parse_circuit(data))["tags"] == ["fuzz", "germanium"]
+    data["tags"] = ["blues", "germanium"]
+    assert circuit_to_dict(parse_circuit(data))["tags"] == ["blues", "germanium"]
 
 
 @pytest.mark.parametrize(
@@ -1017,3 +1017,38 @@ def test_boards_are_named_apart_one_to_build(
 ) -> None:
     with pytest.raises(CircuitError, match=says):
         parse_circuit(_boards(repo, names, build))
+
+
+def test_a_v53_circuits_type_words_move_out_of_its_tags(repo: Path) -> None:
+    """v54 (D-530): the first two tags that are types become the type, in their order; a
+    third stays a tag, as does every other word."""
+    c = load_circuit(repo / "tests/fixtures/circuits/old/schema-v53.json")
+    assert c.schema_ == SCHEMA_VERSION
+    assert (c.type, c.tags) == (["fuzz", "octave"], ["germanium", "wah", "blues"])
+    assert circuit_to_dict(c)["type"] == ["fuzz", "octave"]
+
+
+@pytest.mark.parametrize(
+    ("tags", "kind", "left"),
+    [
+        (["Wah", "filter"], ["filter"], []),  # one type said twice goes once
+        (["tube", "overdrive", "boost"], ["overdrive", "boost"], ["tube"]),
+        (["other", "blues"], None, ["other", "blues"]),
+        ([], None, []),
+    ],
+)
+def test_v53_tags_to_types(tags: list[str], kind: list[str] | None, left: list[str]) -> None:
+    old = {"schema": 53, "id": "x", "name": "X", "parts": [], "tags": tags}
+    data = circuit_to_dict(parse_circuit(old))
+    assert (data.get("type"), data.get("tags", [])) == (kind, left)
+    # a block keeps its tags: they set its section
+    block = circuit_to_dict(parse_circuit({**old, "template": True}))
+    assert (block.get("type"), block.get("tags", [])) == (None, tags)
+
+
+def test_a_type_is_one_or_two_of_the_known_ones() -> None:
+    base = {"schema": SCHEMA_VERSION, "id": "x", "name": "X", "parts": []}
+    assert parse_circuit({**base, "type": ["fuzz", "octave"]}).type == ["fuzz", "octave"]
+    for wrong in (["fuzz", "fuzz"], ["fuzz", "octave", "boost"], ["germanium"]):
+        with pytest.raises(CircuitError):
+            parse_circuit({**base, "type": wrong})

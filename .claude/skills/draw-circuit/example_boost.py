@@ -93,7 +93,7 @@ d.label("GND", "C5.2", "R6.2", "C4.2")
 circuit = d.circuit(
     "Op-amp boost",
     description="A clean boost: a TL071 non-inverting amplifier, gain 2 to 23 (6 to 27 dB).",
-    tags=["boost"],
+    type=["boost"],
     power={"rails": {"V+": 9.0}},
     probes={"in": "in", "out": "out"},
     net_notes={"VREF": "4.5 V bias from the R5/R6 divider, held steady by C4."},

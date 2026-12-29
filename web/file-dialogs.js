@@ -11,13 +11,14 @@
 import { deleteJson, getJson, patchJson, postJson, putJson } from "./api.js";
 import { desktopApi } from "./desktop.js";
 import { splitValues } from "./editor/edit.js";
-import { importedFile, openSections, tagQuery, versionTag } from "./editor/files.js";
+import { importedFile, openSections, tagQuery, typesPicked, typeTitle, versionTag } from "./editor/files.js";
 import { closeForm, confirmed, openForm } from "./editor/form.js";
 import { readyForFinal } from "./final-check.js";
 import { popOutIcon } from "./help.js";
 import { h } from "./panels.js";
 import { debounce } from "./state.js";
 import { remember, remembered } from "./storage.js";
+import { detectedType, typeNote } from "./type-note.js";
 
 /**
  * @typedef {import("./app.js").Source} Source
@@ -30,11 +31,12 @@ import { remember, remembered } from "./storage.js";
  * @property {() => any} circuit
  * @property {() => boolean} dirty unsaved changes
  * @property {() => boolean} isBlock the open thing is a block
- * @property {(source: Source) => void} go open `source` (leaving is already fine)
+ * @property {() => import("./editor/files.js").Section[]} types what a pedal can be (D-530)
+ * @property {(source: Source) => Promise<void>} go open `source` (leaving is already fine)
  * @property {(source: Source) => Promise<void>} leaveTo open `source` once leaving is fine
  * @property {() => Promise<boolean>} confirmLeave the save prompt
  * @property {(next: any, label: string) => Promise<string | null>} tryEdit an edit checked with the server first; the error, if refused
- * @property {(saved: Saved, opts?: {renamed?: boolean}) => Promise<void>} afterSave the open circuit takes the saved name, id and version (and link, if renamed); `renamed`: only the name was saved, so unsaved changes stay unsaved and no undo step puts the old name back
+ * @property {(saved: Saved, opts?: {detail?: Record<string, unknown>}) => Promise<void>} afterSave the open circuit takes the saved name, id and version (and link, if renamed); `detail`: only this was saved (`{name}`, `{type}`), so unsaved changes stay unsaved and no undo step puts the old one back
  * @property {() => Promise<void>} refreshFile re-read the open file's details
  * @property {(dirty: boolean) => void} setDirty
  * @property {(message: string | null) => void} showError
@@ -112,6 +114,14 @@ function showInFinder(kind) {
  * @param {FileApp} app
  */
 export function fileDialogs(host, app) {
+  /** *Detected: fuzz* after a save of a circuit with no type (D-530). */
+  const note = typeNote(/** @type {HTMLElement} */ (document.getElementById("type-note")), {
+    circuit: () => app.circuit(),
+    title: (type) => typeTitle(type, app.types()),
+    keep: (type) => keepType(type),
+    change: () => properties(),
+  });
+
   /**
    * Save over the open file; a new sheet, a starter, a core block or an unsaved copy asks
    * for a name (Save as). The server counts the version and renames the file when the name
@@ -132,10 +142,38 @@ export function fileDialogs(host, app) {
       app.showError(null);
       app.hint(`Saved ${saved.name} (${saved.version}).`);
       await app.afterSave(saved);
+      if (!stay) offerType();
       return true;
     } catch (err) {
       app.showError(/** @type {Error} */ (err).message);
       return false;
+    }
+  }
+
+  /** After a save: a circuit with no type is offered the detected one, once per opening. */
+  function offerType() {
+    if (!app.isBlock() && !app.circuit().type?.length) void note.offer();
+  }
+
+  /** Save one detail of the open file there and then (its name, its type): unsaved changes
+   * stay unsaved. @param {{name: string} | {type: string[]}} detail
+   * @returns {Promise<string>} the name as saved; throws what the server refused */
+  async function saveDetail(detail) {
+    const src = /** @type {Source} */ (app.source());
+    const view = await patchJson(`api/${src.kind}s/${encodeURIComponent(src.id)}`, detail);
+    const kept = "name" in detail ? { name: view.circuit.name } : detail;
+    await app.afterSave({ link: view.file.link, id: view.circuit.id, name: view.circuit.name, version: versionTag(view.circuit) }, { detail: kept });
+    app.showError(null);
+    return view.circuit.name;
+  }
+
+  /** The note's Keep: the detected type written to the file. @param {string} type */
+  async function keepType(type) {
+    try {
+      const name = await saveDetail({ type: [type] });
+      app.hint(`${name} is now listed as ${typeTitle(type, app.types())}.`);
+    } catch (err) {
+      app.showError(/** @type {Error} */ (err).message);
     }
   }
 
@@ -158,7 +196,7 @@ export function fileDialogs(host, app) {
           try {
             const view = await postJson(block ? "api/blocks" : "api/circuits", { circuit: app.circuit(), name: values.name });
             app.setDirty(false);
-            if (!stay) app.go({ kind: block ? "block" : "circuit", id: view.file?.link ?? view.circuit.id });
+            if (!stay) void app.go({ kind: block ? "block" : "circuit", id: view.file?.link ?? view.circuit.id }).then(offerType);
             return null;
           } catch (err) {
             return /** @type {Error} */ (err).message;
@@ -213,7 +251,7 @@ export function fileDialogs(host, app) {
 
   /** "Open…": the user's circuits in two sections, Recent (the last three saved) and All
    * circuits (by name, D-076); current versions only unless switched off. A search (by
-   * name, tag or part model) shows only its matches, no sections (D-287). In the Mac app,
+   * name, type, tag or part model) shows only its matches, no sections (D-287). In the Mac app,
    * a button beside "my circuits" shows their folder in Finder (D-349). */
   function openDialog() {
     const view = listView("solum.open.view");
@@ -223,7 +261,7 @@ export function fileDialogs(host, app) {
     let query = ""; // what `entries` was searched with
     const row = (/** @type {any} */ c, /** @type {"recent" | "all"} */ key) => {
       const b = /** @type {HTMLButtonElement} */ (
-        h("button", { type: "button", role: "option", [key === "recent" ? "data-recent" : "data-circuit"]: c.id, title: c.problem ?? c.tags.join(", ") }, [c.problem ? `${c.id} (can't open)` : c.name, entryTag(c), ...(c.problem ? [] : c.tags.map(chip))])
+        h("button", { type: "button", role: "option", [key === "recent" ? "data-recent" : "data-circuit"]: c.id, title: c.problem ?? [...c.type.map(titleOf), ...c.tags].join(", ") }, [c.problem ? `${c.id} (can't open)` : c.name, entryTag(c), ...(c.problem ? [] : [...c.type.map((/** @type {string} */ t) => chip(t, true)), ...c.tags.map((/** @type {string} */ t) => chip(t))])])
       );
       b.disabled = Boolean(c.problem);
       b.addEventListener("click", () => {
@@ -232,14 +270,18 @@ export function fileDialogs(host, app) {
       });
       return b;
     };
-    /** A tag on a row: a click searches `tag:<name>` (D-462) and doesn't open the row's
-     * circuit. A span, not a button: a button can't sit inside the row's button. */
-    const chip = (/** @type {string} */ tag) => {
-      const el = h("span", { class: "tag-chip", role: "button", "data-tag-chip": tag, title: `Only circuits tagged \u201c${tag}\u201d` }, [tag]);
+    const titleOf = (/** @type {string} */ type) => typeTitle(type, app.types());
+    /** A type or a tag on a row: a click searches `type:<name>` (D-530) or `tag:<name>`
+     * (D-462) and doesn't open the row's circuit. A span, not a button: a button can't
+     * sit inside the row's button. */
+    const chip = (/** @type {string} */ tag, isType = false) => {
+      const el = isType
+        ? h("span", { class: "tag-chip type-chip", role: "button", "data-type-chip": tag, title: `Only circuits of type ${titleOf(tag)}` }, [titleOf(tag)])
+        : h("span", { class: "tag-chip", role: "button", "data-tag-chip": tag, title: `Only circuits tagged \u201c${tag}\u201d` }, [tag]);
       el.addEventListener("click", (event) => {
         event.stopPropagation();
         event.preventDefault();
-        search.value = tagQuery(tag);
+        search.value = isType ? `type:${tag}` : tagQuery(tag);
         search.focus();
         fill().catch((err) => handle.showError(err.message));
       });
@@ -305,10 +347,7 @@ export function fileDialogs(host, app) {
     const src = app.source();
     if (!ownFile() || (src?.kind !== "circuit" && src?.kind !== "block")) return app.tryEdit({ ...app.circuit(), name }, "Rename");
     try {
-      const view = await patchJson(`api/${src.kind}s/${encodeURIComponent(src.id)}`, { name });
-      await app.afterSave({ link: view.file.link, id: view.circuit.id, name: view.circuit.name, version: versionTag(view.circuit) }, { renamed: true });
-      app.showError(null);
-      app.hint(`Renamed to ${view.circuit.name}.`);
+      app.hint(`Renamed to ${await saveDetail({ name })}.`);
       return null;
     } catch (err) {
       return /** @type {Error} */ (err).message;
@@ -372,7 +411,8 @@ export function fileDialogs(host, app) {
   }
 
   /**
-   * File → Properties… (D-075): name, tags and description (an edit, saved with Save), and
+   * File → Properties… (D-075): name, type (a circuit's, D-530: with none yet, the detected
+   * one to keep or change), tags and description (an edit, saved with Save), and
    * what the file is: kind, `<data>/…` path, version, when saved, final or not, with a
    * button to mark it final or unlock it.
    */
@@ -394,24 +434,35 @@ export function fileDialogs(host, app) {
       lock.addEventListener("click", () => setFinal(!c.final).then((message) => (message ? handle.showError(message) : closeForm())));
       extra.push(h("div", { class: "file-actions" }, [lock]));
     }
+    const [main = "", second = ""] = c.type ?? [];
+    const options = /** @type {Array<[string, string]>} */ (app.types().map((t) => [t.tag, t.title]));
+    /** @type {import("./editor/fields.js").Field[]} */
+    const typeFields = app.isBlock() ? [] : [
+      { name: "type", label: "Type", kind: "select", value: main, options: [["", "Not chosen yet"], ...options] },
+      { name: "type2", label: "and also", kind: "select", value: second, options: [["", "\u2013"], ...options], showIf: { field: "type", not: "" }, hint: "For a combined pedal: it's found under both, and listed under the first." },
+    ];
     const handle = openForm(host, {
       title: "Properties",
       subtitle: why ? "read-only" : "changes are saved with Save",
       fields: [
         { name: "name", label: "Name", kind: "text", value: c.name },
-        { name: "tags", label: "Tags", kind: "text", value: (c.tags ?? []).join(", "), hint: app.isBlock() ? "Comma-separated, for search; the first kind (power, gain, tone, tube\u2026) sets its section in Blocks." : "Comma-separated, for search; the first kind (fuzz, overdrive, tube\u2026) sets a starter's section." },
+        ...typeFields,
+        { name: "tags", label: "Tags", kind: "text", value: (c.tags ?? []).join(", "), hint: app.isBlock() ? "Comma-separated, for search; the first kind (power, gain, tone, tube\u2026) sets its section in Blocks." : "Comma-separated, for search: any words (germanium, blues\u2026)." },
         { name: "description", label: "Description", kind: "text", value: c.description ?? "" },
       ],
       extra,
       onSubmit: async (values) => {
         const name = values.name.trim();
         if (!name) return `Give the ${app.isBlock() ? "block" : "circuit"} a name.`;
-        const next = { ...c, name, tags: splitValues(values.tags), description: values.description.trim() };
-        const same = next.name === c.name && next.description === (c.description ?? "") && JSON.stringify(next.tags) === JSON.stringify(c.tags ?? []);
+        const next = { ...c, name, tags: splitValues(values.tags), description: values.description.trim(), ...(app.isBlock() ? {} : { type: typesPicked(values.type, values.type2) }) };
+        const same = next.name === c.name && next.description === (c.description ?? "") && JSON.stringify(next.tags) === JSON.stringify(c.tags ?? []) && JSON.stringify(next.type ?? []) === JSON.stringify(c.type ?? []);
         if (same) return null;
-        return why ?? app.tryEdit(next, "Edit properties");
+        const refused = why ?? (await app.tryEdit(next, "Edit properties"));
+        if (!refused && next.type?.length) note.hide();
+        return refused;
       },
     });
+    if (typeFields.length && !main) detectedType(handle.form, () => c, (type) => typeTitle(type, app.types()));
   }
 
   /**
@@ -468,5 +519,5 @@ export function fileDialogs(host, app) {
     }
   }
 
-  return { save, saveAs, newSheet, openDialog, importDialog, deleteCircuit, nameEditor, properties, newMajor, ownFile, readonlyReason };
+  return { opened: note.opened, save, saveAs, newSheet, openDialog, importDialog, deleteCircuit, nameEditor, properties, newMajor, ownFile, readonlyReason };
 }

@@ -2894,7 +2894,7 @@ A sim test (`tests/sim/test_gto.py`) builds the GTO's audio section from its ser
 
 **D-461 — Sections by kind in New from starter and the Blocks dialog: a file under its own first section tag, the lists in `library/sections.json`; a menu heading item** (2026-12-03) `library` `editor` `look`
 - **The lists, in the order shown** (the user, 2026-12-03; `library/sections.json`): starters `boost`, `overdrive`, `distortion`, `fuzz`, `compressor`, `preamp`, `tube`; blocks `power`, `bypass`, `buffer`, `gain`, `clipping`, `tone`, `tube`; then *Other* in both. An empty section isn't shown (*Preamp* waits for a preamp starter; *Other* for an untagged file). Fixed: a new kind is a change to the file, not a setting.
-- **A file sits under the first of its own tags that is a section tag** (case and spaces ignored); its other tags (`germanium`, `high voltage`) are passed over. So the order of a file's tags means something: a tube pedal lists `tube` first (`tube, overdrive, high voltage`), the Big Muff `fuzz, distortion`. One place per file, never listed twice. Within a section, by name (`listFiles`); the Blocks dialog's A–Z / Z–A applies within each kind, inside My blocks and Core blocks. Properties' Tags hint says the first kind sets the section.
+- (Starters: Tube by its tag, else by type, since D-530.) **A file sits under the first of its own tags that is a section tag** (case and spaces ignored); its other tags (`germanium`, `high voltage`) are passed over. So the order of a file's tags means something: a tube pedal lists `tube` first (`tube, overdrive, high voltage`), the Big Muff `fuzz, distortion`. One place per file, never listed twice. Within a section, by name (`listFiles`); the Blocks dialog's A–Z / Z–A applies within each kind, inside My blocks and Core blocks. Properties' Tags hint says the first kind sets the section.
 - **The tags put right for it:** Big Muff Pi (V3) `fuzz, distortion`, Fuzz Face `fuzz, germanium`, ProCo Rat `distortion`, TS808 `overdrive` (untagged before); the Rangemaster's `booster` is `boost`; `tube` first on the four tube starters, the four HV supplies and the starved-plate supply (the user: Tube is where you'd look when building a tube pedal); `clipping` ahead of `gain` on the Tube Screamer clipper-and-tone block (the spec's Clipping list). `tests/unit/test_sections.py` fails when a starter or core block has no section tag.
 - **Where the lists live:** sections are display only, so the grouping is the browser's (`kindSections` in `web/editor/files.js`, beside `listFiles`, used by `blockSections` and the starter menu; JS-tested). The lists are one JSON file the browser fetches (`GET /api/sections`) and the Python tests read, so they're written once. `/api/starters` carries each starter's tags.
 - **The menu's heading item:** `{heading: "Fuzz"}` in `menus.js`, drawn as a plain label (`role="presentation"`), not a button, so a click does nothing and Tab never stops on it (the menus have no arrow-key moves to skip it from).
@@ -3404,6 +3404,45 @@ A label renamed, or IN's or OUT's *Net name* set, to a name another net already 
 - **A transient is left as it was:** it settles on its own, and with such a card a run started from the exact rest crawled (over 4 s for a silent millisecond, against 0.03).
 - **The cache's keys have a version** (`RUN_VERSION`, in `run_key`, the one place that makes them), so volts cached before this aren't served again.
 *Alternatives:* more tries for every run (above); `rshunt`, `gmin`, looser or tighter tolerances (each fails at other settings); a floor on `rd` in the netlist generator (rewrites a user's card unseen).
+
+**D-530 — A circuit's *Type*, beside its tags: chosen by the person, a measured one offered** (2026-12-29) `schema` `library` `editor`
+- **Type says what the pedal is, tags are free words** (the user): `type`, one or two of boost, overdrive, distortion, fuzz, octave, compressor, preamp, EQ, filter, modulation, delay, other (`PedalType`; their names and order in `library/sections.json`'s `types`), the main one first; missing until chosen. A label only: nothing in the simulation or the sound goes by it. Blocks have none: their tags and sections stay as D-461 has them.
+- **Schema 54, on `main`** (branches.md asks for a decision): `v2` was still on 53 and takes this same 54 with the next `main` into `v2`, so one number never means two things.
+- **The migration moves the type words out of the tags**, the first two in their order (`wah` is a filter); a third stays a tag, and so does *other*. Starters' files aren't rewritten: they migrate as they load. A type word typed as a tag later is left alone.
+- **Where lists went by tags they go by type:** New from starter puts a starter under Tube by its `tube` tag, else under its main type (every starter sits where it did). Open shows the type's chips before the tags'. `type:fuzz` searches it, either type; `tag:fuzz` finds types too, so old habits work.
+- **The detected type is offered, never written by itself:** under Properties' list, and in a small note after a save of a circuit with none (Keep saves it there and then, as the pencil saves a name; Change opens Properties; ignored, it's asked again only after the circuit is opened and saved again). The save has gone through by then, and a circuit that won't run, a silent one, or a clean one that isn't louder gets no note.
+- **How it's detected** (`solum/pedal_type.py`): the gain and harmonics at the output of a 200 Hz note at 20, 50 and 300 mV, the knobs as drawn. Clean at 300 mV (under 5 %): a compressor if it lost 6 dB of gain on the way, else a boost if it's louder. Dirty: fuzz from 15 % at 20 mV or 45 % at 300 mV; distortion from 10 % at 50 mV; else overdrive.
+- **The trial, misses included:** 24 of the 25 starters read as tagged, as drawn. The miss is the Fuzz War MKI (overdrive: its gain is drawn low). It goes by where the knobs are: with every knob at noon 22 are right, with every knob at 0.8 15 are, a distortion turned up reading as a fuzz. The marks were set on these same starters, so a new circuit will do worse than 24 of 25: hence a guess the person keeps or changes.
+
+| Starter | THD at 20 / 50 / 300 mV, % | Gain at 20 / 300 mV, dB | As drawn | All at noon | All at 0.8 |
+|---|---|---|---|---|---|
+| Rangemaster | 0.1 / 0.3 / 2.6 | 12.7 / 12.6 | boost | none | boost |
+| Dyna Comp, Aion | 0 / 0.2 / 3 | 10.3 / -4.4, 5.5 / -18 | compressor | compressor | compressor; Aion: overdrive |
+| BD-2, Aion | 0.1 / 0.3 / 25 | 6.7 / -0.9 | overdrive | overdrive | fuzz |
+| Bluesbreaker, Aion | 0 / 0.2 / 11 | -9.6 / -14.1 | overdrive | overdrive | overdrive |
+| Klon, both Aions | 0.1 / 0.5 / 7 to 9 | 13 to 15 / 10 to 13 | overdrive | overdrive | overdrive |
+| TS808 | 0.4 / 3.5 / 17 | 13.8 / 4.9 | overdrive | overdrive | distortion |
+| Valvecaster | 2 / 4.6 / 15 | -0.4 / -3.2 | overdrive | overdrive | overdrive |
+| King Nothing | 0.2 / 0.7 / 11 | 5.6 / 3.7 | overdrive | overdrive | distortion |
+| Archibald2022 | 2.7 / 8 / 19 | 16.9 / 3.1 | overdrive | distortion | fuzz |
+| DS-1, Aion | 3.2, 4.7 / 11, 12 / 21, 22 | 12.4 / -6.4 | distortion | distortion | fuzz |
+| Black Eye | 7.3 / 22 / 31 | 22.2 / 1.1 | distortion | distortion | fuzz |
+| Rat | 10 / 26 / 41 | 28.1 / 7.3 | distortion | distortion | fuzz |
+| Big Muff V3, Halo | 22, 18 / 23, 20 / 26, 22 | 30 / 7 | fuzz | fuzz | fuzz |
+| Fuzz Face | 3.4 / 27 / 48 | 40.5 / 3.4 | fuzz | fuzz | fuzz |
+| Fuzz War MKII | 17 / 53 / 64 | 30 / 6.9 | fuzz | fuzz | fuzz |
+| Tone Bender, both | 61 / 64 / 58 | 24 / -1 | fuzz | fuzz | fuzz |
+| **Fuzz War MKI** | 0.3 / 1.9 / 9.9 | 9.3 / -7.1 | **overdrive** | **overdrive** | fuzz |
+
+*Alternatives:* type words kept as tags, the first one the kind (D-461's way: it needs knowing which word to type and where); no tags at all (someone may want *germanium* or *blues*: the user); writing the detected type unasked (a wrong guess would pass for the person's word); going by the parts or the name (a name says nothing of a circuit of one's own); more marks to catch the Fuzz War (fitted to one pedal).
+
+**D-531 — The Solum names and logo aren't licensed with the code; the copyright said** (2026-12-29) `project` `docs`
+- **The user:** the app and the player stay public, and Solum is their brand. The AGPL grants no trademark rights, but nothing here said so, nor whose the code is.
+- **`TRADEMARKS.md`:** Solum, Solum Builder, Solum Engine, Solum Player, however written, and the logo are the author's. Unchanged copies may carry them, and anyone may say *based on* or *works with*; a changed version that's published needs a name and logo of its own. The names inside the code (modules, commands, formats) may stay.
+- **How it holds with the AGPL:** as additional terms its section 7 allows, (c) changed versions marked as different and (e) no trademark rights. They are not further restrictions, so nobody may strike them out. `LICENSE` stays the plain AGPL text, so GitHub still recognises it, and `pyproject.toml` still says `AGPL-3.0-only`.
+- **The copyright line**, *Copyright © 2026 Pedro Miguel Bexiga*, is in the README's Licence, Help → About, the Mac app's details and `TRADEMARKS.md`. The one at the top of `LICENSE` is the Free Software Foundation's, for the licence's own text.
+- **Copies already out** keep the terms they came with; this goes with every version from here on. Nothing is registered by it. Not legal advice.
+*Alternatives:* the terms written into `LICENSE` (GitHub stops recognising it); a copyright line in every file (hundreds of edits to say what one place says); forbidding the names outright (nobody could say what a fork is a fork of).
 
 **D-1001 — solum-engine: a second engine for live play, in C++ with Eigen; ngspice stays the reference** (2026-12-26) `project` `sim`
 - **What:** `engine/` plays a drawn circuit in real time from a flat list of its elements. ngspice still does everything it did and is what the engine is checked against. D-003's "no SPICE engine of our own" now holds for every result the app shows, not for live play.

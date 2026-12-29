@@ -688,6 +688,8 @@ export async function aboutSheet(more = async () => /** @type {HTMLElement[]} */
       ]),
       h("p", {}, ["Built on ngspice (simulation), uPlot (plots) and the Fahkwang typeface. The classic circuits follow published analyses (",
         link("https://www.electrosmash.com", "ElectroSmash"), ", ", link("https://aionfx.com", "Aion FX"), " and others), each cited in its file."]),
+      h("p", { id: "about-copyright" }, ["Copyright © 2026 Pedro Miguel Bexiga. Free software under the ", link(`${REPO}/blob/main/LICENSE`, "AGPL-3.0"), ", with no warranty. ",
+        link(`${REPO}/blob/main/TRADEMARKS.md`, "The names and the logo"), " aren't licensed with it."]),
       ...extra,
     ],
   });

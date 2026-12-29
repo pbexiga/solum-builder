@@ -95,6 +95,32 @@ def test_a_tag_term_is_one_of_the_tags_whole(query: str, hit: bool) -> None:
     assert matches(entry, query) is hit
 
 
+@pytest.mark.parametrize(
+    ("query", "hit"),
+    [
+        ("type:fuzz", True),
+        ("type:octave", True),  # the second type too
+        ("tag:fuzz", True),  # an old habit still finds it
+        ("fuzz", True),
+        ("type:blues", False),  # a tag isn't a type
+        ("type:fuzz tag:blues mine", True),
+        ("type:fuz", False),
+    ],
+)
+def test_a_type_term_is_one_of_the_types(query: str, hit: bool) -> None:
+    entry = CircuitEntry("m", "Mine", ["blues"], type=["fuzz", "octave"])
+    assert matches(entry, query) is hit
+
+
+def test_a_type_is_kept_searched_and_changed(store: CircuitStore, fuzz: Circuit) -> None:
+    """D-530: the index carries it, and setting it counts as a change."""
+    made = store.create(fuzz, "Mine")
+    assert store.entries("type:octave") == []
+    c = store.update_info(made.id, type=["octave"])
+    assert (c.type, str(c.version)) == (["octave"], "v1.1")
+    assert [e.type for e in store.entries("type:octave")] == [["octave"]]
+
+
 def test_tag_fuzz_isnt_a_name_nor_a_longer_tag() -> None:
     assert not matches(CircuitEntry("t", "Fuzz test", ["boost"], []), "tag:fuzz")
     assert not matches(CircuitEntry("y", "Mine", ["fuzzy"], []), "tag:fuzz")

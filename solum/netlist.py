@@ -374,16 +374,20 @@ def _pot(e: _Emitter, p: Pot | Trimmer) -> None:
     e.add(element_name("R", p.ref, "b"), e.pin(p, "2"), e.pin(p, "3"), spice_number(high))
 
 
+def contact_ohms(p: Switch) -> dict[str, float]:
+    """The pole's contacts at its position: each one's resistor by name, and its ohms."""
+    closed = set(closed_contacts(p))
+    return {
+        element_name("R", p.ref, throw): SWITCH_ON if (common, throw) in closed else SWITCH_OFF
+        for common, throw in switch_contacts(p)
+    }
+
+
 def _switch(e: _Emitter, p: Switch) -> None:
     """A resistor per contact of the pole, open or closed (D-143: one part per pole)."""
-    closed = set(closed_contacts(p))
-    for common, throw in switch_contacts(p):
-        e.add(
-            element_name("R", p.ref, throw),
-            e.pin(p, common),
-            e.pin(p, throw),
-            spice_number(SWITCH_ON if (common, throw) in closed else SWITCH_OFF),
-        )
+    contacts = zip(switch_contacts(p), contact_ohms(p).items(), strict=True)
+    for (common, throw), (name, ohms) in contacts:
+        e.add(name, e.pin(p, common), e.pin(p, throw), spice_number(ohms))
 
 
 def _diode(e: _Emitter, p: Diode | Led) -> None:

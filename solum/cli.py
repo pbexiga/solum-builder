@@ -109,12 +109,10 @@ def _live(args: argparse.Namespace, circuit: "Circuit", sim: "Simulator") -> int
 
 
 def _write_player_file(path: Path, circuit: "Circuit", sim: "Simulator") -> None:
-    from solum.guides import pickup_guide
     from solum.realtime.native import load_library
-    from solum.realtime.pedal import compile_guitars, player_file
+    from solum.realtime.pedal import buffered, compile_pedal, player_file
 
-    guitars = compile_guitars(sim, circuit, pickup_guide(load_settings().library_dir))
-    pedal = player_file(guitars, load_library().version)
+    pedal = player_file(compile_pedal(sim, buffered(circuit)), load_library().version)
     try:
         path.write_text(json.dumps(pedal) + "\n")
     except OSError as err:
@@ -177,7 +175,7 @@ def main(argv: list[str] | None = None) -> int:
     live = sub.add_parser(
         "live", help="check whether a circuit can be played live, how closely and at what cost"
     )
-    live.add_argument("circuit", help="circuit .json file; its switches stay as drawn")
+    live.add_argument("circuit", help="circuit .json file")
     live.add_argument("--json", action="store_true", help="print JSON instead of text")
     live.add_argument("--player", metavar="FILE", help="also write the pedal, for solum-player")
     live.set_defaults(func=cmd_live)

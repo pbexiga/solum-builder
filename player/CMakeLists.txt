@@ -32,15 +32,20 @@ juce_add_gui_app(solum-player PRODUCT_NAME "solum-player" COMPANY_NAME "Solum"
   MICROPHONE_PERMISSION_TEXT "solum-player plays your guitar, which comes in through your audio interface.")
 target_sources(solum-player PRIVATE src/app.cpp src/window.cpp)
 
+# the guitars offered (scripts/player_guitar.py writes them)
+juce_add_binary_data(player-data SOURCES data/guitar.json)
+set_target_properties(player-data PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 foreach(app solum-player solum-player-render)
   target_sources(${app} PRIVATE
-    src/amp.cpp src/cab.cpp src/chain.cpp src/pedal.cpp src/pedal_file.cpp src/wav.cpp)
+    src/amp.cpp src/cab.cpp src/chain.cpp src/control.cpp src/guitar.cpp src/pedal.cpp
+    src/pedal_file.cpp src/wav.cpp)
   target_compile_options(${app} PRIVATE ${PLAYER_FLAGS})
   target_compile_definitions(${app} PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
     JUCE_JACK=$<PLATFORM_ID:Linux>  # a Mac has no JACK, and Core Audio needs none
     JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:${app},JUCE_PRODUCT_NAME>"
     JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:${app},JUCE_VERSION>")
-  target_link_libraries(${app} PRIVATE nam solum-engine juce::juce_audio_formats juce::juce_dsp
+  target_link_libraries(${app} PRIVATE nam solum-engine player-data juce::juce_audio_formats juce::juce_dsp
     juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
   # solum-engine's library beside the program, or in the Mac app's Frameworks
   if(APPLE)

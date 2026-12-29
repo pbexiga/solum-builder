@@ -2,6 +2,7 @@
 whether hard inputs break it (D-1006). `check_live` is all of it, for `solum live`."""
 
 import itertools
+import math
 import time
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -10,7 +11,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from solum.analysis.measures import to_db
-from solum.circuit.schema import Circuit, Pot
+from solum.circuit.schema import Circuit, Pot, Switch
 from solum.netlist import Ac
 from solum.realtime.compile import NotPlayable, Refusal, knob_ohms
 from solum.realtime.native import Library, RealtimeEngine, Samples
@@ -35,6 +36,7 @@ LOUD, HARD = 1.0, 5.0  # volts at the peak: a hard-picked note, and more than an
 # the quickest counts, as whatever else the computer did isn't the engine's
 BLOCK, PASSES = 64, 3
 MANY_KNOBS = 6  # with more, not every combination of them is tried
+MANY_POSITIONS = 32  # the switches' too: with more combinations, each switch alone
 
 
 @dataclass
@@ -68,10 +70,15 @@ class Player:
         self.engine.set_warp(self.engine.design_warp(ohms))
         self.engine.rest()  # past the fade to the new filter
 
-    def turn(self, rotations: dict[str, float]) -> None:
-        """Turn some knobs (a pot's ref → its rotation) and go to rest there."""
+    def turn(
+        self, rotations: Mapping[str, float], positions: Mapping[str, int] | None = None
+    ) -> None:
+        """Turn some knobs (a pot's ref → its rotation), put some switches at a position (theirs →
+        its index), and go to rest there."""
         for ref, rotation in rotations.items():
             self.circuit = self.circuit.with_part(ref, rotation=rotation)
+        for ref, position in (positions or {}).items():
+            self.circuit = self.circuit.with_part(ref, position=position)
         self._settle()
 
     def play(self, volts: Samples) -> Samples:
@@ -131,6 +138,19 @@ def knob_corners(circuit: Circuit) -> list[dict[str, float]]:
     return [dict(zip(knobs, t, strict=True)) for t in itertools.product(turns, repeat=len(knobs))]
 
 
+def switch_settings(circuit: Circuit) -> list[dict[str, int]]:
+    """The drawn switches' positions but the one they're drawn in (each switch's ref → its
+    index): every combination, or past `MANY_POSITIONS` of them each switch by itself."""
+    switches = {p.switch: p for p in circuit.parts if isinstance(p, Switch)}
+    drawn = {ref: p.position for ref, p in switches.items()}
+    places = [range(len(p.position_names)) for p in switches.values()]
+    if math.prod(len(p) for p in places) > MANY_POSITIONS:
+        found = [drawn | {ref: k} for ref, at in zip(switches, places, strict=True) for k in at]
+    else:
+        found = [dict(zip(switches, c, strict=True)) for c in itertools.product(*places)]
+    return [setting for setting in found if setting != drawn]
+
+
 def pluck(volts: float, rate: int = RATE) -> Samples:
     """A hard-picked low E, `volts` at its peak: harmonics that die away, the high ones first."""
     t = np.arange(rate // 8) / rate
@@ -175,10 +195,12 @@ def cost(player: Player) -> Cost:
 
 @dataclass(frozen=True)
 class Trouble:
-    """What went wrong in the stress test, and with the knobs where (ref → rotation)."""
+    """What went wrong in the stress test, and with the knobs (ref → rotation) or the switches
+    (ref → position) where; the others as drawn."""
 
     knobs: Mapping[str, float]
     input: str | None  # the input the engine was muted on; None: no operating point there
+    switches: Mapping[str, int] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -187,44 +209,56 @@ class LiveCheck:
 
     reasons: tuple[Refusal, ...] = ()
     rested: bool = False  # its operating point was found, as drawn
-    response_db: float = 0.0  # how far the small signal is from ngspice's at most...
+    # how far the small signal is from ngspice's at most, in any position of the switches...
+    response_db: float = 0.0
     response_hz: float = 0.0  # ...and where
     harmonics_db: float | None = None  # the same of a loud note's harmonics; None: no sound
     drawn: Cost = Cost(0.0, 0.0)
-    dearest: Cost = Cost(0.0, 0.0)  # at `dearest_knobs`; empty: as drawn
+    dearest: Cost = Cost(0.0, 0.0)  # at the next two; both empty: as drawn
     dearest_knobs: Mapping[str, float] = field(default_factory=dict)
+    dearest_switches: Mapping[str, int] = field(default_factory=dict)
     settings: int = 0  # knob settings tried
+    positions: int = 0  # switch settings tried besides the drawn one
     troubles: tuple[Trouble, ...] = ()
 
 
 def check_live(sim: Simulator, circuit: Circuit, library: Library | None = None) -> LiveCheck:
     """Can it be played live, how close to ngspice, at what cost, and does it stand hard
-    inputs. Switches stay as drawn."""
+    inputs: with the knobs turned every way, and the switches in every position."""
     try:
         player = Player(sim, circuit, library=library)
     except NotPlayable as refused:
         return LiveCheck(reasons=refused.reasons)
     rested = player.rested
     hertz, response = response_errors(player)
-    worst = int(np.abs(response).argmax())
     harmonics = [abs(d) for d in tone_errors(player, LOUD) if d is not None]
     drawn = dearest = cost(player)
-    dearest_knobs: dict[str, float] = {}
-    corners = knob_corners(player.circuit)
+    dearest_at: tuple[Mapping[str, float], Mapping[str, int]] = {}, {}
+    knobs_drawn = {p.knob: p.rotation for p in player.circuit.parts if isinstance(p, Pot)}
+    switches_drawn = {p.switch: p.position for p in player.circuit.parts if isinstance(p, Switch)}
+    corners, positions = knob_corners(player.circuit), switch_settings(player.circuit)
+    settings: list[tuple[dict[str, float], dict[str, int]]] = [
+        *((knobs, {}) for knobs in corners),
+        *(({}, switches) for switches in positions),
+    ]
     troubles: list[Trouble] = []
-    for knobs in corners:
-        player.turn(knobs)
+    for knobs, switches in settings:
+        player.turn(knobs_drawn | knobs, switches_drawn | switches)
         if not player.rested:
-            troubles.append(Trouble(knobs, None))
+            troubles.append(Trouble(knobs, None, switches))
+        elif switches:
+            response = np.maximum(np.abs(response), np.abs(response_errors(player)[1]))
         for name, volts in hard_inputs().items():
             before = player.engine.counts().mutes
             player.play(volts)
             if player.engine.counts().mutes > before:
-                troubles.append(Trouble(knobs, name))
+                troubles.append(Trouble(knobs, name, switches))
         if (here := cost(player)).busiest > dearest.busiest:
-            dearest, dearest_knobs = here, knobs
+            dearest, dearest_at = here, (knobs, switches)
+    worst = int(np.abs(response).argmax())
     return LiveCheck(
         rested=rested, response_db=float(abs(response[worst])), response_hz=float(hertz[worst]),
         harmonics_db=max(harmonics, default=None), drawn=drawn, dearest=dearest,
-        dearest_knobs=dearest_knobs, settings=len(corners), troubles=tuple(troubles),
+        dearest_knobs=dearest_at[0], dearest_switches=dearest_at[1], settings=len(corners),
+        positions=len(positions), troubles=tuple(troubles),
     )  # fmt: skip

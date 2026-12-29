@@ -1,7 +1,7 @@
 """The live check's knob settings and its words; what it measures is in tests/sim."""
 
 from solum import report
-from solum.realtime.check import Cost, LiveCheck, Trouble, knob_corners
+from solum.realtime.check import Cost, LiveCheck, Trouble, knob_corners, switch_settings
 from solum.realtime.compile import Refusal
 from tests.conftest import CircuitBuilder
 
@@ -25,6 +25,31 @@ def test_many_knobs_are_turned_one_at_a_time() -> None:
     assert len(corners) == 18
     assert dict.fromkeys((f"VR{k}" for k in range(1, 9)), 1.0) in corners
     assert all(sum(c.values()) in (0.0, 1.0, 7.0, 8.0) for c in corners)
+
+
+def test_switches_are_tried_where_they_arent_drawn() -> None:
+    b = CircuitBuilder().part("SW1", "switch", "a", "b", "c", position=1)
+    assert switch_settings(b.build()) == [{"SW1": 0}]
+    b.part("SW2", "switch", "a", "b", "c", kind="spdt-on-off-on")
+    assert len(switch_settings(b.build())) == 5  # of 2 x 3
+    assert switch_settings(with_pots(1).build()) == []
+
+
+def test_many_switches_are_thrown_one_at_a_time() -> None:
+    b = CircuitBuilder()
+    for k in range(6):
+        b.part(f"SW{k + 1}", "switch", "a", "b", "c")
+    settings = switch_settings(b.build())
+    assert len(settings) == 6 and all(sum(s.values()) == 1 for s in settings)
+
+
+def test_it_names_a_switchs_position() -> None:
+    b = with_pots(1).part("SW1", "switch", "a", "b", "c", label="Mode", names=["Low", "High"])
+    check = LiveCheck(rested=True, dearest_switches={"SW1": 1}, settings=3, positions=1,
+                      troubles=(Trouble({}, None, {"SW1": 1}),))  # fmt: skip
+    said = report.live_text(check, b.build())
+    assert "3 knob settings, 2 switch settings" in said
+    assert said.count("with Mode at High") == 2
 
 
 def test_a_circuit_it_cant_play_says_why() -> None:

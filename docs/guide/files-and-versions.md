@@ -10,7 +10,7 @@ Your circuits and blocks are plain JSON files in the app's data folder (`DATA_DI
 - **Save** (Ctrl+S): saves over the open file. A new sheet, a starter or a read-only file asks for a name instead.
 - **Save as…**: a copy under a new name, in My circuits.
 - **Import…**: a Solum Builder file from somewhere else becomes a new circuit of yours. See [Importing a file](#importing-a-file).
-- **Properties…**: the name, tags and description, with the file's details.
+- **Properties…**: the name, type, tags and description, with the file's details.
 - **New major version…**: keeps the current version as final and carries on with the next.
 - **Export…**: the parts list and build package. See [Export and build](export.md).
 - **Delete this circuit…**: removes this version's file, after asking. It can't be undone; other versions stay.
@@ -33,7 +33,7 @@ File → **Import…** takes a Solum Builder file from somewhere else: a circuit
 
 ![The Open dialog](img/open-dialog.png)
 
-File → **Open…** lists your circuits in two sections: **Recent** (the last three saved) and **All circuits**. Type in **Search** to find one by name, tag or part model: only the matches show. Each circuit's tags show as chips after its version; click one to list only the circuits with that tag (it types `tag:fuzz` in the search box, and clearing the box clears it). You can type it too: `tag:` matches a whole tag, case ignored, so `tag:fuzz` finds a circuit tagged *Fuzz* but not one named *Fuzz test* or tagged *fuzzy*. Quote a tag with a space, `tag:"high voltage"`; anything else in the box is searched as before, so `tag:fuzz germanium` is the tag and the word. **Current only** hides older versions (switch it off to see them); **A–Z** and **Z–A** sort All circuits. Click a circuit to open it. **Cancel** (or Esc), beside the search box, closes the dialog.
+File → **Open…** lists your circuits in two sections: **Recent** (the last three saved) and **All circuits**. Type in **Search** to find one by name, type, tag or part model: only the matches show. Each circuit's type and tags show as chips after its version; click one to list only the circuits of that type or with that tag (it types `type:fuzz` or `tag:germanium` in the search box, and clearing the box clears it). You can type it too: `type:` finds a circuit by either of its types, `tag:` by a whole tag or a type, case ignored, so `tag:fuzz` finds a fuzz but not a circuit named *Fuzz test* or tagged *fuzzy*. Quote a tag with a space, `tag:"high voltage"`; anything else in the box is searched as before, so `type:fuzz germanium` is the type and the word. **Current only** hides older versions (switch it off to see them); **A–Z** and **Z–A** sort All circuits. Click a circuit to open it. **Cancel** (or Esc), beside the search box, closes the dialog.
 
 In the Mac app, the pop-out button beside the dialog's title (*Show the folder in Finder*) opens your circuits folder in the Finder, to back up, copy or send a file. A browser can't open a folder on the server's machine, so it has no such button; File → **Settings…** shows where the folder is.
 
@@ -54,8 +54,16 @@ Starters and core blocks are always read-only: Save on one asks for a name and m
 
 File → **Properties…** has:
 
-- **Name**, **Tags** (comma-separated, for search) and **Description**: an edit, saved with Save. The first tag that is a kind (`fuzz`, `overdrive`, `tube`…) decides where a starter or block is listed in New from starter and the Blocks dialog, so put the kind first: a tube overdrive is `tube, overdrive, high voltage`.
+- **Name**, **Type**, **Tags** and **Description**: an edit, saved with Save.
+- **Type** says what a circuit's pedal is: boost, overdrive, distortion, fuzz, octave, compressor, preamp, EQ, filter / wah, modulation, delay or other. A combined pedal can have a second, under **and also**: a fuzz with an octave is found under both. It's a label; nothing in the simulation goes by it.
+- **Tags** are any words of your own, comma-separated, for search: `germanium, blues`. A block has no type: the first of its tags that is a kind (`power`, `gain`, `tube`…) decides where it's listed in the Blocks dialog, so put the kind first.
 - The file's details: its kind, where it is (`<data>/circuits/…`), its version, when it was last saved and whether it can be changed, with **Mark as final** or **Unlock**.
+
+### The detected type
+
+When a circuit has no type, Solum Builder measures one: how loud and how distorted the output is as you play harder, with the knobs where they are. Properties shows it under the list, *Detected: Fuzz*, with **Keep**; and the first time you save such a circuit, a small note offers it: **Keep** writes it to the file, **Change** opens Properties, **×** leaves it for the next time the circuit is opened and saved. Nothing is written until you choose.
+
+It's a guess. Boosts and compressors are told well; overdrive, distortion and fuzz overlap, and a pedal with its gain turned up reads as the next one along. Octaves, EQs, filters, modulation and delays aren't detected: choose those yourself.
 
 ## Undo and History
 

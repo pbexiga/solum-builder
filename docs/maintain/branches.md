@@ -41,7 +41,7 @@ Name a branch for what it does (`engine`, `branches-doc`). Every change goes in 
 
 - **Version number.** `__version__` on `v2` is `2.0.0-dev`, so Help → About, exports and the Mac app's `.dmg` say which one it is. A `-dev` build is offered 2.0.0 once it is published, never a 1.x. In a merge of `main` into `v2`, keep `v2`'s.
 - **Decision numbers.** Each version has its own thousand (D-528): on `main` the next is D-529 and so on up to D-999, on `v2` they start at D-1001. So the same number never means two things. All go at the bottom of `DECISIONS.md`; a merge that conflicts there keeps both sides' entries.
-- **File formats.** The circuit schema's number changes on `v2` only. A 1.x release that must change it needs a decision first on how `v2` reads both.
+- **File formats.** The circuit schema's number changes on `v2` only. A 1.x release that must change it needs a decision first on how `v2` reads both. (Schema 54 was one, D-530: `v2` was still on 53, so it took the same 54 from `main`.)
 - **Your circuits.** A circuit saved by a version with a newer format doesn't open in an older one. Once `v2` changes the format, run it on a data folder of its own, with a copy of your circuits.
 
 ## Going back and forth

@@ -117,7 +117,7 @@ const state = {
   /** @type {Record<string, any>} */ plotted: { frequency: null, scope: null },
   /** @type {Record<string, string[]>} */ models: {},
   /** @type {any[]} */ starters: [],
-  /** @type {{starters: import("./editor/files.js").Section[], blocks: import("./editor/files.js").Section[]}} the section lists (D-461) */ sections: { starters: [], blocks: [] },
+  /** @type {{types: import("./editor/files.js").Section[], starters: import("./editor/files.js").Section[], blocks: import("./editor/files.js").Section[]}} the section lists (D-461) */ sections: { types: [], starters: [], blocks: [] },
   /** @type {Array<{kind: string, hint: string}>} the capacitor guide's kinds (D-095) */ capKinds: [],
   /** @type {Record<string, {idss: number, vp: number}>} each JFET model's own Idss and Vp */ jfets: {},
   /** @type {Record<string, {hfe: number, leakage: number}>} each transistor model card's own gain and leakage (D-130) */ bjts: {},
@@ -291,6 +291,7 @@ const files = fileDialogs($("canvas-body"), {
   circuit: () => state.circuit,
   dirty: () => state.dirty,
   isBlock: () => isBlock(),
+  types: () => state.sections.types,
   go: (source) => go(source),
   leaveTo: (source) => leaveTo(source),
   confirmLeave: () => confirmLeave(),
@@ -557,7 +558,7 @@ let here = 0;
 function go(source) {
   setDirty(false);
   if (!(state.source && hashOf(source) === hashOf(state.source))) history.pushState({ n: ++here }, "", hashOf(source));
-  open(source).catch((err) => showError(err.message));
+  return open(source).catch((err) => showError(err.message));
 }
 
 /**
@@ -715,6 +716,7 @@ async function open(source, reload = false) {
   state.controls = {}; // another circuit: its knobs open where it says
   state.problems = null; // and its own problems: the last one's marks go
   problemRequests.next(); // the last circuit's check, if still out, is dropped
+  files.opened(); // its type may be asked about (D-530)
   missing.opened(); // its first check says which models it names that aren't here (D-508)
   schematic.showMarks([]);
   tools.clear();
@@ -1645,20 +1647,20 @@ async function refreshFile() {
 
 /**
  * The open circuit after a save: the server's name, id and version, and its link when the
- * name changed (the files followed the name). `renamed`: only the name was saved (the
- * pencil, D-287): unsaved changes stay unsaved, and every undo step takes the new name
- * and id, so none puts the old name back.
- * @param {import("./file-dialogs.js").Saved} saved @param {{renamed?: boolean}} [opts]
+ * name changed (the files followed the name). `detail`: only that was saved (`{name}` by
+ * the pencil, D-287; `{type}` by the note's Keep, D-530): unsaved changes stay unsaved, and
+ * every undo step takes it and the id, so none puts the old one back.
+ * @param {import("./file-dialogs.js").Saved} saved @param {{detail?: Record<string, unknown>}} [opts]
  */
-async function afterSave(saved, { renamed = false } = {}) {
+async function afterSave(saved, { detail } = {}) {
   const src = /** @type {Source} */ (state.source);
   if (saved.link !== src.id) {
     state.source = { ...src, id: saved.link };
     history.replaceState(history.state, "", hashOf(state.source));
   }
-  state.circuit = { ...state.circuit, id: saved.id, name: saved.name, version: parseTag(saved.version) };
-  if (renamed) undoStack.amend((/** @type {any} */ c) => ({ ...c, id: saved.id, name: saved.name }));
-  setDirty(renamed && state.dirty);
+  state.circuit = { ...state.circuit, ...detail, id: saved.id, name: saved.name, version: parseTag(saved.version) };
+  if (detail) undoStack.amend((/** @type {any} */ c) => ({ ...c, ...detail, id: saved.id, name: saved.name }));
+  setDirty(Boolean(detail) && state.dirty);
   await refreshFile();
 }
 

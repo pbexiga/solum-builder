@@ -31,7 +31,7 @@ import { converterSheet, partsSheet, calculatorsSheet, resistorSheet } from "./t
  * @property {() => boolean} dirty
  * @property {() => boolean} isBlock
  * @property {() => any[]} starters
- * @property {() => {starters: import("./editor/files.js").Section[]}} sections the section lists (D-461)
+ * @property {() => {types: import("./editor/files.js").Section[], starters: import("./editor/files.js").Section[]}} sections the pedal types and section lists (D-461, D-530)
  * @property {() => {dc: boolean, impedance: boolean, capTypes: boolean, marks: boolean, grid: boolean}} shown View's switches
  * @property {() => {undo: string | null, redo: string | null}} undoLabels what Undo and Redo would do
  * @property {() => Items | null} selectedItems
@@ -81,7 +81,7 @@ import { converterSheet, partsSheet, calculatorsSheet, resistorSheet } from "./t
 export function appMenus(host, schematic, app) {
   /** The starter circuits by kind, by name within each (D-461), ticked when one is open. @returns {import("./menus.js").MenuItem[]} */
   function starterItems() {
-    return kindSections(listFiles([...app.starters()], "az", false), app.sections().starters).flatMap(({ title, rows }) => [
+    return kindSections(listFiles([...app.starters()], "az", false), app.sections().starters, app.sections().types).flatMap(({ title, rows }) => [
       { heading: title },
       ...rows.map((s) => ({
         label: s.name,

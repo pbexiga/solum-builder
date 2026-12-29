@@ -826,6 +826,65 @@ def test_save_reload_properties_and_search(page: Page, base_url: str) -> None:
     expect(page.locator("form.popup")).to_have_count(0)
 
 
+def test_a_save_offers_the_detected_type_and_properties_has_the_list(
+    page: Page, base_url: str
+) -> None:
+    """D-530: a circuit with no type is saved as it is, then a note offers the detected one;
+    Keep writes it, unsaved changes staying unsaved; × leaves the file alone and it isn't
+    asked again until the circuit is opened again. Properties has the list, with the same
+    guess, and a second type once there is a first."""
+    fuzz = json.loads(Path("library/starters/fuzz-face.json").read_text())
+    bare = {**fuzz, "tags": [], "starter": False}
+    page.goto(base_url)
+    made = api(page, base_url, "POST", "api/circuits", {"circuit": bare, "name": "Type me"})
+    cid = made["circuit"]["id"]
+    kept = lambda: api(page, base_url, "GET", f"api/circuits/{cid}")["circuit"].get("type")  # noqa: E731
+    note = page.locator("#type-note")
+    page.goto(f"{base_url}#circuit/type-me")
+    page.wait_for_function("document.querySelectorAll('g.part').length > 5")
+    press(page, "Control+s")
+    expect(note).to_contain_text("Detected: Fuzz", timeout=20_000)
+    assert kept() is None
+    note.locator("[data-type-note=close]").click()
+    expect(note).to_be_hidden()
+    press(page, "Control+s")
+    page.wait_for_timeout(300)
+    expect(note).to_be_hidden()
+
+    page.reload()
+    page.wait_for_function("document.querySelectorAll('g.part').length > 5")
+    press(page, "Control+s")
+    note.locator("[data-type-note=keep]").click(timeout=20_000)
+    expect(page.locator("#hint")).to_contain_text("is now listed as Fuzz")
+    assert kept() == ["fuzz"]
+    expect(page.locator("#dirty")).to_be_hidden()
+
+    menu(page, "file-menu", "menu-properties")
+    expect(page.locator("#field-type")).to_have_value("fuzz")
+    expect(page.locator("#type-detected")).to_have_count(0)
+    page.locator("#field-type").select_option("")
+    expect(page.locator("#field-type2")).to_be_hidden()
+    page.locator("form.popup button.primary").click()
+    expect(page.locator("form.popup")).to_have_count(0)
+    menu(page, "file-menu", "menu-properties")
+    page.locator("#type-keep").click(timeout=20_000)
+    page.locator("#field-type2").select_option("octave")
+    page.locator("form.popup button.primary").click()
+    expect(page.locator("form.popup")).to_have_count(0)
+    press(page, "Control+s")
+    expect(page.locator("#dirty")).to_be_hidden()
+    assert kept() == ["fuzz", "octave"]
+
+    menu(page, "file-menu", "menu-open")
+    page.locator("[data-circuit='type-me-v1'] [data-type-chip='octave']").click()
+    expect(page.locator("#field-q")).to_have_value("type:octave")
+    names = (
+        "[...document.querySelectorAll('.open-list [data-circuit]')]"
+        ".map((b) => b.firstChild.textContent)"
+    )
+    page.wait_for_function(f"{names}.join() === 'Type me'")
+
+
 def test_find_part_selects_and_brings_it_into_view(page: Page, base_url: str) -> None:
     open_circuit(page, base_url)
     box = page.locator("#schematic").bounding_box()

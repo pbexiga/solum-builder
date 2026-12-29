@@ -2,7 +2,7 @@
 with a search index in `CACHE_DIR/index.sqlite`. The same store holds My Blocks in
 `DATA_DIR/blocks/` (`kind="blocks"`, D-072), indexed in a table of their own.
 
-The index holds each file's name, tags and part models, plus its size and modification
+The index holds each file's name, tags, type and part models, plus its size and modification
 time so a changed file is re-read. `sync()` runs on start and before every listing, so
 the index is safe to delete at any time and files edited outside the app show up.
 
@@ -27,7 +27,7 @@ from typing import Literal, Protocol
 
 from solum.circuit.dismissals import kept_dismissals
 from solum.circuit.io import CircuitError, circuit_to_dict, load_circuit, save_circuit
-from solum.circuit.schema import SCHEMA_VERSION, Circuit, Version, id_from_name
+from solum.circuit.schema import SCHEMA_VERSION, Circuit, PedalType, Version, id_from_name
 
 Kind = Literal["circuits", "blocks"]
 NOUNS: dict[Kind, str] = {"circuits": "circuit", "blocks": "block"}
@@ -36,13 +36,14 @@ NOUNS: dict[Kind, str] = {"circuits": "circuit", "blocks": "block"}
 def index_table(kind: Kind) -> str:
     return (
         f"CREATE TABLE IF NOT EXISTS {kind} (id TEXT PRIMARY KEY, name TEXT NOT NULL, "
-        "tags TEXT NOT NULL, models TEXT NOT NULL, version TEXT NOT NULL, final INTEGER NOT NULL, "
-        "problem TEXT, mtime_ns INTEGER NOT NULL, size INTEGER NOT NULL)"
+        "tags TEXT NOT NULL, type TEXT NOT NULL, models TEXT NOT NULL, version TEXT NOT NULL, "
+        "final INTEGER NOT NULL, problem TEXT, mtime_ns INTEGER NOT NULL, size INTEGER NOT NULL)"
     )
 
 
 # the columns above: an index from an older app without them is dropped and rebuilt
-INDEX_COLUMNS = ("id", "name", "tags", "models", "version", "final", "problem", "mtime_ns", "size")
+INDEX_COLUMNS = ("id", "name", "tags", "type", "models", "version", "final", "problem",
+                 "mtime_ns", "size")  # fmt: skip
 
 
 class StoreError(ValueError):
@@ -111,6 +112,7 @@ class CircuitEntry:
     problem: str | None = None
     current: bool = True
     saved: str = ""
+    type: list[PedalType] = field(default_factory=list)
 
 
 BLANK_RAILS = {"V+": 9.0}
@@ -182,22 +184,28 @@ class Searchable(Protocol):
     @property
     def tags(self) -> list[str]: ...
     @property
+    def type(self) -> list[PedalType]: ...
+    @property
     def models(self) -> list[str]: ...
 
 
-TAG_TERM = re.compile(r'(?<!\S)tag:(?:"([^"]*)"|(\S+))')  # `tag:fuzz`, `tag:"high voltage"`
+# `tag:fuzz`, `tag:"high voltage"`, `type:fuzz`
+TAG_TERM = re.compile(r'(?<!\S)(tag|type):(?:"([^"]*)"|(\S+))')
 
 
 def matches(entry: Searchable, query: str, *more: str) -> bool:
     """Case-insensitive. Each `tag:<name>` term (quoted when it has a space) must be one
-    of the entry's tags, whole (D-462); the rest of the query, as one phrase, must be in
-    the name, any tag or part model, or `more`."""
+    of the entry's tags or types, whole (D-462, D-530), each `type:<name>` one of its
+    types; the rest of the query, as one phrase, must be in the name, any tag, type or
+    part model, or `more`."""
     query = query.lower()
-    wanted = {(quoted or bare).strip() for quoted, bare in TAG_TERM.findall(query)}
+    wanted = [(kind, (quoted or bare).strip()) for kind, quoted, bare in TAG_TERM.findall(query)]
+    types = {str(t) for t in entry.type}
+    known = {"type": types, "tag": types | {t.strip().lower() for t in entry.tags}}
     q = " ".join(TAG_TERM.sub(" ", query).split())
-    if not wanted <= {t.strip().lower() for t in entry.tags}:
+    if not all(name in known[kind] for kind, name in wanted):
         return False
-    texts = (entry.name, *entry.tags, *entry.models, *more)
+    texts = (entry.name, *entry.tags, *entry.type, *entry.models, *more)
     return not q or any(q in text.lower() for text in texts)
 
 
@@ -298,15 +306,15 @@ class CircuitStore:
     def _index(
         self, db: sqlite3.Connection, cid: str, path: Path, mtime_ns: int, size: int
     ) -> None:
-        row: tuple[str, str, str, str, int, str | None]
+        row: tuple[str, str, str, str, str, int, str | None]
         try:
             c = load_circuit(path)
-            row = (c.name, json.dumps(c.tags), json.dumps(part_models(c)), str(c.version),
-                   int(c.final), None)  # fmt: skip
+            row = (c.name, json.dumps(c.tags), json.dumps(c.type), json.dumps(part_models(c)),
+                   str(c.version), int(c.final), None)  # fmt: skip
         except CircuitError as err:
-            row = (cid, "[]", "[]", "", 0, str(err))
+            row = (cid, "[]", "[]", "[]", "", 0, str(err))
         db.execute(
-            f"INSERT OR REPLACE INTO {self.kind} VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            f"INSERT OR REPLACE INTO {self.kind} VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (cid, *row, mtime_ns, size),
         )
 
@@ -315,11 +323,21 @@ class CircuitStore:
         self.sync()
         with self._lock, self._db() as db:
             rows = db.execute(
-                f"SELECT id, name, tags, models, version, final, problem, mtime_ns FROM {self.kind}"
+                "SELECT id, name, tags, models, version, final, problem, mtime_ns, type "
+                f"FROM {self.kind}"
             ).fetchall()
         current = current_ids(r[0] for r in rows)
         found = [
-            CircuitEntry(r[0], r[1], json.loads(r[2]), json.loads(r[3]), r[4], bool(r[5]), r[6])
+            CircuitEntry(
+                r[0],
+                r[1],
+                json.loads(r[2]),
+                json.loads(r[3]),
+                r[4],
+                bool(r[5]),
+                r[6],
+                type=json.loads(r[8]),
+            )
             for r in rows
         ]
         found = [
@@ -433,14 +451,15 @@ class CircuitStore:
         name: str | None = None,
         description: str | None = None,
         tags: list[str] | None = None,
+        type: list[PedalType] | None = None,
         final: bool | None = None,
     ) -> Circuit:
         """Change a saved circuit's name (its file is renamed with it), description,
-        tags, or whether it's final. Name, description and tags count as a change (one
-        more on the minor); locking or unlocking doesn't. A final version's details
+        tags, type, or whether it's final. All but `final` count as a change (one more on
+        the minor); locking or unlocking doesn't. A final version's details
         can't change unless it's unlocked in the same request."""
         old = self.load(circuit_id)
-        info: dict[str, object] = {"description": description, "tags": tags}
+        info: dict[str, object] = {"description": description, "tags": tags, "type": type}
         if name is not None:
             info["name"] = name.strip()
         changed = {k: v for k, v in info.items() if v is not None and v != getattr(old, k)}

@@ -147,7 +147,7 @@ Steps, after the drawing's:
 1. **The file**: the script writes `library/starters/<id>.json` with
    `d.circuit(name, id="<id>", starter=True, …)` (pass the id: the name's own id rarely
    reads well), its description (what the pedal is, its year, the source, any
-   substitution), tags and notes on the parts that matter. Run it with
+   substitution), its `type`, any tags and notes on the parts that matter. Run it with
    `make run CMD="python <script>"`; keep the script in `scratch/`.
 2. **Parts list**: each capacitor's type, each electrolytic's rating: from
    the source first, else the app's advice (add-a-starter.md, point 5).
@@ -189,7 +189,9 @@ current one, and an older file is brought up to date when opened). The rest:
   (VREF, a filtered rail) is a net the circuit makes, with a label.
 - `probes`: `{"in": "in", "out": "out"}`, the nets the app measures between (else the
   guitar's and the amp's).
-- Optional: `description`, `tags`, `texts` (free text on the sheet), `notes` (general),
+- Optional: `description`, `type` (what the pedal is, one or two words from
+  `library/sections.json`'s types, the main one first: `["fuzz", "octave"]`), `tags` (free
+  words: `germanium`; `tube` puts a starter under *Tube*), `texts` (free text on the sheet), `notes` (general),
   `net_notes` (by net name), a part's own `note`.
 
 To simulate, a circuit needs the guitar (`IN`), the amp (`OUT`), a rail and a ground.

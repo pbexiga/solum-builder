@@ -68,6 +68,7 @@ MADE="$WORK/build"
 
 cp "$WORK/engine/lib/$ENGINE" "$PREFIX/"
 cp "$MADE/solum-player-render_artefacts/Release/solum-player-render" "$PREFIX/"
+cp "$MADE/solum-player-look_artefacts/Release/solum-player-look" "$PREFIX/"
 if [ "$(uname -s)" = Darwin ]; then
   APP="$PREFIX/solum-player.app"
   mkdir -p "$APP"

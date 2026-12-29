@@ -30,13 +30,30 @@ juce_add_gui_app(solum-player PRODUCT_NAME "solum-player" COMPANY_NAME "Solum"
   BUNDLE_ID com.solumfx.solum-player
   MICROPHONE_PERMISSION_ENABLED TRUE
   MICROPHONE_PERMISSION_TEXT "solum-player plays your guitar, which comes in through your audio interface.")
-target_sources(solum-player PRIVATE src/app.cpp src/window.cpp)
+target_sources(solum-player PRIVATE src/app.cpp)
+
+# pictures of the window, for the tests: a console app, so it needs no screen
+juce_add_console_app(solum-player-look PRODUCT_NAME "solum-player-look")
+target_sources(solum-player-look PRIVATE src/look.cpp)
+target_compile_definitions(solum-player-look PRIVATE JUCE_MODAL_LOOPS_PERMITTED=1)
+
+# the window's letters and logo, the same as Solum Builder's
+set(WEB ${CMAKE_CURRENT_SOURCE_DIR}/../web)
+juce_add_binary_data(player-look NAMESPACE LookData HEADER_NAME LookData.h SOURCES
+  ${WEB}/fonts/fahkwang/Fahkwang-Light.ttf ${WEB}/fonts/fahkwang/Fahkwang-ExtraLight.ttf
+  ${WEB}/assets/brand/solum-logo-outlined.svg)
+foreach(app solum-player solum-player-look)
+  target_sources(${app} PRIVATE
+    src/art.cpp src/boxes.cpp src/chain_bar.cpp src/layout.cpp src/panel.cpp src/sound.cpp
+    src/sound_card.cpp src/theme.cpp src/widgets.cpp src/window.cpp)
+  target_link_libraries(${app} PRIVATE player-look juce::juce_audio_utils)
+endforeach()
 
 # the guitars offered (scripts/player_guitar.py writes them)
 juce_add_binary_data(player-data SOURCES data/guitar.json)
 set_target_properties(player-data PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
-foreach(app solum-player solum-player-render)
+foreach(app solum-player solum-player-look solum-player-render)
   target_sources(${app} PRIVATE
     src/amp.cpp src/cab.cpp src/chain.cpp src/control.cpp src/eq.cpp src/guitar.cpp
     src/pedal.cpp src/pedal_file.cpp src/rig.cpp src/wav.cpp)
@@ -55,4 +72,3 @@ foreach(app solum-player solum-player-render)
   endif()
   set_target_properties(${app} PROPERTIES BUILD_RPATH "${paths}" BUILD_WITH_INSTALL_RPATH OFF)
 endforeach()
-target_link_libraries(solum-player PRIVATE juce::juce_audio_utils)

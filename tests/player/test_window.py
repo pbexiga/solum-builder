@@ -1,0 +1,184 @@
+"""The player's window without a screen or a sound card: solum-player-look draws it with a rig in
+it, presses and turns what it's told to, and says what's where (D-1026)."""
+
+import itertools
+import json
+import subprocess
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from solum.simulate import Simulator
+from tests.player.playing import CAPTURES, ROOT, pedal_file
+
+LOOK = ROOT / "build/player/solum-player-look"
+STARTERS = sorted(path.stem for path in (ROOT / "library/starters").glob("*.json"))
+OWN_BYPASS = "klon-centaur-aion-built"
+Json = dict[str, Any]
+
+
+def look(folder: Path, blocks: list[Json], *options: str, **more: Any) -> tuple[list[Json], Json]:
+    """What's in the window, and the rig as it ends."""
+    rig = folder / "rig.json"
+    rig.write_text(json.dumps({"blocks": blocks, **more}))
+    done = subprocess.run(
+        [LOOK, rig, folder / "look.png", *options], capture_output=True, text=True, timeout=60
+    )
+    assert done.returncode == 0, done.stderr
+    said = json.loads(done.stdout)
+    return said["parts"], said["rig"]
+
+
+def pedal(sim: Simulator, name: str, folder: Path, **more: Any) -> Json:
+    return {"kind": "pedal", "file": str(pedal_file(sim, name, folder)), **more}
+
+
+def amp() -> Json:
+    return {"kind": "amp", "file": str(CAPTURES / "standard-random.nam")}
+
+
+def names(parts: list[Json], kind: str) -> list[str]:
+    return [part["name"] for part in parts if part["is"] == kind]
+
+
+def assert_in_place(parts: list[Json], width: int, height: int) -> None:
+    """All of it inside the window, and nothing over anything else, but for the chain's tiles:
+    the open one is wider than its place when the chain is long."""
+    for part in parts:
+        left, top, right, bottom = part["area"]
+        assert 0 <= left < right <= width and 0 <= top < bottom <= height, part
+    below = [part for part in parts if part["area"][1] > 0.21 * height]
+    for a, b in itertools.combinations(below, 2):
+        apart = (
+            a["area"][2] <= b["area"][0] + 1
+            or b["area"][2] <= a["area"][0] + 1
+            or a["area"][3] <= b["area"][1] + 1
+            or b["area"][3] <= a["area"][1] + 1
+        )
+        assert apart, (a, b)
+
+
+@pytest.mark.parametrize("name", STARTERS)
+def test_every_starter_has_its_controls_in_place(sim: Simulator, name: str, tmp_path: Path) -> None:
+    block = pedal(sim, name, tmp_path)
+    file = json.loads(Path(block["file"]).read_text())
+    for width, height in ((1280, 780), (1100, 670), (1920, 1080)):
+        parts, _ = look(tmp_path, [block, amp()], f"--size={width}x{height}")
+        assert_in_place(parts, width, height)
+        assert [knob["name"] for knob in file["knobs"]] == names(parts, "knob")[
+            : len(file["knobs"])
+        ]
+        buttons = names(parts, "button")
+        for switch in file["switches"]:
+            if switch["name"] != "Bypass":
+                assert any(button.startswith(switch["name"]) for button in buttons)
+
+
+def made_up(sim: Simulator, folder: Path, knobs: int, switches: list[tuple[str, int]]) -> Json:
+    """A Tube Screamer that says it has these: the ones added turn nothing."""
+    file = json.loads(pedal_file(sim, "ts808", folder).read_text())
+    file["knobs"] = (file["knobs"] + [
+        {"ref": f"VR{k}", "name": f"Knob {k}", "at": 0.5, "resistors": []} for k in range(10, 30)
+    ])[:knobs]  # fmt: skip
+    file["switches"] = [
+        {"ref": f"SW{k}", "name": f"Switch {k}", "kind": kind, "at": 0, "resistors": [],
+         "positions": [f"Place {p}" for p in range(places)]}
+        for k, (kind, places) in enumerate(switches)
+    ]  # fmt: skip
+    path = folder / "made-up.solum"
+    path.write_text(json.dumps(file))
+    return {"kind": "pedal", "file": str(path)}
+
+
+TOGGLE, SELECTOR, DIP, FOOT = ("toggle", 3), ("selector", 6), ("dip", 8), ("footswitch", 2)
+
+
+@pytest.mark.parametrize("knobs", [3, 4, 5, 6, 7, 8, 10])
+@pytest.mark.parametrize(
+    "switches",
+    [[], [TOGGLE], [TOGGLE] * 2, [DIP, TOGGLE, SELECTOR], [FOOT] * 2, [TOGGLE, FOOT]],
+    ids=lambda kinds: "-".join(kind for kind, _ in kinds) or "none",
+)
+def test_any_number_of_controls_fits(
+    sim: Simulator, knobs: int, switches: list[tuple[str, int]], tmp_path: Path
+) -> None:
+    if knobs + sum(kind != "footswitch" for kind, _ in switches) > 10:
+        pytest.skip("two pages: the next test")
+    parts, _ = look(tmp_path, [made_up(sim, tmp_path, knobs, switches)])
+    assert_in_place(parts, 1280, 780)
+    assert len(names(parts, "knob")) == knobs + 1  # and Volume
+
+
+def test_past_ten_controls_there_are_pages(sim: Simulator, tmp_path: Path) -> None:
+    block = made_up(sim, tmp_path, 9, [TOGGLE] * 3)
+    first, _ = look(tmp_path, [block])
+    second, _ = look(tmp_path, [block], "--press=2")
+    for parts, knobs, switches in ((first, 9, ["Switch 0"]), (second, 0, ["Switch 1", "Switch 2"])):
+        assert_in_place(parts, 1280, 780)
+        assert len(names(parts, "knob")) == knobs + 1
+        assert [n for n in names(parts, "button") if n.startswith("Switch")] == switches
+        assert "On" in names(parts, "button")
+
+
+def test_what_is_pressed_and_turned_reaches_the_rig(sim: Simulator, tmp_path: Path) -> None:
+    """A lever goes to its next position, a DIP's switch over, a knob where it's put."""
+    blocks = [pedal(sim, "marshall-bluesbreaker-aion", tmp_path), amp()]
+    _, rig = look(
+        tmp_path, blocks, "--turn=Drive:0.8", "--press=Clipping", "--press=Gain 2", "--press=On",
+        "--press=CPU saver", "--turn=Output:-6", "--press=Amp on", "--turn=Volume:-20",
+    )  # fmt: skip
+    ours, theirs = rig["blocks"]
+    assert ours["controls"]["VR1"] == pytest.approx(0.8)
+    assert ours["controls"]["SW1"] == 1
+    assert ours["controls"]["SW3"] == 3  # 1 was on
+    assert (ours["on"], ours["quality"]) == (False, "cpu saver")
+    assert theirs["on"] is False
+    assert theirs["controls"]["output"] == pytest.approx(-6)
+    # Volume is the pedal's knob first, being the first of that name
+    assert ours["controls"]["VR3"] == 0
+    _, rig = look(tmp_path, blocks, "--press=Take out")
+    assert rig["blocks"][0]["out"] is True
+    _, rig = look(tmp_path, blocks, "--press=Take out", "--press=Put back")
+    assert rig["blocks"][0]["out"] is False
+
+
+def test_the_footswitch_works_the_circuits_own_bypass(sim: Simulator, tmp_path: Path) -> None:
+    parts, rig = look(tmp_path, [pedal(sim, OWN_BYPASS, tmp_path)], "--press=On")
+    assert "Bypass" not in names(parts, "button")
+    assert rig["blocks"][0]["on"] is False
+    assert rig["blocks"][0]["controls"]["SW2"] == 1
+
+
+def test_the_guitar(sim: Simulator, tmp_path: Path) -> None:
+    """Its usual pot comes with a pickup; both, and its volume, are the rig's."""
+    blocks = [pedal(sim, "fuzz-face", tmp_path)]
+    parts, _ = look(tmp_path, blocks, "--press=Guitar")
+    assert_in_place(parts, 1280, 780)
+    assert not next(part for part in parts if part["name"] == "500k")["enabled"]
+    _, rig = look(tmp_path, blocks, "--press=Guitar", "--press=PAF humbucker",
+                  "--turn=Guitar volume:0.7")  # fmt: skip
+    assert rig["guitar"] == {"pickup": "PAF humbucker", "pot": "500k", "volume": 0.7}
+
+
+def test_a_file_that_is_gone(sim: Simulator, tmp_path: Path) -> None:
+    """Said, with what to do; the rest plays, and how it was set is kept for when it's found."""
+    gone = {"kind": "pedal", "file": str(tmp_path / "gone.solum"), "controls": {"VR1": 0.25}}
+    parts, rig = look(tmp_path, [gone, pedal(sim, "ts808", tmp_path)])
+    assert {"Find it...", "Remove"} <= set(names(parts, "button"))
+    assert rig["blocks"][0]["controls"] == {"VR1": 0.25}
+    _, rig = look(tmp_path, [gone, pedal(sim, "ts808", tmp_path)], "--press=Remove")
+    assert len(rig["blocks"]) == 1
+
+
+def test_nothing_in_the_chain(tmp_path: Path) -> None:
+    parts, rig = look(tmp_path, [])
+    assert_in_place(parts, 1280, 780)
+    assert names(parts, "button").count("Pedal...") == 1
+    assert rig["blocks"] == []
+
+
+def test_a_long_chain_stays_in_the_window(sim: Simulator, tmp_path: Path) -> None:
+    parts, _ = look(tmp_path, [pedal(sim, "ts808", tmp_path)] * 20, "--size=1100x670")
+    assert_in_place(parts, 1100, 670)
+    assert sum(name.startswith("Ibanez") for name in names(parts, "button")) == 20

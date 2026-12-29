@@ -1,4 +1,4 @@
-// solum-player: guitar in, a pedal drawn in Solum Builder, an amp, a cab, out.
+// solum-player: guitar in, pedals drawn in Solum Builder, an amp, a cab, out.
 #include <juce_audio_utils/juce_audio_utils.h>
 
 #include <memory>
@@ -10,15 +10,26 @@ namespace {
 class Window : public juce::DocumentWindow {
  public:
   explicit Window(juce::PropertiesFile &settings)
-      : DocumentWindow("solum-player",
-                       juce::LookAndFeel::getDefaultLookAndFeel().findColour(backgroundColourId),
-                       minimiseButton | closeButton) {
+      : DocumentWindow("solum-player", juce::Colour(player::Theme::kBack), allButtons), settings_(settings) {
     setUsingNativeTitleBar(true);
-    setContentOwned(new player::Main(settings), true);
-    centreWithSize(getWidth(), getHeight());
+    setContentOwned(new player::Main(settings, sound_, &cards_), true);
+    setResizable(true, false);
+    setResizeLimits(player::kLeastWide, player::kLeastHigh, 1 << 15, 1 << 15);
+    const juce::String place = settings_.getValue(kPlace);
+    if (place.isEmpty() || !restoreWindowStateFromString(place)) centreWithSize(getWidth(), getHeight());
     setVisible(true);
   }
+  ~Window() override {
+    settings_.setValue(kPlace, getWindowStateAsString());
+    clearContentComponent();  // before the sound it plays
+  }
   void closeButtonPressed() override { juce::JUCEApplication::getInstance()->systemRequestedQuit(); }
+
+ private:
+  static constexpr const char *kPlace = "window";
+  juce::PropertiesFile &settings_;
+  player::Sound sound_;
+  juce::AudioDeviceManager cards_;
 };
 
 class App : public juce::JUCEApplication {

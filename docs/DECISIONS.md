@@ -3436,6 +3436,14 @@ A label renamed, or IN's or OUT's *Net name* set, to a name another net already 
 
 *Alternatives:* type words kept as tags, the first one the kind (D-461's way: it needs knowing which word to type and where); no tags at all (someone may want *germanium* or *blues*: the user); writing the detected type unasked (a wrong guess would pass for the person's word); going by the parts or the name (a name says nothing of a circuit of one's own); more marks to catch the Fuzz War (fitted to one pedal).
 
+**D-531 — The Solum names and logo aren't licensed with the code; the copyright said** (2026-12-29) `project` `docs`
+- **The user:** the app and the player stay public, and Solum is their brand. The AGPL grants no trademark rights, but nothing here said so, nor whose the code is.
+- **`TRADEMARKS.md`:** Solum, Solum Builder, Solum Engine, Solum Player, however written, and the logo are the author's. Unchanged copies may carry them, and anyone may say *based on* or *works with*; a changed version that's published needs a name and logo of its own. The names inside the code (modules, commands, formats) may stay.
+- **How it holds with the AGPL:** as additional terms its section 7 allows, (c) changed versions marked as different and (e) no trademark rights. They are not further restrictions, so nobody may strike them out. `LICENSE` stays the plain AGPL text, so GitHub still recognises it, and `pyproject.toml` still says `AGPL-3.0-only`.
+- **The copyright line**, *Copyright © 2026 Pedro Miguel Bexiga*, is in the README's Licence, Help → About, the Mac app's details and `TRADEMARKS.md`. The one at the top of `LICENSE` is the Free Software Foundation's, for the licence's own text.
+- **Copies already out** keep the terms they came with; this goes with every version from here on. Nothing is registered by it. Not legal advice.
+*Alternatives:* the terms written into `LICENSE` (GitHub stops recognising it); a copyright line in every file (hundreds of edits to say what one place says); forbidding the names outright (nobody could say what a fork is a fork of).
+
 **D-1001 — solum-engine: a second engine for live play, in C++ with Eigen; ngspice stays the reference** (2026-12-26) `project` `sim`
 - **What:** `engine/` plays a drawn circuit in real time from a flat list of its elements. ngspice still does everything it did and is what the engine is checked against. D-003's "no SPICE engine of our own" now holds for every result the app shows, not for live play.
 - **Method:** nodal state-space (DK). The netlist's own elements make one matrix, the trapezoidal rule turns capacitors and inductors into resistors, and the nonlinear parts are ports solved by Newton once a sample, with the Jacobian's inverse carried from sample to sample. It's made from any drawing; nothing is written or tuned for one circuit.

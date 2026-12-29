@@ -227,6 +227,7 @@ def test_about_checks_by_hand(page: Page, base_url: str, browser_errors: list[st
     expect(about).to_contain_text(
         "To have Solum Builder check by itself, turn on Check for updates in File → Settings…"
     )
+    expect(about.locator("#about-copyright")).to_contain_text("Pedro Miguel Bexiga")  # D-531
     about.locator("#about-check-updates").click()
     expect(about.locator("#about-update-result")).to_have_text(
         "Couldn't reach GitHub to check for updates. Try again later."

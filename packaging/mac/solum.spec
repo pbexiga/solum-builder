@@ -48,6 +48,7 @@ app = BUNDLE(
         "CFBundleShortVersionString": VERSION,
         "LSMinimumSystemVersion": MIN_MACOS,
         "NSHighResolutionCapable": True,
-        "NSHumanReadableCopyright": "See THIRD-PARTY-NOTICES.md for what the app carries.",
+        "NSHumanReadableCopyright": "Copyright © 2026 Pedro Miguel Bexiga. AGPL-3.0. "
+        "See THIRD-PARTY-NOTICES.md for what the app carries.",
     },
 )

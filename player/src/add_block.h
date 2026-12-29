@@ -1,20 +1,20 @@
 #pragma once
-#include <array>
 #include <functional>
 #include <memory>
+#include <vector>
 
 #include "desk.h"
 
 namespace player {
 
 // What can be added, as four boxes: a pedal and an EQ, and smaller an amp and a cab, which most
-// chains have already. By mouse, or by the arrows and Enter.
+// chains have already; or the pedal's alone. By mouse, or by the arrows and Enter.
 class AddBlock : public juce::Component {
  public:
-  static constexpr int kWide = 356, kHigh = 250;
+  enum class Boxes { all, pedal };
 
   // `picked` is told before the block is asked for.
-  explicit AddBlock(Desk &desk, std::function<void()> picked = nullptr);
+  AddBlock(Desk &desk, Boxes which, std::function<void()> picked);
   ~AddBlock() override;
   void refresh();  // which amp and cab they'd replace
   void begin();    // the keyboard to the first box
@@ -24,7 +24,7 @@ class AddBlock : public juce::Component {
   class Card;
   void go(size_t from, const juce::KeyPress &key);
 
-  std::array<std::unique_ptr<Card>, 4> cards_;  // two by two, row by row
+  std::vector<std::unique_ptr<Card>> cards_;  // two by two, row by row
 };
 
 // The boxes in a window under the +. It lies over everything, so a click anywhere else closes it,

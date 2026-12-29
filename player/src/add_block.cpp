@@ -12,7 +12,6 @@ namespace {
 
 using Area = juce::Rectangle<float>;
 constexpr int kBox = 172, kLarge = 160, kSmall = 78, kBetween = 12, kRound = 18;
-static_assert(AddBlock::kWide == 2 * kBox + kBetween && AddBlock::kHigh == kLarge + kBetween + kSmall);
 
 struct Offer {
   Kind kind;
@@ -92,12 +91,13 @@ class AddBlock::Card : public juce::Button {
   juce::String first_, second_;
 };
 
-AddBlock::AddBlock(Desk &desk, std::function<void()> picked) {
-  for (size_t k = 0; k < cards_.size(); k++) {
-    cards_[k] = std::make_unique<Card>(*this, k, desk, picked);
-    addAndMakeVisible(*cards_[k]);
+AddBlock::AddBlock(Desk &desk, Boxes which, std::function<void()> picked) {
+  const bool all = which == Boxes::all;
+  for (size_t k = 0; k < (all ? std::size(kOffers) : 1); k++) {  // the pedal's is the first
+    cards_.push_back(std::make_unique<Card>(*this, k, desk, picked));
+    addAndMakeVisible(*cards_.back());
   }
-  setSize(kWide, kHigh);
+  setSize(all ? 2 * kBox + kBetween : kBox, all ? kLarge + kBetween + kSmall : kLarge);
 }
 AddBlock::~AddBlock() = default;
 
@@ -119,17 +119,17 @@ void AddBlock::go(size_t from, const juce::KeyPress &key) {
                     : code == juce::KeyPress::leftKey ? from & ~size_t{1}
                     : code == juce::KeyPress::downKey ? from | 2
                                                       : from & ~size_t{2};
-  cards_[to]->grabKeyboardFocus();
+  if (to < cards_.size()) cards_[to]->grabKeyboardFocus();
 }
 
 // ---- the window ----
 
 AddWindow::AddWindow(Desk &desk, std::function<void()> changed)
-    : changed_(std::move(changed)), boxes_(desk, [this] { open(false); }) {
+    : changed_(std::move(changed)), boxes_(desk, AddBlock::Boxes::all, [this] { open(false); }) {
   setTitle("Add a block");
   setFocusContainerType(FocusContainerType::keyboardFocusContainer);  // Tab goes round in it
   sheet_.addAndMakeVisible(boxes_);
-  sheet_.setSize(AddBlock::kWide + 2 * kRound, AddBlock::kHigh + 2 * kRound);
+  sheet_.setSize(boxes_.getWidth() + 2 * kRound, boxes_.getHeight() + 2 * kRound);
   boxes_.setTopLeftPosition(kRound, kRound);
   addAndMakeVisible(sheet_);
   setVisible(false);

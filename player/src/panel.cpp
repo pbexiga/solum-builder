@@ -51,7 +51,7 @@ void Panel::begin() {
 void Panel::refresh() {
   const Entry *block = its();
   const juce::String now = juce::String(id_) + "/" + juce::String(static_cast<int>(page_)) +
-                           (block == nullptr ? juce::String()
+                           (block == nullptr ? juce::String(desk_.rig().blocks().empty() ? "empty" : "")
                                              : "/" + block->source.file.getFullPathName() + "/" + block->problem +
                                                    "/" + juce::String(juce::pointer_sized_int(block->source.data.get())) +
                                                    (desk_.rig().muted(id_) ? "/muted" : ""));
@@ -251,27 +251,24 @@ void Panel::paintGuitar(juce::Graphics &g) {
 // ---- nothing yet ----
 
 void Panel::buildNothing() {
+  const bool all = desk_.rig().blocks().empty();  // with an amp or a cab, only the pedal is missing
   // they go once one is picked: the keyboard isn't to jump to whatever is first in the window
-  part<AddBlock>(std::make_unique<AddBlock>(desk_, [] { juce::Component::unfocusAllComponents(); }),
+  part<AddBlock>(std::make_unique<AddBlock>(desk_, all ? AddBlock::Boxes::all : AddBlock::Boxes::pedal,
+                                            [] { juce::Component::unfocusAllComponents(); }),
                  [this](AddBlock &its) {
-                   const int x = wide() ? (getWidth() - its.getWidth()) / 2 : getWidth() - 34 - its.getWidth();
-                   its.setTopLeftPosition(x, (getHeight() - its.getHeight()) / 2 + (wide() ? 40 : 0));
+                   its.setTopLeftPosition((getWidth() - its.getWidth()) / 2, (getHeight() - its.getHeight()) / 2 + 40);
+                   boxes_ = static_cast<float>(its.getY());
                  },
                  [](AddBlock &its) { its.refresh(); });
 }
 
 void Panel::paintNothing(juce::Graphics &g) {
   const Theme &theme = themeOf(*this);
-  const float high = static_cast<float>(getHeight()), x = static_cast<float>(getWidth()) / 2;
-  if (wide()) {
-    const float boxes = (high - AddBlock::kHigh) / 2 + 40;
-    theme.centred(g, "Start a chain", theme.title(32, false), Theme::kText, x, boxes - 72, 600);
-    theme.centred(g, "Pick what comes first. Everything can be moved later.", theme.text(14), Theme::kText2, x, boxes - 42, 600);
-    return;
-  }
-  theme.write(g, "No pedal yet", theme.title(30), Theme::kText, 34, high / 2 - 14, 270);
-  theme.write(g, "Pick what to add to the chain.", theme.text(13), Theme::kText2, 35, high / 2 + 14, 270);
-  theme.write(g, "Everything can be moved later.", theme.text(13), Theme::kText2, 35, high / 2 + 34, 270);
+  const bool all = desk_.rig().blocks().empty();
+  const float x = static_cast<float>(getWidth()) / 2;
+  theme.centred(g, all ? "Start a chain" : "No pedal yet", theme.title(32, false), Theme::kText, x, boxes_ - 72, 600);
+  theme.centred(g, all ? "Pick what comes first. Everything can be moved later." : "The chain plays without one too.",
+                theme.text(14), Theme::kText2, x, boxes_ - 42, 600);
 }
 
 // ---- drawing ----

@@ -10,6 +10,7 @@ namespace player {
 namespace {
 constexpr float kWire = 45, kTile = 52, kPitch = 132, kRound = 9;
 constexpr float kNamed = 112;  // narrower than this only the open block has its name
+constexpr float kRoom = 5;      // between a wire that goes round a block and the block's space
 constexpr float kAfter = 114;  // for + and the way out
 }  // namespace
 
@@ -72,15 +73,19 @@ class ChainBar::Tile : public juce::Button {
 
   void paintBlock(juce::Graphics &g, const Entry &its, bool over) {
     const Theme &theme = themeOf(*this);
-    const float size = std::min(kTile, bar_.pitch_ - 12);
+    // one the wire goes round stands inside it
+    const bool passed = its.out || its.problem.isNotEmpty();
+    const float in = passed ? kRoom + std::min(6.0f, bar_.pitch_ / 20) : 0;
+    const float size = std::min(kTile, bar_.pitch_ - (passed ? 2 * in + 6 : 12));
     const auto box = juce::Rectangle<float>(size, size).withCentre({x(), kWire});
     const art::Look look = art::lookOf(its);
     const bool muted = bar_.desk_.rig().muted(id), on = its.on && !its.out && its.problem.isEmpty() && !muted;
     const juce::uint32 wrong = its.problem.isNotEmpty() ? Theme::kWarning : Theme::kError;
-    const auto round = getLocalBounds().toFloat().withTrimmedTop(9).withTrimmedBottom(3);
+    const auto round = getLocalBounds().toFloat().withTrimmedTop(9).withTrimmedBottom(3).reduced(in, 0);
     if (open()) theme.chosen(g, round);
-    if (its.problem.isNotEmpty() || muted) theme.dashed(g, round.reduced(2), wrong);
-    else if (its.out) theme.dashed(g, round.reduced(2), Theme::kText3);
+    const auto dashes = passed ? round.reduced(0, 2) : round.reduced(2);
+    if (its.problem.isNotEmpty() || muted) theme.dashed(g, dashes, wrong);
+    else if (its.out) theme.dashed(g, dashes, Theme::kText3);
     theme.tile(g, box, art::colourOf(look), on);
     art::icon(g, box.reduced(size / 13), look, juce::Colour(on ? Theme::kBack : Theme::kText3));
     if (over || hasKeyboardFocus(true)) theme.focus(g, box.expanded(2));
@@ -92,14 +97,14 @@ class ChainBar::Tile : public juce::Button {
                                : !its.on                    ? juce::String("Bypassed")
                                                             : art::wordOf(its);
     names(g, its.name.upToFirstOccurrenceOf(" (", false, false), state, on || muted ? Theme::kText : Theme::kText3,
-          its.problem.isNotEmpty() || muted ? wrong : open() ? Theme::kText : Theme::kText2);
+          its.problem.isNotEmpty() || muted ? wrong : open() ? Theme::kText : Theme::kText2, 2 * in);
   }
 
   void names(juce::Graphics &g, const juce::String &name, const juce::String &under, juce::uint32 colour,
-             juce::uint32 dim) {
+             juce::uint32 dim, float less = 0) {
     if (!open() && id != kGuitar && bar_.pitch_ < kNamed) return;
     const Theme &theme = themeOf(*this);
-    const float width = static_cast<float>(getWidth()) - 4;
+    const float width = static_cast<float>(getWidth()) - 4 - less;
     theme.centred(g, name, theme.text(13, open()), open() ? Theme::kText : colour, x(), kWire + 42, width);
     theme.centred(g, under, theme.text(12), dim, x(), kWire + 60, width);
   }
@@ -135,9 +140,8 @@ void ChainBar::refresh() {
   place();
 }
 
-// At the end; in an empty chain beside the guitar, where the first block goes.
 juce::Point<float> ChainBar::plus() const {
-  return {tiles_.empty() ? 140 : static_cast<float>(getWidth()) - 82, kWire};
+  return {static_cast<float>(getWidth()) - 82, kWire};
 }
 
 void ChainBar::resized() { place(); }
@@ -193,16 +197,23 @@ void ChainBar::paint(juce::Graphics &g) {
 
   juce::Path path;
   path.startNewSubPath(86, kWire);
-  for (const auto &tile : tiles_) {
-    const float x = tile->getBounds().toFloat().getCentreX();
-    const Entry *its = desk_.rig().find(tile->id);
-    if (dragged_ != nullptr || its == nullptr) continue;
-    if (its->out || its->problem.isNotEmpty()) {  // round it
-      const float a = x - pitch_ / 2 + 5, b = x + pitch_ / 2 - 5, top = 4, r = std::min(kRound, pitch_ / 6);
-      path.lineTo(a - r, kWire);
-      path.quadraticTo(a, kWire, a, kWire - r);
-      path.lineTo(a, top + r);
-      path.quadraticTo(a, top, a + r, top);
+  const auto passed = [&](size_t at) {
+    const Entry *its = at < tiles_.size() ? desk_.rig().find(tiles_[at]->id) : nullptr;
+    return its != nullptr && (its->out || its->problem.isNotEmpty());
+  };
+  bool over = false;
+  for (size_t k = 0; k < tiles_.size() && dragged_ == nullptr; k++) {
+    const float x = tiles_[k]->getBounds().toFloat().getCentreX();
+    if (passed(k)) {  // round it, and in one go round several
+      const float a = x - pitch_ / 2 + kRoom, b = x + pitch_ / 2 - kRoom, top = 4, r = std::min(kRound, pitch_ / 6);
+      if (!over) {
+        path.lineTo(a - r, kWire);
+        path.quadraticTo(a, kWire, a, kWire - r);
+        path.lineTo(a, top + r);
+        path.quadraticTo(a, top, a + r, top);
+      }
+      over = passed(k + 1);
+      if (over) continue;
       path.lineTo(b - r, top);
       path.quadraticTo(b, top, b, top + r);
       path.lineTo(b, kWire - r);

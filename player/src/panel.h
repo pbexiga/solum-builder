@@ -39,12 +39,12 @@ class Panel : public juce::Component {
   void title(juce::Graphics &g, const juce::String &name, const juce::String &under, juce::uint32 colour,
              float width);
   const Entry *its() const { return id_ > 0 ? desk_.rig().find(id_) : nullptr; }
-  bool wide() const { return static_cast<float>(getWidth()) > kPanelWide; }
   float extra() const { return static_cast<float>(getHeight()) - kPanelHigh; }  // over the drawn height
 
   Desk &desk_;
   int id_ = kNothing;
   size_t page_ = 0;
+  float boxes_ = 0;  // the top of what to add
   juce::String made_;  // what the parts were made for
   std::vector<Placed> parts_;
 };

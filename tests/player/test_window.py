@@ -198,11 +198,11 @@ def test_nothing_in_the_chain(tmp_path: Path) -> None:
 
 
 def test_no_pedal_in_the_chain(tmp_path: Path) -> None:
-    """With an amp alone, its own box stays in reach, and the ones to add stand beside it."""
+    """With an amp alone only a pedal is offered, and the amp stays in reach."""
     for width, height in ((1280, 780), (1100, 670), (1920, 1080)):
         parts, _ = look(tmp_path, [amp()], f"--size={width}x{height}")
         assert_in_place(parts, width, height)
-        assert to_add(parts) == [PEDAL, EQ, "Amp: Replaces standard-random", CAB]
+        assert to_add(parts) == [PEDAL]
         assert {"Input", "Output", "Volume"} <= set(names(parts, "knob"))
 
 

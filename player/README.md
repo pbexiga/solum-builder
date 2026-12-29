@@ -54,7 +54,7 @@ Everything is as you left it the next time.
 | `app`, `window` | the program; the window as a whole: what's where, what's remembered, the menus |
 | `desk.h` | what the window's parts ask of it. A part shows the rig and changes it only through here |
 | `chain_bar`, `panel`, `boxes` | the chain; the open pedal, EQ or guitar; the amp's and the cab's boxes and Volume |
-| `add_block` | the four boxes of what can be added: in the window under the +, and in an empty player |
+| `add_block` | the boxes of what can be added: in the window under the +, in an empty player, and the pedal's alone when only that is missing |
 | `calm` | whether the system asks for no motion (`calm.mm` on a Mac) |
 | `layout` | where any number of knobs and switches stand in a panel |
 | `widgets` | a knob, the drawn switches, a footswitch |

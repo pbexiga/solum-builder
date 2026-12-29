@@ -141,6 +141,79 @@ def test_a_new_eq_changes_nothing(tmp_path: Path) -> None:
     assert_same(played(tmp_path, clip(), rig(tmp_path, {"kind": "eq"})), guitar() / OUT)
 
 
+# ---- the amp's EQ and the cab's cuts (D-1032) ----
+
+SLIDERS = {80: 7.7, 240: -3.0, 750: -7.2, 2200: 1.2, 6600: 6.7}
+SET = {f"eq {hertz}": db for hertz, db in SLIDERS.items()}
+
+
+def test_the_amps_eq_is_five_bells_after_it(tmp_path: Path) -> None:
+    volts = amped(guitar(), -3, 20)
+    for hertz, db in SLIDERS.items():
+        volts = filtered(*biquad("bell", hertz, db, q=0.87), volts)
+    controls = {"input": -3, "output": 20} | SET
+    assert_same(played(tmp_path, clip(), rig(tmp_path, amp(**controls))), volts / OUT)
+
+
+def test_a_slider_has_half_its_decibels_left_halfway_to_the_next() -> None:
+    """Which is what their width was chosen by. The hertz are three times one another."""
+    up, down = biquad("bell", 750, 12, q=0.87)
+    z = np.exp(-2j * np.pi * 750 * 3**0.5 / RATE * np.arange(3))
+    assert 20 * np.log10(abs(up @ z) / abs(down @ z)) == pytest.approx(6, abs=0.1)
+
+
+def test_switched_off_or_flat_the_amps_eq_is_not_there(tmp_path: Path) -> None:
+    """To the last bit. A preset from before there was one has none of its controls."""
+    before = played(tmp_path, clip(), rig(tmp_path, amp(output=20)))
+    assert_same(before, amped(guitar(), 0, 20) / OUT)
+    off = played(tmp_path, clip(), rig(tmp_path, amp(output=20, eq=1, **SET)))
+    flat = played(tmp_path, clip(), rig(tmp_path, amp(output=20, eq=0, **dict.fromkeys(SET, 0))))
+    assert np.array_equal(off, before)
+    assert np.array_equal(flat, before)
+
+
+def test_the_cabs_cuts(tmp_path: Path) -> None:
+    volts = filtered(*biquad("low cut", 80, q=2**-0.5), through_cab(guitar()))
+    volts = filtered(*biquad("high cut", 8000, q=2**-0.5), volts)
+    cuts = {"low cut": 80, "high cut": 8000}
+    assert_same(played(tmp_path, clip(), rig(tmp_path, speaker(tmp_path, **cuts))), volts / OUT)
+    ends = {"low cut": 20, "high cut": 20000}
+    without = played(tmp_path, clip(), rig(tmp_path, speaker(tmp_path)))
+    opened = played(tmp_path, clip(), rig(tmp_path, speaker(tmp_path, **ends)))
+    assert np.array_equal(opened, without)
+
+
+@pytest.mark.parametrize(
+    "what", ["eq off", "eq on", "a slider", "cuts in", "cuts out", "a high cut after a low"]
+)
+def test_the_eq_and_the_cuts_moved_while_it_plays(what: str, tmp_path: Path) -> None:
+    """No jump, and it ends as if it had been so from the start."""
+    cuts, none = {"low cut": 300, "high cut": 3000}, {"low cut": 20, "high cut": 20000}
+    before, moves, after = {
+        "eq off": (amp(**SET), [(2, 1)], amp()),
+        "eq on": (amp(eq=1, **SET), [(2, 0)], amp(**SET)),
+        "a slider": (amp(), [(5, 12)], amp(**{"eq 750": 12})),
+        "cuts in": (speaker(tmp_path), [(1, 300), (2, 3000)], speaker(tmp_path, **cuts)),
+        "a high cut after a low": (
+            speaker(tmp_path, **{"low cut": 300}),
+            [(2, 3000)],
+            speaker(tmp_path, **cuts),
+        ),
+        "cuts out": (speaker(tmp_path, **cuts), [(1, 20), (2, 20000)], speaker(tmp_path, **none)),
+    }[what]
+    events = [{"at": 0.5, "do": "turn", "block": 1, "control": k, "to": to} for k, to in moves]
+    was, ends = (played(tmp_path, held(), rig(tmp_path, each)) for each in (before, after))
+    ours = played(tmp_path, held(), rig(tmp_path, before, events=events))
+    assert np.array_equal(ours[: RATE // 2], was[: RATE // 2])
+    assert np.abs(ours[RATE:] - ends[RATE:]).max() < 1e-3 * np.abs(ends).max()
+    assert np.abs(ours[RATE:] - was[RATE:]).max() > 0.01 * np.abs(was).max()
+
+    def steps(y: Samples) -> float:
+        return float(np.abs(np.diff(y[RATE // 4 :])).max())
+
+    assert steps(ours) < 1.15 * max(steps(was), steps(ends))
+
+
 # ---- quality ----
 
 

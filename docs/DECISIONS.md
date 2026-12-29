@@ -3728,3 +3728,11 @@ Version 1 of the file, described in `player/docs/solum-file.md`. The draft of D-
 - **Windows inside the window** (`sheets`), so all of them can be tried without a screen; only menus and the choice of a file are the system's.
 - **Files dragged in:** a preset opens, a pedal goes between two blocks or in place of the one under it, an amp or a cab takes its place in the chain. It asks before it replaces.
 *Alternatives:* a database or a folder out of sight (nothing to back up by hand); keeping what wasn't saved from one start to the next (then nobody knows what the preset holds).
+
+**D-1032 — An EQ in the amp, two cuts in the cab** (2026-12-29) `project` `audio` `look`
+- **What** (the user): the amp has five sliders and a switch, after the capture; the cab a low and a high cut. Both are in their boxes, so the usual fixes need no EQ block. They're saved with the amp and the cab, in the preset or in the global pair.
+- **The sliders are a Mesa/Boogie's:** 80, 240, 750, 2200 and 6600 Hz, 12 dB either way ([the Mark Five's manual](https://manualslib.com/manual/519893/Mesa-Boogie-Mark-Five.html?page=33), [the Five-Band Graphic's](https://www.gibson.com/cdn/shop/files/five-band_140401.pdf)). It isn't a model of Mesa's circuit, whose coils aren't documented: the bands are the EQ block's bells, with a Q of 0.87, ours. That leaves each half its decibels halfway to the next slider, the hertz being three times one another.
+- **The cuts are the EQ block's:** 12 dB an octave, 20 Hz to 1 kHz and 1 to 20 kHz. No switch: the end of the range is *Off*, where they start.
+- **What changes nothing isn't worked out**, in the EQ block too: a flat band, a cut that's off, the five when they're switched off. The sound is then the same to the last bit, so a preset from before sounds as it did. No new format number: a control that isn't in the file is where it starts.
+- **A fader moves with the mouse from where it is** and never leaps to a click: a slip on stage would be 12 dB.
+*Alternatives:* an EQ in the cab too (two EQs side by side; the cuts are what a cab needs); a switch for the cuts (one more thing to look at for what the end of the slider says).

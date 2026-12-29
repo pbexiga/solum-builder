@@ -41,6 +41,7 @@ class Lever : public Thrown {
   float row() const { return names_ == Names::beside ? 21.0f : 17.0f; }
   Area slot() const {
     const float height = row() * static_cast<float>(count()) + 6, wide = static_cast<float>(getWidth());
+    if (names_ == Names::only) return {wide / 2 - 8.5f, 4, 17, 36};
     if (names_ == Names::beside) return {0, (static_cast<float>(getHeight()) - 20 - height) / 2, 24, height};
     return {wide / 2 - 10, static_cast<float>(getHeight()) - 40 - height, 20, height};
   }
@@ -54,9 +55,11 @@ class Lever : public Thrown {
     const Theme &theme = themeOf(*this);
     const Area in = slot();
     const float wide = static_cast<float>(getWidth());
-    theme.lever(g, in, count(), at(), true);
+    theme.lever(g, in, count(), at(), names_ != Names::only || at() == 0);
     if (over || press_.hasKeyboardFocus(true)) theme.focus(g, in);
-    if (names_ == Names::beside) {
+    if (names_ == Names::only) {
+      theme.centred(g, position(), theme.text(11), at() == 0 ? Theme::kText : Theme::kText2, wide / 2, in.getBottom() + 29, wide);
+    } else if (names_ == Names::beside) {
       for (int k = 0; k < count(); k++)
         theme.write(g, control_.positions[k], theme.text(12, k == at()),
                     k == at() ? Theme::kText : Theme::kText2, 31,
@@ -170,7 +173,7 @@ juce::String sayPlace(const Control &control) {
   if ((control.ref == "low cut" && control.at <= control.low) ||
       (control.ref == "high cut" && control.at >= control.high))
     return "Off";
-  if (control.at >= 1000) return juce::String(control.at / 1000, 2) + " k" + control.unit;
+  if (control.at >= 1000) return juce::String(control.at / 1000, control.at >= 10000 ? 1 : 2) + " k" + control.unit;
   return juce::String(juce::roundToInt(control.at)) + " " + control.unit;
 }
 
@@ -184,14 +187,10 @@ double readPlace(const Control &control, const juce::String &typed) {
   return control.held(value);
 }
 
-Knob::Knob(const Control &control, float radius, bool small, std::function<void(double)> turned)
-    : control_(control), radius_(radius), small_(small) {
+Turned::Turned(const Control &control, std::function<void(double)> turned) : control_(control) {
   slider_.setName(control.name);
   slider_.setTitle(control.name);
-  slider_.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
   slider_.setTextBoxStyle(juce::Slider::NoTextBox, true, 0, 0);
-  slider_.setRotaryParameters(1.25f * juce::MathConstants<float>::pi,
-                              2.75f * juce::MathConstants<float>::pi, true);
   slider_.setRange(control.low, control.high, isPercent(control) ? .001 : control.unit == "dB" ? .1 : 1);
   if (control.unit == "Hz") slider_.setSkewFactorFromMidPoint(std::sqrt(control.low * control.high));
   slider_.setDoubleClickReturnValue(true, control.usual);
@@ -219,36 +218,95 @@ Knob::Knob(const Control &control, float radius, bool small, std::function<void(
   };
   addAndMakeVisible(slider_);
   addAndMakeVisible(figure_);
-  say();
 }
 
-void Knob::say() { figure_.setText(sayPlace(control_), juce::dontSendNotification); }
-
-void Knob::show(double at) {
+void Turned::show(double at) {
   if (slider_.isMouseButtonDown()) return;
   control_.at = at;
   slider_.setValue(at, juce::dontSendNotification);
   if (!figure_.isBeingEdited()) say();
 }
 
+Knob::Knob(const Control &control, float radius, Words words, std::function<void(double)> turned)
+    : Turned(control, std::move(turned)), radius_(radius), words_(words) {
+  slider_.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
+  slider_.setRotaryParameters(1.25f * juce::MathConstants<float>::pi,
+                              2.75f * juce::MathConstants<float>::pi, true);
+  if (words == Words::beside) figure_.setJustificationType(juce::Justification::centredLeft);
+  say();
+}
+
 void Knob::centre(Point at, float width, float words) {
-  const float high = radius_ + 5, low = radius_ + (words > 0 ? words : small_ ? 36 : 46);
-  setBounds(Area(at.x - width / 2, at.y - high, width, high + low).toNearestInt());
+  const float high = radius_ + 5, low = radius_ + (words > 0 ? words : words_ == Words::small ? 36 : 46);
+  if (words_ == Words::beside) setBounds(Area(at.x - high, at.y - high, 2 * high + 9 + width, 2 * high).toNearestInt());
+  else setBounds(Area(at.x - width / 2, at.y - high, width, high + low).toNearestInt());
 }
 
 void Knob::resized() {
   const float r = radius_ + 5;
+  figure_.setFont(themeOf(*this).figures(words_ == Words::under ? 13.0f : 12.0f));
+  if (words_ == Words::beside) {
+    slider_.setBounds(Area(0, 0, 2 * r, 2 * r).toNearestInt());
+    figure_.setBounds(getLocalBounds().withTrimmedLeft(juce::roundToInt(2 * r + 9)).withY(juce::roundToInt(r + 2)).withHeight(18));
+    return;
+  }
   const float x = static_cast<float>(getWidth()) / 2;
   slider_.setBounds(Area(x - r, 0, 2 * r, 2 * r).toNearestInt());
-  figure_.setFont(themeOf(*this).figures(small_ ? 12.0f : 13.0f));
   figure_.setBounds(getLocalBounds().removeFromBottom(18).withSizeKeepingCentre(std::min(getWidth(), 64), 18));
 }
 
 void Knob::paint(juce::Graphics &g) {
   const Theme &theme = themeOf(*this);
-  const float width = static_cast<float>(getWidth());
-  theme.centred(g, control_.name, theme.text(small_ ? 12.5f : 14.0f), Theme::kText, width / 2,
-                static_cast<float>(getHeight()) - (small_ ? 19.0f : 22.0f), width);
+  const float width = static_cast<float>(getWidth()), r = radius_ + 5;
+  if (words_ == Words::beside)
+    return theme.write(g, control_.name, theme.text(13), Theme::kText, 2 * r + 9, r - 1, width - 2 * r - 9);
+  const bool small = words_ == Words::small;
+  theme.centred(g, control_.name, theme.text(small ? 12.5f : 14.0f), Theme::kText, width / 2,
+                static_cast<float>(getHeight()) - (small ? 19.0f : 22.0f), width);
+}
+
+// ---- a fader ----
+
+namespace {
+constexpr float kThumb = Theme::kFaderThumb / 2;
+constexpr float kOver = 24, kUnderBand = 24, kUnder = 42;  // the words', from the ends of its way
+}  // namespace
+
+Fader::Fader(const Control &control, bool band, std::function<void(double)> turned)
+    : Turned(control, std::move(turned)), band_(band) {
+  slider_.setSliderStyle(juce::Slider::LinearVertical);
+  slider_.setSliderSnapsToMousePosition(false);  // it's dragged from where it is, never leaps
+  if (band) figure_.setColour(juce::Label::textColourId, juce::Colour(Theme::kText));
+  say();
+}
+
+juce::String Fader::figure() const {
+  if (!band_) return Turned::figure();
+  const juce::String db(control_.at, 1);
+  return control_.at >= .05 ? "+" + db : control_.at > -.05 ? juce::String("0.0") : db;
+}
+
+void Fader::place(float x, float top, float bottom, float width) {
+  slider_.setMouseDragSensitivity(juce::roundToInt(bottom - top));  // it stays under the mouse
+  const float over = band_ ? kOver : kThumb;
+  setBounds(Area(x - width / 2, top - over, width, bottom - top + over + (band_ ? kUnderBand : kUnder)).toNearestInt());
+}
+
+void Fader::resized() {
+  const auto all = getLocalBounds();
+  const int over = juce::roundToInt((band_ ? kOver : kThumb) - kThumb), under = juce::roundToInt((band_ ? kUnderBand : kUnder) - kThumb);
+  slider_.setBounds(all.withTrimmedTop(over).withTrimmedBottom(under).withSizeKeepingCentre(28, all.getHeight() - over - under));
+  figure_.setFont(themeOf(*this).figures(band_ ? 11.0f : 12.0f));
+  figure_.setBounds(band_ ? all.withHeight(18) : all.withTop(all.getBottom() - 18));
+}
+
+void Fader::paint(juce::Graphics &g) {
+  const Theme &theme = themeOf(*this);
+  const float width = static_cast<float>(getWidth()), foot = static_cast<float>(getHeight());
+  if (band_)
+    theme.centred(g, control_.name.replace(" kHz", "k").replace(" Hz", ""), theme.text(11), Theme::kText2, width / 2, foot - 4, width);
+  else
+    theme.centred(g, control_.name, theme.text(13), Theme::kText, width / 2, foot - 20, width);
 }
 
 // ---- the rest ----

@@ -1,10 +1,19 @@
 #include "boxes.h"
 
+#include "amp.h"
 #include "art.h"
+#include "cab.h"
 
 namespace player {
 namespace {
 using Area = juce::Rectangle<float>;
+
+// Where things are in the two boxes, from their left.
+constexpr float kFoot = 53, kCabFoot = 43;  // the On switch, from the right
+constexpr float kBand = 228, kBands = 44;   // the EQ's first slider, and from one to the next
+constexpr float kBandTop = 82, kBandFoot = 136;
+constexpr float kEqMiddle = kBand + 2 * kBands, kEqSwitch = 449;
+constexpr float kOff = .4f;  // how much is left of the EQ's sliders when it's off
 
 Control volumeControl() {
   Control out;
@@ -33,8 +42,15 @@ void Box::refresh() {
     build(block);
     resized();
   }
+  setTooltip(block == nullptr || block->instead.isEmpty() ? juce::String() : block->name + ", instead of " + block->instead);
   if (block != nullptr) {
-    for (size_t k = 0; k < knobs_.size(); k++) knobs_[k]->show(block->controls[k].at);
+    for (size_t k = 0; k < turned_.size(); k++)
+      if (turned_[k] != nullptr) turned_[k]->show(block->controls[k].at);
+    if (eq_ != nullptr) {
+      const double at = block->controls[Amp::eqSwitch].at;
+      eq_->show(at);
+      for (size_t k = Amp::firstBand; k < turned_.size(); k++) turned_[k]->setAlpha(at > .5 ? kOff : 1.0f);
+    }
     if (on_ != nullptr) {
       on_->show(block->on, {block->on ? "On" : "Off"});
       on_->setEnabled(!block->out);
@@ -43,8 +59,23 @@ void Box::refresh() {
   repaint();
 }
 
+juce::String Box::said(const Entry &block) const {
+  juce::StringArray out;
+  if (block.out) out.add("Taken out");
+  // what it's instead of only where there's room for it: it's in the tooltip too
+  const juce::String instead = "Global, instead of " + block.instead;
+  const auto wide = [&](const juce::String &words, const juce::Font &font) { return juce::GlyphArrangement::getStringWidth(font, words); };
+  const Theme &theme = themeOf(*this);
+  if (block.global)
+    out.add(block.instead.isNotEmpty() && !block.out &&
+                    wide(block.name, theme.title(19, false)) + wide(instead, theme.text(12)) + 140 < static_cast<float>(getWidth())
+                ? instead : juce::String("Global"));
+  return out.joinIntoString(", ");
+}
+
 void Box::build(const Entry *block) {
-  knobs_.clear();
+  turned_.clear();
+  eq_.reset();
   on_.reset();
   dots_.reset();
   first_.reset();
@@ -66,10 +97,22 @@ void Box::build(const Entry *block) {
     addAndMakeVisible(*second_);
     return;
   }
+  const bool amp = kind_ == Kind::amp;
   for (size_t k = 0; k < block->controls.size(); k++) {
-    knobs_.push_back(std::make_unique<Knob>(block->controls[k], 30.0f, false,
-                                            [this, id, k](double place) { desk_.turn(id, k, place); }));
-    addAndMakeVisible(*knobs_.back());
+    const Control &control = block->controls[k];
+    const auto turn = [this, id, k](double place) { desk_.turn(id, k, place); };
+    turned_.emplace_back();
+    if (control.isSwitch()) {
+      eq_ = makeSwitch(control, Names::only, [this, turn](double place) {
+        turn(place);
+        refresh();
+      });
+      addAndMakeVisible(*eq_);
+      continue;
+    }
+    if (k < static_cast<size_t>(amp ? int{Amp::firstBand} : int{Cab::lowCut})) turned_.back() = std::make_unique<Knob>(control, 20.0f, Knob::Words::beside, turn);
+    else turned_.back() = std::make_unique<Fader>(control, amp, turn);
+    addAndMakeVisible(*turned_.back());
   }
   on_ = std::make_unique<Foot>(kind_ == Kind::amp ? "Amp on" : "Cab on", 21.0f);
   on_->onClick = [this, id] {
@@ -84,9 +127,20 @@ void Box::build(const Entry *block) {
 
 void Box::resized() {
   const float wide = static_cast<float>(getWidth());
-  for (size_t k = 0; k < knobs_.size(); k++)
-    knobs_[k]->centre({wide - 52 - 106 * static_cast<float>(knobs_.size() - k), 88}, 100);
-  if (on_ != nullptr) on_->centre({wide - 52, 92}, 90);
+  const auto knob = [&](size_t k, float x, float y, float words) { static_cast<Knob &>(*turned_[k]).centre({x, y}, words); };
+  const auto fader = [&](size_t k, float x, float top, float foot, float width) { static_cast<Fader &>(*turned_[k]).place(x, top, foot, width); };
+  if (eq_ != nullptr) {
+    knob(Amp::input, 48, 77, 84);
+    knob(Amp::output, 48, 136, 84);
+    for (size_t k = Amp::firstBand; k < turned_.size(); k++)
+      fader(k, kBand + kBands * static_cast<float>(k - Amp::firstBand), kBandTop, kBandFoot, kBands);
+    eq_->setBounds(Area(kEqSwitch - 20, 87, 40, 76).toNearestInt());
+  } else if (!turned_.empty()) {
+    knob(Cab::level, 48, 99, 56);
+    fader(Cab::lowCut, 184, 62, 116, 66);
+    fader(Cab::highCut, 250, 62, 116, 66);
+  }
+  if (on_ != nullptr) on_->centre({wide - (kind_ == Kind::amp ? kFoot : kCabFoot), 93}, 76);
   if (dots_ != nullptr) dots_->setBounds(getWidth() - 46, 18, 28, 26);
   if (first_ != nullptr) first_->setBounds(24, 116, 90, 30);
   if (second_ != nullptr) second_->setBounds(122, 116, 80, 30);
@@ -111,8 +165,13 @@ void Box::paint(juce::Graphics &g) {
     theme.write(g, kind_ == Kind::amp ? "A NAM capture (.nam)" : "An impulse response (.wav)", theme.text(12), Theme::kText2, 24, 64, 340);
     return;
   }
-  theme.write(g, block->name, theme.title(19, false), block->out ? Theme::kText3 : Theme::kText, 24, 36, all.getWidth() - 200);
-  if (block->out) theme.write(g, "Taken out", theme.text(12), Theme::kText2, all.getWidth() - 156, 35, 100, juce::Justification::right);
+  const bool lit = block->on && !block->out && !wrong;
+  art::icon(g, Area(44, 44).withCentre({kind_ == Kind::amp ? 38.0f : 37.0f, 30}), art::lookOf(*block), juce::Colour(lit ? Theme::kText2 : Theme::kEdge), 1.75f);
+  const juce::Font title = theme.title(19, false), small = theme.text(12);
+  const juce::String more = said(*block);
+  const float room = all.getWidth() - 62 - 54, wants = more.isEmpty() ? 0 : juce::GlyphArrangement::getStringWidth(small, more) + 14;
+  theme.write(g, block->name, title, block->out ? Theme::kText3 : Theme::kText, 62, 36, room - wants);
+  if (wants > 0) theme.write(g, more, small, Theme::kText2, 62 + room - wants, 35, wants, juce::Justification::right);
   if (wrong) {
     theme.write(g, juce::String::charToString(0x25b2) + (block->missing ? " File not found" : " Can't be played"), theme.text(13),
                 Theme::kWarning, 24, 64, 400);
@@ -120,16 +179,21 @@ void Box::paint(juce::Graphics &g) {
                 theme.text(12), Theme::kText2, 24, 86, all.getWidth() - 48);
     return;
   }
-  if (block->global)
-    theme.write(g, block->instead.isEmpty() ? juce::String("Global") : "Global, instead of " + block->instead, theme.text(12), Theme::kText2, 24, 56,
-                all.getWidth() - 48);
-  const bool lit = block->on && !block->out;
-  art::icon(g, Area(92, 92).withCentre({72, 108}), art::lookOf(*block), juce::Colour(lit ? Theme::kText2 : Theme::kEdge), 1.6f);
+  theme.divide(g, all.getWidth() - (kind_ == Kind::amp ? 106 : 84), 50, 160);
+  theme.divide(g, kind_ == Kind::amp ? 172 : 142, 50, 160);
+  if (kind_ == Kind::amp) {
+    theme.centred(g, "5-band EQ", theme.text(13), Theme::kText, kEqMiddle, 53, 100);
+    theme.write(g, "dB", theme.text(10), Theme::kText3, 184, 72, 20, juce::Justification::horizontallyCentred);
+    theme.write(g, "Hz", theme.text(10), Theme::kText3, 184, 156, 20, juce::Justification::horizontallyCentred);
+    const float dashes[] = {2, 3};
+    g.setColour(juce::Colour(Theme::kText2).withAlpha(.55f));
+    g.drawDashedLine({kBand - 20, (kBandTop + kBandFoot) / 2, kBand + 4 * kBands + 20, (kBandTop + kBandFoot) / 2}, dashes, 2);
+  }
   if (block->out) theme.dashed(g, all.reduced(5), Theme::kText3);
 }
 
 VolumeBox::VolumeBox(Desk &desk)
-    : desk_(desk), knob_(volumeControl(), 41.0f, false, [this](double db) { desk_.change([db](Rig &rig) { rig.setVolume(db); }); }),
+    : desk_(desk), knob_(volumeControl(), 41.0f, Knob::Words::under, [this](double db) { desk_.change([db](Rig &rig) { rig.setVolume(db); }); }),
       whose_({"Preset", "Global"}, false, [this](int which) { desk_.setGlobal(which == 1); }) {
   whose_.button(0).setTooltip("The amp and cab saved in the preset");
   whose_.button(1).setTooltip("Your own amp and cab, the same with every preset");

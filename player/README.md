@@ -49,6 +49,8 @@ A preset has everything in it, so it opens on any computer with solum-player.
 - **Take out** takes the pedal out of the chain for a moment, as if it weren't there.
 - **Quality:** *CPU saver* takes a bit over half the work, and 31 samples less delay. Loud high notes get more false tones: the harder a circuit clips, the more you may hear, and on a mild overdrive perhaps nothing ([where to listen](../engine/docs/how-it-works.md#light-mode)). *Default* is *High fidelity* for now.
 
+**The amp's and the cab's boxes** work whichever block is open. The amp's *5-band EQ* comes after the capture, with the sliders of a Mesa/Boogie: 12 dB either way at 80, 240, 750, 2200 and 6600 Hz, and a switch to hear it without them. The cab has a *Low cut* and a *High cut*, off at the end of their ranges. A double click puts any slider back.
+
 **The guitar**, first in the chain, is for pedals that react to it, fuzzes mostly. You can leave it alone: it starts buffered, going in as it comes. A fuzz loads the pickup it's plugged into, which changes its sound, and your interface keeps your real pickup from feeling that, so buffered it's much louder and brighter.
 - **Pickup**: the one in your guitar. The player takes your pickup's own tone out and lets the first pedal that's on load a simulated one like it instead, as Solum Builder's renders do. It doesn't make one guitar sound like another. When an amp, a cab, an EQ or a buffered bypass comes first, nothing loads it.
 - **Volume pot**: your guitar's. It starts at the usual value for the pickup.
@@ -72,6 +74,7 @@ A preset has everything in it, so it opens on any computer with solum-player.
 | `amp` | a NAM capture, through NAM's own C++ core |
 | `cab`, `wav` | an impulse response at unit energy; reading WAVs and changing their rate |
 | `eq` | the built-in EQ, a block like the others |
+| `filters` | the bands of any equaliser: that one's, the amp's five sliders and the cab's two cuts (D-1032) |
 | `levels.h`, `load.h` | volts and dBu, a gain that moves smoothly; what it all costs |
 | `sound`, `sound_card` | the rig at the sound card; choosing the card |
 | `app`, `window` | the program; the window as a whole: what's where, what's remembered, the menus |
@@ -83,7 +86,7 @@ A preset has everything in it, so it opens on any computer with solum-player.
 | `add_block` | the boxes of what can be added: in the window under the +, in an empty player, and the pedal's alone when only that is missing |
 | `calm` | whether the system asks for no motion (`calm.mm` on a Mac) |
 | `layout` | where any number of knobs and switches stand in a panel |
-| `widgets` | a knob, the drawn switches, a footswitch |
+| `widgets` | a knob, a fader, the drawn switches, a footswitch |
 | `theme`, `art` | every colour, letter and shape (another theme is another one of these); a type's colour, art and icon |
 | `render` | `solum-player-render`: a WAV through the same rig, with no sound card, and changes made to it on the way |
 | `look` | `solum-player-look`: a picture of the window with a rig in it, and what's where, with no screen: for the tests and the guide |

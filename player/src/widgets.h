@@ -19,25 +19,51 @@ juce::String sayPlace(const Control &control);
 // What was typed there; where it is already when it isn't a number.
 double readPlace(const Control &control, const juce::String &typed);
 
-// A knob with its name and its figure under it. The figure can be typed.
-class Knob : public juce::Component {
+// What's turned or slid to a place, with its figure, which can be typed.
+class Turned : public juce::Component {
+ public:
+  void show(double at);
+
+ protected:
+  Turned(const Control &control, std::function<void(double)> turned);
+  virtual juce::String figure() const { return sayPlace(control_); }
+  void say() { figure_.setText(figure(), juce::dontSendNotification); }
+  Control control_;
+  juce::Slider slider_;
+  juce::Label figure_;
+};
+
+// A knob with its name and its figure under it, or beside it.
+class Knob : public Turned {
  public:
   // `small`: the names and figures a size down, for two rows.
-  Knob(const Control &control, float radius, bool small, std::function<void(double)> turned);
-  void show(double at);
+  enum class Words { under, small, beside };
+  Knob(const Control &control, float radius, Words words, std::function<void(double)> turned);
   void resized() override;
   void paint(juce::Graphics &g) override;
   // It, with the centre of the knob there and names at most `width` wide; `words`: how far they
   // reach under it, if not as usual.
+  // Beside it, `width` is the words' own.
   void centre(juce::Point<float> at, float width, float words = 0);
 
  private:
-  void say();
-  Control control_;
   const float radius_;
-  const bool small_;
-  juce::Slider slider_;
-  juce::Label figure_;
+  const Words words_;
+};
+
+// An upright slider: one of an equaliser's, its dB over it and its hertz under it, or one with its
+// name and its figure under it.
+class Fader : public Turned {
+ public:
+  Fader(const Control &control, bool band, std::function<void(double)> turned);
+  void resized() override;
+  void paint(juce::Graphics &g) override;
+  // Its middle, and the ends of its way.
+  void place(float x, float top, float bottom, float width);
+
+ private:
+  juce::String figure() const override;
+  const bool band_;
 };
 
 // A drawn switch.
@@ -59,8 +85,9 @@ class Thrown : public juce::Component {
   std::function<void(double)> put_;
 };
 
-// How much is written by a switch: every position beside it, or only the one it's in, under it.
-enum class Names { beside, under };
+// How much is written by a switch: every position beside it, or only the one it's in, under it;
+// `only`: that and not its name.
+enum class Names { beside, under, only };
 std::unique_ptr<Thrown> makeSwitch(const Control &control, Names names, std::function<void(double)> put);
 int dipLevers(const Control &control);  // 0: it isn't one
 

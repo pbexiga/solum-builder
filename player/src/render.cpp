@@ -17,9 +17,10 @@ namespace {
 const char *const kUsage =
     "usage: solum-player-render IN.wav OUT.wav [options]\n"
     "  --pedal=FILE.solum  --amp=FILE.nam  --cab=FILE.wav\n"
-    "  --knob=NAME:PERCENT   a pedal's knob, instead of where it's drawn (as often as needed)\n"
-    "  --turn=NAME:PERCENT   the same, turned there halfway through\n"
-    "  --pickup=NAME         the guitar's, of those in the file (Off)\n"
+    "  --set=NAME:PLACE      a pedal's knob (percent) or switch (its position's name), instead of\n"
+    "                        where it's drawn (as often as needed)\n"
+    "  --turn=NAME:PLACE     the same, put there halfway through\n"
+    "  --pickup=NAME         the guitar's (none: buffered)\n"
     "  --pot=NAME            its volume pot: 250k, 500k or 1M (the pickup's usual one)\n"
     "  --guitar-volume=PERCENT, --turn-guitar=PERCENT  the pot's place, and halfway through\n"
     "  --light               the engine's light mode\n"
@@ -39,19 +40,27 @@ double number(const juce::ArgumentList &args, const char *option, double otherwi
   return given.isEmpty() ? otherwise : given.getDoubleValue();
 }
 
-// Each `option`'s knob, by its place in the pedal, and where to turn it (0 to 1).
-std::vector<std::pair<size_t, double>> knobs(const player::PedalFile &pedal, const char *option,
-                                             const juce::ArgumentList &args) {
+// Each `option`'s knob or switch, by its place in the pedal's file, and where to put it.
+std::vector<std::pair<size_t, double>> controls(const player::PedalFile &pedal, const char *option,
+                                                const juce::ArgumentList &args) {
   std::vector<std::pair<size_t, double>> out;
   for (const juce::ArgumentList::Argument &arg : args.arguments) {
     if (!arg.isLongOption(option)) continue;
     const juce::String setting = arg.getLongOptionValue();
     const juce::String name = setting.upToLastOccurrenceOf(":", false, false);
-    size_t k = 0;
-    while (k < pedal.knobs.size() && pedal.knobs[k].name != name) k++;
-    if (k == pedal.knobs.size())
-      throw std::runtime_error("The pedal has no knob called " + name.toStdString() + ".");
-    out.emplace_back(k, setting.fromLastOccurrenceOf(":", false, false).getDoubleValue() / 100);
+    const juce::String place = setting.fromLastOccurrenceOf(":", false, false);
+    const size_t k = pedal.controlCalled(name);
+    if (k == pedal.controls.size())
+      throw std::runtime_error("The pedal has no knob or switch called " + name.toStdString() + ".");
+    const juce::StringArray &positions = pedal.controls[k].positions;
+    if (positions.isEmpty()) {
+      out.emplace_back(k, place.getDoubleValue() / 100);
+    } else {
+      if (!positions.contains(place))
+        throw std::runtime_error(name.toStdString() + " has no position called " +
+                                 place.toStdString() + ".");
+      out.emplace_back(k, positions.indexOf(place));
+    }
   }
   return out;
 }
@@ -85,13 +94,12 @@ void render(const juce::ArgumentList &args) {
   std::shared_ptr<player::Pedal> pedal;
   if (const juce::String path = args.getValueForOption("--pedal"); path.isNotEmpty()) {
     player::PedalFile drawn = player::readPedalFile(file(path));
-    player::Plugged plugged;
-    plugged.guitar = drawn.guitarCalled(args.getValueForOption("--pickup"));
-    plugged.pot = drawn.potCalled(args.getValueForOption("--pot"), plugged.guitar);
-    plugged.volume = number(args, "--guitar-volume", 100) / 100;
-    for (const auto &[k, at] : knobs(drawn, "knob", args)) drawn.knobs[k].at = at;
+    const player::Guitar guitar =
+        player::guitarCalled(args.getValueForOption("--pickup"), args.getValueForOption("--pot"),
+                             number(args, "--guitar-volume", 100) / 100);
+    for (const auto &[k, at] : controls(drawn, "set", args)) drawn.controls[k].at = at;
     blocks.push_back(pedal = std::make_shared<player::Pedal>(
-        std::move(drawn), plugged,
+        std::move(drawn), guitar,
         args.containsOption("--light") ? player::Mode::light : player::Mode::normal));
   }
   const juce::String capture = args.getValueForOption("--amp");
@@ -117,7 +125,7 @@ void render(const juce::ArgumentList &args) {
   for (int j = 0; j < length; j += buffer) {
     if (!turned && j >= length / 2) {
       turned = true;
-      const auto turns = knobs(pedal->file(), "turn", args);
+      const auto turns = controls(pedal->file(), "turn", args);
       for (const auto &[k, at] : turns) pedal->turn(k, at);
       const bool guitar = args.containsOption("--turn-guitar");
       if (guitar) pedal->turnGuitar(number(args, "--turn-guitar", 100) / 100);

@@ -31,12 +31,13 @@ from solum.circuit.schema import (
     Part,
     Pot,
     Regulator,
+    Switch,
     Timer,
     Triode,
 )
 from solum.circuit.timer import timer_wiring
 from solum.models import Model, ModelCard, ModelLibrary, parse_model_cards
-from solum.netlist import Ac, element_name, generate_netlist, spice_number
+from solum.netlist import Ac, contact_ohms, element_name, generate_netlist, spice_number
 from solum.realtime.cards import (
     THERMAL_VOLTS,
     OpampNumbers,
@@ -83,14 +84,19 @@ class ElementList:
 
 
 def knob_ohms(circuit: Circuit) -> dict[str, float]:
-    """Each pot's two resistors by their name in the element list, at the pot's rotation:
-    the names are the engine's knobs, the ohms what a turned knob hands it."""
+    """What a hand can change, by its resistors' names in the element list: each pot's two at
+    its rotation, and a switch's contacts at its position (D-1024). The names are the engine's
+    knobs, the ohms what one turned or thrown hands it."""
     out: dict[str, float] = {}
     skipped = left_out(circuit, connect(circuit))
     for p in circuit.parts:
-        if isinstance(p, Pot) and p.ref not in skipped:
+        if p.ref in skipped:
+            continue
+        if isinstance(p, Pot):
             halves = pot_resistances(parse_value(p.value), p.rotation, p.taper)
             out |= {element_name("R", p.ref, s): r for s, r in zip("ab", halves, strict=True)}
+        elif isinstance(p, Switch):
+            out |= contact_ohms(p)
     return out
 
 

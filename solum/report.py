@@ -7,7 +7,7 @@ from typing import Any
 
 from solum.analysis.measures import corner_3db, gain_at, peak
 from solum.analysis.signal import NodeStats
-from solum.circuit.schema import Circuit, Pot
+from solum.circuit.schema import Circuit, Pot, Switch
 from solum.realtime.check import HARD, HARMONICS_DB, LOUD, RESPONSE_DB, TONE, Cost, LiveCheck
 from solum.simulate import AcResult, OpResult, TranResult
 from solum.units import format_value
@@ -142,17 +142,20 @@ def live_text(check: LiveCheck, circuit: Circuit) -> str:
         )
     lines.append("What does it cost? (share of one core of this computer)")
     lines.append(f"  Knobs as drawn: {_cost(check.drawn)}")
-    if check.dearest_knobs:
+    if check.dearest_knobs or check.dearest_switches:
         lines.append(f"  At its dearest: {_cost(check.dearest)}")
-        lines.append(f"    with {_knobs(check.dearest_knobs, circuit)}")
-    lines.append(f"Does it stand hard inputs? ({HARD:g} V, {check.settings} knob settings)")
+        lines.append(f"    with {_set(check.dearest_knobs, check.dearest_switches, circuit)}")
+    tried = f"{check.settings} knob settings"
+    if check.positions:
+        tried += f", {check.positions + 1} switch settings"
+    lines.append(f"Does it stand hard inputs? ({HARD:g} V, {tried})")
     if not check.troubles:
         lines.append("  Yes: the engine could follow it everywhere.")
         return "\n".join(lines)
     lines.append(f"  Not everywhere: {len(check.troubles)} went wrong. The first few:")
     for t in check.troubles[:MOST_TROUBLES]:
         what = f"{t.input}: the output was muted" if t.input else "no resting voltages found"
-        lines.append(f"  {what}, with {_knobs(t.knobs, circuit)}")
+        lines.append(f"  {what}, with {_set(t.knobs, t.switches, circuit)}")
     return "\n".join(lines)
 
 
@@ -168,6 +171,11 @@ def _cost(cost: Cost) -> str:
     return f"{cost.usual:.0%}, {cost.busiest:.0%} in its busiest moment"
 
 
-def _knobs(knobs: Mapping[str, float], circuit: Circuit) -> str:
-    names = {p.knob: p.label or p.knob for p in circuit.parts if isinstance(p, Pot)}
-    return ", ".join(f"{names[k]} at {turn:.0%}" for k, turn in knobs.items()) or "no knobs"
+def _set(knobs: Mapping[str, float], switches: Mapping[str, int], circuit: Circuit) -> str:
+    pots = {p.knob: p.label or p.knob for p in circuit.parts if isinstance(p, Pot)}
+    thrown = {p.switch: p for p in circuit.parts if isinstance(p, Switch)}
+    said = [f"{pots[k]} at {turn:.0%}" for k, turn in knobs.items()]
+    for ref, position in switches.items():
+        switch = thrown[ref]
+        said.append(f"{switch.label or ref} at {switch.position_names[position]}")
+    return ", ".join(said) or "no knobs"

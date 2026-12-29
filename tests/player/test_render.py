@@ -2,9 +2,11 @@
 cab through `solum-player-render` and through solum-engine and `solum.audio.render` in Python.
 Run by `make player-test`, after `make player`; never in `make check`."""
 
+import itertools
 import json
 import math
 import subprocess
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -21,7 +23,7 @@ from solum.models import load_models
 from solum.netlist import input_part
 from solum.realtime.check import Player
 from solum.realtime.native import LIGHT, Samples, load_library
-from solum.realtime.pedal import compile_guitars, player_file
+from solum.realtime.pedal import buffered, compile_pedal, player_file
 from solum.sim.native import NativeNgspice, native_engine
 from solum.simulate import Simulator
 
@@ -85,21 +87,25 @@ def assert_same(ours: Samples, theirs: Samples) -> None:
 
 def pedal_file(sim: Simulator, name: str, folder: Path) -> Path:
     circuit = load_circuit(ROOT / "library" / "starters" / f"{name}.json")
-    guitars = compile_guitars(sim, circuit, pickup_guide(ROOT / "library"))
-    file = player_file(guitars, load_library().version)
+    file = player_file(compile_pedal(sim, buffered(circuit)), load_library().version)
     path = folder / f"{name}.solum"
     path.write_text(json.dumps(file))
     return path
 
 
 def through_pedal(
-    sim: Simulator, name: str, volts: Samples, oversampling: int = 0, **turned: float
+    sim: Simulator,
+    name: str,
+    volts: Samples,
+    oversampling: int = 0,
+    positions: Mapping[str, int] | None = None,
+    **turned: float,
 ) -> Samples:
     """The pedal's output as a render hears it, less its volts at rest."""
     circuit = load_circuit(ROOT / "library" / "starters" / f"{name}.json")
     player = Player(sim, circuit, rate=RATE, oversampling=oversampling)
-    if turned:
-        player.turn(turned)
+    if turned or positions:
+        player.turn(turned, positions)
     resting = player.play(np.zeros(256))[-1]
     return player.play(volts) - resting
 
@@ -192,13 +198,63 @@ def test_knobs_turned_before_and_while_playing(sim: Simulator, tmp_path: Path) -
     there = {names["Distortion"]: 0.9, names["Tone"]: 0.2}
     volts = through_pedal(sim, "ts808", x * full_scale_volts(INTERFACE), **there)
     theirs = through_amp(volts, None, None)[0]
-    before = played(tmp_path, x, pedal, "--knob=Distortion:90", "--knob=Tone:20")
+    before = played(tmp_path, x, pedal, "--set=Distortion:90", "--set=Tone:20")
     assert_same(before, theirs)
     during = played(tmp_path, x, pedal, "--turn=Distortion:90", "--turn=Tone:20")
     settled = len(x) // 2 + RATE // 5
     assert np.abs(during[:settled] - theirs[:settled]).max() > 0.01
     off = during[settled:] - theirs[settled:]
     assert np.abs(off).max() < 0.01 * np.abs(theirs[settled:]).max()
+
+
+# the starters that draw a switch; the Bluesbreaker's three have 24 combinations
+SWITCHED = [
+    "archibald2022", "big-muff-aion-halo", "boss-ds1-aion", "king-nothing",
+    "klon-centaur-aion-built", "marshall-bluesbreaker-aion", "mxr-dyna-comp-aion",
+    "tone-bender-mk2-mode",
+]  # fmt: skip
+
+
+def test_every_starter_with_a_switch_is_tried() -> None:
+    files = (ROOT / "library" / "starters").glob("*.json")
+    assert sorted(f.stem for f in files if '"type": "switch"' in f.read_text()) == SWITCHED
+
+
+@pytest.mark.parametrize("name", SWITCHED)
+def test_its_switches_in_every_position(sim: Simulator, name: str, tmp_path: Path) -> None:
+    """The one element list, its switches put there, against a circuit drawn that way."""
+    x = clip()[: RATE // 4]
+    path = pedal_file(sim, name, tmp_path)
+    switches = json.loads(path.read_text())["switches"]
+    assert switches
+    starter = load_circuit(ROOT / "library" / "starters" / f"{name}.json")
+    drawn = compile_pedal(sim, buffered(starter)).circuit
+    heard = set()
+    for combination in itertools.product(*(enumerate(s["positions"]) for s in switches)):
+        circuit = drawn  # its trimmers where they were solved
+        for switch, (position, _) in zip(switches, combination, strict=True):
+            circuit = circuit.with_part(switch["ref"], position=position)
+        player = Player(sim, circuit, rate=RATE)
+        resting = player.play(np.zeros(256))[-1]
+        theirs = through_amp(player.play(x * full_scale_volts(INTERFACE)) - resting, None, None)[0]
+        put = [f"--set={s['name']}:{p}" for s, (_, p) in zip(switches, combination, strict=True)]
+        ours = played(tmp_path, x, f"--pedal={path}", *put)
+        assert_same(ours, theirs)
+        heard.add(np.round(ours, 4).tobytes())
+    assert len(heard) > 1
+
+
+def test_a_switch_thrown_while_playing(sim: Simulator, tmp_path: Path) -> None:
+    x = np.concatenate([clip(), clip()])
+    name, there = "boss-ds1-aion", {"SW1": 1}  # LEDs, louder than the diodes it's drawn with
+    volts = through_pedal(sim, name, x * full_scale_volts(INTERFACE), positions=there)
+    theirs = through_amp(volts, None, None)[0]
+    pedal = f"--pedal={pedal_file(sim, name, tmp_path)}"
+    during = played(tmp_path, x, pedal, "--turn=Mode:LEDs")
+    half, settled = len(x) // 2, len(x) // 2 + 3 * RATE // 10  # a capacitor takes its new charge
+    assert np.abs(during[:half] - theirs[:half]).max() > 0.01
+    off = during[settled:] - theirs[settled:]
+    assert np.abs(off).max() < 0.01 * np.abs(theirs).max()
 
 
 def ts808_knobs() -> list[dict[str, Any]]:
@@ -283,10 +339,23 @@ def test_files_it_cant_play_are_refused_in_plain_english(sim: Simulator, tmp_pat
 
     pedal = json.loads(pedal_file(sim, "ts808", tmp_path).read_text())
     odd = tmp_path / "odd.solum"
-    odd.write_text(json.dumps(pedal | {"guitars": []}))
+    odd.write_text(json.dumps(pedal | {"knobs": [{"name": "Tone"}]}))
     assert "is damaged" in refused(tmp_path, f"--pedal={odd}")
-    odd.write_text(json.dumps(pedal | {"guitar_pots": []}))
+    odd.write_text(json.dumps(pedal | {"switches": None}))
     assert "is damaged" in refused(tmp_path, f"--pedal={odd}")
-    pedal["guitars"][0]["elements"] += "Z Z1 in 0 1\n"
+    odd.write_text(json.dumps(pedal | {"version": 2}))
+    assert "for a newer solum-player" in refused(tmp_path, f"--pedal={odd}")
+    odd.write_text(json.dumps(pedal | {"format": "solum-player pedal"}))
+    assert "Write it again from its circuit" in refused(tmp_path, f"--pedal={odd}")
+    pedal["elements"] += "Z Z1 in 0 1\n"
     odd.write_text(json.dumps(pedal))
     assert "can't play Ibanez TS808" in refused(tmp_path, f"--pedal={odd}")
+
+
+def test_a_field_it_doesnt_know_is_passed_over(sim: Simulator, tmp_path: Path) -> None:
+    """So something can be added to the file without breaking the players there are."""
+    x = clip()
+    path = pedal_file(sim, "ts808", tmp_path)
+    plain = played(tmp_path, x, f"--pedal={path}")
+    path.write_text(json.dumps(json.loads(path.read_text()) | {"later": {"a": [1]}}))
+    assert np.array_equal(played(tmp_path, x, f"--pedal={path}"), plain)

@@ -1,33 +1,38 @@
-"""A drawn circuit ready for solum-engine, and the file solum-player opens (D-1019).
+"""A drawn circuit ready for solum-engine, and the file solum-player opens (D-1019, D-1024).
 
-The file holds what a player without Python needs: the element list, and for each knob its
-name, where it's drawn and its resistors' ohms all along its turn, so the pot model keeps its
-one owner (`solum.circuit.pot`). It holds the pedal once for each guitar the player offers: after
-a buffer, and with each pickup of the guide for it to load, as a render has it (D-096). A pickup
-comes with the filter that takes the real guitar's own colour out first, or it would count
-twice: one for each volume pot, as the pot is part of that colour. A draft: the format is
-settled with the full player.
+The file, `.solum`, holds what a player without Python needs: the element list, the node the
+guitar plugs into and the one the amp is on, and each knob and switch: its name, where it's
+drawn and its resistors' ohms all along its turn or at each position, so the pot model and the
+switches keep their one owner (`solum.circuit.pot`, `solum.circuit.switches`). Nothing in it
+depends on a sample rate. Its shape is written down in `player/docs/solum-file.md`.
+
+The guitars the player offers are its own (`player/data/guitar.json`, written by
+`scripts/player_guitar.py` from `player_guitar`): each pickup's elements, which it puts where the
+guitar plugs in, as a render has it (D-096), and the filter that takes the real guitar's own
+colour out first, or it would count twice: one for each volume pot, as the pot is part of it.
 """
 
-from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from solum.audio.render import amp_net, undo_taps
+from solum.audio.render import RATE, amp_net, undo_taps
+from solum.bias import bias_trimmers
 from solum.circuit.connectivity import connect
 from solum.circuit.pot import pot_resistances
-from solum.circuit.schema import Circuit, Pot
-from solum.guides import PickupGuide
+from solum.circuit.schema import SCHEMA_VERSION, Circuit, Pot, Switch
+from solum.guides import Pickup, PickupGuide
 from solum.netlist import element_name, input_part
 from solum.realtime.compile import ElementList, compile_circuit, knob_ohms
 from solum.simulate import Simulator
 from solum.units import parse_value
 
-FORMAT = "solum-player pedal"
-BUFFERED = "Off (buffered)"
+FORMAT = "solum pedal"
+# goes up only when a player made before would play the file wrong: it ignores what it doesn't know
+FORMAT_VERSION = 1
 CABLE_M = 3.0  # the lead between a pickup and the pedal, as the starters have
 GUITAR_POTS = ("250k", "500k", "1M")  # the volume pots offered, all audio taper
 GUITAR_TAPER = "A"
+GUITAR_NODE = "IN"  # stands for the pedal's input in a pickup's elements
 TURN_STEPS = 100  # a knob's turn in the file: every taper bends on one of these (a test checks)
 
 
@@ -35,7 +40,7 @@ TURN_STEPS = 100  # a knob's turn in the file: every taper bends on one of these
 class Pedal:
     """A circuit as solum-engine gets it."""
 
-    circuit: Circuit  # its bias trimmers solved
+    circuit: Circuit  # its bias trimmers solved, and left there: they're inside the box
     output: str  # the net the amp is on
     elements: ElementList
 
@@ -48,51 +53,136 @@ class Pedal:
 def compile_pedal(sim: Simulator, drawn: Circuit) -> Pedal:
     """`drawn` with its trimmers solved, compiled. Raises `NotPlayable` when a part can't be."""
     circuit = sim.solve_bias(drawn).circuit
+    for trimmer in bias_trimmers(circuit):
+        circuit = circuit.with_part(trimmer.ref, bias_target=None)
     output = connect(circuit).resolve(amp_net(circuit))
     return Pedal(circuit, output, compile_circuit(circuit, sim.models, sim.op(circuit).voltages))
 
 
-@dataclass(frozen=True)
-class GuitarPedal:
-    """The pedal with one of the guitars the player offers plugged in."""
-
-    name: str
-    pedal: Pedal
-    pot: str | None = None  # the pickup's usual volume pot, of `GUITAR_POTS`; None: buffered
-    # the filter for what comes in from the real guitar, with each of `GUITAR_POTS`
-    taps: tuple[tuple[float, ...], ...] = ()
-
-
-def compile_guitars(
-    sim: Simulator, drawn: Circuit, pickups: PickupGuide
-) -> tuple[GuitarPedal, ...]:
-    """`drawn` after a buffer, then with each of the guide's pickups, whatever guitar it has.
-    The guitar's volume is up: the player turns it (`guitar_pots`)."""
+def buffered(drawn: Circuit) -> Circuit:
+    """`drawn` with its guitar after a buffer, whatever guitar it has."""
     guitar = input_part(drawn)
-    if guitar is None:
-        return (GuitarPedal(BUFFERED, compile_pedal(sim, drawn)),)
-    buffered = drawn.with_part(guitar.ref, source="ideal", volume=None)
-    out = [GuitarPedal(BUFFERED, compile_pedal(sim, buffered))]
+    return drawn.with_part(guitar.ref, source="ideal", volume=None) if guitar else drawn
+
+
+def with_pickup(drawn: Circuit, pickup: Pickup) -> Circuit:
+    """`drawn` with this pickup plugged in, its volume pot the usual one and all the way up."""
+    guitar = input_part(drawn)
+    assert guitar is not None
+    return drawn.with_part(
+        guitar.ref,
+        source="pickup",
+        pickup={"r": pickup.r, "l": pickup.l, "c": pickup.c, "kind": pickup.kind},
+        volume=pickup.volume,
+        taper=GUITAR_TAPER,
+        rotation=1.0,
+        cable=CABLE_M,
+    )
+
+
+def player_file(pedal: Pedal, engine: str) -> dict[str, Any]:
+    """What solum-player opens. `pedal`: a `buffered` circuit's. `engine`: the solum-engine
+    version this was checked with (`Library.version`)."""
+    circuit = pedal.circuit
+    lines = pedal.elements.text.splitlines()
+    guitar, node = input_part(circuit), None
+    if guitar is not None:  # its source is the player's to put in
+        [source] = [s for s in lines if s.split()[:2] == ["V", element_name("V", guitar.ref)]]
+        lines.remove(source)
+        node = source.split()[2]
+    return {
+        "format": FORMAT,
+        "version": FORMAT_VERSION,
+        "name": circuit.name,
+        "type": circuit.type,
+        "circuit": {
+            "id": circuit.id,
+            "version": [circuit.version.major, circuit.version.minor],
+            "schema": SCHEMA_VERSION,
+        },
+        "engine": engine,
+        "input": node,
+        "output": pedal.probe,
+        "knobs": _knobs(circuit),
+        "switches": _switches(circuit),
+        "elements": "\n".join(lines) + "\n",
+    }
+
+
+def _knobs(circuit: Circuit) -> list[dict[str, Any]]:
+    out = []
+    pots = [p for p in circuit.parts if isinstance(p, Pot)]
+    for ref, pot in {p.knob: p for p in pots}.items():  # a dual pot's two are one
+        turns = [
+            knob_ohms(circuit.with_part(ref, rotation=step / TURN_STEPS))
+            for step in range(TURN_STEPS + 1)
+        ]
+        if resistors := _moving(turns):
+            out.append({"ref": ref, "name": pot.label or ref, "at": pot.rotation,
+                        "resistors": resistors})  # fmt: skip
+    return out
+
+
+def _switches(circuit: Circuit) -> list[dict[str, Any]]:
+    out = []
+    poles = [p for p in circuit.parts if isinstance(p, Switch)]
+    for ref, switch in {p.switch: p for p in poles}.items():
+        names = switch.position_names
+        places = [knob_ohms(circuit.with_part(ref, position=k)) for k in range(len(names))]
+        if resistors := _moving(places):
+            out.append({"ref": ref, "name": switch.label or ref,
+                        "kind": switch.switch_kind.group.lower(), "at": switch.position,
+                        "positions": names, "resistors": resistors})  # fmt: skip
+    return out
+
+
+def _moving(places: list[dict[str, float]]) -> list[dict[str, Any]]:
+    """The resistors that aren't the same everywhere, each with its ohms at every place. None: a
+    part left out of the element list."""
+    names = [n for n in places[0] if len({ohms[n] for ohms in places}) > 1]
+    return [{"name": n, "ohms": [ohms[n] for ohms in places]} for n in names]
+
+
+# ---- the player's own guitars ----
+
+
+def player_guitar(sim: Simulator, plain: Circuit, pickups: PickupGuide) -> dict[str, Any]:
+    """What `player/data/guitar.json` holds: the guide's pickups and the volume pots. `plain`:
+    any circuit with a guitar."""
+    drawn = buffered(plain)
+    without = compile_pedal(sim, drawn).elements.text.splitlines()
+    guitar = input_part(drawn)
+    assert guitar is not None
+    source = element_name("V", guitar.ref)
+    [node] = [s.split()[2] for s in without if s.split()[1] == source]
+    offered = []
     for p in pickups.pickups:
-        circuit = drawn.with_part(
-            guitar.ref,
-            source="pickup",
-            pickup={"r": p.r, "l": p.l, "c": p.c, "kind": p.kind},
-            volume=p.volume,
-            taper=GUITAR_TAPER,
-            rotation=1.0,
-            cable=CABLE_M,
-        )
+        circuit = with_pickup(drawn, p)
+        lines = compile_pedal(sim, circuit).elements.text.splitlines()
+        own = [s.split() for s in lines if s not in without]
         taps = []
         for pot in GUITAR_POTS:
             real = input_part(circuit.with_part(guitar.ref, volume=pot))
             assert real is not None
-            taps.append(tuple(float(t) for t in undo_taps(sim, real)))
-        out.append(GuitarPedal(p.name, compile_pedal(sim, circuit), p.volume, tuple(taps)))
-    return tuple(out)
+            # nine figures: 120 dB under what the interface gives
+            taps.append([float(f"{t:.9g}") for t in undo_taps(sim, real)])
+        offered.append({
+            "name": p.name, "kind": p.kind, "pot": p.volume, "taps": taps,
+            "elements": "\n".join(
+                " ".join([*w[:2], *(GUITAR_NODE if n == node else n for n in w[2:4]), *w[4:]])
+                for w in own
+            ),
+        })  # fmt: skip
+    return {
+        "about": "Written by scripts/player_guitar.py: change library/guides/pickups.yaml instead.",
+        "rate": RATE,  # the samples a second the taps are for
+        "node": GUITAR_NODE,
+        "pickups": offered,
+        "pots": _guitar_pots(guitar.ref),
+    }
 
 
-def guitar_pots(ref: str) -> list[dict[str, Any]]:
+def _guitar_pots(ref: str) -> list[dict[str, Any]]:
     """The volume pots offered for guitar `ref`: each one's two resistors along its turn."""
     out = []
     for pot in GUITAR_POTS:
@@ -104,39 +194,3 @@ def guitar_pots(ref: str) -> list[dict[str, Any]]:
         resistors = [{"name": element_name("R", ref, h), "ohms": list(o)} for h, o in halves]
         out.append({"name": pot, "resistors": resistors})
     return out
-
-
-def player_file(guitars: Sequence[GuitarPedal], engine: str) -> dict[str, Any]:
-    """What solum-player opens. `engine`: the solum-engine version this was checked
-    with (`Library.version`)."""
-    pedal = guitars[0].pedal  # its knobs are the same with any guitar
-    knobs = []
-    pots = [p for p in pedal.circuit.parts if isinstance(p, Pot)]
-    for knob, pot in {p.knob: p for p in pots}.items():  # a dual pot's two are one
-        turns = [
-            knob_ohms(pedal.circuit.with_part(knob, rotation=step / TURN_STEPS))
-            for step in range(TURN_STEPS + 1)
-        ]
-        turned = [n for n in turns[0] if turns[0][n] != turns[-1][n]]
-        if turned:  # none: a pot left out of the element list
-            resistors = [{"name": n, "ohms": [ohms[n] for ohms in turns]} for n in turned]
-            knobs.append({"name": pot.label or knob, "at": pot.rotation, "resistors": resistors})
-    guitar = input_part(pedal.circuit)
-    return {
-        "format": FORMAT,
-        "draft": True,
-        "name": pedal.circuit.name,
-        "engine": engine,
-        "guitars": [
-            {
-                "name": g.name,
-                "pot": g.pot,
-                "taps": [list(taps) for taps in g.taps],
-                "elements": g.pedal.elements.text,
-                "output": g.pedal.probe,
-            }
-            for g in guitars
-        ],
-        "guitar_pots": guitar_pots(guitar.ref) if guitar else [],
-        "knobs": knobs,
-    }

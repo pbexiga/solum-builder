@@ -1,6 +1,8 @@
-"""The file `solum live --player` writes for solum-player (D-1019): its knobs."""
+"""The file `solum live --player` writes for solum-player (D-1019, D-1024), and its guitars."""
 
+import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -8,38 +10,43 @@ from solum.circuit.pot import TAPERS
 from solum.circuit.schema import Circuit
 from solum.guides import pickup_guide
 from solum.realtime.compile import ElementList
-from solum.realtime.pedal import BUFFERED, GUITAR_POTS, TURN_STEPS, GuitarPedal, Pedal, player_file
+from solum.realtime.pedal import FORMAT_VERSION, GUITAR_POTS, TURN_STEPS, Pedal, player_file
 from tests.conftest import CircuitBuilder
 
-
-def written(circuit: Circuit) -> dict[str, object]:
-    pedal = Pedal(circuit, "out", ElementList("R R1 a 0 1\n", {"out": "n1"}))
-    return player_file(
-        [
-            GuitarPedal(BUFFERED, pedal),
-            GuitarPedal("P-90", pedal, "500k", ((1.0,), (0.5,), (0.2,))),
-        ],
-        "abc",
-    )
+ROOT = Path(__file__).parents[2]
+LIST = "R R1 a 0 1\nV V_IN a 0 0 1\nR R2 a n1 1\n"
 
 
-def pots() -> CircuitBuilder:
+def written(circuit: Circuit) -> dict[str, Any]:
+    return player_file(Pedal(circuit, "out", ElementList(LIST, {"out": "n1"})), "1.1")
+
+
+def drawn() -> CircuitBuilder:
     return CircuitBuilder("two knobs").part("IN", "guitar", "in").part("OUT", "amp", "out")
 
 
+def test_what_it_says_of_the_pedal() -> None:
+    circuit = drawn().build().model_copy(update={"type": ["fuzz", "octave"]})
+    file = written(circuit)
+    assert (file["format"], file["version"]) == ("solum pedal", FORMAT_VERSION)
+    assert (file["name"], file["type"], file["engine"]) == ("two knobs", ["fuzz", "octave"], "1.1")
+    assert file["circuit"] == {"id": circuit.id, "version": [1, 0], "schema": circuit.schema_}
+    assert file["knobs"] == file["switches"] == []
+
+
+def test_the_guitar_is_left_for_the_player_to_plug_in() -> None:
+    file = written(drawn().build())
+    assert (file["input"], file["output"]) == ("a", "n1")
+    assert file["elements"] == "R R1 a 0 1\nR R2 a n1 1\n"
+    alone = CircuitBuilder("no guitar").part("OUT", "amp", "out").build()
+    assert written(alone)["input"] is None
+
+
 def test_a_knob_is_its_name_its_place_and_its_ohms() -> None:
-    b = pots().part("VR1", "pot", "in", "out", "0", value="100k", taper="A", rotation=0.3,
-                    label="Gain")  # fmt: skip
-    file = written(b.build())
-    assert (file["format"], file["draft"], file["engine"]) == ("solum-player pedal", True, "abc")
-    assert file["name"] == "two knobs"
-    as_wired = {"elements": "R R1 a 0 1\n", "output": "n1"}
-    assert file["guitars"] == [
-        {"name": "Off (buffered)", "pot": None, "taps": [], **as_wired},
-        {"name": "P-90", "pot": "500k", "taps": [[1.0], [0.5], [0.2]], **as_wired},
-    ]
-    [knob] = file["knobs"]  # type: ignore[misc]
-    assert (knob["name"], knob["at"]) == ("Gain", 0.3)
+    b = drawn().part("VR1", "pot", "in", "out", "0", value="100k", taper="A", rotation=0.3,
+                     label="Gain")  # fmt: skip
+    [knob] = written(b.build())["knobs"]
+    assert (knob["ref"], knob["name"], knob["at"]) == ("VR1", "Gain", 0.3)
     low, high = (r["ohms"] for r in knob["resistors"])
     assert len(low) == len(high) == TURN_STEPS + 1
     # an audio taper: a tenth of the track at half its turn, and an ohm at the ends
@@ -47,29 +54,41 @@ def test_a_knob_is_its_name_its_place_and_its_ohms() -> None:
     assert (high[0], high[50], high[100]) == pytest.approx((100e3, 90e3, 1.0))
 
 
-def test_the_guitars_volume_pots() -> None:
-    pots_offered = written(pots().build())["guitar_pots"]
-    assert [p["name"] for p in pots_offered] == ["250k", "500k", "1M"]  # type: ignore[attr-defined]
-    low, high = pots_offered[0]["resistors"]  # type: ignore[index]
-    assert (low["name"], high["name"]) == ("R_IN_vola", "R_IN_volb")
-    # an audio taper: a tenth of the track at half its turn
-    assert (low["ohms"][50], high["ohms"][50]) == pytest.approx((25e3, 225e3))
-    assert (low["ohms"][100], high["ohms"][100]) == pytest.approx((250e3, 1.0))
-
-
-def test_every_pickup_in_the_guide_has_its_usual_pot_offered() -> None:
-    guide = pickup_guide(Path(__file__).parents[2] / "library")
-    assert {p.volume for p in guide.pickups} <= set(GUITAR_POTS)
-
-
 def test_a_dual_pot_is_one_knob_and_an_unnamed_one_has_its_ref() -> None:
-    b = pots()
+    b = drawn()
     for gang in "ab":
         b.part(f"VR1{gang.upper()}", "pot", "in", "out", "0", value="10k", gang=gang)
     b.part("VR2", "pot", "in", "out", "0", value="1k")
-    dual, single = written(b.build())["knobs"]  # type: ignore[misc]
+    dual, single = written(b.build())["knobs"]
     assert (dual["name"], len(dual["resistors"])) == ("VR1", 4)
     assert (single["name"], len(single["resistors"])) == ("VR2", 2)
+
+
+def test_a_switch_is_its_positions_and_its_contacts_ohms_at_each() -> None:
+    """One switch of two poles, the position it's drawn in, and a name of its own."""
+    b = drawn()
+    for pole in "ab":
+        b.part(f"SW1{pole.upper()}", "switch", "in", "out", "0", kind="dpdt-on-off-on",
+               pole=pole, position=2, label="Clipping", names=["Soft", "", "Hard"])  # fmt: skip
+    [switch] = written(b.build())["switches"]
+    assert (switch["ref"], switch["name"], switch["kind"]) == ("SW1", "Clipping", "toggle")
+    assert (switch["at"], switch["positions"]) == (2, ["Soft", "Off", "Hard"])
+    contacts = {r["name"]: r["ohms"] for r in switch["resistors"]}
+    shut, apart = 0.01, 1e12
+    assert contacts == {
+        f"R_SW1{p}_{p}{lug}": ohms
+        for p in "AB"
+        for lug, ohms in (("1", [shut, apart, apart]), ("3", [apart, apart, shut]))
+    }
+
+
+def test_a_footswitch_is_told_from_a_toggle() -> None:
+    b = drawn()
+    for pole in "ab":
+        b.part(f"SW1{pole.upper()}", "switch", "in", "out", "0", kind="footswitch-dpdt",
+               pole=pole, label="Bypass")  # fmt: skip
+    [switch] = written(b.build())["switches"]
+    assert (switch["kind"], switch["positions"]) == ("footswitch", ["On", "Bypassed"])
 
 
 def test_every_taper_bends_on_a_step_of_the_table() -> None:
@@ -77,3 +96,21 @@ def test_every_taper_bends_on_a_step_of_the_table() -> None:
     for points in TAPERS.values():
         for rotation, _ in points:
             assert rotation * TURN_STEPS == pytest.approx(round(rotation * TURN_STEPS))
+
+
+# ---- the player's own guitars; that they're up to date is in tests/sim ----
+
+
+def test_the_guitars_volume_pots() -> None:
+    offered = json.loads((ROOT / "player" / "data" / "guitar.json").read_text())["pots"]
+    assert [p["name"] for p in offered] == ["250k", "500k", "1M"]
+    low, high = offered[0]["resistors"]
+    assert (low["name"], high["name"]) == ("R_IN_vola", "R_IN_volb")
+    # an audio taper: a tenth of the track at half its turn
+    assert (low["ohms"][50], high["ohms"][50]) == pytest.approx((25e3, 225e3))
+    assert (low["ohms"][100], high["ohms"][100]) == pytest.approx((250e3, 1.0))
+
+
+def test_every_pickup_in_the_guide_has_its_usual_pot_offered() -> None:
+    guide = pickup_guide(ROOT / "library")
+    assert {p.volume for p in guide.pickups} <= set(GUITAR_POTS)

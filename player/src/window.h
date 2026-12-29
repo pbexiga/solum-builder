@@ -44,6 +44,11 @@ class Main : public juce::Component, private juce::Timer {
     juce::Label name;
     juce::Slider slider;
   };
+  // A list under its name: a drawn switch.
+  struct Choice {
+    juce::Label name;
+    juce::ComboBox box;
+  };
 
   void timerCallback() override;
   void addDial(Dial &dial, const juce::String &name);
@@ -56,24 +61,25 @@ class Main : public juce::Component, private juce::Timer {
   void openAmp(const juce::File &file);
   void openCab(const juce::File &file);
   // The guitar this pedal had the last time: buffered when it's new.
-  Plugged rememberedGuitar(const PedalFile &file) const;
+  Guitar rememberedGuitar(const PedalFile &file) const;
   void rememberGuitar();
-  void changeGuitar(Plugged wanted);  // another pickup or pot
+  void changeGuitar(Guitar wanted);  // another pickup or pot
   void changeMode();                  // to what the Light switch says
-  // Makes the pedal again, its knobs where they are now, or says why not.
-  bool remake(Plugged plugged, Mode mode, const char *failed);
+  void addControls();                 // the pedal's knobs and switches
+  // Makes the pedal again, its knobs and switches where they are now, or says why not.
+  bool remake(Guitar guitar, Mode mode, const char *failed);
   void showGuitar();
   void playBlocks();
   void openSoundCard();
   juce::String cardText() const;
-  int knobRows() const;
-  void fit();  // the window's size to the pedal's knobs
+  int controlRows() const;
+  void fit();  // the window's size to the pedal's knobs and switches
 
   juce::PropertiesFile &settings_;
   Sound sound_;
   juce::AudioDeviceManager cards_;
-  PedalFile drawn_;  // the pedal's file, as read
-  Plugged plugged_;
+  PedalFile drawn_;  // the pedal's file, its controls where they are now
+  Guitar guitar_;
   Mode mode_ = Mode::normal;
   std::shared_ptr<Pedal> pedal_;
   std::shared_ptr<Amp> amp_ = std::make_shared<Amp>();
@@ -88,6 +94,7 @@ class Main : public juce::Component, private juce::Timer {
   juce::ComboBox pickup_, pot_;
   juce::Label pickupName_, potName_, guitarHelp_;
   std::vector<std::unique_ptr<Dial>> knobs_;
+  std::vector<std::unique_ptr<Choice>> switches_;
   Dial input_, volume_, interface_;
   juce::Label interfaceHelp_, card_, load_, muted_;
   juce::TextButton openCard_{"Sound card..."}, loadAgain_{"Measure again"};

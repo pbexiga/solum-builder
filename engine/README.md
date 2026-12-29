@@ -75,3 +75,5 @@ A list the engine can't take is refused as a whole, and `solum_engine_error` say
 | `A` OTA | + − V+ V− out bias | the bias pin's junction to V−: IS, N, RS; the share of the bias current each input takes; what V+ gives V− besides the output's, as a share of it too; 1 if the output's half from V+ works (else 0), 1 if the half to V− does; headroom to V+ and to V−; half the supply at rest |
 
 The names are SPICE's. Junction capacitances are given as they are where the circuit rests, and stay there, but for a transistor with a CJE, CJC or TF and a MOSFET with a CGDMAX over its CGDMIN. The input pair's knee is 0 for a plain tanh, the tail current times the emitter resistor for `bjt` (volts), and minus BETA for `jfet`.
+
+*Solum Engine* is a name of ours, and isn't licensed with the code: see [TRADEMARKS.md](../TRADEMARKS.md).

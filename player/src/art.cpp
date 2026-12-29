@@ -17,7 +17,8 @@ constexpr Style kStyles[] = {
     {"Boost", 0xffd3c294},     {"Compressor", 0xffcb8078}, {"Modulation", 0xff93a3ce},
     {"Delay", 0xffa9b3ba},     {"Octave", 0xffac8468},     {"EQ", 0xff93b8ae},
     {"Preamp", 0xffc8ab8c},    {"Filter", 0xff78afb4},     {"Amp", kGrey},
-    {"Cab", kGrey},            {"Built in", kGrey},        {"Pedal", kGrey}};
+    {"Cab", kGrey},            {"Built in", kGrey},        {"Pedal", kGrey},
+    {"Pedal", kGrey}};
 constexpr int kTypes = static_cast<int>(Look::amp);
 
 double turn(double x) { return std::sin(2 * juce::MathConstants<double>::pi * x); }
@@ -58,7 +59,7 @@ double wave(Look look, double u, double k) {
       const double at = .16 + .66 * std::pow(k, .8);
       return -.78 + 1.3 * bump(u, at, .045) + (u < at ? .32 : .32 * std::exp(-9 * (u - at)));
     }
-    case Look::amp: case Look::cab: case Look::sliders: case Look::other:
+    case Look::amp: case Look::cab: case Look::sliders: case Look::other: case Look::pedal:
     default: return .7 * k * turn(1.5 * u);
   }
 }
@@ -79,7 +80,7 @@ Sheet sheet(Look look, double k, double much) {
     case Look::octave: return {.5, .27 * (.3 + .7 * much), .15 + .85 * much};
     case Look::eq: return {.5, .30 * (.25 + .75 * much), much};
     case Look::filter: return {.44, .2, k};
-    case Look::preamp: case Look::amp: case Look::cab: case Look::sliders: case Look::other:
+    case Look::preamp: case Look::amp: case Look::cab: case Look::sliders: case Look::other: case Look::pedal:
     default: return {.5, .27, much};
   }
 }
@@ -134,8 +135,15 @@ juce::Path glyph(Look look) {
       rings.addEllipse(19, 19, 10, 10);
       return rings;
     }
-    case Look::sliders:
-      return written("M14 10v28M24 10v28M34 10v28M10 18h8M20 30h8M30 15h8");
+    case Look::sliders: return written("M14 10v28M24 10v28M34 10v28");
+    case Look::pedal: {
+      juce::Path box;
+      box.addRoundedRectangle(11, 5, 26, 38, 3.5f);
+      box.addEllipse(14.6f, 10.1f, 6.8f, 6.8f);
+      box.addEllipse(26.6f, 10.1f, 6.8f, 6.8f);
+      box.addEllipse(19, 28.5f, 10, 10);
+      return box;
+    }
     case Look::other:
     default: return line([](double u) { return .6 * turn(u); });
   }
@@ -176,13 +184,24 @@ void engrave(juce::Graphics &g, juce::Rectangle<float> area, Look look, juce::Co
   }
 }
 
-void icon(juce::Graphics &g, juce::Rectangle<float> area, Look look, juce::Colour colour,
+void icon(juce::Graphics &g, juce::Rectangle<float> area, Look look, const juce::FillType &colour,
           float line) {
-  g.setColour(colour);
-  g.strokePath(glyph(look),
-               {line, juce::PathStrokeType::curved, juce::PathStrokeType::rounded},
-               juce::AffineTransform::scale(area.getWidth() / 48, area.getHeight() / 48)
-                   .translated(area.getPosition()));
+  const auto draw = [&](const juce::Path &path, float wide) {
+    g.strokePath(path, {wide, juce::PathStrokeType::curved, juce::PathStrokeType::rounded},
+                 juce::AffineTransform::scale(area.getWidth() / 48, area.getHeight() / 48)
+                     .translated(area.getPosition()));
+  };
+  g.setFillType(colour);
+  draw(glyph(look), line);
+  if (look == Look::sliders) draw(juce::Drawable::parseSVGPath("M10 18h8M20 30h8M30 15h8"), 4.5f);
+}
+
+juce::FillType anyType(juce::Rectangle<float> area) {
+  constexpr Look kSome[] = {Look::compressor, Look::fuzz,  Look::distortion,
+                            Look::overdrive,  Look::boost, Look::modulation};
+  juce::ColourGradient down(colourOf(kSome[0]), area.getTopLeft(), colourOf(kSome[5]), area.getBottomLeft(), false);
+  for (int k = 1; k < 5; k++) down.addColour(k / 5.0, colourOf(kSome[k]));
+  return down;
 }
 
 }  // namespace player::art

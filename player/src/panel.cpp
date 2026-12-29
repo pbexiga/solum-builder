@@ -1,5 +1,6 @@
 #include "panel.h"
 
+#include "add_block.h"
 #include "art.h"
 
 namespace player {
@@ -40,6 +41,11 @@ void Panel::show(int id) {
   if (id != id_) page_ = 0;
   id_ = id;
   refresh();
+}
+
+void Panel::begin() {
+  for (const Placed &each : parts_)
+    if (auto *boxes = dynamic_cast<AddBlock *>(each.what.get())) boxes->begin();
 }
 
 void Panel::refresh() {
@@ -245,12 +251,27 @@ void Panel::paintGuitar(juce::Graphics &g) {
 // ---- nothing yet ----
 
 void Panel::buildNothing() {
-  float x = 34;
-  for (const auto &[words, kind] : {std::pair{"Pedal...", Kind::pedal}, {"Amp...", Kind::amp}, {"Cab...", Kind::cab}}) {
-    if (kind != Kind::pedal && desk_.rig().first(kind) != nullptr) continue;
-    button(words, {x, 206, 90, 30}, [this, kind = kind] { desk_.add(kind, desk_.rig().blocks().size()); });
-    x += 100;
+  // they go once one is picked: the keyboard isn't to jump to whatever is first in the window
+  part<AddBlock>(std::make_unique<AddBlock>(desk_, [] { juce::Component::unfocusAllComponents(); }),
+                 [this](AddBlock &its) {
+                   const int x = wide() ? (getWidth() - its.getWidth()) / 2 : getWidth() - 34 - its.getWidth();
+                   its.setTopLeftPosition(x, (getHeight() - its.getHeight()) / 2 + (wide() ? 40 : 0));
+                 },
+                 [](AddBlock &its) { its.refresh(); });
+}
+
+void Panel::paintNothing(juce::Graphics &g) {
+  const Theme &theme = themeOf(*this);
+  const float high = static_cast<float>(getHeight()), x = static_cast<float>(getWidth()) / 2;
+  if (wide()) {
+    const float boxes = (high - AddBlock::kHigh) / 2 + 40;
+    theme.centred(g, "Start a chain", theme.title(32, false), Theme::kText, x, boxes - 72, 600);
+    theme.centred(g, "Pick what comes first. Everything can be moved later.", theme.text(14), Theme::kText2, x, boxes - 42, 600);
+    return;
   }
+  theme.write(g, "No pedal yet", theme.title(30), Theme::kText, 34, high / 2 - 14, 270);
+  theme.write(g, "Pick what to add to the chain.", theme.text(13), Theme::kText2, 35, high / 2 + 14, 270);
+  theme.write(g, "Everything can be moved later.", theme.text(13), Theme::kText2, 35, high / 2 + 34, 270);
 }
 
 // ---- drawing ----
@@ -275,12 +296,7 @@ void Panel::paint(juce::Graphics &g) {
   const juce::uint32 mark = muted ? Theme::kError : Theme::kWarning;
   theme.panel(g, all, wrong ? mark : Theme::kLine);
   if (id_ == kGuitar) return paintGuitar(g);
-  if (block == nullptr) {
-    title(g, "Nothing here yet", "Add a pedal, an amp and a cab: these, or + in the chain", Theme::kText2, 640);
-    theme.write(g, "A pedal is a .solum file, from Solum Builder. An amp is a NAM capture. A cab is an impulse response.",
-                theme.text(13), Theme::kText2, 34, 150, kPanelWide - 68);
-    return;
-  }
+  if (block == nullptr) return paintNothing(g);
 
   const art::Look look = art::lookOf(*block);
   const bool lit = block->on && !block->out && !wrong;

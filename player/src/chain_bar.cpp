@@ -19,7 +19,7 @@ class ChainBar::Tile : public juce::Button {
 
   using Button::clicked;
   void clicked() override {
-    if (id == kNothing) bar_.desk_.menuToAdd(*this);
+    if (id == kNothing) bar_.desk_.toggleAdd();
     else bar_.desk_.open(id);
   }
   void mouseDown(const juce::MouseEvent &e) override {
@@ -53,8 +53,10 @@ class ChainBar::Tile : public juce::Button {
   void paintAdd(juce::Graphics &g, bool over) {
     const Theme &theme = themeOf(*this);
     const auto box = juce::Rectangle<float>(44, 44).withCentre({x(), kWire});
-    theme.dashed(g, box, over || hasKeyboardFocus(true) ? Theme::kHigh : Theme::kText3);
-    theme.centred(g, "+", theme.text(20), Theme::kText2, x(), kWire + 7, 44);
+    const bool adding = bar_.desk_.adding();
+    if (adding) theme.chosen(g, box);
+    else theme.dashed(g, box, over || hasKeyboardFocus(true) ? Theme::kHigh : Theme::kText3);
+    theme.centred(g, "+", theme.text(20), adding ? Theme::kText : Theme::kText2, x(), kWire + 7, 44);
   }
 
   void paintGuitar(juce::Graphics &g, bool over) {
@@ -133,6 +135,11 @@ void ChainBar::refresh() {
   place();
 }
 
+// At the end; in an empty chain beside the guitar, where the first block goes.
+juce::Point<float> ChainBar::plus() const {
+  return {tiles_.empty() ? 140 : static_cast<float>(getWidth()) - 82, kWire};
+}
+
 void ChainBar::resized() { place(); }
 
 void ChainBar::place() {
@@ -142,7 +149,7 @@ void ChainBar::place() {
     tile.setBounds(juce::Rectangle<float>(x - width / 2, 0, width, static_cast<float>(getHeight())).toNearestInt());
   };
   put(*guitar_, 56, 96);
-  put(*add_, static_cast<float>(getWidth()) - 82, 48);
+  put(*add_, plus().x, 48);
   size_t at = 0;
   for (const auto &tile : tiles_) {
     if (tile.get() == dragged_) continue;
@@ -207,8 +214,8 @@ void ChainBar::paint(juce::Graphics &g) {
     path.startNewSubPath(x + half, kWire);
   }
   const float end = static_cast<float>(getWidth());
-  path.lineTo(end - 104, kWire);
-  path.startNewSubPath(end - 60, kWire);
+  path.lineTo(plus().x - 22, kWire);
+  path.startNewSubPath(plus().x + 22, kWire);
   path.lineTo(end - 42, kWire);
   theme.wire(g, path);
   juce::Path out;

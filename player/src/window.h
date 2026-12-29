@@ -3,6 +3,7 @@
 
 #include <memory>
 
+#include "add_block.h"
 #include "boxes.h"
 #include "chain_bar.h"
 #include "desk.h"
@@ -51,6 +52,7 @@ class Main : public juce::Component, private Desk, private juce::Timer {
     Main &of;
   };
 
+  bool empty() const { return rig().blocks().empty() && shown_ == kNothing; }  // only what to add
   void place();
   void draw(juce::Graphics &g);
   void timerCallback() override;
@@ -65,10 +67,11 @@ class Main : public juce::Component, private Desk, private juce::Timer {
   void change(const std::function<void(Rig &)> &how) override;
   int open() const override { return open_; }
   void open(int id) override;
-  void add(Kind kind, size_t place) override;
+  void add(Kind kind) override;
   void replace(int id) override;
   void menu(int id, juce::Component &at) override;
-  void menuToAdd(juce::Component &at) override;
+  void toggleAdd() override;
+  bool adding() const override { return adding_.isOpen(); }
 
   juce::PropertiesFile &settings_;
   Sound &sound_;
@@ -86,6 +89,7 @@ class Main : public juce::Component, private Desk, private juce::Timer {
   Box amp_{*this, Kind::amp}, cab_{*this, Kind::cab};
   VolumeBox volume_{*this};
   Status status_;
+  AddWindow adding_{*this, [this] { chain_.repaint(); }};
   juce::Rectangle<float> scope_, spectrum_;
   std::unique_ptr<juce::FileChooser> chooser_;
   juce::TooltipWindow tips_{this, 600};

@@ -13,6 +13,7 @@ class ChainBar : public juce::Component {
   explicit ChainBar(Desk &desk);
   ~ChainBar() override;
   void refresh();
+  juce::Point<float> plus() const;  // the middle of the +
   void resized() override;
   void paint(juce::Graphics &g) override;
 

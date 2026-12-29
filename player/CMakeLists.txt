@@ -44,8 +44,9 @@ juce_add_binary_data(player-look NAMESPACE LookData HEADER_NAME LookData.h SOURC
   ${WEB}/assets/brand/solum-logo-outlined.svg)
 foreach(app solum-player solum-player-look)
   target_sources(${app} PRIVATE
-    src/art.cpp src/boxes.cpp src/chain_bar.cpp src/layout.cpp src/panel.cpp src/sound.cpp
-    src/sound_card.cpp src/theme.cpp src/widgets.cpp src/window.cpp)
+    src/add_block.cpp src/art.cpp src/boxes.cpp src/chain_bar.cpp src/layout.cpp src/panel.cpp src/sound.cpp
+    src/sound_card.cpp src/theme.cpp src/widgets.cpp src/window.cpp
+    $<IF:$<PLATFORM_ID:Darwin>,src/calm.mm,src/calm.cpp>)
   target_link_libraries(${app} PRIVATE player-look juce::juce_audio_utils)
 endforeach()
 

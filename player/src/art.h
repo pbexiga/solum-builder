@@ -8,7 +8,7 @@ namespace player::art {
 
 enum class Look {
   overdrive, distortion, fuzz, boost, compressor, modulation, delay, octave, eq, preamp, filter,
-  amp, cab, sliders, other
+  amp, cab, sliders, other, pedal
 };
 
 Look lookOf(const Entry &entry);  // by its kind and its first type; `other` for one not known
@@ -19,7 +19,9 @@ juce::String wordOf(const Entry &entry);
 // The engraving in a pedal's title: what the type does to a note, turned up line by line.
 void engrave(juce::Graphics &g, juce::Rectangle<float> area, Look look, juce::Colour colour);
 // The icon, in a square of 48 by 48 scaled into `area`; `line`: its width in that square.
-void icon(juce::Graphics &g, juce::Rectangle<float> area, Look look, juce::Colour colour,
-          float line = 2.8f);
+void icon(juce::Graphics &g, juce::Rectangle<float> area, Look look,
+          const juce::FillType &colour, float line = 2.8f);
+// For a pedal of any type: their colours, one into the next, down `area`.
+juce::FillType anyType(juce::Rectangle<float> area);
 
 }  // namespace player::art

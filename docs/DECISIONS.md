@@ -3678,14 +3678,14 @@ Version 1 of the file, described in `player/docs/solum-file.md`. The draft of D-
 **D-1026 — solum-player's window, in Classic** (2026-12-29) `project` `look`
 - **The basic window is gone.** This one follows `notes/PLAYER-SPEC.md` part 2, whose places and sizes are its own: 1280 by 780, all of it scaled by the smaller of width/1280 and height/780, never under 1100 by 670. Width left over goes to the chain, the scope and spectrum, and Volume's box; height to the pedal's row.
 - **Three layers:** `layout` says where any number of controls stand, `theme` holds every colour, letter and shape, and the parts (`chain_bar`, `panel`, `boxes`) put them together. A part changes the rig only through `Desk`, and then every part shows the rig as it has become: nothing in the window keeps a copy of how things are set.
-- **What isn't built has no button:** presets, Save, the tuner, the Out meter and *Advanced* come with their phases. The scope's and the spectrum's places are drawn, empty, and say so. Until its own screen (P6) the EQ is a panel with eight knobs. Until *Advanced* (P5), *Default* quality is High fidelity.
+- **What isn't built has no button:** the tuner and the Out meter come with their phases. The scope's and the spectrum's places are drawn, empty, and say so. Until its own screen (P6) the EQ is a panel with eight knobs. Until *Advanced* (P5), *Default* quality is High fidelity.
 - **The whole computer's CPU and memory aren't in the bottom line yet** (P5): on a Mac they need code that couldn't be tried here. The sound card, or what's wrong with it, stands there.
 - **A long chain:** the tiles close up, then get smaller, and never scroll; under 112 wide each only the open one has its name.
 - **A name's brackets go under it**, with the type: *Klon Centaur*, then *Overdrive, Aion Refractor, with footswitch*. The starters' whole names don't fit at the title's size.
 - **Room for switches:** one or two list their positions beside them; from three, or a DIP, only the one they're in, under it; more than three positions is a list to open. Four or five knobs go to two rows when switches or footswitches need the room, and close up further before anything overlaps.
 - **A new pedal goes before the amp or cab, a new amp before the cab**, anything else last: where it nearly always belongs, and it can be dragged.
 - **A block whose file is gone or damaged stays**, with what's wrong and what to do; the sound goes past it, and its settings wait for the file. A pedal the engine mutes can be started again.
-- **It opens as it was left**, saved every two seconds if anything changed, so a crash loses little. Volume is -12 dB the first time, no longer -40 every time.
+- **How it opens:** D-1031. Volume is -12 dB the first time, no longer -40 every time.
 - **The guitar's settings had no picture agreed:** a list of pickups, one of pots, the volume, and which pedal loads it. For the user to judge.
 - **Tested without a screen** by `solum-player-look`, a third program made of the same parts: every starter at three sizes, up to ten controls with every kind of switch, pages, presses and turns against the rig they leave. Dragging, menus and closing and opening were tried by hand on a virtual screen.
 *Alternatives:* a scrolling chain (hides part of the signal's way); a click-through test on a virtual screen in the suite (slower, and finds places by pixels); JUCE's own look with other colours (its shapes aren't these).
@@ -3697,3 +3697,34 @@ Version 1 of the file, described in `player/docs/solum-file.md`. The draft of D-
 - **A block the sound goes past** stands wholly inside the wire that goes round it; the wire goes round several in a row in one go.
 - **Its look and its times are the theme's** (`card`, `sheet`, `kAddOpens`, `kAddCloses`): Classic fades, 0.12 s and 0.10. No motion when the system asks for none, asked once at the start: a Mac's own setting, and on Linux GNOME's `enable-animations` through `gsettings`; without `gsettings` it moves. The Mac's half hasn't been compiled or tried yet.
 *Alternatives:* the menu it was; four boxes of one size (drawn, turned down by the user); a window of the system's own (can't fade or flow from the +, and stands apart from the player's); a click outside that also presses what's under it (closing would change the sound).
+
+**D-1028 — The preset's file: one `.solumpreset` with everything in it** (2026-12-29) `project` `audio`
+- **What:** a mark, a format number, a checksum, and one compressed stream with the settings and the pedals, the capture and the impulse response themselves ([`player/docs/solumpreset-file.md`](../player/docs/solumpreset-file.md)). It opens on another computer, or after the first files are moved or thrown away.
+- **Exported, the amp and cab stay out** unless their box is ticked: a capture is often someone else's. Their names, sizes and checksums go, so whoever opens it knows what to look for. Pedals always go: they're drawn circuits.
+- **A file that isn't inside** is looked for where it was, beside the preset and in the library's folder, by its checksum. One of the same name with other contents is never used unasked. Otherwise a window asks for each: *Locate...* (the same file), *Swap...* (another, with the knobs as they are), *Leave out*, *Use it anyway*, or *Keep the amp and cab I have now*. Nothing opens until each has an answer, and what was playing goes on.
+- **Places are written from `~`**, and one that has the user's name elsewhere in it is left out: a preset is shared.
+- **Saved to a new file, then swapped**, so a computer that stops halfway leaves the old one whole. Damaged, newer or endless files are refused in words; 1 MB of settings and 128 MB of files at most.
+- **At most 16 blocks.**
+*Alternatives:* paths only (breaks on another computer, and when a folder is tidied); a zip (invites editing by hand, and its checksums are per file); JSON with the files as text (a third larger).
+
+**D-1029 — From one preset to another: a dip of 20 ms, or *Seamless*** (2026-12-29) `project` `audio`
+- **The dip:** down in 10 ms, the other chain, up in 10 ms. Only one chain is worked out at a time, so a heavy one never costs more for it. The switch between the preset's amp and cab and the global ones goes the same way.
+- ***Seamless preset changes***, in *Advanced*, off at first: the new chain is worked out unheard for 40 ms, then the two cross in 10. It can take twice the CPU for that moment, and crackle when a chain is near the limit: said beside the box, with no other safeguard (the user).
+- **40 ms isn't enough for everything to settle.** A held chord, every starter, the error in the 10 ms that follow as part of the peak: Dyna Comp 64 % (8.5 % even after 200 ms), Fuzz War Mk1 20 %, Tone Bender Mk2, Valvecaster and Fuzz Face 12 %, five more 6 to 9 %, the rest 5 % or less, most 3. It's the pedal finding its level, not a click: a step no larger than the chord's own. Longer would cost double for longer.
+*Alternatives:* a longer warm-up (above); playing the last second of the guitar through the new chain beforehand, off the audio thread (true to the circuit, with no guess of how it settles; a later change and work in advance. Not tried).
+
+**D-1030 — A global amp and cab beside the preset's own** (2026-12-29) `project` `audio`
+- **What** (the user): *Amp and cab*, over Volume, switches every preset between its own and one pair that's the player's: for a real amp, or one favourite with every pedalboard. The switch and the pair are remembered on the computer, never in a preset, so neither marks a preset *changed*.
+- **Where the global ones stand:** in the places of the preset's own; else where the person has put them in that preset, saved as a block that's only a place; else the amp before the cab, at the end of the pedals. Moving, *Take out* and *On* belong to the preset; the file and its knobs belong to the pair.
+- **On Global,** adding, replacing or removing an amp or cab is done to the pair. *Use in this preset* copies one or both into the preset. Save offers it when the preset has neither, so nobody saves a preset that's silent of its amp without knowing.
+- **Mute** is beside it: not saved, and off at every start. While it's on the top bar says *Muted* in red.
+*Alternatives:* a mark on each block to make it global (two switches to understand); the pair saved in each preset (then it isn't one).
+
+**D-1031 — The presets are files in a folder the person sees** (2026-12-29) `project` `look`
+- **Where:** `Documents/Solum Player/Presets`, the same on every system. A preset is a file, a group is a folder, a name is the file's name: they can be backed up, copied and moved without the player, which looks again at its start, when the list or the Library opens, and when its window comes to the front. Stars are kept beside it in `stars.json`, by place and checksum, so they follow a file that was moved or renamed by hand; 30 days after a file has gone its star goes.
+- **The player never deletes for good**, it moves to the trash. A group deleted gives its presets back to no group first, and a folder with anything else in it stays.
+- **What's said of the one that's playing:** *changed*, *never saved* (also when its file was deleted or its folder is gone; it plays on), or *not in your library* (opened from elsewhere; Save then asks for a name and puts it in the library, never back where it came from). Before a new one, another or closing, *Save*, *Don't save* or *Cancel*.
+- **The last preset opens at the start** as it was saved; the first time, or when it's gone, an empty chain at -12 dB. This replaces D-1026's "opens as it was left": what isn't saved is asked about on closing, and lost in a crash.
+- **Windows inside the window** (`sheets`), so all of them can be tried without a screen; only menus and the choice of a file are the system's.
+- **Files dragged in:** a preset opens, a pedal goes between two blocks or in place of the one under it, an amp or a cab takes its place in the chain. It asks before it replaces.
+*Alternatives:* a database or a folder out of sight (nothing to back up by hand); keeping what wasn't saved from one start to the next (then nobody knows what the preset holds).

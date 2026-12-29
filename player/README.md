@@ -1,6 +1,6 @@
 # solum-player
 
-Plays a pedal drawn in Solum Builder live: guitar in, any chain of pedals, a NAM amp, a cab and EQs, out. It isn't released yet: presets, the scope and spectrum, the tuner and more are still to come. The pedals are played by [solum-engine](../engine/README.md); there's no Python in the player.
+Plays a pedal drawn in Solum Builder live: guitar in, any chain of pedals, a NAM amp, a cab and EQs, out. It isn't released yet: the scope and spectrum, the tuner and more are still to come. The pedals are played by [solum-engine](../engine/README.md); there's no Python in the player.
 
 ## Building it
 
@@ -20,7 +20,27 @@ puts `solum-player` in `build/player/` (`solum-player.app` on a Mac). On Linux i
 4. **+** in the chain adds a **pedal** (`.solum`), an **EQ**, an **amp** (`.nam`) or a **cab** (an impulse response, WAV), while you play. Pedals and EQs: as many as you like. One amp and one cab: with one in the chain, its box says which it *Replaces*. By keys: the arrows and Enter, and Esc closes it.
 5. Turn **Volume** up slowly.
 
-Everything is as you left it the next time.
+**Presets.** **Save**, at the top, keeps the whole chain under a name: its pedals, amp and cab, how they're set, the guitar and Volume. The name opens your presets; type to find one. *changed* beside it means something isn't saved, and the player asks before you lose it. Ctrl+S (Cmd+S) saves too. The last preset opens at the start.
+- **Library...**, at the foot of the list: stars, groups, renaming, deleting (to the trash), Import and Export.
+- They're files, in `Documents/Solum Player/Presets`; a group is a folder. Copy that folder to back them up.
+- **Drag a file in** from your files: a preset opens; a pedal goes where you let it go, or takes the place of the one under it.
+- **Seamless preset changes**, in *Advanced*, takes away the short dip between two. A compressor or a fuzz may take a moment to find its level.
+
+**Amp and cab,** over Volume: *Preset* plays the ones saved in it, *Global* your own pair with every preset. The preset isn't changed by it. *Use in this preset*, in the three dots, copies the global ones into it.
+
+**Mute** stops the sound until you press it again.
+
+## Sharing presets
+
+A preset has everything in it, so it opens on any computer with solum-player.
+- **To send one, use *Export...* in the Library.** The pedals go with it. The amp's capture and the cab's impulse response only go if you tick the box: many may not be passed on, and that's yours to check. Without them, their names go.
+- **A preset copied by hand from the folder has them inside.** So does a backup.
+- **Opening one that came without files:** the player looks where they were, beside the preset, and in `Amps`, `Cabs` and `Pedals` in `Documents/Solum Player`, and knows them by their contents, whatever they're called. For one it can't find it asks: **Locate...** the same file, **Swap...** it for another, **Leave out**, or keep the amp and cab you have now. What you were playing goes on until you choose.
+- Folders with your user name in them aren't written in a preset.
+
+[What's in the file](docs/solumpreset-file.md).
+
+## The chain and the pedals
 
 **The chain.** Click a block to open it. Drag it to move it. A right click has the rest: *Take out*, *Bypass*, *Replace...*, *Duplicate*, *Remove*; so have the three dots in its panel.
 
@@ -41,6 +61,9 @@ Everything is as you left it the next time.
 | File in `src/` | What |
 |---|---|
 | `rig` | the guitar, the blocks and how they're set: what a window, a preset or a plugin works with (D-1025) |
+| `preset`, `source.h` | the `.solumpreset` file ([its shape](docs/solumpreset-file.md)), and finding the files that aren't in one (D-1028) |
+| `library` | the presets' folder: groups, stars, renaming, moving, the trash (D-1031) |
+| `session` | which preset is playing, and whether something in it isn't saved |
 | `chain` | plays them: the sound card's samples to volts, the blocks in order, each fading as it comes and goes, the volume |
 | `block.h` | what a block is |
 | `pedal` | solum-engine with its knobs gliding, its switches thrown and its warp filter |
@@ -53,6 +76,9 @@ Everything is as you left it the next time.
 | `sound`, `sound_card` | the rig at the sound card; choosing the card |
 | `app`, `window` | the program; the window as a whole: what's where, what's remembered, the menus |
 | `desk.h` | what the window's parts ask of it. A part shows the rig and changes it only through here |
+| `presets` | everything the window does with presets and the global amp and cab |
+| `sheets` | the windows inside the window, one over another: questions, names, what went wrong |
+| `preset_list`, `lost_files` | the presets under their name, and the Library; the window about files that are missing |
 | `chain_bar`, `panel`, `boxes` | the chain; the open pedal, EQ or guitar; the amp's and the cab's boxes and Volume |
 | `add_block` | the boxes of what can be added: in the window under the +, in an empty player, and the pedal's alone when only that is missing |
 | `calm` | whether the system asks for no motion (`calm.mm` on a Mac) |

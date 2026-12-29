@@ -111,7 +111,7 @@ class Drawing:
     def circuit(self, name: str, **fields: Any) -> Circuit:
         """The drawing as a circuit of the current schema, validated like a loaded file
         (`CircuitError` in plain English). `fields` are any more of the file's own:
-        `power={"rails": {"V+": 9.0}}`, `description`, `tags`, `probes`, `notes`…"""
+        `power={"rails": {"V+": 9.0}}`, `description`, `type`, `tags`, `probes`, `notes`…"""
         data: dict[str, Any] = {
             "schema": SCHEMA_VERSION,
             "id": id_from_name(name),

@@ -1,5 +1,7 @@
 # Library sections and tags — spec
 
+**Changed by D-530** ([PEDAL-TYPE-SPEC.md](PEDAL-TYPE-SPEC.md)): a circuit has a *Type* of its own. A starter sits under Tube by its tag, else under its main type, not its first tag; Open's rows show the type's chips before the tags', and `tag:` finds types too. Blocks are as below.
+
 Asked by the user, 2026-12-03. Questions answered by the user, 2026-12-03 (see *Answered* at the end). Built in two phases, L1 (sections) and L2 (tag chips and `tag:`), on `library-sections` (D-461, D-462). This is what was built; the phases are in the maintainer's `notes/PHASES-library-sections.md`.
 
 ## What it's for

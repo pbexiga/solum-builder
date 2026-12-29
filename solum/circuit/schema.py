@@ -38,7 +38,7 @@ from solum.circuit.switches import (
 from solum.stripboard.board import Layout, layout_from_data
 from solum.units import format_quantity, format_value, parse_value
 
-SCHEMA_VERSION: Final = 53
+SCHEMA_VERSION: Final = 54
 
 Point = tuple[int, int]
 Rotation = Literal[0, 90, 180, 270]
@@ -858,12 +858,22 @@ class Board(_Model):
     layout: Stripboard | None
 
 
+# What a pedal is (v54, D-530); their names and order in the lists: `library/sections.json`
+PedalType = Literal[
+    "boost", "overdrive", "distortion", "fuzz", "octave", "compressor", "preamp", "eq",
+    "filter", "modulation", "delay", "other",
+]  # fmt: skip
+TYPES_MAX = 2  # a main type and, for a combined pedal, a second
+
+
 class Circuit(_Model):
-    schema_: Literal[53] = Field(alias="schema")
+    schema_: Literal[54] = Field(alias="schema")
     id: str = Field(pattern=ID_PATTERN)
     name: str
     description: str = ""
     tags: list[str] = Field(default_factory=list)  # free words for search (v2)
+    # what the pedal is, the main type first; empty: not chosen yet (v54, D-530)
+    type: list[PedalType] = Field(default_factory=list, max_length=TYPES_MAX)
     template: bool = False
     starter: bool = False
     version: Version = Field(default_factory=Version)  # v5
@@ -882,6 +892,12 @@ class Circuit(_Model):
     # which one is built (always one while there are any)
     boards: list[Board] = Field(default_factory=list, max_length=BOARDS_MAX)
     build: str | None = None
+
+    @model_validator(mode="after")
+    def _types_differ(self) -> Self:
+        if len(set(self.type)) < len(self.type):
+            raise ValueError("The second type is the same as the first: choose another or none.")
+        return self
 
     @model_validator(mode="after")
     def _one_build(self) -> Self:

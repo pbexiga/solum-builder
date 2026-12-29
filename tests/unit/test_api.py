@@ -228,10 +228,11 @@ def test_starters_are_listed_and_open(monkeypatch: pytest.MonkeyPatch) -> None:
         "ts808",
         "valvecaster",
     }
-    tags = {s["id"]: s["tags"] for s in starters}
-    assert (tags["ts808"], tags["valvecaster"][0]) == (["overdrive"], "tube")  # D-461
+    kinds = {s["id"]: (s["type"], s["tags"]) for s in starters}  # D-461, D-530
+    assert kinds["ts808"] == (["overdrive"], [])
+    assert kinds["valvecaster"] == (["overdrive", "boost"], ["tube", "starved plate"])
     sections = c.get("/api/sections").json()
-    assert (sections["starters"][0], sections["blocks"][-1]) == (
+    assert (sections["types"][0], sections["blocks"][-1]) == (
         {"tag": "boost", "title": "Boost"}, {"tag": "tube", "title": "Tube"})  # fmt: skip
     view = c.get("/api/starters/ts808").json()
     assert view["circuit"]["name"] == "Ibanez TS808 Tube Screamer"

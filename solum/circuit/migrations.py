@@ -7,14 +7,24 @@ loads a version-N fixture.
 
 import math
 from collections.abc import Callable, Mapping
-from typing import Any
+from typing import Any, get_args
 
 from pydantic import TypeAdapter
 
 from solum.circuit.connectivity import GROUND, ConnectivityError, Nets, connect, on_segment
 from solum.circuit.parts import PIN_OFFSETS, pin_positions, rotate, throw_offsets
 from solum.circuit.refs import FIXED, HALVES, NAMED, PREFIXES, ref_number, ref_problem
-from solum.circuit.schema import SCHEMA_VERSION, Circuit, Label, Part, Resistor, VSource, Wire
+from solum.circuit.schema import (
+    SCHEMA_VERSION,
+    TYPES_MAX,
+    Circuit,
+    Label,
+    Part,
+    PedalType,
+    Resistor,
+    VSource,
+    Wire,
+)
 from solum.circuit.switches import (
     DEFAULT_KIND,
     KINDS,
@@ -1260,6 +1270,27 @@ def _power_spot(board: dict[str, Any]) -> dict[str, Any]:
     return {**board, "layout": {**layout, "off": spots}}
 
 
+# a tag that says what the pedal is → its type (v54); `other` says nothing, so it stays a tag
+TAG_TYPES = {t: t for t in get_args(PedalType) if t != "other"} | {"wah": "filter"}
+
+
+def _v53_to_v54(data: Data) -> Data:
+    """v54 (D-530): a circuit's `type`, taken from its tags: the first two that are types
+    move there, in their order (a type said twice goes once), a third stays a tag. Blocks
+    keep their tags: they have kinds of their own (D-461)."""
+    if data.get("template"):
+        return data
+    types: list[str] = []
+    tags = []
+    for tag in data.get("tags", []):
+        found = TAG_TYPES.get(tag.strip().lower()) if isinstance(tag, str) else None
+        if found and (found in types or len(types) < TYPES_MAX):
+            types += [found] if found not in types else []
+        else:
+            tags.append(tag)
+    return {**data, "tags": tags, "type": types} if types else data
+
+
 MIGRATIONS: dict[int, Migration] = {
     1: _v1_to_v2, 2: _v2_to_v3, 3: _v3_to_v4, 4: _v4_to_v5, 5: _v5_to_v6, 6: _v6_to_v7,
     7: _v7_to_v8, 8: _v8_to_v9, 9: _v9_to_v10,
@@ -1273,7 +1304,7 @@ MIGRATIONS: dict[int, Migration] = {
     39: _v39_to_v40, 40: _v40_to_v41, 41: _v41_to_v42, 42: _v42_to_v43,
     43: _v43_to_v44, 44: _v44_to_v45, 45: _v45_to_v46, 46: _v46_to_v47,
     47: _v47_to_v48, 48: _v48_to_v49, 49: _v49_to_v50, 50: _v50_to_v51,
-    51: _v51_to_v52, 52: _v52_to_v53,
+    51: _v51_to_v52, 52: _v52_to_v53, 53: _v53_to_v54,
 }  # fmt: skip
 
 

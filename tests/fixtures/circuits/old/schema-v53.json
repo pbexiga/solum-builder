@@ -1,0 +1,40 @@
+{
+  "schema": 53,
+  "id": "old-fuzz",
+  "name": "Old fuzz",
+  "version": {
+    "major": 1,
+    "minor": 3
+  },
+  "tags": [
+    "germanium",
+    "Fuzz",
+    "octave",
+    "wah",
+    "blues"
+  ],
+  "power": {
+    "rails": {
+      "V+": 9.0
+    }
+  },
+  "parts": [
+    {
+      "ref": "IN",
+      "type": "guitar",
+      "pos": [
+        0,
+        0
+      ]
+    },
+    {
+      "ref": "R1",
+      "type": "resistor",
+      "value": "10k",
+      "pos": [
+        100,
+        100
+      ]
+    }
+  ]
+}

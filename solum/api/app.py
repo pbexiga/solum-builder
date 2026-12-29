@@ -65,7 +65,15 @@ from solum.circuit.io import (
 )
 from solum.circuit.pickup import PickupError, pickup_form
 from solum.circuit.ratings import RATING_RULES, rating_fill
-from solum.circuit.schema import BOARD_NAME_MAX, BOARDS_MAX, Circuit, Trimmer, turns
+from solum.circuit.schema import (
+    BOARD_NAME_MAX,
+    BOARDS_MAX,
+    TYPES_MAX,
+    Circuit,
+    PedalType,
+    Trimmer,
+    turns,
+)
 from solum.circuit.supply import powered_off
 from solum.circuit.switches import catalogue
 from solum.community_models import CommunityError, same_part
@@ -143,6 +151,7 @@ from solum.model_origin import collection_file
 from solum.models import CHIP_TYPES, Model, ModelError, ModelType, Quantity, Source
 from solum.netlist import NetlistError
 from solum.package import BoardPage, ReadyRow, Simulated, build_package
+from solum.pedal_type import detect_type
 from solum.probe import (
     SWEEP_MAX,
     Progress,
@@ -378,6 +387,7 @@ class InfoRequest(BaseModel):
     name: str | None = None
     description: str | None = None
     tags: list[str] | None = None
+    type: list[PedalType] | None = Limit(default=None, max_length=TYPES_MAX)
     final: bool | None = None
 
 
@@ -878,12 +888,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/api/starters")
     def list_starters() -> list[dict[str, Any]]:
-        """Each starter's id, name, description and tags (its first section tag sets its
-        section in New from starter, D-461)."""
+        """Each starter's id, name, description, tags and type (its section in New from
+        starter: Tube by its tag, else its main type, D-461, D-530)."""
         found = []
         for sid, path in starters.items():
             c = load_circuit(path)
-            found.append({"id": sid, "name": c.name, "description": c.description, "tags": c.tags})
+            found.append({"id": sid, "name": c.name, "description": c.description, "tags": c.tags,
+                          "type": c.type})  # fmt: skip
         return found
 
     @app.get("/api/sections")
@@ -1520,6 +1531,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def impedance(req: CircuitRequest) -> dict[str, Any]:
         """The View → Impedance overlay (D-127): Zin at the guitar, Zout at the amp."""
         return impedance_view(*runnable(req.circuit))
+
+    @app.post("/api/type")
+    def pedal_type(req: CircuitRequest) -> dict[str, Any]:
+        """The type the circuit measures as (D-530), null when it can't be told. A guess
+        to keep or change: nothing is written, and a circuit that won't run has none."""
+        if sim is None:
+            return {"type": None}
+        try:
+            return {"type": detect_type(sim, parse_circuit(req.circuit))}
+        except (*USER_ERRORS, SimError):
+            return {"type": None}
 
     @app.post("/api/problems")
     def problems(req: BoardRequest) -> dict[str, Any]:

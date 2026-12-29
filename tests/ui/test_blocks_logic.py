@@ -500,6 +500,39 @@ def test_kind_sections_own_first_section_tag_list_order_other_last(js: Page) -> 
     )
 
 
+def test_starter_sections_by_tube_then_type(js: Page) -> None:
+    """D-530: a starter sits under Tube by its tag, else under its main type; no type, or
+    the type *other*, is Other. A type's name, and what Properties' two lists give."""
+    types = [
+        {"tag": "boost", "title": "Boost"},
+        {"tag": "filter", "title": "Filter / wah"},
+        {"tag": "other", "title": "Other"},
+    ]
+    entries = [
+        {"name": "Black Eye", "tags": ["tube"], "type": ["boost"]},
+        {"name": "Wah", "tags": [], "type": ["filter", "boost"]},
+        {"name": "Ranger", "tags": ["germanium"], "type": ["boost"]},
+        {"name": "Noise", "type": ["other"]},
+        {"name": "Untyped", "tags": ["boost"]},
+    ]
+    r = run(
+        js,
+        "const f = await m('editor/files.js');"
+        " return [f.kindSections(arg.entries, [{tag: 'tube', title: 'Tube'}], arg.types).map((s) => [s.title, s.rows.map((e) => e.name)]),"
+        " ['filter', 'vibe'].map((t) => f.typeTitle(t, arg.types)),"
+        " [['', 'fuzz'], ['fuzz', ''], ['fuzz', 'octave'], ['fuzz', 'fuzz']].map((p) => f.typesPicked(...p))];",
+        {"entries": entries, "types": types},
+    )
+    assert r[0] == [
+        ["Boost", ["Ranger"]],
+        ["Filter / wah", ["Wah"]],
+        ["Tube", ["Black Eye"]],
+        ["Other", ["Noise", "Untyped"]],
+    ]
+    assert r[1] == ["Filter / wah", "vibe"]
+    assert r[2] == [[], ["fuzz"], ["fuzz", "octave"], ["fuzz"]]
+
+
 def test_block_sections_split_each_layer_by_kind(js: Page) -> None:
     """Within My blocks and Core blocks, by kind; A–Z or Z–A within each kind."""
     entries = [

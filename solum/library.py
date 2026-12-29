@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Literal
 
 from solum.circuit.io import CircuitError, load_circuit
-from solum.circuit.schema import Circuit
+from solum.circuit.schema import Circuit, PedalType
 from solum.store import (
     CircuitStore,
     StoreError,
@@ -43,6 +43,7 @@ class BlockEntry:
     final: bool = False
     problem: str | None = None
     current: bool = True
+    type: list[PedalType] = field(default_factory=list)  # none: a block has kinds, not types
 
 
 class BlockLibrary:
@@ -93,7 +94,7 @@ class BlockLibrary:
 
     def create(self, circuit: Circuit, name: str) -> Circuit:
         """Save as a new block in My blocks (v1.0). A name already in My blocks is refused."""
-        block = circuit.model_copy(update={"template": True, "starter": False})
+        block = circuit.model_copy(update={"template": True, "starter": False, "type": []})
         return self.user.create(block, name)
 
     def save(self, circuit: Circuit) -> Circuit:

@@ -3081,7 +3081,7 @@
   "additionalProperties": false,
   "properties": {
     "schema": {
-      "const": 53,
+      "const": 54,
       "title": "Schema",
       "type": "integer"
     },
@@ -3104,6 +3104,28 @@
         "type": "string"
       },
       "title": "Tags",
+      "type": "array"
+    },
+    "type": {
+      "items": {
+        "enum": [
+          "boost",
+          "overdrive",
+          "distortion",
+          "fuzz",
+          "octave",
+          "compressor",
+          "preamp",
+          "eq",
+          "filter",
+          "modulation",
+          "delay",
+          "other"
+        ],
+        "type": "string"
+      },
+      "maxItems": 2,
+      "title": "Type",
       "type": "array"
     },
     "template": {
@@ -3336,7 +3358,7 @@
     "name",
     "parts"
   ],
-  "title": "Solum Builder circuit, schema v53",
+  "title": "Solum Builder circuit, schema v54",
   "type": "object",
   "$schema": "https://json-schema.org/draft/2020-12/schema"
 }

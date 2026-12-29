@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from solum.simulate import Simulator
-from tests.player.playing import CAPTURES, ROOT, SOMEONE, pedal_file
+from tests.player.playing import CAPTURES, ROOT, SOMEONE, cab, pedal_file
 
 LOOK = ROOT / "build/player/solum-player-look"
 STARTERS = sorted(path.stem for path in (ROOT / "library/starters").glob("*.json"))
@@ -148,6 +148,32 @@ def test_what_is_pressed_and_turned_reaches_the_rig(sim: Simulator, tmp_path: Pa
     assert rig["blocks"][0]["out"] is True
     _, rig = look(tmp_path, blocks, "--press=Take out", "--press=Put back")
     assert rig["blocks"][0]["out"] is False
+
+
+def test_the_amps_and_the_cabs_cards(tmp_path: Path) -> None:
+    """Every slider in its place and heard; the EQ's switch leaves them where they are; a cut at
+    its end says Off, and a preset of before opens flat."""
+    wav = tmp_path / "cab.wav"
+    wav.write_bytes(cab(48000))
+    blocks = [amp(), {"kind": "cab", "file": str(wav)}]
+    bands = ["80 Hz", "240 Hz", "750 Hz", "2.2 kHz", "6.6 kHz"]
+    for width, height in ((1280, 780), (1100, 670), (1920, 1080)):
+        parts, rig = look(tmp_path, blocks, f"--size={width}x{height}")
+        assert_in_place(parts, width, height)
+        knobs = ["Input", "Output", *bands, "Level", "Low cut", "High cut", "Volume"]
+        assert names(parts, "knob") == knobs
+        assert names(parts, "text").count("Off") == 2
+    theirs = rig["blocks"][0]["controls"]
+    assert theirs["eq"] == 0
+    assert [theirs[f"eq {hertz}"] for hertz in (80, 240, 750, 2200, 6600)] == [0] * 5
+    parts, rig = look(
+        tmp_path, blocks, "--turn=750 Hz:-7.2", "--turn=6.6 kHz:20", "--press=5-band EQ",
+        "--turn=Low cut:80", "--turn=High cut:12500",
+    )  # fmt: skip
+    ours, speaker = (block["controls"] for block in rig["blocks"])
+    assert (ours["eq 750"], ours["eq 6600"], ours["eq"]) == (pytest.approx(-7.2), 12, 1)
+    assert (speaker["low cut"], speaker["high cut"]) == (80, 12500)
+    assert {"-7.2", "+12.0", "80 Hz", "12.5 kHz"} <= set(names(parts, "text"))
 
 
 def test_the_footswitch_works_the_circuits_own_bypass(sim: Simulator, tmp_path: Path) -> None:

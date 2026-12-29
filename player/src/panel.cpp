@@ -91,7 +91,7 @@ void Panel::buildBlock(const Entry &block) {
   };
 
   for (const Page::Dial &dial : page.dials)
-    part<Knob>(std::make_unique<Knob>(block.controls[dial.control], page.radius, page.two,
+    part<Knob>(std::make_unique<Knob>(block.controls[dial.control], page.radius, page.two ? Knob::Words::small : Knob::Words::under,
                                       [this, id, k = dial.control](double place) { desk_.turn(id, k, place); }),
                [=, this](Knob &knob) { knob.centre(dial.centre.translated(0, middle()), dial.width); },
                [=, this](Knob &knob) { knob.show(at(dial.control)); });
@@ -225,7 +225,7 @@ void Panel::buildGuitar() {
   volume.name = "Guitar volume";
   volume.at = desk_.rig().guitar().volume;
   volume.usual = 1;
-  part<Knob>(std::make_unique<Knob>(volume, 40.0f, false,
+  part<Knob>(std::make_unique<Knob>(volume, 40.0f, Knob::Words::under,
                                     [=, this](double place) { set([=, this](Guitar &guitar) { guitar.volume = place; }); }),
              [](Knob &its) { its.centre({548, 160}, 140); },
              [this](Knob &its) { its.show(desk_.rig().guitar().volume); });

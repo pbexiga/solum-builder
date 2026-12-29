@@ -8,7 +8,7 @@
 namespace player {
 
 // The amp's box, or the cab's: its knobs work whether or not it's the block chosen.
-class Box : public juce::Component {
+class Box : public juce::Component, public juce::SettableTooltipClient {
  public:
   Box(Desk &desk, Kind kind) : desk_(desk), kind_(kind) {}
   void refresh();
@@ -19,13 +19,15 @@ class Box : public juce::Component {
 
  private:
   void build(const Entry *its);
+  juce::String said(const Entry &its) const;  // by its name: taken out, global
   const Entry *its() const { return desk_.rig().first(kind_); }
 
   Desk &desk_;
   const Kind kind_;
   bool aimed_ = false;
   juce::String made_{"nothing yet"};  // what the parts were made for
-  std::vector<std::unique_ptr<Knob>> knobs_;
+  std::vector<std::unique_ptr<Turned>> turned_;  // by their control; null: `eq_`'s
+  std::unique_ptr<Thrown> eq_;                   // an amp's
   std::unique_ptr<Foot> on_;
   std::unique_ptr<Dots> dots_;
   std::unique_ptr<juce::TextButton> first_, second_;  // Amp..., or what to do about a problem

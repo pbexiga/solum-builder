@@ -19,6 +19,8 @@ class Theme : public juce::LookAndFeel_V4 {
   // How long the window under the + takes to come and go, in seconds: it fades.
   static constexpr double kAddOpens = .12, kAddCloses = .10;
 
+  static constexpr float kFaderThumb = 10;  // a fader's, along its way
+
   // Letters, by their size in pixels.
   juce::Font title(float size, bool light = true) const;  // Fahkwang
   juce::Font text(float size, bool bold = false) const;
@@ -47,6 +49,7 @@ class Theme : public juce::LookAndFeel_V4 {
   void footswitch(juce::Graphics &g, juce::Point<float> centre, float radius, bool over) const;
   // A switch's slot with its lever at one of `places`.
   void lever(juce::Graphics &g, juce::Rectangle<float> slot, int places, int at, bool lit) const;
+  void divide(juce::Graphics &g, float x, float top, float bottom) const;  // two parts of a card
   void logo(juce::Graphics &g, juce::Rectangle<float> area) const;
   void focus(juce::Graphics &g, juce::Rectangle<float> area) const;
 
@@ -54,6 +57,9 @@ class Theme : public juce::LookAndFeel_V4 {
                      int size, bool over, bool down) override;
   void drawRotarySlider(juce::Graphics &, int x, int y, int width, int height, float place,
                         float start, float end, juce::Slider &) override;
+  void drawLinearSlider(juce::Graphics &, int x, int y, int width, int height, float place, float low, float high,
+                        juce::Slider::SliderStyle, juce::Slider &) override;
+  int getSliderThumbRadius(juce::Slider &) override { return juce::roundToInt(kFaderThumb / 2); }
   void drawButtonBackground(juce::Graphics &, juce::Button &, const juce::Colour &, bool over,
                             bool down) override;
   void drawButtonText(juce::Graphics &, juce::TextButton &, bool over, bool down) override;

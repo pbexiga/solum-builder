@@ -172,6 +172,11 @@ void Theme::lever(juce::Graphics &g, juce::Rectangle<float> slot, int places, in
   g.fillRoundedRectangle(way.withHeight(step).translated(0, step * static_cast<float>(at)), 3);
 }
 
+void Theme::divide(juce::Graphics &g, float x, float top, float bottom) const {
+  g.setColour(colour(kLine));
+  g.fillRect(x, top, 1.0f, bottom - top);
+}
+
 void Theme::logo(juce::Graphics &g, juce::Rectangle<float> area) const {
   logo_->drawWithin(g, area, juce::RectanglePlacement::centred, 1);
 }
@@ -209,6 +214,26 @@ void Theme::drawRotarySlider(juce::Graphics &g, int x, int y, int width, int hei
   g.setColour(colour(slider.isEnabled() ? kText : kText3));
   g.drawLine({centre.getPointOnCircumference(r * .42f, at), centre.getPointOnCircumference(r * .8f, at)},
              2.2f);
+}
+
+// Upright: `y` and `height` are its way, `place` where it is on it.
+void Theme::drawLinearSlider(juce::Graphics &g, int x, int y, int width, int height, float place, float, float,
+                             juce::Slider::SliderStyle, juce::Slider &slider) {
+  const float middle = static_cast<float>(x) + static_cast<float>(width) / 2;
+  const auto groove = juce::Rectangle<int>(x, y, width, height).toFloat().withSizeKeepingCentre(5, static_cast<float>(height) + 8);
+  g.setColour(colour(kWell));
+  g.fillRoundedRectangle(groove, 2.5f);
+  g.setColour(colour(kLine));
+  g.drawRoundedRectangle(groove, 2.5f, 1);
+  const auto thumb = juce::Rectangle<float>(24, kFaderThumb).withCentre({middle, place});
+  g.setColour(colour(kHigh));
+  g.fillRoundedRectangle(thumb, 2);
+  g.setColour(colour(kBack));
+  g.fillRect(thumb.withSizeKeepingCentre(20, 1.4f));
+  if (slider.isMouseOverOrDragging() || slider.hasKeyboardFocus(true)) {
+    g.setColour(colour(kText));
+    g.drawRoundedRectangle(thumb, 2, 1.2f);
+  }
 }
 
 // A button is dark with a thin edge; the one chosen of several is blue with a brass edge; with

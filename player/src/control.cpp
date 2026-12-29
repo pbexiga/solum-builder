@@ -18,7 +18,7 @@ void readResistors(const juce::var &from, size_t least, Control &out) {
 }  // namespace
 
 double Control::held(double place) const {
-  if (!isSwitch()) return std::clamp(place, 0.0, 1.0);
+  if (!isSwitch()) return std::clamp(place, low, high);
   return std::clamp(std::round(place), 0.0, static_cast<double>(positions.size() - 1));
 }
 
@@ -40,7 +40,7 @@ Control readKnob(const juce::var &from, double at) {
   Control out;
   out.ref = from["ref"].toString();
   out.name = json::text(from, "name");
-  out.at = at;
+  out.at = out.usual = at;
   readResistors(from, 2, out);
   return out;
 }
@@ -53,7 +53,7 @@ Control readSwitch(const juce::var &from) {
   for (const juce::var &each : json::list(from, "positions")) out.positions.add(each.toString());
   if (out.positions.size() < 2) throw json::Damaged();
   readResistors(from, static_cast<size_t>(out.positions.size()), out);
-  out.at = out.held(json::number(from["at"]));
+  out.at = out.usual = out.held(json::number(from["at"]));
   return out;
 }
 

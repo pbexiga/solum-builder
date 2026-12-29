@@ -12,11 +12,15 @@ struct Resistor {
   std::vector<double> ohms;
 };
 
-// Something a hand changes: a knob, turned from 0 to 1, or a switch, at one of its positions.
+// Something a hand changes: a knob, or a switch at one of its positions.
 struct Control {
-  juce::String ref, name;  // the part's in the circuit (VR1, SW1), and what's written by it
-  double at = 0;           // where it's drawn: 0 to 1, or the position's place in `positions`
-  std::vector<Resistor> resistors;
+  // `ref` is its address in its block, which a preset keeps: a pedal's part (VR1, SW1), or a word
+  juce::String ref, name;  // `name`: what's written by it
+  double at = 0;           // where it is: along its range, or the position's place in `positions`
+  double low = 0, high = 1;          // a knob's range: a pedal's is its turn
+  juce::String unit;                 // dB, Hz; empty: a pedal's knob
+  double usual = 0;                  // where a double click puts it
+  std::vector<Resistor> resistors;   // a pedal's
   juce::StringArray positions;  // a switch's names; empty: a knob
   juce::String kind;            // a switch's: toggle, selector, dip or footswitch
 

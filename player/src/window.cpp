@@ -13,12 +13,6 @@ constexpr double kQuiet = -40;  // dB, where the volume starts every time
 const char *const kPedal = "pedal", *const kAmp = "amp", *const kCab = "cab";
 const char *const kCard = "sound card", *const kInterface = "interface dBu";
 
-juce::String guitarKey(const char *what, const PedalFile &pedal) {
-  return juce::String("guitar ") + what + ": " + pedal.name;
-}
-
-juce::String lightKey(const PedalFile &pedal) { return "light: " + pedal.name; }
-
 }  // namespace
 
 // ---- the sound card's thread ----
@@ -38,7 +32,7 @@ void Sound::audioDeviceIOCallbackWithContext(const float *const *in, int ins, fl
   if (ins < 1 || in[0] == nullptr || outs < 1 || out[0] == nullptr) return;
   if (n > static_cast<int>(guitar_.size())) return;  // more than the card said it would ask for
   const auto started = Load::Clock::now();
-  chain.process(in[0], guitar_.data(), n);
+  rig.chain.process(in[0], guitar_.data(), n);
   load.add(started, n);
   for (int c = 0; c < outs; c++)
     if (out[c] != nullptr) std::copy_n(guitar_.data(), n, out[c]);
@@ -60,36 +54,36 @@ Main::Main(juce::PropertiesFile &settings) : settings_(settings) {
     addAndMakeVisible(on);
   }
   ampOn_.onClick = [this] {
-    amp_->switchOn(ampOn_.getToggleState());
+    sound_.rig.switchOn(amp_, ampOn_.getToggleState());
     input_.slider.setEnabled(ampOn_.getToggleState());
     sound_.load.startAgain();
   };
   cabOn_.onClick = [this] {
-    cab_->switchOn(cabOn_.getToggleState());
+    sound_.rig.switchOn(cab_, cabOn_.getToggleState());
     sound_.load.startAgain();
   };
 
-  light_.setEnabled(false);
-  light_.onClick = [this] { changeMode(); };
+  light_.onClick = [this] {
+    sound_.rig.setQuality(light_.getToggleState() ? Quality::saver : Quality::high);
+  };
   addAndMakeVisible(light_);
 
   openGuitar_.setClickingTogglesState(true);
-  openGuitar_.setEnabled(false);
   openGuitar_.onClick = [this] { fit(); };
   addDial(guitarVolume_, "Guitar volume");
   guitarVolume_.slider.setRange(0, 10, 0.1);
   guitarVolume_.slider.setDoubleClickReturnValue(true, 10);
   guitarVolume_.slider.onValueChange = [this] {
-    guitar_.volume = guitarVolume_.slider.getValue() / 10;
-    pedal_->turnGuitar(guitar_.volume);
-    rememberGuitar();
-    showGuitar();
+    Guitar guitar = sound_.rig.guitar();
+    guitar.volume = guitarVolume_.slider.getValue() / 10;
+    changeGuitar(guitar);
   };
   pickup_.onChange = [this] {
-    changeGuitar(guitarCalled(pickup_.getText(), {}, guitar_.volume));  // with its usual pot
+    changeGuitar(guitarCalled(pickup_.getText(), {}, sound_.rig.guitar().volume));  // with its usual pot
   };
   pot_.onChange = [this] {
-    changeGuitar({guitar_.pickup, static_cast<size_t>(pot_.getSelectedItemIndex()), guitar_.volume});
+    const Guitar guitar = sound_.rig.guitar();
+    changeGuitar({guitar.pickup, static_cast<size_t>(pot_.getSelectedItemIndex()), guitar.volume});
   };
   pickup_.addItem("Off (buffered)", 1);
   for (const Pickup &each : guitarParts().pickups)
@@ -111,14 +105,14 @@ Main::Main(juce::PropertiesFile &settings) : settings_(settings) {
   input_.slider.setDoubleClickReturnValue(true, 0);
   input_.slider.setTextValueSuffix(" dB");
   input_.slider.setEnabled(false);
-  input_.slider.onValueChange = [this] { amp_->setInput(input_.slider.getValue()); };
+  input_.slider.onValueChange = [this] { sound_.rig.turn(amp_, 0, input_.slider.getValue()); };
 
   addDial(volume_, "Volume");
   volume_.slider.setRange(-60, 12, 0.5);
   volume_.slider.setValue(kQuiet, juce::dontSendNotification);
   volume_.slider.setTextValueSuffix(" dB");
-  volume_.slider.onValueChange = [this] { sound_.chain.setVolume(volume_.slider.getValue()); };
-  sound_.chain.setVolume(kQuiet);
+  volume_.slider.onValueChange = [this] { sound_.rig.setVolume(volume_.slider.getValue()); };
+  sound_.rig.setVolume(kQuiet);
 
   addDial(interface_, "Interface input level");
   interface_.slider.setSliderStyle(juce::Slider::IncDecButtons);
@@ -129,9 +123,9 @@ Main::Main(juce::PropertiesFile &settings) : settings_(settings) {
                              juce::dontSendNotification);
   interface_.slider.onValueChange = [this] {
     settings_.setValue(kInterface, interface_.slider.getValue());
-    sound_.chain.setInterfaceLevel(interface_.slider.getValue());
+    sound_.rig.chain.setInterfaceLevel(interface_.slider.getValue());
   };
-  sound_.chain.setInterfaceLevel(interface_.slider.getValue());
+  sound_.rig.chain.setInterfaceLevel(interface_.slider.getValue());
   interfaceHelp_.setText(
       "In your interface's manual: the maximum level of its instrument input. It holds with the "
       "input's gain at minimum, so leave it there.",
@@ -143,7 +137,7 @@ Main::Main(juce::PropertiesFile &settings) : settings_(settings) {
            &interfaceHelp_, &card_, &load_, &muted_, &openCard_, &loadAgain_})
     addAndMakeVisible(each);
 
-  playBlocks();
+  showGuitar();
   using Opener = void (Main::*)(const juce::File &);
   for (const auto &[key, load] : {std::pair<const char *, Opener>{kPedal, &Main::openPedal},
                                   {kAmp, &Main::openAmp},
@@ -206,25 +200,17 @@ void Main::open(const char *key, const juce::File &file, void (Main::*load)(cons
     return;
   }
   settings_.setValue(key, file.getFullPathName());
-  playBlocks();
+  sound_.load.startAgain();
+}
+
+void Main::openBlock(Kind kind, int &id, const juce::File &file, size_t place) {
+  if (id == 0) id = sound_.rig.add(kind, file, place);
+  else sound_.rig.replace(id, file);
 }
 
 void Main::openPedal(const juce::File &file) {
-  PedalFile read = readPedalFile(file);
-  const Guitar guitar = rememberedGuitar(read);
-  const Mode mode = settings_.getBoolValue(lightKey(read)) ? Mode::light : Mode::normal;
-  pedal_ = std::make_shared<Pedal>(read, guitar, mode);
-  guitar_ = guitar;
-  mode_ = mode;
-  drawn_ = std::move(read);
-  openGuitar_.setEnabled(true);
-  light_.setEnabled(true);
-  light_.setToggleState(mode_ == Mode::light, juce::dontSendNotification);
-  showGuitar();
-  pedalName_.setText(pedal_->file().name + (pedal_->rightEngine()
-                                                ? juce::String()
-                                                : "  (written for another version of the engine)"),
-                     juce::dontSendNotification);
+  openBlock(Kind::pedal, pedal_, file, 0);
+  pedalName_.setText(sound_.rig.find(pedal_)->name, juce::dontSendNotification);
   addControls();
   fit();
 }
@@ -232,12 +218,10 @@ void Main::openPedal(const juce::File &file) {
 void Main::addControls() {
   knobs_.clear();
   switches_.clear();
-  for (size_t k = 0; k < drawn_.controls.size(); k++) {
-    const Control &control = drawn_.controls[k];
-    const auto put = [this, k](double place) {
-      drawn_.controls[k].at = place;
-      pedal_->turn(k, place);
-    };
+  const std::vector<Control> &controls = sound_.rig.find(pedal_)->controls;
+  for (size_t k = 0; k < controls.size(); k++) {
+    const Control &control = controls[k];
+    const auto put = [this, k](double place) { sound_.rig.turn(pedal_, k, place); };
     if (control.isSwitch()) {
       Choice &choice = *switches_.emplace_back(std::make_unique<Choice>());
       choice.name.setText(control.name, juce::dontSendNotification);
@@ -260,82 +244,36 @@ void Main::addControls() {
   }
 }
 
-Guitar Main::rememberedGuitar(const PedalFile &file) const {
-  return guitarCalled(settings_.getValue(guitarKey("pickup", file)),
-                      settings_.getValue(guitarKey("pot", file)),
-                      settings_.getDoubleValue(guitarKey("volume", file), 1));
-}
-
-void Main::rememberGuitar() {
-  const bool pickup = !guitar_.buffered();
-  settings_.setValue(guitarKey("pickup", drawn_), pickup ? guitar_.its().name : juce::String());
-  if (pickup) settings_.setValue(guitarKey("pot", drawn_), guitarParts().pots[guitar_.pot].name);
-  settings_.setValue(guitarKey("volume", drawn_), guitar_.volume);
-}
-
-bool Main::remake(Guitar guitar, Mode mode, const char *failed) {
-  try {
-    pedal_ = std::make_shared<Pedal>(drawn_, guitar, mode);
-  } catch (const std::exception &err) {
-    juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon, failed, err.what());
-    return false;
-  }
-  guitar_ = guitar;
-  mode_ = mode;
-  playBlocks();
-  return true;
-}
-
 void Main::changeGuitar(Guitar wanted) {
-  if (remake(wanted, mode_, "Can't change the guitar")) rememberGuitar();
+  sound_.rig.setGuitar(wanted);
   showGuitar();
 }
 
-void Main::changeMode() {
-  const bool light = light_.getToggleState();
-  if (remake(guitar_, light ? Mode::light : Mode::normal, "Can't change the mode"))
-    settings_.setValue(lightKey(drawn_), light);
-  light_.setToggleState(mode_ == Mode::light, juce::dontSendNotification);
-}
-
 void Main::showGuitar() {
-  const bool pickup = pedal_->pickup();
-  const double volume = 10 * guitar_.volume;
-  pickup_.setSelectedItemIndex(guitar_.pickup + 1, juce::dontSendNotification);
-  pot_.setSelectedItemIndex(pickup ? static_cast<int>(guitar_.pot) : -1, juce::dontSendNotification);
+  const Guitar &guitar = sound_.rig.guitar();
+  const bool pickup = !guitar.buffered();
+  const double volume = 10 * guitar.volume;
+  pickup_.setSelectedItemIndex(guitar.pickup + 1, juce::dontSendNotification);
+  pot_.setSelectedItemIndex(pickup ? static_cast<int>(guitar.pot) : -1, juce::dontSendNotification);
   guitarVolume_.slider.setValue(volume, juce::dontSendNotification);
   pot_.setEnabled(pickup);
-  guitarVolume_.slider.setEnabled(pickup);
-  openGuitar_.setButtonText(pickup ? "Guitar: " + guitar_.its().name + ", volume " +
+  openGuitar_.setButtonText(pickup ? "Guitar: " + guitar.its().name + ", volume " +
                                          juce::String(juce::roundToInt(10 * volume) / 10.0)
                                    : juce::String("Guitar..."));
 }
 
 void Main::openAmp(const juce::File &file) {
-  const auto amp = std::make_shared<Amp>(file);
-  amp->setInput(input_.slider.getValue());
-  amp->switchOn(ampOn_.getToggleState());
-  amp_ = amp;
-  ampName_.setText(file.getFileNameWithoutExtension(), juce::dontSendNotification);
+  openBlock(Kind::amp, amp_, file, 9);
+  if (cab_ != 0) sound_.rig.move(cab_, 9);  // the last, whichever was opened first
+  ampName_.setText(sound_.rig.find(amp_)->name, juce::dontSendNotification);
   ampOn_.setEnabled(true);
   input_.slider.setEnabled(ampOn_.getToggleState());
 }
 
 void Main::openCab(const juce::File &file) {
-  const auto cab = std::make_shared<Cab>(file);
-  cab->switchOn(cabOn_.getToggleState());
-  cab_ = cab;
-  cabName_.setText(file.getFileNameWithoutExtension(), juce::dontSendNotification);
+  openBlock(Kind::cab, cab_, file, 9);
+  cabName_.setText(sound_.rig.find(cab_)->name, juce::dontSendNotification);
   cabOn_.setEnabled(true);
-}
-
-void Main::playBlocks() {
-  Chain::Blocks blocks;
-  if (pedal_ != nullptr) blocks.push_back(pedal_);
-  blocks.push_back(amp_);
-  if (cab_ != nullptr) blocks.push_back(cab_);
-  sound_.chain.setBlocks(std::move(blocks));
-  sound_.load.startAgain();
 }
 
 // ---- how it's doing ----
@@ -370,7 +308,8 @@ void Main::timerCallback() {
   load_.setText("CPU " + percent(sound_.load.now()) + " now, " + percent(sound_.load.worst()) +
                     " at worst",
                 juce::dontSendNotification);
-  const bool muted = pedal_ != nullptr && pedal_->muted();
+  const bool muted = sound_.rig.muted(pedal_);
+  sound_.rig.tidy();
   muted_.setText(muted ? "Muted: the engine can't follow the pedal" : "", juce::dontSendNotification);
 }
 

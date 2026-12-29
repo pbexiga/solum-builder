@@ -4,11 +4,8 @@
 #include <memory>
 #include <vector>
 
-#include "amp.h"
-#include "cab.h"
-#include "chain.h"
 #include "load.h"
-#include "pedal.h"
+#include "rig.h"
 
 namespace player {
 
@@ -21,7 +18,7 @@ class Sound : public juce::AudioIODeviceCallback {
   void audioDeviceAboutToStart(juce::AudioIODevice *device) override;
   void audioDeviceStopped() override { cardRate = 0; }
 
-  Chain chain;
+  Rig rig;
   Load load;
   std::atomic<double> cardRate{0};  // 0: no sound card. It plays only at kRate
 
@@ -60,16 +57,10 @@ class Main : public juce::Component, private juce::Timer {
   void openPedal(const juce::File &file);
   void openAmp(const juce::File &file);
   void openCab(const juce::File &file);
-  // The guitar this pedal had the last time: buffered when it's new.
-  Guitar rememberedGuitar(const PedalFile &file) const;
-  void rememberGuitar();
-  void changeGuitar(Guitar wanted);  // another pickup or pot
-  void changeMode();                  // to what the Light switch says
-  void addControls();                 // the pedal's knobs and switches
-  // Makes the pedal again, its knobs and switches where they are now, or says why not.
-  bool remake(Guitar guitar, Mode mode, const char *failed);
+  void openBlock(Kind kind, int &id, const juce::File &file, size_t place);
+  void changeGuitar(Guitar wanted);
+  void addControls();  // the pedal's knobs and switches
   void showGuitar();
-  void playBlocks();
   void openSoundCard();
   juce::String cardText() const;
   int controlRows() const;
@@ -78,12 +69,7 @@ class Main : public juce::Component, private juce::Timer {
   juce::PropertiesFile &settings_;
   Sound sound_;
   juce::AudioDeviceManager cards_;
-  PedalFile drawn_;  // the pedal's file, its controls where they are now
-  Guitar guitar_;
-  Mode mode_ = Mode::normal;
-  std::shared_ptr<Pedal> pedal_;
-  std::shared_ptr<Amp> amp_ = std::make_shared<Amp>();
-  std::shared_ptr<Cab> cab_;
+  int pedal_ = 0, amp_ = 0, cab_ = 0;  // their ids in the rig; 0: none
   std::unique_ptr<juce::FileChooser> chooser_;
 
   juce::TextButton openPedal_{"Pedal..."}, openAmp_{"Amp..."}, openCab_{"Cab..."};

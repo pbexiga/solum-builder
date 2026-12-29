@@ -60,6 +60,4 @@ PedalFile readPedal(const juce::String &json) {
   }
 }
 
-PedalFile readPedalFile(const juce::File &file) { return readPedal(file.loadFileAsString()); }
-
 }  // namespace player

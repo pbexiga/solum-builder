@@ -34,18 +34,20 @@ Watch *CPU at worst*: near 100 % the sound breaks up. **Measure again** starts t
 
 | File in `src/` | What |
 |---|---|
-| `chain` | the sound card's samples to volts, a list of blocks in order, the volume |
+| `rig` | the guitar, the blocks and how they're set: what a window, a preset or a plugin works with (D-1025) |
+| `chain` | plays them: the sound card's samples to volts, the blocks in order, each fading as it comes and goes, the volume |
 | `block.h` | what a block is |
 | `pedal` | solum-engine with its knobs gliding, its switches thrown and its warp filter |
 | `pedal_file`, `control`, `json.h` | the `.solum` file ([its shape](docs/solum-file.md)); a knob or a switch and its resistors |
 | `guitar` | the guitars offered, from `data/guitar.json` |
 | `amp` | a NAM capture, through NAM's own C++ core |
 | `cab`, `wav` | an impulse response at unit energy; reading WAVs and changing their rate |
+| `eq` | the built-in EQ, a block like the others |
 | `levels.h`, `load.h` | volts and dBu, a gain that moves smoothly; what it all costs |
 | `window`, `app` | the window and the sound card |
-| `render` | `solum-player-render`: a WAV through the same chain, with no sound card |
+| `render` | `solum-player-render`: a WAV through the same rig, with no sound card, and changes made to it on the way |
 
-Levels are those of Solum Builder's renders (`solum/audio/render.py`): the capture's `input_level_dbu`, or 12 dBu when it has none, and the amp's Input on top. The player puts the pickup chosen into the pedal's element list and takes your real one out first, with a filter for each volume pot (D-096).
+Between blocks it's volts. Levels are those of Solum Builder's renders (`solum/audio/render.py`): the capture's `input_level_dbu`, or 12 dBu when it has none, and the amp's Input on top; what comes out of an amp is volts again, full scale being 12 dBu. The player puts the pickup chosen into the pedal's element list and takes your real one out first, with a filter for each volume pot (D-096).
 
 `make player-test` plays the same clip through `solum-player-render` and through Python, and fails when the difference is louder than 80 dB under the sound. It runs on Linux, after `make player`; `make check` never builds or tests the player.
 

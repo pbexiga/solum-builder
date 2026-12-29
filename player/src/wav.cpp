@@ -32,10 +32,10 @@ double kernel(double distance, double cut, int half) {
 
 }  // namespace
 
-Audio readWav(const juce::File &file, double mostSeconds) {
+Audio readWav(const juce::MemoryBlock &wav, double mostSeconds) {
   juce::WavAudioFormat format;
   const std::unique_ptr<juce::AudioFormatReader> reader(
-      format.createReaderFor(file.createInputStream().release(), true));
+      format.createReaderFor(new juce::MemoryInputStream(wav, false), true));
   if (reader == nullptr || reader->sampleRate < 1 || reader->numChannels < 1)
     throw std::runtime_error("This isn't a WAV file the player can read.");
   const double seconds = static_cast<double>(reader->lengthInSamples) / reader->sampleRate;

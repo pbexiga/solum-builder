@@ -3736,3 +3736,20 @@ Version 1 of the file, described in `player/docs/solum-file.md`. The draft of D-
 - **What changes nothing isn't worked out**, in the EQ block too: a flat band, a cut that's off, the five when they're switched off. The sound is then the same to the last bit, so a preset from before sounds as it did. No new format number: a control that isn't in the file is where it starts.
 - **A fader moves with the mouse from where it is** and never leaps to a click: a slip on stage would be 12 dB.
 *Alternatives:* an EQ in the cab too (two EQs side by side; the cuts are what a cab needs); a switch for the cuts (one more thing to look at for what the end of the slider says).
+
+**D-1033 — Pedals, amps and cabs are kept in the player's library as the presets are** (2026-12-30) `project` `look`
+- **What** (the user): `Pedals`, `Amps` and `Cabs` beside `Presets` in `Documents/Solum Player`, each with its tab in the Library window: groups, stars, renaming, moving, the trash, Import and Export, by D-1031's rules. One class (`library`) is any of the four, and `shelf.h` says what each is called and which files are its.
+- **Names:** a pedal's is inside its file, as a preset's is, and *Rename...* writes it there and nothing else (the file written again as a whole could round its ohms). An amp's and a cab's is its file's.
+- **Import takes several files at once.** Each is tried first, and what can't be played stays out, with the reason. One whose contents are there already isn't copied again; another of the same name gets a number.
+- **A pedal that can't be read is listed** by its file's name: choosing it says why. Left out, it would only be missing.
+- **Contents are read only when needed:** a shelf of captures can be large, so theirs are compared by size first and their checksum worked out for a star, *Add to library* or an import. Stars stay in the one `stars.json`, each known by its file's ending.
+- **Nothing is put there unasked:** *Add to library* is in a block's three dots, and says *In your library* when it is. A preset has its own copies, so deleting from a shelf changes none.
+*Alternatives:* a pop-up on saving a preset (the user: no); the library as a list of links to files elsewhere (they move, and there'd be nothing to back up).
+
+**D-1034 — A pedal, an amp or a cab is chosen by ear** (2026-12-30) `project` `audio` `look`
+- **What** (the user): adding or replacing opens one window with the library's shelf, *From a file...*, and what's known of the one clicked, which plays at once in the chain. The next takes its place; *Cancel* or Esc brings back what was there, knobs too. The arrows do the same once they've rested on a row for 0.15 s; a double click or Enter keeps it.
+- **Each is set as if it were the first** (`Rig::tryOut`, `keepTried`, `giveUp`): a new block as its file has it, a replacement with the knobs of the same name where the *old* block had them, whatever was tried in between. One that can't be played gives back what was there, and says why.
+- **Until it's kept it's nowhere else:** the global pair isn't written meanwhile, and closing the player while choosing gives it up first.
+- **What comes back is made again**, from rest, as the old one may still be fading out.
+- **Two jumps in the sound found by its tests, there since D-1025:** a fade given up halfway when the block was replaced again within 10 ms, and, with a pickup chosen, one pedal played twice at once when a footswitch before it was pressed twice within 12 ms. A fade that has begun now goes on to its end, and a block still fading out is made again.
+*Alternatives:* a *Listen* button (a click more for every one); both playing, to compare (twice the cost, and louder).

@@ -18,6 +18,7 @@ class Session {
   juce::String group() const;
   bool saveable() const { return file_ != juce::File() && library_.holds(file_); }  // without asking for a name
   Mark mark() const;
+  bool changed(const juce::File &file) const { return file == file_ && mark() == Mark::changed; }  // the one that's playing
   bool wouldLose() const;  // something, if another took its place
 
   // They throw std::runtime_error with a message to show, having changed nothing.

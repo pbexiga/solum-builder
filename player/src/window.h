@@ -37,7 +37,7 @@ class Status : public juce::SettableTooltipClient, public juce::Component {
 // down to the pedal. Without `cards` there's no sound: for pictures of it, and the tests.
 class Main : public juce::Component, public juce::FileDragAndDropTarget, private Desk, private juce::Timer {
  public:
-  // `library`: the folder of the person's presets.
+  // `library`: the folder of the person's library.
   Main(juce::PropertiesFile &settings, Sound &sound, juce::AudioDeviceManager *cards, const juce::File &library);
   ~Main() override;
 
@@ -57,7 +57,7 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
 
   // How a menu is shown and a file asked for: the system's way, but for the tests.
   std::function<void(juce::PopupMenu, juce::Component &)> popped;
-  std::function<void(const Wanted &, std::function<void(const juce::File &)>)> chosen;
+  std::function<void(const Wanted &, std::function<void(const juce::Array<juce::File> &)>)> chosen;
 
  private:
   // The part under the scale, in the drawing's own measures.
@@ -73,11 +73,9 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
   void draw(juce::Graphics &g);
   void timerCallback() override;
   void remember();
-  void ask(Kind kind, std::function<void(Rig &, const juce::File &)> how);
   void openSoundCard();
   void showStatus();
   void showMark();
-  size_t usualPlace(Kind kind) const;
   void put(Kind kind, const juce::File &file, size_t place);
   ChainBar::Aim aimAt(const juce::File &file, juce::Point<int> at) const;
   void aim(const ChainBar::Aim &at, const juce::File &file);
@@ -86,6 +84,7 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
   const Rig &rig() const override { return sound_.rig; }
   void turn(int id, size_t control, double place) override;
   void change(const std::function<void(Rig &)> &how) override;
+  void attempt(const std::function<void(Rig &)> &how) override;
   int open() const override { return open_; }
   void open(int id) override;
   void add(Kind kind) override;
@@ -97,7 +96,7 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
   void setMute(bool on) override;
   bool muted() const override { return mute_; }
   void pop(juce::PopupMenu menu, juce::Component &at) override;
-  void choose(const Wanted &wanted, std::function<void(const juce::File &)> chosen) override;
+  void chooseFiles(const Wanted &wanted, std::function<void(const juce::Array<juce::File> &)> chosen) override;
 
   juce::PropertiesFile &settings_;
   Sound &sound_;

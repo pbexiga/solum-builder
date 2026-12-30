@@ -342,6 +342,25 @@ def test_a_footswitch_pressed_quickly(sim: Simulator, tmp_path: Path) -> None:
     assert np.abs(ours[RATE:] - on[RATE:]).max() < 0.01 * np.abs(on).max()
 
 
+@pytest.mark.parametrize("gap", [0.002, 0.007, 0.012])
+def test_pressed_twice_the_pedal_after_it_is_never_played_twice(
+    sim: Simulator, gap: float, tmp_path: Path
+) -> None:
+    """With a pickup, the pedal after it has two forms: back to the one that's still fading out."""
+    klon, ts = pedal(sim, "klon-centaur", tmp_path, on=False), pedal(sim, "ts808", tmp_path)
+    more = {"guitar": {"pickup": PAF}}
+    events = [
+        {"at": 0.5, "do": "on", "block": 1, "to": True},
+        {"at": 0.5 + gap, "do": "on", "block": 1, "to": False},
+    ]
+    off, on = (
+        played(tmp_path, held(), rig(tmp_path, klon | {"on": o}, ts, **more)) for o in (False, True)
+    )
+    ours = played(tmp_path, held(), rig(tmp_path, klon, ts, events=events, **more))
+    assert np.abs(np.diff(ours)).max() < 1.15 * max(np.abs(np.diff(y)).max() for y in (off, on))
+    assert np.abs(ours[RATE:] - off[RATE:]).max() < 0.02 * np.abs(off).max()
+
+
 def test_several_changes_at_once(sim: Simulator, tmp_path: Path) -> None:
     """Asked for before the first has been heard: all of them are, in the end."""
     ts, klon = pedal(sim, "ts808", tmp_path), pedal(sim, "klon-centaur", tmp_path)

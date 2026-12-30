@@ -45,6 +45,7 @@ juce_add_binary_data(player-look NAMESPACE LookData HEADER_NAME LookData.h SOURC
 foreach(app solum-player solum-player-look)
   target_sources(${app} PRIVATE
     src/add_block.cpp src/art.cpp src/boxes.cpp src/chain_bar.cpp src/layout.cpp src/library.cpp
+    src/library_window.cpp src/pick_block.cpp src/shelf_list.cpp
     src/lost_files.cpp src/panel.cpp src/preset_list.cpp src/presets.cpp src/session.cpp src/sheets.cpp src/sound.cpp
     src/sound_card.cpp src/theme.cpp src/widgets.cpp src/window.cpp
     $<IF:$<PLATFORM_ID:Darwin>,src/calm.mm,src/calm.cpp>)

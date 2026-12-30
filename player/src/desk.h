@@ -19,10 +19,12 @@ class Desk {
   virtual void turn(int id, size_t control, double place) = 0;
   // Anything else: `how`, then every part shows what became of it; or why it couldn't be.
   virtual void change(const std::function<void(Rig &)> &how) = 0;
+  // The same, but what's wrong is thrown.
+  virtual void attempt(const std::function<void(Rig &)> &how) = 0;
   virtual int open() const = 0;  // the block chosen: its id, kGuitar or kNothing
   virtual void open(int id) = 0;
   // A new block where its kind nearly always belongs, or, when the chain has its one amp or cab,
-  // another in its place. Asks for a file, but for an EQ.
+  // another in its place. Asks which, but for an EQ.
   virtual void add(Kind kind) = 0;
   virtual void replace(int id) = 0;
   virtual void menu(int id, juce::Component &at) = 0;  // what else can be done with a block
@@ -38,9 +40,12 @@ class Desk {
   struct Wanted {
     juce::String title, pattern, folder;
     juce::File first;        // the folder, or to save the file, to begin with; none: the last one's
-    bool save = false;
+    bool save = false, many = false;
   };
-  virtual void choose(const Wanted &wanted, std::function<void(const juce::File &)> chosen) = 0;
+  virtual void chooseFiles(const Wanted &wanted, std::function<void(const juce::Array<juce::File> &)> chosen) = 0;  // one or more
+  void choose(const Wanted &wanted, std::function<void(const juce::File &)> chosen) {
+    chooseFiles(wanted, [chosen = std::move(chosen)](const juce::Array<juce::File> &files) { chosen(files[0]); });
+  }
 };
 
 }  // namespace player

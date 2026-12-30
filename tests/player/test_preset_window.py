@@ -434,6 +434,10 @@ def test_the_right_click(stocked: Player) -> None:
 # ---- the global amp and cab ----
 
 
+def from_file(amp: Path) -> list[str]:
+    return [f"--file={amp}", "--press=Amp...", "--press=From a file...", "--press=Add"]
+
+
 def test_the_global_pair_is_kept_and_no_preset_is_changed(
     me: Player, chain: list[Json], other: Path
 ) -> None:
@@ -441,7 +445,7 @@ def test_the_global_pair_is_kept_and_no_preset_is_changed(
     said = me.start("--press=Global")
     assert said["heard"] == ["Ibanez TS808 Tube Screamer"]
     assert not me.enabled("Save")
-    said = me.start(f"--file={other}", "--press=Amp...", "--turn=Output:-4")  # still on Global
+    said = me.start(*from_file(other), "--turn=Output:-4")  # still on Global
     assert said["heard"] == ["Ibanez TS808 Tube Screamer", "global Tweed"]
     assert not me.enabled("Save")
     said = me.start()
@@ -453,7 +457,7 @@ def test_the_global_pair_is_kept_and_no_preset_is_changed(
 
 
 def test_use_in_this_preset_offered_when_saving(me: Player, other: Path, chain: list[Json]) -> None:
-    me.start("--press=Global", f"--file={other}", "--press=Amp...", blocks=chain[:1])
+    me.start("--press=Global", *from_file(other), blocks=chain[:1])
     note = "You're hearing your global amp and cab. They aren't in this preset."
     me.start("--save", blocks=chain[:1])
     assert note in me.words()

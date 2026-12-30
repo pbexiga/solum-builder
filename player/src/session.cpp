@@ -60,7 +60,7 @@ void Session::saveAs(const juce::String &name, const juce::String &group) {
 void Session::follow() {
   if (file_ == juce::File() || file_.existsAsFile() || (library_.gone() && library_.holds(file_))) return;
   for (const Library::Item &each : library_.items())
-    if (each.checksum == checksum_) {
+    if (library_.checksum(each) == checksum_) {
       file_ = each.file;
       return;
     }
@@ -73,7 +73,7 @@ void Session::moved(const juce::File &from, const juce::File &to) {
   file_ = to;
   if (const Library::Item *its = library_.find(to)) {
     name_ = its->name;
-    checksum_ = its->checksum;
+    checksum_ = library_.checksum(*its);
   }
 }
 

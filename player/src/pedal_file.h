@@ -25,5 +25,13 @@ struct PedalFile {
 
 // Throws std::runtime_error with a message to show.
 PedalFile readPedal(const juce::String &json);
+// The same file with another name in it, and nothing else touched.
+std::string renamedPedal(const juce::String &json, const juce::String &name);
+
+// "Fuzz Face (AC128)": its name, and which circuit it is.
+inline juce::String shortName(const juce::String &name) { return name.upToFirstOccurrenceOf(" (", false, false); }
+inline juce::String variant(const juce::String &name) {
+  return name.fromFirstOccurrenceOf(" (", false, false).upToLastOccurrenceOf(")", false, false);
+}
 
 }  // namespace player

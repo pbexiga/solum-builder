@@ -99,7 +99,7 @@ class ChainBar::Tile : public juce::Button {
                                : !its.on                    ? juce::String("Bypassed")
                                : its.global                 ? juce::String("Global")
                                                             : art::wordOf(its);
-    names(g, its.name.upToFirstOccurrenceOf(" (", false, false), state, on || muted ? Theme::kText : Theme::kText3,
+    names(g, shortName(its.name), state, on || muted ? Theme::kText : Theme::kText3,
           its.problem.isNotEmpty() || muted ? wrong : open() ? Theme::kText : Theme::kText2, 2 * in);
   }
 

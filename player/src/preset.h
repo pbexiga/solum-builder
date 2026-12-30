@@ -5,11 +5,12 @@
 #include <optional>
 #include <vector>
 
+#include "shelf.h"
 #include "source.h"
 
 namespace player {
 
-inline constexpr const char *kPresetEnding = ".solumpreset";
+inline constexpr const char *kPresetEnding = about(Shelf::presets).ending;
 inline constexpr int kLongestName = 40;  // of a preset or a group, in letters
 
 struct Preset {

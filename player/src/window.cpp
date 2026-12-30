@@ -12,11 +12,6 @@ constexpr float kGap = 14, kEdge = 28;
 constexpr float kTop = 54, kBar = 114, kBoxes = 172, kStatus = 38, kAmpWide = 580, kCabWide = 374;
 const char *const kCard = "sound card", *const kInterface = "interface dBu";
 
-const char *patternOf(Kind kind) {
-  return kind == Kind::pedal ? "*.solum" : kind == Kind::amp ? "*.nam" : "*.wav";
-}
-const char *wordOf(Kind kind) { return kind == Kind::pedal ? "pedal" : kind == Kind::amp ? "amp" : "cab"; }
-
 // So the ring that shows where the keyboard is comes with Tab, not with a click.
 void leaveFocus(juce::Component &in) {
   for (juce::Component *each : in.getChildren()) {
@@ -27,9 +22,9 @@ void leaveFocus(juce::Component &in) {
 
 // What a file dragged in is; none of them: null.
 std::optional<Kind> kindOf(const juce::File &file) {
-  for (const Kind kind : {Kind::pedal, Kind::amp, Kind::cab})
-    if (file.hasFileExtension(patternOf(kind) + 1)) return kind;
-  return {};
+  const std::optional<Shelf> shelf = shelfOf(file);
+  if (!shelf || *shelf == Shelf::presets) return {};
+  return kindOn(*shelf);
 }
 
 }  // namespace
@@ -278,12 +273,16 @@ void Main::turn(int id, size_t control, double place) { sound_.rig.turn(id, cont
 
 void Main::change(const std::function<void(Rig &)> &how) {
   try {
-    how(sound_.rig);
+    attempt(how);
   } catch (const std::runtime_error &why) {
     presets_.sheets.tell("That didn't work", why.what());
   }
+}
+
+void Main::attempt(const std::function<void(Rig &)> &how) {
   // not at once: what's asking may be what the change does away with
   juce::MessageManager::callAsync([safe = SafePointer<Main>(this)] { if (safe != nullptr) safe->refresh(); });
+  how(sound_.rig);
 }
 
 void Main::open(int id) {
@@ -291,21 +290,6 @@ void Main::open(int id) {
   open_ = id;
   if (its == nullptr || its->kind == Kind::pedal || its->kind == Kind::eq) shown_ = id;
   refresh();
-}
-
-void Main::ask(Kind kind, std::function<void(Rig &, const juce::File &)> how) {
-  choose({"Open " + juce::String(kind == Kind::amp ? "an " : "a ") + wordOf(kind), patternOf(kind), juce::String(wordOf(kind)) + " folder", {}, false},
-         [this, how = std::move(how)](const juce::File &file) { change([&](Rig &rig) { how(rig, file); }); });
-}
-
-// A pedal goes before the amp when there is one, an amp before the cab: where they nearly always
-// belong. They can be dragged.
-size_t Main::usualPlace(Kind kind) const {
-  const std::vector<Entry> &blocks = rig().blocks();
-  const auto at = std::find_if(blocks.begin(), blocks.end(), [&](const Entry &each) {
-    return (each.kind == Kind::amp && kind == Kind::pedal) || (each.kind == Kind::cab && (kind == Kind::pedal || kind == Kind::amp));
-  });
-  return static_cast<size_t>(at - blocks.begin());
 }
 
 void Main::put(Kind kind, const juce::File &file, size_t place) {
@@ -319,12 +303,11 @@ void Main::add(Kind kind) {
   if (kind == Kind::eq)
     return change([this](Rig &rig) { open_ = shown_ = rig.addEq(rig.blocks().size()); });
   if (const Entry *old = rig().first(kind); old != nullptr && kind != Kind::pedal) return replace(old->id);
-  ask(kind, [this, kind](Rig &, const juce::File &file) { put(kind, file, usualPlace(kind)); });
+  presets_.pick(kind, 0);
 }
 
 void Main::replace(int id) {
-  const Entry *its = rig().find(id);
-  if (its != nullptr) ask(its->kind, [id](Rig &rig, const juce::File &file) { rig.replace(id, file); });
+  if (const Entry *its = rig().find(id)) presets_.pick(its->kind, id);
 }
 
 void Main::toggleAdd() {
@@ -350,9 +333,10 @@ void Main::menu(int id, juce::Component &at) {
     menu.addSubMenu("Use in this preset", use);
   }
   menu.addSeparator();
+  if (its->kind != Kind::eq && its->source.data != nullptr) presets_.keepMenu(menu, its->kind, its->source);
   if (its->kind == Kind::pedal && its->source.data != nullptr)
     menu.addItem("Save this pedal as...", [this, source = its->source] {
-      choose({"Save " + source.name(), "*.solum", "pedal folder", juce::File::getCurrentWorkingDirectory().getChildFile(source.called), true},
+      choose({"Save " + source.name(), about(Shelf::pedals).pattern(), about(Shelf::pedals).lastFolder(), juce::File::getCurrentWorkingDirectory().getChildFile(source.called), true},
              [this, source](const juce::File &file) {
                if (!file.replaceWithData(source.data->getData(), source.data->getSize()))
                  presets_.sheets.tell("That didn't work", "The pedal couldn't be saved there.");
@@ -377,19 +361,20 @@ void Main::pop(juce::PopupMenu menu, juce::Component &at) {
   else menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(at));
 }
 
-void Main::choose(const Wanted &wanted, std::function<void(const juce::File &)> then) {
+void Main::chooseFiles(const Wanted &wanted, std::function<void(const juce::Array<juce::File> &)> then) {
   if (chosen) return chosen(wanted, std::move(then));
   const juce::File last(settings_.getValue(wanted.folder));
   const juce::File first = wanted.first == juce::File() || last == juce::File() ? (last == juce::File() ? wanted.first : last)
                                                                                 : last.getChildFile(wanted.first.getFileName());
   chooser_ = std::make_unique<juce::FileChooser>(wanted.title, first, wanted.pattern);
   using Browser = juce::FileBrowserComponent;
-  chooser_->launchAsync((wanted.save ? Browser::saveMode | Browser::warnAboutOverwriting : Browser::openMode) | Browser::canSelectFiles,
+  chooser_->launchAsync((wanted.save ? Browser::saveMode | Browser::warnAboutOverwriting : Browser::openMode) | Browser::canSelectFiles |
+                            (wanted.many ? Browser::canSelectMultipleItems : 0),
                         [this, key = wanted.folder, then = std::move(then)](const juce::FileChooser &its) {
-                          const juce::File file = its.getResult();
-                          if (file == juce::File()) return;
-                          settings_.setValue(key, file.getParentDirectory().getFullPathName());
-                          then(file);
+                          const juce::Array<juce::File> files = its.getResults();
+                          if (files.isEmpty()) return;
+                          settings_.setValue(key, files[0].getParentDirectory().getFullPathName());
+                          then(files);
                         });
 }
 
@@ -412,10 +397,10 @@ ChainBar::Aim Main::aimAt(const juce::File &file, juce::Point<int> at) const {
   if (!kind) return {Aim::whole, 0, 0};
   if (*kind != Kind::pedal) {
     const Entry *old = rig().first(*kind);
-    return old != nullptr ? Aim{Aim::over, 0, old->id} : Aim{Aim::between, usualPlace(*kind), 0};
+    return old != nullptr ? Aim{Aim::over, 0, old->id} : Aim{Aim::between, rig().usualPlace(*kind), 0};
   }
   const juce::Point<int> in = chain_.getLocalPoint(this, at);
-  if (!chain_.getLocalBounds().contains(in)) return {Aim::between, usualPlace(Kind::pedal), 0};
+  if (!chain_.getLocalBounds().contains(in)) return {Aim::between, rig().usualPlace(Kind::pedal), 0};
   const Aim aim = chain_.aimAt(static_cast<float>(in.x));
   const Entry *over = rig().find(aim.id);
   if (aim.what != Aim::over || (over != nullptr && over->kind == Kind::pedal)) return aim;

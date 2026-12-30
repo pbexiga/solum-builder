@@ -1,6 +1,7 @@
 #include "rig.h"
 
 #include <algorithm>
+#include <map>
 #include <stdexcept>
 #include <utility>
 
@@ -82,6 +83,15 @@ const Entry *Rig::first(Kind kind) const {
   for (const Entry &each : blocks_)
     if (each.kind == kind) return &each;
   return nullptr;
+}
+
+// A pedal goes before the amp when there is one, an amp before the cab: where they nearly always
+// belong. They can be dragged.
+size_t Rig::usualPlace(Kind kind) const {
+  const auto at = std::find_if(blocks_.begin(), blocks_.end(), [&](const Entry &each) {
+    return (each.kind == Kind::amp && kind == Kind::pedal) || (each.kind == Kind::cab && (kind == Kind::pedal || kind == Kind::amp));
+  });
+  return static_cast<size_t>(at - blocks_.begin());
 }
 
 Entry *Rig::of(Kind kind, std::vector<Entry> &in) {
@@ -182,23 +192,27 @@ void Rig::putIn(Entry entry, size_t place) {
   all_.insert(at, std::move(entry));
 }
 
-void Rig::insert(Entry entry, size_t place) {
+void Rig::needRoom() const {
   if (blocks_.size() >= kMostBlocks)
     throw std::runtime_error("There are " + std::to_string(kMostBlocks) + " blocks in the chain, the most there can be.");
+}
+
+void Rig::insert(Entry entry, size_t place) {
+  needRoom();
   entry.id = nextId_;
   change([&] { putIn(std::move(entry), place); });
   nextId_++;
 }
 
-int Rig::add(Kind kind, const juce::File &file, size_t place) {
+int Rig::add(Kind kind, Source source, size_t place) {
   if (!paired(kind)) {
-    insert(made(kind, readSource(file)), place);
+    insert(made(kind, std::move(source)), place);
     return nextId_ - 1;
   }
   if (first(kind) != nullptr)
     throw std::runtime_error(kind == Kind::amp ? "There's an amp in the chain already: replace it."
                                                : "There's a cab in the chain already: replace it.");
-  Entry fresh = made(kind, readSource(file));
+  Entry fresh = made(kind, std::move(source));
   if (global_) {
     fresh.global = true;
     change([&] {
@@ -262,21 +276,69 @@ void Rig::move(int id, size_t to) {
   });
 }
 
-void Rig::replace(int id, const juce::File &file) {
-  Entry &old = entry(id);
-  Entry fresh = made(old.kind, readSource(file));
-  keep(old.controls, fresh.controls);
-  put(old.saved, fresh.controls, fresh.block.get());
-  fresh.id = old.id;
-  fresh.on = old.on;
-  fresh.out = old.out;
-  fresh.buffered = old.buffered;
-  fresh.quality = old.quality;
-  fresh.global = old.global;
-  // its own bypass is where the old block's switch was
-  if (fresh.bypass >= 0) fresh.controls[static_cast<size_t>(fresh.bypass)].at = old.on ? 0 : 1;
-  fresh.slot = old.slot;
+void Rig::replaceWith(int id, Source source, const Entry *like) {
+  const Entry &now = entry(id);
+  Entry fresh = made(now.kind, std::move(source));
+  if (like != nullptr) {
+    const Entry &old = *like;
+    keep(old.controls, fresh.controls);
+    put(old.saved, fresh.controls, fresh.block.get());
+    fresh.on = old.on;
+    fresh.out = old.out;
+    fresh.buffered = old.buffered;
+    fresh.quality = old.quality;
+    // its own bypass is where the old block's switch was
+    if (fresh.bypass >= 0) fresh.controls[static_cast<size_t>(fresh.bypass)].at = old.on ? 0 : 1;
+  }
+  fresh.id = now.id;
+  fresh.global = now.global;
+  fresh.slot = now.slot;
   change([&] { entry(id) = std::move(fresh); });
+}
+
+// ---- choosing by ear ----
+
+int Rig::tryOut(Kind kind, int id, Source source, size_t place) {
+  try {
+    if (before_) {
+      const auto same = [&](const Entry &each) { return each.id == before_->id; };
+      const Entry *like = nullptr;
+      if (!before_->added) {
+        const Entry &now = entry(before_->id);
+        like = now.global ? &before_->pair[inPair(now.kind)] : &*std::find_if(before_->all.begin(), before_->all.end(), same);
+      }
+      replaceWith(before_->id, std::move(source), like);
+    } else {
+      Before before{all_, pair_, id, id == 0};
+      if (id == 0) before.id = add(kind, std::move(source), place);
+      else replaceWith(id, std::move(source), &entry(id));
+      before_ = std::move(before);
+    }
+  } catch (...) {
+    giveUp();
+    throw;
+  }
+  return before_->id;
+}
+
+void Rig::giveUp() {
+  if (!before_) return;
+  Before before = std::move(*before_);
+  before_.reset();
+  change([&] {
+    // the slots are those playing now, so that each block gives way where it stands
+    std::map<int, std::shared_ptr<Slot>> slots;
+    for (const Entry *each : line()) slots[each->id] = each->slot;
+    all_ = std::move(before.all);
+    pair_ = std::move(before.pair);
+    for (Entry *each : line()) {
+      const auto now = slots.find(each->id);
+      each->slot = now == slots.end() ? nullptr : now->second;
+      if (each->id != before.id) continue;
+      each->pedals = {};  // made again: the old one may still be fading out
+      if (each->kind != Kind::pedal || each->problem.isNotEmpty()) fill(*each);
+    }
+  });
 }
 
 // ---- the global amp and cab ----
@@ -444,8 +506,13 @@ void Rig::update(Fade whole) {
   const std::vector<Entry *> heard = line();
   const int loads = loading(heard, guitar_);
   std::vector<std::shared_ptr<Block>> now;
-  for (Entry *each : heard)
+  for (Entry *each : heard) {
     now.push_back(each->block != nullptr ? each->block : pedal(*each, each->id == loads));
+    // back to the one that's still fading out: it can't be played twice at once, so it's made again
+    if (each->block != nullptr || each->slot == nullptr || each->slot->block == now.back() || !each->slot->leaving(now.back().get())) continue;
+    each->pedals[each->id == loads ? 1 : 0] = nullptr;
+    now.back() = pedal(*each, each->id == loads);
+  }
   loaded_ = loads;
   Chain::Slots slots;
   for (size_t k = 0; k < heard.size(); k++) {

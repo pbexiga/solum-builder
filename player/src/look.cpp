@@ -101,11 +101,12 @@ int run(const juce::ArgumentList &args) {
     picks.remove(0);
     does();
   };
-  window.chosen = [&](const player::Desk::Wanted &, std::function<void(const juce::File &)> then) {
+  window.chosen = [&](const player::Desk::Wanted &, std::function<void(const juce::Array<juce::File> &)> then) {
     if (files.isEmpty()) return;
-    const juce::File file = here.getChildFile(files[0]);
+    juce::Array<juce::File> all;  // several, with a | between
+    for (const juce::String &each : juce::StringArray::fromTokens(files[0], "|", "")) all.add(here.getChildFile(each));
     files.remove(0);
-    then(file);
+    then(all);
   };
   const juce::StringArray size = juce::StringArray::fromTokens(args.getValueForOption("--size"), "x", "");
   if (size.size() == 2) window.setSize(size[0].getIntValue(), size[1].getIntValue());
@@ -184,7 +185,9 @@ int run(const juce::ArgumentList &args) {
 
 int main(int argc, char **argv) {
   const juce::ScopedJuceInitialiser_GUI gui;
-  const juce::ArgumentList args(argc, argv);
+  juce::StringArray given;
+  for (int k = 1; k < argc; k++) given.add(juce::String::fromUTF8(argv[k]));
+  const juce::ArgumentList args(argv[0], given);
   try {
     if (args.size() < 2) throw std::runtime_error(
         "usage: solum-player-look RIG.json OUT.png [--size=WxH] [--sharp] [--home=FOLDER]\n"

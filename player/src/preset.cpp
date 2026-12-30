@@ -56,13 +56,8 @@ juce::File placeFrom(const juce::String &place) {
 
 // A name with no way out of the folder it's looked for in.
 juce::String fileName(const juce::String &name) {
-  const juce::String out = juce::File::createLegalFileName(name.fromLastOccurrenceOf("/", false, false)
-                                                               .fromLastOccurrenceOf("\\", false, false));
+  const juce::String out = legalName(name.fromLastOccurrenceOf("/", false, false).fromLastOccurrenceOf("\\", false, false));
   return out.containsOnly(". ") ? juce::String("file") : out;
-}
-
-juce::String folderOf(const juce::String &kind) {
-  return kind == "amp" ? "Amps" : kind == "cab" ? "Cabs" : "Pedals";
 }
 
 }  // namespace
@@ -218,10 +213,10 @@ std::vector<Lost> findFiles(Package &holds, const juce::File &beside, const juce
     Source &wanted = holds.files[k];
     if (wanted.data != nullptr) continue;
     Lost lost{k, kindOf(holds, k), {}};
-    const juce::String ending = lost.kind == "amp" ? ".nam" : lost.kind == "cab" ? ".wav" : ".solum";
+    const ShelfIs &shelf = shelfCalled(lost.kind);
     // Whether that's it; one of its name that isn't is kept in mind.
     const auto is = [&](const juce::File &file) {
-      if (!file.hasFileExtension(ending) || !file.existsAsFile()) return false;
+      if (!file.hasFileExtension(shelf.ending) || !file.existsAsFile()) return false;
       const juce::int64 size = file.getSize();
       const bool named = file.getFileName().equalsIgnoreCase(wanted.called);
       if (size <= 0 || size > kMostBytes || (size != wanted.size && !(named && lost.other.data == nullptr))) return false;
@@ -244,7 +239,7 @@ std::vector<Lost> findFiles(Package &holds, const juce::File &beside, const juce
       const juce::Array<juce::File> files = folder.findChildFiles(juce::File::findFiles, deep);  // `is` looks at the ending
       return std::any_of(files.begin(), files.end(), is);
     };
-    if (is(wanted.file) || in(beside, false) || in(library.getChildFile(folderOf(lost.kind)), true)) continue;
+    if (is(wanted.file) || in(beside, false) || in(library.getChildFile(shelf.folder), true)) continue;
     if (!wanted.leftOut) out.push_back(std::move(lost));
   }
   return out;

@@ -1,10 +1,14 @@
-// Everything the window does with presets and with the global amp and cab (D-1030, D-1031): opening,
-// saving, asking first, and what's remembered on the computer.
+// Everything the window does with the library and the presets, and with the global amp and cab (D-1030,
+// D-1031, D-1033): opening, saving, choosing a block, asking first, and what's remembered on the
+// computer.
 #pragma once
+#include <array>
 #include <memory>
 
 #include "desk.h"
+#include "pick_block.h"
 #include "preset_list.h"
+#include "library_window.h"
 #include "session.h"
 #include "sheets.h"
 
@@ -26,22 +30,25 @@ class Presets : public PresetDesk {
   void save();
   void setGlobal(bool on);
   void useMenu(juce::PopupMenu &menu);  // what of the global pair to put in the preset
+  void pick(Kind kind, int id);  // which to put in block `id`'s place, or 0: in a new one
+  void keepMenu(juce::PopupMenu &menu, Kind kind, const Source &source);  // to put it in the library
   Chain::How how() const;
   void advanced();
 
-  const Library &library() const override { return library_; }
+  const Library &library(Shelf shelf) const override { return shelves_[static_cast<size_t>(shelf)]; }
   const Session &session() const override { return session_; }
   void openPreset(const juce::File &file) override;
+  void use(const juce::File &file) override;
   void star(const juce::File &file, bool on) override;
-  void presetMenu(const juce::File &file, juce::Component &at) override;
+  void itemMenu(const juce::File &file, juce::Component &at) override;
   void rename(const juce::File &file) override;
   void moveTo(const juce::File &file, juce::Component &at) override;
-  void exportPreset(const juce::File &file) override;
+  void exportFile(const juce::File &file) override;
   void remove(const juce::File &file) override;
-  void import(const juce::String &group) override;
-  void newGroup(std::function<void(const juce::String &)> made) override;
-  void groupMenu(const juce::String &group, juce::Component &at) override;
-  void showFolder() override { library_.presets().revealToUser(); }
+  void import(Shelf shelf, const juce::String &group) override;
+  void newGroup(Shelf shelf, std::function<void(const juce::String &)> made) override;
+  void groupMenu(Shelf shelf, const juce::String &group, juce::Component &at) override;
+  void showFolder(Shelf shelf) override { library(shelf).folder().revealToUser(); }
   void newPreset() override;
   void saveAs() override { saveThen({}); }
   void openFile() override;
@@ -53,6 +60,9 @@ class Presets : public PresetDesk {
   void saveThen(std::function<void()> then);
   void refresh();  // the lists and the window
   void attempt(const std::function<void()> &how);  // or say why not
+  void sendPreset(const juce::File &file);
+  Library &shelf(Shelf shelf) { return shelves_[static_cast<size_t>(shelf)]; }
+  Library &shelf(const juce::File &file) { return shelf(shelfOf(file).value_or(Shelf::presets)); }
   void doMove(const juce::File &file, const juce::String &group);
   juce::File pairFile() const { return own_.getChildFile("global.solumpreset"); }
 
@@ -60,9 +70,11 @@ class Presets : public PresetDesk {
   Rig &rig_;
   juce::PropertiesFile &settings_;
   const juce::File own_;
-  Library library_;
+  std::array<Library, 4> shelves_;
+  Library &library_ = shelves_[0];  // the presets
   Session session_;
   juce::Component::SafePointer<LibraryWindow> window_;
+  juce::Component::SafePointer<PickBlock> picking_;
   juce::Component::SafePointer<Sheet> asking_;  // whether to save
   juce::String pair_;  // as it was last kept
 };

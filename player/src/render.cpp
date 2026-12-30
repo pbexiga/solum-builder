@@ -118,6 +118,11 @@ void happen(player::Rig &rig, const juce::var &event, const juce::File &folder) 
   else if (what == "add pedal")
     rig.add(player::Kind::pedal, folder.getChildFile(event["file"].toString()),
             static_cast<size_t>(static_cast<int>(to)));
+  else if (what == "try")  // "block" 0 or none: a new one
+    rig.tryOut(to.toString() == "amp" ? player::Kind::amp : to.toString() == "cab" ? player::Kind::cab : player::Kind::pedal, id,
+               player::readSource(folder.getChildFile(event["file"].toString())), static_cast<size_t>(static_cast<int>(event["place"])));
+  else if (what == "keep") rig.keepTried();
+  else if (what == "give up") rig.giveUp();
   else if (what == "add eq") rig.addEq(static_cast<size_t>(static_cast<int>(to)));
   else if (what == "turn") rig.turn(id, static_cast<size_t>(static_cast<int>(event["control"])), to);
   else if (what == "quality") id > 0 ? rig.setQuality(id, quality()) : rig.setQuality(quality());

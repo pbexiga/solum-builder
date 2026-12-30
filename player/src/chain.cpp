@@ -14,6 +14,12 @@ bool Slot::replaces(const Slot *other) const {
   return false;
 }
 
+bool Slot::midway() const {
+  for (const Slot *each = this; each != nullptr && !each->across_; each = each->from_.get())
+    if (each->cross_ > 0) return true;
+  return false;
+}
+
 void Slot::settle() {
   begun_ = true;
   mix_ = heard_ ? 1 : 0;
@@ -22,10 +28,11 @@ void Slot::settle() {
 }
 
 // What the block gives, or the one it takes over from until it has. One takes over at a time
-// (`crossing`: another one is at it), as both are worked out while it does.
+// (`crossing`: another one is at it), as both are worked out while it does; one that has begun goes on
+// to its end, as leaving off halfway would be a jump.
 void Slot::play(double *x, int n, bool &crossing) {
   if (across_) return block->process(x, n);
-  if (crossing) {
+  if (crossing && cross_ <= 0) {
     bool held = true;
     return from_->play(x, n, held);
   }
@@ -147,7 +154,7 @@ void Chain::Line::settle() const {
 
 void Chain::play(const Slots &slots, Levels &levels, double *x, int n) {
   levels.guitar.process(x, n);
-  bool crossing = false;
+  bool crossing = std::any_of(slots.begin(), slots.end(), [](const auto &slot) { return slot->midway(); });
   for (const auto &slot : slots) slot->process(x, n, crossing);
   levels.volume.process(x, n);
 }

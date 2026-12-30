@@ -1,5 +1,6 @@
 #include "pedal_file.h"
 
+#include <algorithm>
 #include <stdexcept>
 
 #include "json.h"
@@ -38,6 +39,25 @@ size_t PedalFile::controlCalled(const juce::String &wanted) const {
   size_t k = 0;
   while (k < controls.size() && controls[k].name != wanted) k++;
   return k;
+}
+
+// By hand: written again as a whole, its ohms could come out rounded.
+std::string renamedPedal(const juce::String &json, const juce::String &name) {
+  const std::string text = json.toStdString();
+  int depth = 0;
+  bool named = false;  // what comes next is it
+  for (size_t k = 0; k < text.size(); k++) {
+    if (text[k] == '{' || text[k] == '[') depth++;
+    if (text[k] == '}' || text[k] == ']') depth--;
+    if (text[k] != '"') continue;
+    const size_t from = k++;
+    while (k < text.size() && text[k] != '"') k += text[k] == '\\' ? size_t{2} : 1;
+    if (depth != 1) continue;
+    if (named) return text.substr(0, from) + juce::JSON::toString(juce::var(name)).toStdString() + text.substr(std::min(k + 1, text.size()));
+    const size_t next = text.find_first_not_of(" \t\r\n", k + 1);
+    named = text.compare(from, k + 1 - from, "\"name\"") == 0 && next != std::string::npos && text[next] == ':';
+  }
+  throw std::runtime_error("This pedal file is damaged. Write it again from Solum Builder.");
 }
 
 PedalFile readPedal(const juce::String &json) {

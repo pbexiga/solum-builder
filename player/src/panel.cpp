@@ -12,12 +12,6 @@ const char *const kGuitarHelp =
     "Buffered, your guitar goes in as it comes. A fuzz loads the pickup it's plugged into, which changes its "
     "sound, and your interface keeps your real pickup from feeling that. Choose the pickup in your guitar and "
     "the first pedal that's on loads one like it. Then leave your guitar's volume at 10 and turn this one.";
-
-// "Fuzz Face (AC128)": the name, and what's in the brackets for the line under it.
-juce::String shortName(const juce::String &name) { return name.upToFirstOccurrenceOf(" (", false, false); }
-juce::String variant(const juce::String &name) {
-  return name.fromFirstOccurrenceOf(" (", false, false).upToLastOccurrenceOf(")", false, false);
-}
 }  // namespace
 
 template <class Part>

@@ -155,17 +155,25 @@ Look lookOf(const Entry &entry) {
   if (entry.kind == Kind::amp) return Look::amp;
   if (entry.kind == Kind::cab) return Look::cab;
   if (entry.kind == Kind::eq) return Look::sliders;
+  return lookOf(entry.types);
+}
+
+Look lookOf(const juce::StringArray &types) {
   for (int k = 0; k < kTypes; k++)
-    if (entry.types[0].equalsIgnoreCase(kStyles[k].word)) return static_cast<Look>(k);
+    if (types[0].equalsIgnoreCase(kStyles[k].word)) return static_cast<Look>(k);
   return Look::other;
 }
 
 juce::Colour colourOf(Look look) { return juce::Colour(kStyles[static_cast<int>(look)].colour); }
 
 juce::String wordOf(const Entry &entry) {
-  const Look look = lookOf(entry);
-  if (look != Look::other || entry.types.isEmpty()) return kStyles[static_cast<int>(look)].word;
-  return entry.types[0].substring(0, 1).toUpperCase() + entry.types[0].substring(1);
+  return entry.kind == Kind::pedal ? wordOf(entry.types) : juce::String(kStyles[static_cast<int>(lookOf(entry))].word);
+}
+
+juce::String wordOf(const juce::StringArray &types) {
+  const Look look = lookOf(types);
+  if (look != Look::other || types.isEmpty()) return kStyles[static_cast<int>(look)].word;
+  return types[0].substring(0, 1).toUpperCase() + types[0].substring(1);
 }
 
 void engrave(juce::Graphics &g, juce::Rectangle<float> area, Look look, juce::Colour colour) {

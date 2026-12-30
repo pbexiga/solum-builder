@@ -21,6 +21,12 @@ class Slot {
   // Not for the audio thread.
   void hear(bool on) { heard_ = on; }
   bool heard() const { return heard_; }
+  // Whether that's a block it's still taking over from.
+  bool leaving(const Block *what) const {
+    for (const Slot *each = this; !each->across_ && each->from_ != nullptr; each = each->from_.get())
+      if (each->from_->block.get() == what) return true;
+    return false;
+  }
   void tidy() { if (across_) from_.reset(); }  // lets go of the one it has taken over from
 
  private:
@@ -31,6 +37,7 @@ class Slot {
   void settle();  // to how it'll be once every fade is over
   bool silent() const { return mix_ <= 0; }
   bool replaces(const Slot *other) const;
+  bool midway() const;  // it, or one it's to take over from, has begun to
 
   std::atomic<bool> heard_;
   std::shared_ptr<Slot> from_;

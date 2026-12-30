@@ -168,8 +168,8 @@ void LostFiles::locate(size_t which, bool same) {
   const Kind kind = files_[which].kind;
   Desk::Wanted ask;
   ask.title = same ? "Locate " + wanted.called : "Swap " + wanted.called + " for";
-  ask.pattern = kind == Kind::amp ? "*.nam" : kind == Kind::cab ? "*.wav" : "*.solum";
-  ask.folder = juce::String(wordOf(kind)).toLowerCase() + " folder";
+  ask.pattern = about(shelfOf(kind)).pattern();
+  ask.folder = about(shelfOf(kind)).lastFolder();
   desk_.choose(ask, [safe = SafePointer<LostFiles>(this), which, same](const juce::File &chosen) {
     if (safe == nullptr) return;
     File &file = safe->files_[which];

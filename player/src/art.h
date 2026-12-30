@@ -12,9 +12,11 @@ enum class Look {
 };
 
 Look lookOf(const Entry &entry);  // by its kind and its first type; `other` for one not known
+Look lookOf(const juce::StringArray &types);  // a pedal's
 juce::Colour colourOf(Look look);
 // What's said of it: "Overdrive", "Amp", "Built in"; a type not known as it's written.
 juce::String wordOf(const Entry &entry);
+juce::String wordOf(const juce::StringArray &types);
 
 // The engraving in a pedal's title: what the type does to a note, turned up line by line.
 void engrave(juce::Graphics &g, juce::Rectangle<float> area, Look look, juce::Colour colour);

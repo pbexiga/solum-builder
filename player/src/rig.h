@@ -10,11 +10,14 @@
 #include "guitar.h"
 #include "pedal.h"
 #include "pedal_file.h"
+#include "shelf.h"
 #include "source.h"
 
 namespace player {
 
 enum class Kind { pedal, amp, cab, eq };
+inline Shelf shelfOf(Kind kind) { return kind == Kind::amp ? Shelf::amps : kind == Kind::cab ? Shelf::cabs : Shelf::pedals; }  // not an EQ
+inline Kind kindOn(Shelf shelf) { return shelf == Shelf::amps ? Kind::amp : shelf == Shelf::cabs ? Kind::cab : Kind::pedal; }  // not the presets'
 inline constexpr size_t kMostBlocks = 16;  // the amp, the cab and EQs counted
 inline constexpr double kLeastVolume = -60, kMostVolume = 12, kNewVolume = -12;  // dB
 
@@ -73,15 +76,27 @@ class Rig {
   const Entry *find(int id) const;
   const Entry *first(Kind kind) const;  // the amp, say; null when there's none
 
+  size_t usualPlace(Kind kind) const;  // where a new one nearly always belongs
   // Puts a new block at `place`, 0 the first. One amp and one cab at most. Returns its id.
-  int add(Kind kind, const juce::File &file, size_t place);
+  int add(Kind kind, const juce::File &file, size_t place) { return add(kind, readSource(file), place); }
+  int add(Kind kind, Source source, size_t place);
+  void needRoom() const;  // throws when there are kMostBlocks already
   int addEq(size_t place);
   int duplicate(int id);  // after it
   void remove(int id);
   void move(int id, size_t place);  // `place`: among the others
   // Another file in its place, of the same kind. A pedal keeps the controls that have the same
   // names where they are.
-  void replace(int id, const juce::File &file);
+  void replace(int id, const juce::File &file) { replaceWith(id, readSource(file), &entry(id)); }
+
+  // Choosing by ear (D-1034): a file heard in the place of block `id`, or with 0 in a new one at
+  // `place`, until it's kept or given up; another takes the place of the one before it. Each is set
+  // as if it were the first. When one can't be played, all is as it was before any. Returns the
+  // block's id.
+  int tryOut(Kind kind, int id, Source source, size_t place);
+  void keepTried() { before_.reset(); }
+  void giveUp();  // all as it was before any
+  bool trying() const { return before_.has_value(); }
 
   void turn(int id, size_t control, double place);
   void switchOn(int id, bool on);
@@ -135,6 +150,7 @@ class Rig {
   std::vector<Entry *> line();
   Entry &entry(int id);  // what's heard
   Entry &place(int id);  // where it stands in the preset: the same, but for the global pair
+  void replaceWith(int id, Source source, const Entry *like);  // set as `like` was; null: as new
   void putIn(Entry entry, size_t place);
   void insert(Entry entry, size_t place);
   void settlePlaces();
@@ -148,6 +164,13 @@ class Rig {
   std::vector<Entry> all_;     // the preset's
   std::array<Entry, 2> pair_;  // the global amp and cab; bare: none
   bool global_ = false;
+  struct Before {
+    std::vector<Entry> all;
+    std::array<Entry, 2> pair;
+    int id = 0;  // the block that's tried now
+    bool added = false;
+  };
+  std::optional<Before> before_;  // anything was tried
   std::vector<Entry> blocks_;  // what's heard, for whoever asks
   Guitar guitar_;
   Quality quality_ = Quality::high;

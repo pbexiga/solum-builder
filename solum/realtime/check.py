@@ -4,7 +4,7 @@ whether hard inputs break it (D-1006). `check_live` is all of it, for `solum liv
 import itertools
 import math
 import time
-from collections.abc import Mapping
+from collections.abc import Container, Mapping
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -30,6 +30,7 @@ SILENT = 1e-6  # volts at the amp: under it in both there is no sound to compare
 # ngspice's longest step in a tone, as a rate: within 0.12 dB of its own answer at 768 kHz on
 # every starter (half this rate is up to 2.7 dB off; 384 kHz is within 0.06)
 STEP_RATE = 96000
+NOTHING = 1e-3  # volts out for `HARD` in: under it at every setting, a pedal is silent
 RESPONSE_DB, HARMONICS_DB = 0.5, 1.0  # the marks (D-1004)
 LOUD, HARD = 1.0, 5.0  # volts at the peak: a hard-picked note, and more than any guitar gives
 # the block the cost is timed in, a usual one for a sound card; each is timed a few times and
@@ -138,10 +139,13 @@ def knob_corners(circuit: Circuit) -> list[dict[str, float]]:
     return [dict(zip(knobs, t, strict=True)) for t in itertools.product(turns, repeat=len(knobs))]
 
 
-def switch_settings(circuit: Circuit) -> list[dict[str, int]]:
+def switch_settings(circuit: Circuit, fixed: Container[str] = ()) -> list[dict[str, int]]:
     """The drawn switches' positions but the one they're drawn in (each switch's ref → its
-    index): every combination, or past `MANY_POSITIONS` of them each switch by itself."""
-    switches = {p.switch: p for p in circuit.parts if isinstance(p, Switch)}
+    index): every combination, or past `MANY_POSITIONS` of them each switch by itself. `fixed`
+    ones stay where they are."""
+    switches = {
+        p.switch: p for p in circuit.parts if isinstance(p, Switch) and p.switch not in fixed
+    }
     drawn = {ref: p.position for ref, p in switches.items()}
     places = [range(len(p.position_names)) for p in switches.values()]
     if math.prod(len(p) for p in places) > MANY_POSITIONS:
@@ -220,11 +224,14 @@ class LiveCheck:
     settings: int = 0  # knob settings tried
     positions: int = 0  # switch settings tried besides the drawn one
     troubles: tuple[Trouble, ...] = ()
+    silent: bool = False  # nothing came out of the hard inputs at any of those settings
 
 
-def check_live(sim: Simulator, circuit: Circuit, library: Library | None = None) -> LiveCheck:
+def check_live(
+    sim: Simulator, circuit: Circuit, library: Library | None = None, fixed: Container[str] = ()
+) -> LiveCheck:
     """Can it be played live, how close to ngspice, at what cost, and does it stand hard
-    inputs: with the knobs turned every way, and the switches in every position."""
+    inputs: with the knobs turned every way, and the switches but the `fixed` in every position."""
     try:
         player = Player(sim, circuit, library=library)
     except NotPlayable as refused:
@@ -236,12 +243,13 @@ def check_live(sim: Simulator, circuit: Circuit, library: Library | None = None)
     dearest_at: tuple[Mapping[str, float], Mapping[str, int]] = {}, {}
     knobs_drawn = {p.knob: p.rotation for p in player.circuit.parts if isinstance(p, Pot)}
     switches_drawn = {p.switch: p.position for p in player.circuit.parts if isinstance(p, Switch)}
-    corners, positions = knob_corners(player.circuit), switch_settings(player.circuit)
+    corners, positions = knob_corners(player.circuit), switch_settings(player.circuit, fixed)
     settings: list[tuple[dict[str, float], dict[str, int]]] = [
         *((knobs, {}) for knobs in corners),
         *(({}, switches) for switches in positions),
     ]
     troubles: list[Trouble] = []
+    loudest = 0.0
     for knobs, switches in settings:
         player.turn(knobs_drawn | knobs, switches_drawn | switches)
         if not player.rested:
@@ -250,7 +258,7 @@ def check_live(sim: Simulator, circuit: Circuit, library: Library | None = None)
             response = np.maximum(np.abs(response), np.abs(response_errors(player)[1]))
         for name, volts in hard_inputs().items():
             before = player.engine.counts().mutes
-            player.play(volts)
+            loudest = max(loudest, float(np.ptp(player.play(volts))) / 2)
             if player.engine.counts().mutes > before:
                 troubles.append(Trouble(knobs, name, switches))
         if (here := cost(player)).busiest > dearest.busiest:
@@ -261,4 +269,5 @@ def check_live(sim: Simulator, circuit: Circuit, library: Library | None = None)
         harmonics_db=max(harmonics, default=None), drawn=drawn, dearest=dearest,
         dearest_knobs=dearest_at[0], dearest_switches=dearest_at[1], settings=len(corners),
         positions=len(positions), troubles=tuple(troubles),
+        silent=loudest < NOTHING,
     )  # fmt: skip

@@ -8,12 +8,17 @@ namespace {
 
 using Area = juce::Rectangle<float>;
 constexpr float kBottom = kPanelHigh - kFootHigh;
+constexpr float kBypassApart = 24;  // more room by the bypass than between the other footswitches
 constexpr float kNarrow = 52;  // the least a switch with its name under it needs
 
 Page page(const std::vector<Control> &controls, const std::vector<size_t> &knobs,
           const std::vector<size_t> &switches, const std::vector<size_t> &feet) {
   Page out;
-  out.feet = feet;
+  // The drawn footswitches stand apart from the bypass, and closer together from three.
+  const bool tight = feet.size() > 2;
+  const float apart = tight ? 72.0f : 84.0f;
+  const float feetFrom = kFootX - (feet.empty() ? 0.0f : kBypassApart + apart * static_cast<float>(feet.size()));
+  for (size_t k = 0; k < feet.size(); k++) out.feet.push_back({feet[k], feetFrom + apart * static_cast<float>(k), apart});
   const size_t count = knobs.size();
   // From six, two rows; four or five too, when they'd leave no room for the switches or the feet.
   out.two = count > 5 ||
@@ -21,15 +26,17 @@ Page page(const std::vector<Control> &controls, const std::vector<size_t> &knobs
   const size_t row = std::max<size_t>(out.two ? (count + 1) / 2 : count, 1);
   // Up to three stand where they are; four and five close up in the same width. The footswitch
   // keeps about 45 free at its left, but for what has no room to give.
-  const float first = row <= 3 ? 102.0f : row == 4 ? 90.0f : 82.0f;
+  // three leave little: closer to the edge, and more for a switch's names
+  const float first = tight ? 72.0f : row <= 3 ? 102.0f : row == 4 ? 90.0f : 82.0f;
   out.radius = out.two ? 27.0f : row <= 3 ? 40.0f : row == 4 ? 37.0f : 33.0f;
   const auto fits = [&](size_t k) { return controls[k].positions.size() <= 3 && controls[k].kind != "dip"; };
   const bool beside = switches.size() <= 2 && std::all_of(switches.begin(), switches.end(), fits);
-  const float right = kFootX - 84 * static_cast<float>(feet.size()) - (out.two || row > 3 ? 52.0f : 70.0f);
+  const float right = feetFrom - (tight ? 42.0f : out.two || row > 3 ? 52.0f : 70.0f);
   // closer still when the drawn footswitches need the room
-  const float kept = switches.empty() ? 0 : beside ? 92 : kNarrow * static_cast<float>((switches.size() + 1) / 2) + 10;
+  const float kept = switches.empty() ? 0 : beside ? (tight ? 108 : 92) : kNarrow * static_cast<float>((switches.size() + 1) / 2) + 10;
   const float most = (right - kept - out.radius - 5 - first) / static_cast<float>(std::max<size_t>(row - 1, 1));
   const float step = std::min(row <= 3 ? 130.0f : row == 4 ? 118.0f : 101.0f, most);
+  out.radius = std::min(out.radius, step / 2 - 8);  // its ring in its own width
   for (size_t k = 0; k < count; k++)
     out.dials.push_back({knobs[k],
                          {first + step * static_cast<float>(k % row),

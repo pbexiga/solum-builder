@@ -52,8 +52,6 @@ def test_tried_one_after_another_and_given_up_or_kept(
         for k, each in enumerate((fuzz, klon))
     ]
     before = play(ts)
-    if old:
-        klon["controls"] = {"VR3": 1.0}  # its Level, where the TS808's is
     rest = [] if old else [ts]
     heard = [before, play(fuzz, *rest), play(klon, *rest)]
     assert_ends_as(play(ts, events=[*tries, {"at": 0.9, "do": "keep"}]), *heard)

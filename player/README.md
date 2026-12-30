@@ -14,6 +14,9 @@ puts `solum-player` in `build/player/` (`solum-player.app` on a Mac). On Linux i
 
        solum live my-pedal.json --player my-pedal.solum
 
+   With a footswitch in the circuit it asks which one is the pedal's bypass, and suggests the one called *Bypass*. `--bypass SW2`, or `--bypass none`, answers beforehand.
+
+   The pedal is written with its power on: cables in, and a battery's switch on and left out of the player. It says so when that changes anything. When a circuit can't be played it says which part and why; when nothing comes out of it at any setting, it asks before writing it.
    The file has every position of its drawn switches ([what's in it](docs/solum-file.md)). One written by an earlier player has to be written again.
 2. Start `solum-player`. On Linux with PipeWire, `pw-jack build/player/solum-player` gives the shortest delay: then choose *JACK* in **Sound card**.
 3. **Sound card**, at the top right: your interface, the input the guitar is in, 48 kHz, and the smallest buffer that doesn't crackle (64 or 128 samples). **Interface input level** is the maximum level of its instrument input, in dBu, from its manual, with the input's gain at minimum: it tells the player how many volts your guitar gives. 12 until you change it.
@@ -44,21 +47,26 @@ A preset has everything in it, so it opens on any computer with solum-player.
 
 ## The chain and the pedals
 
-**The chain.** Click a block to open it. Drag it to move it. A right click has the rest: *Take out*, *Bypass*, *Replace...*, *Duplicate*, *Remove*; so have the three dots in its panel.
+**The chain.** Click a block to open it. **Double click to bypass it**, or to switch it on again. Drag it to move it. Two pedals of the same name have what's in their brackets too. A right click has the rest: *Take out*, *Bypass*, *Replace...*, *Duplicate*, *Remove*; so have the three dots in its panel.
 
 **A pedal's panel.** Drag a knob up or down, turn the wheel over it, click its figure to type one, or double click to put it back. Past ten knobs and switches there are pages, at the top right.
-- **The footswitch** is the bypass drawn in the circuit when it has one, and the small words say so. Otherwise it's the player's: *true*, or *buffered*, chosen in the three dots.
-- **Take out** takes the pedal out of the chain for a moment, as if it weren't there.
+- **The footswitch** is the bypass drawn in the circuit when it has one, and the small words say so. Otherwise it's the player's: *true*, or *buffered*, chosen in the three dots. Which one that is, `solum live` asks you when it writes the file: the footswitch called *Bypass* unless you say another, or none.
+- **Bypass, Take out and Remove** are three things:
+  - *Bypass* is the footswitch. The pedal is still in the chain, so one with a buffered bypass still buffers the guitar.
+  - *Take out* is as if you pulled its cables and joined them. Nothing of it is heard, its buffer neither, but it keeps its place and its knobs, in the preset too, until you *Put back*.
+  - *Remove* deletes it from the chain.
+- **Replace...** with another pedal, and that one starts as its file has it. With the same circuit, changed in Solum Builder and written again, your knobs stay where they are. It's known by the name of its circuit's file, so a renamed one counts as another pedal.
 - **Quality:** *CPU saver* takes a bit over half the work, and 31 samples less delay. Loud high notes get more false tones: the harder a circuit clips, the more you may hear, and on a mild overdrive perhaps nothing ([where to listen](../engine/docs/how-it-works.md#light-mode)). *Default* is what the whole chain is set to, in *Advanced*.
 
 **The amp's and the cab's boxes** work whichever block is open. The amp's *5-band EQ* comes after the capture, with the sliders of a Mesa/Boogie: 12 dB either way at 80, 240, 750, 2200 and 6600 Hz, and a switch to hear it without them. The cab has a *Low cut* and a *High cut*, off at the end of their ranges. A double click puts any slider back.
 
-**The guitar**, first in the chain, is for pedals that react to it, fuzzes mostly. You can leave it alone: it starts buffered, going in as it comes. A fuzz loads the pickup it's plugged into, which changes its sound, and your interface keeps your real pickup from feeling that, so buffered it's much louder and brighter.
+**The guitar**, first in the chain, is for pedals that react to it, fuzzes mostly. You can leave it alone: it starts buffered, going in as it comes. A fuzz loads the pickup it's plugged into, which changes its sound, and your interface keeps your real pickup from feeling that, so buffered it's much louder and brighter. When the first pedal is one that reacts so, the panel says it.
 - **Pickup**: the one in your guitar. The player takes your pickup's own tone out and lets the first pedal that's on load a simulated one like it instead, as Solum Builder's renders do. It doesn't make one guitar sound like another. When an amp, a cab, an EQ or a buffered bypass comes first, nothing loads it.
 - **Volume pot**: your guitar's. It starts at the usual value for the pickup.
-- **Guitar volume**: leave your real one at 10 and turn this one, and a fuzz cleans up as it does with a guitar plugged straight in. Your real one only turns the level down.
+- **Guitar volume**: leave your real one at 10 and turn this one, and a fuzz cleans up as it does with a guitar plugged straight in. Your real one only turns the level down. *Buffered*, this one does nothing and is greyed out.
 
 **Along the bottom:** the player's load, and at the right how busy the whole computer is. They're different things: at 100 % of the player's the sound breaks up, even if the rest of the computer is idle. Click the line to count again.
+- **Cores** beside the load are those working the sound out now. In amber, with a mark: the system didn't give the player the others (*Advanced* says more).
 - **When it's too much:** *Nearly full* in amber, *Breaking up* in red, and if it goes on the player fades the sound out and says so. A larger buffer, *CPU saver*, or fewer pedals help, and so can another order: a compressor costs less first than last. Hold the mouse over a block to see what it takes.
 - **A preset that wouldn't keep up here** asks before it opens. The first time a long one is opened takes a moment more, as it's timed.
 

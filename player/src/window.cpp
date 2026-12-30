@@ -48,6 +48,13 @@ juce::String Status::warning() const {
   return load.tooMuch() ? "Too much" : load.breaking() > 0 ? "Breaking up" : load.recent() >= Load::kNear ? "Nearly full" : "";
 }
 
+juce::String Status::cores() const {
+  const int now = sound_.cores.now();
+  return card_.plays ? juce::String(now) + (now == 1 ? " core" : " cores") : juce::String();
+}
+
+bool Status::refused() const { return card_.plays && sound_.team.refused() && sound_.cores.choice != 1; }
+
 void Status::mouseUp(const juce::MouseEvent &) {
   if (sound_.load.tooMuch()) return;  // it'd play again
   sound_.load.startAgain();
@@ -57,8 +64,11 @@ void Status::mouseUp(const juce::MouseEvent &) {
 juce::String Status::getTooltip() {
   if (computer_.known && card_.plays && getMouseXYRelative().x > getWidth() - kComputer)
     return "This computer: all its cores together, and every program on it. It can be nearly idle while the player has no time left.";
-  return "Player load: how much of the time a buffer lasts the player needs to work it out. At 100 % the sound breaks "
-         "up, even if the rest of the computer is idle. Delay: from the guitar to the speakers, as the sound card tells "
+  return juce::String("Player load: how much of the time a buffer lasts the player needs to work it out. At 100 % the sound breaks "
+                      "up, even if the rest of the computer is idle. ") +
+         juce::String(refused() ? "Cores: the system didn't give the player all it asked for, with the priority that sound needs. "
+                                : "Cores: those working the sound out now; Advanced has the choice. ") +
+         "Delay: from the guitar to the speakers, as the sound card tells "
          "it. Break-ups: buffers that came too late. Click to count again.";
 }
 
@@ -82,14 +92,16 @@ void Status::paint(juce::Graphics &g) {
   dim("Player load", 24);
   figure(percent(now), 98, colour);
   dim(percent(worst) + " at worst", 146);
-  const Area bar(248, y - 9, 110, 8);
+  const Area bar(248, y - 9, 60, 8);
   g.setColour(juce::Colour(Theme::kWell));
   g.fillRoundedRectangle(bar, 4);
   g.setColour(juce::Colour(warns.isEmpty() ? Theme::kAccent : colour));
   g.fillRoundedRectangle(bar.withWidth(bar.getWidth() * static_cast<float>(std::min(1.0, now))), 4);
   g.setColour(juce::Colour(Theme::kText));
   g.fillRect(bar.withWidth(2).translated(bar.getWidth() * static_cast<float>(std::min(1.0, worst)) - 1, 0));
-  if (warns.isNotEmpty()) theme.write(g, juce::String::charToString(0x25b2) + " " + warns, theme.text(12), colour, 368, y, 100);
+  const juce::String mark = juce::String::charToString(0x25b2) + " ";
+  theme.write(g, (refused() ? mark : juce::String()) + cores(), theme.text(12), refused() ? Theme::kWarning : Theme::kText2, 318, y, 56);
+  if (warns.isNotEmpty()) theme.write(g, mark + warns, theme.text(12), colour, 376, y, 92);
   dim("Delay", 472);
   figure(delay_ < 0 ? "-" : juce::String(1000 * delay_, 1) + " ms", 512);
   dim("Break-ups", 588);
@@ -338,7 +350,7 @@ void Main::sayTooMuch() {
   sheet->mark(Theme::kError);
   sheet->say(juce::String("The sound was breaking up, so the player faded it out. Any of these helps: ") + (high ? "CPU saver, " : "") +
              "a larger buffer, or a pedal less." +
-             (heaviest != nullptr && rig().share(heaviest->id) > 0 ? " The heaviest is " + heaviest->name + "." : juce::String()));
+             (heaviest != nullptr && rig().share(heaviest->id) > 0 ? " The heaviest is " + rig().nameOf(*heaviest) + "." : juce::String()));
   sheet->answer("Play again", true, [this] { setMute(false); });
   sheet->answer("Sound card...", false, [this] { openSoundCard(); });
   if (high) sheet->answer("CPU saver", false, [this] {

@@ -1,5 +1,6 @@
 """`solum live` on real circuits (D-1006): its marks and the starters' are in tests/acceptance."""
 
+import io
 import json
 from collections.abc import Iterator
 from pathlib import Path
@@ -18,6 +19,7 @@ from solum.realtime.pedal import (
     compile_pedal,
     player_file,
     player_guitar,
+    reacts_to_pickup,
     with_pickup,
 )
 from solum.sim.native import NativeNgspice
@@ -81,7 +83,7 @@ def test_a_pickup_put_in_by_the_player_is_one_drawn(engine: NativeNgspice, start
     """The same element list, but for rounding in what the operating point gives."""
     sim = Simulator(engine, load_models([LIBRARY / "models"]))
     circuit = load_circuit(STARTERS / f"{starter}.json")
-    file = player_file(compile_pedal(sim, buffered(circuit)), "1.1")
+    file = player_file(compile_pedal(sim, buffered(circuit)), "1.1", None, False)
     _, *made = with_every_guitar(file)
     for (elements, _), pickup in zip(made, pickup_guide(LIBRARY).pickups, strict=True):
         theirs = compile_pedal(sim, with_pickup(circuit, pickup)).elements.text
@@ -105,7 +107,9 @@ def test_the_guitar_drawn_is_ignored(engine: NativeNgspice) -> None:
     b.part("IN", "guitar", "in", source="pickup", pickup=coil, volume="300k", rotation=0.2)
     sim = Simulator(engine, load_models([]))
     plain = CircuitBuilder("own").part("OUT", "amp", "in", value="1M").part("IN", "guitar", "in")
-    ours, theirs = (player_file(compile_pedal(sim, buffered(c.build())), "1.1") for c in (b, plain))
+    ours, theirs = (
+        player_file(compile_pedal(sim, buffered(c.build())), "1.1", None, False) for c in (b, plain)
+    )
     assert ours == theirs
 
 
@@ -124,6 +128,106 @@ def test_its_switches_are_tried_in_every_position(engine: NativeNgspice) -> None
     for position, gain in enumerate((0.5, 1 / 11, 1 / 101)):
         player.turn({}, {"SW1": position})
         assert abs(player.engine.transfer([1000.0])[0]) == pytest.approx(gain, rel=0.01)
+
+
+def test_the_bypass_in_the_file(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The one called that, or what's said on the line; nobody's there to ask."""
+    monkeypatch.setattr("sys.stdin", io.StringIO())
+    b = CircuitBuilder("two").part("IN", "guitar", "in").part("OUT", "amp", "out", value="1M")
+    b.part("R1", "resistor", "in", "wet", value="1k").part("R2", "resistor", "wet", "0", value="1k")
+    foot = {"SW1": (("out", "a", "in"), "Bypass"), "SW2": (("a", "wet", "in"), "Boost")}
+    for ref, (nets, label) in foot.items():
+        for pole, its in {"a": nets, "b": (None, None, None)}.items():
+            b.part(f"{ref}{pole.upper()}", "switch", *its, kind="footswitch-dpdt", pole=pole,
+                   label=label)  # fmt: skip
+    circuit, path = tmp_path / "two.json", tmp_path / "two.solum"
+    circuit.write_text(json.dumps(circuit_to_dict(b.build())))
+    for said, bypass in (
+        ([], {"switch": "SW1", "position": 1}),
+        (["--bypass", "SW2"], {"switch": "SW2", "position": 1}),
+        (["--bypass", "none"], None),
+    ):
+        assert cli.main(["live", str(circuit), "--player", str(path), *said]) == 0
+        assert json.loads(path.read_text())["bypass"] == bypass
+    assert cli.main(["live", str(circuit), "--player", str(path), "--bypass", "SW7"]) == 1
+    assert "Choose SW1, SW2, none" in capsys.readouterr().err
+
+
+def test_a_pedal_drawn_switched_off_plays(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Its battery's switch is on in the file, for good (D-1039)."""
+    b = CircuitBuilder("boost").part("IN", "guitar", "in").part("OUT", "amp", "out", value="1M")
+    b.part("BAT1", "battery", "V+", "minus").part("Q1", "bjt", "c", "b", "e", model="2N3904")
+    b.part("SW1", "switch", "minus", "0", None, kind="spdt", label="Power", position=1)
+    for ref, a, z, ohms in (("R1", "V+", "b", "430k"), ("R2", "b", "0", "100k"),
+                            ("R3", "V+", "c", "10k"), ("R4", "e", "0", "1k")):  # fmt: skip
+        b.part(ref, "resistor", a, z, value=ohms)
+    b.part("C1", "capacitor", "in", "b", value="100n").part(
+        "C2", "capacitor", "c", "out", value="1u"
+    )
+    circuit, path = tmp_path / "boost.json", tmp_path / "boost.solum"
+    circuit.write_text(json.dumps(circuit_to_dict(b.build())))
+    assert cli.main(["live", str(circuit), "--player", str(path), "--bypass", "none"]) == 0
+    assert "SW1 (Power) switches the power" in capsys.readouterr().out
+    file = json.loads(path.read_text())
+    assert file["switches"] == []
+    engine = RealtimeEngine(f"{file['elements']}V V_IN {file['input']} 0 0 1\n", [file["output"]],
+                            48000, [])  # fmt: skip
+    assert engine.rest()
+    assert abs(engine.transfer([1000.0])[0]) == pytest.approx(9, rel=0.15)  # about R3 over R4
+
+
+@pytest.mark.parametrize(
+    ("starter", "reacts"),
+    [
+        ("fuzz-face", True),
+        ("dallas-rangemaster", True),
+        ("big-muff-pi-v3", False),
+        ("ts808", False),
+    ],
+)
+def test_the_file_says_whether_it_reacts_to_a_pickup(
+    engine: NativeNgspice, starter: str, reacts: bool
+) -> None:
+    sim = Simulator(engine, load_models([LIBRARY / "models"]))
+    ready = compile_pedal(sim, buffered(load_circuit(STARTERS / f"{starter}.json")))
+    assert reacts_to_pickup(sim, ready, pickup_guide(LIBRARY)) is reacts
+
+
+def attenuator(tmp_path: Path, goes_to: str) -> Path:
+    b = CircuitBuilder("a volume").part("IN", "guitar", "in").part("OUT", "amp", "out", value="1M")
+    b.part("VR1", "pot", "in", "wiper", "0", value="100k", taper="B", rotation=0.0)
+    b.part("R1", "resistor", "wiper", goes_to, value="1k").part(
+        "R2", "resistor", "out", "0", value="1M"
+    )
+    path = tmp_path / f"to-{goes_to}.json"
+    path.write_text(json.dumps(circuit_to_dict(b.build())))
+    return path
+
+
+def test_silent_only_when_no_knob_brings_it_back(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Drawn with its volume at zero it's written; one wired to nothing isn't, unless told to."""
+    path = tmp_path / "a.solum"
+    assert cli.main(["live", str(attenuator(tmp_path, "out")), "--player", str(path)]) == 0
+    assert path.exists() and "nothing comes out of it" not in capsys.readouterr().out
+    path.unlink()
+    live = ["live", str(attenuator(tmp_path, "0")), "--player", str(path)]
+    assert cli.main(live) == 1 and not path.exists()
+    said = capsys.readouterr()
+    assert "wherever its knobs and switches are" in said.out and "it wasn't written" in said.err
+    monkeypatch.setattr(cli, "_asking", lambda: True)
+    monkeypatch.setattr("builtins.input", lambda _: "")
+    assert cli.main(live) == 1 and not path.exists()
+    monkeypatch.setattr("builtins.input", lambda _: "y")
+    assert cli.main(live) == 0 and path.exists()
+    path.unlink()
+    monkeypatch.setattr(cli, "_asking", lambda: False)
+    assert cli.main([*live, "--silent"]) == 0 and path.exists()
 
 
 def test_no_file_where_it_cant_be_written(

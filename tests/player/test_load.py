@@ -148,6 +148,7 @@ def test_it_plays_at_the_card_and_stops_when_told(sim: Simulator, tmp_path: Path
     blocks = [pedal(sim, "ts808", tmp_path), amp()]
     load = look_at(tmp_path, blocks, "--card", "--play=0.6")["load"]
     assert load["buffer"] == 64
+    assert load["card"] == "48 kHz, 64 samples"
     assert load["now"] > 0
     assert load["peak"] > 0.001
     muted = look_at(tmp_path, blocks, "--card", "--press=Mute", "--play=0.3")["load"]
@@ -158,10 +159,12 @@ def test_a_core_without_real_time_priority_is_not_used(tmp_path: Path) -> None:
     """There's none to be had where the tests run."""
     said = look_at(tmp_path, [amp()], "--card", "--press=Advanced", "--press=Two", "--play=0.5")
     assert (said["load"]["ready"], said["load"]["using"]) == (0, 1)
+    assert (said["load"]["shown"], said["load"]["refused"]) == ("1 core", True)
     assert "it stays on one" in " ".join(names(said["parts"], "text"))
     options = ("--any-priority", "--press=Advanced", "--press=Two", "--play=0.5")
     said = look_at(tmp_path, [amp()], "--card", *options)
     assert (said["load"]["ready"], said["load"]["using"]) == (2, 2)
+    assert (said["load"]["shown"], said["load"]["refused"]) == ("2 cores", False)
     assert "Now using two" in " ".join(names(said["parts"], "text"))
 
 

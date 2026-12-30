@@ -19,7 +19,7 @@ class SoundCard : public juce::Component {
   juce::Slider level_;
 };
 
-// How the card is doing, or what's wrong with it.
+// The rate and the buffer it runs at, or what's wrong with it.
 struct CardSays {
   bool plays;
   juce::String words;

@@ -2,6 +2,7 @@
 
 #include "add_block.h"
 #include "art.h"
+#include "sheets.h"
 
 namespace player {
 namespace {
@@ -96,20 +97,18 @@ void Panel::buildBlock(const Entry &block) {
                  [=, this](Thrown &its) { its.show(at(each.control)); });
 
   // the drawn footswitches, then the block's own
-  float x = kFootX - 84 * static_cast<float>(page.feet.size());
-  for (const size_t k : page.feet) {
+  for (const auto &[k, x, width] : page.feet) {
     const Control &control = block.controls[k];
     auto foot = std::make_unique<Foot>(control.name);
-    foot->onClick = [this, id, k, at, count = control.positions.size()] {
+    foot->onClick = [this, id, k = k, at, count = control.positions.size()] {
       desk_.turn(id, k, (juce::roundToInt(at(k)) + 1) % count);
       refresh();
     };
-    part<Foot>(std::move(foot), [=, this](Foot &its) { its.centre({x, 189 + middle()}, 84); },
-               [=, this, name = control.name, places = control.positions](Foot &its) {
+    part<Foot>(std::move(foot), [=, this, x = x, width = width](Foot &its) { its.centre({x, 189 + middle()}, width); },
+               [k = k, at, name = control.name, places = control.positions](Foot &its) {
                  const int place = juce::roundToInt(at(k));
                  its.show(place > 0, {name, places[place]});
                });
-    x += 84;
   }
   auto foot = std::make_unique<Foot>("On");
   foot->onClick = [this, id] {
@@ -222,7 +221,18 @@ void Panel::buildGuitar() {
   part<Knob>(std::make_unique<Knob>(volume, 40.0f, Knob::Words::under,
                                     [=, this](double place) { set([=, this](Guitar &guitar) { guitar.volume = place; }); }),
              [](Knob &its) { its.centre({548, 160}, 140); },
-             [this](Knob &its) { its.show(desk_.rig().guitar().volume); });
+             [this](Knob &its) {  // buffered, the real guitar's is the only one
+               const Guitar &guitar = desk_.rig().guitar();
+               its.setEnabled(!guitar.buffered());
+               its.show(guitar.buffered() ? 1 : guitar.volume);
+             });
+  auto feels = std::make_unique<Words>(juce::String(), Theme::kHigh, 12.0f);
+  part<Words>(std::move(feels), [this](Words &its) { its.setBounds(Area(34, 286, 208, 66 + extra()).toNearestInt()); },
+              [this](Words &its) {
+                const Entry *pedal = desk_.rig().feelsGuitar();
+                its.say(pedal == nullptr ? juce::String()
+                                         : "The " + desk_.rig().nameOf(*pedal) + " reacts to the guitar plugged into it. Choose your pickup and it will here too.");
+              });
 }
 
 void Panel::paintGuitar(juce::Graphics &g) {
@@ -233,7 +243,7 @@ void Panel::paintGuitar(juce::Graphics &g) {
   theme.write(g, "Volume pot", theme.text(12), Theme::kText2, 262, kBetween - 9, 120);
   const Entry *loads = rig.find(rig.loadedBy());
   const juce::String said = rig.guitar().buffered() ? "Nothing loads your pickup"
-                            : loads != nullptr      ? "Loaded by the " + shortName(loads->name)
+                            : loads != nullptr      ? "Loaded by the " + rig.nameOf(*loads)
                                                     : "Nothing loads it: what comes first has a buffer";
   theme.centred(g, said, theme.text(12), Theme::kText2, 548, 268, 300);
   juce::AttributedString help(kGuitarHelp);

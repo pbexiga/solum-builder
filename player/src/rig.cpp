@@ -23,15 +23,6 @@ int called(const juce::var &word, const char *const (&words)[N], int otherwise) 
   return otherwise;
 }
 
-// The drawn footswitch labelled Bypass, on in its first position; -1 when there's none.
-int ownBypass(const std::vector<Control> &controls) {
-  for (size_t k = 0; k < controls.size(); k++)
-    if (controls[k].kind == "footswitch" && controls[k].positions.size() == 2 &&
-        controls[k].name.trim().equalsIgnoreCase("bypass"))
-      return static_cast<int>(k);
-  return -1;
-}
-
 // Its sound goes past it.
 class Wire : public Block {
  public:
@@ -49,11 +40,11 @@ void put(const juce::var &saved, std::vector<Control> &controls, Block *block) {
   }
 }
 
-// `to`'s controls put where those of the same name are in `from`.
+// `to`'s controls put where those of the same `ref` are in `from`, a switch by its position's name.
 void keep(const std::vector<Control> &from, std::vector<Control> &to) {
   for (Control &control : to)
     for (const Control &old : from) {
-      if (old.name != control.name || old.isSwitch() != control.isSwitch()) continue;
+      if (old.ref != control.ref || old.isSwitch() != control.isSwitch()) continue;
       const int same = old.isSwitch()
                            ? control.positions.indexOf(old.positions[static_cast<int>(old.at)])
                            : -1;
@@ -149,7 +140,8 @@ Entry Rig::made(Kind kind, Source source) {
     out.name = out.file->name;
     out.types = out.file->types;
     out.controls = out.file->controls;
-    out.bypass = ownBypass(out.controls);
+    out.bypass = out.file->bypass;
+    out.bypassed = out.file->bypassed;
   } else {
     out.controls = kind == Kind::amp ? Amp::controls() : kind == Kind::cab ? Cab::controls() : Eq::controls();
     fill(out);
@@ -282,14 +274,16 @@ void Rig::replaceWith(int id, Source source, const Entry *like) {
   Entry fresh = made(now.kind, std::move(source));
   if (like != nullptr) {
     const Entry &old = *like;
-    keep(old.controls, fresh.controls);
+    // another pedal starts as its file has it, whatever its knobs are called (D-1037)
+    const bool same = now.kind != Kind::pedal || (old.file != nullptr && old.file->circuit.isNotEmpty() && old.file->circuit == fresh.file->circuit);
+    if (same) keep(old.controls, fresh.controls);
     put(old.saved, fresh.controls, fresh.block.get());
     fresh.on = old.on;
     fresh.out = old.out;
     fresh.buffered = old.buffered;
     fresh.quality = old.quality;
     // its own bypass is where the old block's switch was
-    if (fresh.bypass >= 0) fresh.controls[static_cast<size_t>(fresh.bypass)].at = old.on ? 0 : 1;
+    if (fresh.bypass >= 0) fresh.controls[static_cast<size_t>(fresh.bypass)].at = fresh.placeFor(old.on);
   }
   fresh.id = now.id;
   fresh.global = now.global;
@@ -408,7 +402,7 @@ void Rig::turn(int id, size_t control, double place) {
   if (its.block != nullptr) its.block->set(control, turned.at);
   for (const auto &pedal : its.pedals)
     if (pedal != nullptr) pedal->set(control, turned.at);
-  if (static_cast<int>(control) == its.bypass) its.on = turned.at < 0.5;
+  if (static_cast<int>(control) == its.bypass) its.on = juce::roundToInt(turned.at) == its.placeFor(true);
   for (Entry &shown : blocks_) {
     if (shown.id != id) continue;
     shown.controls[control].at = turned.at;
@@ -418,7 +412,7 @@ void Rig::turn(int id, size_t control, double place) {
 
 void Rig::switchOn(int id, bool on) {
   Entry &its = entry(id);
-  if (its.bypass >= 0) return turn(id, static_cast<size_t>(its.bypass), on ? 0 : 1);
+  if (its.bypass >= 0) return turn(id, static_cast<size_t>(its.bypass), its.placeFor(on));
   change([&] {
     place(id).on = on;
     place(id).byItself = false;
@@ -503,7 +497,7 @@ std::shared_ptr<Pedal> &Rig::pedal(Entry &entry, bool pickup) {
 
 // The block the guitar's pickup is plugged into: the first pedal the sound goes through, when
 // nothing with a buffer comes before it. 0: none.
-int Rig::loading(const std::vector<Entry *> &line, const Guitar &guitar) {
+int Rig::loading(const std::vector<const Entry *> &line, const Guitar &guitar) {
   if (guitar.buffered()) return 0;
   for (const Entry *at : line) {
     const Entry &each = *at;
@@ -514,10 +508,27 @@ int Rig::loading(const std::vector<Entry *> &line, const Guitar &guitar) {
   return 0;
 }
 
+const Entry *Rig::feelsGuitar() const {
+  if (!guitar_.buffered()) return nullptr;
+  Guitar one;  // any
+  one.pickup = 0;
+  std::vector<const Entry *> line;
+  for (const Entry &each : blocks_) line.push_back(&each);
+  const Entry *its = find(loading(line, one));
+  return its != nullptr && its->file->reacts ? its : nullptr;
+}
+
+juce::String Rig::nameOf(const Entry &entry) const {
+  const juce::String name = shortName(entry.name);
+  return std::any_of(blocks_.begin(), blocks_.end(), [&](const Entry &each) { return each.name != entry.name && shortName(each.name) == name; })
+             ? entry.name
+             : name;
+}
+
 // Gives the chain what's to be played now. Throws when a pedal can't be made, before it does.
 void Rig::update(Fade whole) {
   const std::vector<Entry *> heard = line();
-  const int loads = loading(heard, guitar_);
+  const int loads = loading({heard.begin(), heard.end()}, guitar_);
   std::vector<std::shared_ptr<Block>> now;
   for (Entry *each : heard) {
     now.push_back(each->block != nullptr ? each->block : pedal(*each, each->id == loads));
@@ -538,12 +549,12 @@ void Rig::update(Fade whole) {
   }
   blocks_.clear();
   for (const Entry *each : heard) blocks_.push_back(*each);
-  // with no pedal to load it, a guitar's volume only turns the level
+  // with a pickup and no pedal to load it, the guitar's volume only turns the level; buffered,
+  // the real guitar's is the one there is (D-1037)
   double level = 1;
-  if (loads == 0) {
+  if (loads == 0 && !guitar_.buffered()) {
     std::vector<double> halves;
-    const std::vector<Control> &pots = guitarParts().pots;
-    pots[guitar_.buffered() ? 0 : guitar_.pot].ohmsAt(guitar_.volume, halves);
+    guitarParts().pots[guitar_.pot].ohmsAt(guitar_.volume, halves);
     level = halves[0] / (halves[0] + halves[1]);
   }
   if (whole) {
@@ -678,7 +689,7 @@ Entry Rig::read(const juce::var &from, const std::vector<Source> &files, Quality
   const Kind kind = static_cast<Kind>(called(from["kind"], kKinds, 0));
   const auto set = [&](Entry &its) {
     its.on = from.getProperty("on", true);
-    if (its.bypass >= 0) its.controls[static_cast<size_t>(its.bypass)].at = its.on ? 0 : 1;
+    if (its.bypass >= 0) its.controls[static_cast<size_t>(its.bypass)].at = its.placeFor(its.on);
     its.out = from.getProperty("out", false);
     its.buffered = from["bypass"].toString() == "buffered";
     its.quality = static_cast<Quality>(called(from["quality"], kQualities, 0));

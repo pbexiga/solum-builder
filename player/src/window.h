@@ -29,6 +29,10 @@ class Status : public juce::SettableTooltipClient, public juce::Component {
   void show(CardSays card, double delay, int breakUps, Computer::Use computer);
   juce::String warning() const;  // that the load is near or past what there is, or nothing
   int breakUps() const;
+  const juce::String &card() const { return card_.words; }
+  // How many cores work the sound out, "2 cores"; nothing while no sound card plays.
+  juce::String cores() const;
+  bool refused() const;  // it may not have the others it's allowed
   void paint(juce::Graphics &g) override;
   void mouseUp(const juce::MouseEvent &) override;
   juce::String getTooltip() override;

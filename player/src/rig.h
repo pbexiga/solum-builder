@@ -37,6 +37,8 @@ struct Entry {
   bool buffered = false;  // a pedal bypassed: with a buffer, or true bypass
   Quality quality = Quality::usual;  // a pedal's
   int bypass = -1;       // the control that is the circuit's own bypass, or -1
+  int bypassed = 1;      // that one's position where the pedal is bypassed
+  int placeFor(bool isOn) const { return isOn ? 1 - bypassed : bypassed; }
 
   // Why it can't be played, when a saved rig named a file that's gone or damaged: the sound goes
   // past it until it's replaced, and how it was set is kept.
@@ -85,8 +87,8 @@ class Rig {
   int duplicate(int id);  // after it
   void remove(int id);
   void move(int id, size_t place);  // `place`: among the others
-  // Another file in its place, of the same kind. A pedal keeps the controls that have the same
-  // names where they are.
+  // Another file in its place, of the same kind. A pedal written from the same circuit, by its id,
+  // keeps the controls both have where they are; any other starts as its file has it.
   void replace(int id, const juce::File &file) { replaceWith(id, readSource(file), &entry(id)); }
 
   // Choosing by ear (D-1034): a file heard in the place of block `id`, or with 0 in a new one at
@@ -113,6 +115,11 @@ class Rig {
   void setVolume(double db);
 
   int loadedBy() const { return loaded_; }  // the pedal that loads the pickup chosen; 0: none
+  // Buffered: the pedal that would load a pickup, when its file says it sounds clearly different
+  // with one, else null.
+  const Entry *feelsGuitar() const;
+  // Its name without what's in brackets, unless another block's would then be the same.
+  juce::String nameOf(const Entry &entry) const;
   int delay() const;         // samples the whole chain delays the sound by; it changes with it
   bool muted(int id) const;  // the engine can't follow this pedal
   double share(int id) const;  // of the time a buffer lasts, that the block takes
@@ -166,7 +173,7 @@ class Rig {
   template <class Change> void change(Change how, Fade whole = {});
   std::shared_ptr<Pedal> &pedal(Entry &entry, bool pickup);
   bool saver(const Entry &entry) const;
-  static int loading(const std::vector<Entry *> &line, const Guitar &guitar);
+  static int loading(const std::vector<const Entry *> &line, const Guitar &guitar);
   void update(Fade whole = {});
   void prepare();
 

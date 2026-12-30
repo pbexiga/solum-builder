@@ -73,7 +73,7 @@ void Advanced::refresh() {
   juce::StringArray own;
   for (const Entry &each : rig.blocks())
     if (each.kind == Kind::pedal && each.quality != Quality::usual)
-      own.add(each.name + " (" + (each.quality == Quality::saver ? "CPU saver" : "High fidelity") + ")");
+      own.add(rig.nameOf(each) + " (" + (each.quality == Quality::saver ? "CPU saver" : "High fidelity") + ")");
   own_.say(own.isEmpty() ? juce::String("No pedal has a setting of its own. That's changed on the pedal.")
                          : (own.size() == 1 ? juce::String("One pedal has its own setting: ") : juce::String(own.size()) + " pedals have their own setting: ") +
                                own.joinIntoString(", ") + ".");

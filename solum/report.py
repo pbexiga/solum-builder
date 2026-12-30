@@ -131,6 +131,8 @@ def live_text(check: LiveCheck, circuit: Circuit) -> str:
     lines = ["Can it be played live? Yes."]
     if not check.rested:
         lines.append("  But its resting voltages weren't found: don't trust the figures below.")
+    if check.silent:
+        lines.append("  But nothing comes out of it, wherever its knobs and switches are.")
     lines += ["How close is it to ngspice?", f"  Frequency curve: {_off(check)}"]
     if check.harmonics_db is None:
         lines.append("  Harmonics: nothing comes out with the knobs as drawn.")

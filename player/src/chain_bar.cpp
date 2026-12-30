@@ -30,6 +30,15 @@ class ChainBar::Tile : public juce::Button {
     if (id > 0 && e.mods.isPopupMenu()) return bar_.desk_.menu(id, *this);
     Button::mouseDown(e);
   }
+  // Its footswitch. The first of the two clicks has opened it. A third one in a row is a click again.
+  void mouseDoubleClick(const juce::MouseEvent &e) override {
+    if (moved_ || e.mods.isPopupMenu() || e.getNumberOfClicks() % 2 != 0) return;
+    const Entry *its = bar_.desk_.rig().find(id);
+    if (its == nullptr || !switches(*its)) return;
+    bar_.desk_.change([id = id, on = !its->on](Rig &rig) { rig.switchOn(id, on); });
+  }
+  static bool switches(const Entry &its) { return !its.out && its.problem.isEmpty(); }  // the double click does something
+
   void mouseDrag(const juce::MouseEvent &e) override {
     if (id <= 0 || e.mods.isPopupMenu()) return;
     moved_ = moved_ || std::abs(e.getDistanceFromDragStartX()) > 6;
@@ -103,7 +112,7 @@ class ChainBar::Tile : public juce::Button {
                                : !its.on                    ? juce::String("Bypassed")
                                : its.global                 ? juce::String("Global")
                                                             : art::wordOf(its);
-    names(g, shortName(its.name), state, on || muted ? Theme::kText : Theme::kText3,
+    names(g, bar_.desk_.rig().nameOf(its), state, on || muted ? Theme::kText : Theme::kText3,
           its.problem.isNotEmpty() || muted ? wrong : open() ? Theme::kText : Theme::kText2, 2 * in);
   }
 
@@ -138,7 +147,8 @@ void ChainBar::refresh() {
                                   [&](const auto &tile) { return tile != nullptr && tile->id == each.id; });
     now.push_back(old != tiles_.end() ? std::move(*old) : std::make_unique<Tile>(*this, each.id, each.name));
     now.back()->setTitle(each.name);
-    now.back()->setTooltip(each.name + ". Drag it to move it");
+    now.back()->setTooltip(each.name + (Tile::switches(each) ? juce::String(". Double click to ") + (each.on ? "bypass it" : "switch it on") + ", drag to move it"
+                                                             : juce::String(". Drag it to move it")));
     addAndMakeVisible(*now.back());
   }
   if (std::none_of(now.begin(), now.end(), [&](const auto &tile) { return tile.get() == dragged_; }))

@@ -18,9 +18,9 @@ PickBlock::PickBlock(Desk &desk, LibraryDesk &library, Kind kind, int id, size_t
   const Entry *old = desk.rig().find(id);
   const juce::String global = desk.rig().global() && kind != Kind::pedal ? "global " : "";
   if (old == nullptr) title_ = global.isEmpty() ? juce::String("Add ") + shelf.a : "Add a global " + juce::String(shelf.one);
-  else title_ = kind == Kind::pedal ? "Replace " + shortName(old->name) : "Change the " + global + shelf.one;
+  else title_ = kind == Kind::pedal ? "Replace " + desk.rig().nameOf(*old) : "Change the " + global + shelf.one;
   if (kind != Kind::pedal) foot_ = "Captures and IRs may have terms of their own. You're responsible for them if you share this one in a preset.";
-  else if (old != nullptr) foot_ = "Knobs and switches of the same name stay where they are.";
+  else if (old != nullptr) foot_ = "Another version of the same circuit keeps its knobs and switches where they are. Any other pedal starts as its file has it.";
   else {
     const std::vector<Entry> &blocks = desk.rig().blocks();
     foot_ = place >= blocks.size() ? juce::String("Goes in at the end of the chain. Drag it along the chain afterwards.")

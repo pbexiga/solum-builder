@@ -10,7 +10,8 @@ namespace {
 using Area = juce::Rectangle<float>;
 constexpr float kGap = 14, kEdge = 28;
 constexpr float kTop = 54, kBar = 114, kBoxes = 172, kStatus = 38, kAmpWide = 580, kCabWide = 374;
-const char *const kCard = "sound card", *const kInterface = "interface dBu";
+constexpr int kComputer = 350;  // the end of the line along the bottom
+const char *const kCard = "sound card", *const kInterface = "interface dBu", *const kCores = "cores";
 
 // So the ring that shows where the keyboard is comes with Tab, not with a click.
 void leaveFocus(juce::Component &in) {
@@ -31,48 +32,78 @@ std::optional<Kind> kindOf(const juce::File &file) {
 
 // ---- the line along the bottom ----
 
-void Status::show(CardSays card, double delay) {
+void Status::show(CardSays card, double delay, int breakUps, Computer::Use computer) {
   card_ = std::move(card);
   delay_ = delay;
+  cards_ = breakUps;
+  before_ = std::min(before_, cards_);  // another card counts from nothing
+  computer_ = computer;
   repaint();
 }
 
+int Status::breakUps() const { return std::max(sound_.load.late(), cards_ - before_); }
+
+juce::String Status::warning() const {
+  const Load &load = sound_.load;
+  return load.tooMuch() ? "Too much" : load.breaking() > 0 ? "Breaking up" : load.recent() >= Load::kNear ? "Nearly full" : "";
+}
+
+void Status::mouseUp(const juce::MouseEvent &) {
+  if (sound_.load.tooMuch()) return;  // it'd play again
+  sound_.load.startAgain();
+  before_ = cards_;
+}
+
 juce::String Status::getTooltip() {
-  return "Load: how much of the time a buffer lasts the player needs to work it out. Near 100 % at worst, the "
-         "sound breaks up. Delay: from the guitar to the speakers, as the sound card tells it. Break-ups: buffers "
-         "that came too late. Click to count again.";
+  if (computer_.known && card_.plays && getMouseXYRelative().x > getWidth() - kComputer)
+    return "This computer: all its cores together, and every program on it. It can be nearly idle while the player has no time left.";
+  return "Player load: how much of the time a buffer lasts the player needs to work it out. At 100 % the sound breaks "
+         "up, even if the rest of the computer is idle. Delay: from the guitar to the speakers, as the sound card tells "
+         "it. Break-ups: buffers that came too late. Click to count again.";
 }
 
 void Status::paint(juce::Graphics &g) {
   const Theme &theme = themeOf(*this);
   g.setColour(juce::Colour(Theme::kLine));
   g.fillRect(0, 0, getWidth(), 1);
-  const float y = 20;
+  const float y = 20, wide = static_cast<float>(getWidth());
   const auto dim = [&](const juce::String &words, float x) {
     theme.write(g, words, theme.text(12), Theme::kText2, x, y, 200);
   };
-  const auto figure = [&](const juce::String &words, float x) {
-    theme.write(g, words, theme.figures(13), Theme::kText, x, y, 80);
+  const auto figure = [&](const juce::String &words, float x, juce::uint32 colour = Theme::kText) {
+    theme.write(g, words, theme.figures(13), colour, x, y, 80);
   };
   const auto percent = [](double share) { return juce::String(juce::roundToInt(100 * share)) + " %"; };
-  const double now = card_.plays ? sound_.load.now() : 0, worst = card_.plays ? sound_.load.worst() : 0;
+  const Load &load = sound_.load;
+  const double now = card_.plays ? load.now() : 0, worst = card_.plays ? load.worst() : 0;
+  const juce::String warns = card_.plays ? warning() : juce::String();
+  const bool red = load.tooMuch() || load.breaking() > 0;
+  const juce::uint32 colour = warns.isEmpty() ? Theme::kText : red ? Theme::kError : Theme::kWarning;
   dim("Player load", 24);
-  figure(percent(now), 98);
+  figure(percent(now), 98, colour);
   dim(percent(worst) + " at worst", 146);
-  const Area bar(240, y - 9, 110, 8);
+  const Area bar(248, y - 9, 110, 8);
   g.setColour(juce::Colour(Theme::kWell));
   g.fillRoundedRectangle(bar, 4);
-  g.setColour(juce::Colour(Theme::kAccent));
+  g.setColour(juce::Colour(warns.isEmpty() ? Theme::kAccent : colour));
   g.fillRoundedRectangle(bar.withWidth(bar.getWidth() * static_cast<float>(std::min(1.0, now))), 4);
   g.setColour(juce::Colour(Theme::kText));
   g.fillRect(bar.withWidth(2).translated(bar.getWidth() * static_cast<float>(std::min(1.0, worst)) - 1, 0));
-  dim("Delay", 380);
-  figure(delay_ < 0 ? "-" : juce::String(1000 * delay_, 1) + " ms", 420);
-  dim("Break-ups", 496);
-  figure(juce::String(card_.plays ? sound_.load.late() : 0), 562);
-  const float wide = static_cast<float>(getWidth());
-  theme.write(g, card_.words, theme.text(12), card_.plays ? Theme::kText2 : Theme::kWarning, 640, y, wide - 664,
-              juce::Justification::right);
+  if (warns.isNotEmpty()) theme.write(g, juce::String::charToString(0x25b2) + " " + warns, theme.text(12), colour, 368, y, 100);
+  dim("Delay", 472);
+  figure(delay_ < 0 ? "-" : juce::String(1000 * delay_, 1) + " ms", 512);
+  dim("Break-ups", 588);
+  figure(juce::String(card_.plays ? breakUps() : 0), 654, warns.isNotEmpty() && red ? Theme::kError : Theme::kText);
+  const bool room = computer_.known && card_.plays;  // what's wrong with the card needs the space
+  const float right = room ? wide - kComputer : wide - 24;
+  theme.write(g, card_.words, theme.text(12), card_.plays ? Theme::kText2 : Theme::kWarning, 706, y, right - 730,
+              room ? juce::Justification::left : juce::Justification::right);
+  if (!room) return;
+  dim("This computer", right);
+  figure(percent(computer_.cpu), right + 94);
+  dim("CPU", right + 134);
+  figure(juce::String(computer_.used, 1), right + 172);
+  dim("of " + juce::String(juce::roundToInt(computer_.all)) + " GB memory", right + 210);
 }
 
 // ---- the window ----
@@ -87,7 +118,7 @@ Main::Main(juce::PropertiesFile &settings, Sound &sound, juce::AudioDeviceManage
   name_.setTooltip("Your presets");
   name_.onClick = [this] { presets_.toggleList(); };
   save_.onClick = [this] { presets_.save(); };
-  advanced_.onClick = [this] { presets_.advanced(); };
+  advanced_.onClick = [this] { openAdvanced(); };
   card_.onClick = [this] { openSoundCard(); };
   addAndMakeVisible(all_);
   for (juce::Component *part : std::initializer_list<juce::Component *>{&name_, &save_, &card_, &advanced_, &chain_, &panel_, &amp_, &cab_, &volume_, &status_})
@@ -96,6 +127,7 @@ Main::Main(juce::PropertiesFile &settings, Sound &sound, juce::AudioDeviceManage
 
   Rig &rig = sound_.rig;
   rig.chain.setInterfaceLevel(settings_.getDoubleValue(kInterface, kDefaultDbu));
+  sound_.cores.choice = std::clamp(settings_.getIntValue(kCores), 0, 1 + Team::kHelpers);
   setSize(kWide, kHigh);
   presets_.begin();
 
@@ -170,7 +202,7 @@ void Main::draw(juce::Graphics &g) {
     else g.drawEllipse(x + .5f, 23.5f, 8, 8, 1.2f);
     theme_.write(g, mark_, theme_.text(12), colour, x + 14, 31, 160);
   }
-  if (mute_) {
+  if (muted()) {
     const Area out(static_cast<float>(all_.getWidth()) - 394, 10, 198, 34);
     g.setColour(juce::Colour(Theme::kError));
     g.drawRoundedRectangle(out.reduced(.5f), 4, 1);
@@ -199,23 +231,30 @@ void Main::refresh() {
   cab_.refresh();
   volume_.refresh();
   adding_.refresh();
+  if (advancedOpen_ != nullptr) advancedOpen_->refresh();
   if (all_.getWidth() > 0) place();
   all_.repaint();
   leaveFocus(all_);
 }
 
 void Main::showStatus() {
-  if (cards_ == nullptr) return status_.show({false, "No sound card"}, -1);
+  if (cards_ == nullptr) return status_.show({false, "No sound card"}, -1, 0, {});
   const CardSays says = saysOf(*cards_, sound_);
   double delay = -1;
-  if (juce::AudioIODevice *device = cards_->getCurrentAudioDevice(); device != nullptr && says.plays)
+  int breakUps = 0;
+  if (juce::AudioIODevice *device = cards_->getCurrentAudioDevice(); device != nullptr && says.plays) {
     delay = (device->getInputLatencyInSamples() + device->getOutputLatencyInSamples() + rig().delay()) / kRate;
-  status_.show(says, delay);
+    breakUps = std::max(0, device->getXRunCount());
+  }
+  if (ticks_ % 10 == 0) use_ = computer_.look();
+  status_.show(says, delay, breakUps, use_);
 }
 
 void Main::timerCallback() {
   sound_.rig.tidy();
   showStatus();
+  lookAtLoad();
+  if (advancedOpen_ != nullptr) advancedOpen_->refresh();
   showMark();
   juce::String muted;
   for (const Entry &each : rig().blocks())
@@ -265,6 +304,50 @@ void Main::openSoundCard() {
   window.useNativeTitleBar = true;
   window.resizable = false;
   window.launchAsync();
+}
+
+void Main::openAdvanced() {
+  auto sheet = std::make_unique<Advanced>(static_cast<Desk &>(*this), presets_, sound_, [this](int cores) {
+    sound_.cores.choice = cores;
+    settings_.setValue(kCores, cores);
+  });
+  sheet->cancelled = [this] { presets_.sheets.close(advancedOpen_); };
+  advancedOpen_ = sheet.get();
+  presets_.sheets.show(std::move(sheet));
+}
+
+// ---- when it's too much ----
+
+void Main::lookAtLoad() {
+  const bool now = sound_.load.tooMuch();
+  if (now == tooMuch_) return;
+  tooMuch_ = now;
+  if (now) sayTooMuch();
+  else if (tooMuchSaid_ != nullptr) presets_.sheets.close(tooMuchSaid_);
+  refresh();
+}
+
+void Main::sayTooMuch() {
+  const Entry *heaviest = nullptr;
+  bool high = false;  // CPU saver would change something
+  for (const Entry &each : rig().blocks()) {
+    if (heaviest == nullptr || rig().share(each.id) > rig().share(heaviest->id)) heaviest = &each;
+    high = high || (each.kind == Kind::pedal && (each.quality == Quality::usual ? rig().quality() : each.quality) == Quality::high);
+  }
+  auto sheet = std::make_unique<Sheet>("Muted: too much for this computer", 460);
+  sheet->mark(Theme::kError);
+  sheet->say(juce::String("The sound was breaking up, so the player faded it out. Any of these helps: ") + (high ? "CPU saver, " : "") +
+             "a larger buffer, or a pedal less." +
+             (heaviest != nullptr && rig().share(heaviest->id) > 0 ? " The heaviest is " + heaviest->name + "." : juce::String()));
+  sheet->answer("Play again", true, [this] { setMute(false); });
+  sheet->answer("Sound card...", false, [this] { openSoundCard(); });
+  if (high) sheet->answer("CPU saver", false, [this] {
+      change([](Rig &rig) { rig.setAll(Quality::saver); });
+      setMute(false);
+    });
+  sheet->cancelled = [this] { presets_.sheets.close(tooMuchSaid_); };  // it stays muted, as Mute shows
+  tooMuchSaid_ = sheet.get();
+  presets_.sheets.show(std::move(sheet));
 }
 
 // ---- what the parts ask ----
@@ -350,8 +433,21 @@ void Main::menu(int id, juce::Component &at) {
   pop(std::move(menu), at);
 }
 
+double Main::wouldTake(const Package &preset) {
+  if (timed) return timed(preset);
+  const int buffer = sound_.buffer(), cores = std::min(sound_.cores.choice > 0 ? sound_.cores.choice.load() : 1 + Team::kHelpers, 1 + sound_.team.ready());
+  if (buffer == 0) return 0;
+  const juce::String key = print(preset) + (rig().global() ? print(rig().pair()) : juce::String()) + " " + juce::String(buffer) + " " + juce::String(cores);
+  const auto known = takes_.find(key);
+  return known != takes_.end() ? known->second : takes_[key] = rig().wouldTake(preset, buffer, cores);
+}
+
 void Main::setMute(bool on) {
   mute_ = on;
+  if (!on && sound_.load.tooMuch()) {
+    sound_.playAgain();
+    lookAtLoad();
+  }
   sound_.rig.chain.setMute(on);
   refresh();
 }

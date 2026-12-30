@@ -76,6 +76,7 @@ class Sheet : public juce::Component {
   // At the bottom, the first the furthest right; the `main` one is Enter's.
   juce::TextButton &answer(const juce::String &words, bool main, std::function<void()> pressed);
   juce::TextButton &aside(const juce::String &words, std::function<void()> pressed);  // at the left
+  void mark(juce::uint32 colour) { marked_ = colour; }  // its title, as a warning
   // What went wrong, over the answers; empty: nothing.
   void warn(const juce::String &words);
   // `how`, or what's wrong with it said here.
@@ -109,6 +110,7 @@ class Sheet : public juce::Component {
   std::vector<std::unique_ptr<juce::TextButton>> answers_;
   std::unique_ptr<juce::TextButton> aside_;
   juce::TextButton *main_ = nullptr;
+  juce::uint32 marked_ = 0;
   Words warning_{{}, Theme::kWarning};
 };
 

@@ -2,8 +2,11 @@
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_core/juce_core.h>
 
+#include <algorithm>
+#include <chrono>
 #include <iostream>
 #include <stdexcept>
+#include <thread>
 
 #include "load.h"
 #include "preset.h"
@@ -30,6 +33,9 @@ const char *const kUsage =
     "                        .solumpreset, and what's done to it while it plays, in \"events\"\n"
     "  --save=FILE           the rig as it is at the end, as a preset\n"
     "  --buffer=SAMPLES      what the sound card would ask for at a time (64)\n"
+    "  --cores=N             threads that work it out (1), at whatever priority they get\n"
+    "  --live                a buffer at a time as a sound card asks for them, not as fast as can be\n"
+    "  --would-take          only says what a preset or --rig would take, timed as before it's opened\n"
     "IN.wav is what the interface gives, at 48 kHz.\n";
 
 juce::File file(const juce::String &path) {
@@ -179,11 +185,29 @@ void render(const juce::ArgumentList &args) {
     build(rig, args);
   }
 
+  if (args.containsOption("--would-take")) {
+    const auto started = std::chrono::steady_clock::now();
+    const double takes = rig.wouldTake(rig.state(), static_cast<int>(number(args, "--buffer", 64)), static_cast<int>(number(args, "--cores", 1)));
+    const std::chrono::duration<double> took = std::chrono::steady_clock::now() - started;
+    std::cout << "It would take " << juce::roundToInt(100 * takes) << " % at worst, found in " << juce::roundToInt(1000 * took.count()) << " ms\n";
+    return;
+  }
+
   const std::vector<float> in(clip.samples.begin(), clip.samples.end());
   std::vector<float> out(in.size());
   const int buffer = juce::jmax(1, static_cast<int>(number(args, "--buffer", 64)));
   const int length = static_cast<int>(in.size());
   player::Load load;
+  player::Team team;
+  const int cores = static_cast<int>(number(args, "--cores", 1));
+  if (cores > 1) {
+    team.anyPriority = true;
+    team.start();
+    while (team.ready() < std::min(cores - 1, player::Team::most())) juce::Thread::sleep(1);
+  }
+  using Clock = std::chrono::steady_clock;
+  const bool live = args.containsOption("--live");
+  auto due = Clock::now();
   int late = 0, next = 0;
   const bool guitar = args.containsOption("--turn-guitar"), knob = args.containsOption("--turn");
   bool turned = !guitar && !knob;
@@ -205,13 +229,17 @@ void render(const juce::ArgumentList &args) {
     }
     // this runs faster than time: let the pedals' threads design their filters, as they would live
     if (changed) juce::Thread::sleep(200);
-    const auto block = player::Load::Clock::now();
     const int n = juce::jmin(buffer, length - j);
-    rig.chain.process(in.data() + j, out.data() + j, n);
-    const std::chrono::duration<double> once = player::Load::Clock::now() - block;
+    if (live) {
+      std::this_thread::sleep_until(due);
+      due = std::max(due, Clock::now() - std::chrono::milliseconds(1)) + std::chrono::nanoseconds(static_cast<juce::int64>(1e9 * n / player::kRate));
+    }
+    const auto block = Clock::now();
+    rig.chain.process(in.data() + j, out.data() + j, n, &team, cores);
+    const std::chrono::duration<double> once = Clock::now() - block;
     took += once;
     late += once.count() * player::kRate > n;
-    load.add(block, n);
+    load.add(once.count() * player::kRate / n, n);
     rig.tidy();
   }
   write(file(args[1].text), out);
@@ -220,6 +248,7 @@ void render(const juce::ArgumentList &args) {
   std::cout << "CPU " << juce::roundToInt(100 * took.count() * player::kRate / length)
             << " % of a core, " << juce::roundToInt(100 * load.worst()) << " % at worst, " << late
             << " blocks late, delay " << rig.delay() << " samples\n";
+  if (load.tooMuch()) std::cout << "It would have been muted\n";
   for (const player::Entry &each : rig.blocks())
     if (rig.muted(each.id)) std::cout << each.name << " ended muted\n";
 }

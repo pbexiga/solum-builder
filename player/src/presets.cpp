@@ -8,12 +8,6 @@ namespace {
 const char *const kLast = "preset", *const kGlobal = "global amp and cab", *const kSeamless = "seamless",
                   *const kFolder = "preset folder";
 
-juce::String print(const Package &pair) {
-  juce::String out = juce::JSON::toString(pair.state, true);
-  for (const Source &each : pair.files) out << "/" << each.called << " " << each.checksum;
-  return out;
-}
-
 juce::String quoted(const juce::String &name) { return name.isEmpty() ? juce::String("the new preset") : name; }
 
 // The names of the amp and cab files in it.
@@ -55,6 +49,8 @@ void Presets::begin() {
 Chain::How Presets::how() const {
   return settings_.getBoolValue(kSeamless) ? Chain::How::seamless : Chain::How::dip;
 }
+
+void Presets::setSeamless(bool on) { settings_.setValue(kSeamless, on); }
 
 void Presets::attempt(const std::function<void()> &how) {
   try {
@@ -147,6 +143,28 @@ void Presets::read(const juce::File &file) {
 }
 
 void Presets::play(const Preset &preset, const juce::File &from, bool answered) {
+  double takes = 0;
+  try {
+    takes = desk_.wouldTake(preset.holds);
+  } catch (const std::runtime_error &) {  // it can't be opened, which is said when it's tried
+  }
+  if (takes < 1) return start(preset, from, answered);
+  const auto percent = [](double share) { return juce::String(juce::roundToInt(100 * share)) + " %"; };
+  const Preset saver{preset.name, Rig::inSaver(preset.holds)};
+  const bool helps = print(saver.holds) != print(preset.holds);
+  auto sheet = std::make_unique<Sheet>("This preset won't keep up here", 440);
+  sheet->mark(Theme::kWarning);
+  sheet->say("It would take " + percent(takes) + " of the time there is at worst, and the sound would break up." +
+             (helps ? " In CPU saver, about " + percent(desk_.wouldTake(saver.holds)) + "." : juce::String()) +
+             " The one you were playing is still on.");
+  if (helps) sheet->answer("Load in CPU saver", true, [this, saver, from] { start(saver, from, true); });
+  sheet->answer("Load anyway", false, [this, preset, from, answered] { start(preset, from, answered); });
+  sheet->answer("Cancel", !helps, [this] { sheets.closeLast(); });
+  sheet->cancelled = [this] { sheets.closeLast(); };
+  sheets.show(std::move(sheet));
+}
+
+void Presets::start(const Preset &preset, const juce::File &from, bool answered) {
   try {
     session_.open(preset, from, answered, how());
   } catch (const std::runtime_error &why) {
@@ -473,19 +491,6 @@ void Presets::useMenu(juce::PopupMenu &menu) {
   menu.addItem("This amp", amp, false, use(true, false));
   menu.addItem("This cab", cab, false, use(false, true));
   menu.addItem("Both", amp && cab, false, use(true, true));
-}
-
-void Presets::advanced() {
-  auto sheet = std::make_unique<Sheet>("Advanced", 460);
-  Tick &tick = sheet->tick("Seamless preset changes",
-                           "Two presets, or your own amp and cab and the global ones, cross over with no gap. For that moment "
-                           "both are worked out, which takes up to double the CPU: with a chain that's near the limit you may "
-                           "hear a crackle. Off, there's a dip of about 20 ms.");
-  tick.setToggleState(how() == Chain::How::seamless, juce::dontSendNotification);
-  tick.onClick = [this, &tick] { settings_.setValue(kSeamless, tick.getToggleState()); };
-  sheet->answer("Close", true, [this] { sheets.closeLast(); });
-  sheet->cancelled = [this] { sheets.closeLast(); };
-  sheets.show(std::move(sheet));
 }
 
 }  // namespace player

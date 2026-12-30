@@ -1,10 +1,13 @@
 #pragma once
 #include <juce_audio_utils/juce_audio_utils.h>
 
+#include <map>
 #include <memory>
 
 #include "add_block.h"
+#include "advanced.h"
 #include "boxes.h"
+#include "computer.h"
 #include "chain_bar.h"
 #include "desk.h"
 #include "panel.h"
@@ -17,19 +20,25 @@ namespace player {
 
 inline constexpr int kWide = 1280, kHigh = 780, kLeastWide = 1100, kLeastHigh = 670;
 
-// The line along the bottom: what the chain costs, how long it takes, and the sound card.
+// The line along the bottom: what the chain costs, how long it takes, the sound card, and how busy
+// the whole computer is.
 class Status : public juce::SettableTooltipClient, public juce::Component {
  public:
   explicit Status(Sound &sound) : sound_(sound) {}
-  void show(CardSays card, double delay);  // seconds; under 0: not known
+  // `delay`: seconds; under 0: not known. `breakUps`: those the sound card has counted itself.
+  void show(CardSays card, double delay, int breakUps, Computer::Use computer);
+  juce::String warning() const;  // that the load is near or past what there is, or nothing
+  int breakUps() const;
   void paint(juce::Graphics &g) override;
-  void mouseUp(const juce::MouseEvent &) override { sound_.load.startAgain(); }
+  void mouseUp(const juce::MouseEvent &) override;
   juce::String getTooltip() override;
 
  private:
   Sound &sound_;
   CardSays card_{false, {}};
   double delay_ = -1;
+  int cards_ = 0, before_ = 0;  // the card's count, now and when counting began
+  Computer::Use computer_;
 };
 
 // All the window shows. It's drawn at 1280 by 780: everything grows and shrinks with the window by
@@ -55,9 +64,12 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
   void fileDragExit(const juce::StringArray &) override { aim({}, {}); }
   void filesDropped(const juce::StringArray &files, int x, int y) override;
 
-  // How a menu is shown and a file asked for: the system's way, but for the tests.
+  const Status &status() const { return status_; }
+
+  // How a menu is shown, a file asked for and a preset timed: the system's way, but for the tests.
   std::function<void(juce::PopupMenu, juce::Component &)> popped;
   std::function<void(const Wanted &, std::function<void(const juce::Array<juce::File> &)>)> chosen;
+  std::function<double(const Package &)> timed;
 
  private:
   // The part under the scale, in the drawing's own measures.
@@ -74,6 +86,9 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
   void timerCallback() override;
   void remember();
   void openSoundCard();
+  void openAdvanced();
+  void lookAtLoad();  // says so when it was too much, and when it no longer is
+  void sayTooMuch();
   void showStatus();
   void showMark();
   void put(Kind kind, const juce::File &file, size_t place);
@@ -92,9 +107,10 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
   void menu(int id, juce::Component &at) override;
   void toggleAdd() override;
   bool adding() const override { return adding_.isOpen(); }
+  double wouldTake(const Package &preset) override;
   void setGlobal(bool on) override { presets_.setGlobal(on); }
   void setMute(bool on) override;
-  bool muted() const override { return mute_; }
+  bool muted() const override { return mute_ || tooMuch_; }
   void pop(juce::PopupMenu menu, juce::Component &at) override;
   void chooseFiles(const Wanted &wanted, std::function<void(const juce::Array<juce::File> &)> chosen) override;
 
@@ -106,7 +122,13 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
   int shown_ = kNothing;  // in the panel: the last pedal, EQ or guitar opened
   juce::String muted_, mark_;
   bool mute_ = false, dirty_ = false;  // `dirty_`: the mark says something may be lost
+  bool tooMuch_ = false;  // the player has stopped the sound itself
   int ticks_ = 0;
+  Computer computer_;
+  Computer::Use use_;
+  std::map<juce::String, double> takes_;  // what presets were found to take
+  juce::Component::SafePointer<Sheet> tooMuchSaid_;
+  juce::Component::SafePointer<Advanced> advancedOpen_;
   Presets presets_;
 
   Drawn all_{*this};

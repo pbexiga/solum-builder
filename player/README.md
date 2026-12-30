@@ -49,7 +49,7 @@ A preset has everything in it, so it opens on any computer with solum-player.
 **A pedal's panel.** Drag a knob up or down, turn the wheel over it, click its figure to type one, or double click to put it back. Past ten knobs and switches there are pages, at the top right.
 - **The footswitch** is the bypass drawn in the circuit when it has one, and the small words say so. Otherwise it's the player's: *true*, or *buffered*, chosen in the three dots.
 - **Take out** takes the pedal out of the chain for a moment, as if it weren't there.
-- **Quality:** *CPU saver* takes a bit over half the work, and 31 samples less delay. Loud high notes get more false tones: the harder a circuit clips, the more you may hear, and on a mild overdrive perhaps nothing ([where to listen](../engine/docs/how-it-works.md#light-mode)). *Default* is *High fidelity* for now.
+- **Quality:** *CPU saver* takes a bit over half the work, and 31 samples less delay. Loud high notes get more false tones: the harder a circuit clips, the more you may hear, and on a mild overdrive perhaps nothing ([where to listen](../engine/docs/how-it-works.md#light-mode)). *Default* is what the whole chain is set to, in *Advanced*.
 
 **The amp's and the cab's boxes** work whichever block is open. The amp's *5-band EQ* comes after the capture, with the sliders of a Mesa/Boogie: 12 dB either way at 80, 240, 750, 2200 and 6600 Hz, and a switch to hear it without them. The cab has a *Low cut* and a *High cut*, off at the end of their ranges. A double click puts any slider back.
 
@@ -58,7 +58,11 @@ A preset has everything in it, so it opens on any computer with solum-player.
 - **Volume pot**: your guitar's. It starts at the usual value for the pickup.
 - **Guitar volume**: leave your real one at 10 and turn this one, and a fuzz cleans up as it does with a guitar plugged straight in. Your real one only turns the level down.
 
-**Along the bottom:** near 100 % *at worst* the sound breaks up. Click the line to count again. A larger buffer, *CPU saver*, or fewer pedals help, and so can another order.
+**Along the bottom:** the player's load, and at the right how busy the whole computer is. They're different things: at 100 % of the player's the sound breaks up, even if the rest of the computer is idle. Click the line to count again.
+- **When it's too much:** *Nearly full* in amber, *Breaking up* in red, and if it goes on the player fades the sound out and says so. A larger buffer, *CPU saver*, or fewer pedals help, and so can another order: a compressor costs less first than last. Hold the mouse over a block to see what it takes.
+- **A preset that wouldn't keep up here** asks before it opens. The first time a long one is opened takes a moment more, as it's timed.
+
+**Advanced:** the whole chain's quality, *High fidelity* or *CPU saver*, saved with the preset; and what stays with this computer. **Processor cores** is best left at *Automatic*: a heavy chain is shared between two or three, with the same sound and delay. The system has to give them the priority that sound needs. On Linux that's `rtkit`, which desktops with PipeWire have, for a player started from the desktop, not over ssh. Without it, and for now on a Mac, the player uses one core and says so there.
 
 ## How it works
 
@@ -77,7 +81,11 @@ A preset has everything in it, so it opens on any computer with solum-player.
 | `cab`, `wav` | an impulse response at unit energy; reading WAVs and changing their rate |
 | `eq` | the built-in EQ, a block like the others |
 | `filters` | the bands of any equaliser: that one's, the amp's five sliders and the cab's two cuts (D-1032) |
-| `levels.h`, `load.h` | volts and dBu, a gain that moves smoothly; what it all costs |
+| `levels.h` | volts and dBu, a gain that moves smoothly |
+| `team` | the chain's blocks shared between cores within the buffer (D-1035) |
+| `load.h` | what it costs, when it's too much, how many cores it needs (D-1036) |
+| `trial` | what a chain would cost, before it's played |
+| `computer` | what's asked of the system: real cores, real-time priority, its CPU and memory |
 | `sound`, `sound_card` | the rig at the sound card; choosing the card |
 | `app`, `window` | the program; the window as a whole: what's where, what's remembered, the menus |
 | `desk.h` | what the window's parts ask of it. A part shows the rig and changes it only through here |
@@ -86,6 +94,7 @@ A preset has everything in it, so it opens on any computer with solum-player.
 | `shelf_list` | what's in the library as lists: a row, rows that scroll, a shelf with its groups |
 | `preset_list`, `library_window` | the presets under their name; the Library |
 | `pick_block` | choosing a pedal, an amp or a cab by ear (D-1034) |
+| `advanced` | the window behind *Advanced* |
 | `lost_files` | the window about files that are missing |
 | `chain_bar`, `panel`, `boxes` | the chain; the open pedal, EQ or guitar; the amp's and the cab's boxes and Volume |
 | `add_block` | the boxes of what can be added: in the window under the +, in an empty player, and the pedal's alone when only that is missing |
@@ -94,7 +103,7 @@ A preset has everything in it, so it opens on any computer with solum-player.
 | `widgets` | a knob, a fader, the drawn switches, a footswitch |
 | `theme`, `art` | every colour, letter and shape (another theme is another one of these); a type's colour, art and icon |
 | `render` | `solum-player-render`: a WAV through the same rig, with no sound card, and changes made to it on the way |
-| `look` | `solum-player-look`: a picture of the window with a rig in it, and what's where, with no screen: for the tests and the guide |
+| `look` | `solum-player-look`: a picture of the window with a rig in it, and what's where, with no screen: for the tests and the guide. `made_up_card.h` is the sound card it can play on |
 
 Between blocks it's volts. Levels are those of Solum Builder's renders (`solum/audio/render.py`): the capture's `input_level_dbu`, or 12 dBu when it has none, and the amp's Input on top; what comes out of an amp is volts again, full scale being 12 dBu. The player puts the pickup chosen into the pedal's element list and takes your real one out first, with a filter for each volume pot (D-096).
 

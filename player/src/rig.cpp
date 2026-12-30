@@ -8,6 +8,7 @@
 #include "amp.h"
 #include "cab.h"
 #include "eq.h"
+#include "trial.h"
 
 namespace player {
 namespace {
@@ -453,6 +454,18 @@ void Rig::setQuality(Quality quality) {
   });
 }
 
+void Rig::setAll(Quality quality) {
+  change([&] {
+    std::vector<bool> before;
+    for (const Entry &each : all_) before.push_back(saver(each));
+    quality_ = quality;
+    for (size_t k = 0; k < all_.size(); k++) {
+      all_[k].quality = Quality::usual;
+      if (saver(all_[k]) != before[k]) all_[k].pedals = {};
+    }
+  });
+}
+
 void Rig::setGuitar(const Guitar &guitar) {
   const bool same = guitar.pickup == guitar_.pickup && (guitar.buffered() || guitar.pot == guitar_.pot);
   if (!same)
@@ -573,6 +586,11 @@ bool Rig::muted(int id) const {
   return pedal != nullptr && pedal->muted();
 }
 
+double Rig::share(int id) const {
+  const Entry *its = find(id);
+  return its == nullptr || !its->heard() ? 0 : its->slot->share();
+}
+
 void Rig::restart(int id) {
   change([&] { entry(id).pedals = {}; });
 }
@@ -655,9 +673,16 @@ Package Rig::pair() const {
   return out;
 }
 
-// A block as a preset has it, with nothing to play it yet when it's a pedal.
-Entry Rig::read(const juce::var &from, const std::vector<Source> &files) {
+// A block as a preset has it.
+Entry Rig::read(const juce::var &from, const std::vector<Source> &files, Quality usual) {
   const Kind kind = static_cast<Kind>(called(from["kind"], kKinds, 0));
+  const auto set = [&](Entry &its) {
+    its.on = from.getProperty("on", true);
+    if (its.bypass >= 0) its.controls[static_cast<size_t>(its.bypass)].at = its.on ? 0 : 1;
+    its.out = from.getProperty("out", false);
+    its.buffered = from["bypass"].toString() == "buffered";
+    its.quality = static_cast<Quality>(called(from["quality"], kQualities, 0));
+  };
   Entry entry;
   entry.kind = kind;
   if (paired(kind) && !from.hasProperty("file")) {
@@ -673,10 +698,11 @@ Entry Rig::read(const juce::var &from, const std::vector<Source> &files) {
       }
       Entry good = made(kind, source);
       put(from["controls"], good.controls, good.block.get());
+      set(good);
       if (kind == Kind::pedal) {  // whether the engine can play it
         Rig alone;
+        alone.quality_ = usual;
         alone.pedal(good, false);
-        good.pedals = {};
       }
       entry = std::move(good);
     } catch (const std::runtime_error &why) {
@@ -687,16 +713,13 @@ Entry Rig::read(const juce::var &from, const std::vector<Source> &files) {
       fill(entry);
     }
   }
-  entry.on = from.getProperty("on", true);
-  if (entry.bypass >= 0) entry.controls[static_cast<size_t>(entry.bypass)].at = entry.on ? 0 : 1;
-  entry.out = from.getProperty("out", false);
-  entry.buffered = from["bypass"].toString() == "buffered";
-  entry.quality = static_cast<Quality>(called(from["quality"], kQualities, 0));
+  set(entry);
   return entry;
 }
 
-void Rig::load(const Package &preset, Chain::How how) {
-  Rig fresh;  // all that can be refused is, before anything here changes
+std::unique_ptr<Rig> Rig::made(const Package &preset) const {
+  auto out = std::make_unique<Rig>();
+  Rig &fresh = *out;
   fresh.nextId_ = nextId_;
   const juce::var &state = preset.state;
   const juce::var guitar = state["guitar"];
@@ -708,7 +731,7 @@ void Rig::load(const Package &preset, Chain::How how) {
     if (blocks->size() > static_cast<int>(kMostBlocks))
       throw std::runtime_error("It has more than " + std::to_string(kMostBlocks) + " blocks, the most there can be.");
     for (const juce::var &each : *blocks) {
-      Entry entry = read(each, preset.files);
+      Entry entry = read(each, preset.files, fresh.quality_);
       if (paired(entry.kind) && of(entry.kind, fresh.all_) != nullptr) continue;
       entry.id = fresh.nextId_++;
       fresh.all_.push_back(std::move(entry));
@@ -721,15 +744,36 @@ void Rig::load(const Package &preset, Chain::How how) {
     if (global_ && !each.bare) fill(each);
   }
   fresh.settlePlaces();
+  fresh.volume_ = volumeIn(state);
   fresh.update();
+  return out;
+}
+
+void Rig::load(const Package &preset, Chain::How how) {
+  const std::unique_ptr<Rig> made = this->made(preset);  // all that can be refused is, before anything here changes
+  Rig &fresh = *made;
   all_ = std::move(fresh.all_);
   pair_ = std::move(fresh.pair_);
   guitar_ = fresh.guitar_;
   quality_ = fresh.quality_;
   nextId_ = fresh.nextId_;
-  volume_ = volumeIn(state);
+  volume_ = fresh.volume_;
   update(how);
   prepare();
+}
+
+double Rig::wouldTake(const Package &preset, int buffer, int cores) const {
+  const std::unique_ptr<Rig> trial = made(preset);
+  return busiest(trial->chain, trial->playing_, buffer, cores);
+}
+
+Package Rig::inSaver(const Package &preset) {
+  Package out{preset.state.clone(), preset.files};
+  out.state.getDynamicObject()->setProperty("quality", kQualities[static_cast<int>(Quality::saver)]);
+  if (const juce::Array<juce::var> *blocks = out.state["blocks"].getArray())
+    for (const juce::var &each : *blocks)
+      if (each.hasProperty("quality")) each.getDynamicObject()->setProperty("quality", kQualities[static_cast<int>(Quality::usual)]);
+  return out;
 }
 
 void Rig::load(const juce::var &state, const juce::File &folder) {
@@ -750,7 +794,7 @@ void Rig::load(const juce::var &state, const juce::File &folder) {
 void Rig::setPair(const Package &pair) {
   if (const juce::Array<juce::var> *blocks = pair.state["blocks"].getArray())
     for (const juce::var &each : *blocks) {
-      Entry entry = read(each, pair.files);
+      Entry entry = read(each, pair.files, Quality::high);
       if (!paired(entry.kind)) continue;
       entry.global = true;
       pair_[inPair(entry.kind)] = std::move(entry);

@@ -7,6 +7,7 @@
 
 #include "block.h"
 #include "levels.h"
+#include "team.h"
 
 namespace player {
 
@@ -28,12 +29,16 @@ class Slot {
     return false;
   }
   void tidy() { if (across_) from_.reset(); }  // lets go of the one it has taken over from
+  double share() const { return share_; }  // of the time there is, that it takes; any thread
+  double took() const { return took_; }    // seconds, the last time; for whoever plays it
 
  private:
   friend class Chain;
-  // For the audio thread, all that follows.
-  void process(double *x, int n, bool &crossing);
-  void play(double *x, int n, bool &crossing);
+  // For the audio thread, all that follows; `process` for one of its helpers too.
+  void begin(bool &crossing);  // before each run: may it take over? `crossing`: another one is at it
+  void process(double *x, int n);
+  void fade(double *x, int n);
+  void play(double *x, int n, bool may);
   void settle();  // to how it'll be once every fade is over
   bool silent() const { return mix_ <= 0; }
   bool replaces(const Slot *other) const;
@@ -42,10 +47,12 @@ class Slot {
   std::atomic<bool> heard_;
   std::shared_ptr<Slot> from_;
   std::atomic<bool> across_{from_ == nullptr};  // nothing left of `from_`
-  bool leaving_ = false, begun_ = false;
+  bool leaving_ = false, begun_ = false, may_ = false;
   double mix_ = 0;    // of the block, against what goes past it
   double cross_ = 0;  // of the block, against the one it takes over from
   int silence_ = 0;   // samples of it still to be played after it went quiet
+  double took_ = 0;
+  std::atomic<double> share_{0};
 };
 
 // The sound card's input to its output: volts, the blocks in order, the volume. A block that comes,
@@ -73,8 +80,9 @@ class Chain {
   void setGuitarLevel(double gain) { levels_->guitar.set(gain); }  // its volume, loading nothing
   void setVolume(double db) { levels_->volume.set(fromDb(db) / fullScaleVolts(kDefaultDbu)); }
 
-  // For the audio thread. Never louder than full scale.
-  void process(const float *in, float *out, int n);
+  // For the audio thread. Never louder than full scale. With a team, so many threads of it work
+  // out the blocks: the same sound, but for the amp's rounding in smaller pieces.
+  void process(const float *in, float *out, int n, Team *team = nullptr, int threads = 1);
 
  private:
   // What belongs to a preset beside its slots.
@@ -91,10 +99,11 @@ class Chain {
   void takeSlots();
   bool takeLine();  // whether another line is taking over
   void process(double *x, int n);
-  static void play(const Slots &slots, Levels &levels, double *x, int n);
+  void play(const Slots &slots, Levels &levels, double *x, int n);
   void cross(double *x, int n);
   void arrive();  // `line_` is what plays now
 
+  static constexpr int kRun = 256;  // samples between two looks at what's to change, at most
   static constexpr int kWarm = static_cast<int>(kRate * .04);  // what a new line hears before it's heard
 
   Gain volts_{fullScaleVolts(kDefaultDbu)}, mute_{1};
@@ -107,6 +116,8 @@ class Chain {
   Slots playing_, coming_;  // `coming_`: once taken over, what was played, to give back
   bool waiting_ = false;    // `coming_` waits for a slot of `playing_` to fade out
   bool started_ = false;
+  Team *team_ = nullptr;
+  int threads_ = 1, piece_ = kBlock;
   juce::SpinLock handover_;  // guards what follows
   Slots next_;  // what to play; when it isn't fresh, what was played, for tidy to free
   bool fresh_ = false;

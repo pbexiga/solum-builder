@@ -23,7 +23,7 @@ class Gain {
  public:
   explicit Gain(double gain = 1) : wanted_(gain) {}
   void set(double gain) { wanted_ = gain; }
-  void process(double *x, int n) {
+  template <class Sample> void process(Sample *x, int n) {
     const double to = wanted_;
     if (!started_) now_ = to_ = to;
     started_ = true;
@@ -34,9 +34,10 @@ class Gain {
     }
     for (int j = 0; j < n; j++) {
       if (left_ > 0) now_ = --left_ > 0 ? now_ + step_ : to_;
-      x[j] *= now_;
+      x[j] = static_cast<Sample>(x[j] * now_);
     }
   }
+  bool silent() const { return started_ && left_ == 0 && now_ <= 0; }  // the audio thread's too
 
  private:
   std::atomic<double> wanted_;

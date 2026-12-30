@@ -41,6 +41,10 @@ class ChainBar::Tile : public juce::Button {
     bar_.drop(*this);
   }
 
+  juce::String getTooltip() override {
+    const int share = juce::roundToInt(100 * bar_.desk_.rig().share(id));
+    return Button::getTooltip() + (share > 0 ? ". It takes " + juce::String(share) + " % of the time there is" : juce::String());
+  }
   void paintButton(juce::Graphics &g, bool over, bool) override {
     if (id == kNothing) paintAdd(g, over);
     else if (id == kGuitar) paintGuitar(g, over);

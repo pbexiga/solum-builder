@@ -31,6 +31,9 @@ class Desk {
   virtual void toggleAdd() = 0;  // the window to add a block
   virtual bool adding() const = 0;
 
+  // The share of a buffer's time a preset would take here at its busiest; 0 when that isn't known.
+  virtual double wouldTake(const Package &preset) = 0;
+
   virtual void setGlobal(bool on) = 0;  // the global amp and cab, or the preset's own
   virtual void setMute(bool on) = 0;
   virtual bool muted() const = 0;

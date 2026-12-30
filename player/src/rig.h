@@ -108,12 +108,14 @@ class Rig {
   void setGuitar(const Guitar &guitar);
   Quality quality() const { return quality_; }  // high or saver
   void setQuality(Quality quality);
+  void setAll(Quality quality);  // the same, and no pedal has one of its own
   double volume() const { return volume_; }  // dB
   void setVolume(double db);
 
   int loadedBy() const { return loaded_; }  // the pedal that loads the pickup chosen; 0: none
   int delay() const;         // samples the whole chain delays the sound by; it changes with it
   bool muted(int id) const;  // the engine can't follow this pedal
+  double share(int id) const;  // of the time a buffer lasts, that the block takes
   void restart(int id);      // from rest, a muted pedal
   void tidy();               // call it now and then: frees what's no longer played
 
@@ -132,6 +134,12 @@ class Rig {
   // can't be played says why in its `problem`.
   Package state() const;
   void load(const Package &preset, Chain::How how = Chain::How::dip);
+  // The share of a buffer of so many samples that working `preset` out would take at its busiest, on
+  // so many cores, with the global pair if it's on: made apart from what's playing and timed on a
+  // hard-picked note. About a tenth of a second, more for a long chain.
+  double wouldTake(const Package &preset, int buffer, int cores) const;
+  // It with every pedal in CPU saver, whatever they had of their own.
+  static Package inSaver(const Package &preset);
   // From a file by hand, for the tests: `file` is a path, taken from `folder` when it isn't a
   // full one.
   void load(const juce::var &state, const juce::File &folder);
@@ -145,8 +153,9 @@ class Rig {
 
   static Entry made(Kind kind, Source source);
   static void fill(Entry &entry);  // the block of an amp, a cab or an EQ, new
-  static Entry read(const juce::var &from, const std::vector<Source> &files);
+  static Entry read(const juce::var &from, const std::vector<Source> &files, Quality usual);  // `usual`: its rig's
   static Entry *of(Kind kind, std::vector<Entry> &in);
+  std::unique_ptr<Rig> made(const Package &preset) const;  // with nothing of this one's but its numbers and pair
   std::vector<Entry *> line();
   Entry &entry(int id);  // what's heard
   Entry &place(int id);  // where it stands in the preset: the same, but for the global pair

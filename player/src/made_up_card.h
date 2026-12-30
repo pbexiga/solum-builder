@@ -1,0 +1,106 @@
+// A sound card there isn't, for the tests: it asks for sound as one does, a buffer at a time, and
+// plays hard-picked notes to whoever listens.
+#pragma once
+#include <juce_audio_devices/juce_audio_devices.h>
+
+#include <atomic>
+#include <chrono>
+#include <cmath>
+#include <thread>
+
+#include "levels.h"
+
+namespace player {
+
+class MadeUpCard : public juce::AudioIODevice, private juce::Thread {
+ public:
+  static inline std::atomic<float> peak{0};  // of what it was given, since it was last put to 0
+
+  explicit MadeUpCard(const juce::String &called) : AudioIODevice(called, "Made up"), Thread("made-up card") {}
+  ~MadeUpCard() override { close(); }
+
+  juce::StringArray getOutputChannelNames() override { return {"Left", "Right"}; }
+  juce::StringArray getInputChannelNames() override { return {"Guitar"}; }
+  juce::Array<double> getAvailableSampleRates() override { return {44100, kRate}; }
+  juce::Array<int> getAvailableBufferSizes() override { return {32, 64, 128, 256, 1024}; }
+  int getDefaultBufferSize() override { return 64; }
+  juce::String open(const juce::BigInteger &ins, const juce::BigInteger &outs, double rate, int buffer) override {
+    close();
+    ins_ = ins;
+    outs_ = outs;
+    rate_ = rate;
+    buffer_ = buffer;
+    open_ = true;
+    return {};
+  }
+  void close() override {
+    stop();
+    open_ = false;
+  }
+  bool isOpen() override { return open_; }
+  void start(juce::AudioIODeviceCallback *callback) override {
+    stop();
+    callback_ = callback;
+    if (callback == nullptr) return;
+    callback->audioDeviceAboutToStart(this);
+    startThread();
+  }
+  void stop() override {
+    stopThread(-1);
+    if (callback_ != nullptr) callback_->audioDeviceStopped();
+    callback_ = nullptr;
+  }
+  bool isPlaying() override { return isThreadRunning(); }
+  juce::String getLastError() override { return {}; }
+  int getCurrentBufferSizeSamples() override { return buffer_; }
+  double getCurrentSampleRate() override { return rate_; }
+  int getCurrentBitDepth() override { return 32; }
+  juce::BigInteger getActiveOutputChannels() const override { return outs_; }
+  juce::BigInteger getActiveInputChannels() const override { return ins_; }
+  int getOutputLatencyInSamples() override { return buffer_; }
+  int getInputLatencyInSamples() override { return buffer_; }
+
+ private:
+  void run() override {
+    std::vector<float> in(static_cast<size_t>(buffer_)), left(in.size()), right(in.size());
+    const float *ins[] = {in.data()};
+    float *outs[] = {left.data(), right.data()};
+    const auto lasts = std::chrono::nanoseconds(static_cast<juce::int64>(1e9 * buffer_ / rate_));
+    auto due = std::chrono::steady_clock::now();
+    for (juce::int64 at = 0; !threadShouldExit();) {
+      for (float &x : in) {
+        const double t = static_cast<double>(at++ % static_cast<int>(rate_ / 4)) / rate_;
+        x = static_cast<float>(.3 * std::exp(-4 * t) * std::copysign(1.0, std::sin(2 * juce::MathConstants<double>::pi * 82.4 * t)));
+      }
+      callback_->audioDeviceIOCallbackWithContext(ins, 1, outs, 2, buffer_, {});
+      for (const float x : left) peak = std::max(peak.load(), std::abs(x));
+      due = std::max(due + lasts, std::chrono::steady_clock::now() - lasts);
+      std::this_thread::sleep_until(due);
+    }
+  }
+
+  juce::AudioIODeviceCallback *callback_ = nullptr;
+  juce::BigInteger ins_, outs_;
+  double rate_ = kRate;
+  int buffer_ = 64;
+  bool open_ = false;
+};
+
+// Two of them, to go from one to the other.
+class MadeUpCards : public juce::AudioIODeviceType {
+ public:
+  MadeUpCards() : AudioIODeviceType("Made up") {}
+  void scanForDevices() override {}
+  juce::StringArray getDeviceNames(bool) const override { return {"One card", "Another card"}; }
+  int getDefaultDeviceIndex(bool) const override { return 0; }
+  int getIndexOfDevice(juce::AudioIODevice *device, bool) const override {
+    return device == nullptr ? -1 : getDeviceNames(false).indexOf(device->getName());
+  }
+  bool hasSeparateInputsAndOutputs() const override { return false; }
+  juce::AudioIODevice *createDevice(const juce::String &out, const juce::String &in) override {
+    const juce::String name = out.isNotEmpty() ? out : in;
+    return getDeviceNames(false).contains(name) ? new MadeUpCard(name) : nullptr;
+  }
+};
+
+}  // namespace player

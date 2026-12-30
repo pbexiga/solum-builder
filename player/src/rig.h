@@ -45,6 +45,12 @@ struct Entry {
   juce::String problem;
   bool missing = false;  // `problem` is that its file isn't there
 
+  // A pedal that cuts out in CPU saver: it always plays in high fidelity, whatever `quality` says.
+  bool onlyHigh() const { return file != nullptr && !file->saver; }
+
+  // To the pickup or the pedal plugged into it, as a fuzz does.
+  bool reacts() const { return file != nullptr && file->reacts; }
+
   // The circuit's own bypass is in it.
   bool heard() const { return problem.isEmpty() && !out && (on || bypass >= 0); }
 
@@ -109,6 +115,7 @@ class Rig {
   const Guitar &guitar() const { return guitar_; }
   void setGuitar(const Guitar &guitar);
   Quality quality() const { return quality_; }  // high or saver
+  bool saver(const Entry &entry) const;         // a pedal plays in CPU saver
   void setQuality(Quality quality);
   void setAll(Quality quality);  // the same, and no pedal has one of its own
   double volume() const { return volume_; }  // dB
@@ -172,7 +179,6 @@ class Rig {
   void settlePlaces();
   template <class Change> void change(Change how, Fade whole = {});
   std::shared_ptr<Pedal> &pedal(Entry &entry, bool pickup);
-  bool saver(const Entry &entry) const;
   static int loading(const std::vector<const Entry *> &line, const Guitar &guitar);
   void update(Fade whole = {});
   void prepare();

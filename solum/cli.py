@@ -11,6 +11,7 @@ from solum.config import load_settings
 
 if TYPE_CHECKING:
     from solum.circuit.schema import Circuit
+    from solum.realtime.check import LiveCheck
     from solum.realtime.power import Powered
     from solum.simulate import Simulator
 
@@ -109,10 +110,25 @@ def _live(args: argparse.Namespace, circuit: "Circuit", sim: "Simulator") -> int
     if check.reasons:
         return 1
     if args.player:
-        if check.silent and not args.silent and not _yes("This pedal is silent. Write it anyway?"):
-            raise ValueError("The pedal is silent, so it wasn't written. To write it: --silent.")
-        _write_player_file(Path(args.player), pedal, sim, args.bypass)
+        wrong = _wrong(check)
+        if wrong and not args.anyway and not _yes(f"This pedal {wrong}. Write it anyway?"):
+            raise ValueError(f"The pedal {wrong}, so it wasn't written. To write it: --anyway.")
+        saver = not check.saver_troubles
+        # with nobody to ask it's written: it plays, and the player knows
+        asks = not saver and not wrong and not args.anyway and _asking()
+        if asks and not _yes("It cuts out in CPU saver. Write it for High fidelity only?"):
+            raise ValueError("The pedal wasn't written.")
+        _write_player_file(Path(args.player), pedal, sim, args.bypass, saver)
     return 0
+
+
+def _wrong(check: "LiveCheck") -> str:
+    """Why a pedal that can be played shouldn't go to solum-player unasked; empty: it can."""
+    if check.silent:
+        return "is silent"
+    if check.troubles or not check.rested:
+        return "won't play properly at every setting"
+    return ""
 
 
 def _asking() -> bool:
@@ -125,7 +141,7 @@ def _yes(question: str) -> bool:
 
 
 def _write_player_file(
-    path: Path, powered: "Powered", sim: "Simulator", bypass: str | None
+    path: Path, powered: "Powered", sim: "Simulator", bypass: str | None, saver: bool
 ) -> None:
     from solum.guides import pickup_guide
     from solum.realtime.bypass import ask_bypass, called_bypass, chosen_bypass
@@ -141,7 +157,7 @@ def _write_player_file(
         own = called_bypass(circuit)
     ready = compile_pedal(sim, buffered(circuit))
     reacts = reacts_to_pickup(sim, ready, pickup_guide(load_settings().library_dir))
-    pedal = player_file(ready, load_library().version, own, reacts, powered.fixed)
+    pedal = player_file(ready, load_library().version, own, reacts, powered.fixed, saver)
     try:
         path.write_text(json.dumps(pedal) + "\n")
     except OSError as err:
@@ -210,8 +226,9 @@ def main(argv: list[str] | None = None) -> int:
     live.add_argument("--bypass", metavar="SWITCH",
                       help="with --player: the footswitch that is the pedal's bypass, as SW2, or "
                            "none (without this you're asked)")  # fmt: skip
-    live.add_argument("--silent", action="store_true",
-                      help="with --player: write it even if nothing comes out")  # fmt: skip
+    live.add_argument("--anyway", action="store_true",
+                      help="with --player: write it even if it's silent or goes wrong at some "
+                           "settings (without this you're asked)")  # fmt: skip
     live.set_defaults(func=cmd_live)
 
     serve = sub.add_parser("serve", help="run the web app")

@@ -344,7 +344,7 @@ void Main::sayTooMuch() {
   bool high = false;  // CPU saver would change something
   for (const Entry &each : rig().blocks()) {
     if (heaviest == nullptr || rig().share(each.id) > rig().share(heaviest->id)) heaviest = &each;
-    high = high || (each.kind == Kind::pedal && (each.quality == Quality::usual ? rig().quality() : each.quality) == Quality::high);
+    high = high || (each.kind == Kind::pedal && !each.onlyHigh() && !rig().saver(each));
   }
   auto sheet = std::make_unique<Sheet>("Muted: too much for this computer", 460);
   sheet->mark(Theme::kError);

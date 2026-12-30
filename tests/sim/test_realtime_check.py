@@ -12,7 +12,15 @@ from solum import cli
 from solum.circuit.io import circuit_to_dict, load_circuit
 from solum.guides import pickup_guide
 from solum.models import load_models
-from solum.realtime.check import LOUD, Player, check_live, tone_errors
+from solum.realtime.check import (
+    LOUD,
+    LiveCheck,
+    Player,
+    Trouble,
+    check_live,
+    in_cpu_saver,
+    tone_errors,
+)
 from solum.realtime.native import RealtimeEngine, load_library
 from solum.realtime.pedal import (
     buffered,
@@ -227,7 +235,58 @@ def test_silent_only_when_no_knob_brings_it_back(
     assert cli.main(live) == 0 and path.exists()
     path.unlink()
     monkeypatch.setattr(cli, "_asking", lambda: False)
-    assert cli.main([*live, "--silent"]) == 0 and path.exists()
+    assert cli.main([*live, "--anyway"]) == 0 and path.exists()
+
+
+@pytest.mark.parametrize(
+    "found",
+    [LiveCheck(rested=True, troubles=(Trouble({"VR1": 0.0}, "a 3 kHz sine wave"),)), LiveCheck()],
+    ids=["muted at a setting", "no resting voltages"],
+)
+def test_one_that_goes_wrong_is_only_written_when_told_to(
+    found: LiveCheck, tmp_path: Path, capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:  # fmt: skip
+    path = tmp_path / "a.solum"
+    live = ["live", str(attenuator(tmp_path, "out")), "--player", str(path)]
+    monkeypatch.setattr("solum.realtime.check.check_live", lambda *_, **__: found)
+    assert cli.main(live) == 1 and not path.exists()
+    assert "won't play properly at every setting, so it wasn't written" in capsys.readouterr().err
+    monkeypatch.setattr(cli, "_asking", lambda: True)
+    monkeypatch.setattr("builtins.input", lambda _: "")
+    assert cli.main(live) == 1 and not path.exists()
+    monkeypatch.setattr("builtins.input", lambda _: "y")
+    assert cli.main(live) == 0 and path.exists()
+    path.unlink()
+    monkeypatch.setattr(cli, "_asking", lambda: False)
+    assert cli.main([*live, "--anyway"]) == 0 and path.exists()
+
+
+def test_one_that_fails_in_cpu_saver_is_written_for_high_fidelity(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Asked first when someone is there; the file says it."""
+    path = tmp_path / "a.solum"
+    live = ["live", str(attenuator(tmp_path, "out")), "--player", str(path)]
+    assert cli.main(live) == 0 and json.loads(path.read_text())["cpu_saver"] is True
+    path.unlink()
+    trouble = Trouble({"VR1": 0.0}, "a loud pedal before it")
+    found = LiveCheck(rested=True, saver_troubles=(trouble,))
+    monkeypatch.setattr("solum.realtime.check.check_live", lambda *_, **__: found)
+    assert cli.main(live) == 0 and json.loads(path.read_text())["cpu_saver"] is False
+    path.unlink()
+    monkeypatch.setattr(cli, "_asking", lambda: True)
+    monkeypatch.setattr("builtins.input", lambda _: "")
+    assert cli.main(live) == 1 and not path.exists()
+    monkeypatch.setattr("builtins.input", lambda _: "y")
+    assert cli.main(live) == 0 and json.loads(path.read_text())["cpu_saver"] is False
+
+
+@pytest.mark.parametrize("starter", ["black-eye", "boss-ds1-aion"])
+def test_no_starter_fails_in_cpu_saver(engine: NativeNgspice, starter: str) -> None:
+    """These two did on a 5 V square wave, until a hard sample had more steps (D-1042)."""
+    sim = Simulator(engine, load_models([LIBRARY / "models"]))
+    assert in_cpu_saver(sim, load_circuit(STARTERS / f"{starter}.json")) == ([], [])
 
 
 def test_no_file_where_it_cant_be_written(

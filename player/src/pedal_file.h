@@ -21,6 +21,7 @@ struct PedalFile {
   // The footswitch in `controls` that is the circuit's own bypass, or -1, and its position where
   // the pedal is bypassed (D-1038).
   int bypass = -1, bypassed = 1;
+  bool saver = true;    // it plays properly in CPU saver too (D-1041)
   bool reacts = false;  // to the pickup plugged into it, as a fuzz does (D-1037)
 
   // Which of `controls` has this name; controls.size() when none has.

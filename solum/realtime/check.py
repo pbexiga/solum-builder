@@ -14,8 +14,8 @@ from solum.analysis.measures import to_db
 from solum.circuit.schema import Circuit, Pot, Switch
 from solum.netlist import Ac
 from solum.realtime.compile import NotPlayable, Refusal, knob_ohms
-from solum.realtime.native import Library, RealtimeEngine, Samples
-from solum.realtime.pedal import compile_pedal
+from solum.realtime.native import LIGHT, Library, RealtimeEngine, Samples
+from solum.realtime.pedal import buffered, compile_pedal
 from solum.simulate import Simulator
 
 RATE = 96000  # the rate the marks are held at: the engine doesn't oversample there
@@ -31,7 +31,11 @@ SILENT = 1e-6  # volts at the amp: under it in both there is no sound to compare
 # every starter (half this rate is up to 2.7 dB off; 384 kHz is within 0.06)
 STEP_RATE = 96000
 NOTHING = 1e-3  # volts out for `HARD` in: under it at every setting, a pedal is silent
+PLAYER_RATE = 48000  # solum-player's; its usual quality is worked out at RATE
 RESPONSE_DB, HARMONICS_DB = 0.5, 1.0  # the marks (D-1004)
+# what the loudest starters give, every knob up, for a `LOUD` note: 7.2 V at the peak, 3.7 V from
+# one sample to the next at 48 kHz (D-1041)
+PEDAL_VOLTS, PEDAL_GAIN = 7.2, 4.0
 LOUD, HARD = 1.0, 5.0  # volts at the peak: a hard-picked note, and more than any guitar gives
 # the block the cost is timed in, a usual one for a sound card; each is timed a few times and
 # the quickest counts, as whatever else the computer did isn't the engine's
@@ -173,6 +177,15 @@ def hard_inputs(rate: int = RATE) -> dict[str, Samples]:
     }
 
 
+def played_inputs(rate: int = RATE) -> dict[str, Samples]:
+    """The loudest a pedal hears when someone plays, by name: a guitar, and a pedal before it."""
+    note = pluck(LOUD, rate)
+    return {
+        "a hard-picked low E": note,
+        "a loud pedal before it": PEDAL_VOLTS * np.tanh(PEDAL_GAIN * note),
+    }
+
+
 @dataclass(frozen=True)
 class Cost:
     """Shares of one core of this computer (1.0: all of it)."""
@@ -208,6 +221,12 @@ class Trouble:
 
 
 @dataclass(frozen=True)
+class _Stressed:
+    troubles: list[Trouble]
+    loudest: float  # volts out at the most
+
+
+@dataclass(frozen=True)
 class LiveCheck:
     """`solum live`'s answers. Refused: `reasons` and nothing else."""
 
@@ -224,7 +243,56 @@ class LiveCheck:
     settings: int = 0  # knob settings tried
     positions: int = 0  # switch settings tried besides the drawn one
     troubles: tuple[Trouble, ...] = ()
+    # in solum-player's CPU saver: on what someone can play, and on the hard inputs
+    saver_troubles: tuple[Trouble, ...] = ()
+    saver_extremes: tuple[Trouble, ...] = ()
     silent: bool = False  # nothing came out of the hard inputs at any of those settings
+
+
+Setting = tuple[Mapping[str, float], Mapping[str, int]]  # knobs, switches
+
+
+def settings_to_try(circuit: Circuit, fixed: Container[str]) -> list[Setting]:
+    """The knobs' corners with the switches as drawn, then the switches with the knobs so."""
+    corners: list[Setting] = [(knobs, {}) for knobs in knob_corners(circuit)]
+    return corners + [({}, switches) for switches in switch_settings(circuit, fixed)]
+
+
+def as_drawn(circuit: Circuit) -> Setting:
+    return (
+        {p.knob: p.rotation for p in circuit.parts if isinstance(p, Pot)},
+        {p.switch: p.position for p in circuit.parts if isinstance(p, Switch)},
+    )
+
+
+def stress(player: Player, setting: Setting, inputs: Mapping[str, Samples]) -> _Stressed:
+    """These inputs, with the player at rest at `setting`."""
+    knobs, switches = setting
+    troubles = [] if player.rested else [Trouble(knobs, None, switches)]
+    loudest = 0.0
+    for name, volts in inputs.items():
+        before = player.engine.counts().mutes
+        loudest = max(loudest, float(np.ptp(player.play(volts))) / 2)
+        if player.engine.counts().mutes > before:
+            troubles.append(Trouble(knobs, name, switches))
+    return _Stressed(troubles, loudest)
+
+
+def in_cpu_saver(
+    sim: Simulator, circuit: Circuit, library: Library | None = None, fixed: Container[str] = ()
+) -> tuple[list[Trouble], list[Trouble]]:
+    """What goes wrong in solum-player's CPU saver at every setting `check_live` tries: on
+    `played_inputs`, and on `hard_inputs` (D-1041)."""
+    player = Player(sim, buffered(circuit), PLAYER_RATE, LIGHT, library)
+    knobs_drawn, switches_drawn = as_drawn(player.circuit)
+    played, hard = played_inputs(PLAYER_RATE), hard_inputs(PLAYER_RATE)
+    troubles: list[Trouble] = []
+    extremes: list[Trouble] = []
+    for knobs, switches in settings_to_try(player.circuit, fixed):
+        player.turn({**knobs_drawn, **knobs}, {**switches_drawn, **switches})
+        troubles += stress(player, (knobs, switches), played).troubles
+        extremes += [t for t in stress(player, (knobs, switches), hard).troubles if t.input]
+    return troubles, extremes
 
 
 def check_live(
@@ -240,34 +308,28 @@ def check_live(
     hertz, response = response_errors(player)
     harmonics = [abs(d) for d in tone_errors(player, LOUD) if d is not None]
     drawn = dearest = cost(player)
-    dearest_at: tuple[Mapping[str, float], Mapping[str, int]] = {}, {}
-    knobs_drawn = {p.knob: p.rotation for p in player.circuit.parts if isinstance(p, Pot)}
-    switches_drawn = {p.switch: p.position for p in player.circuit.parts if isinstance(p, Switch)}
-    corners, positions = knob_corners(player.circuit), switch_settings(player.circuit, fixed)
-    settings: list[tuple[dict[str, float], dict[str, int]]] = [
-        *((knobs, {}) for knobs in corners),
-        *(({}, switches) for switches in positions),
-    ]
+    dearest_at: Setting = {}, {}
+    knobs_drawn, switches_drawn = as_drawn(player.circuit)
+    settings = settings_to_try(player.circuit, fixed)
     troubles: list[Trouble] = []
     loudest = 0.0
     for knobs, switches in settings:
-        player.turn(knobs_drawn | knobs, switches_drawn | switches)
-        if not player.rested:
-            troubles.append(Trouble(knobs, None, switches))
-        elif switches:
+        player.turn({**knobs_drawn, **knobs}, {**switches_drawn, **switches})
+        if player.rested and switches:
             response = np.maximum(np.abs(response), np.abs(response_errors(player)[1]))
-        for name, volts in hard_inputs().items():
-            before = player.engine.counts().mutes
-            loudest = max(loudest, float(np.ptp(player.play(volts))) / 2)
-            if player.engine.counts().mutes > before:
-                troubles.append(Trouble(knobs, name, switches))
+        stressed = stress(player, (knobs, switches), hard_inputs())
+        troubles += stressed.troubles
+        loudest = max(loudest, stressed.loudest)
         if (here := cost(player)).busiest > dearest.busiest:
             dearest, dearest_at = here, (knobs, switches)
+    saver, extremes = in_cpu_saver(sim, circuit, library, fixed)
+    positions = sum(1 for _, switches in settings if switches)
     worst = int(np.abs(response).argmax())
     return LiveCheck(
         rested=rested, response_db=float(abs(response[worst])), response_hz=float(hertz[worst]),
         harmonics_db=max(harmonics, default=None), drawn=drawn, dearest=dearest,
-        dearest_knobs=dearest_at[0], dearest_switches=dearest_at[1], settings=len(corners),
-        positions=len(positions), troubles=tuple(troubles),
+        dearest_knobs=dearest_at[0], dearest_switches=dearest_at[1],
+        settings=len(settings) - positions, positions=positions, troubles=tuple(troubles),
+        saver_troubles=tuple(saver), saver_extremes=tuple(extremes),
         silent=loudest < NOTHING,
     )  # fmt: skip

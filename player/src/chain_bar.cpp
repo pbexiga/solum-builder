@@ -16,6 +16,38 @@ constexpr float kOver = 4;      // how high the wire goes
 constexpr float kAfter = 114;  // for + and the way out
 }  // namespace
 
+// Dragged or by the wheel it turns; clicked it opens the guitar, as the circle does.
+class ChainBar::Volume : public juce::Slider {
+ public:
+  explicit Volume(ChainBar &bar) : Slider(RotaryHorizontalVerticalDrag, NoTextBox), bar_(bar) {
+    setTitle("Guitar volume in the chain");
+    setRange(0, 1, .001);
+    setRotaryParameters(1.25f * juce::MathConstants<float>::pi, 2.75f * juce::MathConstants<float>::pi, true);
+    setWantsKeyboardFocus(true);
+    setTooltip("Your guitar's volume: drag up or down, or turn the wheel. Click for its pickup");
+    onValueChange = [this] {
+      Guitar guitar = bar_.desk_.rig().guitar();
+      guitar.volume = getValue();
+      bar_.desk_.change([&guitar](Rig &rig) { rig.setGuitar(guitar); });
+    };
+  }
+  void refresh() {
+    const Guitar &guitar = bar_.desk_.rig().guitar();
+    setVisible(!guitar.buffered());
+    if (!isMouseButtonDown()) setValue(guitar.volume, juce::dontSendNotification);
+  }
+  juce::String figure() const { return "Volume " + juce::String(10 * getValue(), 1); }
+  void mouseUp(const juce::MouseEvent &e) override {
+    Slider::mouseUp(e);
+    if (!e.mouseWasDraggedSinceMouseDown() && !e.mods.isPopupMenu()) bar_.desk_.open(kGuitar);
+  }
+  void mouseEnter(const juce::MouseEvent &e) override { Slider::mouseEnter(e); bar_.repaint(); }
+  void mouseExit(const juce::MouseEvent &e) override { Slider::mouseExit(e); bar_.repaint(); }
+
+ private:
+  ChainBar &bar_;
+};
+
 class ChainBar::Tile : public juce::Button {
  public:
   Tile(ChainBar &bar, int its, const juce::String &title) : Button(title), id(its), bar_(bar) {}
@@ -79,11 +111,13 @@ class ChainBar::Tile : public juce::Button {
     const Theme &theme = themeOf(*this);
     const Guitar &guitar = bar_.desk_.rig().guitar();
     if (open()) theme.chosen(g, getLocalBounds().toFloat().withTrimmedTop(9).withTrimmedBottom(3));
+    const Volume &volume = *bar_.volume_;
     for (const float r : {23.0f, 14.3f, 6.5f}) {
+      if (volume.isVisible()) break;
       g.setColour(juce::Colour(r > 20 && !over ? Theme::kText2 : r > 7 && r < 20 ? Theme::kLine : Theme::kText));
       g.drawEllipse(juce::Rectangle<float>(2 * r, 2 * r).withCentre({x(), kWire}), 1.2f);
     }
-    names(g, "Guitar", guitar.buffered() ? "Buffered" : guitar.its().name, Theme::kText, Theme::kText2);
+    names(g, "Guitar", guitar.buffered() ? "Buffered" : volume.isMouseOverOrDragging() ? volume.figure() : guitar.its().name, Theme::kText, Theme::kText2);
   }
 
   void paintBlock(juce::Graphics &g, const Entry &its, bool over) {
@@ -132,15 +166,18 @@ class ChainBar::Tile : public juce::Button {
 ChainBar::ChainBar(Desk &desk)
     : desk_(desk),
       guitar_(std::make_unique<Tile>(*this, kGuitar, "Guitar")),
-      add_(std::make_unique<Tile>(*this, kNothing, "Add a block")) {
+      add_(std::make_unique<Tile>(*this, kNothing, "Add a block")),
+      volume_(std::make_unique<Volume>(*this)) {
   guitar_->setTooltip("Your guitar: its pickup and its volume");
   add_->setTooltip("Add a pedal, an amp, a cab or an EQ");
   addAndMakeVisible(*guitar_);
   addAndMakeVisible(*add_);
+  addChildComponent(*volume_);
 }
 ChainBar::~ChainBar() = default;
 
 void ChainBar::refresh() {
+  volume_->refresh();
   std::vector<std::unique_ptr<Tile>> now;
   for (const Entry &each : desk_.rig().blocks()) {
     const auto old = std::find_if(tiles_.begin(), tiles_.end(),
@@ -170,6 +207,7 @@ void ChainBar::place() {
     tile.setBounds(juce::Rectangle<float>(x - width / 2, 0, width, static_cast<float>(getHeight())).toNearestInt());
   };
   put(*guitar_, 56, 96);
+  volume_->setBounds(juce::Rectangle<float>(48, 48).withCentre({56, kWire}).toNearestInt());
   put(*add_, plus().x, 48);
   size_t at = 0;
   for (const auto &tile : tiles_) {

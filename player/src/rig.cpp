@@ -481,7 +481,7 @@ void Rig::setVolume(double db) {
 // ---- playing it ----
 
 bool Rig::saver(const Entry &entry) const {
-  return (entry.quality == Quality::usual ? quality_ : entry.quality) == Quality::saver;
+  return !entry.onlyHigh() && (entry.quality == Quality::usual ? quality_ : entry.quality) == Quality::saver;
 }
 
 std::shared_ptr<Pedal> &Rig::pedal(Entry &entry, bool pickup) {

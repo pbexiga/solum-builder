@@ -19,6 +19,7 @@ It's JSON, UTF-8, about 10 KB.
 | `switches` | each drawn switch: below |
 | `bypass` | the circuit's own bypass: `switch`, the footswitch's `ref`, and `position`, the one where the pedal is bypassed (0 the first). `null` when it has none |
 | `reacts_to_pickup` | whether its quiet sound at 1 kHz changes by more than 3 dB plugged into a pickup, as a fuzz's does. The player says so while its guitar is buffered |
+| `cpu_saver` | whether it plays properly in the player's CPU saver. `false`: it cuts out there on hard inputs, and the player always plays it in high fidelity. A file without it counts as `true` |
 
 **A knob** has its `ref` (`VR1`; a dual pot is one knob), its `name` as written on the pedal, `at`, where it's drawn (0 to 1), and `resistors`: each one's `name` in the element list and its `ohms`, evenly along the turn from one end to the other. Between two of them the player draws a straight line, which is exact: every taper bends on one.
 

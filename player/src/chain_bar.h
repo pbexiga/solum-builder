@@ -29,6 +29,7 @@ class ChainBar : public juce::Component {
 
  private:
   class Tile;
+  class Volume;
   void place();                     // the tiles, one being dragged where the mouse is
   void drag(Tile &tile, float x);   // its middle, across the bar
   void drop(Tile &tile);
@@ -38,6 +39,7 @@ class ChainBar : public juce::Component {
 
   Desk &desk_;
   std::unique_ptr<Tile> guitar_, add_;
+  std::unique_ptr<Volume> volume_;  // the guitar's, in its circle, with a pickup chosen
   std::vector<std::unique_ptr<Tile>> tiles_;  // in the chain's order
   Tile *dragged_ = nullptr;
   size_t to_ = 0;  // where the one dragged would go

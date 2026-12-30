@@ -217,6 +217,21 @@ def test_the_eq_and_the_cuts_moved_while_it_plays(what: str, tmp_path: Path) -> 
 # ---- quality ----
 
 
+def test_one_that_cant_take_cpu_saver_plays_in_high_fidelity(
+    sim: Simulator, tmp_path: Path
+) -> None:
+    """Whether it's the chain or a preset's pedal that asks for it."""
+    ts = pedal(sim, "ts808", tmp_path)
+    only_high = json.loads(Path(ts["file"]).read_text()) | {"cpu_saver": False}
+    (tmp_path / "high.solum").write_text(json.dumps(only_high))
+    high = ts | {"file": str(tmp_path / "high.solum")}
+    usual = played(tmp_path, clip(), rig(tmp_path, ts))
+    chains = rig(tmp_path, high, quality="cpu saver")
+    assert np.array_equal(played(tmp_path, clip(), chains), usual)
+    own = rig(tmp_path, high | {"quality": "cpu saver"})
+    assert np.array_equal(played(tmp_path, clip(), own), usual)
+
+
 def test_quality_is_the_chains_or_the_pedals_own(sim: Simulator, tmp_path: Path) -> None:
     volts = through_pedal(sim, "ts808", guitar(), LIGHT)
     volts = through_pedal(sim, "proco-rat", volts)

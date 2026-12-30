@@ -103,12 +103,13 @@ def reacts_to_pickup(sim: Simulator, pedal: Pedal, guide: PickupGuide) -> bool:
 
 def player_file(
     pedal: Pedal, engine: str, bypass: "Bypass | None", reacts: bool,
-    fixed: Container[str] = (),
+    fixed: Container[str] = (), saver: bool = True,
 ) -> dict[str, Any]:  # fmt: skip
     """What solum-player opens. `pedal`: a `buffered` circuit's. `engine`: the solum-engine
     version this was checked with (`Library.version`). `bypass`: the drawn one, or None.
     `reacts`: `reacts_to_pickup`'s.
-    `fixed`: the switches left out of it, where they are for good (`powered`)."""
+    `fixed`: the switches left out of it, where they are for good (`powered`). `saver`: it plays
+    properly in the player's CPU saver too (`saver_troubles`)."""
     circuit = pedal.circuit
     lines = pedal.elements.text.splitlines()
     guitar, node = input_part(circuit), None
@@ -133,6 +134,7 @@ def player_file(
         "switches": [s for s in _switches(circuit) if s["ref"] not in fixed],
         "bypass": {"switch": bypass.switch, "position": bypass.position} if bypass else None,
         "reacts_to_pickup": reacts,
+        "cpu_saver": saver,
         "elements": "\n".join(lines) + "\n",
     }
 

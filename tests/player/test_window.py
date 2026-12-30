@@ -237,6 +237,53 @@ def test_it_says_when_the_first_pedal_reacts_to_the_guitar(sim: Simulator, tmp_p
     assert said(fuzz | {"file": str(tmp_path / "old.solum")}) == ""
 
 
+def test_a_pedal_that_cant_take_cpu_saver_isnt_offered_it(sim: Simulator, tmp_path: Path) -> None:
+    ts = pedal(sim, "ts808", tmp_path)
+    only_high = json.loads(Path(ts["file"]).read_text()) | {"cpu_saver": False}
+    (tmp_path / "high.solum").write_text(json.dumps(only_high))
+
+    def offered(block: Json) -> list[bool]:
+        parts, _ = look(tmp_path, [block])
+        return [
+            next(part["enabled"] for part in parts if part["name"] == name)
+            for name in ("Default", "High fidelity", "CPU saver")
+        ]
+
+    assert offered(ts) == [True, True, True]
+    assert offered(ts | {"file": str(tmp_path / "high.solum")}) == [False, True, False]
+
+
+def test_a_pedal_that_reacts_says_whether_it_loads_the_guitar(
+    sim: Simulator, tmp_path: Path
+) -> None:
+    fuzz, ts = pedal(sim, "fuzz-face", tmp_path), pedal(sim, "ts808", tmp_path)
+    paf = {"pickup": "PAF humbucker"}
+
+    def said(blocks: list[Json], opened: str, **more: Any) -> list[str]:
+        parts, _ = look(tmp_path, blocks, f"--press={opened}", **more)
+        return [t for t in names(parts, "text") if t in ("Buffered input", "Loads the guitar")]
+
+    face, screamer = "Fuzz Face (AC128)", "Ibanez TS808 Tube Screamer"
+    assert said([fuzz], face) == ["Buffered input"]
+    assert said([fuzz], face, guitar=paf) == ["Loads the guitar"]
+    assert said([ts, fuzz], face, guitar=paf) == ["Buffered input"]
+    assert said([ts | {"on": False}, fuzz], face, guitar=paf) == ["Loads the guitar"]
+    assert said([fuzz | {"on": False}], face, guitar=paf) == []
+    assert said([ts], screamer, guitar=paf) == []
+
+
+def test_the_guitars_volume_in_the_chain(sim: Simulator, tmp_path: Path) -> None:
+    """There with a pickup chosen, and the same one as in the guitar's panel."""
+    blocks, name = [pedal(sim, "fuzz-face", tmp_path)], "Guitar volume in the chain"
+    parts, _ = look(tmp_path, blocks)
+    assert name not in names(parts, "knob")
+    guitar = {"pickup": "PAF humbucker", "volume": 0.4}
+    parts, rig = look(tmp_path, blocks, f"--turn={name}:0.7", "--press=Guitar", guitar=guitar)
+    assert rig["guitar"]["volume"] == 0.7
+    places = [part["at"] for part in parts if part["name"] in (name, "Guitar volume")]
+    assert places == [0.7, 0.7]
+
+
 def test_a_double_click_is_its_footswitch(sim: Simulator, tmp_path: Path) -> None:
     ts, own = pedal(sim, "ts808", tmp_path), pedal(sim, OWN_BYPASS, tmp_path)
     blocks = [ts, {"kind": "eq"}, own, amp()]

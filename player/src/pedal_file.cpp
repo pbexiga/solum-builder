@@ -47,6 +47,7 @@ PedalFile read(const juce::var &from) {
     out.controls.push_back(readSwitch(each));
   findBypass(from, out);
   out.reacts = from["reacts_to_pickup"];
+  out.saver = from.getProperty("cpu_saver", true);  // a file from before doesn't say
   return out;
 }
 

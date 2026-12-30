@@ -16,12 +16,14 @@ puts `solum-player` in `build/player/` (`solum-player.app` on a Mac). On Linux i
 
    With a footswitch in the circuit it asks which one is the pedal's bypass, and suggests the one called *Bypass*. `--bypass SW2`, or `--bypass none`, answers beforehand.
 
-   The pedal is written with its power on: cables in, and a battery's switch on and left out of the player. It says so when that changes anything. When a circuit can't be played it says which part and why; when nothing comes out of it at any setting, it asks before writing it.
+   The pedal is written with its power on: cables in, and a battery's switch on and left out of the player. It says so when that changes anything. When a circuit can't be played it says which part and why; when nothing comes out of it at any setting, or it goes wrong at some, it asks before writing it (`--anyway` answers yes beforehand). One that cuts out only in CPU saver is written, if you say so, for high fidelity: the player then keeps it there.
    The file has every position of its drawn switches ([what's in it](docs/solum-file.md)). One written by an earlier player has to be written again.
 2. Start `solum-player`. On Linux with PipeWire, `pw-jack build/player/solum-player` gives the shortest delay: then choose *JACK* in **Sound card**.
 3. **Sound card**, at the top right: your interface, the input the guitar is in, 48 kHz, and the smallest buffer that doesn't crackle (64 or 128 samples). **Interface input level** is the maximum level of its instrument input, in dBu, from its manual, with the input's gain at minimum: it tells the player how many volts your guitar gives. 12 until you change it.
 4. **+** in the chain adds a **pedal** (`.solum`), an **EQ**, an **amp** (`.nam`) or a **cab** (an impulse response, WAV), while you play. A window shows those in your library, and *From a file...* opens one from anywhere. **Click one and you hear it in the chain**; click others to compare, then *Add*, or *Cancel* to have back what was there. Pedals and EQs: up to 16 blocks in all. One amp and one cab: with one in the chain, its box says which it *Replaces*. By keys: the arrows and Enter, and Esc closes it.
 5. Turn **Volume** up slowly.
+
+**Your guitar** is the first circle in the chain. *Buffered*, it goes in as it comes. Choose the pickup you have and the first pedal that's on loads it, as a fuzz does; the circle is then your guitar's volume: drag it, or click it for the pickup. A pedal that reacts to this says so under its name: *Buffered input*, or *Loads the guitar*.
 
 **Presets.** **Save**, at the top, keeps the whole chain under a name: its pedals, amp and cab, how they're set, the guitar and Volume. The name opens your presets; type to find one. *changed* beside it means something isn't saved, and the player asks before you lose it. Ctrl+S (Cmd+S) saves too. The last preset opens at the start.
 - **Drag a file in** from your files: a preset opens; a pedal goes where you let it go, or takes the place of the one under it.

@@ -6,6 +6,8 @@
 #include <atomic>
 #include <memory>
 
+#include "computer.h"
+
 namespace player {
 
 // Works out a row of stages, each needing the one before it, over one buffer cut in pieces: whoever
@@ -20,8 +22,8 @@ class Team {
   ~Team();
 
   // Not for the audio thread, both. The helpers come one by one, a little later: `ready`. One that
-  // isn't given real-time priority isn't used, as the sound would wait for it.
-  void start();
+  // isn't given real-time priority at this card isn't used, as the sound would wait for it.
+  void start(const Pace &pace = {});
   void stop();
 
   // any thread
@@ -47,6 +49,7 @@ class Team {
   bool hasNext(int stage) const;
 
   std::array<std::unique_ptr<Helper>, kHelpers> helpers_;
+  Pace pace_;  // while no helper runs it may change
   std::atomic<int> ready_{0};
   std::atomic<bool> refused_{false};
 

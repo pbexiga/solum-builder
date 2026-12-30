@@ -3,13 +3,15 @@
 #include <algorithm>
 #include <chrono>
 
+#include "workgroup.h"
+
 namespace player {
 
 void Sound::audioDeviceAboutToStart(juce::AudioIODevice *device) {
   guitar_.assign(static_cast<size_t>(device->getCurrentBufferSizeSamples()), 0.0f);
   load.startAgain();
   buffer_ = device->getCurrentBufferSizeSamples();
-  team.start();  // again for every card
+  team.start({device->getCurrentBufferSizeSamples(), device->getCurrentSampleRate(), workgroupOf(*device)});  // again for every card
   cardRate = device->getCurrentSampleRate();
 }
 

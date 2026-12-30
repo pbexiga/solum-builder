@@ -62,7 +62,7 @@ A preset has everything in it, so it opens on any computer with solum-player.
 - **When it's too much:** *Nearly full* in amber, *Breaking up* in red, and if it goes on the player fades the sound out and says so. A larger buffer, *CPU saver*, or fewer pedals help, and so can another order: a compressor costs less first than last. Hold the mouse over a block to see what it takes.
 - **A preset that wouldn't keep up here** asks before it opens. The first time a long one is opened takes a moment more, as it's timed.
 
-**Advanced:** the whole chain's quality, *High fidelity* or *CPU saver*, saved with the preset; and what stays with this computer. **Processor cores** is best left at *Automatic*: a heavy chain is shared between two or three, with the same sound and delay. The system has to give them the priority that sound needs. On Linux that's `rtkit`, which desktops with PipeWire have, for a player started from the desktop, not over ssh. Without it, and for now on a Mac, the player uses one core and says so there.
+**Advanced:** the whole chain's quality, *High fidelity* or *CPU saver*, saved with the preset; and what stays with this computer. **Processor cores** is best left at *Automatic*: a heavy chain is shared between two or three, with the same sound and delay. The system has to give them the priority that sound needs. On Linux that's `rtkit`, which desktops with PipeWire have, for a player started from the desktop, not over ssh. A Mac gives it by itself, and only its performance cores count. Without that priority the player uses one core and says so there.
 
 ## How it works
 
@@ -85,6 +85,7 @@ A preset has everything in it, so it opens on any computer with solum-player.
 | `team` | the chain's blocks shared between cores within the buffer (D-1035) |
 | `load.h` | what it costs, when it's too much, how many cores it needs (D-1036) |
 | `trial` | what a chain would cost, before it's played |
+| `workgroup` | the threads a Mac runs together for the sound card, which the team's have to join (`workgroup.mm`; Linux has none) |
 | `computer` | what's asked of the system: real cores, real-time priority, its CPU and memory |
 | `sound`, `sound_card` | the rig at the sound card; choosing the card |
 | `app`, `window` | the program; the window as a whole: what's where, what's remembered, the menus |

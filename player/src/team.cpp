@@ -3,8 +3,7 @@
 #include <juce_audio_basics/juce_audio_basics.h>
 
 #include <algorithm>
-
-#include "computer.h"
+#include <optional>
 
 #if JUCE_MAC
 #include <dispatch/dispatch.h>
@@ -53,7 +52,8 @@ class Team::Helper : public juce::Thread {
   explicit Helper(Team &team) : Thread("chain"), team_(team) {}
 
   void run() override {
-    if (!team_.anyPriority && !becomeRealtime()) {
+    std::optional<Realtime> priority;
+    if (!team_.anyPriority && !priority.emplace(team_.pace_).given()) {
       team_.refused_ = true;
       return;
     }
@@ -84,8 +84,9 @@ Team::~Team() { stop(); }
 
 int Team::most() { return std::clamp(realCores() - 1, 0, kHelpers); }
 
-void Team::start() {
+void Team::start(const Pace &pace) {
   stop();
+  pace_ = pace;
   for (int k = 0; k < most(); k++) helpers_[static_cast<size_t>(k)]->startThread();
 }
 

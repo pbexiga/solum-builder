@@ -48,7 +48,8 @@ foreach(app solum-player solum-player-look)
     src/library_window.cpp src/pick_block.cpp src/shelf_list.cpp
     src/lost_files.cpp src/panel.cpp src/preset_list.cpp src/presets.cpp src/session.cpp src/sheets.cpp src/sound.cpp
     src/sound_card.cpp src/theme.cpp src/widgets.cpp src/window.cpp
-    $<IF:$<PLATFORM_ID:Darwin>,src/calm.mm,src/calm.cpp>)
+    $<IF:$<PLATFORM_ID:Darwin>,src/calm.mm,src/calm.cpp>
+    $<IF:$<PLATFORM_ID:Darwin>,src/workgroup.mm,src/workgroup.cpp>)
   target_link_libraries(${app} PRIVATE player-look juce::juce_audio_utils)
 endforeach()
 

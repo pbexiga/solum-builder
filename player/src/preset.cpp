@@ -88,6 +88,12 @@ juce::String kindOf(const Package &holds, size_t file) {
   return {};
 }
 
+juce::String print(const Package &holds) {
+  juce::String out = juce::JSON::toString(holds.state, true);
+  for (const Source &each : holds.files) out << "/" << each.called << " " << each.checksum;
+  return out;
+}
+
 void leaveFilesOut(Package &holds) {
   for (size_t k = 0; k < holds.files.size(); k++)
     if (kindOf(holds, k) != "pedal") holds.files[k].data = nullptr;

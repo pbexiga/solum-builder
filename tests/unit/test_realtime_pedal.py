@@ -9,6 +9,7 @@ import pytest
 from solum.circuit.pot import TAPERS
 from solum.circuit.schema import Circuit
 from solum.guides import pickup_guide
+from solum.realtime.bypass import Bypass
 from solum.realtime.compile import ElementList
 from solum.realtime.pedal import FORMAT_VERSION, GUITAR_POTS, TURN_STEPS, Pedal, player_file
 from tests.conftest import CircuitBuilder
@@ -17,8 +18,10 @@ ROOT = Path(__file__).parents[2]
 LIST = "R R1 a 0 1\nV V_IN a 0 0 1\nR R2 a n1 1\n"
 
 
-def written(circuit: Circuit) -> dict[str, Any]:
-    return player_file(Pedal(circuit, "out", ElementList(LIST, {"out": "n1"})), "1.1")
+def written(circuit: Circuit, bypass: Bypass | None = None) -> dict[str, Any]:
+    return player_file(
+        Pedal(circuit, "out", ElementList(LIST, {"out": "n1"})), "1.1", bypass, False
+    )
 
 
 def drawn() -> CircuitBuilder:
@@ -89,6 +92,13 @@ def test_a_footswitch_is_told_from_a_toggle() -> None:
                pole=pole, label="Bypass")  # fmt: skip
     [switch] = written(b.build())["switches"]
     assert (switch["kind"], switch["positions"]) == ("footswitch", ["On", "Bypassed"])
+
+
+def test_its_own_bypass_or_that_it_has_none() -> None:
+    """Said even then, as the player looks for one by its name in a file that says nothing."""
+    assert written(drawn().build())["bypass"] is None
+    file = written(drawn().build(), Bypass("SW1", 1))
+    assert file["bypass"] == {"switch": "SW1", "position": 1}
 
 
 def test_every_taper_bends_on_a_step_of_the_table() -> None:

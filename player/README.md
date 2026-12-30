@@ -14,11 +14,16 @@ puts `solum-player` in `build/player/` (`solum-player.app` on a Mac). On Linux i
 
        solum live my-pedal.json --player my-pedal.solum
 
+   With a footswitch in the circuit it asks which one is the pedal's bypass, and suggests the one called *Bypass*. `--bypass SW2`, or `--bypass none`, answers beforehand.
+
+   The pedal is written with its power on: cables in, and a battery's switch on and left out of the player. It says so when that changes anything. When a circuit can't be played it says which part and why; when nothing comes out of it at any setting, or it goes wrong at some, it asks before writing it (`--anyway` answers yes beforehand). One that cuts out only in CPU saver is written, if you say so, for high fidelity: the player then keeps it there.
    The file has every position of its drawn switches ([what's in it](docs/solum-file.md)). One written by an earlier player has to be written again.
 2. Start `solum-player`. On Linux with PipeWire, `pw-jack build/player/solum-player` gives the shortest delay: then choose *JACK* in **Sound card**.
 3. **Sound card**, at the top right: your interface, the input the guitar is in, 48 kHz, and the smallest buffer that doesn't crackle (64 or 128 samples). **Interface input level** is the maximum level of its instrument input, in dBu, from its manual, with the input's gain at minimum: it tells the player how many volts your guitar gives. 12 until you change it.
 4. **+** in the chain adds a **pedal** (`.solum`), an **EQ**, an **amp** (`.nam`) or a **cab** (an impulse response, WAV), while you play. A window shows those in your library, and *From a file...* opens one from anywhere. **Click one and you hear it in the chain**; click others to compare, then *Add*, or *Cancel* to have back what was there. Pedals and EQs: up to 16 blocks in all. One amp and one cab: with one in the chain, its box says which it *Replaces*. By keys: the arrows and Enter, and Esc closes it.
 5. Turn **Volume** up slowly.
+
+**Your guitar** is the first circle in the chain. *Buffered*, it goes in as it comes. Choose the pickup you have and the first pedal that's on loads it, as a fuzz does; the circle is then your guitar's volume: drag it, or click it for the pickup. A pedal that reacts to this says so under its name: *Buffered input*, or *Loads the guitar*.
 
 **Presets.** **Save**, at the top, keeps the whole chain under a name: its pedals, amp and cab, how they're set, the guitar and Volume. The name opens your presets; type to find one. *changed* beside it means something isn't saved, and the player asks before you lose it. Ctrl+S (Cmd+S) saves too. The last preset opens at the start.
 - **Drag a file in** from your files: a preset opens; a pedal goes where you let it go, or takes the place of the one under it.
@@ -44,21 +49,30 @@ A preset has everything in it, so it opens on any computer with solum-player.
 
 ## The chain and the pedals
 
-**The chain.** Click a block to open it. Drag it to move it. A right click has the rest: *Take out*, *Bypass*, *Replace...*, *Duplicate*, *Remove*; so have the three dots in its panel.
+**The chain.** Click a block to open it. **Double click to bypass it**, or to switch it on again. Drag it to move it. Two pedals of the same name have what's in their brackets too. A right click has the rest: *Take out*, *Bypass*, *Replace...*, *Duplicate*, *Remove*; so have the three dots in its panel.
 
 **A pedal's panel.** Drag a knob up or down, turn the wheel over it, click its figure to type one, or double click to put it back. Past ten knobs and switches there are pages, at the top right.
-- **The footswitch** is the bypass drawn in the circuit when it has one, and the small words say so. Otherwise it's the player's: *true*, or *buffered*, chosen in the three dots.
-- **Take out** takes the pedal out of the chain for a moment, as if it weren't there.
-- **Quality:** *CPU saver* takes a bit over half the work, and 31 samples less delay. Loud high notes get more false tones: the harder a circuit clips, the more you may hear, and on a mild overdrive perhaps nothing ([where to listen](../engine/docs/how-it-works.md#light-mode)). *Default* is *High fidelity* for now.
+- **The footswitch** is the bypass drawn in the circuit when it has one, and the small words say so. Otherwise it's the player's: *true*, or *buffered*, chosen in the three dots. Which one that is, `solum live` asks you when it writes the file: the footswitch called *Bypass* unless you say another, or none.
+- **Bypass, Take out and Remove** are three things:
+  - *Bypass* is the footswitch. The pedal is still in the chain, so one with a buffered bypass still buffers the guitar.
+  - *Take out* is as if you pulled its cables and joined them. Nothing of it is heard, its buffer neither, but it keeps its place and its knobs, in the preset too, until you *Put back*.
+  - *Remove* deletes it from the chain.
+- **Replace...** with another pedal, and that one starts as its file has it. With the same circuit, changed in Solum Builder and written again, your knobs stay where they are. It's known by the name of its circuit's file, so a renamed one counts as another pedal.
+- **Quality:** *CPU saver* takes a bit over half the work, and 31 samples less delay. Loud high notes get more false tones: the harder a circuit clips, the more you may hear, and on a mild overdrive perhaps nothing ([where to listen](../engine/docs/how-it-works.md#light-mode)). *Default* is what the whole chain is set to, in *Advanced*.
 
 **The amp's and the cab's boxes** work whichever block is open. The amp's *5-band EQ* comes after the capture, with the sliders of a Mesa/Boogie: 12 dB either way at 80, 240, 750, 2200 and 6600 Hz, and a switch to hear it without them. The cab has a *Low cut* and a *High cut*, off at the end of their ranges. A double click puts any slider back.
 
-**The guitar**, first in the chain, is for pedals that react to it, fuzzes mostly. You can leave it alone: it starts buffered, going in as it comes. A fuzz loads the pickup it's plugged into, which changes its sound, and your interface keeps your real pickup from feeling that, so buffered it's much louder and brighter.
+**The guitar**, first in the chain, is for pedals that react to it, fuzzes mostly. You can leave it alone: it starts buffered, going in as it comes. A fuzz loads the pickup it's plugged into, which changes its sound, and your interface keeps your real pickup from feeling that, so buffered it's much louder and brighter. When the first pedal is one that reacts so, the panel says it.
 - **Pickup**: the one in your guitar. The player takes your pickup's own tone out and lets the first pedal that's on load a simulated one like it instead, as Solum Builder's renders do. It doesn't make one guitar sound like another. When an amp, a cab, an EQ or a buffered bypass comes first, nothing loads it.
 - **Volume pot**: your guitar's. It starts at the usual value for the pickup.
-- **Guitar volume**: leave your real one at 10 and turn this one, and a fuzz cleans up as it does with a guitar plugged straight in. Your real one only turns the level down.
+- **Guitar volume**: leave your real one at 10 and turn this one, and a fuzz cleans up as it does with a guitar plugged straight in. Your real one only turns the level down. *Buffered*, this one does nothing and is greyed out.
 
-**Along the bottom:** near 100 % *at worst* the sound breaks up. Click the line to count again. A larger buffer, *CPU saver*, or fewer pedals help, and so can another order.
+**Along the bottom:** the player's load, and at the right how busy the whole computer is. They're different things: at 100 % of the player's the sound breaks up, even if the rest of the computer is idle. Click the line to count again.
+- **Cores** beside the load are those working the sound out now. In amber, with a mark: the system didn't give the player the others (*Advanced* says more).
+- **When it's too much:** *Nearly full* in amber, *Breaking up* in red, and if it goes on the player fades the sound out and says so. A larger buffer, *CPU saver*, or fewer pedals help, and so can another order: a compressor costs less first than last. Hold the mouse over a block to see what it takes.
+- **A preset that wouldn't keep up here** asks before it opens. The first time a long one is opened takes a moment more, as it's timed.
+
+**Advanced:** the whole chain's quality, *High fidelity* or *CPU saver*, saved with the preset; and what stays with this computer. **Processor cores** is best left at *Automatic*: a heavy chain is shared between two or three, with the same sound and delay. The system has to give them the priority that sound needs. On Linux that's `rtkit`, which desktops with PipeWire have, for a player started from the desktop, not over ssh. A Mac gives it by itself, and only its performance cores count. Without that priority the player uses one core and says so there.
 
 ## How it works
 
@@ -77,7 +91,12 @@ A preset has everything in it, so it opens on any computer with solum-player.
 | `cab`, `wav` | an impulse response at unit energy; reading WAVs and changing their rate |
 | `eq` | the built-in EQ, a block like the others |
 | `filters` | the bands of any equaliser: that one's, the amp's five sliders and the cab's two cuts (D-1032) |
-| `levels.h`, `load.h` | volts and dBu, a gain that moves smoothly; what it all costs |
+| `levels.h` | volts and dBu, a gain that moves smoothly |
+| `team` | the chain's blocks shared between cores within the buffer (D-1035) |
+| `load.h` | what it costs, when it's too much, how many cores it needs (D-1036) |
+| `trial` | what a chain would cost, before it's played |
+| `workgroup` | the threads a Mac runs together for the sound card, which the team's have to join (`workgroup.mm`; Linux has none) |
+| `computer` | what's asked of the system: real cores, real-time priority, its CPU and memory |
 | `sound`, `sound_card` | the rig at the sound card; choosing the card |
 | `app`, `window` | the program; the window as a whole: what's where, what's remembered, the menus |
 | `desk.h` | what the window's parts ask of it. A part shows the rig and changes it only through here |
@@ -86,6 +105,7 @@ A preset has everything in it, so it opens on any computer with solum-player.
 | `shelf_list` | what's in the library as lists: a row, rows that scroll, a shelf with its groups |
 | `preset_list`, `library_window` | the presets under their name; the Library |
 | `pick_block` | choosing a pedal, an amp or a cab by ear (D-1034) |
+| `advanced` | the window behind *Advanced* |
 | `lost_files` | the window about files that are missing |
 | `chain_bar`, `panel`, `boxes` | the chain; the open pedal, EQ or guitar; the amp's and the cab's boxes and Volume |
 | `add_block` | the boxes of what can be added: in the window under the +, in an empty player, and the pedal's alone when only that is missing |
@@ -94,7 +114,7 @@ A preset has everything in it, so it opens on any computer with solum-player.
 | `widgets` | a knob, a fader, the drawn switches, a footswitch |
 | `theme`, `art` | every colour, letter and shape (another theme is another one of these); a type's colour, art and icon |
 | `render` | `solum-player-render`: a WAV through the same rig, with no sound card, and changes made to it on the way |
-| `look` | `solum-player-look`: a picture of the window with a rig in it, and what's where, with no screen: for the tests and the guide |
+| `look` | `solum-player-look`: a picture of the window with a rig in it, and what's where, with no screen: for the tests and the guide. `made_up_card.h` is the sound card it can play on |
 
 Between blocks it's volts. Levels are those of Solum Builder's renders (`solum/audio/render.py`): the capture's `input_level_dbu`, or 12 dBu when it has none, and the amp's Input on top; what comes out of an amp is volts again, full scale being 12 dBu. The player puts the pickup chosen into the pedal's element list and takes your real one out first, with a filter for each volume pot (D-096).
 

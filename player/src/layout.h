@@ -28,7 +28,11 @@ struct Page {
   bool two = false;   // rows
   std::vector<Dial> dials;
   std::vector<Toggle> toggles;
-  std::vector<size_t> feet;  // on every page: the drawn footswitches that aren't the bypass
+  struct Foot {
+    size_t control;
+    float x, width;  // its middle, and for its name
+  };
+  std::vector<Foot> feet;  // on every page: the drawn footswitches that aren't the bypass
 };
 
 // `bypass`: the control that is the circuit's own, or -1. At least one page.

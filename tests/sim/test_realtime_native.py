@@ -306,12 +306,12 @@ def lost_at(volts: np.ndarray, library: Library) -> tuple[RealtimeEngine, Sample
 
 
 def test_a_circuit_it_cant_solve_is_muted(library: Library) -> None:
-    """A thousand volts into a grid: more steps than a sample may have. The output fades within
+    """Two thousand volts into a grid: more steps than a sample may have. The output fades within
     a few milliseconds, the work stays bounded, and it plays on a quarter of a second after."""
     usual = sine(220, 0.3, 0.5)
     e, before = lost_at(usual, library)
     assert e.counts().mutes == 0 and not e.muted
-    out = e.process(sine(3000, 1000, 0.1))[:, 0]
+    out = e.process(sine(3000, 2000, 0.1))[:, 0]
     assert e.muted
     counts = e.counts()
     assert counts.mutes == 1 and counts.unsolved > 1000 and counts.resets == 0
@@ -323,8 +323,17 @@ def test_a_circuit_it_cant_solve_is_muted(library: Library) -> None:
     assert after[-RATE // 10 :] == pytest.approx(before[-RATE // 10 :], abs=0.02)
 
 
+@pytest.mark.parametrize("volts", [40, 60, 80])
+def test_a_large_jump_into_a_grid_is_solved(volts: float, library: Library) -> None:
+    """As between a tube pedal's stages, in light mode: at 2 V a step it takes dozens (D-1042)."""
+    e = playing(TRIODE_STAGE, library=library, rate=48000, oversampling=LIGHT)
+    e.process(volts * np.sign(sine(82, 1, 0.1, 48000)))
+    counts = e.counts()
+    assert (counts.unsolved, counts.mutes) == (0, 0)
+
+
 def test_rest_opens_the_mute(library: Library) -> None:
-    e, _ = lost_at(sine(3000, 1000, 0.05), library)
+    e, _ = lost_at(sine(3000, 2000, 0.05), library)
     assert e.muted
     e.rest()
     assert not e.muted and e.process(sine(220, 0.3, 0.05)).any()

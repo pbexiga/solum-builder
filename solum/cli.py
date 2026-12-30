@@ -11,6 +11,8 @@ from solum.config import load_settings
 
 if TYPE_CHECKING:
     from solum.circuit.schema import Circuit
+    from solum.realtime.check import LiveCheck
+    from solum.realtime.power import Powered
     from solum.simulate import Simulator
 
 
@@ -95,24 +97,67 @@ def cmd_live(args: argparse.Namespace) -> int:
 def _live(args: argparse.Namespace, circuit: "Circuit", sim: "Simulator") -> int:
     from solum import report
     from solum.realtime.check import check_live
+    from solum.realtime.power import powered
 
-    check = check_live(sim, circuit)
+    pedal = powered(circuit)
+    check = check_live(sim, pedal.circuit, fixed=pedal.fixed)
     if args.json:
-        print(json.dumps({"circuit": args.circuit, **report.live_summary(check)}, indent=2))
+        said = {"circuit": args.circuit, "power": pedal.said, **report.live_summary(check)}
+        print(json.dumps(said, indent=2))
     else:
-        print(f"{circuit.name} ({args.circuit})\n\n{report.live_text(check, circuit)}")
+        text = "\n".join([*pedal.said, report.live_text(check, pedal.circuit)])
+        print(f"{circuit.name} ({args.circuit})\n\n{text}")
     if check.reasons:
         return 1
     if args.player:
-        _write_player_file(Path(args.player), circuit, sim)
+        wrong = _wrong(check)
+        if wrong and not args.anyway and not _yes(f"This pedal {wrong}. Write it anyway?"):
+            raise ValueError(f"The pedal {wrong}, so it wasn't written. To write it: --anyway.")
+        saver = not check.saver_troubles
+        # with nobody to ask it's written: it plays, and the player knows
+        asks = not saver and not wrong and not args.anyway and _asking()
+        if asks and not _yes("It cuts out in CPU saver. Write it for High fidelity only?"):
+            raise ValueError("The pedal wasn't written.")
+        _write_player_file(Path(args.player), pedal, sim, args.bypass, saver)
     return 0
 
 
-def _write_player_file(path: Path, circuit: "Circuit", sim: "Simulator") -> None:
-    from solum.realtime.native import load_library
-    from solum.realtime.pedal import buffered, compile_pedal, player_file
+def _wrong(check: "LiveCheck") -> str:
+    """Why a pedal that can be played shouldn't go to solum-player unasked; empty: it can."""
+    if check.silent:
+        return "is silent"
+    if check.troubles or not check.rested:
+        return "won't play properly at every setting"
+    return ""
 
-    pedal = player_file(compile_pedal(sim, buffered(circuit)), load_library().version)
+
+def _asking() -> bool:
+    """Someone is there to answer."""
+    return sys.stdin.isatty() and sys.stdout.isatty()
+
+
+def _yes(question: str) -> bool:
+    return _asking() and input(f"\n{question} [y/N] ").strip().lower() in ("y", "yes")
+
+
+def _write_player_file(
+    path: Path, powered: "Powered", sim: "Simulator", bypass: str | None, saver: bool
+) -> None:
+    from solum.guides import pickup_guide
+    from solum.realtime.bypass import ask_bypass, called_bypass, chosen_bypass
+    from solum.realtime.native import load_library
+    from solum.realtime.pedal import buffered, compile_pedal, player_file, reacts_to_pickup
+
+    circuit = powered.circuit
+    if bypass is not None:
+        own = chosen_bypass(circuit, bypass)
+    elif _asking():
+        own = ask_bypass(circuit, input, print)
+    else:  # nobody to ask
+        own = called_bypass(circuit)
+    ready = compile_pedal(sim, buffered(circuit))
+    reacts = reacts_to_pickup(sim, ready, pickup_guide(load_settings().library_dir))
+    pedal = player_file(ready, load_library().version, own, reacts, powered.fixed, saver)
     try:
         path.write_text(json.dumps(pedal) + "\n")
     except OSError as err:
@@ -178,6 +223,12 @@ def main(argv: list[str] | None = None) -> int:
     live.add_argument("circuit", help="circuit .json file")
     live.add_argument("--json", action="store_true", help="print JSON instead of text")
     live.add_argument("--player", metavar="FILE", help="also write the pedal, for solum-player")
+    live.add_argument("--bypass", metavar="SWITCH",
+                      help="with --player: the footswitch that is the pedal's bypass, as SW2, or "
+                           "none (without this you're asked)")  # fmt: skip
+    live.add_argument("--anyway", action="store_true",
+                      help="with --player: write it even if it's silent or goes wrong at some "
+                           "settings (without this you're asked)")  # fmt: skip
     live.set_defaults(func=cmd_live)
 
     serve = sub.add_parser("serve", help="run the web app")

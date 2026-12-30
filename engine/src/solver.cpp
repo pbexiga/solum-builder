@@ -20,7 +20,7 @@ constexpr int kLooseSteps = 3;
 constexpr int kLastPasses = 2;       // see carried_step
 constexpr double kWorthwhile = 1e-5; // volts; a pass worth less is left out
 constexpr double kLeastOhms = 1e-3;  // keeps a port with none out of a division
-constexpr int kStageSteps = 20;      // more only cycles: half the stage gets there sooner
+constexpr int kStageSteps = 40;      // a grid goes up 2 V a step, and what a square wave asks of it is 80
 constexpr double kLeastStage = 1e-6;
 constexpr double kMostMoved = .75;   // with more of the devices moving, solving afresh is cheaper
 

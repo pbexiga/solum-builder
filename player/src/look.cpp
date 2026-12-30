@@ -2,6 +2,7 @@
 // as JSON. No sound card and nothing remembered: for the tests and the guide.
 #include <iostream>
 
+#include "made_up_card.h"
 #include "window.h"
 
 namespace {
@@ -78,7 +79,10 @@ int run(const juce::ArgumentList &args) {
   juce::PropertiesFile settings(home.getChildFile("look.settings"), {});
   player::Sound sound;
   sound.rig.load(juce::JSON::parse(here.getChildFile(args[0].text)), here);
-  player::Main window(settings, sound, nullptr, home.getChildFile("Solum Player"));
+  sound.team.anyPriority = args.containsOption("--any-priority");
+  juce::AudioDeviceManager cards;
+  cards.addAudioDeviceType(std::make_unique<player::MadeUpCards>());
+  player::Main window(settings, sound, args.containsOption("--card") ? &cards : nullptr, home.getChildFile("Solum Player"));
   // no system windows: a menu's line, and a file, are the next ones given
   juce::StringArray picks, files;
   for (const juce::ArgumentList::Argument &arg : args.arguments) {
@@ -108,6 +112,11 @@ int run(const juce::ArgumentList &args) {
     files.remove(0);
     then(all);
   };
+  const juce::StringArray takes = juce::StringArray::fromTokens(args.getValueForOption("--would-take"), ",", "");
+  if (!takes.isEmpty())  // as it is, and in CPU saver
+    window.timed = [&, all = takes](const player::Package &preset) {
+      return (preset.state["quality"].toString() == "cpu saver" ? all[all.size() - 1] : all[0]).getDoubleValue();
+    };
   const juce::StringArray size = juce::StringArray::fromTokens(args.getValueForOption("--size"), "x", "");
   if (size.size() == 2) window.setSize(size[0].getIntValue(), size[1].getIntValue());
   window.setVisible(true);
@@ -120,6 +129,18 @@ int run(const juce::ArgumentList &args) {
       auto *button = named<juce::Button>(window, what);
       if (button == nullptr) throw std::runtime_error("There's no button called " + what.toStdString());
       if (button->isEnabled()) button->triggerClick();
+      wait();
+    } else if (arg.isLongOption("double")) {  // a double click: its two clicks, then what they make together
+      auto *button = named<juce::Button>(window, what);
+      if (button == nullptr) throw std::runtime_error("There's no button called " + what.toStdString());
+      const juce::Point<float> at(5, 5);
+      const juce::Time now = juce::Time::getCurrentTime();
+      for (int click = 0; click < 2; click++) {
+        button->triggerClick();
+        wait();
+      }
+      static_cast<juce::Component *>(button)->mouseDoubleClick({juce::Desktop::getInstance().getMainMouseSource(), at, juce::ModifierKeys::leftButtonModifier, 1, 0, 0, 0, 0,
+                         button, button, now, at, now, 2, false});
       wait();
     } else if (arg.isLongOption("menu")) {  // a right click
       auto *button = named<juce::Button>(window, what);
@@ -149,6 +170,22 @@ int run(const juce::ArgumentList &args) {
     } else if (arg.isLongOption("leave")) {
       window.leave([&] { left = true; });
       wait();
+    } else if (arg.isLongOption("play")) {  // for so many seconds, on the made-up card
+      player::MadeUpCard::peak = 0;
+      wait(juce::roundToInt(1000 * what.getDoubleValue()));
+    } else if (arg.isLongOption("use-card")) {  // NAME:BUFFER
+      juce::AudioDeviceManager::AudioDeviceSetup setup = cards.getAudioDeviceSetup();
+      setup.inputDeviceName = setup.outputDeviceName = what.upToFirstOccurrenceOf(":", false, false);
+      setup.bufferSize = what.fromFirstOccurrenceOf(":", false, false).getIntValue();
+      if (const juce::String wrong = cards.setAudioDeviceSetup(setup, true); wrong.isNotEmpty()) throw std::runtime_error(wrong.toStdString());
+      wait();
+    } else if (arg.isLongOption("load")) {  // SHARE:SECONDS, as if the sound card had asked for them
+      for (double samples = what.fromFirstOccurrenceOf(":", false, false).getDoubleValue() * player::kRate; samples > 0; samples -= 64) {
+        sound.cores.next(player::Team::kHelpers);
+        sound.load.add(what.getDoubleValue(), 64);
+        sound.cores.add(what.getDoubleValue(), 64);
+      }
+      wait(250);
     } else if (arg.isLongOption("save")) {
       window.keyPressed(juce::KeyPress('s', juce::ModifierKeys::commandModifier, 0));
       wait();
@@ -173,10 +210,29 @@ int run(const juce::ArgumentList &args) {
   said->setProperty("parts", parts);
   said->setProperty("rig", sound.rig.state().state);
   juce::Array<juce::var> heard;
-  for (const player::Entry &each : sound.rig.blocks()) heard.add((each.global ? "global " : "") + each.name);
+  juce::Array<juce::var> called;
+  for (const player::Entry &each : sound.rig.blocks()) {
+    heard.add((each.global ? "global " : "") + each.name);
+    called.add(sound.rig.nameOf(each));
+  }
   said->setProperty("heard", heard);
+  said->setProperty("called", called);  // on their tiles
   said->setProperty("menus", menus);
   said->setProperty("left", left);
+  auto *load = new juce::DynamicObject();
+  load->setProperty("warning", window.status().warning());
+  load->setProperty("break-ups", window.status().breakUps());
+  load->setProperty("too much", sound.load.tooMuch());
+  load->setProperty("cores", sound.cores.choice.load());
+  load->setProperty("using", args.containsOption("--card") ? sound.cores.now() : sound.cores.next(player::Team::kHelpers));
+  load->setProperty("card", window.status().card());
+  load->setProperty("shown", window.status().cores());
+  load->setProperty("refused", window.status().refused());
+  load->setProperty("ready", sound.team.ready());
+  load->setProperty("now", sound.load.now());
+  load->setProperty("buffer", sound.buffer());
+  load->setProperty("peak", player::MadeUpCard::peak.load());
+  said->setProperty("load", load);
   std::cout << juce::JSON::toString(juce::var(said)) << "\n";
   return 0;
 }
@@ -191,7 +247,9 @@ int main(int argc, char **argv) {
   try {
     if (args.size() < 2) throw std::runtime_error(
         "usage: solum-player-look RIG.json OUT.png [--size=WxH] [--sharp] [--home=FOLDER]\n"
-        "       and in the order given: --press=NAME --turn=NAME:PLACE --type=LINE:WORDS --menu=NAME --save --leave\n"
+        "       and in the order given: --press=NAME --turn=NAME:PLACE --type=LINE:WORDS --menu=NAME --double=NAME --save --leave\n"
+        "       --card: on a made-up sound card, with --any-priority on several cores all the same, then --play=SECONDS, --use-card=NAME:BUFFER\n"
+        "       --load=SHARE:SECONDS; --would-take=SHARE,INSAVER is what any preset would\n"
         "       --drag=FILE:X,Y --drop=FILE:X,Y --delete=FILE; --pick=LINE and --file=FILE answer the next menu\n"
         "       and the next file asked for");
     return run(args);

@@ -1,10 +1,14 @@
 #include "chain.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <utility>
 
 namespace player {
+namespace {
+constexpr double kShareOver = .3;  // seconds a block's share is an average of
+}
 
 // ---- a slot ----
 
@@ -28,19 +32,14 @@ void Slot::settle() {
 }
 
 // What the block gives, or the one it takes over from until it has. One takes over at a time
-// (`crossing`: another one is at it), as both are worked out while it does; one that has begun goes on
-// to its end, as leaving off halfway would be a jump.
-void Slot::play(double *x, int n, bool &crossing) {
+// (`may`), as both are worked out while it does; one that has begun goes on to its end, as leaving
+// off halfway would be a jump.
+void Slot::play(double *x, int n, bool may) {
   if (across_) return block->process(x, n);
-  if (crossing && cross_ <= 0) {
-    bool held = true;
-    return from_->play(x, n, held);
-  }
-  crossing = true;
+  if (!may && cross_ <= 0) return from_->play(x, n, false);
   double before[kBlock];
   std::copy_n(x, n, before);
-  bool held = true;
-  from_->play(before, n, held);
+  from_->play(before, n, false);
   block->process(x, n);
   for (int j = 0; j < n; j++) {
     cross_ = std::min(1.0, cross_ + 1.0 / kFadeSamples);
@@ -49,11 +48,26 @@ void Slot::play(double *x, int n, bool &crossing) {
   if (cross_ >= 1) across_ = true;
 }
 
-void Slot::process(double *x, int n, bool &crossing) {
+void Slot::begin(bool &crossing) {
   if (!begun_) {
     begun_ = true;
     if (!across_) mix_ = from_->mix_;
   }
+  const bool heard = !silent() || (heard_ && !leaving_);
+  may_ = !crossing && !across_ && heard;
+  crossing = crossing || may_;
+}
+
+void Slot::process(double *x, int n) {
+  using Clock = std::chrono::steady_clock;
+  const auto started = Clock::now();
+  fade(x, n);
+  took_ = std::chrono::duration<double>(Clock::now() - started).count();
+  const double lasts = n / kRate;
+  share_ = share_ + (took_ / lasts - share_) * std::min(1.0, lasts / kShareOver);
+}
+
+void Slot::fade(double *x, int n) {
   const double to = heard_ && !leaving_ ? 1 : 0;
   if (silent() && to <= 0) {
     if (!across_) {  // nobody hears it: no need to fade
@@ -68,7 +82,7 @@ void Slot::process(double *x, int n, bool &crossing) {
   silence_ = static_cast<int>(block->tail() * kRate);
   double past[kBlock];
   std::copy_n(x, n, past);
-  play(x, n, crossing);
+  play(x, n, may_);
   if (mix_ >= 1 && to >= 1) return;
   const double step = (to > mix_ ? 1.0 : -1.0) / kFadeSamples;
   for (int j = 0; j < n; j++) {
@@ -155,7 +169,15 @@ void Chain::Line::settle() const {
 void Chain::play(const Slots &slots, Levels &levels, double *x, int n) {
   levels.guitar.process(x, n);
   bool crossing = std::any_of(slots.begin(), slots.end(), [](const auto &slot) { return slot->midway(); });
-  for (const auto &slot : slots) slot->process(x, n, crossing);
+  for (const auto &slot : slots) slot->begin(crossing);
+  const int count = static_cast<int>(slots.size());
+  const Team::Does one = [](const void *of, int stage, double *y, int m) { (*static_cast<const Slots *>(of))[static_cast<size_t>(stage)]->process(y, m); };
+  if (team_ != nullptr && threads_ > 1 && count > 1 && count <= Team::kStages && n > piece_) {
+    team_->run(one, &slots, count, x, n, piece_, threads_);
+  } else {
+    for (int at = 0; at < n; at += kBlock)
+      for (int stage = 0; stage < count; stage++) one(&slots, stage, x + at, std::min(kBlock, n - at));
+  }
   levels.volume.process(x, n);
 }
 
@@ -168,7 +190,7 @@ void Chain::cross(double *x, int n) {
   for (int done = 0; done < n;) {
     const int next = crossed_ < begins ? begins : over;
     const int part = std::min(n - done, next - crossed_);
-    double old[kBlock] = {}, fresh[kBlock] = {};
+    double old[kRun] = {}, fresh[kRun] = {};
     if (crossed_ < ends) {
       std::copy_n(x + done, part, old);
       play(playing_, *heard_, old, part);
@@ -212,11 +234,14 @@ void Chain::process(double *x, int n) {
   mute_.process(x, n);
 }
 
-void Chain::process(const float *in, float *out, int n) {
+void Chain::process(const float *in, float *out, int n, Team *team, int threads) {
   const juce::ScopedNoDenormals fast;
-  double x[kBlock];
-  for (int done = 0; done < n; done += kBlock) {
-    const int part = std::min(kBlock, n - done);
+  team_ = team;
+  threads_ = threads;
+  piece_ = n <= 32 ? 8 : 16;
+  double x[kRun];
+  for (int done = 0; done < n; done += kRun) {
+    const int part = std::min(kRun, n - done);
     std::copy_n(in + done, part, x);
     process(x, part);
     started_ = true;

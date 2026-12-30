@@ -1,7 +1,17 @@
 """The live check's knob settings and its words; what it measures is in tests/sim."""
 
+import numpy as np
+import pytest
+
 from solum import report
-from solum.realtime.check import Cost, LiveCheck, Trouble, knob_corners, switch_settings
+from solum.realtime.check import (
+    Cost,
+    LiveCheck,
+    Trouble,
+    knob_corners,
+    played_inputs,
+    switch_settings,
+)
 from solum.realtime.compile import Refusal
 from tests.conftest import CircuitBuilder
 
@@ -79,3 +89,22 @@ def test_with_nothing_wrong_it_says_so() -> None:
     said = report.live_text(LiveCheck(rested=True, settings=1), with_pots(0).build())
     assert "Yes: the engine could follow it everywhere." in said
     assert "nothing comes out with the knobs as drawn" in said
+
+
+def test_it_says_where_cpu_saver_fails() -> None:
+    check = LiveCheck(rested=True, settings=3,
+                      saver_troubles=(Trouble({"VR1": 0.5}, "an 82 Hz square wave"),))  # fmt: skip
+    said = report.live_text(check, with_pots(1).build())
+    assert "Yes: the engine could follow it everywhere." in said
+    where = said[said.index("CPU saver") :]
+    assert "an 82 Hz square wave: the output was muted, with VR1 at 50%" in where
+    assert "it can be used" not in where
+    extreme = LiveCheck(rested=True, settings=3, saver_extremes=check.saver_troubles)
+    said = report.live_text(extreme, with_pots(1).build())
+    assert "with VR1 at 50%" in said and "it can be used" in said
+
+
+def test_a_loud_pedals_wave_is_as_measured() -> None:
+    wave = played_inputs(48000)["a loud pedal before it"]
+    assert np.abs(wave).max() == pytest.approx(7.2, abs=0.01)
+    assert 3 < np.abs(np.diff(wave)).max() < 4

@@ -16,9 +16,10 @@ from solum.audio.wav import Audio, read_wav, write_wav
 from solum.circuit.io import load_circuit
 from solum.guides import pickup_guide
 from solum.netlist import input_part
+from solum.realtime.bypass import called_bypass
 from solum.realtime.check import Player
 from solum.realtime.native import Samples, load_library
-from solum.realtime.pedal import buffered, compile_pedal, player_file
+from solum.realtime.pedal import buffered, compile_pedal, player_file, reacts_to_pickup
 from solum.simulate import Simulator
 
 ROOT = Path(__file__).parents[2]
@@ -79,7 +80,9 @@ def assert_same(ours: Samples, theirs: Samples) -> None:
 
 def pedal_file(sim: Simulator, name: str, folder: Path) -> Path:
     circuit = load_circuit(ROOT / "library" / "starters" / f"{name}.json")
-    file = player_file(compile_pedal(sim, buffered(circuit)), load_library().version)
+    ready = compile_pedal(sim, buffered(circuit))
+    file = player_file(ready, load_library().version, called_bypass(circuit),
+                       reacts_to_pickup(sim, ready, pickup_guide(ROOT / "library")))  # fmt: skip
     path = folder / f"{name}.solum"
     path.write_text(json.dumps(file))
     return path

@@ -2,6 +2,7 @@
 
 #include "add_block.h"
 #include "art.h"
+#include "sheets.h"
 
 namespace player {
 namespace {
@@ -12,6 +13,41 @@ const char *const kGuitarHelp =
     "Buffered, your guitar goes in as it comes. A fuzz loads the pickup it's plugged into, which changes its "
     "sound, and your interface keeps your real pickup from feeling that. Choose the pickup in your guitar and "
     "the first pedal that's on loads one like it. Then leave your guitar's volume at 10 and turn this one.";
+
+// Beside the type of a pedal that reacts to what's plugged into it: whether it loads that, or a
+// buffer stands between.
+class Fed : public Words, public juce::SettableTooltipClient {
+ public:
+  Fed() : Words("Buffered input") {}
+  void show(bool loads) {
+    loads_ = loads;
+    say(loads ? "Loads the guitar" : "Buffered input");
+    setTooltip(loads ? "It's plugged straight into your pickup, and the two change each other's sound"
+                     : "This pedal sounds different plugged straight into a guitar. First in the chain, with a pickup chosen in Guitar, it does here too");
+    repaint();
+  }
+  float wide() const { return kWords + juce::GlyphArrangement::getStringWidth(themeOf(*this).text(13), said()) + 2; }
+  void paint(juce::Graphics &g) override {
+    const Theme &theme = themeOf(*this);
+    const juce::uint32 colour = loads_ ? Theme::kHigh : Theme::kText3;
+    const float y = static_cast<float>(getHeight()) / 2;
+    g.setColour(juce::Colour(colour));
+    g.drawEllipse(Area(13, 13).withCentre({7.5f, y}), 1);
+    const Area inside = Area(6, 6).withCentre({7.5f, y});
+    loads_ ? g.fillEllipse(inside) : g.drawEllipse(inside, 1);
+    theme.write(g, said(), theme.text(13), colour, kWords, y + 4.5f, static_cast<float>(getWidth()) - kWords);
+  }
+
+ private:
+  static constexpr float kWords = 21;
+  bool loads_ = false;
+};
+constexpr float kTitleWide = 288, kApart = 15;
+
+juce::String typeOf(const Entry &block) {  // "Fuzz, AC128"
+  const juce::String more = variant(block.name);
+  return art::wordOf(block) + (more.isEmpty() ? "" : ", " + more);
+}
 }  // namespace
 
 template <class Part>
@@ -54,10 +90,12 @@ void Panel::refresh() {
     build();
   }
   for (const Placed &each : parts_) each.show();
+  if (fed_ != nullptr) resized();  // its words may be others
   repaint();
 }
 
 void Panel::build() {
+  fed_ = nullptr;
   parts_.clear();
   const Entry *block = its();
   if (id_ == kGuitar) buildGuitar();
@@ -76,6 +114,19 @@ void Panel::resized() {
 void Panel::buildBlock(const Entry &block) {
   const int id = id_;
   const std::vector<Page> all = pages(block.controls, block.bypass);
+  if (block.reacts())
+    fed_ = &part<Fed>(std::make_unique<Fed>(), [this](Fed &its) {
+                 const Entry *now = desk_.rig().find(id_);
+                 if (now == nullptr) return;
+                 const float room = kTitleWide - its.wide() - kApart;
+                 const float x = 35 + kApart + std::min(room, juce::GlyphArrangement::getStringWidth(themeOf(*this).text(13), typeOf(*now)));
+                 its.setBounds(Area(x, 55, its.wide(), 19).toNearestInt());
+               },
+               [this, id](Fed &its) {
+                 const Entry *now = desk_.rig().find(id);
+                 its.setVisible(now != nullptr && now->heard());  // else nothing is plugged into it
+                 its.show(desk_.rig().loadedBy() == id);
+               });
   page_ = std::min(page_, all.size() - 1);
   const Page &page = all[page_];
   const auto middle = [this] { return extra() / 2; };
@@ -96,20 +147,18 @@ void Panel::buildBlock(const Entry &block) {
                  [=, this](Thrown &its) { its.show(at(each.control)); });
 
   // the drawn footswitches, then the block's own
-  float x = kFootX - 84 * static_cast<float>(page.feet.size());
-  for (const size_t k : page.feet) {
+  for (const auto &[k, x, width] : page.feet) {
     const Control &control = block.controls[k];
     auto foot = std::make_unique<Foot>(control.name);
-    foot->onClick = [this, id, k, at, count = control.positions.size()] {
+    foot->onClick = [this, id, k = k, at, count = control.positions.size()] {
       desk_.turn(id, k, (juce::roundToInt(at(k)) + 1) % count);
       refresh();
     };
-    part<Foot>(std::move(foot), [=, this](Foot &its) { its.centre({x, 189 + middle()}, 84); },
-               [=, this, name = control.name, places = control.positions](Foot &its) {
+    part<Foot>(std::move(foot), [=, this, x = x, width = width](Foot &its) { its.centre({x, 189 + middle()}, width); },
+               [k = k, at, name = control.name, places = control.positions](Foot &its) {
                  const int place = juce::roundToInt(at(k));
                  its.show(place > 0, {name, places[place]});
                });
-    x += 84;
   }
   auto foot = std::make_unique<Foot>("On");
   foot->onClick = [this, id] {
@@ -148,9 +197,14 @@ void Panel::buildBlock(const Entry &block) {
     quality->button(0).setTooltip("As the whole chain is set");
     quality->button(1).setTooltip("Worked out at twice the rate: the cleanest treble");
     quality->button(2).setTooltip("A bit over half the work, and less delay. Loud high notes may sound harsher");
+    if (block.onlyHigh())
+      for (const int which : {0, 2}) {
+        quality->button(which).setEnabled(false);
+        quality->button(which).setTooltip("This pedal cuts out in CPU saver, so it always plays in High fidelity");
+      }
     part<OneOf>(std::move(quality), [=, this](OneOf &its) { its.setBounds(Area(34, y + extra(), 270, 28).toNearestInt()); },
                 [this, id](OneOf &its) {
-                  if (const Entry *now = desk_.rig().find(id)) its.show(static_cast<int>(now->quality));
+                  if (const Entry *now = desk_.rig().find(id)) its.show(static_cast<int>(now->onlyHigh() ? Quality::high : now->quality));
                 });
   }
   const bool file = block.kind == Kind::pedal;
@@ -222,18 +276,29 @@ void Panel::buildGuitar() {
   part<Knob>(std::make_unique<Knob>(volume, 40.0f, Knob::Words::under,
                                     [=, this](double place) { set([=, this](Guitar &guitar) { guitar.volume = place; }); }),
              [](Knob &its) { its.centre({548, 160}, 140); },
-             [this](Knob &its) { its.show(desk_.rig().guitar().volume); });
+             [this](Knob &its) {  // buffered, the real guitar's is the only one
+               const Guitar &guitar = desk_.rig().guitar();
+               its.setEnabled(!guitar.buffered());
+               its.show(guitar.buffered() ? 1 : guitar.volume);
+             });
+  auto feels = std::make_unique<Words>(juce::String(), Theme::kHigh, 12.0f);
+  part<Words>(std::move(feels), [this](Words &its) { its.setBounds(Area(34, 286, 208, 66 + extra()).toNearestInt()); },
+              [this](Words &its) {
+                const Entry *pedal = desk_.rig().feelsGuitar();
+                its.say(pedal == nullptr ? juce::String()
+                                         : "The " + desk_.rig().nameOf(*pedal) + " reacts to the guitar plugged into it. Choose your pickup and it will here too.");
+              });
 }
 
 void Panel::paintGuitar(juce::Graphics &g) {
   const Theme &theme = themeOf(*this);
   const Rig &rig = desk_.rig();
-  title(g, "Guitar", "Before everything else in the chain", Theme::kText2, 400);
+  title(g, "Guitar", "Before everything else in the chain", Theme::kText2, 400, 400);
   theme.write(g, "Pickup", theme.text(12), Theme::kText2, 34, kBetween - 9, 200);
   theme.write(g, "Volume pot", theme.text(12), Theme::kText2, 262, kBetween - 9, 120);
   const Entry *loads = rig.find(rig.loadedBy());
   const juce::String said = rig.guitar().buffered() ? "Nothing loads your pickup"
-                            : loads != nullptr      ? "Loaded by the " + shortName(loads->name)
+                            : loads != nullptr      ? "Loaded by the " + rig.nameOf(*loads)
                                                     : "Nothing loads it: what comes first has a buffer";
   theme.centred(g, said, theme.text(12), Theme::kText2, 548, 268, 300);
   juce::AttributedString help(kGuitarHelp);
@@ -268,12 +333,12 @@ void Panel::paintNothing(juce::Graphics &g) {
 // ---- drawing ----
 
 void Panel::title(juce::Graphics &g, const juce::String &name, const juce::String &under, juce::uint32 colour,
-                  float width) {
+                  float width, float below) {
   const Theme &theme = themeOf(*this);
   float size = 30;  // a long name is a little smaller, then cut
   while (size > 22 && juce::GlyphArrangement::getStringWidth(theme.title(size), name) > width) size--;
   theme.write(g, name, theme.title(size), Theme::kText, 34, 45, width);
-  theme.write(g, under, theme.text(13), colour, 35, 69, width);
+  theme.write(g, under, theme.text(13), colour, 35, 69, below);
   g.setColour(juce::Colour(Theme::kLine));
   g.fillRect(Area(0, kTitleHigh, kPanelWide, 1));
 }
@@ -294,10 +359,9 @@ void Panel::paint(juce::Graphics &g) {
   const juce::Colour colour = lit ? art::colourOf(look) : juce::Colour(Theme::kText3);
   const size_t count = wrong ? 1 : pages(block->controls, block->bypass).size();
   const float end = count > 1 ? kPanelWide - 40 - 32 * static_cast<float>(count) : kPanelWide - 1;
-  juce::String under = art::wordOf(*block);
-  if (const juce::String more = variant(block->name); more.isNotEmpty()) under << ", " << more;
   art::engrave(g, {330, 8, end - 330, 76}, look, colour.withMultipliedAlpha(lit ? 1.0f : .45f));
-  title(g, shortName(block->name), under, lit ? art::colourOf(look).getARGB() : Theme::kText3, 288);
+  title(g, shortName(block->name), typeOf(*block), lit ? art::colourOf(look).getARGB() : Theme::kText3, kTitleWide,
+        fed_ != nullptr && fed_->isVisible() ? static_cast<float>(fed_->getX()) - kApart - 35 + 1 : kTitleWide);
 
   if (wrong) {
     const juce::String sign = juce::String::charToString(0x25b2) + " ";

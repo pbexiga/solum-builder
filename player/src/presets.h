@@ -33,7 +33,7 @@ class Presets : public PresetDesk {
   void pick(Kind kind, int id);  // which to put in block `id`'s place, or 0: in a new one
   void keepMenu(juce::PopupMenu &menu, Kind kind, const Source &source);  // to put it in the library
   Chain::How how() const;
-  void advanced();
+  void setSeamless(bool on);
 
   const Library &library(Shelf shelf) const override { return shelves_[static_cast<size_t>(shelf)]; }
   const Session &session() const override { return session_; }
@@ -56,7 +56,8 @@ class Presets : public PresetDesk {
 
  private:
   void read(const juce::File &file);
-  void play(const Preset &preset, const juce::File &from, bool answered);
+  void play(const Preset &preset, const juce::File &from, bool answered);  // asks first when it's too much
+  void start(const Preset &preset, const juce::File &from, bool answered);
   void saveThen(std::function<void()> then);
   void refresh();  // the lists and the window
   void attempt(const std::function<void()> &how);  // or say why not

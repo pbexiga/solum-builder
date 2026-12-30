@@ -39,6 +39,7 @@ juce::String placeOf(const juce::File &file, const juce::File &home, const juce:
 
 // The amp and cab files taken out of it, for passing it on: their names stay.
 void leaveFilesOut(Package &holds);
+juce::String print(const Package &holds);  // all that's in it, to compare
 // Of which kind of block (pedal, amp, cab) is one of its files?
 juce::String kindOf(const Package &holds, size_t file);
 

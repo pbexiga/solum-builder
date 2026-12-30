@@ -43,7 +43,7 @@ CardSays saysOf(juce::AudioDeviceManager &cards, const Sound &sound) {
   if (!juce::approximatelyEqual(rate, kRate))
     return {false, "Silent: the card is at " + juce::String(rate / 1000) + " kHz, and the player plays at 48"};
   if (device->getActiveInputChannels().isZero()) return {false, "No input chosen: see Sound card"};
-  return {true, device->getName() + ", " + juce::String(device->getCurrentBufferSizeSamples()) + " samples at a time"};
+  return {true, juce::String(rate / 1000) + " kHz, " + juce::String(device->getCurrentBufferSizeSamples()) + " samples"};
 }
 
 }  // namespace player

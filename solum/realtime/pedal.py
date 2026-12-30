@@ -12,19 +12,24 @@ guitar plugs in, as a render has it (D-096), and the filter that takes the real 
 colour out first, or it would count twice: one for each volume pot, as the pot is part of it.
 """
 
+from collections.abc import Container
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
+from solum.analysis.measures import to_db
 from solum.audio.render import RATE, amp_net, undo_taps
 from solum.bias import bias_trimmers
 from solum.circuit.connectivity import connect
 from solum.circuit.pot import pot_resistances
 from solum.circuit.schema import SCHEMA_VERSION, Circuit, Pot, Switch
 from solum.guides import Pickup, PickupGuide
-from solum.netlist import element_name, input_part
+from solum.netlist import Ac, element_name, input_part
 from solum.realtime.compile import ElementList, compile_circuit, knob_ohms
 from solum.simulate import Simulator
 from solum.units import parse_value
+
+if TYPE_CHECKING:
+    from solum.realtime.bypass import Bypass
 
 FORMAT = "solum pedal"
 # goes up only when a player made before would play the file wrong: it ignores what it doesn't know
@@ -33,6 +38,9 @@ CABLE_M = 3.0  # the lead between a pickup and the pedal, as the starters have
 GUITAR_POTS = ("250k", "500k", "1M")  # the volume pots offered, all audio taper
 GUITAR_TAPER = "A"
 GUITAR_NODE = "IN"  # stands for the pedal's input in a pickup's elements
+# of the pickups, the one that tells the starters apart best: Big Muffs 2 dB, a Rangemaster 4
+TELLING_PICKUP, REACTS_DB = "Tele bridge", 3.0
+REACTS_AT = Ac(start=1000.0, stop=2000.0, per_decade=10)  # its first, 1 kHz, is what's read
 TURN_STEPS = 100  # a knob's turn in the file: every taper bends on one of these (a test checks)
 
 
@@ -80,9 +88,28 @@ def with_pickup(drawn: Circuit, pickup: Pickup) -> Circuit:
     )
 
 
-def player_file(pedal: Pedal, engine: str) -> dict[str, Any]:
+def reacts_to_pickup(sim: Simulator, pedal: Pedal, guide: PickupGuide) -> bool:
+    """Whether a `buffered` circuit's quiet sound at 1 kHz, its knobs as drawn, is clearly louder
+    or softer plugged into a pickup, as a fuzz's mostly is (D-1037)."""
+    if input_part(pedal.circuit) is None:
+        return False
+    pickup = next(p for p in guide.pickups if p.name == TELLING_PICKUP)
+    loud, plugged = (
+        to_db(sim.ac(circuit, REACTS_AT).responses[pedal.output])[0]
+        for circuit in (pedal.circuit, with_pickup(pedal.circuit, pickup))
+    )
+    return bool(abs(plugged - loud) > REACTS_DB)
+
+
+def player_file(
+    pedal: Pedal, engine: str, bypass: "Bypass | None", reacts: bool,
+    fixed: Container[str] = (), saver: bool = True,
+) -> dict[str, Any]:  # fmt: skip
     """What solum-player opens. `pedal`: a `buffered` circuit's. `engine`: the solum-engine
-    version this was checked with (`Library.version`)."""
+    version this was checked with (`Library.version`). `bypass`: the drawn one, or None.
+    `reacts`: `reacts_to_pickup`'s.
+    `fixed`: the switches left out of it, where they are for good (`powered`). `saver`: it plays
+    properly in the player's CPU saver too (`saver_troubles`)."""
     circuit = pedal.circuit
     lines = pedal.elements.text.splitlines()
     guitar, node = input_part(circuit), None
@@ -104,7 +131,10 @@ def player_file(pedal: Pedal, engine: str) -> dict[str, Any]:
         "input": node,
         "output": pedal.probe,
         "knobs": _knobs(circuit),
-        "switches": _switches(circuit),
+        "switches": [s for s in _switches(circuit) if s["ref"] not in fixed],
+        "bypass": {"switch": bypass.switch, "position": bypass.position} if bypass else None,
+        "reacts_to_pickup": reacts,
+        "cpu_saver": saver,
         "elements": "\n".join(lines) + "\n",
     }
 

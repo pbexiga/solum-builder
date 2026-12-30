@@ -1,14 +1,23 @@
 """Plain-text and JSON summaries of simulation results (used by `solum run` and `solum live`)."""
 
 import math
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict
 from typing import Any
 
 from solum.analysis.measures import corner_3db, gain_at, peak
 from solum.analysis.signal import NodeStats
 from solum.circuit.schema import Circuit, Pot, Switch
-from solum.realtime.check import HARD, HARMONICS_DB, LOUD, RESPONSE_DB, TONE, Cost, LiveCheck
+from solum.realtime.check import (
+    HARD,
+    HARMONICS_DB,
+    LOUD,
+    RESPONSE_DB,
+    TONE,
+    Cost,
+    LiveCheck,
+    Trouble,
+)
 from solum.simulate import AcResult, OpResult, TranResult
 from solum.units import format_value
 
@@ -131,6 +140,8 @@ def live_text(check: LiveCheck, circuit: Circuit) -> str:
     lines = ["Can it be played live? Yes."]
     if not check.rested:
         lines.append("  But its resting voltages weren't found: don't trust the figures below.")
+    if check.silent:
+        lines.append("  But nothing comes out of it, wherever its knobs and switches are.")
     lines += ["How close is it to ngspice?", f"  Frequency curve: {_off(check)}"]
     if check.harmonics_db is None:
         lines.append("  Harmonics: nothing comes out with the knobs as drawn.")
@@ -151,12 +162,26 @@ def live_text(check: LiveCheck, circuit: Circuit) -> str:
     lines.append(f"Does it stand hard inputs? ({HARD:g} V, {tried})")
     if not check.troubles:
         lines.append("  Yes: the engine could follow it everywhere.")
-        return "\n".join(lines)
-    lines.append(f"  Not everywhere: {len(check.troubles)} went wrong. The first few:")
-    for t in check.troubles[:MOST_TROUBLES]:
-        what = f"{t.input}: the output was muted" if t.input else "no resting voltages found"
-        lines.append(f"  {what}, with {_set(t.knobs, t.switches, circuit)}")
+    else:
+        lines += _troubles(check.troubles, circuit)
+    if check.saver_troubles:
+        lines.append(
+            "Does it play in solum-player's CPU saver, which works out half as many points?"
+        )
+        lines += _troubles(check.saver_troubles, circuit)
+    elif check.saver_extremes:
+        lines.append("Does it stand them in solum-player's CPU saver?")
+        lines += _troubles(check.saver_extremes, circuit)
+        lines.append("  Nothing someone plays does that: it can be used.")
     return "\n".join(lines)
+
+
+def _troubles(troubles: Sequence[Trouble], circuit: Circuit) -> list[str]:
+    said = [f"  Not everywhere: {len(troubles)} went wrong. The first few:"]
+    for t in troubles[:MOST_TROUBLES]:
+        what = f"{t.input}: the output was muted" if t.input else "no resting voltages found"
+        said.append(f"  {what}, with {_set(t.knobs, t.switches, circuit)}")
+    return said
 
 
 def _off(check: LiveCheck) -> str:

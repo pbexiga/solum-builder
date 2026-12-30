@@ -37,7 +37,7 @@ class Panel : public juce::Component {
   void paintGuitar(juce::Graphics &g);
   void paintNothing(juce::Graphics &g);
   void title(juce::Graphics &g, const juce::String &name, const juce::String &under, juce::uint32 colour,
-             float width);
+             float width, float below);  // `below`: what `under` may take
   const Entry *its() const { return id_ > 0 ? desk_.rig().find(id_) : nullptr; }
   float extra() const { return static_cast<float>(getHeight()) - kPanelHigh; }  // over the drawn height
 
@@ -47,6 +47,7 @@ class Panel : public juce::Component {
   float boxes_ = 0;  // the top of what to add
   juce::String made_;  // what the parts were made for
   std::vector<Placed> parts_;
+  juce::Component *fed_ = nullptr;  // one of them: whether a pedal loads the guitar
 };
 
 }  // namespace player

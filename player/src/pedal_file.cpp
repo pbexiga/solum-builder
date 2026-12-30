@@ -11,13 +11,28 @@ namespace {
 const char *const kFormat = "solum pedal";
 constexpr int kVersion = 1;  // the newest of the file's shapes this player knows
 
+// As the file says, which may be that there's none. A file from before it did: the drawn
+// footswitch labelled Bypass, on in its first position.
+void findBypass(const juce::var &from, PedalFile &out) {
+  const juce::var its = from["bypass"];
+  if (from.hasProperty("bypass") && !its.isObject()) return;
+  for (size_t k = out.knobs; k < out.controls.size(); k++) {
+    const Control &control = out.controls[k];
+    if (control.positions.size() != 2) continue;
+    if (its.isObject() ? control.ref != its["switch"].toString()
+                       : control.kind != "footswitch" || !control.name.trim().equalsIgnoreCase("bypass"))
+      continue;
+    out.bypass = static_cast<int>(k);
+    if (its.isObject()) out.bypassed = json::number(its["position"]) < .5 ? 0 : 1;
+    return;
+  }
+}
+
 PedalFile read(const juce::var &from) {
   PedalFile out;
   out.name = json::text(from, "name");
   for (const juce::var &type : json::list(from, "type")) out.types.add(type.toString());
-  const juce::var circuit = from["circuit"];
-  out.circuit = circuit["id"].toString() + " v" + circuit["version"][0].toString() + "." +
-                circuit["version"][1].toString();
+  out.circuit = from["circuit"]["id"].toString();
   const juce::StringArray engine = juce::StringArray::fromTokens(from["engine"].toString(), ".", "");
   if (engine.size() != 2) throw json::Damaged();
   out.major = engine[0].getIntValue();
@@ -30,6 +45,9 @@ PedalFile read(const juce::var &from) {
   out.knobs = out.controls.size();
   for (const juce::var &each : json::list(from, "switches"))
     out.controls.push_back(readSwitch(each));
+  findBypass(from, out);
+  out.reacts = from["reacts_to_pickup"];
+  out.saver = from.getProperty("cpu_saver", true);  // a file from before doesn't say
   return out;
 }
 

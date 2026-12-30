@@ -217,6 +217,21 @@ def test_the_eq_and_the_cuts_moved_while_it_plays(what: str, tmp_path: Path) -> 
 # ---- quality ----
 
 
+def test_one_that_cant_take_cpu_saver_plays_in_high_fidelity(
+    sim: Simulator, tmp_path: Path
+) -> None:
+    """Whether it's the chain or a preset's pedal that asks for it."""
+    ts = pedal(sim, "ts808", tmp_path)
+    only_high = json.loads(Path(ts["file"]).read_text()) | {"cpu_saver": False}
+    (tmp_path / "high.solum").write_text(json.dumps(only_high))
+    high = ts | {"file": str(tmp_path / "high.solum")}
+    usual = played(tmp_path, clip(), rig(tmp_path, ts))
+    chains = rig(tmp_path, high, quality="cpu saver")
+    assert np.array_equal(played(tmp_path, clip(), chains), usual)
+    own = rig(tmp_path, high | {"quality": "cpu saver"})
+    assert np.array_equal(played(tmp_path, clip(), own), usual)
+
+
 def test_quality_is_the_chains_or_the_pedals_own(sim: Simulator, tmp_path: Path) -> None:
     volts = through_pedal(sim, "ts808", guitar(), LIGHT)
     volts = through_pedal(sim, "proco-rat", volts)
@@ -255,6 +270,13 @@ def test_after_a_buffer_nothing_loads_the_pickup(
     assert_same(ours, through_pedal(sim, "fuzz-face", 0.1 * guitar()) / OUT)
 
 
+def test_buffered_the_guitars_volume_does_nothing(sim: Simulator, tmp_path: Path) -> None:
+    """The real guitar's is the only one then; this one's place is kept for a pickup."""
+    ts = pedal(sim, "ts808", tmp_path)
+    ours = played(tmp_path, clip(), rig(tmp_path, ts, guitar={"volume": 0.3}))
+    assert np.array_equal(ours, played(tmp_path, clip(), rig(tmp_path, ts)))
+
+
 def test_the_circuits_own_bypass_is_the_blocks(sim: Simulator, tmp_path: Path) -> None:
     """Switched off it still plays: its switch is in the circuit, and its buffer with it."""
     klon = pedal(sim, "klon-centaur-aion-built", tmp_path)
@@ -263,6 +285,42 @@ def test_the_circuits_own_bypass_is_the_blocks(sim: Simulator, tmp_path: Path) -
     theirs = through_pedal(sim, "klon-centaur-aion-built", guitar(), positions={"SW2": 1}) / OUT
     settled = RATE // 4  # its capacitors take their new charge
     assert np.abs(ours[settled:] - theirs[settled:]).max() < 0.01 * np.abs(theirs).max()
+
+
+def test_its_own_bypass_is_the_one_the_file_names(sim: Simulator, tmp_path: Path) -> None:
+    """Whatever its label, and bypassed in its first position."""
+    klon = pedal(sim, "klon-centaur-aion-built", tmp_path)
+    file = json.loads(Path(klon["file"]).read_text())
+    assert file["bypass"] == {"switch": "SW2", "position": 1}
+    turned = [
+        each if each["ref"] != "SW2" else each | {
+            "name": "Stomp", "positions": each["positions"][::-1], "at": 1,
+            "resistors": [r | {"ohms": r["ohms"][::-1]} for r in each["resistors"]],
+        }
+        for each in file["switches"]
+    ]  # fmt: skip
+    other = changed_file(klon["file"], tmp_path / "other.solum", switches=turned,
+                         bypass={"switch": "SW2", "position": 0})  # fmt: skip
+    for on in (True, False):
+        ours = played(tmp_path, clip(), rig(tmp_path, other | {"on": on}))
+        assert np.array_equal(ours, played(tmp_path, clip(), rig(tmp_path, klon | {"on": on})))
+
+
+def test_a_file_that_says_none_has_no_bypass_of_its_own(sim: Simulator, tmp_path: Path) -> None:
+    """Though a switch is called Bypass; one from before files said so goes by that name."""
+    klon = pedal(sim, "klon-centaur-aion-built", tmp_path)
+    file = json.loads(Path(klon["file"]).read_text())
+    del file["bypass"]
+    (tmp_path / "old.solum").write_text(json.dumps(file))
+    none = changed_file(klon["file"], tmp_path / "none.solum", bypass=None)
+    own, old, players = (
+        played(tmp_path, clip(), rig(tmp_path, each | {"on": False}))
+        for each in (klon, klon | {"file": str(tmp_path / "old.solum")}, none)
+    )
+    assert np.array_equal(own, old)
+    ts = pedal(sim, "ts808", tmp_path) | {"on": False}
+    assert_same(players, played(tmp_path, clip(), rig(tmp_path, ts)))  # the player's, a wire
+    assert not np.allclose(own, players, atol=1e-4)
 
 
 # ---- while it plays ----
@@ -389,18 +447,40 @@ def test_nothing_old_is_heard_when_it_comes_back(tmp_path: Path) -> None:
     assert np.abs(ours[RATE:]).max() < 1e-6
 
 
-def test_replaced_it_keeps_the_knobs_of_the_same_name(sim: Simulator, tmp_path: Path) -> None:
-    """Tone and Level are the TS808's and the DS-1's; Distortion too. The Rat has only that one."""
+def changed_file(path: str, to: Path, **fields: Any) -> Json:
+    to.write_text(json.dumps(json.loads(Path(path).read_text()) | fields))
+    return {"kind": "pedal", "file": str(to)}
+
+
+def test_replaced_by_another_pedal_it_starts_as_its_file_has_it(
+    sim: Simulator, tmp_path: Path
+) -> None:
+    """The TS808's Tone and Level are the DS-1's too, by name and by `ref`: that means nothing.
+    Nor does a file that doesn't say which circuit it's from."""
+    ts, ds1 = pedal(sim, "ts808", tmp_path), pedal(sim, "boss-ds1", tmp_path)
+    turned = {"controls": {"VR1": 0.8, "VR2": 0.3, "VR3": 0.6}}
+    nameless = changed_file(ts["file"], tmp_path / "nameless.solum", circuit={})
+    for old, new in ((ts, ds1), (nameless, nameless), (ts, nameless)):
+        events = [{"at": 0, "do": "replace", "block": 1, "to": new["file"]}]
+        ours = played(tmp_path, held(), rig(tmp_path, old | turned, events=events))
+        assert np.array_equal(ours, played(tmp_path, held(), rig(tmp_path, new)))
+
+
+def test_replaced_by_the_same_circuit_edited_it_keeps_the_knobs_both_have(
+    sim: Simulator, tmp_path: Path
+) -> None:
+    """One renamed since stays where it was too; one that's new starts where it's drawn."""
     ts = pedal(sim, "ts808", tmp_path)
-    ds1 = pedal(sim, "boss-ds1", tmp_path)
-    refs = {name: {k["name"]: k["ref"] for k in json.loads(Path(p["file"]).read_text())["knobs"]}
-            for name, p in (("ts", ts), ("ds1", ds1))}  # fmt: skip
-    turned = {"Distortion": 0.8, "Tone": 0.3, "Level": 0.6}
-    ts["controls"], there = ({refs[p][n]: at for n, at in turned.items()} for p in ("ts", "ds1"))
-    events = [{"at": 0, "do": "replace", "block": 1, "to": ds1["file"]}]
-    ours = played(tmp_path, held(), rig(tmp_path, ts, events=events))
-    theirs = played(tmp_path, held(), rig(tmp_path, ds1 | {"controls": there}))
-    assert np.array_equal(ours, theirs)
+    file = json.loads(Path(ts["file"]).read_text())
+    circuit = file["circuit"] | {"version": [1, 99]}
+    knobs = {k["ref"]: k for k in file["knobs"]}
+    old = changed_file(ts["file"], tmp_path / "old.solum", knobs=[knobs["VR1"], knobs["VR3"]])
+    edited = [knobs["VR1"] | {"name": "Dirt", "at": 0.1}, knobs["VR2"] | {"at": 0.9}, knobs["VR3"]]
+    new = changed_file(ts["file"], tmp_path / "new.solum", knobs=edited, circuit=circuit)
+    turned = {"controls": {"VR1": 0.8, "VR3": 0.6}}
+    events = [{"at": 0, "do": "replace", "block": 1, "to": new["file"]}]
+    ours = played(tmp_path, held(), rig(tmp_path, old | turned, events=events))
+    assert np.array_equal(ours, played(tmp_path, held(), rig(tmp_path, new | turned)))
 
 
 def test_one_amp_and_one_cab(sim: Simulator, tmp_path: Path) -> None:

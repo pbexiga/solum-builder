@@ -17,10 +17,15 @@ It's JSON, UTF-8, about 10 KB.
 | `output` | the node the amp is on |
 | `knobs` | each knob: below |
 | `switches` | each drawn switch: below |
+| `bypass` | the circuit's own bypass: `switch`, the footswitch's `ref`, and `position`, the one where the pedal is bypassed (0 the first). `null` when it has none |
+| `reacts_to_pickup` | whether its quiet sound at 1 kHz changes by more than 3 dB plugged into a pickup, as a fuzz's does. The player says so while its guitar is buffered |
+| `cpu_saver` | whether it plays properly in the player's CPU saver. `false`: it cuts out there on hard inputs, and the player always plays it in high fidelity. A file without it counts as `true` |
 
 **A knob** has its `ref` (`VR1`; a dual pot is one knob), its `name` as written on the pedal, `at`, where it's drawn (0 to 1), and `resistors`: each one's `name` in the element list and its `ohms`, evenly along the turn from one end to the other. Between two of them the player draws a straight line, which is exact: every taper bends on one.
 
 **A switch** has its `ref` (`SW1`, whatever its poles), its `name`, its `kind` (`toggle`, `selector`, `dip` or `footswitch`), its `positions` by name, `at`, the one it's drawn in (0 the first), and `resistors`: one a contact, with its `ohms` at each position (0.01 shut, 1e12 open). A DIP's positions are every combination of its little switches, the first the lowest bit: with two, *All off*, *1 on*, *2 on*, *1 and 2 on*.
+
+**The bypass** is the footswitch called *Bypass*, or the one chosen when the file was written (D-1038). Bypassed is the position called *Bypassed*, else the second. In a file without the field, the player takes a footswitch named *Bypass*, on in its first position.
 
 **The guitar isn't in it.** The player adds it: a buffered one is `V V_IN <input> 0 0 1`; a pickup is its coil, its cable and its volume pot. They're the player's own, the same for every pedal (`player/data/guitar.json`, which `scripts/player_guitar.py` writes from Solum Builder's pickup guide). So is the filter that takes the real guitar's pickup out.
 

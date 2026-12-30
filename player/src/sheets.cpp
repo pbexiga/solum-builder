@@ -181,7 +181,13 @@ bool Sheet::keyPressed(const juce::KeyPress &key) {
 void Sheet::paint(juce::Graphics &g) {
   const Theme &theme = themeOf(*this);
   theme.window(g, getLocalBounds().toFloat());
-  theme.write(g, title_, theme.title(19, false), Theme::kText, kSide, 40, static_cast<float>(getWidth() - 2 * kSide));
+  const float in = marked_ != 0 ? 24.0f : 0.0f;
+  if (marked_ != 0) {
+    g.setColour(juce::Colour(marked_));
+    g.drawRoundedRectangle(getLocalBounds().toFloat().reduced(.5f), 4, 1);
+    theme.write(g, juce::String::charToString(0x25b2), theme.text(15), marked_, kSide, 39, 20);
+  }
+  theme.write(g, title_, theme.title(19, false), marked_ != 0 ? marked_ : Theme::kText, kSide + in, 40, static_cast<float>(getWidth() - 2 * kSide) - in);
 }
 
 std::unique_ptr<juce::AccessibilityHandler> Sheet::createAccessibilityHandler() {

@@ -12,7 +12,7 @@ constexpr int kMostSteps = 12;          // a sample; usual playing takes 1 or 2
 // opens, an op-amp that slews. It is taken again in finer steps, at about this rate.
 constexpr int kEasySteps = 3;
 constexpr double kFinerRate = 768e3;
-constexpr int kRetrySteps = 200;        // for a sample that ran out of them
+constexpr int kRetrySteps = 400;        // for a sample that ran out of them: ten stages that fail
 // The work is bounded, so that a circuit that can't be solved doesn't take the processor with it:
 // this many steps a sample, on average over a stretch of samples. A BD-2 at 5 V needs up to 14.
 constexpr int kStretch = 128, kStretchSteps = 24 * kStretch;

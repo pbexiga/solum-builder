@@ -104,7 +104,15 @@ TOGGLE, SELECTOR, DIP, FOOT = ("toggle", 3), ("selector", 6), ("dip", 8), ("foot
 @pytest.mark.parametrize("knobs", [3, 4, 5, 6, 7, 8, 10])
 @pytest.mark.parametrize(
     "switches",
-    [[], [TOGGLE], [TOGGLE] * 2, [DIP, TOGGLE, SELECTOR], [FOOT] * 2, [TOGGLE, FOOT]],
+    [
+        [],
+        [TOGGLE],
+        [TOGGLE] * 2,
+        [DIP, TOGGLE, SELECTOR],
+        [FOOT] * 2,
+        [TOGGLE, FOOT],
+        [TOGGLE] + [FOOT] * 3,
+    ],
     ids=lambda kinds: "-".join(kind for kind, _ in kinds) or "none",
 )
 def test_any_number_of_controls_fits(
@@ -192,6 +200,114 @@ def test_the_guitar(sim: Simulator, tmp_path: Path) -> None:
     _, rig = look(tmp_path, blocks, "--press=Guitar", "--press=PAF humbucker",
                   "--turn=Guitar volume:0.7")  # fmt: skip
     assert rig["guitar"] == {"pickup": "PAF humbucker", "pot": "500k", "volume": 0.7}
+
+
+def test_buffered_the_guitars_volume_is_at_ten_and_its_place_kept(
+    sim: Simulator, tmp_path: Path
+) -> None:
+    blocks, guitar = [pedal(sim, "ts808", tmp_path)], {"volume": 0.4}
+
+    def volume(parts: list[Json]) -> tuple[bool, float]:
+        [knob] = [part for part in parts if part["name"] == "Guitar volume"]
+        return knob["enabled"], knob["at"]
+
+    parts, rig = look(tmp_path, blocks, "--press=Guitar", guitar=guitar)
+    assert volume(parts) == (False, 1) and rig["guitar"]["volume"] == 0.4
+    parts, _ = look(tmp_path, blocks, "--press=Guitar", "--press=P-90", guitar=guitar)
+    assert volume(parts) == (True, 0.4)
+
+
+def test_it_says_when_the_first_pedal_reacts_to_the_guitar(sim: Simulator, tmp_path: Path) -> None:
+    """As its file has it; one from before files did says nothing."""
+    fuzz, muff = pedal(sim, "fuzz-face", tmp_path), pedal(sim, "big-muff-pi-v3", tmp_path)
+
+    def said(*blocks: Json, options: tuple[str, ...] = ()) -> str:
+        parts, _ = look(tmp_path, list(blocks), "--press=Guitar", *options)
+        return " ".join(text for text in names(parts, "text") if "reacts" in text)
+
+    assert said(fuzz).startswith("The Fuzz Face reacts to the guitar")
+    assert said(muff | {"on": False}, fuzz).startswith("The Fuzz Face")
+    assert said(pedal(sim, "dallas-rangemaster", tmp_path)).startswith("The Dallas Rangemaster")
+    for blocks in ([muff], [muff, fuzz], [{"kind": "eq"}, fuzz], [amp()], []):
+        assert said(*blocks) == ""
+    assert said(fuzz, options=("--press=PAF humbucker",)) == ""
+    old = json.loads(Path(fuzz["file"]).read_text())
+    del old["reacts_to_pickup"]
+    (tmp_path / "old.solum").write_text(json.dumps(old))
+    assert said(fuzz | {"file": str(tmp_path / "old.solum")}) == ""
+
+
+def test_a_pedal_that_cant_take_cpu_saver_isnt_offered_it(sim: Simulator, tmp_path: Path) -> None:
+    ts = pedal(sim, "ts808", tmp_path)
+    only_high = json.loads(Path(ts["file"]).read_text()) | {"cpu_saver": False}
+    (tmp_path / "high.solum").write_text(json.dumps(only_high))
+
+    def offered(block: Json) -> list[bool]:
+        parts, _ = look(tmp_path, [block])
+        return [
+            next(part["enabled"] for part in parts if part["name"] == name)
+            for name in ("Default", "High fidelity", "CPU saver")
+        ]
+
+    assert offered(ts) == [True, True, True]
+    assert offered(ts | {"file": str(tmp_path / "high.solum")}) == [False, True, False]
+
+
+def test_a_pedal_that_reacts_says_whether_it_loads_the_guitar(
+    sim: Simulator, tmp_path: Path
+) -> None:
+    fuzz, ts = pedal(sim, "fuzz-face", tmp_path), pedal(sim, "ts808", tmp_path)
+    paf = {"pickup": "PAF humbucker"}
+
+    def said(blocks: list[Json], opened: str, **more: Any) -> list[str]:
+        parts, _ = look(tmp_path, blocks, f"--press={opened}", **more)
+        return [t for t in names(parts, "text") if t in ("Buffered input", "Loads the guitar")]
+
+    face, screamer = "Fuzz Face (AC128)", "Ibanez TS808 Tube Screamer"
+    assert said([fuzz], face) == ["Buffered input"]
+    assert said([fuzz], face, guitar=paf) == ["Loads the guitar"]
+    assert said([ts, fuzz], face, guitar=paf) == ["Buffered input"]
+    assert said([ts | {"on": False}, fuzz], face, guitar=paf) == ["Loads the guitar"]
+    assert said([fuzz | {"on": False}], face, guitar=paf) == []
+    assert said([ts], screamer, guitar=paf) == []
+
+
+def test_the_guitars_volume_in_the_chain(sim: Simulator, tmp_path: Path) -> None:
+    """There with a pickup chosen, and the same one as in the guitar's panel."""
+    blocks, name = [pedal(sim, "fuzz-face", tmp_path)], "Guitar volume in the chain"
+    parts, _ = look(tmp_path, blocks)
+    assert name not in names(parts, "knob")
+    guitar = {"pickup": "PAF humbucker", "volume": 0.4}
+    parts, rig = look(tmp_path, blocks, f"--turn={name}:0.7", "--press=Guitar", guitar=guitar)
+    assert rig["guitar"]["volume"] == 0.7
+    places = [part["at"] for part in parts if part["name"] in (name, "Guitar volume")]
+    assert places == [0.7, 0.7]
+
+
+def test_a_double_click_is_its_footswitch(sim: Simulator, tmp_path: Path) -> None:
+    ts, own = pedal(sim, "ts808", tmp_path), pedal(sim, OWN_BYPASS, tmp_path)
+    blocks = [ts, {"kind": "eq"}, own, amp()]
+    said = look_at(tmp_path, blocks)
+    first, eq, klon, capture = said["heard"]
+    for k, name in enumerate((first, eq, klon, capture)):
+        _, rig = look(tmp_path, blocks, f"--double={name}")
+        assert [each["on"] for each in rig["blocks"]] == [j != k for j in range(4)]
+        _, rig = look(tmp_path, blocks, f"--double={name}", f"--double={name}")
+        assert all(each["on"] for each in rig["blocks"])
+    _, rig = look(tmp_path, blocks, f"--double={klon}")
+    assert rig["blocks"][2]["controls"]["SW2"] == 1
+    for nothing, name in ((blocks, "Guitar"), ([ts | {"out": True}], first)):
+        _, rig = look(tmp_path, nothing, f"--double={name}")
+        assert all(each["on"] for each in rig["blocks"])
+
+
+def test_the_brackets_are_in_a_name_only_to_tell_two_apart(sim: Simulator, tmp_path: Path) -> None:
+    fuzz, klon, aion = (
+        pedal(sim, name, tmp_path) for name in ("fuzz-face", "klon-centaur", "klon-centaur-aion")
+    )
+    assert look_at(tmp_path, [fuzz, aion, aion])["called"] == ["Fuzz Face"] + ["Klon Centaur"] * 2
+    called = look_at(tmp_path, [fuzz, klon, aion])["called"]
+    assert called == ["Fuzz Face", "Klon Centaur", "Klon Centaur (Aion Refractor)"]
 
 
 def test_a_file_that_is_gone(sim: Simulator, tmp_path: Path) -> None:

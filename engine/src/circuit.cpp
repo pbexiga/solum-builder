@@ -67,6 +67,7 @@ class Reader {
       std::vector<std::string> words = words_of(line);
       if (words.empty()) continue;
       Element element(std::move(words));
+      reading_ = element.name();
       if (!names_.insert(element.kind() + element.name()).second) element.fail("is there twice");
       read(element);
       element.done();
@@ -141,6 +142,7 @@ class Reader {
   int port(NodePair read_at, std::vector<Circuit::Flow> flows) {
     circuit_.ports.push_back(read_at);
     circuit_.drives.push_back(std::move(flows));
+    circuit_.owners.push_back(reading_);
     return (int)circuit_.ports.size() - 1;
   }
 
@@ -414,6 +416,7 @@ class Reader {
   std::map<std::string, int> nodes_;
   std::set<std::string> names_;  // each after its kind
   std::vector<std::string> knob_names_;
+  std::string reading_;  // the element's name
   int insides_ = 0;
 };
 

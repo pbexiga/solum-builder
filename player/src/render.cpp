@@ -25,6 +25,7 @@ const char *const kUsage =
     "  --pot=NAME            its volume pot: 250k, 500k or 1M (the pickup's usual one)\n"
     "  --guitar-volume=PERCENT, --turn-guitar=PERCENT  the pot's place, and halfway through\n"
     "  --light               the engine's light mode\n"
+    "  --low-latency         the engine's prompt filters, as the player has them unless told otherwise\n"
     "  --interface=DBU       the interface's input level (12)\n"
     "  --input=DB            the amp's Input (0)\n"
     "  --volume=DB           (0)\n"
@@ -132,6 +133,7 @@ void happen(player::Rig &rig, const juce::var &event, const juce::File &folder) 
   else if (what == "add eq") rig.addEq(static_cast<size_t>(static_cast<int>(to)));
   else if (what == "turn") rig.turn(id, static_cast<size_t>(static_cast<int>(event["control"])), to);
   else if (what == "quality") id > 0 ? rig.setQuality(id, quality()) : rig.setQuality(quality());
+  else if (what == "low latency") rig.setLowLatency(to);
   else if (what == "open")
     rig.load(opened(folder.getChildFile(to.toString())), fade(event));
   else if (what == "new") rig.clear(fade(event));
@@ -172,6 +174,7 @@ void render(const juce::ArgumentList &args) {
     throw std::runtime_error("The input has to be at 48 kHz.");
 
   player::Rig rig;
+  rig.setLowLatency(args.containsOption("--low-latency"));
   rig.chain.setInterfaceLevel(number(args, "--interface", player::kDefaultDbu));
   juce::Array<juce::var> events;
   juce::File folder;

@@ -11,12 +11,16 @@ namespace player {
 class Block {
  public:
   virtual ~Block() = default;
-  // `x`: n samples in place, n at most kBlock. For the audio thread.
+  // `x`: n samples in place, n at most kBlock, or twice that when it's `doubled`. For the audio thread.
   virtual void process(double *x, int n) = 0;
+  // The guitar's cable goes into it: it's given the guitar itself, whatever is before it, and `hear`
+  // makes of those volts, at the player's rate, what `process` takes.
+  virtual bool plugged() const { return false; }
+  virtual void hear(double *, int) {}
   // Puts one of its controls somewhere, by its place in the list it was made with. Any thread.
   virtual void set(size_t control, double place) = 0;
-  // Samples it delays the sound by.
-  virtual int delay() const { return 0; }
+  // It plays at twice the player's rate; the chain takes the sound there and back.
+  virtual bool doubled() const { return false; }
   // Seconds what it last heard can go on sounding: switched off it's played silence for as long,
   // so nothing old comes out when it's switched on again.
   virtual double tail() const { return 0.5; }

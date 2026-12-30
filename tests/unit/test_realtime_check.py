@@ -73,14 +73,15 @@ def test_what_it_says_of_one_it_can() -> None:
     check = LiveCheck(
         rested=True, response_db=0.071, response_hz=20000.0, harmonics_db=1.7,
         drawn=Cost(0.14, 0.17), dearest=Cost(0.2, 0.4), dearest_knobs={"VR1": 1.0}, settings=3,
-        troubles=(Trouble({"VR1": 0.5}, "a 3 kHz sine wave"), Trouble({"VR1": 0.0}, None)),
+        troubles=(Trouble({"VR1": 0.5}, "a 3 kHz sine wave", part="Q2"),
+                  Trouble({"VR1": 0.0}, None)),
     )  # fmt: skip
     said = report.live_text(check, with_pots(1).build())
     assert "within 0.07 dB from 20 Hz to 20 kHz" in said
     assert "within 1.70 dB (more than our 1 dB)" in said
     assert "Knobs as drawn: 14%, 17% in its busiest moment" in said
     assert "with VR1 at 100%" in said
-    assert "a 3 kHz sine wave: the output was muted, with VR1 at 50%" in said
+    assert "a 3 kHz sine wave: the output was muted, with VR1 at 50% (it gave up on Q2)" in said
     assert "no resting voltages found, with VR1 at 0%" in said
     assert report.live_summary(check)["playable"] is True
 

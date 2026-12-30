@@ -19,7 +19,7 @@ extern "C" {
  * a circuit plays differently. So a library does for whatever was made with the same first number
  * and the same second or an earlier one. */
 #define SOLUM_ENGINE_MAJOR 1
-#define SOLUM_ENGINE_MINOR 1
+#define SOLUM_ENGINE_MINOR 2
 
 #define SOLUM_ENGINE_WARP_TAPS 32
 
@@ -28,6 +28,11 @@ extern "C" {
  * parts, and below 88.2 kHz the treble put right up to 12 kHz only. Loud high notes get more
  * false tones than in normal mode. Give the warp filter's designer the same value. */
 #define SOLUM_ENGINE_LIGHT (-1)
+
+/* For `oversampling` (since 1.2): as 0, with filters that delay the sound by about a tenth as much:
+ * 0.06 ms at 48 kHz where the usual ones take 0.65. As loud at every frequency, and their price is
+ * the highest treble a touch later than the rest: 0.01 ms at 10 kHz, 0.04 at 15, 0.12 at 20. */
+#define SOLUM_ENGINE_LOW_LATENCY (-2)
 
 typedef struct solum_engine solum_engine;
 typedef struct solum_engine_warp solum_engine_warp;
@@ -53,7 +58,8 @@ SOLUM_ENGINE_API const char *solum_engine_source(void);
  * separated; see solum_engine_set_probes.
  * `knobs`: names of the resistors that will change, space separated.
  * `rate`: the caller's samples a second. `oversampling`: 1, 2, 0 for the engine's choice
- * (2 below 88.2 kHz), or SOLUM_ENGINE_LIGHT. Never null, unless there is no memory: ask solum_engine_error. */
+ * (2 below 88.2 kHz), SOLUM_ENGINE_LIGHT or SOLUM_ENGINE_LOW_LATENCY. Never null, unless there is
+ * no memory: ask solum_engine_error. */
 SOLUM_ENGINE_API solum_engine *solum_engine_create(const char *elements, const char *probes,
                                                    const char *knobs, double rate,
                                                    int oversampling);
@@ -62,7 +68,8 @@ SOLUM_ENGINE_API void solum_engine_destroy(solum_engine *);
 
 /* Size of the circuit: capacitors and inductors, nonlinear ports. */
 SOLUM_ENGINE_API void solum_engine_size(const solum_engine *, int *states, int *ports);
-/* Samples the oversampling delays the output by, at the caller's rate. */
+/* Samples the oversampling delays the output by, at the caller's rate: with low latency a low
+ * note's, to the nearest one. */
 SOLUM_ENGINE_API int solum_engine_latency(const solum_engine *);
 
 /* Go to the operating point: the circuit powered, with no signal. Call it before the first
@@ -82,6 +89,10 @@ SOLUM_ENGINE_API void solum_engine_read_counts(const solum_engine *, solum_engin
  * failed and went back to rest. It opens by itself a quarter of a second after the last trouble,
  * or at solum_engine_rest. Loudness never sets it off: it isn't a limiter. */
 SOLUM_ENGINE_API int solum_engine_muted(const solum_engine *);
+/* Since 1.2. The element, by its name in the list, that was furthest from settling the last time a
+ * sample couldn't be solved: where to look when a circuit mutes. "" when that hasn't happened since
+ * solum_engine_rest, or the run failed some other way. */
+SOLUM_ENGINE_API const char *solum_engine_trouble(const solum_engine *);
 /* What a small signal hears from the input to a probe (its place in `probes`), at the present
  * point, the delay of the oversampling left out. Not for the audio thread. 0 when it's heard. */
 SOLUM_ENGINE_API int solum_engine_transfer(const solum_engine *, int probe, double hertz,
@@ -102,6 +113,23 @@ SOLUM_ENGINE_API int solum_engine_warp_set_knobs(solum_engine_warp *, const doub
 SOLUM_ENGINE_API int solum_engine_warp_design(solum_engine_warp *, int probe, double *taps);
 /* For a probe that isn't heard now too: it's kept until it is. 0 when there is such a probe. */
 SOLUM_ENGINE_API int solum_engine_set_warp(solum_engine *, int probe, const double *taps);
+
+/* The oversampling by itself (since 1.2), for several circuits in a row: up to twice the rate once,
+ * every engine made at that rate, and down once. They then add one delay between them, and none
+ * hears the filters of the one before. One of these is for one signal: its way up and its way down
+ * each remember what went through them, and may be on two threads at once.
+ * `rate`: the lower one, 44100 or more. `oversampling`: 0 or SOLUM_ENGINE_LOW_LATENCY, for the
+ * filters an engine has with it. Null when it's neither, or there is no memory. */
+typedef struct solum_engine_resampler solum_engine_resampler;
+SOLUM_ENGINE_API solum_engine_resampler *solum_engine_resampler_create(double rate, int oversampling);
+SOLUM_ENGINE_API void solum_engine_resampler_destroy(solum_engine_resampler *);
+/* As if it had heard silence all along. */
+SOLUM_ENGINE_API void solum_engine_resampler_rest(solum_engine_resampler *);
+/* Up and back down, as solum_engine_latency. */
+SOLUM_ENGINE_API int solum_engine_resampler_latency(const solum_engine_resampler *);
+/* `n`: samples at the lower rate, 2 n at the higher. `in` and `out` are not the same place. */
+SOLUM_ENGINE_API void solum_engine_resampler_up(solum_engine_resampler *, const double *in, double *out, int n);
+SOLUM_ENGINE_API void solum_engine_resampler_down(solum_engine_resampler *, const double *in, double *out, int n);
 
 #ifdef __cplusplus
 }

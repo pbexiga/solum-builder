@@ -11,7 +11,8 @@ import pytest
 from solum.audio.ir import load_ir
 from solum.audio.nam import load_nam
 from solum.audio.render import RATE, full_scale_volts, through_amp
-from solum.realtime.native import LIGHT, Samples
+from solum.audio.wav import Audio, write_wav
+from solum.realtime.native import LIGHT, LOW_LATENCY, Samples
 from solum.simulate import Simulator
 from tests.player.playing import (
     CAPTURES,
@@ -23,8 +24,10 @@ from tests.player.playing import (
     pedal_file,
     played,
     refused,
+    run,
     through_paf,
     through_pedal,
+    through_pedals,
 )  # fmt: skip
 
 CAPTURE = CAPTURES / "standard-random.nam"
@@ -68,8 +71,7 @@ def guitar() -> Samples:
 def test_pedals_an_amp_and_a_cab_in_any_order(sim: Simulator, tmp_path: Path) -> None:
     """A pedal after the amp and the cab before it, the same pedal twice, and the amp's Output."""
     x = guitar()
-    volts = through_pedal(sim, "ts808", x)
-    volts = through_pedal(sim, "ts808", volts)
+    volts = through_pedals(sim, ["ts808", "ts808"], x)
     volts = through_cab(volts)
     volts = through_pedal(sim, "klon-centaur", volts)
     volts = amped(volts, -3.0, -9.0)
@@ -208,9 +210,6 @@ def test_the_eq_and_the_cuts_moved_while_it_plays(what: str, tmp_path: Path) -> 
     assert np.abs(ours[RATE:] - ends[RATE:]).max() < 1e-3 * np.abs(ends).max()
     assert np.abs(ours[RATE:] - was[RATE:]).max() > 0.01 * np.abs(was).max()
 
-    def steps(y: Samples) -> float:
-        return float(np.abs(np.diff(y[RATE // 4 :])).max())
-
     assert steps(ours) < 1.15 * max(steps(was), steps(ends))
 
 
@@ -241,6 +240,117 @@ def test_quality_is_the_chains_or_the_pedals_own(sim: Simulator, tmp_path: Path)
     assert_same(ours, volts / OUT)
 
 
+def test_low_latency_is_every_pedals_but_those_in_cpu_saver(sim: Simulator, tmp_path: Path) -> None:
+    volts = through_pedal(sim, "ts808", guitar(), LOW_LATENCY)
+    saver = through_pedal(sim, "proco-rat", volts, LIGHT)
+    ts, rat = pedal(sim, "ts808", tmp_path), pedal(sim, "proco-rat", tmp_path, quality="cpu saver")
+    ours = played(tmp_path, clip(), rig(tmp_path, ts, rat), "--low-latency")
+    assert_same(ours, saver / OUT)
+
+
+def test_changes_in_quick_order_are_the_same_on_any_number_of_cores(
+    sim: Simulator, tmp_path: Path
+) -> None:
+    """A pedal pressed on and moved a millisecond later: its fade turns back and ends on the edge of
+    a buffer."""
+    klon = pedal(sim, "klon-centaur", tmp_path)
+    ts = pedal(sim, "ts808", tmp_path, quality="cpu saver")
+    events = [
+        {"at": 0.505, "do": "on", "block": 3, "to": False},
+        {"at": 0.545, "do": "on", "block": 3, "to": True},
+        {"at": 0.546, "do": "move", "block": 3, "to": 0},
+        {"at": 0.56, "do": "low latency", "to": True},
+    ]
+    chain = rig(tmp_path, klon, {"kind": "eq"}, ts, events=events)
+    one, three = (played(tmp_path, held(), chain, f"--cores={n}") for n in (1, 3))
+    assert np.abs(one - three).max() < 1e-6
+
+
+THREE = ["fuzz-face", "boss-ds1", "big-muff-pi-v3"]
+
+
+@pytest.mark.parametrize("cores", [1, 3])
+@pytest.mark.parametrize("mode", [0, LOW_LATENCY])
+def test_pedals_in_a_row_share_one_oversampling(
+    sim: Simulator, mode: int, cores: int, tmp_path: Path
+) -> None:
+    """One bypassed among them, one after them in CPU saver; whoever works it out."""
+    volts = through_pedals(sim, THREE, 0.1 * guitar(), mode)
+    volts = through_pedal(sim, "ts808", volts, LIGHT)
+    off = pedal(sim, "proco-rat", tmp_path, on=False)
+    fuzz, *others = (pedal(sim, name, tmp_path) for name in THREE)
+    chain = [off, fuzz, off, *others, pedal(sim, "ts808", tmp_path, quality="cpu saver")]
+    low = ["--low-latency"] if mode else []
+    ours = played(tmp_path, 0.1 * clip(), rig(tmp_path, *chain), *low, f"--cores={cores}")
+    assert_same(ours, volts / OUT)
+
+
+@pytest.mark.parametrize("low", [False, True])
+def test_the_delay_is_one_for_a_row_of_pedals(sim: Simulator, low: bool, tmp_path: Path) -> None:
+    """Once more after what parts it, and nothing for what's bypassed or in CPU saver."""
+    ts = pedal(sim, "ts808", tmp_path)
+    saver, off, eq = ts | {"quality": "cpu saver"}, ts | {"on": False}, {"kind": "eq"}
+    each = 3 if low else 31
+    for blocks, times in (
+        ([], 0), ([off], 0), ([saver, eq], 0), ([ts], 1), ([ts, off, ts, ts], 1),
+        ([saver, ts, eq], 1),
+        ([ts, eq, ts], 2), ([ts, saver, ts, amp()], 2), ([ts, saver, eq, ts], 3),
+        ([ts, eq | {"on": False}, ts], 1),
+    ):  # fmt: skip
+        source, out = tmp_path / "in.wav", tmp_path / "out.wav"
+        source.write_bytes(write_wav(Audio(RATE, clip())))
+        said = run(
+            str(source), str(out), rig(tmp_path, *blocks), *(["--low-latency"] if low else [])
+        )
+        assert f"delay {times * each} samples" in said.stdout
+
+
+@pytest.mark.parametrize("low", [False, True])
+@pytest.mark.parametrize(
+    "what",
+    ["the first pedal", "the only one off", "the only one on", "the only one removed",
+     "one before an EQ", "the last after an EQ removed", "one among them to CPU saver",
+     "one of CPU saver to high", "an EQ between them", "moved over an EQ", "low latency"],
+)  # fmt: skip
+def test_the_way_changes_under_a_chord(
+    sim: Simulator, what: str, low: bool, tmp_path: Path
+) -> None:
+    """Where the sound is doubled moves: no gap, no jump, and it ends as if it had been so."""
+    ts, klon = pedal(sim, "ts808", tmp_path), pedal(sim, "klon-centaur", tmp_path)
+    eq, saver = {"kind": "eq", "controls": {"mid db": -6}}, {"quality": "cpu saver"}
+    add = {"do": "add pedal", "file": ts["file"]}
+    before, event, after = {
+        "the first pedal": ([eq], add | {"to": 0}, [ts, eq]),
+        "the only one off": ([ts, eq], {"do": "on", "block": 1, "to": False}, [eq]),
+        "the only one on": (
+            [ts | {"on": False}, eq], {"do": "on", "block": 1, "to": True}, [ts, eq]),
+        "the only one removed": ([eq, ts], {"do": "remove", "block": 2}, [eq]),
+        "one before an EQ": ([eq, klon], add | {"to": 0}, [ts, eq, klon]),
+        "the last after an EQ removed": ([ts, eq, klon], {"do": "remove", "block": 3}, [ts, eq]),
+        "one among them to CPU saver": (
+            [ts, klon, ts], {"do": "quality", "block": 2, "to": "cpu saver"},
+            [ts, klon | saver, ts]),
+        "one of CPU saver to high": (
+            [klon | saver], {"do": "quality", "block": 1, "to": "high fidelity"}, [klon]),
+        "an EQ between them": ([ts, klon], {"do": "add eq", "to": 1}, [ts, {"kind": "eq"}, klon]),
+        "moved over an EQ": ([ts, eq, klon], {"do": "move", "block": 1, "to": 1}, [eq, ts, klon]),
+        "low latency": ([ts, eq, klon], {"do": "low latency", "to": not low}, [ts, eq, klon]),
+    }[what]  # fmt: skip
+    x, at, end = held(), RATE // 2, RATE // 5
+    start = ["--low-latency"] if low else []
+    was = played(tmp_path, x, rig(tmp_path, *before), *start)
+    ours = played(tmp_path, x, rig(tmp_path, *before, events=[{"at": 0.5} | event]), *start)
+    ends = ["--low-latency"] if low != (what == "low latency") else []
+    becomes = played(tmp_path, x, rig(tmp_path, *after), *ends)
+    assert np.array_equal(ours[:at], was[:at])
+    assert np.abs(ours[-end:] - becomes[-end:]).max() < 0.02 * np.abs(becomes).max()
+    assert steps(ours) < 1.15 * max(steps(was), steps(becomes))
+    least = [quietest(was), quietest(becomes)]
+    if what == "moved over an EQ":  # it leaves its place, then comes in at the other
+        least.append(quietest(played(tmp_path, x, rig(tmp_path, eq, klon), *start)))
+    assert quietest(ours) > 0.7 * min(least)
+
+
 # ---- the guitar ----
 
 
@@ -253,7 +363,7 @@ def test_the_first_pedal_that_is_on_loads_the_pickup(sim: Simulator, tmp_path: P
     assert_same(alone, theirs)
     before = [rat | {"on": False}, rat | {"out": True}]
     assert_same(played(tmp_path, clip(), rig(tmp_path, *before, fuzz, guitar=paf)), theirs)
-    after = played(tmp_path, clip(), rig(tmp_path, fuzz, rat, guitar=paf))
+    after = played(tmp_path, clip(), rig(tmp_path, fuzz, {"kind": "eq"}, rat, guitar=paf))
     assert_same(after, through_pedal(sim, "proco-rat", theirs * OUT) / OUT)
 
 
@@ -334,6 +444,18 @@ def held() -> Samples:
     return np.asarray(0.3 / full_scale_volts(INTERFACE) / 4 * swell * x)
 
 
+def steps(y: Samples) -> float:
+    """The largest jump from one sample to the next, once the sound has come up."""
+    return float(np.abs(np.diff(y[RATE // 4 :])).max())
+
+
+def quietest(y: Samples) -> float:
+    """Around half a second, where the changes are."""
+    around = y[RATE // 2 - RATE // 10 : RATE // 2 + RATE // 5]
+    cycles = around.reshape(-1, RATE // 50)  # 20 ms, 2 of 110 Hz
+    return float(np.sqrt((cycles**2).mean(axis=1)).min())
+
+
 def changed(sim: Simulator, folder: Path, what: str) -> tuple[list[Json], list[Json], Json]:
     """The chain before a change, the change as events, and the chain it should end as."""
     ts, fuzz = pedal(sim, "ts808", folder), pedal(sim, "fuzz-face", folder)
@@ -378,13 +500,6 @@ def test_a_change_while_it_plays_has_no_gap_and_no_jump(
     if what != "add an EQ":  # a new one is flat
         assert np.abs(ours[at : at + RATE // 10] - before[at : at + RATE // 10]).max() > 1e-4
 
-    def steps(y: Samples) -> float:
-        return float(np.abs(np.diff(y[RATE // 4 :])).max())
-
-    def quietest(y: Samples) -> float:
-        cycles = y[at - RATE // 10 : at + RATE // 5].reshape(-1, RATE // 50)  # 20 ms, 2 of 110 Hz
-        return float(np.sqrt((cycles**2).mean(axis=1)).min())
-
     assert steps(ours) < 1.15 * max(steps(before), steps(ended))
     assert quietest(ours) > 0.7 * min(quietest(before), quietest(ended))
 
@@ -400,7 +515,7 @@ def test_a_footswitch_pressed_quickly(sim: Simulator, tmp_path: Path) -> None:
     assert np.abs(ours[RATE:] - on[RATE:]).max() < 0.01 * np.abs(on).max()
 
 
-@pytest.mark.parametrize("gap", [0.002, 0.007, 0.012])
+@pytest.mark.parametrize("gap", [0.002, 0.007, 0.011, 0.012, 0.05])
 def test_pressed_twice_the_pedal_after_it_is_never_played_twice(
     sim: Simulator, gap: float, tmp_path: Path
 ) -> None:

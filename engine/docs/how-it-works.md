@@ -96,6 +96,19 @@ A charge pump, a boost converter or a 555 driving one switches thousands of time
 
 **What it costs:** next to nothing, a diode's port for a doubler.
 
+## Low latency
+
+Oversampling needs a filter on the way up to twice the rate and another on the way back. The usual ones hold every frequency back by the same 31 samples (0.65 ms at 48 kHz), so nothing is out of step. Six pedals in a row make that 3.9 ms, which some players feel. With `SOLUM_ENGINE_LOW_LATENCY` the filters are as loud at every frequency and as strict above 28 kHz, but let each frequency through as soon as they can (they are *minimum phase*):
+
+| Delay of one pedal, at 48 kHz | 1 kHz | 5 kHz | 10 kHz | 15 kHz | 20 kHz |
+|---|---|---|---|---|---|
+| Usual | 0.65 ms | 0.65 | 0.65 | 0.65 | 0.65 |
+| Low latency | 0.06 ms | 0.06 | 0.07 | 0.10 | 0.18 |
+
+It costs the same, and one pedal's false tones are the same within a decibel. **What it gives up:** the highest treble comes a touch after the rest. And a filter this steep overshoots a sharp edge, this one more than the usual. A pedal whose bias moves with its peaks hears that from a hard fuzz before it: a Fuzz Face straight into a DS-1 comes out 1.5 dB louder, and rougher.
+
+**The cure is one oversampling for the whole row** (`solum_engine_resampler_*`): up to twice the rate, every engine made at that rate, and down once. Nothing overshoots between pedals, and they add one delay between them. solum-player does this ([its reasons and figures](../../player/docs/oversampling.md)).
+
 ## Light mode
 
 A cheaper way to play the same circuit, for slower computers and long chains. The application asks for it when it makes the engine, and a person should choose it, pedal by pedal: the engine never goes there by itself. Normal mode is untouched by it.

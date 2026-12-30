@@ -33,6 +33,8 @@ Pedal::Pedal(PedalFile file, Guitar guitar, Mode mode)
     : Thread("warp filter"),
       file_(std::move(file)),
       guitar_(guitar),
+      doubled_(mode == Mode::high),
+      rate_(doubled_ ? 2 * kRate : kRate),
       controls_([this] {
         std::vector<Control> all = file_.controls;
         if (!pickup()) return all;
@@ -44,16 +46,15 @@ Pedal::Pedal(PedalFile file, Guitar guitar, Mode mode)
   const std::string elements =
       file_.elements + (file_.input.empty() ? std::string() : guitar_.elements(file_.input));
   const std::string names = resistorNames(controls_);
-  const int oversampling = mode == Mode::light ? SOLUM_ENGINE_LIGHT : 0;  // 0: the engine's choice
-  engine_.reset(solum_engine_create(elements.c_str(), file_.output.c_str(), names.c_str(), kRate,
+  const int oversampling = doubled_ ? 0 : SOLUM_ENGINE_LIGHT;  // none at that rate: the chain has it
+  engine_.reset(solum_engine_create(elements.c_str(), file_.output.c_str(), names.c_str(), rate_,
                                     oversampling));
   if (const std::string why = solum_engine_error(engine_.get()); !why.empty()) cantPlay(file_, why);
   designer_.reset(solum_engine_warp_create(elements.c_str(), file_.output.c_str(), names.c_str(),
-                                           kRate, oversampling));
+                                           rate_, oversampling));
   if (const std::string why = solum_engine_warp_error(designer_.get()); !why.empty())
     cantPlay(file_, why);
 
-  delay_ = solum_engine_latency(engine_.get());
   for (size_t k = 0; k < controls_.size(); k++) wanted_[k] = controls_[k].held(controls_[k].at);
   at_ = wanted();
   ohmsAt(at_, ohms_);
@@ -117,7 +118,7 @@ void Pedal::takeNewTaps() {
 
 void Pedal::glide(int samples) {
   bool moved = false;
-  const double share = 1 - std::exp(-samples / (kRate * kGlide));
+  const double share = 1 - std::exp(-samples / (rate_ * kGlide));
   for (size_t k = 0; k < at_.size(); k++) {
     const double to = wanted_[k];
     if (juce::exactlyEqual(at_[k], to)) continue;
@@ -131,13 +132,16 @@ void Pedal::glide(int samples) {
   solum_engine_set_knobs(engine_.get(), ohms_.data());
 }
 
+void Pedal::hear(double *x, int n) {
+  for (int j = 0; j < n; j++) x[j] = unpickup_.processSample(x[j]);
+}
+
 void Pedal::process(double *x, int n) {
   takeNewTaps();
-  if (pickup())
-    for (int j = 0; j < n; j++) x[j] = unpickup_.processSample(x[j]);
-  double out[kBlock];
-  for (int done = 0; done < n; done += kTurnEvery) {
-    const int part = std::min(kTurnEvery, n - done);
+  double out[2 * kBlock];
+  const int every = doubled_ ? 2 * kTurnEvery : kTurnEvery;
+  for (int done = 0; done < n; done += every) {
+    const int part = std::min(every, n - done);
     glide(part);
     solum_engine_process(engine_.get(), x + done, out + done, part);
   }

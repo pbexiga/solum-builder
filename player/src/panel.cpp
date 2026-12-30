@@ -2,6 +2,7 @@
 
 #include "add_block.h"
 #include "art.h"
+#include "quality.h"
 #include "sheets.h"
 
 namespace player {
@@ -122,11 +123,7 @@ void Panel::buildBlock(const Entry &block) {
                  const float x = 35 + kApart + std::min(room, juce::GlyphArrangement::getStringWidth(themeOf(*this).text(13), typeOf(*now)));
                  its.setBounds(Area(x, 55, its.wide(), 19).toNearestInt());
                },
-               [this, id](Fed &its) {
-                 const Entry *now = desk_.rig().find(id);
-                 its.setVisible(now != nullptr && now->heard());  // else nothing is plugged into it
-                 its.show(desk_.rig().loadedBy() == id);
-               });
+               [this, id](Fed &its) { its.show(desk_.rig().loadsFrom(id)); });
   page_ = std::min(page_, all.size() - 1);
   const Page &page = all[page_];
   const auto middle = [this] { return extra() / 2; };
@@ -191,20 +188,9 @@ void Panel::buildBlock(const Entry &block) {
 
   const float y = kPanelHigh - 41;
   if (block.kind == Kind::pedal) {
-    auto quality = std::make_unique<OneOf>(juce::StringArray{"Default", "High fidelity", "CPU saver"}, false, [this, id](int which) {
-      desk_.change([id, which](Rig &rig) { rig.setQuality(id, static_cast<Quality>(which)); });
-    });
-    quality->button(0).setTooltip("As the whole chain is set");
-    quality->button(1).setTooltip("Worked out at twice the rate: the cleanest treble");
-    quality->button(2).setTooltip("A bit over half the work, and less delay. Loud high notes may sound harsher");
-    if (block.onlyHigh())
-      for (const int which : {0, 2}) {
-        quality->button(which).setEnabled(false);
-        quality->button(which).setTooltip("This pedal cuts out in CPU saver, so it always plays in High fidelity");
-      }
-    part<OneOf>(std::move(quality), [=, this](OneOf &its) { its.setBounds(Area(34, y + extra(), 270, 28).toNearestInt()); },
+    part<OneOf>(qualityOf(desk_, block), [=, this](OneOf &its) { its.setBounds(Area(34, y + extra(), 270, 28).toNearestInt()); },
                 [this, id](OneOf &its) {
-                  if (const Entry *now = desk_.rig().find(id)) its.show(static_cast<int>(now->onlyHigh() ? Quality::high : now->quality));
+                  if (const Entry *now = desk_.rig().find(id)) showQuality(its, *now);
                 });
   }
   const bool file = block.kind == Kind::pedal;

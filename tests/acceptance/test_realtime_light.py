@@ -20,7 +20,7 @@ from solum.realtime.check import (
     response_errors,
     tone_errors,
 )
-from solum.realtime.native import LIGHT, Samples
+from solum.realtime.native import LIGHT, LOW_LATENCY, Samples
 from solum.sim.native import NativeNgspice
 from solum.simulate import Simulator
 from tests.acceptance.test_realtime import CORNER_MISSES, LOUDEST
@@ -95,6 +95,16 @@ def test_false_tones(sim: Simulator, path: Path) -> None:
         assert false < FALSE_TONES_DB
     else:
         assert false == pytest.approx(miss, abs=1.0)
+
+
+@pytest.mark.parametrize("path", STARTERS, ids=lambda p: p.stem)
+def test_low_latency_has_no_more_false_tones(sim: Simulator, path: Path) -> None:
+    """Than normal mode, pedal by pedal (D-1044): any to speak of within a decibel."""
+    usual, prompt = (
+        false_tones(Player(sim, load_circuit(path), rate=RATE, oversampling=mode))
+        for mode in (0, LOW_LATENCY)
+    )
+    assert prompt < max(usual + 1.0, -50.0)
 
 
 def false_tones(player: Player, hertz: int = 1340) -> float:

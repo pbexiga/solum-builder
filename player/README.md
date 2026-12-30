@@ -58,7 +58,7 @@ A preset has everything in it, so it opens on any computer with solum-player.
   - *Take out* is as if you pulled its cables and joined them. Nothing of it is heard, its buffer neither, but it keeps its place and its knobs, in the preset too, until you *Put back*.
   - *Remove* deletes it from the chain.
 - **Replace...** with another pedal, and that one starts as its file has it. With the same circuit, changed in Solum Builder and written again, your knobs stay where they are. It's known by the name of its circuit's file, so a renamed one counts as another pedal.
-- **Quality:** *CPU saver* takes a bit over half the work, and 31 samples less delay. Loud high notes get more false tones: the harder a circuit clips, the more you may hear, and on a mild overdrive perhaps nothing ([where to listen](../engine/docs/how-it-works.md#light-mode)). *Default* is what the whole chain is set to, in *Advanced*.
+- **Quality:** *CPU saver* takes a bit over half the work, and adds no delay. Loud high notes get more false tones: the harder a circuit clips, the more you may hear, and on a mild overdrive perhaps nothing ([where to listen](../engine/docs/how-it-works.md#light-mode)). *Default* is what the whole chain is set to, in *Advanced*.
 
 **The amp's and the cab's boxes** work whichever block is open. The amp's *5-band EQ* comes after the capture, with the sliders of a Mesa/Boogie: 12 dB either way at 80, 240, 750, 2200 and 6600 Hz, and a switch to hear it without them. The cab has a *Low cut* and a *High cut*, off at the end of their ranges. A double click puts any slider back.
 
@@ -68,11 +68,13 @@ A preset has everything in it, so it opens on any computer with solum-player.
 - **Guitar volume**: leave your real one at 10 and turn this one, and a fuzz cleans up as it does with a guitar plugged straight in. Your real one only turns the level down. *Buffered*, this one does nothing and is greyed out.
 
 **Along the bottom:** the player's load, and at the right how busy the whole computer is. They're different things: at 100 % of the player's the sound breaks up, even if the rest of the computer is idle. Click the line to count again.
+- **Delay** is from the guitar to the speakers. Click it to see where it comes from: the sound card, in and out, as its driver says, and the chain. *Details* has each block's. Pedals in a row share one; a pedal in CPU saver, an EQ or an amp between them parts the row ([why](docs/oversampling.md)).
 - **Cores** beside the load are those working the sound out now. In amber, with a mark: the system didn't give the player the others (*Advanced* says more).
 - **When it's too much:** *Nearly full* in amber, *Breaking up* in red, and if it goes on the player fades the sound out and says so. A larger buffer, *CPU saver*, or fewer pedals help, and so can another order: a compressor costs less first than last. Hold the mouse over a block to see what it takes.
 - **A preset that wouldn't keep up here** asks before it opens. The first time a long one is opened takes a moment more, as it's timed.
 
-**Advanced:** the whole chain's quality, *High fidelity* or *CPU saver*, saved with the preset; and what stays with this computer. **Processor cores** is best left at *Automatic*: a heavy chain is shared between two or three, with the same sound and delay. The system has to give them the priority that sound needs. On Linux that's `rtkit`, which desktops with PipeWire have, for a player started from the desktop, not over ssh. A Mac gives it by itself, and only its performance cores count. Without that priority the player uses one core and says so there.
+**Advanced:** the whole chain's quality, *High fidelity* or *CPU saver*, and each pedal's own, which can be set on the pedal too, all saved with the preset; and what stays with this computer. **Processor cores** is best left at *Automatic*: a heavy chain is shared between two or three, with the same sound and delay. The system has to give them the priority that sound needs. On Linux that's `rtkit`, which desktops with PipeWire have, for a player started from the desktop, not over ssh. A Mac gives it by itself, and only its performance cores count. Without that priority the player uses one core and says so there.
+- **Low latency** (on unless you turn it off): pedals in *High fidelity* add 0.06 ms of delay instead of 0.65, however many there are in a row. The very highest treble, above 10 kHz, comes a touch later than the rest. Turn it off if you're recording and will blend the sound with a clean track of the same guitar: every frequency is then delayed exactly the same, so the two can be lined up. It's kept with this computer, not in the preset.
 
 ## How it works
 
@@ -82,7 +84,8 @@ A preset has everything in it, so it opens on any computer with solum-player.
 | `preset`, `source.h` | the `.solumpreset` file ([its shape](docs/solumpreset-file.md)), and finding the files that aren't in one (D-1028) |
 | `library`, `shelf.h` | one shelf of the library, a folder of presets, pedals, amps or cabs: groups, stars, renaming, moving, the trash (D-1031, D-1033); what the four are called |
 | `session` | which preset is playing, and whether something in it isn't saved |
-| `chain` | plays them: the sound card's samples to volts, the blocks in order, each fading as it comes and goes, the volume |
+| `chain` | plays them: the sound card's samples to volts, the blocks in order, each fading as it comes and goes, the volume; and where pedals in a row are played at twice the rate ([why](docs/oversampling.md)) |
+| `doubler` | the way up to twice the rate and back, by solum-engine's filters (D-1046) |
 | `block.h` | what a block is |
 | `pedal` | solum-engine with its knobs gliding, its switches thrown and its warp filter |
 | `pedal_file`, `control`, `json.h` | the `.solum` file ([its shape](docs/solum-file.md)); a knob or a switch and its resistors |
@@ -97,6 +100,7 @@ A preset has everything in it, so it opens on any computer with solum-player.
 | `trial` | what a chain would cost, before it's played |
 | `workgroup` | the threads a Mac runs together for the sound card, which the team's have to join (`workgroup.mm`; Linux has none) |
 | `computer` | what's asked of the system: real cores, real-time priority, its CPU and memory |
+| `delay` | the window behind *Delay*: where it comes from (D-1044) |
 | `sound`, `sound_card` | the rig at the sound card; choosing the card |
 | `app`, `window` | the program; the window as a whole: what's where, what's remembered, the menus |
 | `desk.h` | what the window's parts ask of it. A part shows the rig and changes it only through here |
@@ -111,6 +115,7 @@ A preset has everything in it, so it opens on any computer with solum-player.
 | `add_block` | the boxes of what can be added: in the window under the +, in an empty player, and the pedal's alone when only that is missing |
 | `calm` | whether the system asks for no motion (`calm.mm` on a Mac) |
 | `layout` | where any number of knobs and switches stand in a panel |
+| `quality.h` | a pedal's own quality, chosen on the pedal and in *Advanced* |
 | `widgets` | a knob, a fader, the drawn switches, a footswitch |
 | `theme`, `art` | every colour, letter and shape (another theme is another one of these); a type's colour, art and icon |
 | `render` | `solum-player-render`: a WAV through the same rig, with no sound card, and changes made to it on the way |

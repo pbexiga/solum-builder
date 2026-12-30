@@ -26,69 +26,235 @@ bool Slot::midway() const {
 
 void Slot::settle() {
   begun_ = true;
-  mix_ = heard_ ? 1 : 0;
+  mix_ = heard_ ? kFadeSamples : 0;
   cross_ = 1;
   across_ = true;
+  for (Doubler &each : steps_) each.clear();
+}
+
+bool Slot::doubled() const {
+  if (silent() && (!heard_ || leaving_)) return false;
+  for (const Slot *each = this;; each = each->from_.get()) {
+    if (each->block->doubled()) return true;
+    if (each->across_) return false;
+  }
+}
+
+void Slot::take(const Lead &lead, const double *guitar, double *out, int n) {
+  const int times = block->doubled() ? 2 : 1;
+  const auto step = [&]() -> Doubler & { return steps_[static_cast<size_t>(lead.way)]; };
+  if (block->plugged() && times > 1) step().up(lead.prompt, guitar, out, n);
+  else if (block->plugged()) std::copy_n(guitar, n, out);
+  else if (times < lead.times) step().down(lead.prompt, lead.x, out, n);
+  else std::copy_n(lead.x, n * times, out);
+}
+
+void Slot::give(const Lead &lead, const double *x, int n) {
+  const int times = block->doubled() ? 2 : 1;
+  if (times < lead.times) steps_[static_cast<size_t>(lead.way)].up(lead.prompt, x, lead.x, n);
+  else std::copy_n(x, n * times, lead.x);
+}
+
+void Slot::feed(const Lead &lead, int n) {
+  const int times = block->doubled() ? 2 : 1;
+  jassert(times <= lead.times);  // a doubled one waits until the chain is
+  if (times > lead.times) return;
+  if (times == lead.times && !block->plugged()) return block->process(lead.x, n * times);
+  double guitar[kBlock], x[2 * kBlock];
+  std::copy_n(lead.guitar, n, guitar);
+  if (block->plugged()) block->hear(guitar, n);
+  take(lead, guitar, x, n);
+  block->process(x, n * times);
+  give(lead, x, n);
 }
 
 // What the block gives, or the one it takes over from until it has. One takes over at a time
 // (`may`), as both are worked out while it does; one that has begun goes on to its end, as leaving
 // off halfway would be a jump.
-void Slot::play(double *x, int n, bool may) {
-  if (across_) return block->process(x, n);
-  if (!may && cross_ <= 0) return from_->play(x, n, false);
-  double before[kBlock];
-  std::copy_n(x, n, before);
-  from_->play(before, n, false);
-  block->process(x, n);
-  for (int j = 0; j < n; j++) {
-    cross_ = std::min(1.0, cross_ + 1.0 / kFadeSamples);
-    x[j] = before[j] + cross_ * (x[j] - before[j]);
+void Slot::play(const Lead &lead, int n, bool may) {
+  if (across_) return feed(lead, n);
+  if (!may && cross_ <= 0) return from_->play(lead, n, false);
+  double before[2 * kBlock];
+  const int all = n * lead.times;
+  std::copy_n(lead.x, all, before);
+  from_->play({before, lead.times, lead.way, lead.prompt, lead.guitar}, n, false);
+  feed(lead, n);
+  for (int j = 0; j < all; j++) {
+    cross_ = std::min(1.0, cross_ + 1.0 / (lead.times * kFadeSamples));
+    lead.x[j] = before[j] + cross_ * (lead.x[j] - before[j]);
   }
-  if (cross_ >= 1) across_ = true;
 }
 
-void Slot::begin(bool &crossing) {
-  if (!begun_) {
-    begun_ = true;
-    if (!across_) mix_ = from_->mix_;
+// While the chain changes its way: the block hears both, and what it gives goes on by both. Nothing
+// takes over meanwhile, so one block is all there is to play.
+void Slot::playBoth(const Lead *leads, const double *news, int n) {
+  Slot *its = this;
+  while (!its->across_) its = its->from_.get();
+  const int times = its->block->doubled() ? 2 : 1, all = n * times;
+  double x[2 * kBlock] = {}, guitar[kBlock], hears[2 * kBlock];
+  std::copy_n(leads[0].guitar, n, guitar);
+  if (its->block->plugged()) its->block->hear(guitar, n);
+  for (int k = 0; k < 2; k++) {
+    its->take(leads[k], guitar, hears, n);
+    for (int j = 0; j < all; j++) x[j] += (k == 0 ? 1 - news[j / times] : news[j / times]) * hears[j];
   }
+  its->block->process(x, all);
+  for (int k = 0; k < 2; k++) its->give(leads[k], x, n);
+}
+
+void Slot::inherit() {
+  if (!begun_ && !across_) mix_ = from_->mix_;
+  begun_ = true;
+  for (Slot *each = this; !each->across_; each = each->from_.get())
+    if (each->cross_ >= 1) {
+      each->across_ = true;
+      break;
+    }
+}
+
+void Slot::begin(bool &crossing, bool ready) {
   const bool heard = !silent() || (heard_ && !leaving_);
-  may_ = !crossing && !across_ && heard;
+  may_ = !crossing && !across_ && heard && ready;
+  comes_ = heard_ && !leaving_ && (ready || !silent());
+  quiet_ = silent() && !comes_;
   crossing = crossing || may_;
 }
 
-void Slot::process(double *x, int n) {
+void Slot::process(const Lead *leads, int count, const double *news, int n) {
   using Clock = std::chrono::steady_clock;
   const auto started = Clock::now();
-  fade(x, n);
+  fade(leads, count, news, n);
   took_ = std::chrono::duration<double>(Clock::now() - started).count();
   const double lasts = n / kRate;
   share_ = share_ + (took_ / lasts - share_) * std::min(1.0, lasts / kShareOver);
 }
 
-void Slot::fade(double *x, int n) {
-  const double to = heard_ && !leaving_ ? 1 : 0;
-  if (silent() && to <= 0) {
+void Slot::fade(const Lead *leads, int count, const double *news, int n) {
+  if (quiet_) {
     if (!across_) {  // nobody hears it: no need to fade
       cross_ = 1;
       across_ = true;
     }
     if (silence_ <= 0) return;
     silence_ -= n;
-    double nothing[kBlock] = {};
-    return block->process(nothing, n);
+    double nothing[2 * kBlock] = {};
+    return block->process(nothing, block->doubled() ? 2 * n : n);
   }
   silence_ = static_cast<int>(block->tail() * kRate);
-  double past[kBlock];
-  std::copy_n(x, n, past);
-  play(x, n, may_);
-  if (mix_ >= 1 && to >= 1) return;
-  const double step = (to > mix_ ? 1.0 : -1.0) / kFadeSamples;
-  for (int j = 0; j < n; j++) {
-    mix_ = std::clamp(mix_ + step, 0.0, 1.0);
-    x[j] = past[j] + mix_ * (x[j] - past[j]);
+  double past[2][2 * kBlock];
+  for (int k = 0; k < count; k++) std::copy_n(leads[k].x, n * leads[k].times, past[k]);
+  if (count > 1) playBoth(leads, news, n);
+  else play(leads[0], n, may_);
+  if (mix_ >= kFadeSamples && comes_) return;
+  const int way = comes_ ? 1 : -1;
+  const auto mixed = [&](double samples) { return std::clamp((mix_ + way * samples) / kFadeSamples, 0.0, 1.0); };
+  for (int k = 0; k < count; k++) {
+    const Lead &lead = leads[k];
+    for (int j = 0; j < n * lead.times; j++) lead.x[j] = past[k][j] + mixed((j + 1.0) / lead.times) * (lead.x[j] - past[k][j]);
   }
+  mix_ = std::clamp(mix_ + way * n, 0, kFadeSamples);
+}
+
+// ---- the way through the slots ----
+
+namespace {
+constexpr int kFill = 64;    // samples until a new way's filters are full
+constexpr int kOver = 240;  // samples it takes to go over to it, long enough for one 31 samples late
+}
+
+void Chain::Wiring::settle(const Slots &slots, bool prompt) {
+  changed_ = -1;
+  Way &its = ways_[now_];
+  its.stretch = {0, -1, prompt};
+  its.ends.clear();
+  look(slots, prompt);
+  if (!changing()) return;
+  now_ = 1 - now_;
+  changed_ = -1;
+}
+
+void Chain::Wiring::look(const Slots &slots, bool prompt) {
+  if (changing()) {
+    if (changed_ < kFill + kOver) return;
+    now_ = 1 - now_;
+    changed_ = -1;
+  }
+  const int count = static_cast<int>(slots.size());
+  const auto at = [&](int k) -> Slot & { return *slots[static_cast<size_t>(k)]; };
+  Stretch wanted{count, -1, prompt};
+  for (int k = 0; k < count; k++)
+    if (at(k).doubled()) {
+      wanted.first = std::min(wanted.first, k);
+      wanted.last = k;
+    }
+  Stretch &now = ways_[now_].stretch;
+  if (wanted == now) return;
+  // nothing's heard of its ends moving past what's silent
+  bool heard = !now.any() || !wanted.any() || now.prompt != wanted.prompt;
+  for (int k = 0; k < count && !heard; k++) heard = now.holds(k) != wanted.holds(k) && !at(k).silent() && !at(k).doubled();
+  if (!heard) {
+    now = wanted;
+    return;
+  }
+  if (std::any_of(slots.begin(), slots.end(), [](const auto &slot) { return slot->midway(); })) return;
+  Way &next = ways_[1 - now_];
+  next.stretch = wanted;
+  next.ends.clear();
+  for (const auto &slot : slots)
+    for (Slot *each = slot.get();; each = each->from_.get()) {
+      each->clearSteps(static_cast<int>(1 - now_));
+      if (each->across_) break;
+    }
+  changed_ = 0;
+}
+
+void Chain::Wiring::follow(const Slots &from, const Slots &to) {
+  Stretch &now = ways_[now_].stretch;
+  if (!now.any()) return;
+  const auto place = [&](int slot) {
+    const Slot *its = from[static_cast<size_t>(slot)].get();
+    return static_cast<int>(std::find_if(to.begin(), to.end(), [&](const auto &each) { return each.get() == its || each->replaces(its); }) - to.begin());
+  };
+  now.first = place(now.first);
+  now.last = place(now.last);
+}
+
+void Chain::Wiring::begin(const double *x, int n) {
+  std::copy_n(x, n, guitar_);
+  std::copy_n(x, n, ways_[now_].x);
+  if (!changing()) return;
+  std::copy_n(x, n, ways_[1 - now_].x);
+  for (int j = 0; j < n; j++) news_[j] = std::clamp(static_cast<double>(changed_ + j + 1 - kFill) / kOver, 0.0, 1.0);
+}
+
+void Chain::Wiring::stage(const Slots &slots, int slot, int at, int n) {
+  Lead leads[2];
+  const int count = changing() ? 2 : 1;
+  const size_t which[] = {now_, 1 - now_};
+  for (int k = 0; k < count; k++) {
+    Way &way = ways_[which[k]];
+    const Stretch &its = way.stretch;
+    if (its.any() && slot == its.first) way.ends.up(its.prompt, way.x + at, way.doubled + 2 * at, n);
+    const bool in = its.holds(slot);
+    leads[k] = {in ? way.doubled + 2 * at : way.x + at, in ? 2 : 1, static_cast<int>(which[k]), its.prompt, guitar_ + at};
+  }
+  slots[static_cast<size_t>(slot)]->process(leads, count, news_ + at, n);
+  for (int k = 0; k < count; k++) {
+    Way &way = ways_[which[k]];
+    const Stretch &its = way.stretch;
+    if (its.any() && slot == its.last) way.ends.down(its.prompt, way.doubled + 2 * at, way.x + at, n);
+  }
+}
+
+void Chain::Wiring::end(double *x, int n) {
+  const double *old = ways_[now_].x;
+  if (!changing()) {
+    std::copy_n(old, n, x);
+    return;
+  }
+  const double *fresh = ways_[1 - now_].x;
+  for (int j = 0; j < n; j++) x[j] = old[j] + news_[j] * (fresh[j] - old[j]);
+  changed_ += n;
 }
 
 // ---- the chain ----
@@ -154,30 +320,50 @@ void Chain::takeSlots() {
     }
   }
   if (!waiting_) return;
-  for (const auto &slot : playing_)
-    if (slot->leaving_ && !slot->silent()) return;
+  Wiring &wiring = wirings_[wired_];
+  if (wiring.changing()) return;
+  for (size_t k = 0; k < playing_.size(); k++)  // silent, and no end of the stretch, which `look` moves away from it
+    if (playing_[k]->leaving_ && (!playing_[k]->silent() || wiring.ends(static_cast<int>(k)))) return;
+  wiring.follow(playing_, coming_);
   std::swap(playing_, coming_);
   waiting_ = false;
-  if (!started_)
-    for (const auto &slot : playing_) slot->settle();
+  if (started_) return;
+  for (const auto &slot : playing_) slot->settle();
+  wiring.settle(playing_, prompt_);
 }
 
 void Chain::Line::settle() const {
   for (const auto &slot : slots) slot->settle();
 }
 
-void Chain::play(const Slots &slots, Levels &levels, double *x, int n) {
+void Chain::play(const Slots &slots, Levels &levels, Wiring &wiring, double *x, int n) {
   levels.guitar.process(x, n);
-  bool crossing = std::any_of(slots.begin(), slots.end(), [](const auto &slot) { return slot->midway(); });
-  for (const auto &slot : slots) slot->begin(crossing);
+  for (const auto &slot : slots) slot->inherit();
+  wiring.look(slots, prompt_);
+  bool crossing = wiring.changing() || std::any_of(slots.begin(), slots.end(), [](const auto &slot) { return slot->midway(); });
   const int count = static_cast<int>(slots.size());
-  const Team::Does one = [](const void *of, int stage, double *y, int m) { (*static_cast<const Slots *>(of))[static_cast<size_t>(stage)]->process(y, m); };
+  for (int k = 0; k < count; k++) {
+    Slot &slot = *slots[static_cast<size_t>(k)];
+    slot.begin(crossing, !slot.doubled() || wiring.readyFor(k));
+  }
+  wiring.begin(x, n);
+  struct Row {
+    const Slots &slots;
+    Wiring &wiring;
+    const double *start;
+  };
+  const Row row{slots, wiring, x};
+  const Team::Does one = [](const void *of, int stage, double *y, int m) {
+    const Row &its = *static_cast<const Row *>(of);
+    its.wiring.stage(its.slots, stage, static_cast<int>(y - its.start), m);
+  };
   if (team_ != nullptr && threads_ > 1 && count > 1 && count <= Team::kStages && n > piece_) {
-    team_->run(one, &slots, count, x, n, piece_, threads_);
+    team_->run(one, &row, count, x, n, piece_, threads_);
   } else {
     for (int at = 0; at < n; at += kBlock)
-      for (int stage = 0; stage < count; stage++) one(&slots, stage, x + at, std::min(kBlock, n - at));
+      for (int stage = 0; stage < count; stage++) one(&row, stage, x + at, std::min(kBlock, n - at));
   }
+  wiring.end(x, n);
   levels.volume.process(x, n);
 }
 
@@ -193,12 +379,15 @@ void Chain::cross(double *x, int n) {
     double old[kRun] = {}, fresh[kRun] = {};
     if (crossed_ < ends) {
       std::copy_n(x + done, part, old);
-      play(playing_, *heard_, old, part);
+      play(playing_, *heard_, wirings_[wired_], old, part);
     }
-    if (crossed_ == (dip ? begins : 0)) line_.settle();
+    if (crossed_ == (dip ? begins : 0)) {
+      line_.settle();
+      wirings_[1 - wired_].settle(line_.slots, prompt_);
+    }
     if (!dip || crossed_ >= begins) {
       std::copy_n(x + done, part, fresh);
-      play(line_.slots, *line_.levels, fresh, part);
+      play(line_.slots, *line_.levels, wirings_[1 - wired_], fresh, part);
     }
     for (int j = 0; j < part; j++) {
       crossed_++;
@@ -209,7 +398,7 @@ void Chain::cross(double *x, int n) {
     done += part;
     if (crossed_ < over) continue;
     arrive();
-    if (done < n) play(playing_, *heard_, x + done, n - done);
+    if (done < n) play(playing_, *heard_, wirings_[wired_], x + done, n - done);
     return;
   }
 }
@@ -217,6 +406,7 @@ void Chain::cross(double *x, int n) {
 void Chain::arrive() {
   std::swap(playing_, line_.slots);
   std::swap(heard_, line_.levels);
+  wired_ = 1 - wired_;
   crossing_ = false;
 }
 
@@ -225,12 +415,13 @@ void Chain::process(double *x, int n) {
   if (another && !started_) {  // nothing has been heard yet: no need to fade
     line_.settle();
     arrive();
+    wirings_[wired_].settle(playing_, prompt_);
     another = false;
   }
   if (!another) takeSlots();
   volts_.process(x, n);
   if (another) cross(x, n);
-  else play(playing_, *heard_, x, n);
+  else play(playing_, *heard_, wirings_[wired_], x, n);
   mute_.process(x, n);
 }
 

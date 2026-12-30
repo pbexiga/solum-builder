@@ -2,6 +2,7 @@
 #include <juce_core/juce_core.h>
 
 #include <array>
+#include <map>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -118,16 +119,28 @@ class Rig {
   bool saver(const Entry &entry) const;         // a pedal plays in CPU saver
   void setQuality(Quality quality);
   void setAll(Quality quality);  // the same, and no pedal has one of its own
+  // The computer's own, not the preset's: a tenth of the delay in high fidelity (D-1044).
+  bool lowLatency() const { return lowLatency_; }
+  void setLowLatency(bool on);
   double volume() const { return volume_; }  // dB
   void setVolume(double db);
 
   int loadedBy() const { return loaded_; }  // the pedal that loads the pickup chosen; 0: none
+  // Whether this pedal, where it stands, loads the pickup chosen, or would once it's on and put back.
+  bool loadsFrom(int id) const;
   // Buffered: the pedal that would load a pickup, when its file says it sounds clearly different
   // with one, else null.
   const Entry *feelsGuitar() const;
   // Its name without what's in brackets, unless another block's would then be the same.
   juce::String nameOf(const Entry &entry) const;
   int delay() const;         // samples the whole chain delays the sound by; it changes with it
+  // And one block. Pedals in high fidelity with nothing else heard between them share one: it's the
+  // first one's, and `shared` says of each of the others that it's in it.
+  struct Delay {
+    int samples = 0;
+    bool shared = false;
+  };
+  Delay delay(int id) const { return delays().at(id); }
   bool muted(int id) const;  // the engine can't follow this pedal
   double share(int id) const;  // of the time a buffer lasts, that the block takes
   void restart(int id);      // from rest, a muted pedal
@@ -182,6 +195,7 @@ class Rig {
   static int loading(const std::vector<const Entry *> &line, const Guitar &guitar);
   void update(Fade whole = {});
   void prepare();
+  std::map<int, Delay> delays() const;  // by their ids
 
   std::vector<Entry> all_;     // the preset's
   std::array<Entry, 2> pair_;  // the global amp and cab; bare: none
@@ -196,6 +210,7 @@ class Rig {
   std::vector<Entry> blocks_;  // what's heard, for whoever asks
   Guitar guitar_;
   Quality quality_ = Quality::high;
+  bool lowLatency_ = true;
   double volume_ = 0;
   int nextId_ = 1;
   int loaded_ = 0;  // the block that loads the pickup; 0: none

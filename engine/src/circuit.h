@@ -67,6 +67,7 @@ struct Circuit {
     double share = 1;
   };
   std::vector<std::vector<Flow>> drives;
+  std::vector<std::string> owners;  // the element each port is of, by name
   std::vector<double> farads;    // across each port: it needs no state of its own in the matrix
 };
 

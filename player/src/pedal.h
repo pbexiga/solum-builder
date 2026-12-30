@@ -14,8 +14,9 @@
 
 namespace player {
 
-// solum-engine's two modes: light costs about 0.6 times as much, and lets in more false tones.
-enum class Mode { normal, light };
+// High fidelity plays at twice the player's rate; `light`, solum-engine's light mode, at the player's
+// own, for about 0.6 times the cost and with more false tones.
+enum class Mode { high, light };
 
 // A drawn circuit played by solum-engine: the guitar's volts in, the amp's volts out. Its own
 // thread designs the warp filter again when a knob or a switch has moved.
@@ -26,9 +27,11 @@ class Pedal : public Block, private juce::Thread {
   ~Pedal() override;
 
   void process(double *x, int n) override;
+  bool plugged() const override { return pickup(); }
+  void hear(double *x, int n) override;  // the real guitar's own colour taken out
 
   const PedalFile &file() const { return file_; }
-  int delay() const override { return delay_; }
+  bool doubled() const override { return doubled_; }
   // Any thread, the next three. `control`: of the file's
   void set(size_t control, double place) override {
     wanted_[control] = controls_[control].held(place);
@@ -56,12 +59,13 @@ class Pedal : public Block, private juce::Thread {
 
   const PedalFile file_;
   const Guitar guitar_;
+  const bool doubled_;
+  const double rate_;
   const std::vector<Control> controls_;  // the file's, then the guitar's volume when it has a pickup
   std::unique_ptr<solum_engine, Free> engine_;
   std::unique_ptr<solum_engine_warp, Free> designer_;  // only its thread's, once playing
   std::vector<std::atomic<double>> wanted_;            // each control's place
   std::atomic<bool> muted_{false};
-  int delay_ = 0;
 
   // the audio thread's
   juce::dsp::FIR::Filter<double> unpickup_;

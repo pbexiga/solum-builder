@@ -31,7 +31,12 @@ int Words::highAt(int width) const {
   return static_cast<int>(std::ceil(layout.getHeight())) + 1;
 }
 
-void Words::paint(juce::Graphics &g) { laid().draw(g, getLocalBounds().toFloat()); }
+void Words::paint(juce::Graphics &g) {
+  if (!oneLine_) return laid().draw(g, getLocalBounds().toFloat());
+  const Theme &theme = themeOf(*this);
+  const juce::Font font = theme.text(size_);
+  theme.write(g, words_, font, colour_, 0, font.getAscent(), static_cast<float>(getWidth()));
+}
 
 void Tick::paintButton(juce::Graphics &g, bool over, bool) {
   const Theme &theme = themeOf(*this);

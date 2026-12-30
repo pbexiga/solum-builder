@@ -5,7 +5,7 @@ import json
 import math
 import os
 import subprocess
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 import numpy as np
@@ -18,7 +18,7 @@ from solum.guides import pickup_guide
 from solum.netlist import input_part
 from solum.realtime.bypass import called_bypass
 from solum.realtime.check import Player
-from solum.realtime.native import Samples, load_library
+from solum.realtime.native import Resampler, Samples, load_library
 from solum.realtime.pedal import buffered, compile_pedal, player_file, reacts_to_pickup
 from solum.simulate import Simulator
 
@@ -86,6 +86,20 @@ def pedal_file(sim: Simulator, name: str, folder: Path) -> Path:
     path = folder / f"{name}.solum"
     path.write_text(json.dumps(file))
     return path
+
+
+def through_pedals(
+    sim: Simulator, names: Sequence[str], volts: Samples, oversampling: int = 0
+) -> Samples:
+    """Pedals in a row, in high fidelity: up once, each at twice the rate, down once (D-1046)."""
+    filters = Resampler(RATE, oversampling)
+    volts = filters.up(volts)
+    for name in names:
+        circuit = load_circuit(ROOT / "library" / "starters" / f"{name}.json")
+        player = Player(sim, buffered(circuit), rate=2 * RATE)
+        resting = player.play(np.zeros(512))[-1]
+        volts = player.play(volts) - resting
+    return filters.down(volts)
 
 
 def through_pedal(

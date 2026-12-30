@@ -460,6 +460,11 @@ void Rig::setAll(Quality quality) {
   });
 }
 
+void Rig::setLowLatency(bool on) {
+  lowLatency_ = on;
+  chain.setPrompt(on);
+}
+
 void Rig::setGuitar(const Guitar &guitar) {
   const bool same = guitar.pickup == guitar_.pickup && (guitar.buffered() || guitar.pot == guitar_.pot);
   if (!same)
@@ -490,7 +495,7 @@ std::shared_ptr<Pedal> &Rig::pedal(Entry &entry, bool pickup) {
     PedalFile file = *entry.file;
     file.controls = entry.controls;
     out = std::make_shared<Pedal>(std::move(file), pickup ? guitar_ : Guitar{},
-                                  saver(entry) ? Mode::light : Mode::normal);
+                                  saver(entry) ? Mode::light : Mode::high);
   }
   return out;
 }
@@ -506,6 +511,17 @@ int Rig::loading(const std::vector<const Entry *> &line, const Guitar &guitar) {
     if (!each.out && each.kind == Kind::pedal && each.buffered) return 0;
   }
   return 0;
+}
+
+bool Rig::loadsFrom(int id) const {
+  const Entry *its = find(id);
+  if (its == nullptr) return false;
+  Entry on = *its;
+  on.on = true;
+  on.out = false;
+  std::vector<const Entry *> line;
+  for (const Entry &each : blocks_) line.push_back(each.id == id ? &on : &each);
+  return loading(line, guitar_) == id;
 }
 
 const Entry *Rig::feelsGuitar() const {
@@ -585,8 +601,29 @@ void Rig::prepare() {
 
 int Rig::delay() const {
   int out = 0;
+  for (const auto &[id, its] : delays()) out += its.samples;
+  return out;
+}
+
+// As the chain goes: up once to where it's doubled, down once at its end, and down and up again for
+// each block between that isn't.
+std::map<int, Rig::Delay> Rig::delays() const {
+  std::map<int, Delay> out;
+  int last = 0;  // the last one that's doubled
+  const auto doubled = [](const Entry &each) { return each.heard() && each.slot->block->doubled(); };
   for (const Entry &each : blocks_)
-    if (each.heard()) out += each.slot->block->delay();
+    if (doubled(each)) last = each.id;
+  bool begun = false, joined = false;  // `joined`: the way up before this one is counted already
+  for (const Entry &each : blocks_) {
+    Delay &its = out[each.id];
+    const bool goesUp = doubled(each);
+    if (last == 0 || !each.heard() || (!begun && !goesUp)) continue;
+    begun = true;
+    its.shared = goesUp && joined;
+    if (!joined) its.samples = chain.latency();
+    joined = goesUp;
+    if (each.id == last) last = 0;
+  }
   return out;
 }
 
@@ -732,6 +769,7 @@ std::unique_ptr<Rig> Rig::made(const Package &preset) const {
   auto out = std::make_unique<Rig>();
   Rig &fresh = *out;
   fresh.nextId_ = nextId_;
+  fresh.setLowLatency(lowLatency_);
   const juce::var &state = preset.state;
   const juce::var guitar = state["guitar"];
   fresh.guitar_ = guitarCalled(guitar["pickup"].toString(), guitar["pot"].toString(),

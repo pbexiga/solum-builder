@@ -27,6 +27,7 @@ constexpr Care kLight{4, 1, 21000}, kLightAndSlow{4, 2, 12000};
 
 struct Pace {
   int oversampling;
+  bool prompt;  // its filters let each frequency through as soon as they can
   Care care;
 };
 
@@ -34,10 +35,11 @@ Pace checked_pace(double rate, int asked) {
   if (!(rate >= kSlowest) || !std::isfinite(rate))
     throw std::invalid_argument("the rate must be 44100 samples a second or more");
   const bool slow = rate < kFastEnough;
-  if (asked == SOLUM_ENGINE_LIGHT) return {1, slow ? kLightAndSlow : kLight};
+  if (asked == SOLUM_ENGINE_LIGHT) return {1, false, slow ? kLightAndSlow : kLight};
+  if (asked == SOLUM_ENGINE_LOW_LATENCY) return {slow ? 2 : 1, true, {}};
   if (asked < 0 || asked > 2)
-    throw std::invalid_argument("the oversampling must be 0, 1, 2 or light mode's -1");
-  return {asked ? asked : slow ? 2 : 1, {}};
+    throw std::invalid_argument("the oversampling must be 0, 1, 2, light mode's -1 or low latency's -2");
+  return {asked ? asked : slow ? 2 : 1, false, {}};
 }
 
 Circuit read(const char *elements, const char *probes, const char *knobs) {
@@ -50,7 +52,7 @@ class Engine {
       : oversampling_(pace.oversampling),
         own_rate_(rate * oversampling_),
         core_(std::move(circuit), own_rate_, pace.care),
-        half_band_(rate),
+        half_band_(rate, pace.prompt),
         up_(half_band_),
         warps_(core_.probes(), WarpFilter(own_rate_)),
         mute_(rate),
@@ -65,6 +67,7 @@ class Engine {
   const Core &core() const { return core_; }
   bool set_knobs(const double *ohms) { return core_.set_knobs(ohms); }
   bool muted() const { return mute_.muted(); }
+  const char *trouble() const { return core_.trouble(); }
   solum_engine_counts counts() const {
     solum_engine_counts counts = core_.counts();
     counts.mutes = mute_.times();
@@ -184,6 +187,13 @@ struct solum_engine {
   std::unique_ptr<solum::Engine> engine;
   std::string error;
 };
+struct solum_engine_resampler {
+  explicit solum_engine_resampler(const solum::HalfBand &filter)
+      : latency(filter.latency()), up(filter), down(filter) {}
+  int latency;
+  solum::Upsampler up;
+  solum::Downsampler down;
+};
 struct solum_engine_warp {
   std::unique_ptr<solum::WarpDesigner> designer;
   std::string error;
@@ -255,6 +265,7 @@ void solum_engine_read_counts(const solum_engine *e, solum_engine_counts *counts
 }
 
 int solum_engine_muted(const solum_engine *e) { return e->engine->muted(); }
+const char *solum_engine_trouble(const solum_engine *e) { return e->engine->trouble(); }
 
 int solum_engine_transfer(const solum_engine *e, int probe, double hertz, double *re, double *im) {
   const int place = e->engine->place_of(probe);
@@ -292,6 +303,31 @@ int solum_engine_set_warp(solum_engine *e, int probe, const double *taps) {
   if (!e->engine->named(probe)) return 1;
   e->engine->set_warp(probe, taps);
   return 0;
+}
+
+solum_engine_resampler *solum_engine_resampler_create(double rate, int oversampling) {
+  if (!(rate >= solum::kSlowest) || !std::isfinite(rate) ||
+      (oversampling != 0 && oversampling != SOLUM_ENGINE_LOW_LATENCY))
+    return nullptr;
+  try {
+    return new solum_engine_resampler(
+        solum::HalfBand(rate, oversampling == SOLUM_ENGINE_LOW_LATENCY));
+  } catch (const std::exception &) {
+    return nullptr;
+  }
+}
+
+void solum_engine_resampler_destroy(solum_engine_resampler *r) { delete r; }
+void solum_engine_resampler_rest(solum_engine_resampler *r) {
+  r->up.fill(0);
+  r->down.fill(0);
+}
+int solum_engine_resampler_latency(const solum_engine_resampler *r) { return r->latency; }
+void solum_engine_resampler_up(solum_engine_resampler *r, const double *in, double *out, int n) {
+  r->up.process(in, out, n);
+}
+void solum_engine_resampler_down(solum_engine_resampler *r, const double *in, double *out, int n) {
+  r->down.process(in, out, n, 1);
 }
 
 }  // extern "C"

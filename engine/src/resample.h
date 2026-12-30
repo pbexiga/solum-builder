@@ -1,5 +1,6 @@
-// The way up to the engine's own rate and back: a half-band filter, 80 dB down where it must be,
-// flat to 20 kHz. Half its taps are zero, so each direction does a quarter of the work.
+// The way up to the engine's own rate and back: a filter 80 dB down where it must be, flat to
+// 20 kHz. Two with the same loudness curve: one that keeps every frequency in step, and one that
+// lets each through as soon as it can.
 #pragma once
 #include <vector>
 
@@ -9,15 +10,19 @@ constexpr double kTopOfHearing = 20000;
 
 class HalfBand {
  public:
-  explicit HalfBand(double rate);  // the lower one
-  // Up and back down again, in samples at the lower rate.
+  // `rate`: the lower one. `prompt`: minimum phase, for the least delay.
+  HalfBand(double rate, bool prompt);
+  // Up and back down again, in samples at the lower rate: a low note's, to the nearest one.
   int latency() const { return latency_; }
-  // The taps that aren't zero or the middle one's half; they add up to a half.
-  const std::vector<double> &taps() const { return taps_; }
+  // Its even taps and its odd ones; each add up to a half, or nearly so when it's prompt. With
+  // every frequency in step the odd ones are all zero but the middle one: then `odd` is empty,
+  // and each direction does a quarter of the work.
+  const std::vector<double> &even() const { return even_; }
+  const std::vector<double> &odd() const { return odd_; }
 
  private:
   int latency_;
-  std::vector<double> taps_;
+  std::vector<double> even_, odd_;
 };
 
 class Upsampler {
@@ -27,7 +32,7 @@ class Upsampler {
   void process(const double *in, double *out, int n);  // n in, 2 n out
 
  private:
-  std::vector<double> taps_, past_;
+  std::vector<double> even_taps_, odd_taps_, past_;
   int at_ = 0;
 };
 
@@ -38,7 +43,7 @@ class Downsampler {
   void process(const double *in, double *out, int n, int stride);  // 2 n in, n out, spaced out
 
  private:
-  std::vector<double> taps_, even_, odd_;
+  std::vector<double> even_taps_, odd_taps_, even_, odd_;
   int at_ = 0;
 };
 

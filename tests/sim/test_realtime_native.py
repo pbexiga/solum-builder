@@ -13,10 +13,12 @@ import pytest
 from solum.realtime.native import (
     FILES,
     LIGHT,
+    LOW_LATENCY,
     WARP_TAPS,
     Library,
     RealtimeEngine,
     RealtimeError,
+    Resampler,
     Samples,
     load_library,
 )
@@ -310,9 +312,9 @@ def test_a_circuit_it_cant_solve_is_muted(library: Library) -> None:
     a few milliseconds, the work stays bounded, and it plays on a quarter of a second after."""
     usual = sine(220, 0.3, 0.5)
     e, before = lost_at(usual, library)
-    assert e.counts().mutes == 0 and not e.muted
+    assert e.counts().mutes == 0 and not e.muted and e.trouble is None
     out = e.process(sine(3000, 2000, 0.1))[:, 0]
-    assert e.muted
+    assert e.muted and e.trouble == "V1"
     counts = e.counts()
     assert counts.mutes == 1 and counts.unsolved > 1000 and counts.resets == 0
     assert np.abs(out).max() < 12 and not out[RATE // 100 :].any()
@@ -439,6 +441,64 @@ def test_oversampling_is_flat_to_20_khz(rate: float, library: Library) -> None:
     assert e.latency < rate * 1.5e-3
 
 
+@pytest.mark.parametrize("rate", [44100, 48000])
+def test_low_latency_is_as_loud_and_a_tenth_as_late(rate: float, library: Library) -> None:
+    """What an impulse comes out as, with the usual filters and the prompt ones: the same loudness
+    to 20 kHz, and the delay by its phase, as its peak says little (D-1044)."""
+    wire = "V VIN in 0 0 1\nR R1 in out 1\nR R2 out 0 1e6\n"
+    hertz = np.array([100, 1000, 5000, 10000, 15000, 20000])
+    impulse = np.zeros(2048)
+    impulse[0] = 1
+    n = np.arange(len(impulse))
+    turns = np.exp(-2j * np.pi * np.outer(hertz, n) / rate)
+
+    def measured(mode: int) -> tuple[RealtimeEngine, Samples, Samples]:
+        e = playing(wire, library=library, rate=rate, oversampling=mode)
+        out = e.process(impulse)[:, 0]
+        heard = turns @ out
+        return e, np.abs(heard), ((turns @ (n * out)) / heard).real
+
+    usual, loud, late = measured(0)
+    prompt, as_loud, later = measured(LOW_LATENCY)
+    assert 20 * np.log10(as_loud / loud) == pytest.approx(0, abs=0.001)
+    assert late == pytest.approx(usual.latency, abs=0.01)
+    assert prompt.latency == 3
+    assert (later[:3] / rate * 1e3 < 0.08).all()  # ms, up to 5 kHz
+    if rate == 48000:
+        assert later / rate * 1e3 == pytest.approx(
+            [0.061, 0.061, 0.064, 0.075, 0.1, 0.177], abs=1e-3
+        )
+
+
+@pytest.mark.parametrize("mode", [0, LOW_LATENCY])
+def test_the_oversampling_by_itself_is_the_engines(mode: int, library: Library) -> None:
+    """Up, the engine at twice the rate, and down: the same as the engine that does all of it."""
+    x = sine(3000, 2.0, 0.02)
+    alone = Resampler(48000, mode, library)
+    whole = playing(CLIPPER, library=library, rate=48000, oversampling=mode)
+    inner = playing(CLIPPER, library=library, rate=96000)
+    parts = [alone.up(each) for each in np.split(x, 8)]  # it remembers from one block to the next
+    ours = alone.down(inner.process(np.concatenate(parts))[:, 0])
+    assert ours == pytest.approx(whole.process(x)[:, 0], abs=1e-9)
+    assert alone.latency == whole.latency
+
+
+def test_the_oversampling_by_itself_refuses_what_it_cant(library: Library) -> None:
+    for rate, mode in ((22050, 0), (48000, LIGHT), (48000, 2)):
+        with pytest.raises(RealtimeError):
+            Resampler(rate, mode, library)
+
+
+def test_low_latency_changes_nothing_where_there_is_no_oversampling(library: Library) -> None:
+    x = sine(3000, 2.0, 0.02)
+    usual, prompt = (
+        playing(CLIPPER, library=library, rate=96000, oversampling=mode)
+        for mode in (0, LOW_LATENCY)
+    )
+    assert prompt.latency == 0
+    assert np.array_equal(prompt.process(x), usual.process(x))
+
+
 def test_oversampling_is_the_engines_choice(library: Library) -> None:
     assert playing(RC, library=library, rate=48000, oversampling=0).latency > 0
     assert playing(RC, library=library, rate=96000, oversampling=0).latency == 0
@@ -524,9 +584,10 @@ def test_the_version_is_the_headers(library: Library) -> None:
     assert library.version == ".".join(numbers)
 
 
-def test_light_mode_is_the_headers() -> None:
+def test_the_modes_are_the_headers() -> None:
     header = (ENGINE / "solum_engine.h").read_text()
-    assert re.findall(r"#define SOLUM_ENGINE_LIGHT \((-\d+)\)", header) == [str(LIGHT)]
+    for name, mode in (("LIGHT", LIGHT), ("LOW_LATENCY", LOW_LATENCY)):
+        assert re.findall(rf"#define SOLUM_ENGINE_{name} \((-\d+)\)", header) == [str(mode)]
 
 
 @pytest.mark.parametrize("rate", [44100, 48000, 96000])

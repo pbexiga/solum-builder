@@ -180,7 +180,8 @@ def _troubles(troubles: Sequence[Trouble], circuit: Circuit) -> list[str]:
     said = [f"  Not everywhere: {len(troubles)} went wrong. The first few:"]
     for t in troubles[:MOST_TROUBLES]:
         what = f"{t.input}: the output was muted" if t.input else "no resting voltages found"
-        said.append(f"  {what}, with {_set(t.knobs, t.switches, circuit)}")
+        where = f" (it gave up on {t.part})" if t.part else ""
+        said.append(f"  {what}, with {_set(t.knobs, t.switches, circuit)}{where}")
     return said
 
 

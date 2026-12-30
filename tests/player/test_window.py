@@ -268,7 +268,10 @@ def test_a_pedal_that_reacts_says_whether_it_loads_the_guitar(
     assert said([fuzz], face, guitar=paf) == ["Loads the guitar"]
     assert said([ts, fuzz], face, guitar=paf) == ["Buffered input"]
     assert said([ts | {"on": False}, fuzz], face, guitar=paf) == ["Loads the guitar"]
-    assert said([fuzz | {"on": False}], face, guitar=paf) == []
+    for off in ({"on": False}, {"out": True}):  # by its place, as if it were on
+        assert said([fuzz | off], face) == ["Buffered input"]
+        assert said([fuzz | off], face, guitar=paf) == ["Loads the guitar"]
+        assert said([ts, fuzz | off], face, guitar=paf) == ["Buffered input"]
     assert said([ts], screamer, guitar=paf) == []
 
 

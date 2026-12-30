@@ -160,6 +160,16 @@ bool PortSolver::settled(const double *volts, const double *step, const Doubles 
   return true;
 }
 
+int PortSolver::furthest() const {
+  int found = -1;
+  double most = 0;
+  for (int j = 0; j < ports_; j++) {
+    const double moved = std::fabs(work_.step[j]);
+    if (moved > most && conduction(j, block_resistance_) > kConducting) most = moved, found = j;
+  }
+  return found;
+}
+
 int PortSolver::solve_afresh(const double *open, double *volts, double *amps, int most_steps,
                              double tolerance) {
   for (int step = 1; step <= most_steps; step++) {

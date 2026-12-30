@@ -15,6 +15,7 @@ class Words : public juce::Component {
       : colour_(colour), size_(size) { say(words); }
   void say(const juce::String &words);
   juce::String said() const { return words_; }
+  void keepToOneLine() { oneLine_ = true; }  // cut short with dots when there's no room
   int highAt(int width) const;  // needs a theme: only once it's in a window
   void paint(juce::Graphics &g) override;
 
@@ -23,6 +24,7 @@ class Words : public juce::Component {
   juce::String words_;
   juce::uint32 colour_;
   const float size_;
+  bool oneLine_ = false;
 };
 
 // A box to tick, with its words.

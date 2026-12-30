@@ -47,6 +47,9 @@ class Core {
   // The discrete circuit linearised at the present point: just what a small signal hears.
   std::complex<double> transfer(int probe, double hertz) const;
   const solum_engine_counts &counts() const { return counts_; }
+  // The element that was furthest from settling the last time a sample couldn't be solved, since
+  // the last rest(); "" when there was none.
+  const char *trouble() const { return trouble_ < 0 ? "" : owners_[trouble_].c_str(); }
 
  private:
   // One sample's results in `row_`; the ports' in volts_ and amps_, the reactances' in state_.
@@ -76,6 +79,8 @@ class Core {
   double rate_;
   DeviceBank devices_;
   int ports_;
+  std::vector<std::string> owners_;  // by port, the element's name
+  int trouble_ = -1;                 // a port, see trouble()
   Network network_;
   int finer_;                // steps a hard sample is taken in
   Network finer_network_;    // the same circuit at that many times the rate

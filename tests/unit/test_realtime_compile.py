@@ -59,6 +59,16 @@ def test_the_nodes_are_the_nets() -> None:
     assert made.nodes["out"] == "out" and made.nodes["GND"] == "0"
 
 
+def test_each_element_is_known_by_its_part() -> None:
+    b = simple().part("VR1", "pot", "in", "out", "0", value="10k")
+    b.part("D1", "diode", "out", "0", model="1N4148").part(
+        "D2", "diode", "0", "out", model="1N4148"
+    )
+    made = compile_circuit(b.build(), LIBRARY, {})
+    assert made.parts["R_VR1_a"] == made.parts["R_VR1_b"] == "VR1"
+    assert made.parts["D1"] == "D1"  # both are its line
+
+
 def test_a_knob_is_its_pots_two_resistors() -> None:
     b = simple().part("VR1", "pot", "0", "out", "in", value="100k", rotation=0.3, taper="A")
     circuit = b.build()

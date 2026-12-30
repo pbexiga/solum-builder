@@ -19,6 +19,7 @@ from solum.config import load_settings
 
 WARP_TAPS = 32  # SOLUM_ENGINE_WARP_TAPS
 LIGHT = -1  # SOLUM_ENGINE_LIGHT: light mode, as `oversampling` (D-1023)
+LOW_LATENCY = -2  # SOLUM_ENGINE_LOW_LATENCY: normal mode with a tenth of the delay (D-1044)
 PLAIN = "libsolum-engine"
 FILES = {"x86-64-v3": "libsolum-engine-v3"}  # builds that aren't the plain one
 
@@ -77,6 +78,7 @@ _FUNCTIONS: dict[str, tuple[object, tuple[object, ...]]] = {
     "process": (None, (c_void_p, _Doubles, _Doubles, c_int)),
     "read_counts": (None, (c_void_p, POINTER(_Counts))),
     "muted": (c_int, (c_void_p,)),
+    "trouble": (c_char_p, (c_void_p,)),
     "transfer": (c_int, (c_void_p, c_int, c_double, _Doubles, _Doubles)),
     "warp_create": (c_void_p, _CREATE),
     "warp_error": (c_char_p, (c_void_p,)),
@@ -84,6 +86,11 @@ _FUNCTIONS: dict[str, tuple[object, tuple[object, ...]]] = {
     "warp_set_knobs": (c_int, (c_void_p, _Doubles)),
     "warp_design": (c_int, (c_void_p, c_int, _Doubles)),
     "set_warp": (c_int, (c_void_p, c_int, _Doubles)),
+    "resampler_create": (c_void_p, (c_double, c_int)),
+    "resampler_destroy": (None, (c_void_p,)),
+    "resampler_latency": (c_int, (c_void_p,)),
+    "resampler_up": (None, (c_void_p, _Doubles, _Doubles, c_int)),
+    "resampler_down": (None, (c_void_p, _Doubles, _Doubles, c_int)),
 }
 
 
@@ -146,6 +153,35 @@ def _pointer(values: Samples) -> "ctypes._Pointer[c_double]":
 
 def _doubles(values: Iterable[float] | Samples) -> Samples:
     return np.ascontiguousarray(values, dtype=np.float64)
+
+
+class Resampler:
+    """The engine's oversampling by itself, for circuits in a row that share one: `up` to twice the
+    rate, engines made at that rate, and `down` (D-1046). `oversampling`: 0 or `LOW_LATENCY`."""
+
+    def __init__(self, rate: float, oversampling: int = 0, library: Library | None = None) -> None:
+        self._lib = library or load_library()
+        self._handle: int | None = self._lib.resampler_create(rate, oversampling)
+        if self._handle is None:
+            raise RealtimeError("it goes from 44100 samples a second or more, in 0 or LOW_LATENCY")
+        self.latency: int = self._lib.resampler_latency(self._handle)
+
+    def up(self, volts: Samples) -> Samples:
+        x = _doubles(volts)
+        out = np.empty(2 * len(x))
+        self._lib.resampler_up(self._handle, _pointer(x), _pointer(out), len(x))
+        return out
+
+    def down(self, volts: Samples) -> Samples:
+        """An even number of samples."""
+        x = _doubles(volts)
+        out = np.empty(len(x) // 2)
+        self._lib.resampler_down(self._handle, _pointer(x), _pointer(out), len(out))
+        return out
+
+    def __del__(self) -> None:
+        if getattr(self, "_handle", None) is not None:
+            self._lib.resampler_destroy(self._handle)
 
 
 class RealtimeEngine:
@@ -252,6 +288,12 @@ class RealtimeEngine:
     def muted(self) -> bool:
         """The output is muted now: the circuit couldn't be solved."""
         return bool(self._lib.muted(self._handle))
+
+    @property
+    def trouble(self) -> str | None:
+        """The element, by its name in the list, that was furthest from settling the last time
+        since `rest` that a sample couldn't be solved."""
+        return self._lib.trouble(self._handle).decode() or None
 
     def _knob_ohms(self, ohms: Sequence[float]) -> Samples:
         if len(ohms) != len(self.knobs):

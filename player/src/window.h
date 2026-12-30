@@ -9,6 +9,7 @@
 #include "boxes.h"
 #include "computer.h"
 #include "chain_bar.h"
+#include "delay.h"
 #include "desk.h"
 #include "panel.h"
 #include "presets.h"
@@ -24,7 +25,7 @@ inline constexpr int kWide = 1280, kHigh = 780, kLeastWide = 1100, kLeastHigh = 
 // the whole computer is.
 class Status : public juce::SettableTooltipClient, public juce::Component {
  public:
-  explicit Status(Sound &sound) : sound_(sound) {}
+  explicit Status(Sound &sound);
   // `delay`: seconds; under 0: not known. `breakUps`: those the sound card has counted itself.
   void show(CardSays card, double delay, int breakUps, Computer::Use computer);
   juce::String warning() const;  // that the load is near or past what there is, or nothing
@@ -36,11 +37,21 @@ class Status : public juce::SettableTooltipClient, public juce::Component {
   void paint(juce::Graphics &g) override;
   void mouseUp(const juce::MouseEvent &) override;
   juce::String getTooltip() override;
+  void resized() override;
+  std::function<void()> askedDelay;  // where it comes from
 
  private:
+  // "Delay" and its figure: a button.
+  class Delay : public juce::Button {
+   public:
+    Delay() : Button("Delay") {}
+    void paintButton(juce::Graphics &g, bool over, bool down) override;
+    double seconds = -1;  // under 0: not known
+  };
+
   Sound &sound_;
+  Delay delayed_;
   CardSays card_{false, {}};
-  double delay_ = -1;
   int cards_ = 0, before_ = 0;  // the card's count, now and when counting began
   Computer::Use computer_;
 };
@@ -142,6 +153,7 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
   Box amp_{*this, Kind::amp}, cab_{*this, Kind::cab};
   VolumeBox volume_{*this};
   Status status_;
+  DelayWindow delay_{*this};
   AddWindow adding_{*this, [this] { chain_.repaint(); }};
   juce::Rectangle<float> scope_, spectrum_;
   std::unique_ptr<juce::FileChooser> chooser_;

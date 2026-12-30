@@ -58,10 +58,12 @@ class Player:
     engine: RealtimeEngine = field(init=False)
     output: str = field(init=False)  # the net the amp is on
     rested: bool = field(init=False)  # its operating point was found
+    _parts: Mapping[str, str] = field(init=False)  # each element's name → its part's ref
 
     def __post_init__(self) -> None:
         pedal = compile_pedal(self.sim, self.drawn)
         self.circuit, self.output = pedal.circuit, pedal.output
+        self._parts = pedal.elements.parts
         self.engine = RealtimeEngine(
             pedal.elements.text, [pedal.probe], self.rate,
             tuple(knob_ohms(self.circuit)), self.oversampling, library=self.library,
@@ -90,6 +92,11 @@ class Player:
         """What the amp gets for these guitar volts, from rest."""
         self.engine.rest()
         return self.engine.process(volts)[:, 0]
+
+    @property
+    def trouble(self) -> str | None:
+        """The part (its ref) the engine gave up on in the last `play`, if it did."""
+        return self._parts.get(self.engine.trouble or "")
 
 
 def response_errors(player: Player) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
@@ -218,6 +225,7 @@ class Trouble:
     knobs: Mapping[str, float]
     input: str | None  # the input the engine was muted on; None: no operating point there
     switches: Mapping[str, int] = field(default_factory=dict)
+    part: str | None = None  # the part (its ref) the engine gave up on, when it can tell
 
 
 @dataclass(frozen=True)
@@ -274,7 +282,7 @@ def stress(player: Player, setting: Setting, inputs: Mapping[str, Samples]) -> _
         before = player.engine.counts().mutes
         loudest = max(loudest, float(np.ptp(player.play(volts))) / 2)
         if player.engine.counts().mutes > before:
-            troubles.append(Trouble(knobs, name, switches))
+            troubles.append(Trouble(knobs, name, switches, player.trouble))
     return _Stressed(troubles, loudest)
 
 

@@ -85,8 +85,9 @@ It prints `peak 0.71 V, 31 samples late`: 3 dB down at the corner, as it should 
 9. **On x86-64, pick the build.** Load `libsolum-engine`, ask `solum_engine_best_build()`, and load `libsolum-engine-v3` instead if it says `x86-64-v3`.
 
 10. **Light mode** costs about 0.6 times as much and adds no delay: pass `SOLUM_ENGINE_LIGHT` as the `oversampling` of the engine **and** of its designer, instead of 0. It can't be changed on an engine that's made: make another. Let the person choose it, for each circuit: how much is lost depends on the circuit and on what is played ([How it works](how-it-works.md#light-mode)). Since 1.1; a 1.0 library refuses it.
+11. **For playing live, consider low latency:** `SOLUM_ENGINE_LOW_LATENCY` instead of 0, to the engine **and** its designer, for a tenth of the delay ([How it works](how-it-works.md#low-latency)). `solum_engine_latency` is then a low note's, to the nearest sample: a dry signal mixed in can't be lined up exactly by a plain delay. Since 1.2.
 
-Several circuits in a row are several engines, each one's output the next one's input. They don't load each other, so put anything that must (a fuzz straight into a wah) in one list.
+Several circuits in a row are several engines, each one's output the next one's input. Let them share one oversampling with `solum_engine_resampler_create` (since 1.2): make each engine, and its designer, at twice the rate with 0, and go up before the first and down after the last. They don't load each other, so put anything that must (a fuzz straight into a wah) in one list.
 
 ## In a browser
 

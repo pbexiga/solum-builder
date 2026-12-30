@@ -20,7 +20,7 @@ It knows nothing of Solum's circuit files, Python, browsers, plugins, sound card
 | `core` | the circuit at one rate: the operating point, a sample at a time (a hard one in finer steps), and the small signal |
 | `mute` | fades the output out when the circuit can't be solved, and back in when it can |
 | `strain` | how far from its small signal the circuit is being driven |
-| `resample`, `warp` | 2x oversampling, and the filter that puts back the treble a finite rate squeezes, for as long as the circuit isn't strained |
+| `resample`, `warp` | 2x oversampling, with every frequency in step or with the least delay; and the filter that puts back the treble a finite rate squeezes, for as long as the circuit isn't strained |
 | `engine` | the C interface, and the parts above put together |
 | `simd.h` | four doubles at a time |
 
@@ -36,9 +36,15 @@ On x86-64 there are two libraries: `libsolum-engine` runs on any processor, `lib
 
 **Light mode**, for slower computers and long chains, is `SOLUM_ENGINE_LIGHT` as the `oversampling` of both the engine and its warp filter's designer: about 0.6 times the cost, no delay, and more false tones on loud high notes ([what it gives up](docs/how-it-works.md#light-mode)).
 
+**Low latency** is `SOLUM_ENGINE_LOW_LATENCY` in the same place: normal mode with 0.06 ms of delay at 48 kHz instead of 0.65, at the same cost ([what it gives up](docs/how-it-works.md#low-latency)).
+
+**Several circuits in a row** can share one oversampling: go up with `solum_engine_resampler_up`, play engines made at twice the rate, and come down with `solum_engine_resampler_down`. One delay for all of them, and truer after a hard fuzz ([why](docs/how-it-works.md#low-latency)).
+
+When the engine has muted a circuit, `solum_engine_trouble` names the element it gave up on.
+
 ## The version
 
-`solum_engine_version` gives two numbers, now **1.1** (`SOLUM_ENGINE_MAJOR` and `SOLUM_ENGINE_MINOR` in the header). They cover the functions in `solum_engine.h` and the element list below.
+`solum_engine_version` gives two numbers, now **1.2** (`SOLUM_ENGINE_MAJOR` and `SOLUM_ENGINE_MINOR` in the header). They cover the functions in `solum_engine.h` and the element list below.
 
 - **The first goes up** when an application, or an element list, made for the version before would no longer do: a function or a value changed or gone.
 - **The second goes up** when something is added, or a circuit plays differently.

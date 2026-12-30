@@ -272,10 +272,24 @@ def test_advanced_sets_the_whole_chain(sim: Simulator, me: Player, tmp_path: Pat
     said = me.start("--press=Advanced", "--press=CPU saver", blocks=blocks)
     assert_in_place([p for p in me.parts if p["name"] == "Close"], 1280, 780)
     assert said["rig"]["quality"] == "cpu saver"
-    assert "One pedal has its own setting: Ibanez TS808" in me.words()
     said = me.start("--press=Advanced", "--press=All back to default", blocks=blocks)
     assert [block["quality"] for block in said["rig"]["blocks"]] == ["default", "default"]
     assert "All back to default" not in me.buttons()
+
+
+def test_advanced_sets_each_pedal(sim: Simulator, me: Player, tmp_path: Path) -> None:
+    ts, rat = pedal(sim, "ts808", tmp_path), pedal(sim, "proco-rat", tmp_path)
+    press = ("--press=Advanced", "--press=ProCo Rat: CPU saver")
+    said = me.start(*press, blocks=[ts, {"kind": "eq"}, rat])
+    first, _, last = said["rig"]["blocks"]
+    assert (first["quality"], last["quality"]) == ("default", "cpu saver")
+    assert said["rig"]["quality"] == "high fidelity"
+    assert "All back to default" in me.buttons()
+    # the rest of a long list is scrolled to, and works
+    said = me.start(*press, blocks=[ts] * 9 + [rat])
+    assert [block["quality"] for block in said["rig"]["blocks"]] == ["default"] * 9 + ["cpu saver"]
+    me.start("--press=Advanced", blocks=[{"kind": "eq"}])
+    assert "There's no pedal in the chain." in me.words()
 
 
 def test_the_cores_chosen_are_remembered(me: Player) -> None:
@@ -283,6 +297,42 @@ def test_the_cores_chosen_are_remembered(me: Player) -> None:
     assert me.start("--load=0.9:1")["load"]["using"] == 1
     assert {"Automatic", "One"} <= set(names(me.start("--press=Advanced")["parts"], "button"))
     assert me.start("--press=Advanced", "--press=Automatic")["load"]["cores"] == 0
+
+
+def test_low_latency_is_on_until_its_turned_off_and_remembered(
+    sim: Simulator, me: Player, tmp_path: Path
+) -> None:
+    blocks = [pedal(sim, "ts808", tmp_path)]
+    me.start("--press=Advanced", blocks=blocks)
+    [box] = [part for part in me.parts if part["name"] == "Low latency"]
+    assert box["lit"] and "A row adds 0.06 ms" in me.words()
+    me.start("--press=Advanced", "--press=Low latency", blocks=blocks)
+    assert "A row adds 0.65 ms" in me.words()
+    me.start("--press=Delay", "--press=Details", blocks=blocks)
+    assert "0.65 ms" in me.words() and "Low latency, in Advanced" in me.words()
+
+
+def test_delay_says_where_it_comes_from(sim: Simulator, tmp_path: Path) -> None:
+    """The card's two parts, the chain's and what they come to; with the details, each block's."""
+    ts, rat = pedal(sim, "ts808", tmp_path), pedal(sim, "proco-rat", tmp_path)
+    blocks = [ts, rat, rat | {"quality": "cpu saver"}, ts, ts | {"on": False}, rat | {"out": True},
+              {"kind": "eq"}, {"kind": "pedal", "file": "gone.solum"},
+              amp() | {"on": False}]  # fmt: skip
+
+    def said(*options: str) -> list[str]:
+        parts = look_at(tmp_path, blocks, *options)["parts"]
+        assert_in_place([part for part in parts if part["name"] in ("Details", "Less")], 1280, 780)
+        words = names(parts, "text")
+        first = words.index("Sound card, in")
+        return words[first : first + 2 * (4 + len(blocks))]
+
+    sums = ["1.33 ms", "1.33 ms", "0.12 ms", "2.79 ms"]
+    assert said("--card", "--play=0.2", "--press=Delay")[1:8:2] == sums
+    assert said("--press=Delay")[1:8:2] == ["-", "-", "0.12 ms", "0.12 ms"]
+    details = said("--card", "--play=0.2", "--press=Delay", "--press=Details")[1::2]
+    each = ["0.06 ms", "Shared", "0 ms", "0.06 ms", "Bypassed", "Taken out", "0 ms", "Not found",
+            "Bypassed"]  # fmt: skip
+    assert details == [*sums, *each]
 
 
 def test_what_cannot_be_played_costs_nothing(tmp_path: Path) -> None:

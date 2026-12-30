@@ -37,7 +37,7 @@ Core::Core(Circuit circuit, double rate, const Care &care)
       network_(circuit, rate),
       finer_(std::clamp((int)std::lround(kFinerRate / rate), 1, care.finest)),
       finer_network_(circuit, rate * finer_),
-      blocks_([this] {
+      blocks_([this, &circuit] {
         PortOrder order = order_ports(
             devices_.spans(), [this](int port, int from) { return network_.kernel(port, from); });
         std::vector<int> new_port(ports_);
@@ -46,6 +46,8 @@ Core::Core(Circuit circuit, double rate, const Care &care)
         devices_.renumber(new_port);
         network_.reorder_ports(order.old_port);
         finer_network_.reorder_ports(order.old_port);
+        owners_.clear();
+        for (int old : order.old_port) owners_.push_back(old < 0 ? "" : circuit.owners[old]);
         ports_ = (int)order.old_port.size();
         if (ports_ > kMaxPorts) throw std::invalid_argument("too many nonlinear parts");
         return order.blocks;
@@ -167,6 +169,7 @@ bool Core::rest() {
   rest_volts_ = volts_;
   rest_amps_ = amps_;
   go_to_rest();
+  trouble_ = -1;
   stretch_left_ = 0;
   solver_.set_kernel(network_.step().kernel(), network_.step().stride);
   return found;
@@ -278,7 +281,10 @@ bool Core::solve_in_stages() {
   const int steps =
       solver_.solve_in_stages(row_.data(), volts_.data(), amps_.data(), most, kTolerance);
   spend(std::min(steps, most));
-  if (steps > most) volts_ = volts_before_;
+  if (steps > most) {
+    trouble_ = solver_.furthest();
+    volts_ = volts_before_;
+  }
   solver_.forget();
   return steps <= most;
 }

@@ -3803,7 +3803,7 @@ Version 1 of the file, described in `player/docs/solum-file.md`. The draft of D-
 - **Muted on one of them, or no resting voltages**, and `solum live --player` asks whether to write it for high fidelity only (the user); no is the answer to Enter. With nobody to ask it's written, as it plays; `--anyway` answers yes.
 - **The file says it** (`cpu_saver`: `false`), and the player then always plays that pedal in high fidelity, whatever the chain or a preset asks, with *Default* and *CPU saver* greyed out on it. A file without the field counts as fit. The file's `version` stays 1.
 - **The usual check's hard inputs** (5 V, a square wave among them) are tried as well and only reported: there the player mutes for a moment, as in any quality. No starter fails either (D-1042).
-- **Which part is to blame** isn't said yet: the engine doesn't tell. It needs an addition to its interface (P5b).
+- **Which part is to blame** is said too, since D-1045.
 *Alternatives:* judging it on the hard inputs (built first: it took CPU saver from the Black Eye and the Aion DS-1 for a wave nothing they're plugged into gives); a warning only (the person would have to put it right in the player); trying it when the pedal is opened (such checks belong in the export).
 
 **D-1042 — A sample that's hard to solve gets twice the steps** (2026-12-30) `sim`
@@ -3813,6 +3813,36 @@ Version 1 of the file, described in `player/docs/solum-file.md`. The draft of D-
 *Alternatives:* letting a grid rise further in a step (solved it too, but it's there to keep Newton's method from overshooting in every tube circuit); finer steps for light mode (dearer, and half as good).
 
 **D-1043 — A pedal's card says whether it loads the guitar, and the guitar's circle is its volume** (2026-12-30) `project` `look`
-- **Two states** (the user), under the name of a pedal that reacts to a pickup and only there: *Buffered input*, grey, and *Loads the guitar*, brass. Not shown while it's bypassed or taken out: then nothing is plugged into it. The words may change (the user).
+- **Two states** (the user), under the name of a pedal that reacts to a pickup and only there: *Buffered input*, grey, and *Loads the guitar*, brass. It goes by the pedal's place in the chain, as if it were on, so it's there and says the same while the pedal is bypassed or taken out (the user). The words may change (the user).
 - **With a pickup chosen, the guitar's circle in the chain is its volume knob** (the user): dragged or by the wheel it turns, clicked it opens the guitar. Its figure takes the pickup's place under it while the mouse is on it. Buffered, it's the circle it was, as the volume does nothing (D-1037).
 *Alternatives:* a third state naming the block with the buffer (drawn; the user: two are simpler, and the manual explains the rest); the wire in brass.
+
+**D-1044 — Low latency: solum-engine's oversampling with a tenth of the delay, on in solum-player unless turned off** (2026-12-30) `sim` `audio` `look`
+- **A second pair of filters** for the way up to 96 kHz and back: the usual half-band filter made minimum phase, so just as loud at every frequency (within 0.0001 dB) and 78 dB down as before. It's worked out from the usual one when an engine is made, by its cepstrum.
+- **The delay at 48 kHz:** 0.061 ms up to 1 kHz, 0.064 at 5, 0.075 at 10, 0.10 at 15, 0.18 at 20, where the usual filters take 0.646 at every frequency. Six pedals: 0.37 ms, from 3.9. The price is that spread: the highest treble comes a touch late.
+- **Asked for** as `SOLUM_ENGINE_LOW_LATENCY` (-2) in the `oversampling` that `solum_engine_create` and `solum_engine_warp_create` take, as light mode is: version 1.2. At 88.2 kHz and up it's the same as 0. `solum_engine_latency` is then a low note's delay to the nearest sample (3). The other modes are the same to the last bit.
+- **It costs nothing measurable:** 0.02 % of a core a pedal. False tones, one pedal at a time, are the usual filters' within a decibel wherever there are any to speak of, over the 26 starters, and so are the harmonics.
+- **In solum-player** it's one switch for all pedals, in *Advanced*, kept with the computer and not in the preset, and on at first (the user). It changes the chain's filters, not the pedals (D-1046), and fades over. `solum-player-render` has it off unless told.
+- **Delay in the bottom line is a button:** a small window over it gives the sound card's part in and out, as its driver says, the chain's and the sum. *Details* adds each block's, or that it's bypassed or taken out, in two columns when there are more than six (the user). They're read from the filters in use, not written in; a circuit adds none of its own, as its phase is its sound.
+- **Known, when each pedal oversamples by itself: a hard fuzz straight into a pedal whose bias moves with its peaks.** The player no longer does (D-1046); another host of the engine may. A filter this steep overshoots a sharp edge, this one more than the usual, and the next pedal hears that. A Fuzz Face (peak 0.42 V) reaches a DS-1 at 0.46 V with the usual filters and at 0.52 with these, and the DS-1 comes out 1.5 dB louder. Against the same pair at 384 kHz the error on played notes is 7 to 15 dB larger than with the usual filters. After a Tone Bender or a Big Muff it's the same, by less. Other pairs tried (a Fuzz Face into a Big Muff or a Tube Screamer, a BD-2 or a Rat into a Big Muff) differ little.
+*Alternatives:* no usual filters any more, asked again once pedals shared one oversampling (D-1046) and the two measured alike (the user keeps both: it costs nothing, and every frequency delayed the same has its use when the sound is blended with a clean track of the same guitar; *Advanced* gives that reason, and no claim that it sounds better); a switch for each pedal, or in the preset (it's about the computer and the player's fingers, not the sound); a shorter or gentler filter (dull treble or more false tones); the delay as a fraction in the interface (nobody needs it finer than a sample).
+
+**D-1045 — solum-engine says which part it gave up on** (2026-12-30) `sim`
+- **`solum_engine_trouble`** gives the element, by its name in the list, that was furthest from settling the last time a sample couldn't be solved, since `solum_engine_rest`: of the ports that conduct, the one the solver's last step still moved most. Empty when that hasn't happened, or when a run failed some other way (a NaN at the input).
+- **`solum live` names the part** beside each input that muted the output, in high fidelity and in CPU saver. The compiler keeps which part each element came from (`ElementList.parts`).
+- **Checked** on the Black Eye with the step limits from before D-1042: V1B, the tube the search by hand had found.
+- **It's where to look, not a verdict:** parts that act on each other fail together, and only one is named.
+*Alternatives:* every port that hadn't settled (often most of them); the part in the message of a mute, in the player (a player can do nothing about a part).
+
+**D-1046 — Pedals in a row share one oversampling in solum-player** (2026-12-30) `sim` `audio`
+- **Up to 96 kHz before the first pedal in high fidelity that's heard, down after the last,** and engines made at 96 kHz between. Why, how and what it costs: `player/docs/oversampling.md`. It was tried for the delay (0.06 ms in all, where low latency took 0.37 for six pedals), and built for the sound: nothing overshoots between pedals. Against 384 kHz, a Fuzz Face into a DS-1 is 11 to 18 dB nearer than before, six pedals 5 to 25.
+- **The filters are the engine's,** by itself: `solum_engine_resampler_*`, version 1.2, for any host with circuits in a row.
+- **What stays at 48 kHz** (CPU saver, an amp, a cab, an EQ) parts a row when it's heard: down and up again, one more delay.
+- **While it plays,** a change of where the chain is doubled runs both ways side by side for 6 ms, each block worked out once. Blocks wait for it, and it for them.
+- **A pedal that loads the pickup hears the guitar itself,** not the chain before it.
+- **The price:** the busiest buffer of six pedals goes from 50 to 60 % on one core, the usual one stays at 28. A note's attack now reaches every pedal in the same buffer. *Automatic* takes a second core when it's needed (D-1035).
+*Alternatives:* each pedal by itself with the quick filters (the fuzz of D-1044); a second whole chain for each change (twice the CPU, just when it's short); all of it at 96 kHz (captures are made for 48); the EQ at 96 too, so it wouldn't part a row (its curve would change at the top, for 0.06 ms).
+
+**D-1047 — A pedal's quality is chosen on the pedal and in *Advanced*** (2026-12-30) `project` `look`
+- *Advanced* lists every pedal of the chain with its *Default*, *High fidelity* and *CPU saver*, the same buttons as on the pedal (`player/src/quality.h`). *Default* is the chain's choice above them. More than six scroll.
+*Alternatives:* a sentence naming the pedals with a setting of their own, to be changed on the pedal (built first; the user missed the list, and a chain is quicker to set in one place).

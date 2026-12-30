@@ -11,7 +11,7 @@ It's JSON, UTF-8, about 10 KB.
 | `name` | the circuit's |
 | `type` | what kind of pedal, the main one first: `["fuzz", "octave"]`. Empty when the circuit has none. For a label only: nothing in the sound goes by it |
 | `circuit` | where it came from: `id`, `version` (`[1, 12]` for v1.12) and `schema`, the circuit file's |
-| `engine` | the solum-engine version it was checked with, `"1.1"` |
+| `engine` | the solum-engine version it was checked with, `"1.2"` |
 | `elements` | the element list (`engine/README.md`), but for the guitar |
 | `input` | the node the guitar plugs into; `null` when the circuit has no guitar |
 | `output` | the node the amp is on |

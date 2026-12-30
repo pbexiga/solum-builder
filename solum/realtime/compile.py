@@ -9,7 +9,7 @@ high-current figures, a substrate; `solum.realtime.check` measures what that cos
 import math
 from collections import Counter
 from collections.abc import Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
 from solum.circuit.boost import boost_wiring
 from solum.circuit.chips import left_out
@@ -81,6 +81,7 @@ class NotPlayable(ValueError):
 class ElementList:
     text: str
     nodes: Mapping[str, str]  # net name → the list's node
+    parts: Mapping[str, str] = field(default_factory=dict)  # an element's name → its part's ref
 
 
 def knob_ohms(circuit: Circuit) -> dict[str, float]:
@@ -116,12 +117,18 @@ def compile_circuit(
     ends = Counter(node for e in netlist.elements for node in set(e.tokens[1:]))
     writer.alone = {node for node, count in ends.items() if count == 1}
     refused: dict[str | None, Refusal] = {}
+    parts: dict[str, str] = {}
     for element in netlist.elements:
-        if element.ref not in refused and (why := writer.write(element.ref, element.tokens)):
+        if element.ref in refused:
+            continue
+        written = len(writer.lines)
+        if why := writer.write(element.ref, element.tokens):
             refused[element.ref] = Refusal(element.ref, why)
+        elif element.ref:
+            parts |= dict.fromkeys((x.split()[1] for x in writer.lines[written:]), element.ref)
     if refused:
         raise NotPlayable(tuple(refused.values()))
-    return ElementList("\n".join(writer.lines) + "\n", netlist.nodes)
+    return ElementList("\n".join(writer.lines) + "\n", netlist.nodes, parts)
 
 
 def _boost_switches(circuit: Circuit) -> set[str]:

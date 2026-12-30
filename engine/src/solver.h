@@ -42,6 +42,8 @@ class PortSolver {
   // `open` to this one's in stages, each solved afresh and halved when it fails.
   int solve_in_stages(const double *open, double *volts, double *amps, int most_steps,
                       double tolerance);
+  // After one of these ran out: the port that conducts and was still moving most, or -1.
+  int furthest() const;
 
   // The devices' slopes where they were last evaluated, and what each port sees, in siemens.
   const Doubles &slopes() const { return slopes_; }

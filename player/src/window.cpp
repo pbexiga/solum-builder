@@ -11,7 +11,7 @@ using Area = juce::Rectangle<float>;
 constexpr float kGap = 14, kEdge = 28;
 constexpr float kTop = 54, kBar = 114, kBoxes = 172, kStatus = 38, kAmpWide = 580, kCabWide = 374;
 constexpr int kComputer = 350;  // the end of the line along the bottom
-const char *const kCard = "sound card", *const kInterface = "interface dBu", *const kCores = "cores";
+const char *const kCard = "sound card", *const kInterface = "interface dBu", *const kCores = "cores", *const kLowLatency = "low latency";
 
 // So the ring that shows where the keyboard is comes with Tab, not with a click.
 void leaveFocus(juce::Component &in) {
@@ -32,9 +32,25 @@ std::optional<Kind> kindOf(const juce::File &file) {
 
 // ---- the line along the bottom ----
 
+Status::Status(Sound &sound) : sound_(sound) {
+  delayed_.setTooltip("From the guitar to the speakers, as the sound card tells it. Click to see where it comes from");
+  delayed_.onClick = [this] { if (askedDelay) askedDelay(); };
+  addAndMakeVisible(delayed_);
+}
+
+void Status::resized() { delayed_.setBounds(466, 5, 112, getHeight() - 8); }
+
+void Status::Delay::paintButton(juce::Graphics &g, bool over, bool) {
+  const Theme &theme = themeOf(*this);
+  const float y = 15;  // the line's own
+  theme.write(g, "Delay", theme.text(12), over ? Theme::kText : Theme::kText2, 6, y, 40);
+  theme.write(g, seconds < 0 ? juce::String("-") : juce::String(1000 * seconds, 1) + " ms", theme.figures(13), Theme::kText, 46, y, 66);
+  if (hasKeyboardFocus(true)) theme.focus(g, getLocalBounds().toFloat());
+}
+
 void Status::show(CardSays card, double delay, int breakUps, Computer::Use computer) {
   card_ = std::move(card);
-  delay_ = delay;
+  delayed_.seconds = delay;
   cards_ = breakUps;
   before_ = std::min(before_, cards_);  // another card counts from nothing
   computer_ = computer;
@@ -68,8 +84,7 @@ juce::String Status::getTooltip() {
                       "up, even if the rest of the computer is idle. ") +
          juce::String(refused() ? "Cores: the system didn't give the player all it asked for, with the priority that sound needs. "
                                 : "Cores: those working the sound out now; Advanced has the choice. ") +
-         "Delay: from the guitar to the speakers, as the sound card tells "
-         "it. Break-ups: buffers that came too late. Click to count again.";
+         "Break-ups: buffers that came too late. Click to count again.";
 }
 
 void Status::paint(juce::Graphics &g) {
@@ -102,8 +117,6 @@ void Status::paint(juce::Graphics &g) {
   const juce::String mark = juce::String::charToString(0x25b2) + " ";
   theme.write(g, (refused() ? mark : juce::String()) + cores(), theme.text(12), refused() ? Theme::kWarning : Theme::kText2, 318, y, 56);
   if (warns.isNotEmpty()) theme.write(g, mark + warns, theme.text(12), colour, 376, y, 92);
-  dim("Delay", 472);
-  figure(delay_ < 0 ? "-" : juce::String(1000 * delay_, 1) + " ms", 512);
   dim("Break-ups", 588);
   figure(juce::String(card_.plays ? breakUps() : 0), 654, warns.isNotEmpty() && red ? Theme::kError : Theme::kText);
   const bool room = computer_.known && card_.plays;  // what's wrong with the card needs the space
@@ -132,14 +145,16 @@ Main::Main(juce::PropertiesFile &settings, Sound &sound, juce::AudioDeviceManage
   save_.onClick = [this] { presets_.save(); };
   advanced_.onClick = [this] { openAdvanced(); };
   card_.onClick = [this] { openSoundCard(); };
+  status_.askedDelay = [this] { delay_.open(true); };
   addAndMakeVisible(all_);
   for (juce::Component *part : std::initializer_list<juce::Component *>{&name_, &save_, &card_, &advanced_, &chain_, &panel_, &amp_, &cab_, &volume_, &status_})
     all_.addAndMakeVisible(part);
-  for (juce::Component *over : std::initializer_list<juce::Component *>{&adding_, &presets_.list, &presets_.sheets}) all_.addChildComponent(over);
+  for (juce::Component *over : std::initializer_list<juce::Component *>{&adding_, &delay_, &presets_.list, &presets_.sheets}) all_.addChildComponent(over);
 
   Rig &rig = sound_.rig;
   rig.chain.setInterfaceLevel(settings_.getDoubleValue(kInterface, kDefaultDbu));
   sound_.cores.choice = std::clamp(settings_.getIntValue(kCores), 0, 1 + Team::kHelpers);
+  rig.setLowLatency(settings_.getBoolValue(kLowLatency, true));
   setSize(kWide, kHigh);
   presets_.begin();
 
@@ -177,7 +192,7 @@ void Main::place() {
   put(name_, {263, 13, named, 28});
   const float marked = mark_.isEmpty() ? 0 : juce::GlyphArrangement::getStringWidth(theme_.text(12), mark_) + 26;
   put(save_, {263 + named + 10 + marked, 13, 56, 28});
-  for (juce::Component *over : std::initializer_list<juce::Component *>{&presets_.list, &presets_.sheets}) put(*over, {0, 0, wide, high});
+  for (juce::Component *over : std::initializer_list<juce::Component *>{&delay_, &presets_.list, &presets_.sheets}) put(*over, {0, 0, wide, high});
   put(chain_, {0, kTop, wide, kBar});
   const float top = kTop + kBar + kGap, boxes = high - kStatus - kGap - kBoxes;
   put(adding_, {0, 0, wide, high});
@@ -193,6 +208,7 @@ void Main::place() {
   const float last = kEdge + kAmpWide + kCabWide + 2 * kGap;
   put(volume_, {last, boxes, wide - kEdge - last, kBoxes});
   put(status_, {0, high - kStatus, wide, kStatus});
+  delay_.hang({466, status_.getY() - 6});
 }
 
 void Main::paint(juce::Graphics &g) { g.fillAll(juce::Colour(Theme::kBack)); }
@@ -250,14 +266,20 @@ void Main::refresh() {
 }
 
 void Main::showStatus() {
-  if (cards_ == nullptr) return status_.show({false, "No sound card"}, -1, 0, {});
+  if (cards_ == nullptr) {
+    delay_.show(-1, -1);
+    return status_.show({false, "No sound card"}, -1, 0, {});
+  }
   const CardSays says = saysOf(*cards_, sound_);
-  double delay = -1;
+  double delay = -1, in = -1, out = -1;
   int breakUps = 0;
   if (juce::AudioIODevice *device = cards_->getCurrentAudioDevice(); device != nullptr && says.plays) {
-    delay = (device->getInputLatencyInSamples() + device->getOutputLatencyInSamples() + rig().delay()) / kRate;
+    in = device->getInputLatencyInSamples() / kRate;
+    out = device->getOutputLatencyInSamples() / kRate;
+    delay = in + out + rig().delay() / kRate;
     breakUps = std::max(0, device->getXRunCount());
   }
+  delay_.show(in, out);
   if (ticks_ % 10 == 0) use_ = computer_.look();
   status_.show(says, delay, breakUps, use_);
 }
@@ -322,6 +344,9 @@ void Main::openAdvanced() {
   auto sheet = std::make_unique<Advanced>(static_cast<Desk &>(*this), presets_, sound_, [this](int cores) {
     sound_.cores.choice = cores;
     settings_.setValue(kCores, cores);
+  }, [this](bool on) {
+    change([on](Rig &rig) { rig.setLowLatency(on); });
+    settings_.setValue(kLowLatency, rig().lowLatency());
   });
   sheet->cancelled = [this] { presets_.sheets.close(advancedOpen_); };
   advancedOpen_ = sheet.get();

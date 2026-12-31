@@ -51,8 +51,8 @@ struct BuiltInList::Row : juce::Button {
     }
     const art::Look look = art::lookOf(its.kind);
     const juce::Rectangle<float> box(20, 11, 36, 36);
-    theme.tile(g, box, taken() ? juce::Colour(Theme::kText3) : art::colourOf(look), true);
-    art::icon(g, box.reduced(2), look, juce::Colour(Theme::kBack), 3);
+    const auto in = theme.tile(g, box, taken() ? juce::Colour(Theme::kText3) : art::colourOf(look), true, true);
+    art::icon(g, in.reduced(1), look, juce::Colour(Theme::kBack), 2.3f);
     const float room = static_cast<float>(getWidth()) - 72 - 16;
     theme.write(g, its.name, theme.text(15), taken() ? Theme::kText3 : Theme::kText, 72, 26, room);
     theme.write(g, taken() ? "There's one in the chain already, the most there can be." : its.does, theme.text(12), Theme::kText2, 72, 44, room);

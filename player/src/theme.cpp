@@ -112,11 +112,19 @@ void Theme::wire(juce::Graphics &g, const juce::Path &path) const {
   g.strokePath(path, juce::PathStrokeType(1.2f));
 }
 
-void Theme::tile(juce::Graphics &g, juce::Rectangle<float> area, juce::Colour its, bool on) const {
-  const float corner = area.getWidth() * 6 / 52;
+juce::Rectangle<float> Theme::tile(juce::Graphics &g, juce::Rectangle<float> area, juce::Colour its, bool on, bool framed) const {
+  const float part = area.getWidth() / 52;
+  float corner = 6 * part;
   g.setColour(on ? its : colour(kText3));
+  if (framed) {
+    const float line = 1.8f * part;
+    g.drawRoundedRectangle(area.reduced(line / 2), corner, line);
+    area = area.reduced(4.6f * part);
+    corner = 3 * part;
+  }
   if (on) g.fillRoundedRectangle(area, corner);
   else g.drawRoundedRectangle(area.reduced(.8f), corner, 1.6f);
+  return area;
 }
 
 void Theme::chosen(juce::Graphics &g, juce::Rectangle<float> area) const {

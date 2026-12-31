@@ -17,7 +17,7 @@ constexpr Style kStyles[] = {
     {"Boost", 0xffd3c294},     {"Compressor", 0xffcb8078}, {"Modulation", 0xff93a3ce},
     {"Delay", 0xff8db3d1},     {"Octave", 0xffac8468},     {"EQ", 0xff93b8ae},
     {"Preamp", 0xffc8ab8c},    {"Filter", 0xff78afb4},     {"Amp", kGrey},
-    {"Cab", kGrey},            {"Built in", 0xff93b8ae},   {"Pedal", kGrey},
+    {"Cab", kGrey},            {"Pedal", kGrey},
     {"Pedal", kGrey},          {"Built in", 0xff8fb887},   {"Built in", kGrey},
     {"Built in", 0xffc793b0}};
 constexpr int kTypes = static_cast<int>(Look::amp);
@@ -52,7 +52,7 @@ double wave(Look look, double u, double k) {
       const double much = std::pow(k, .55);
       return .9 * ((1 - much) * turn(2 * u) + much * (2 * std::abs(turn(2 * u)) - 1));
     }
-    case Look::eq: case Look::sliders:  // five bands: where one's up the lines part, where it's down they meet
+    case Look::eq:  // five bands: where one's up the lines part, where it's down they meet
       return (2 * k - 1) * (.62 * bump(u, .1, .06) - .66 * bump(u, .29, .065) + .5 * bump(u, .49, .075) - .5 * bump(u, .7, .06) + .66 * bump(u, .88, .065));
     case Look::preamp: {
       const double s = turn(3 * u);
@@ -87,7 +87,7 @@ Sheet sheet(Look look, double k, double much) {
     case Look::compressor: return {.30, .36 * (.3 + .7 * much), 1};
     case Look::modulation: return {.42, .27 * (.35 + .65 * much), k};
     case Look::octave: return {.5, .27 * (.3 + .7 * much), .15 + .85 * much};
-    case Look::eq: case Look::sliders: return {.4, .36, k};
+    case Look::eq: return {.4, .36, k};
     case Look::filter: return {.44, .2, k};
     case Look::gate: return {0, .42, k};
     case Look::preamp: case Look::amp: case Look::cab: case Look::other: case Look::pedal: case Look::builtIn:
@@ -129,7 +129,7 @@ juce::Path glyph(Look look) {
     }
     case Look::delay: return written("M10 11v26M19 16v16M28 20v8M37 23v2");
     case Look::octave: return line([](double u) { return 1.7 * std::abs(turn(1.5 * u)) - .85; });
-    case Look::eq: return written("M10 37v-9M17 37v-24M24 37v-18M31 37v-9M38 37v-21");
+    case Look::eq: return written("M14 10v28M24 10v28M34 10v28");  // its handles: icon()
     case Look::preamp:
       return line([](double u) {
         return turn(2 * u) > 0 ? turn(2 * u) : std::max(-.3, 3 * turn(2 * u));
@@ -145,7 +145,6 @@ juce::Path glyph(Look look) {
       rings.addEllipse(19, 19, 10, 10);
       return rings;
     }
-    case Look::sliders: return written("M14 10v28M24 10v28M34 10v28");
     case Look::reverb: return written("M8 38V24a16 16 0 0 1 32 0v14M17.5 38V25a6.5 6.5 0 0 1 13 0v13");  // vaults
     case Look::gate: return written("M9 17v14M15.5 10v28M22 14.5v19M28.5 24H40");
     case Look::builtIn: {
@@ -177,7 +176,7 @@ Look lookOf(Kind kind) {
   switch (kind) {
     case Kind::amp: return Look::amp;
     case Kind::cab: return Look::cab;
-    case Kind::eq: return Look::sliders;
+    case Kind::eq: return Look::eq;
     case Kind::gate: return Look::gate;
     case Kind::delay: return Look::delay;
     case Kind::reverb: return Look::reverb;
@@ -195,7 +194,7 @@ Look lookOf(const juce::StringArray &types) {
 juce::Colour colourOf(Look look) { return juce::Colour(kStyles[static_cast<int>(look)].colour); }
 
 juce::String wordOf(const Entry &entry) {
-  if (builtIn(entry.kind)) return kStyles[static_cast<int>(Look::builtIn)].word;  // a delay has its pedals' look
+  if (builtIn(entry.kind)) return kStyles[static_cast<int>(Look::builtIn)].word;  // a delay and an EQ have their pedals' look
   return entry.kind == Kind::pedal ? wordOf(entry.types) : juce::String(kStyles[static_cast<int>(lookOf(entry))].word);
 }
 
@@ -210,7 +209,7 @@ void engrave(juce::Graphics &g, juce::Rectangle<float> area, Look look, juce::Co
   const int lines = look == Look::compressor || look == Look::delay || look == Look::filter || look == Look::gate ? 12
                     : look == Look::fuzz                                                                          ? 13
                     : look == Look::reverb                                                                        ? 14
-                    : look == Look::eq || look == Look::sliders                                                   ? 16
+                    : look == Look::eq                                                                            ? 16
                                                                                                                   : 20;
   const bool fine = look == Look::fuzz || look == Look::compressor || look == Look::delay || look == Look::gate || look == Look::reverb;
   const juce::Rectangle<double> in = area.toDouble();
@@ -235,7 +234,7 @@ void icon(juce::Graphics &g, juce::Rectangle<float> area, Look look, const juce:
   };
   g.setFillType(colour);
   draw(glyph(look), line);
-  if (look == Look::sliders) draw(juce::Drawable::parseSVGPath("M10 18h8M20 30h8M30 15h8"), 4.5f);
+  if (look == Look::eq) draw(juce::Drawable::parseSVGPath("M10 18h8M20 30h8M30 15h8"), 1.6f * line);
 }
 
 juce::FillType anyType(juce::Rectangle<float> area) {

@@ -136,9 +136,9 @@ class ChainBar::Tile : public juce::Button {
     const auto dashes = passed && !open() ? round : round.reduced(2);
     if (its.problem.isNotEmpty() || muted) theme.dashed(g, dashes, wrong);
     else if (its.out) theme.dashed(g, dashes, Theme::kText3);
-    theme.tile(g, box, art::colourOf(look), on);
-    art::icon(g, box.reduced(size / 13), look, juce::Colour(on ? Theme::kBack : Theme::kText3));
-    if (over || hasKeyboardFocus(true)) theme.focus(g, box.expanded(2));
+    const auto drawn = theme.tile(g, box, art::colourOf(look), on, builtIn(its.kind));
+    art::icon(g, drawn.reduced(size / 13), look, juce::Colour(on ? Theme::kBack : Theme::kText3));
+    if ((over || hasKeyboardFocus(true)) && !open()) theme.focus(g, box.expanded(2));  // the open one is marked already
     const juce::String mark = juce::String::charToString(0x25b2) + " ";
     const juce::String state = its.missing                  ? mark + "Not found"
                                : its.problem.isNotEmpty()   ? mark + "Can't be played"

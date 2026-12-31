@@ -50,7 +50,7 @@ class Theme : public juce::LookAndFeel_V4 {
   void chosen(juce::Graphics &g, juce::Rectangle<float> area) const;  // behind the open block's
   void star(juce::Graphics &g, juce::Rectangle<float> area, bool on) const;
   void mute(juce::Graphics &g, juce::Point<float> centre, bool on, bool over) const;  // its button, lamp and word
-  // How loud, lying down: to `full`, its highest a mark at `highest`; a line at `line`, amber with the mark that has passed it. All 0 to 1.
+  // How loud, lying down, or upright in an area that is: to `full`, its highest a mark at `highest`; a line at `line`, amber with the mark that has passed it. All 0 to 1.
   void level(juce::Graphics &g, juce::Rectangle<float> area, float full, float highest, float line) const;
   void lamp(juce::Graphics &g, juce::Point<float> centre, bool on) const;
   void footswitch(juce::Graphics &g, juce::Point<float> centre, float radius, bool over) const;

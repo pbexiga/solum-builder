@@ -29,19 +29,17 @@ void OutMeter::show(const Meter &out, bool muted) {
 void OutMeter::paint(juce::Graphics &g) {
   const Theme &theme = themeOf(*this);
   const auto all = getLocalBounds().toFloat();
-  theme.panel(g, all, muted_ || clips_ ? Theme::kError : Theme::kLine);
-  if (muted_) return theme.centred(g, figure_, theme.text(13, true), Theme::kError, all.getCentreX(), 22, all.getWidth() - 8);
-  theme.write(g, "Out", theme.text(12), Theme::kText2, 13, 22, 26);
-  for (const float y : {9.0f, 19.0f}) {
-    const juce::Rectangle<float> bar(44, y, 94, 6);
+  const float foot = all.getHeight() - 20;
+  for (const float x : {all.getCentreX() - 9, all.getCentreX() + 2}) {
+    const juce::Rectangle<float> bar(x, 0, 7, foot);
     g.setColour(juce::Colour(Theme::kWell));
     g.fillRect(bar);
-    g.setColour(juce::Colour(clips_ ? Theme::kError : Theme::kOk));
-    g.fillRect(bar.withWidth(bar.getWidth() * now_));
+    g.setColour(juce::Colour(clips_ ? Theme::kError : muted_ ? Theme::kEdge : Theme::kOk));
+    g.fillRect(bar.withTrimmedTop(foot * (1 - now_)));
     g.setColour(juce::Colour(Theme::kText));
-    if (highest_ > 0) g.fillRect(bar.withWidth(1.5f).translated((bar.getWidth() - 1.5f) * highest_, 0));
+    if (highest_ > 0) g.fillRect(bar.withHeight(1.5f).translated(0, (foot - 1.5f) * (1 - highest_)));
   }
-  theme.write(g, figure_, theme.figures(12), clips_ ? Theme::kError : Theme::kText, 142, 22, all.getWidth() - 150, juce::Justification::right);
+  theme.centred(g, figure_, clips_ || muted_ ? theme.text(12, true) : theme.figures(12), clips_ || muted_ ? Theme::kError : Theme::kText, all.getCentreX(), foot + 15, all.getWidth());
 }
 
 }  // namespace player

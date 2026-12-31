@@ -147,7 +147,7 @@ A preset has everything in it, so it opens on any computer with solum-player.
 | `layout` | where any number of knobs and switches stand in a panel |
 | `quality.h` | a pedal's own quality, chosen in its menu and in *Advanced* |
 | `meters.h` | what the window makes of the levels: how the bars fall, how long a peak stands |
-| `in_out`, `out_meter` | the In and Out of a card; the main out's meter in the top bar (D-1052) |
+| `in_out`, `out_meter` | the In and Out of a card, lying down or upright; the main out's meter, beside Volume (D-1052) |
 | `widgets` | a knob, a fader, the drawn switches, a rotary's stepped knob, a footswitch, the pages' pill |
 | `theme`, `art` | every colour, letter and shape (another theme is another one of these); a type's colour, art and icon |
 | `render` | `solum-player-render`: a WAV through the same rig, with no sound card, and changes made to it on the way |

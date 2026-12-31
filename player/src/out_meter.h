@@ -5,8 +5,8 @@
 
 namespace player {
 
-// What goes to the speakers, in the top bar: left and right, which are the same, its highest, and
-// that it clips; or that it's muted.
+// What goes to the speakers, by Volume: left and right, which are the same, upright, its highest
+// under them, or that it clips or is muted.
 class OutMeter : public juce::Component, public juce::SettableTooltipClient {
  public:
   OutMeter();
@@ -15,7 +15,7 @@ class OutMeter : public juce::Component, public juce::SettableTooltipClient {
   void paint(juce::Graphics &g) override;
 
  private:
-  static constexpr double kLeast = -60;  // dB, at the bars' left
+  static constexpr double kLeast = -60;  // dB, at the bars' foot
   static float along(double level);      // 0 to 1
   float now_ = 0, highest_ = 0;
   bool clips_ = false, muted_ = false;

@@ -35,6 +35,15 @@ void InOut::show(const Meters::Levels &levels, double most) {
 
 void InOut::paint(juce::Graphics &g) {
   const Theme &theme = themeOf(*this);
+  if (getHeight() > getWidth()) {  // upright, side by side
+    const float wide = static_cast<float>(getWidth()) / 2, foot = static_cast<float>(getHeight()) - 18;
+    const auto column = [&](const char *name, const One &its, float x) {
+      theme.level(g, {x - 3, 0, 6, foot}, its.loud, its.peak, its.line);
+      theme.centred(g, name, theme.text(11), Theme::kText2, x, foot + 14, wide);
+    };
+    column("In", in_, wide / 2);
+    return column("Out", after_, wide * 1.5f);
+  }
   const float bar = static_cast<float>(getWidth()) - kWords, middle = static_cast<float>(getHeight()) / 2, apart = getHeight() > 40 ? 9.0f : 7.5f;
   const auto row = [&](const char *name, const One &its, float y) {
     theme.write(g, name, theme.text(12), Theme::kText2, 0, y + 4, kWords);

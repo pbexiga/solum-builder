@@ -389,7 +389,7 @@ void Knob::paint(juce::Graphics &g) {
 
 namespace {
 constexpr float kThumb = Theme::kFaderThumb / 2;
-constexpr float kOver = 24, kUnderBand = 24, kUnder = 42;  // the words', from the ends of its way
+constexpr float kOver = 24, kUnder = 24;  // the words', from the ends of its way
 }  // namespace
 
 Fader::Fader(const Control &control, bool band, std::function<void(double)> turned)
@@ -408,13 +408,12 @@ juce::String Fader::figure() const {
 
 void Fader::place(float x, float top, float bottom, float width) {
   slider_.setMouseDragSensitivity(juce::roundToInt(bottom - top));  // it stays under the mouse
-  const float over = band_ ? kOver : kThumb;
-  setBounds(Area(x - width / 2, top - over, width, bottom - top + over + (band_ ? kUnderBand : kUnder)).toNearestInt());
+  setBounds(Area(x - width / 2, top - kOver, width, bottom - top + kOver + kUnder).toNearestInt());
 }
 
 void Fader::resized() {
   const auto all = getLocalBounds();
-  const int over = juce::roundToInt((band_ ? kOver : kThumb) - kThumb), under = juce::roundToInt((band_ ? kUnderBand : kUnder) - kThumb);
+  const int over = juce::roundToInt(kOver - kThumb), under = juce::roundToInt(kUnder - kThumb);
   slider_.setBounds(all.withTrimmedTop(over).withTrimmedBottom(under).withSizeKeepingCentre(28, all.getHeight() - over - under));
   figure_.setFont(themeOf(*this).figures(band_ ? 11.0f : 12.0f));
   figure_.setBounds(band_ ? all.withHeight(18) : all.withTop(all.getBottom() - 18));
@@ -426,7 +425,7 @@ void Fader::paint(juce::Graphics &g) {
   if (band_)
     theme.centred(g, control_.name.replace(" kHz", "k").replace(" Hz", ""), theme.text(11), Theme::kText2, width / 2, foot - 4, width);
   else
-    theme.centred(g, control_.name, theme.text(13), Theme::kText, width / 2, foot - 20, width);
+    theme.centred(g, control_.name, theme.text(12), Theme::kText, width / 2, 12, width);
 }
 
 // ---- the rest ----

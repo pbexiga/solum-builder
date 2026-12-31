@@ -12,7 +12,7 @@ namespace {
 
 using Area = juce::Rectangle<float>;
 constexpr float kGap = 14, kEdge = 28;
-constexpr float kTop = 54, kBar = 114, kBoxes = 172, kStatus = 38, kAmpWide = 580, kCabWide = 374;
+constexpr float kTop = 54, kBar = 114, kBoxes = 172, kStatus = 38, kAmpWide = 556, kCabWide = 398;
 constexpr int kComputer = 350;  // the end of the line along the bottom
 const char *const kCard = "sound card", *const kInterface = "interface dBu", *const kCores = "cores", *const kLowLatency = "low latency";
 
@@ -150,7 +150,7 @@ Main::Main(juce::PropertiesFile &settings, Sound &sound, juce::AudioDeviceManage
   card_.onClick = [this] { openSoundCard(); };
   status_.askedDelay = [this] { delay_.open(true); };
   addAndMakeVisible(all_);
-  for (juce::Component *part : std::initializer_list<juce::Component *>{&name_, &save_, &card_, &advanced_, &chain_, &panel_, &amp_, &cab_, &volume_, &status_, &out_})
+  for (juce::Component *part : std::initializer_list<juce::Component *>{&name_, &save_, &card_, &advanced_, &chain_, &panel_, &amp_, &cab_, &volume_, &status_})
     all_.addAndMakeVisible(part);
   for (juce::Component *over : std::initializer_list<juce::Component *>{&adding_, &delay_, &presets_.list, &presets_.sheets}) all_.addChildComponent(over);
 
@@ -192,7 +192,6 @@ void Main::place() {
   const auto put = [](juce::Component &part, Area area) { part.setBounds(area.toNearestInt()); };
   put(card_, {wide - 190, 12, 90, 30});
   put(advanced_, {wide - 98, 12, 82, 30});
-  put(out_, {wide - 394, 10, 198, 34});
   const float named = std::min(260.0f, juce::GlyphArrangement::getStringWidth(theme_.text(13), name_.getButtonText()) + 44);
   put(name_, {263, 13, named, 28});
   const float marked = mark_.isEmpty() ? 0 : juce::GlyphArrangement::getStringWidth(theme_.text(12), mark_) + 26;
@@ -257,7 +256,7 @@ void Main::refresh() {
     sound_.rig.watch(which, id);
     meters_.turnTo(sound_.rig.chain, which);
   }
-  out_.show(meters_.out, muted());
+  volume_.showOut(meters_.out, muted());
   showMark();
   chain_.refresh();
   panel_.show(shown_);
@@ -294,7 +293,7 @@ void Main::timerCallback() {
   const double now = juce::Time::getMillisecondCounterHiRes();
   meters_.look(sound_.rig.chain, (now - looked_) / 1000);
   looked_ = now;
-  out_.show(meters_.out, muted());
+  volume_.showOut(meters_.out, muted());
   chain_.showClips(meters_.guitar.clips());
   panel_.showLevels(meters_);
   amp_.showLevels(meters_);

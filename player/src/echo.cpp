@@ -47,13 +47,13 @@ std::vector<Control> Echo::controls() {
   notes.name = "Note";
   notes.kind = "selector";
   for (const auto &each : kNotes) notes.positions.add(each.name);
-  notes.at = notes.usual = 1;  // with Time, 380 ms: David Gilmour's in Run Like Hell
+  notes.at = notes.usual = 1;  // with Time, 440 ms: David Gilmour's in Another Brick in the Wall
   rings.ref = "tails";
   rings.name = "Tails";
   rings.kind = "toggle";
   rings.positions = {"Off", "On"};
   rings.at = rings.usual = 1;
-  return {knob("time", "Time", "s", kLeast, kMost, .507), notes, knob("repeats", "Repeats", "x", 1, kMany, 4),
+  return {knob("time", "Time", "s", kLeast, kMost, .587), notes, knob("repeats", "Repeats", "x", 1, kMany, 5),
           knob("tone", "Tone", "Hz", kDarkest, kOpen, 8000), knob("mix", "Mix", "%", 0, 100, 30), rings};
 }
 

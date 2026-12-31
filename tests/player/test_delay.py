@@ -15,7 +15,7 @@ from tests.player.test_gate import SIZES, kept, loud, words
 from tests.player.test_pick import Stocked, files, last, me, shelf, ts  # noqa: F401
 from tests.player.test_window import Json, assert_in_place, look
 
-FIRST = {"time": 0.507, "note": 1, "repeats": 4, "tone": 8000, "mix": 30, "tails": 1}
+FIRST = {"time": 0.587, "note": 1, "repeats": 5, "tone": 8000, "mix": 30, "tails": 1}
 BEATS = [1, 3 / 4, 2 / 3, 1 / 2, 1 / 3, 1 / 4]
 PURE = 20000
 FADE = RATE // 100
@@ -76,7 +76,7 @@ def test_mix(tmp_path: Path) -> None:
     plain = played(tmp_path, x, rig(tmp_path))
     added = repeats(plain, RATE // 10, 4)
     for mix, dry, wet in ((0, 1, 0), (30, 1, 0.6), (50, 1, 1), (75, 0.5, 1), (100, 0, 1)):
-        ours = played(tmp_path, x, rig(tmp_path, delay(time=0.1, tone=PURE, mix=mix)))
+        ours = played(tmp_path, x, rig(tmp_path, delay(time=0.1, repeats=4, tone=PURE, mix=mix)))
         assert off(ours, dry * plain + wet * added) < 1e-5
 
 
@@ -326,13 +326,13 @@ def test_the_card_is_in_place(size: tuple[int, int], tmp_path: Path) -> None:
     assert_in_place(parts, *size)
     assert {"Time", "Repeats", "Tone", "Mix"} <= {p["name"] for p in parts if p["is"] == "knob"}
     said = words(parts)
-    assert "118 BPM" in said and "380 ms apart" in said and "ring out" in said
+    assert "102 BPM" in said and "440 ms apart" in said and "ring out" in said
 
 
 @pytest.mark.parametrize(
     "typed, seconds",
     [("400", 0.4), ("400 ms", 0.4), ("1.5 s", 1.5), ("120 bpm", 0.5), ("5000", 2), ("9 s", 2),
-     ("10 bpm", 2), ("1", 0.02), ("0 bpm", 0.507), ("fast", 0.507)],
+     ("10 bpm", 2), ("1", 0.02), ("0 bpm", 0.587), ("fast", 0.587)],
 )  # fmt: skip
 def test_time_can_be_typed_and_never_past_its_ends(
     typed: str, seconds: float, tmp_path: Path

@@ -7,6 +7,7 @@
 #include "add_block.h"
 #include "advanced.h"
 #include "boxes.h"
+#include "cards.h"
 #include "computer.h"
 #include "chain_bar.h"
 #include "delay.h"
@@ -146,7 +147,7 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
 
   juce::PropertiesFile &settings_;
   Sound &sound_;
-  juce::AudioDeviceManager *const cards_;
+  std::unique_ptr<Cards> cards_;  // none: no sound
   Theme theme_;
   int open_ = kNothing;
   int shown_ = kNothing;  // in the panel: the last pedal, built-in block or guitar opened

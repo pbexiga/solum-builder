@@ -41,7 +41,7 @@ class Window : public juce::DocumentWindow {
   static constexpr const char *kPlace = "window";
   juce::PropertiesFile &settings_;
   player::Sound sound_;
-  juce::AudioDeviceManager cards_;
+  player::CardManager cards_;
 };
 
 class App : public juce::JUCEApplication {

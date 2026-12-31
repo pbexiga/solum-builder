@@ -417,7 +417,7 @@ void Theme::drawLinearSlider(juce::Graphics &g, int x, int y, int width, int hei
 }
 
 // A button is dark with a thin edge; the one chosen of several is blue with a brass edge; with
-// "quiet" set it's only its words, until the mouse is on it.
+// "quiet" set it's only its words, until the mouse is on it. With "wrong" set they're amber.
 void Theme::drawButtonBackground(juce::Graphics &g, juce::Button &button, const juce::Colour &,
                                  bool over, bool down) {
   const auto area = button.getLocalBounds().toFloat();
@@ -435,6 +435,7 @@ void Theme::drawButtonText(juce::Graphics &g, juce::TextButton &button, bool ove
   const bool quiet = button.getProperties()["quiet"];
   const bool one = button.getProperties()["one of several"];
   g.setColour(colour(!button.isEnabled()                                  ? kText3
+                     : button.getProperties()["wrong"]                    ? kWarning
                      : button.getToggleState() || over || !(quiet || one) ? kText
                                                                           : kText2));
   g.setFont(getTextButtonFont(button, button.getHeight()));

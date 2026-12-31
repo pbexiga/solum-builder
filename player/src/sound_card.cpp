@@ -36,14 +36,4 @@ void SoundCard::paint(juce::Graphics &g) {
   help.draw(g, {24, y - 60, static_cast<float>(getWidth()) - 48, 52});
 }
 
-CardSays saysOf(juce::AudioDeviceManager &cards, const Sound &sound) {
-  const double rate = sound.cardRate;
-  juce::AudioIODevice *device = cards.getCurrentAudioDevice();
-  if (rate <= 0 || device == nullptr) return {false, "No sound card: choose one with Sound card"};
-  if (!juce::approximatelyEqual(rate, kRate))
-    return {false, "Silent: the card is at " + juce::String(rate / 1000) + " kHz, and the player plays at 48"};
-  if (device->getActiveInputChannels().isZero()) return {false, "No input chosen: see Sound card"};
-  return {true, juce::String(rate / 1000) + " kHz, " + juce::String(device->getCurrentBufferSizeSamples()) + " samples"};
-}
-
 }  // namespace player

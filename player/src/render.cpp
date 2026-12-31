@@ -9,6 +9,7 @@
 #include <stdexcept>
 #include <thread>
 
+#include "edge.h"
 #include "load.h"
 #include "pitch.h"
 #include "preset.h"
@@ -40,7 +41,7 @@ const char *const kUsage =
     "  --live                a buffer at a time as a sound card asks for them, not as fast as can be\n"
     "  --would-take          only says what a preset or --rig would take, timed as before it's opened\n"
     "  --tune=A              only says what the tuner hears of IN.wav, 15 times a second, its A so many hertz\n"
-    "IN.wav is what the interface gives, at 48 kHz.\n";
+    "IN.wav is what the interface gives, at its own rate, 44.1 kHz or more.\n";
 
 juce::File file(const juce::String &path) {
   return juce::File::getCurrentWorkingDirectory().getChildFile(path);
@@ -166,14 +167,14 @@ void happen(player::Rig &rig, const juce::var &event, const juce::File &folder) 
   else throw std::runtime_error("There's nothing to do called " + what.toStdString() + ".");
 }
 
-void write(const juce::File &to, const std::vector<float> &samples) {
+void write(const juce::File &to, const std::vector<float> &samples, int rate) {
   to.deleteFile();
   std::unique_ptr<juce::OutputStream> stream = to.createOutputStream();
   if (stream == nullptr) throw std::runtime_error("Couldn't write the output file.");
   juce::WavAudioFormat format;
   const auto writer = format.createWriterFor(
       stream, juce::AudioFormatWriterOptions{}
-                  .withSampleRate(player::kRate)
+                  .withSampleRate(rate)
                   .withNumChannels(1)
                   .withBitsPerSample(32)
                   .withSampleFormat(juce::AudioFormatWriterOptions::SampleFormat::floatingPoint));
@@ -203,9 +204,11 @@ void tune(const std::vector<double> &guitar, double dbu, double a) {
 
 void render(const juce::ArgumentList &args) {
   const player::Audio clip = player::readWav(*player::readSource(file(args[0].text)).data, 60);
-  if (clip.rate != static_cast<int>(player::kRate))
-    throw std::runtime_error("The input has to be at 48 kHz.");
-  if (args.containsOption("--tune"))
+  const double rate = clip.rate;
+  const bool tunes = args.containsOption("--tune");
+  if (!player::Edge::takes(rate) || (tunes && clip.rate != static_cast<int>(player::kRate)))
+    throw std::runtime_error(tunes ? "The input has to be at 48 kHz." : "The input has to be at 44.1 kHz or more.");
+  if (tunes)
     return tune(clip.samples, number(args, "--interface", player::kDefaultDbu), number(args, "--tune", 440));
 
   player::Rig rig;
@@ -235,6 +238,8 @@ void render(const juce::ArgumentList &args) {
   std::vector<float> out(in.size());
   const int buffer = juce::jmax(1, static_cast<int>(number(args, "--buffer", 64)));
   const int length = static_cast<int>(in.size());
+  player::Edge edge(rig.chain);
+  edge.prepare(rate, buffer);
   player::Load load;
   player::Team team;
   const int cores = static_cast<int>(number(args, "--cores", 1));
@@ -261,7 +266,7 @@ void render(const juce::ArgumentList &args) {
         rig.setGuitar(now);
       }
     }
-    for (; next < events.size() && j >= static_cast<double>(events[next]["at"]) * player::kRate; next++) {
+    for (; next < events.size() && j >= static_cast<double>(events[next]["at"]) * rate; next++) {
       happen(rig, events[next], folder);
       changed = true;
     }
@@ -270,20 +275,20 @@ void render(const juce::ArgumentList &args) {
     const int n = juce::jmin(buffer, length - j);
     if (live) {
       std::this_thread::sleep_until(due);
-      due = std::max(due, Clock::now() - std::chrono::milliseconds(1)) + std::chrono::nanoseconds(static_cast<juce::int64>(1e9 * n / player::kRate));
+      due = std::max(due, Clock::now() - std::chrono::milliseconds(1)) + std::chrono::nanoseconds(static_cast<juce::int64>(1e9 * n / rate));
     }
     const auto block = Clock::now();
-    rig.chain.process(in.data() + j, out.data() + j, n, &team, cores);
+    edge.process(in.data() + j, out.data() + j, n, &team, cores);
     const std::chrono::duration<double> once = Clock::now() - block;
     took += once;
-    late += once.count() * player::kRate > n;
-    load.add(once.count() * player::kRate / n, n);
+    late += once.count() * rate > n;
+    load.add(once.count() * rate / n, n);
     rig.tidy();
   }
-  write(file(args[1].text), out);
+  write(file(args[1].text), out, clip.rate);
   if (const juce::String to = args.getValueForOption("--save"); to.isNotEmpty())
     player::writePreset(file(to), "Saved", rig.state());
-  std::cout << "CPU " << juce::roundToInt(100 * took.count() * player::kRate / length)
+  std::cout << "CPU " << juce::roundToInt(100 * took.count() * rate / length)
             << " % of a core, " << juce::roundToInt(100 * load.worst()) << " % at worst, " << late
             << " blocks late, delay " << rig.delay() << " samples\n";
   if (load.tooMuch()) std::cout << "It would have been muted\n";

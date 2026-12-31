@@ -4,6 +4,7 @@
 #include <atomic>
 #include <vector>
 
+#include "edge.h"
 #include "load.h"
 #include "rig.h"
 #include "team.h"
@@ -22,19 +23,26 @@ class Sound : public juce::AudioIODeviceCallback {
   // After it was too much (`load.tooMuch`): it plays again, once it has been worked out unheard for
   // a moment, so nothing old comes out.
   void playAgain() { load.startAgain(); }
-  // Samples the card asks for at a time; 0: it isn't playing.
-  int buffer() const { return juce::approximatelyEqual(cardRate.load(), kRate) ? buffer_.load() : 0; }
+  // Samples the card asks for at a time, as many as they are at the player's rate; 0: it isn't playing.
+  int buffer() const {
+    const double rate = cardRate;
+    return Edge::takes(rate) ? juce::roundToInt(buffer_ * kRate / rate) : 0;
+  }
+  int asked() const { return asked_; }  // how often the card has asked for sound, ever: while it plays this goes up
 
   Rig rig;
   Load load;
   Cores cores;
   Team team;
-  std::atomic<double> cardRate{0};  // 0: no sound card. It plays only at kRate
+  Edge edge{rig.chain};
+  std::atomic<double> cardRate{0};  // 0: no sound card
+  // Silent until this is set, again for every card: Cards sees to it that it's the right one.
+  std::atomic<bool> allowed{false};
 
  private:
   static constexpr double kUnheard = .5;  // seconds
   std::vector<float> guitar_;
-  std::atomic<int> buffer_{0};
+  std::atomic<int> buffer_{0}, asked_{0};
   Gain out_{1};
   int unheard_ = 0;  // samples left of them
 };

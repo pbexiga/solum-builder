@@ -86,7 +86,7 @@ class Thrown : public juce::Component {
 };
 
 // How much is written by a switch: every position beside it, or only the one it's in, under it;
-// `only`: that and not its name; `across`: a switch of two lying down, its name beside it;
+// `only`: that and not its name; `across`: a switch of two lying down, its name beside it, a size down where it's less than 22 high;
 // `over`: a list's, its name over it.
 enum class Names { beside, under, only, across, over };
 std::unique_ptr<Thrown> makeSwitch(const Control &control, Names names, std::function<void(double)> put);
@@ -128,6 +128,17 @@ class Dots : public juce::Button {
  public:
   Dots() : Button("More") { setTooltip("More"); }
   void paintButton(juce::Graphics &g, bool over, bool down) override;
+};
+
+// The part of a panel that moves with the sound. Nothing shows through it, so that drawing it again
+// draws nothing round it (D-1053). `draw` is given where it is in its parent, and draws there.
+class Moving : public juce::Component {
+ public:
+  explicit Moving(std::function<void(juce::Graphics &, juce::Rectangle<float>)> draw);
+  void paint(juce::Graphics &g) override;
+
+ private:
+  std::function<void(juce::Graphics &, juce::Rectangle<float>)> draw_;
 };
 
 // Several buttons in a row, one of them chosen.

@@ -3,6 +3,7 @@
 #include <iostream>
 
 #include "made_up_card.h"
+#include "wav.h"
 #include "window.h"
 
 namespace {
@@ -240,6 +241,11 @@ int run(const juce::ArgumentList &args) {
       wait(300);
     } else if (arg.isLongOption("hard")) {  // how many times harder the made-up card plays
       player::MadeUpCard::loud = what.getFloatValue();
+    } else if (arg.isLongOption("guitar")) {  // a WAV for the made-up card to play, before --use-card
+      juce::MemoryBlock wav;
+      here.getChildFile(what).loadFileAsData(wav);
+      const std::vector<double> take = player::readWav(wav, 60).samples;
+      player::MadeUpCard::take.assign(take.begin(), take.end());
     } else if (arg.isLongOption("play")) {  // for so many seconds, on the made-up card
       player::MadeUpCard::peak = 0;
       wait(juce::roundToInt(1000 * what.getDoubleValue()));
@@ -329,6 +335,40 @@ int run(const juce::ArgumentList &args) {
   }
   levels->setProperty("figure", window.out().figure());
   said->setProperty("levels", levels);
+  if (args.containsOption("--views")) {  // what the scope and the spectrum draw
+    const auto all = [](const auto &of) {
+      juce::Array<juce::var> list;
+      for (const float each : of) list.add(juce::roundToInt(1e4 * each) / 1e4);
+      return list;
+    };
+    const auto what = [](const player::View &view) {
+      auto *its = new juce::DynamicObject();
+      its->setProperty("open", view.isOpen());
+      its->setProperty("high", view.getHeight());
+      its->setProperty("main", view.seen().main);
+      its->setProperty("says", view.seen().says);
+      its->setProperty("lines", view.seen().after == nullptr ? 0 : view.seen().in == nullptr ? 1 : 2);
+      return its;
+    };
+    const player::Scope &scope = window.views().scope();
+    const player::SpectrumView &spectrum = window.views().spectrum();
+    auto *first = what(scope), *second = what(spectrum), *both = new juce::DynamicObject();
+    first->setProperty("in", all(scope.in()));
+    first->setProperty("after", all(scope.after()));
+    first->setProperty("each", scope.each());
+    first->setProperty("written", player::Scope::say(scope.each(), scope.seen().main));
+    second->setProperty("after", all(spectrum.after().now()));
+    second->setProperty("held", all(spectrum.after().held()));
+    second->setProperty("peaks", spectrum.peaks());
+    second->setProperty("wide", spectrum.wide());
+    both->setProperty("scope", first);
+    both->setProperty("spectrum", second);
+    const player::Chain::Heard &tapes = sound.rig.chain.heard;
+    juce::Array<juce::var> taped{tapes.guitarTaped.load(), tapes.outTaped.load()};
+    for (const auto &each : tapes.blocks) taped.add(each.taped.load());
+    both->setProperty("taped", taped);
+    said->setProperty("views", both);
+  }
   std::cout << juce::JSON::toString(juce::var(said)) << "\n";
   return 0;
 }
@@ -344,8 +384,8 @@ int main(int argc, char **argv) {
     if (args.size() < 2) throw std::runtime_error(
         "usage: solum-player-look RIG.json OUT.png [--size=WxH] [--sharp] [--home=FOLDER]\n"
         "       and in the order given: --press=NAME --turn=NAME:PLACE --figure=NAME:WORDS --type=LINE:WORDS --menu=NAME --double=NAME --click=X,Y --right-click=X,Y --slide=X,Y,ACROSS --hold=X,Y,ACROSS --save --leave\n"
-        "       --card: on a made-up sound card, with --any-priority on several cores all the same, then --hard=TIMES, --play=SECONDS, --use-card=NAME:BUFFER\n"
-        "       --load=SHARE:SECONDS; --would-take=SHARE,INSAVER is what any preset would\n"
+        "       --card: on a made-up sound card, with --any-priority on several cores all the same, then --guitar=FILE.wav, --hard=TIMES, --play=SECONDS, --use-card=NAME:BUFFER\n"
+        "       --views: what the scope and the spectrum draw; --load=SHARE:SECONDS; --would-take=SHARE,INSAVER is what any preset would\n"
         "       --drag=FILE:X,Y --drop=FILE:X,Y --delete=FILE; --pick=LINE and --file=FILE answer the next menu\n"
         "       and the next file asked for");
     return run(args);

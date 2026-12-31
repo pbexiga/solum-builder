@@ -16,6 +16,7 @@
 #include "sound.h"
 #include "sound_card.h"
 #include "theme.h"
+#include "views.h"
 
 namespace player {
 
@@ -82,6 +83,7 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
   const Status &status() const { return status_; }
   const Meters &meters() const { return meters_; }
   const OutMeter &out() const { return volume_.out(); }
+  const Views &views() const { return views_; }
   int pointedOut() const { return chain_.pointedOut(); }
 
   // How a menu is shown, a file asked for and a preset timed: the system's way, but for the tests.
@@ -159,11 +161,11 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
   ChainBar chain_{*this};
   Panel panel_{*this};
   Box amp_{*this, Kind::amp}, cab_{*this, Kind::cab};
+  Views views_;
   VolumeBox volume_{*this};
   Status status_;
   DelayWindow delay_{*this};
   AddWindow adding_{*this, [this] { chain_.repaint(); }};
-  juce::Rectangle<float> scope_, spectrum_;
   std::unique_ptr<juce::FileChooser> chooser_;
   juce::TooltipWindow tips_{this, 600};
 };

@@ -185,6 +185,69 @@ void Theme::footswitch(juce::Graphics &g, juce::Point<float> centre, float radiu
   g.drawEllipse(ring(radius * 19 / 26), 1);
 }
 
+namespace {
+juce::Path through(juce::Rectangle<float> area, const std::vector<float> &heights) {
+  juce::Path path;
+  path.preallocateSpace(static_cast<int>(3 * heights.size()) + 16);
+  const float step = area.getWidth() / static_cast<float>(heights.size() - 1);
+  path.startNewSubPath(area.getX(), heights[0]);
+  for (size_t k = 1; k < heights.size(); k++) path.lineTo(area.getX() + step * static_cast<float>(k), heights[k]);
+  return path;
+}
+}  // namespace
+
+// Filled as one ribbon, its edges where a round pen would leave them: less than half the work of a stroke (D-1053).
+void Theme::trace(juce::Graphics &g, juce::Rectangle<float> area, const std::vector<float> &heights, juce::Colour its, bool main) const {
+  if (heights.size() < 2) return;
+  const float half = main ? .8f : .5f, step = area.getWidth() / static_cast<float>(heights.size() - 1), slant = .7f * half;
+  const auto at = [&](float x) {
+    const float point = std::clamp(x / step, 0.0f, static_cast<float>(heights.size()) - 1.001f);
+    const auto k = static_cast<size_t>(point);
+    return heights[k] + (point - static_cast<float>(k)) * (heights[k + 1] - heights[k]);
+  };
+  std::vector<float> under(heights.size());
+  juce::Path path;
+  path.preallocateSpace(static_cast<int>(6 * heights.size()) + 16);
+  for (size_t k = 0; k < heights.size(); k++) {
+    const float x = step * static_cast<float>(k), left = at(x - half), right = at(x + half), nearLeft = at(x - slant), nearRight = at(x + slant);
+    const float over = std::min({heights[k] - half, nearLeft - slant, nearRight - slant, left, right});
+    under[k] = std::max({heights[k] + half, nearLeft + slant, nearRight + slant, left, right});
+    if (k == 0) path.startNewSubPath(area.getX(), over);
+    else path.lineTo(area.getX() + x, over);
+  }
+  for (size_t k = heights.size(); k-- > 0;) path.lineTo(area.getX() + step * static_cast<float>(k), under[k]);
+  path.closeSubPath();
+  g.setColour(its);
+  g.fillPath(path);
+}
+
+void Theme::fill(juce::Graphics &g, juce::Rectangle<float> area, const std::vector<float> &heights, juce::Colour its) const {
+  if (heights.size() < 2) return;
+  juce::Path path = through(area, heights);
+  path.lineTo(area.getBottomRight());
+  path.lineTo(area.getBottomLeft());
+  path.closeSubPath();
+  g.setColour(its.withAlpha(.16f));
+  g.fillPath(path);
+}
+
+void Theme::grid(juce::Graphics &g, juce::Rectangle<float> area, const std::vector<float> &upright, const std::vector<float> &level) const {
+  juce::RectangleList<float> lines;
+  for (const float x : upright) lines.addWithoutMerging({area.getX() + std::min(x, area.getWidth() - 1), area.getY(), 1, area.getHeight()});
+  for (const float y : level) lines.addWithoutMerging({area.getX(), area.getY() + std::min(y, area.getHeight() - 1), area.getWidth(), 1});
+  g.setColour(colour(kLine).withAlpha(kGrid));
+  g.fillRectList(lines);
+}
+
+void Theme::power(juce::Graphics &g, juce::Point<float> centre, bool on, bool over) const {
+  juce::Path sign;
+  sign.addCentredArc(centre.x, centre.y + .5f, 5.7f, 5.7f, 0, .75f, 2 * juce::MathConstants<float>::pi - .75f, true);
+  sign.startNewSubPath(centre.x, centre.y - 6.5f);
+  sign.lineTo(centre.x, centre.y - 1);
+  g.setColour(colour(over ? kText : on ? kHigh : kText3));
+  g.strokePath(sign, {1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded});
+}
+
 void Theme::lever(juce::Graphics &g, juce::Rectangle<float> slot, int places, int at,
                   bool lit) const {
   g.setColour(colour(kBack));

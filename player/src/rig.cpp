@@ -10,12 +10,13 @@
 #include "echo.h"
 #include "eq.h"
 #include "gate.h"
+#include "reverb.h"
 #include "trial.h"
 
 namespace player {
 namespace {
 
-const char *const kKinds[] = {"pedal", "amp", "cab", "eq", "gate", "delay"};
+const char *const kKinds[] = {"pedal", "amp", "cab", "eq", "gate", "delay", "reverb"};
 const char *const kQualities[] = {"default", "high fidelity", "cpu saver"};
 
 template <size_t N>
@@ -79,13 +80,36 @@ const Entry *Rig::first(Kind kind) const {
   return nullptr;
 }
 
-// A pedal or a built-in block goes before the amp when there is one, an amp before the cab: where
-// they nearly always belong. They can be dragged.
-size_t Rig::usualPlace(Kind kind) const {
-  const auto at = std::find_if(blocks_.begin(), blocks_.end(), [&](const Entry &each) {
-    return (each.kind == Kind::amp && !paired(kind)) || (each.kind == Kind::cab && kind != Kind::cab);
-  });
-  return static_cast<size_t>(at - blocks_.begin());
+// What traditionally goes in an amp's effects loop, in its order there; 0: it goes before the amp.
+static int inLoop(Kind kind, const juce::StringArray &types) {
+  if (kind == Kind::reverb) return 3;
+  if (kind == Kind::delay || (kind == Kind::pedal && types[0].equalsIgnoreCase("delay"))) return 2;
+  return kind == Kind::pedal && types[0].equalsIgnoreCase("modulation") ? 1 : 0;
+}
+
+// Between the amp and the cab: modulation, then delay, then reverb. Anything else before the amp.
+// With no amp, the loop is the ones of those that end the chain, or stand right before the cab, and
+// an amp goes in before them. They can be dragged anywhere.
+size_t Rig::usualPlace(Kind kind, const juce::StringArray &types, int but) const {
+  std::vector<std::pair<Kind, int>> all;
+  for (const Entry &each : blocks_)
+    if (each.id != but) all.push_back({each.kind, inLoop(each.kind, each.types)});
+  if (kind == Kind::cab) return all.size();
+  const auto first = [&](auto from, Kind which) { return std::find_if(from, all.end(), [&](const auto &each) { return each.first == which; }); };
+  const auto amp = first(all.begin(), Kind::amp);
+  auto from = amp == all.end() ? all.begin() : amp + 1;
+  const auto end = first(from, Kind::cab);
+  if (amp == all.end())
+    for (from = end; from != all.begin() && (from - 1)->second > 0;) from--;
+  const int its = inLoop(kind, types);
+  const auto at = its == 0 ? std::min(amp == all.end() ? from : amp, first(all.begin(), Kind::cab))
+                           : std::find_if(from, end, [&](const auto &each) { return each.second > its; });
+  return static_cast<size_t>(at - all.begin());
+}
+
+void Rig::settle(int id) {
+  const Entry &its = entry(id);
+  move(id, usualPlace(its.kind, its.types, id));
 }
 
 Entry *Rig::of(Kind kind, std::vector<Entry> &in) {
@@ -132,13 +156,14 @@ void Rig::fill(Entry &entry) {
   else if (entry.kind == Kind::eq) entry.block = std::make_shared<Eq>(entry.controls);
   else if (entry.kind == Kind::gate) entry.block = std::make_shared<Gate>(entry.controls);
   else if (entry.kind == Kind::delay) entry.block = std::make_shared<Echo>(entry.controls);
+  else if (entry.kind == Kind::reverb) entry.block = std::make_shared<Reverb>(entry.controls);
 }
 
 Entry Rig::made(Kind kind, Source source) {
   Entry out;
   out.kind = kind;
   out.source = std::move(source);
-  out.name = kind == Kind::eq ? juce::String("EQ") : kind == Kind::gate ? juce::String("Noise gate") : kind == Kind::delay ? juce::String("Delay") : out.source.name();
+  out.name = kind == Kind::eq ? juce::String("EQ") : kind == Kind::gate ? juce::String("Noise gate") : kind == Kind::delay ? juce::String("Delay") : kind == Kind::reverb ? juce::String("Reverb") : out.source.name();
   if (kind == Kind::pedal) {
     out.file = std::make_shared<PedalFile>(readPedal(out.source.data->toString()));
     out.name = out.file->name;
@@ -151,7 +176,8 @@ Entry Rig::made(Kind kind, Source source) {
                    : kind == Kind::cab ? Cab::controls()
                    : kind == Kind::eq  ? Eq::controls()
                    : kind == Kind::gate ? Gate::controls()
-                                        : Echo::controls();
+                   : kind == Kind::delay ? Echo::controls()
+                                         : Reverb::controls();
     fill(out);
   }
   return out;
@@ -205,7 +231,14 @@ void Rig::insert(Entry entry, size_t place) {
   nextId_++;
 }
 
+// Throws when there's a reverb already, but for block `id`.
+void Rig::needNoReverb(Kind kind, int id) const {
+  if (const Entry *old = kind == Kind::reverb ? first(kind) : nullptr; old != nullptr && old->id != id)
+    throw std::runtime_error("There's a reverb in the chain already, and there can be one.");
+}
+
 int Rig::add(Kind kind, Source source, size_t place) {
+  needNoReverb(kind, 0);
   if (!paired(kind)) {
     insert(made(kind, std::move(source)), place);
     return nextId_ - 1;
@@ -233,6 +266,7 @@ int Rig::duplicate(int id) {
   const Entry &old = entry(id);
   if (old.problem.isNotEmpty()) throw std::runtime_error(old.problem.toStdString());
   if (paired(old.kind)) throw std::runtime_error("There can be one amp and one cab in the chain.");
+  needNoReverb(old.kind, 0);
   Entry copy = made(old.kind, old.source);
   copy.controls = old.controls;
   put({}, copy.controls, copy.block.get());
@@ -274,6 +308,7 @@ void Rig::move(int id, size_t to) {
 
 void Rig::replaceWith(int id, Kind kind, Source source, const Entry *like) {
   const Entry &now = entry(id);
+  needNoReverb(kind, id);
   Entry fresh = made(kind, std::move(source));
   if (like != nullptr) {
     const Entry &old = *like;
@@ -821,7 +856,7 @@ std::unique_ptr<Rig> Rig::made(const Package &preset) const {
       throw std::runtime_error("It has more than " + std::to_string(kMostBlocks) + " blocks, the most there can be.");
     for (const juce::var &each : *blocks) {
       Entry entry = read(each, preset.files, fresh.quality_);
-      if (paired(entry.kind) && of(entry.kind, fresh.all_) != nullptr) continue;
+      if ((paired(entry.kind) || entry.kind == Kind::reverb) && of(entry.kind, fresh.all_) != nullptr) continue;
       entry.id = fresh.nextId_++;
       fresh.all_.push_back(std::move(entry));
     }

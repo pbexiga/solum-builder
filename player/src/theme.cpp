@@ -112,9 +112,16 @@ void Theme::wire(juce::Graphics &g, const juce::Path &path) const {
   g.strokePath(path, juce::PathStrokeType(1.2f));
 }
 
-void Theme::tile(juce::Graphics &g, juce::Rectangle<float> area, juce::Colour its, bool on) const {
-  const float corner = area.getWidth() * 6 / 52;
+void Theme::tile(juce::Graphics &g, juce::Rectangle<float> area, juce::Colour its, bool on, bool framed) const {
+  const float part = area.getWidth() / 52;
+  float corner = 6 * part;
   g.setColour(on ? its : colour(kText3));
+  if (framed) {
+    const float line = 1.8f * part;
+    g.drawRoundedRectangle(area.reduced(line / 2), corner, line);
+    area = area.reduced(4.6f * part);
+    corner = 3 * part;
+  }
   if (on) g.fillRoundedRectangle(area, corner);
   else g.drawRoundedRectangle(area.reduced(.8f), corner, 1.6f);
 }
@@ -203,14 +210,22 @@ void Theme::drawRotarySlider(juce::Graphics &g, int x, int y, int width, int hei
   const auto centre = juce::Rectangle<int>(x, y, width, height).toFloat().getCentre();
   const float r = static_cast<float>(juce::jmin(width, height)) / 2 - 4;
   const float at = start + place * (end - start);
-  const auto arc = [&](float to, juce::uint32 which) {
+  const auto arc = [&](float from, float to, juce::uint32 which) {
     juce::Path path;
-    path.addCentredArc(centre.x, centre.y, r + 3, r + 3, 0, start, to, true);
+    path.addCentredArc(centre.x, centre.y, r + 3, r + 3, 0, from, to, true);
     g.setColour(colour(which));
     g.strokePath(path, juce::PathStrokeType(2));
   };
-  arc(end, kLine);
-  if (place > .005f) arc(at, slider.isEnabled() ? kHigh : kEdge);
+  arc(start, end, kLine);
+  const juce::uint32 lit = slider.isEnabled() ? kHigh : kEdge;
+  if (slider.getProperties().contains("centred")) {
+    const float middle = (start + end) / 2;
+    if (std::abs(place - .5f) > .005f) arc(std::min(middle, at), std::max(middle, at), lit);
+    g.setColour(colour(kText2));
+    g.drawLine({centre.getPointOnCircumference(r - 1, middle), centre.getPointOnCircumference(r + 4, middle)}, 1.5f);
+  } else if (place > .005f) {
+    arc(start, at, lit);
+  }
   const auto cap = juce::Rectangle<float>(2 * r - 6, 2 * r - 6).withCentre(centre);
   g.setColour(colour(kCap));
   g.fillEllipse(cap);

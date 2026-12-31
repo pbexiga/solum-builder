@@ -13,6 +13,7 @@ class ChainBar : public juce::Component {
   explicit ChainBar(Desk &desk);
   ~ChainBar() override;
   void refresh();
+  void look();  // at what the built-in blocks are set to, written under them
   juce::Point<float> plus() const;  // the middle of the +
   // Where something dragged over the bar would go: between two blocks, or over one; or the whole
   // chain gives way to it.

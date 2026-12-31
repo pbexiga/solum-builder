@@ -22,6 +22,7 @@ struct Control {
   double usual = 0;                  // where a double click puts it
   std::vector<Resistor> resistors;   // a pedal's
   juce::StringArray positions;  // a switch's names; empty: a knob
+  bool centred = false;         // a knob that changes nothing in its middle, and is drawn from there
   juce::String kind;            // a switch's: toggle, selector, dip or footswitch
 
   bool isSwitch() const { return !positions.isEmpty(); }

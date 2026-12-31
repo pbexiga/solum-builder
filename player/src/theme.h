@@ -41,7 +41,8 @@ class Theme : public juce::LookAndFeel_V4 {
   void dashed(juce::Graphics &g, juce::Rectangle<float> area, juce::uint32 colour) const;
   void wire(juce::Graphics &g, const juce::Path &path) const;
   // A block's tile: full when it's on, an outline when it isn't.
-  void tile(juce::Graphics &g, juce::Rectangle<float> area, juce::Colour colour, bool on) const;
+  // `framed`: a built-in block's, smaller in a frame of its colour.
+  void tile(juce::Graphics &g, juce::Rectangle<float> area, juce::Colour colour, bool on, bool framed = false) const;
   void chosen(juce::Graphics &g, juce::Rectangle<float> area) const;  // behind the open block's
   void star(juce::Graphics &g, juce::Rectangle<float> area, bool on) const;
   void mute(juce::Graphics &g, juce::Point<float> centre, bool on, bool over) const;  // its button, lamp and word

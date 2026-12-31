@@ -181,6 +181,8 @@ std::unique_ptr<Thrown> makeSwitch(const Control &control, Names names, std::fun
 
 // ---- a knob ----
 
+static bool isLong(const Control &control) { return control.unit == "s" && control.high > 5; }  // typed in seconds, not ms
+
 juce::String sayPlace(const Control &control) {
   if (isPercent(control)) return juce::String(10 * control.at, 1);
   if (control.unit == "x") return juce::String(juce::roundToInt(control.at));  // a count
@@ -200,7 +202,7 @@ double readPlace(const Control &control, const juce::String &typed) {
   double value = number.getDoubleValue();
   if (isPercent(control)) value /= 10;
   else if (control.unit == "s" && number.containsIgnoreCase("b")) value = value > 0 ? 60 / value : control.at;  // "120 bpm"
-  else if (control.unit == "s" && (number.containsIgnoreCase("m") || !number.containsIgnoreCase("s"))) value /= 1000;
+  else if (control.unit == "s" && (number.containsIgnoreCase("m") || !(number.containsIgnoreCase("s") || isLong(control)))) value /= 1000;
   else if (control.unit == "Hz" && number.containsIgnoreCase("k")) value *= 1000;
   return control.held(value);
 }
@@ -211,7 +213,9 @@ Turned::Turned(const Control &control, std::function<void(double)> turned) : con
   slider_.setTextBoxStyle(juce::Slider::NoTextBox, true, 0, 0);
   slider_.setRange(control.low, control.high, isPercent(control) || control.unit == "s" ? .001 : control.unit == "dB" ? .1 : 1);
   if (control.unit == "Hz") slider_.setSkewFactorFromMidPoint(std::sqrt(control.low * control.high));
-  if (control.unit == "s") slider_.setSkewFactorFromMidPoint(.3);
+  // a long one's middle is between its ends; a short one's must be under its top
+  if (control.unit == "s") slider_.setSkewFactorFromMidPoint(isLong(control) ? std::sqrt(control.low * control.high) : std::min(.3, control.high / 4));
+  if (control.centred) slider_.getProperties().set("centred", true);
   slider_.setDoubleClickReturnValue(true, control.usual);
   slider_.setWantsKeyboardFocus(true);
   slider_.setTooltip("Drag up or down, or turn the wheel. Double click: back to " + [&] {
@@ -393,8 +397,9 @@ void OneOf::resized() {
   float x = 0;
   for (size_t k = 0; k < buttons_.size(); k++) {
     const float w = widths[k] * static_cast<float>(getWidth()) / all;
-    buttons_[k]->setBounds(Area(x, 0, w, static_cast<float>(getHeight())).toNearestInt());
+    const int from = juce::roundToInt(x);
     x += w;
+    buttons_[k]->setBounds(from, 0, juce::roundToInt(x) - from, getHeight());  // edge to edge
   }
 }
 

@@ -22,11 +22,7 @@ PickBlock::PickBlock(Desk &desk, LibraryDesk &library, Kind kind, int id, size_t
   else title_ = kind == Kind::pedal ? "Replace " + desk.rig().nameOf(*old) : "Change the " + global + shelf.one;
   if (paired(kind)) foot_ = "Captures and IRs may have terms of their own. You're responsible for them if you share this one in a preset.";
   else if (old != nullptr) foot_ = "Another version of the same circuit keeps its knobs and switches where they are. Any other pedal starts as its file has it.";
-  else {
-    const std::vector<Entry> &blocks = desk.rig().blocks();
-    foot_ = place >= blocks.size() ? juce::String("Goes in at the end of the chain. Drag it along the chain afterwards.")
-                                   : juce::String("Goes in before the ") + about(shelfOf(blocks[place].kind)).one + ". Drag it along the chain afterwards.";
-  }
+  else foot_ = "Goes in where it does best. Drag it along the chain afterwards.";
   setTitle(title_);
 
   find_.onTextChange = [this] { list_.find(find_.getText()); };
@@ -46,6 +42,7 @@ PickBlock::PickBlock(Desk &desk, LibraryDesk &library, Kind kind, int id, size_t
   };
   builtIns_.picked = [this](Kind which) { hear(which); };
   builtIns_.twice = [this](Kind) { if (add_->isEnabled()) keep(); };
+  builtIns_.refresh(desk.rig().first(Kind::reverb) != nullptr);
   if (builtIn(kind)) addAndMakeVisible(builtIns_);
   else for (juce::Component *each : std::initializer_list<juce::Component *>{&find_, &file_, &list_}) addAndMakeVisible(each);
   add_ = &answer(old == nullptr ? "Add" : "Replace", true, [this] { keep(); });
@@ -77,7 +74,10 @@ void PickBlock::hear(const juce::File &file) {
   try {
     Source source = readSource(file);
     if (was_.isNotEmpty() && source.checksum == was_) back();
-    else desk_.attempt([&](Rig &rig) { id_ = rig.tryOut(kind_, old_, std::move(source), place_); });
+    else desk_.attempt([&](Rig &rig) {
+        id_ = rig.tryOut(kind_, old_, std::move(source), place_);
+        if (old_ == 0 && !paired(kind_)) rig.settle(id_);  // by its type
+      });
   } catch (const std::runtime_error &why) {
     wrong_ = why.what();
     name_ = file.getFileNameWithoutExtension();
@@ -91,7 +91,10 @@ void PickBlock::hear(Kind builtIn) {
   if (const Entry *its = desk_.rig().find(id_); its != nullptr && its->kind == builtIn) return;  // it's heard already
   wrong_ = {};
   try {
-    desk_.attempt([&](Rig &rig) { id_ = rig.tryOut(builtIn, old_, {}, place_); });
+    desk_.attempt([&](Rig &rig) {  // each where it belongs, whichever was tried before it
+      id_ = rig.tryOut(builtIn, old_, {}, rig.usualPlace(builtIn));
+      rig.settle(id_);
+    });
   } catch (const std::runtime_error &why) {
     wrong_ = why.what();
     name_ = aboutBuiltIn(builtIn).name;

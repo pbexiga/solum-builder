@@ -16,7 +16,7 @@ from tests.player.test_pick import Stocked, files, last, me, shelf, ts  # noqa: 
 from tests.player.test_window import Json, assert_in_place, look
 
 FIRST = {"time": 0.587, "note": 1, "repeats": 5, "tone": 8000, "mix": 30, "tails": 1}
-BEATS = [1, 3 / 4, 2 / 3, 1 / 2, 1 / 3, 1 / 4]
+BEATS = [1, 3 / 4, 1 / 2, 1 / 3]
 PURE = 20000
 FADE = RATE // 100
 OVER = 3 * RATE // 100  # from one Time to another
@@ -54,8 +54,8 @@ def off(ours: Samples, theirs: Samples) -> float:
 
 @pytest.mark.parametrize(
     "time, note, count, tone",
-    [(0.1, 0, 4, PURE), (0.1, 0, 1, PURE), (0.3, 0, 20, PURE), (0.1, 0, 6, 2000), (0.02, 5, 9, 800),
-     *((0.24, note, 3, 8000) for note in range(1, 5))],
+    [(0.1, 0, 4, PURE), (0.1, 0, 1, PURE), (0.3, 0, 20, PURE), (0.1, 0, 6, 2000), (0.02, 3, 9, 800),
+     *((0.24, note, 3, 8000) for note in range(1, 4))],
 )  # fmt: skip
 def test_each_repeat_is_softer_and_darker(
     time: float, note: int, count: int, tone: float, tmp_path: Path
@@ -97,7 +97,7 @@ def test_it_never_runs_away(tmp_path: Path) -> None:
     assert np.abs(ours[-RATE // 10 :]).max() < 1e-4 * np.abs(ours).max()
 
 
-@pytest.mark.parametrize("control, to", [(0, 0.137), (1, 3)])
+@pytest.mark.parametrize("control, to", [(0, 0.137), (1, 2)])
 def test_another_time_fades_over_with_no_pitch_bend(
     control: int, to: float, tmp_path: Path
 ) -> None:
@@ -370,7 +370,7 @@ def test_listen_on_the_card(tmp_path: Path) -> None:
 
 
 def test_chosen_by_ear_and_from_the_library(me: Stocked) -> None:  # noqa: F811
-    add = ["--press=Add a block", "--press=Built in: EQ, noise gate, delay, no file needed", CARD]
+    add = ["--press=Add a block", "--press=Built in: EQ, gate, delay, reverb, no file", CARD]
     assert me.start(*add, blocks=[{"kind": "eq"}])["heard"] == ["EQ", "Delay"]
     assert me.start(*add, "--press=Cancel", blocks=[{"kind": "eq"}])["heard"] == ["EQ"]
     assert me.start(*add, "--press=Add", blocks=[{"kind": "eq"}])["heard"] == ["EQ", "Delay"]

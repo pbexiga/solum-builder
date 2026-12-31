@@ -95,6 +95,10 @@ void Filters::glide(Each &each, double now, int samples) {
   if (hertz || db || !started_) each.section.shape(each.shape, each.octave, each.db, each.width, now);
 }
 
+void Filters::clear() {
+  for (Each &each : bands_) each.section.one = each.section.two = 0;
+}
+
 void Filters::process(double *x, int n) {
   for (int done = 0; done < n; done += kTurnEvery) {
     const int part = std::min(kTurnEvery, n - done);

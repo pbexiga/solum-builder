@@ -110,6 +110,7 @@ std::optional<player::Kind> ownKind(const juce::String &word) {  // a built-in b
   if (word == "eq") return player::Kind::eq;
   if (word == "gate") return player::Kind::gate;
   if (word == "delay") return player::Kind::delay;
+  if (word == "reverb") return player::Kind::reverb;
   return {};
 }
 

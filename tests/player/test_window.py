@@ -134,6 +134,9 @@ def test_past_ten_controls_there_are_pages(sim: Simulator, tmp_path: Path) -> No
         assert len(names(parts, "knob")) == knobs + 1
         assert [n for n in names(parts, "button") if n.startswith("Switch")] == switches
         assert "On" in names(parts, "button")
+        page = next(part["area"] for part in parts if part["name"] == "2")
+        take = next(part["area"] for part in parts if part["name"] == "Take out")
+        assert (page[1], page[3]) == (take[1], take[3])  # at the bottom, out of the art's way
 
 
 def test_what_is_pressed_and_turned_reaches_the_rig(sim: Simulator, tmp_path: Path) -> None:
@@ -325,7 +328,7 @@ def test_a_file_that_is_gone(sim: Simulator, tmp_path: Path) -> None:
 
 PEDAL, OWN = (
     "Pedal: A .solum file from Solum Builder",
-    "Built in: EQ, noise gate, delay, no file needed",
+    "Built in: EQ, gate, delay, reverb, no file",
 )
 AMP, CAB = "Amp: A NAM capture, .nam", "Cab: An impulse response, .wav"
 
@@ -382,3 +385,19 @@ def test_a_long_chain_stays_in_the_window(sim: Simulator, tmp_path: Path) -> Non
     parts, _ = look(tmp_path, [pedal(sim, "ts808", tmp_path)] * 16, "--size=1100x670")
     assert_in_place(parts, 1100, 670)
     assert sum(name.startswith("Ibanez") for name in names(parts, "button")) == 16
+
+
+def test_built_in_blocks_say_what_theyre_set_to_in_the_chain(tmp_path: Path) -> None:
+    """As it's turned, too."""
+    blocks: list[Json] = [{"kind": kind} for kind in ("eq", "gate", "delay", "reverb")]
+
+    def said(*options: str) -> list[str]:
+        parts, _ = look(tmp_path, blocks, *options)
+        tiles = [part for part in parts if "says" in part]
+        return [tile["says"] for tile in sorted(tiles, key=lambda tile: tile["area"][0])]
+
+    assert said() == ["5-band", "-68 dB", "440 ms, Dotted 1/8", "Plate"]
+    turned = said(
+        "--press=Delay", "--figure=Time:400", "--press=Noise gate", "--figure=Threshold:-50"
+    )
+    assert turned == ["5-band", "-50 dB", "300 ms, Dotted 1/8", "Plate"]

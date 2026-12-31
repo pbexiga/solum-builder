@@ -5,6 +5,7 @@
 
 #include "art.h"
 #include "built_in.h"
+#include "echo.h"
 #include "widgets.h"
 
 namespace player {
@@ -69,6 +70,13 @@ class ChainBar::Tile : public juce::Button {
     const Entry *its = bar_.desk_.rig().find(id);
     if (its == nullptr || !switches(*its)) return;
     bar_.desk_.change([id = id, on = !its->on](Rig &rig) { rig.switchOn(id, on); });
+  }
+  void look() {
+    const Entry *its = bar_.desk_.rig().find(id);
+    const juce::String now = its != nullptr && builtIn(its->kind) ? settingOf(*its) + (its->kind == Kind::delay ? ", " + its->controls.at(Echo::note).positions[juce::roundToInt(its->controls.at(Echo::note).at)] : juce::String()) : juce::String();
+    if (now == getDescription()) return;
+    setDescription(now);
+    repaint();
   }
   static bool switches(const Entry &its) { return !its.out && its.problem.isEmpty(); }  // the double click does something
 
@@ -136,9 +144,9 @@ class ChainBar::Tile : public juce::Button {
     const auto dashes = passed && !open() ? round : round.reduced(2);
     if (its.problem.isNotEmpty() || muted) theme.dashed(g, dashes, wrong);
     else if (its.out) theme.dashed(g, dashes, Theme::kText3);
-    theme.tile(g, box, art::colourOf(look), on);
+    theme.tile(g, box, art::colourOf(look), on, builtIn(its.kind));
     art::icon(g, box.reduced(size / 13), look, juce::Colour(on ? Theme::kBack : Theme::kText3));
-    if (over || hasKeyboardFocus(true)) theme.focus(g, box.expanded(2));
+    if ((over || hasKeyboardFocus(true)) && !open()) theme.focus(g, box.expanded(2));  // the open one is marked already
     const juce::String mark = juce::String::charToString(0x25b2) + " ";
     const juce::String state = its.missing                  ? mark + "Not found"
                                : its.problem.isNotEmpty()   ? mark + "Can't be played"
@@ -146,18 +154,23 @@ class ChainBar::Tile : public juce::Button {
                                : muted                      ? mark + "Muted"
                                : !its.on                    ? juce::String("Bypassed")
                                : its.global                 ? juce::String("Global")
+                               : builtIn(its.kind)          ? settingOf(its)
                                                             : art::wordOf(its);
+    const juce::String note = its.kind == Kind::delay && state == settingOf(its) ? its.controls.at(Echo::note).positions[juce::roundToInt(its.controls.at(Echo::note).at)] : juce::String();
     names(g, bar_.desk_.rig().nameOf(its), state, on || muted ? Theme::kText : Theme::kText3,
-          its.problem.isNotEmpty() || muted ? wrong : open() ? Theme::kText : Theme::kText2, 2 * in);
+          its.problem.isNotEmpty() || muted ? wrong : open() ? Theme::kText : Theme::kText2, 2 * in, note);
   }
 
   void names(juce::Graphics &g, const juce::String &name, const juce::String &under, juce::uint32 colour,
-             juce::uint32 dim, float less = 0) {
+             juce::uint32 dim, float less = 0, const juce::String &note = {}) {
     if (!open() && id != kGuitar && bar_.pitch_ < kNamed) return;
     const Theme &theme = themeOf(*this);
     const float width = static_cast<float>(getWidth()) - 4 - less;
     theme.centred(g, name, theme.text(13, open()), open() ? Theme::kText : colour, x(), kWire + 42, width);
-    theme.centred(g, under, theme.text(12), dim, x(), kWire + 60, width);
+    if (note.isEmpty()) return theme.centred(g, under, theme.text(12), dim, x(), kWire + 60, width);
+    const float words = juce::GlyphArrangement::getStringWidth(theme.text(12), under) + 5, from = x() - (words + art::note(nullptr, {}, note, {})) / 2;
+    theme.write(g, under, theme.text(12), dim, from, kWire + 60, words);
+    art::note(&g, {from + words, kWire + 60}, note, juce::Colour(dim));
   }
 
   ChainBar &bar_;
@@ -185,7 +198,7 @@ void ChainBar::refresh() {
                                   [&](const auto &tile) { return tile != nullptr && tile->id == each.id; });
     now.push_back(old != tiles_.end() ? std::move(*old) : std::make_unique<Tile>(*this, each.id, each.name));
     now.back()->setTitle(each.name);
-    const juce::String goes = each.kind == Kind::gate || each.kind == Kind::delay ? juce::String(". Goes best ") + aboutBuiltIn(each.kind).goes : juce::String();
+    const juce::String goes = builtIn(each.kind) && each.kind != Kind::eq ? juce::String(". Goes best ") + aboutBuiltIn(each.kind).goes : juce::String();
     now.back()->setTooltip(each.name + goes + (Tile::switches(each) ? juce::String(". Double click to ") + (each.on ? "bypass it" : "switch it on") + ", drag to move it"
                                                              : juce::String(". Drag it to move it")));
     addAndMakeVisible(*now.back());
@@ -193,7 +206,12 @@ void ChainBar::refresh() {
   if (std::none_of(now.begin(), now.end(), [&](const auto &tile) { return tile.get() == dragged_; }))
     dragged_ = nullptr;
   tiles_ = std::move(now);
+  look();
   place();
+}
+
+void ChainBar::look() {
+  for (const auto &each : tiles_) each->look();
 }
 
 juce::Point<float> ChainBar::plus() const {

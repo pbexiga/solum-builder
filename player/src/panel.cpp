@@ -4,6 +4,7 @@
 #include "art.h"
 #include "delay_card.h"
 #include "echo.h"
+#include "reverb.h"
 #include "gate.h"
 #include "gate_card.h"
 #include "quality.h"
@@ -54,6 +55,26 @@ juce::String typeOf(const Entry &block) {  // "Fuzz, AC128"
   return art::wordOf(block) + (more.isEmpty() ? "" : ", " + more);
 }
 
+constexpr float kTypesEnd = 198;  // a reverb's line between its type and its knobs
+size_t typeIn(const Entry &reverb) { return static_cast<size_t>(reverb.controls.at(Reverb::type).at); }
+const char *const kTypesAre[] = {"Small, with close walls", "Wide, slow to begin", "Vast, stone, long", "Dense and bright at once", "The one in an amp", "A wash with no walls"};
+
+// The knobs of the type it's set to, and Mix the last, in two rows as a pedal's six.
+Page reverbPage(size_t type) {
+  const size_t decay = Reverb::own(type, Reverb::decay), tone = Reverb::own(type, Reverb::tone), pre = Reverb::own(type, Reverb::preDelay);
+  std::vector<size_t> knobs{decay, tone, pre, Reverb::mix};
+  if (type == Reverb::spring) knobs = {Reverb::dwell, decay, tone, pre, Reverb::mix};
+  if (type == Reverb::wash) knobs = {Reverb::swell, Reverb::motion, tone, decay, pre, Reverb::mix};
+  const bool few = knobs.size() == 4;
+  const size_t row = few ? 2 : 3;
+  Page out;
+  out.two = true;
+  out.radius = 27;
+  for (size_t k = 0; k < knobs.size(); k++)
+    out.dials.push_back({knobs[k], {(few ? 296.0f : 252.0f) + (few ? 140.0f : 115.0f) * static_cast<float>(k % row), 134 + 103 * static_cast<float>(k / row)}, 108});
+  return out;
+}
+
 // The controls of a block that has no page of its own to lay out, and an EQ's.
 std::vector<Page> pagesOf(const Entry &block) {
   if (block.kind == Kind::eq) return {eqPage(block.controls.size())};
@@ -63,6 +84,7 @@ std::vector<Page> pagesOf(const Entry &block) {
     for (const size_t k : {Echo::repeats, Echo::tone, Echo::mix}) page.dials.push_back({k, {328 + 82 * static_cast<float>(page.dials.size()), 182}, 80, 30});
     return {page};
   }
+  if (block.kind == Kind::reverb) return {reverbPage(typeIn(block))};
   return pages(block.controls, block.bypass);
 }
 
@@ -107,7 +129,8 @@ void Panel::refresh() {
                                              : "/" + block->source.called + "/" + block->problem +
                                                    "/" + juce::String(juce::pointer_sized_int(block->source.data.get())) +
                                                    (desk_.rig().muted(id_) ? "/muted" : "") +
-                                                   (block->kind == Kind::gate && isClassic(*block) ? "/classic" : ""));
+                                                   (block->kind == Kind::gate && isClassic(*block) ? "/classic" : "") +
+                                                   (block->kind == Kind::reverb ? "/" + juce::String(static_cast<int>(typeIn(*block))) : juce::String()));
   if (now != made_ || parts_.empty()) {
     made_ = now;
     build();
@@ -149,6 +172,7 @@ void Panel::buildBlock(const Entry &block) {
   const size_t count = buildControls(block);
   if (block.kind == Kind::gate) buildGate(block);
   if (block.kind == Kind::delay) buildDelay(block);
+  if (block.kind == Kind::reverb) buildReverb(block);
   auto foot = std::make_unique<Foot>("On");
   foot->onClick = [this, id] {
     const Entry *now = desk_.rig().find(id);
@@ -166,15 +190,16 @@ void Panel::buildBlock(const Entry &block) {
                its.show(now->on, words);
              });
 
-  if (count > 1) {
+  if (count > 1) {  // at the bottom, between its quality and Take out
     juce::StringArray numbers;
     for (size_t k = 1; k <= count; k++) numbers.add(juce::String(static_cast<int>(k)));
     const float wide = 32 * static_cast<float>(count);
+    part<Words>(std::make_unique<Words>("Page", Theme::kText2, 12.0f), [=, this](Words &its) { its.setBounds(Area(424 - wide / 2 - 38, kPanelHigh - 34 + extra(), 34, 20).toNearestInt()); });
     part<OneOf>(std::make_unique<OneOf>(numbers, false, [this](int which) {
                   page_ = static_cast<size_t>(which);
                   juce::MessageManager::callAsync([safe = SafePointer<Panel>(this)] { if (safe != nullptr) safe->refresh(); });
                 }),
-                [=, this](OneOf &its) { its.setBounds(Area(kPanelWide - 24 - wide, 33, wide, 26).toNearestInt()); },
+                [=, this](OneOf &its) { its.setBounds(Area(424 - wide / 2, kPanelHigh - 41 + extra(), wide, 28).toNearestInt()); },
                 [this](OneOf &its) { its.show(static_cast<int>(page_)); });
   }
 
@@ -274,18 +299,53 @@ void Panel::buildDelay(const Entry &block) {
   part<DelayCard>(std::make_unique<DelayCard>(desk_, id),
                   [this](DelayCard &its) { its.setBounds(Area(12, 108 + extra() / 2, DelayCard::kCardWide, DelayCard::kCardHigh).toNearestInt()); },
                   [](DelayCard &its) { its.refresh(); });
-  const auto rings = [this, id] {
+  buildTails(block, Echo::tails, "Bypassed, its repeats ring out.");
+}
+
+// The type at the left with what it is, and a spring's number of them. Its knobs are made again when
+// it's another.
+void Panel::buildReverb(const Entry &block) {
+  const int id = id_;
+  const size_t type = typeIn(block);
+  const bool springs = type == Reverb::spring;
+  const float top = springs ? 112 : 146, wide = 134;
+  const auto at = [this](Area area) { return area.translated(0, extra() / 2).toNearestInt(); };
+  part<Thrown>(makeSwitch(block.controls[Reverb::type], Names::over, [this, id](double place) {
+                 desk_.turn(id, Reverb::type, place);
+                 juce::MessageManager::callAsync([safe = SafePointer<Panel>(this)] { if (safe != nullptr) safe->refresh(); });
+               }),
+               [=](Thrown &its) { its.setBounds(at({34, top, wide, 52})); });
+  part<Words>(std::make_unique<Words>(kTypesAre[type], Theme::kText3, 12.0f), [=](Words &its) { its.setBounds(at({34, top + 57, wide + 24, 18})); });
+  if (springs) {
+    const Control &many = block.controls[Reverb::springs];
+    part<Words>(std::make_unique<Words>(many.name, Theme::kText, 13.0f), [=](Words &its) { its.setBounds(at({34, top + 92, wide, 18})); });
+    part<OneOf>(std::make_unique<OneOf>(many.positions, false, [this, id](int which) {
+                  desk_.turn(id, Reverb::springs, which);
+                  for (const Placed &each : parts_) each.show();
+                }),
+                [=](OneOf &its) { its.setBounds(at({34, top + 114, wide, 28})); },
+                [this, id](OneOf &its) {
+                  if (const Entry *now = desk_.rig().find(id)) its.show(juce::roundToInt(now->controls.at(Reverb::springs).at));
+                });
+  }
+  buildTails(block, Reverb::tails, "Bypassed, it rings out.");
+}
+
+// The switch at the bottom of a delay's or a reverb's card, and what it does as it's set.
+void Panel::buildTails(const Entry &block, size_t tails, const char *ring) {
+  const int id = id_;
+  const auto rings = [this, id, tails] {
     const Entry *now = desk_.rig().find(id);
-    return now != nullptr && now->controls.at(Echo::tails).at > .5;
+    return now != nullptr && now->controls.at(tails).at > .5;
   };
-  part<Thrown>(makeSwitch(block.controls[Echo::tails], Names::across, [this, id](double place) {
-                 desk_.turn(id, Echo::tails, place);
+  part<Thrown>(makeSwitch(block.controls[tails], Names::across, [this, id, tails](double place) {
+                 desk_.turn(id, tails, place);
                  for (const Placed &each : parts_) each.show();
                }),
                [this](Thrown &its) { its.setBounds(Area(34, kPanelHigh - 41 + extra(), 100, 28).toNearestInt()); },
                [rings](Thrown &its) { its.show(rings() ? 1 : 0); });
   part<Words>(std::make_unique<Words>("", Theme::kText2, 12.0f), [this](Words &its) { its.setBounds(Area(152, kPanelHigh - 36 + extra(), 420, 20).toNearestInt()); },
-              [rings](Words &its) { its.say(rings() ? "Bypassed, its repeats ring out." : "Bypassed, it stops at once."); });
+              [rings, ring](Words &its) { its.say(rings() ? ring : "Bypassed, it stops at once."); });
 }
 
 void Panel::buildProblem(const Entry &block) {
@@ -422,9 +482,7 @@ void Panel::paint(juce::Graphics &g) {
   const art::Look look = art::lookOf(*block);
   const bool lit = block->on && !block->out && !wrong;
   const juce::Colour colour = lit ? art::colourOf(look) : juce::Colour(Theme::kText3);
-  const size_t count = wrong ? 1 : pagesOf(*block).size();
-  const float end = count > 1 ? kPanelWide - 40 - 32 * static_cast<float>(count) : kPanelWide - 1;
-  art::engrave(g, {330, 8, end - 330, 76}, look, colour.withMultipliedAlpha(lit ? 1.0f : .45f));
+  art::engrave(g, {330, 8, kPanelWide - 1 - 330, 76}, look, colour.withMultipliedAlpha(lit ? 1.0f : .45f));
   title(g, shortName(block->name), typeOf(*block), lit ? art::colourOf(look).getARGB() : Theme::kText3, kTitleWide,
         fed_ != nullptr && fed_->isVisible() ? static_cast<float>(fed_->getX()) - kApart - 35 + 1 : kTitleWide);
 
@@ -446,6 +504,7 @@ void Panel::paint(juce::Graphics &g) {
   }
   g.setColour(juce::Colour(Theme::kLine));
   g.fillRect(Area(0, all.getBottom() - kFootHigh, kPanelWide, 1));
+  if (block->kind == Kind::reverb) theme.divide(g, kTypesEnd, 110 + extra() / 2, 290 + extra() / 2);
   if (block->kind == Kind::delay) theme.divide(g, 272, 110 + extra() / 2, 290 + extra() / 2);
   if (block->kind == Kind::eq) theme.divide(g, kLevelAt, 110 + extra() / 2, 290 + extra() / 2);
   if (block->out) {

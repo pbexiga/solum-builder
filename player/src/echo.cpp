@@ -24,7 +24,7 @@ constexpr double kWaits = 2.5, kGivesUp = 10;      // seconds: past that it begi
 constexpr struct {
   const char *name;
   double beats;
-} kNotes[] = {{"1/4", 1}, {"Dotted 1/8", .75}, {"1/4 triplet", 2 / 3.0}, {"1/8", .5}, {"1/8 triplet", 1 / 3.0}, {"1/16", .25}};
+} kNotes[] = {{"1/4", 1}, {"Dotted 1/8", .75}, {"1/8", .5}, {"1/8 triplet", 1 / 3.0}};
 
 Control knob(const char *ref, const char *name, const char *unit, double low, double high, double at) {
   Control out;
@@ -73,43 +73,19 @@ void Echo::set(size_t control, double place) {
     // one is a single echo; the ceiling is far from running away, as nothing in the loop is over 1
     case repeats: return again_.gain.set(place < 1.5 ? 0 : fromDb(-kHeard / std::min(std::round(place), kMany)));
     case tone: opens_ = place >= kOpen ? 1 : 1 - std::exp(-2 * std::numbers::pi * place / kRate); return;
-    case mix: mix_ = place / 100; return settle();
-    case tails: tails_ = place > .5; return;
+    case mix: return setMix(place);
+    case tails: return setTails(place > .5);
     default: return;
   }
 }
 
-void Echo::letIn(bool on) {
-  on_ = on;
-  settle();
-}
-
 void Echo::settle() {
   wanted_ = std::max(1, static_cast<int>(std::lround(time_ * beatsOf(static_cast<double>(note_)) * kRate)));
-  // up to halfway the repeats come up to the sound, past that the sound goes down
-  in_.gain.set(on_ ? 1 : 0);
-  dry_.gain.set(on_ ? std::min(1.0, 2 * (1 - mix_)) : 1);
-  wet_.gain.set(std::min(1.0, 2 * mix_));
 }
 
 void Echo::clear() {
   filled_ = still_ = goes_ = 0;
   dark_ = 0;
-}
-
-void Echo::Glide::run(int n) {
-  at[0] = at[static_cast<size_t>(last)];
-  std::fill_n(at.begin() + 1, n, 1.0);
-  gain.process(at.data() + 1, n);
-  if (last == 0) at[0] = at[1];  // nothing before it
-  last = n;
-}
-
-void Echo::Glide::apply(double *x, int n, int times) const {
-  for (int j = 0; j < n; j++) {
-    const double from = at[static_cast<size_t>(j)], to = at[static_cast<size_t>(j) + 1];
-    for (int k = 1; k <= times; k++) x[j * times + k - 1] *= k < times ? from + (to - from) * k / times : to;
-  }
 }
 
 void Echo::hear(double *guitar, int n) {
@@ -160,7 +136,8 @@ std::optional<Listener::Found> Echo::learned() {
 
 void Echo::process(double *x, int n) {
   static constexpr int kGoes = static_cast<int>(kOver * kRate);
-  for (Glide *each : {&in_, &dry_, &wet_, &again_}) each->run(n);
+  runGains(n);
+  again_.run(n);
   const int wanted = wanted_;
   const double opens = opens_;
   const int mask = static_cast<int>(line_.size()) - 1;
@@ -186,9 +163,7 @@ void Echo::process(double *x, int n) {
     still_ = std::abs(held) > kSilent ? 0 : std::min(still_ + 1, mask);
     x[j] = wet_.at[k] * dark_;
   }
-  const size_t last = static_cast<size_t>(n);
-  idle_ = !on_ && in_.at[last] <= 0 && dry_.at[last] >= 1 && goes_ == 0 && still_ > length_;
-  if (idle_) clear();
+  rest(n, goes_ == 0 && still_ > length_);
 }
 
 }  // namespace player

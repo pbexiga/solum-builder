@@ -228,8 +228,9 @@ void Presets::use(const juce::File &file) {
     const Entry *old = kind == Kind::pedal ? nullptr : rig_.first(kind);
     int id = old == nullptr ? 0 : old->id;
     desk_.attempt([&](Rig &rig) {
-      if (id == 0) id = rig.add(kind, file, rig.usualPlace(kind));
-      else rig.replace(id, file);
+      if (id != 0) return rig.replace(id, file);
+      id = rig.add(kind, file, rig.usualPlace(kind));
+      if (!paired(kind)) rig.settle(id);  // by its type
     });
     sheets.close(window_);
     desk_.open(id);

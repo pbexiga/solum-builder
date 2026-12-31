@@ -109,6 +109,8 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
   void put(Kind kind, const juce::File &file, size_t place);
   ChainBar::Aim aimAt(const juce::File &file, juce::Point<int> at) const;
   void aim(const ChainBar::Aim &at, const juce::File &file);
+  mutable juce::File aimed_;  // the pedal's file held over the window, and its types
+  mutable juce::StringArray aimedTypes_;
 
   // Desk
   const Rig &rig() const override { return sound_.rig; }

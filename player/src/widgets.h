@@ -5,6 +5,7 @@
 
 #include <functional>
 #include <memory>
+#include <utility>
 #include <vector>
 
 #include "control.h"
@@ -16,6 +17,7 @@ inline Theme &themeOf(const juce::Component &of) { return dynamic_cast<Theme &>(
 
 // Where a knob is, as it's written under it: a pedal's from 0 to 10, or in its unit.
 juce::String sayPlace(const Control &control);
+juce::String sayDb(double db);  // "+3.0", with its sign and no unit
 // What was typed there; where it is already when it isn't a number.
 double readPlace(const Control &control, const juce::String &typed);
 
@@ -92,6 +94,11 @@ enum class Names { beside, under, only, across, over };
 std::unique_ptr<Thrown> makeSwitch(const Control &control, Names names, std::function<void(double)> put);
 int dipLevers(const Control &control);  // 0: it isn't one
 
+// A switch that's off or on, lying down with its name beside it; and several in a line that ends at
+// `right`, `middle` down.
+std::unique_ptr<Thrown> onOff(const juce::String &name, const juce::String &tip, bool on, std::function<void(bool)> put);
+void lineUp(const std::vector<juce::Component *> &switches, float right, float middle);
+
 // A footswitch, its lamp over it and up to three lines under it.
 class Foot : public juce::Button {
  public:
@@ -121,6 +128,41 @@ class Pill : public juce::Button {
  private:
   float at_ = 0;
   std::function<void(int)> chosen_;
+};
+
+// A button that does one thing pressed and another held for a moment, while it fills and says `held`.
+class HoldButton : public juce::TextButton, private juce::Timer {
+ public:
+  static constexpr double kHeld = 1, kShows = .25;  // seconds: until it's done, and until it begins to show
+  HoldButton(const juce::String &words, juce::String held, std::function<void()> pressed, std::function<void()> heldDown)
+      : TextButton(words), held_(std::move(held)), pressed_(std::move(pressed)), heldDown_(std::move(heldDown)) {}
+  void mouseDown(const juce::MouseEvent &e) override;
+  void mouseDrag(const juce::MouseEvent &e) override;
+  void mouseUp(const juce::MouseEvent &e) override;
+  void paintButton(juce::Graphics &g, bool over, bool down) override;
+  using Button::clicked;
+  void clicked() override;
+
+ private:
+  void timerCallback() override;
+  void stop();
+  const juce::String held_;
+  const std::function<void()> pressed_, heldDown_;
+  double since_ = 0;
+  float way_ = 0;      // how far it's filled
+  bool done_ = false;  // held long enough: letting go isn't a press
+};
+
+// A button with a lamp before its words.
+class LampButton : public juce::TextButton {
+ public:
+  using TextButton::TextButton;
+  void light(bool on) { if (on != std::exchange(lit_, on)) repaint(); }
+  bool lit() const { return lit_; }
+  void paintButton(juce::Graphics &g, bool over, bool down) override;
+
+ private:
+  bool lit_ = false;
 };
 
 // Three dots, for a menu.

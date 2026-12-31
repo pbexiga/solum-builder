@@ -8,6 +8,7 @@
 #include "reverb.h"
 #include "gate.h"
 #include "gate_card.h"
+#include "meters.h"
 #include "sheets.h"
 
 namespace player {
@@ -96,10 +97,9 @@ Page reverbPage(size_t type) {
   return out;
 }
 
-// The controls of a block that has no page of its own to lay out, and an EQ's.
+// The controls of a block that has no page of its own to lay out.
 std::vector<Page> pagesOf(const Entry &block) {
-  if (block.kind == Kind::eq) return {eqPage(block.controls.size())};
-  if (block.kind == Kind::gate) return {Page()};
+  if (block.kind == Kind::eq || block.kind == Kind::gate) return {Page()};
   if (block.kind == Kind::delay) {  // the rest is its card's; they keep clear of the footswitch
     Page page;
     for (const size_t k : {Echo::repeats, Echo::tone, Echo::mix}) page.dials.push_back({k, {328 + 82 * static_cast<float>(page.dials.size()), 182}, 80, 30});
@@ -108,6 +108,33 @@ std::vector<Page> pagesOf(const Entry &block) {
   if (block.kind == Kind::reverb) return {reverbPage(typeIn(block))};
   return pages(block.controls, block.bypass);
 }
+
+// An EQ in the chain, for its screen.
+class BlockEq : public EqOwner {
+ public:
+  BlockEq(Desk &desk, const Entry &its) : desk_(desk), id_(its.id), last_(its) {}
+  const std::vector<Control> &controls() const override { return its().controls; }
+  void turn(size_t control, double place) override { desk_.turn(id_, control, place); }
+  EqView view() const override { return its().view; }
+  void setView(const EqView &view) override { desk_.change([this, view](Rig &rig) { rig.setView(id_, view); }); }
+  Seen seen() const override {
+    Seen out;
+    const Entry &now = its();
+    if (now.heard()) out.after = &desk_.rig().chain.heard.blocks[Meters::card].after.tape;
+    out.full = fullScaleVolts(kDefaultDbu);
+    out.colour = now.heard() ? art::colourOf(art::lookOf(now)) : juce::Colour(Theme::kText3);
+    return out;
+  }
+
+ private:
+  const Entry &its() const {
+    const Entry *now = desk_.rig().find(id_);
+    return now != nullptr ? *now : last_;  // it may be drawn once more as it goes
+  }
+  Desk &desk_;
+  const int id_;
+  const Entry last_;
+};
 
 // A noise gate's two ways, said beside the switch.
 const char *const kGuitarWay = "Listens to your guitar, wherever the gate stands.\nThe one to use after a lot of gain.";
@@ -128,7 +155,8 @@ juce::TextButton &Panel::button(const juce::String &words, Area area, std::funct
   auto out = std::make_unique<juce::TextButton>(words);
   out->onClick = std::move(pressed);
   return part<juce::TextButton>(std::move(out), [this, area](juce::TextButton &its) {
-    its.setBounds(area.translated(0, area.getY() > kPanelHigh - kFootHigh ? extra() : 0).toNearestInt());
+    const bool foot = area.getY() > kPanelHigh - kFootHigh;
+    its.setBounds(area.translated(foot ? wider() : 0, foot ? extra() : 0).toNearestInt());
   });
 }
 
@@ -169,6 +197,7 @@ void Panel::refresh() {
 void Panel::build() {
   fed_ = nullptr;
   levels_ = nullptr;
+  eq_ = nullptr;
   strip_ = nullptr;
   pill_ = nullptr;
   pages_.clear();
@@ -254,6 +283,7 @@ void Panel::buildBlock(const Entry &block) {
                [this, id](Fed &its) { its.show(desk_.rig().loadsFrom(id)); });
   const auto middle = [this] { return extra() / 2; };
   buildControls(block);
+  if (block.kind == Kind::eq) buildEq(block);
   if (block.kind == Kind::gate) buildGate(block);
   if (block.kind == Kind::delay) buildDelay(block);
   if (block.kind == Kind::reverb) buildReverb(block);
@@ -262,7 +292,7 @@ void Panel::buildBlock(const Entry &block) {
     const Entry *now = desk_.rig().find(id);
     if (now != nullptr) desk_.change([id, on = !now->on](Rig &rig) { rig.switchOn(id, on); });
   };
-  part<Foot>(std::move(foot), [=, this](Foot &its) { its.centre({kFootX, 189 + middle()}, 84); },
+  part<Foot>(std::move(foot), [=, this](Foot &its) { its.centre({kFootX + wider(), 189 + middle()}, 84); },
              [this, id](Foot &its) {
                const Entry *now = desk_.rig().find(id);
                if (now == nullptr) return;
@@ -302,7 +332,7 @@ void Panel::buildBlock(const Entry &block) {
   take.setTooltip("Out of the chain for a moment, as if it weren't there");
   auto dots = std::make_unique<Dots>();
   dots->onClick = [this, id, &its = *dots] { desk_.menu(id, its); };
-  part<Dots>(std::move(dots), [=, this](Dots &its) { its.setBounds(Area(664, y + extra(), 28, 28).toNearestInt()); });
+  part<Dots>(std::move(dots), [=, this](Dots &its) { its.setBounds(Area(664 + wider(), y + extra(), 28, 28).toNearestInt()); });
 }
 
 // Its knobs and switches, page by page, and the drawn footswitches, which are on all of them.
@@ -353,6 +383,19 @@ void Panel::buildControls(const Entry &block) {
                  its.show(place > 0, {name, places[place]});
                });
   }
+}
+
+void Panel::buildEq(const Entry &block) {
+  eqOwner_ = std::make_unique<BlockEq>(desk_, block);
+  eq_ = &part<EqScreen>(std::make_unique<EqScreen>(*eqOwner_, EqScreen::Where::card, [this] { desk_.expand(!desk_.expanded()); }),
+                        [this](EqScreen &its) { its.setBounds(0, 0, getWidth(), getHeight() - juce::roundToInt(kFootHigh)); },
+                        [this](EqScreen &its) { its.refresh(desk_.expanded()); });
+  eq_->toBack();  // the footswitch is over it
+}
+
+bool Panel::looks() const {
+  const Entry *block = its();
+  return eq_ != nullptr && block != nullptr && block->view.spectrum;
 }
 
 void Panel::buildGate(const Entry &block) {
@@ -570,8 +613,11 @@ void Panel::paint(juce::Graphics &g) {
   const art::Look look = art::lookOf(*block);
   const bool lit = block->on && !block->out && !wrong;
   const juce::Colour colour = lit ? art::colourOf(look) : juce::Colour(Theme::kText3);
-  art::engrave(g, {330, 8, kPanelWide - 1 - 330, 76}, look, colour.withMultipliedAlpha(lit ? 1.0f : .45f));
-  title(g, shortName(block->name), typeOf(*block), lit ? art::colourOf(look).getARGB() : Theme::kText3, kTitleWide,
+  if (eq_ != nullptr) {  // its curve has the title's room
+    theme.write(g, shortName(block->name), theme.title(30), Theme::kText, 34, 41, 50);
+    theme.write(g, typeOf(*block), theme.text(13), colour.getARGB(), 92, 41, 80);
+  } else art::engrave(g, {330, 8, kPanelWide - 1 - 330, 76}, look, colour.withMultipliedAlpha(lit ? 1.0f : .45f));
+  if (eq_ == nullptr) title(g, shortName(block->name), typeOf(*block), lit ? art::colourOf(look).getARGB() : Theme::kText3, kTitleWide,
         fed_ != nullptr && fed_->isVisible() ? static_cast<float>(fed_->getX()) - kApart - 35 + 1 : kTitleWide);
 
   if (wrong) {
@@ -591,13 +637,12 @@ void Panel::paint(juce::Graphics &g) {
     return;
   }
   g.setColour(juce::Colour(Theme::kLine));
-  g.fillRect(Area(0, all.getBottom() - kFootHigh, kPanelWide, 1));
+  g.fillRect(Area(0, all.getBottom() - kFootHigh, all.getWidth(), 1));
   if (block->kind == Kind::reverb) theme.divide(g, kTypesEnd, 110 + extra() / 2, 290 + extra() / 2);
   if (block->kind == Kind::delay) theme.divide(g, 272, 110 + extra() / 2, 290 + extra() / 2);
-  if (block->kind == Kind::eq) theme.divide(g, kLevelAt, 110 + extra() / 2, 290 + extra() / 2);
   if (block->out) {
     theme.dashed(g, all.reduced(5), Theme::kText3);
-    theme.write(g, "Taken out: no sound goes through it.", theme.text(12), Theme::kText2, 34, kTitleHigh + 20, 400);
+    theme.write(g, "Taken out: no sound goes through it.", theme.text(12), Theme::kText2, eq_ != nullptr ? kOwnAt : 34, eq_ != nullptr ? all.getBottom() - 22 : kTitleHigh + 20, 400);
   }
 }
 

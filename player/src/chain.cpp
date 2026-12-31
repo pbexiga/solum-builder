@@ -472,6 +472,7 @@ void Chain::process(double *x, int n) {
   if (heard.guitarTaped) heard.guitarTape.write(x, n, 1);
   if (another) cross(x, n);
   else play(playing_, *heard_, wirings_[wired_], x, n);
+  output.process(x, n);
   mute_.process(x, n);
 }
 

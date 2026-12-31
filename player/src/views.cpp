@@ -5,6 +5,7 @@
 
 #include "art.h"
 #include "calm.h"
+#include "meters.h"
 
 namespace player {
 namespace {
@@ -20,17 +21,6 @@ juce::String cut(juce::String words, const juce::Font &font, float width) {
   if (fits(words)) return words;
   while (words.isNotEmpty() && !fits(words.trimEnd() + "...")) words = words.dropLastCharacters(1);
   return words.trimEnd() + "...";
-}
-
-std::unique_ptr<Thrown> onOff(const juce::String &name, const juce::String &tip, bool on, std::function<void(bool)> put) {
-  Control control;
-  control.name = name;
-  control.positions = {"Off", "On"};
-  control.at = on ? 1 : 0;
-  std::unique_ptr<Thrown> its = makeSwitch(control, Names::across, [put = std::move(put)](double at) { put(at > 0); });
-  for (juce::Component *each : its->getChildren())
-    if (auto *button = dynamic_cast<juce::Button *>(each)) button->setTooltip(tip);
-  return its;
 }
 
 }  // namespace
@@ -251,67 +241,40 @@ SpectrumView::SpectrumView(juce::PropertiesFile &settings, std::function<void()>
   for (const auto &each : more_) addAndMakeVisible(*each);
 }
 
-void SpectrumView::placeMore(float right) {
-  constexpr float kLever = 36, kApart = 14;
-  for (size_t k = more_.size(); k-- > 0;) {
-    const float wide = kLever + 1 + juce::GlyphArrangement::getStringWidth(themeOf(*this).text(12), k == 0 ? "Peaks" : "Full range");
-    more_[k]->setBounds(Area(right - wide, 10, wide + 1, 20).toNearestInt());
-    right -= wide + kApart;
-  }
-}
+void SpectrumView::placeMore(float right) { lineUp({more_[0].get(), more_[1].get()}, right, 20); }
 
 void SpectrumView::forget() { after_.clear(); }
 
 void SpectrumView::trace(double passed, bool heard) {
-  const auto flat = [this] { return *std::max_element(after_.held().begin(), after_.held().end()) < static_cast<float>(Spectrum::kFloor); };
-  const bool still = flat();
+  const bool still = after_.empty();
   if (heard) after_.look(*seen_.after, seen_.after->count(), passed, seen_.full);
   else after_.quiet(passed);
-  if (!still || !flat()) redraw();
+  if (!still || !after_.empty()) redraw();
 }
 
 Area SpectrumView::picture() const { return area().withTrimmedLeft(kDbWide).withTrimmedBottom(13); }
-
-std::vector<float> SpectrumView::curve(const Spectrum::Curve &of, Area area) const {
-  const double low = Spectrum::at(wide_ ? 20 : 50), high = Spectrum::at(wide_ ? 20000 : 10000);
-  const int steps = juce::roundToInt(area.getWidth());
-  std::vector<float> out;
-  for (int k = 0; k <= steps; k++) {
-    const double point = std::min(low + (high - low) * k / steps, Spectrum::kPoints - 1.001);
-    const auto j = static_cast<size_t>(point);
-    const double db = of[j] + (point - static_cast<double>(j)) * (of[j + 1] - of[j]);
-    out.push_back(area.getBottom() - area.getHeight() * static_cast<float>(std::clamp((db - Spectrum::kFloor) / (Spectrum::kTop - Spectrum::kFloor), 0.0, 1.0)));
-  }
-  return out;
-}
 
 namespace {
 float downTo(int db, Area area) { return area.getHeight() * static_cast<float>((Spectrum::kTop - db) / (Spectrum::kTop - Spectrum::kFloor)); }
 }  // namespace
 
-template <class Does> void SpectrumView::hertz(Does does) const {
-  const double low = wide_ ? 20 : 50, high = wide_ ? 20000 : 10000;
-  for (const auto &[at, word] : {std::pair{50, "50"}, {100, "100"}, {200, "200"}, {500, "500"}, {1000, "1k"}, {2000, "2k"}, {5000, "5k"}, {10000, "10k"}})
-    if (at > low && at < high) does(static_cast<float>(std::log(at / low) / std::log(high / low)), word);
-}
-
 void SpectrumView::drawAround(juce::Graphics &g, Area area) {
   const Theme &theme = themeOf(*this);
   for (int db = -20; db > Spectrum::kFloor; db -= 20)
     theme.write(g, juce::String(db), theme.figures(10), Theme::kText3, area.getX() - 28, area.getY() + downTo(db, area) + 3.5f, 24, juce::Justification::right);
-  hertz([&](float at, const char *word) { theme.centred(g, word, theme.figures(11), Theme::kText3, area.getX() + area.getWidth() * at, area.getBottom() + 15, 40); });
+  across().marks([&](float at, const char *word) { theme.centred(g, word, theme.figures(11), Theme::kText3, area.getX() + area.getWidth() * at, area.getBottom() + 15, 40); });
 }
 
 void SpectrumView::draw(juce::Graphics &g, Area area) {
   const Theme &theme = themeOf(*this);
   std::vector<float> upright, level;
-  hertz([&](float at, const char *) { upright.push_back(area.getWidth() * at); });
+  across().marks([&](float at, const char *) { upright.push_back(area.getWidth() * at); });
   for (int db = -20; db > Spectrum::kFloor; db -= 20) level.push_back(downTo(db, area));
   theme.grid(g, area, upright, level);
-  const std::vector<float> after = curve(after_.now(), area);
+  const std::vector<float> after = across().heights(after_.now(), area);
   theme.fill(g, area, after, seen_.colour);
   theme.trace(g, area, after, seen_.colour, true);
-  if (peaks_) theme.trace(g, area, curve(after_.held(), area), juce::Colour(Theme::kText).withAlpha(.5f), false);
+  if (peaks_) theme.trace(g, area, across().heights(after_.held(), area), juce::Colour(Theme::kText).withAlpha(.5f), false);
 }
 
 // ---- both ----
@@ -363,7 +326,8 @@ void Views::refresh(int shown) {
   b.in = nullptr;  // it's what the block before gives
   // written only when it's looked at; begun again, it's from now on
   const auto want = [&](std::atomic<bool> &on, std::initializer_list<Tape *> tapes, const Tape *which) {
-    const bool wanted = (scope_.isOpen() && a.after == which) || (spectrum_.isOpen() && b.after == which);
+    const bool wanted = (isVisible() && ((scope_.isOpen() && a.after == which) || (spectrum_.isOpen() && b.after == which))) ||
+                        (cardToo_ && which == &chain_.heard.blocks[Meters::card].after.tape) || (outToo_ && which == &chain_.heard.outTape);
     if (wanted && !on)
       for (Tape *each : tapes) each->forget();
     on = wanted;
@@ -385,9 +349,7 @@ void Views::look(double passed) {
   // any of them says whether the sound card still plays
   std::uint64_t now = chain_.heard.outTape.count() + chain_.heard.guitarTape.count();
   for (const Chain::Watched &each : chain_.heard.blocks) now += each.after.tape.count();
-  silent_ = now == last_ ? silent_ + passed : 0;
-  last_ = now;
-  const bool heard = silent_ < .25;  // a large buffer is longer than from one look to the next
+  const bool heard = playing_.look(now, passed);
   // they take turns, so each is drawn 15 times a second (D-1053)
   scopeWaits_ += passed;
   spectrumWaits_ += passed;

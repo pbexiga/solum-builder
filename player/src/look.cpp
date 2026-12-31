@@ -56,7 +56,7 @@ template <class Part> Part *named(juce::Component &window, const juce::String &n
     for (juce::Component *each : in.getChildren()) {
       if (!each->isVisible()) continue;
       if (dynamic_cast<player::Sheets *>(each) != nullptr) return each->getChildComponent(each->getNumChildComponents() - 1);
-      if (dynamic_cast<player::PresetList *>(each) != nullptr) return each;
+      if (dynamic_cast<player::PresetList *>(each) != nullptr || dynamic_cast<player::GlobalEq *>(each) != nullptr) return each;
       if (juce::Component *found = front(*each)) return found;
     }
     return nullptr;
@@ -225,12 +225,12 @@ int run(const juce::ArgumentList &args) {
       pointed.add(window.pointedOut());
       there->mouseUp(e);
       wait();
-    } else if (arg.isLongOption("slide") || arg.isLongOption("hold")) {  // X,Y,ACROSS in the window; held, it isn't let go
+    } else if (arg.isLongOption("slide") || arg.isLongOption("hold")) {  // X,Y,ACROSS or X,Y,ACROSS,DOWN in the window; held, it isn't let go
       const juce::StringArray way = juce::StringArray::fromTokens(what, ",", "");
       const juce::Point<int> at(way[0].getIntValue(), way[1].getIntValue());
       juce::Component *there = window.getComponentAt(at);
       if (there == nullptr) throw std::runtime_error("There's nothing at " + what.toStdString());
-      const juce::Point<float> in = there->getLocalPoint(&window, at).toFloat(), to = in.translated(way[2].getFloatValue(), 0);
+      const juce::Point<float> in = there->getLocalPoint(&window, at).toFloat(), to = in.translated(way[2].getFloatValue(), way[3].getFloatValue());
       const juce::Time now = juce::Time::getCurrentTime();
       const auto e = [&](juce::Point<float> where) {
         return juce::MouseEvent{juce::Desktop::getInstance().getMainMouseSource(), where, juce::ModifierKeys::leftButtonModifier, 1, 0, 0, 0, 0, there, there, now, in, now, 1, where != in};
@@ -274,8 +274,10 @@ int run(const juce::ArgumentList &args) {
     } else if (arg.isLongOption("figure")) {  // NAME:WORDS, typed under a knob
       const juce::String name = what.upToFirstOccurrenceOf(":", false, false);
       auto *slider = named<juce::Slider>(window, name);
-      if (slider == nullptr) throw std::runtime_error("There's no knob called " + name.toStdString());
-      for (juce::Component *each : slider->getParentComponent()->getChildren())
+      auto *label = slider == nullptr ? named<juce::Label>(window, name) : nullptr;  // an EQ band's
+      if (slider == nullptr && label == nullptr) throw std::runtime_error("There's no knob called " + name.toStdString());
+      if (label != nullptr) label->setText(what.fromFirstOccurrenceOf(":", false, false), juce::sendNotificationSync);
+      else for (juce::Component *each : slider->getParentComponent()->getChildren())
         if (auto *figure = dynamic_cast<juce::Label *>(each)) figure->setText(what.fromFirstOccurrenceOf(":", false, false), juce::sendNotificationSync);
       wait();
     }
@@ -335,6 +337,7 @@ int run(const juce::ArgumentList &args) {
   }
   levels->setProperty("figure", window.out().figure());
   said->setProperty("levels", levels);
+  said->setProperty("global eq", window.globalEq().state());
   if (args.containsOption("--views")) {  // what the scope and the spectrum draw
     const auto all = [](const auto &of) {
       juce::Array<juce::var> list;
@@ -383,7 +386,7 @@ int main(int argc, char **argv) {
   try {
     if (args.size() < 2) throw std::runtime_error(
         "usage: solum-player-look RIG.json OUT.png [--size=WxH] [--sharp] [--home=FOLDER]\n"
-        "       and in the order given: --press=NAME --turn=NAME:PLACE --figure=NAME:WORDS --type=LINE:WORDS --menu=NAME --double=NAME --click=X,Y --right-click=X,Y --slide=X,Y,ACROSS --hold=X,Y,ACROSS --save --leave\n"
+        "       and in the order given: --press=NAME --turn=NAME:PLACE --figure=NAME:WORDS --type=LINE:WORDS --menu=NAME --double=NAME --click=X,Y --right-click=X,Y --slide=X,Y,ACROSS[,DOWN] --hold=X,Y,ACROSS[,DOWN] --save --leave\n"
         "       --card: on a made-up sound card, with --any-priority on several cores all the same, then --guitar=FILE.wav, --hard=TIMES, --play=SECONDS, --use-card=NAME:BUFFER\n"
         "       --views: what the scope and the spectrum draw; --load=SHARE:SECONDS; --would-take=SHARE,INSAVER is what any preset would\n"
         "       --drag=FILE:X,Y --drop=FILE:X,Y --delete=FILE; --pick=LINE and --file=FILE answer the next menu\n"

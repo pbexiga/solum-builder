@@ -35,12 +35,8 @@ class Wire : public Block {
 
 // Puts `controls` where `saved` has them, by their `ref`, and the block they belong to.
 void put(const juce::var &saved, std::vector<Control> &controls, Block *block) {
-  for (size_t k = 0; k < controls.size(); k++) {
-    Control &control = controls[k];
-    if (const juce::Identifier ref(control.ref); saved.hasProperty(ref))
-      control.at = control.held(saved[ref]);
-    if (block != nullptr) block->set(k, control.at);
-  }
+  putPlaces(saved, controls);
+  for (size_t k = 0; block != nullptr && k < controls.size(); k++) block->set(k, controls[k].at);
 }
 
 // `to`'s controls put where those of the same `ref` are in `from`, a switch by its position's name.
@@ -274,6 +270,7 @@ int Rig::duplicate(int id) {
   copy.out = old.out;
   copy.buffered = old.buffered;
   copy.quality = old.quality;
+  copy.view = old.view;
   insert(std::move(copy), static_cast<size_t>(find(id) - blocks_.data()) + 1);
   return nextId_ - 1;
 }
@@ -449,6 +446,12 @@ void Rig::turn(int id, size_t control, double place) {
     shown.controls[control].at = turned.at;
     shown.on = its.on;
   }
+}
+
+void Rig::setView(int id, const EqView &view) {
+  entry(id).view = view;
+  for (Entry &shown : blocks_)
+    if (shown.id == id) shown.view = view;
 }
 
 void Rig::switchOn(int id, bool on) {
@@ -750,12 +753,6 @@ int filed(const Source &source, std::vector<Source> &files) {
   return static_cast<int>(files.size()) - 1;
 }
 
-juce::var placesOf(const std::vector<Control> &controls) {
-  auto *out = new juce::DynamicObject();
-  for (const Control &control : controls) out->setProperty(control.ref, control.at);
-  return out;
-}
-
 double volumeIn(const juce::var &state) {
   return std::clamp(static_cast<double>(state.getProperty("volume", 0)), kLeastVolume, kMostVolume);
 }
@@ -780,6 +777,7 @@ Package Rig::state() const {
       block->setProperty("bypass", each.buffered ? "buffered" : "true");
       block->setProperty("quality", kQualities[static_cast<int>(each.quality)]);
     }
+    if (each.kind == Kind::eq) block->setProperty("view", each.view.said());
     if (!each.bare) block->setProperty("controls", each.problem.isEmpty() ? placesOf(each.controls) : each.saved);
     blocks.add(block);
   }
@@ -835,6 +833,7 @@ Entry Rig::read(const juce::var &from, const std::vector<Source> &files, Quality
       Entry good = made(kind, source);
       put(from["controls"], good.controls, good.block.get());
       set(good);
+      good.view = EqView::read(from["view"], {});
       if (kind == Kind::pedal) {  // whether the engine can play it
         Rig alone;
         alone.quality_ = usual;

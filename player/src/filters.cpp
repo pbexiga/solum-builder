@@ -22,6 +22,8 @@ Control cut(const char *ref, const char *name, double low, double high, double o
   return out;
 }
 
+double offOf(Band::Shape cut) { return std::log2(cut == Band::lowCut ? kLowCutOff : kHighCutOff); }  // in octaves
+
 }  // namespace
 
 Control lowCutControl() { return cut("low cut", "Low cut", kLowCutOff, 1000, kLowCutOff); }
@@ -91,7 +93,7 @@ void Filters::glide(Each &each, double now, int samples) {
     if (!started_ || std::abs(at - to) < kThere) at = to;
     return true;
   };
-  const bool hertz = towards(each.octave, each.toOctave), db = towards(each.db, flat_ ? 0.0 : each.toDb.load());
+  const bool hertz = towards(each.octave, flat_ && each.shape != Band::bell ? offOf(each.shape) : each.toOctave.load()), db = towards(each.db, flat_ ? 0.0 : each.toDb.load());
   if (hertz || db || !started_) each.section.shape(each.shape, each.octave, each.db, each.width, now);
 }
 
@@ -99,16 +101,27 @@ void Filters::clear() {
   for (Each &each : bands_) each.section.one = each.section.two = 0;
 }
 
+// Whether the band isn't where it's going yet.
+bool Filters::moves(const Each &each) const {
+  const bool flat = flat_;
+  const double octave = flat && each.shape != Band::bell ? offOf(each.shape) : each.toOctave.load();
+  return !juce::exactlyEqual(each.octave, octave) || !juce::exactlyEqual(each.db, flat ? 0.0 : each.toDb.load());
+}
+
 void Filters::process(double *x, int n) {
-  for (int done = 0; done < n; done += kTurnEvery) {
-    const int part = std::min(kTurnEvery, n - done);
-    for (Each &each : bands_) {
-      glide(each, x[done], part);
+  for (Each &each : bands_) {
+    const bool moving = !started_ || moves(each);
+    const int step = moving ? kTurnEvery : n;
+    for (int done = 0; done < n; done += step) {
+      const int part = std::min(step, n - done);
+      if (moving) glide(each, x[done], part);
       if (each.section.idle) continue;
-      for (int j = done; j < done + part; j++) x[j] = each.section.run(x[j]);
+      Section its = each.section;  // its own, so that the compiler can keep it in registers
+      for (int j = done; j < done + part; j++) x[j] = its.run(x[j]);
+      each.section = its;
     }
-    started_ = true;
   }
+  if (n > 0) started_ = true;
 }
 
 }  // namespace player

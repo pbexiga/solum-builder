@@ -60,6 +60,9 @@ class Theme : public juce::LookAndFeel_V4 {
   void trace(juce::Graphics &g, juce::Rectangle<float> area, const std::vector<float> &heights, juce::Colour colour, bool main) const;
   void fill(juce::Graphics &g, juce::Rectangle<float> area, const std::vector<float> &heights, juce::Colour colour) const;  // under it
   void grid(juce::Graphics &g, juce::Rectangle<float> area, const std::vector<float> &upright, const std::vector<float> &level) const;  // lines so far in, and so far down
+  void dotted(juce::Graphics &g, juce::Rectangle<float> area, const std::vector<float> &heights, juce::Colour colour) const;  // a curve that isn't heard now
+  void point(juce::Graphics &g, juce::Point<float> centre, juce::Colour colour, bool chosen) const;  // of an EQ's curve, to drag
+  void well(juce::Graphics &g, juce::Rectangle<float> area) const;  // behind that curve
   void power(juce::Graphics &g, juce::Point<float> centre, bool on, bool over) const;
   void lamp(juce::Graphics &g, juce::Point<float> centre, bool on) const;
   void footswitch(juce::Graphics &g, juce::Point<float> centre, float radius, bool over) const;

@@ -51,12 +51,18 @@ def names(parts: list[Json], kind: str) -> list[str]:
 
 def assert_in_place(parts: list[Json], width: int, height: int) -> None:
     """All of it inside the window, and nothing over anything else, but for the chain's tiles:
-    the open one is wider than its place when the chain is long."""
+    the open one is wider than its place when the chain is long; and an EQ band's box, which holds
+    its figures."""
     for part in parts:
         left, top, right, bottom = part["area"]
         assert 0 <= left < right <= width and 0 <= top < bottom <= height, part
     below = [part for part in parts if part["area"][1] > 0.21 * height]
     for a, b in itertools.combinations(below, 2):
+        left, top, right, bottom = a["area"]
+        if a["name"].endswith(" band") and b["is"] == "text":
+            x, y, far, foot = b["area"]
+            if left <= x and far <= right and top <= y and foot <= bottom:
+                continue
         apart = (
             a["area"][2] <= b["area"][0] + 1
             or b["area"][2] <= a["area"][0] + 1

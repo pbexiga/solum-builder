@@ -2,8 +2,11 @@
 // and the highest left standing for a moment.
 #pragma once
 #include <juce_dsp/juce_dsp.h>
+#include <juce_graphics/juce_graphics.h>
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <vector>
 
 #include "levels.h"
@@ -27,6 +30,7 @@ class Spectrum {
   void quiet(double passed);  // nothing's heard
   const Curve &now() const { return now_; }
   const Curve &held() const { return held_; }
+  bool empty() const { return *std::max_element(held_.begin(), held_.end()) < static_cast<float>(kFloor); }  // nothing of it would be seen
   static double at(double hertz) { return (kPoints - 1) * std::log(hertz / kLow) / std::log(kHigh / kLow); }  // which point
 
  private:
@@ -42,6 +46,21 @@ class Spectrum {
 
   std::array<std::unique_ptr<Size>, 2> sizes_;  // made when they're needed
   Curve now_, held_, stood_;
+};
+
+// The hertz across a picture: 50 Hz to 10 kHz, where a guitar is, or `wide`, 20 Hz to 20 kHz.
+struct Across {
+  bool wide = false;
+  double low() const { return wide ? 20 : 50; }
+  double high() const { return wide ? 20000 : 10000; }
+  float at(double hertz) const { return static_cast<float>(std::log(hertz / low()) / std::log(high() / low())); }  // 0 to 1
+  double hertz(float share) const { return low() * std::pow(high() / low(), static_cast<double>(share)); }
+  template <class Does> void marks(Does does) const {  // each that's written: how far across, and its word
+    for (const auto &[hertz, word] : {std::pair{50, "50"}, {100, "100"}, {200, "200"}, {500, "500"}, {1000, "1k"}, {2000, "2k"}, {5000, "5k"}, {10000, "10k"}})
+      if (hertz > low() && hertz < high()) does(at(hertz), word);
+  }
+  // A curve of the spectrum by its height at each step across `area`, for `Theme::trace`.
+  std::vector<float> heights(const Spectrum::Curve &of, juce::Rectangle<float> area) const;
 };
 
 }  // namespace player

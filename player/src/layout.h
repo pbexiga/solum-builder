@@ -37,8 +37,5 @@ struct Page {
 
 // `bypass`: the control that is the circuit's own, or -1. At least one page.
 std::vector<Page> pages(const std::vector<Control> &controls, int bypass);
-// The EQ's: its bands' knobs in two rows, and at `kLevelAt` a line before its level, the last of `count`.
-Page eqPage(size_t count);
-inline constexpr float kLevelAt = 472;
 
 }  // namespace player

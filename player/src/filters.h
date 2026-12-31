@@ -22,7 +22,7 @@ Control lowCutControl();
 Control highCutControl();
 
 // Bands one after another, any of which may be moved while it plays: each glides there. One that
-// changes nothing costs nothing.
+// changes nothing costs nothing, and one that stands still is run over the whole block at once.
 class Filters {
  public:
   explicit Filters(const std::vector<Band> &bands);
@@ -30,7 +30,7 @@ class Filters {
   // Any thread.
   void setHertz(size_t band, double hertz);
   void setDb(size_t band, double db);
-  void setFlat(bool flat) { flat_ = flat; }  // the bells at 0 dB, wherever they're set
+  void setFlat(bool flat) { flat_ = flat; }  // the bells at 0 dB and the cuts off, wherever they're set
 
   void process(double *x, int n);  // the audio thread
   void clear();                    // the same: forgets the sound it holds
@@ -65,6 +65,7 @@ class Filters {
     Section section;
   };
 
+  bool moves(const Each &each) const;  // it isn't where it's going yet; asked once a block
   void glide(Each &each, double now, int samples);  // `now`: the sound that reaches it
 
   std::vector<Each> bands_;

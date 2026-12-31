@@ -29,6 +29,8 @@ class Desk {
   virtual void add(Kind kind) = 0;
   virtual void replace(int id) = 0;
   virtual void menu(int id, juce::Component &at) = 0;  // what else can be done with a block
+  virtual bool expanded() const = 0;  // the EQ on the large card has the views' room too
+  virtual void expand(bool on) = 0;
   virtual void toggleAdd() = 0;  // the window to add a block
   virtual bool adding() const = 0;
 

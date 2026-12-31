@@ -15,7 +15,8 @@ from tests.player.test_window import amp, look_at, pedal
 
 Json = dict[str, Any]
 VOLTS = full_scale_volts(12.0)
-EQ: Json = {"kind": "eq", "controls": {"level": 6}}
+# its own picture is off (D-1054), so that only the views want its sound
+EQ: Json = {"kind": "eq", "controls": {"level": 6}, "view": {"spectrum": False}}
 MAIN = "--press=Scope: Main out", "--press=Spectrum: Main out"
 SCOPE, SPECTRUM = "790,201", "790,388"  # their names, at 1280 by 780
 

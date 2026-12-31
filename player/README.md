@@ -80,7 +80,13 @@ A preset has everything in it, so it opens on any computer with solum-player.
 - **Spring** has two, three or five **Springs**, and **Dwell**, how hard they're driven.
 - **Serein** is a wash that comes up behind your notes. **Swell** is how long that takes, and at 0 it's there at once. **Motion** is how much it moves. **Light** changes nothing in its middle, lifts the upper mids above it and softens them below. **Linger** is its decay, **Distance** its pre-delay.
 
-**The EQ** has five bands and a **Level**. With the bands flat it's a volume.
+**The EQ** has five bands and a **Level**, which turns everything up or down after them, and the whole curve with it. With the bands flat it's a volume.
+- **Drag a point** on the curve: sideways for its hertz, up or down for its dB. *Low cut* and *High cut* only go sideways, and are off at their end. Points can pass each other. The figures under the curve can be typed. Far up or down, the graph goes with the line.
+- **Flat** makes every band flat, to compare; pressed again, it's as it was. Move a point while it's flat and that's the new setting. Hold it for a second to reset the EQ, its Level too.
+- **Spectrum** shows what comes out of the EQ behind the curve, **Peaks** and **Full range** are as on the spectrum at the right. Each EQ keeps its own, in the preset.
+- **The arrows** make it as wide as the window, over the scope and the spectrum.
+
+**Global EQ**, in the top bar, is one more, for the room and your speakers. Every preset goes through it, after Volume. It stays on this computer and is in no preset. Its button's lamp says whether it's on.
 
 **The guitar**, first in the chain, is for pedals that react to it, fuzzes mostly. You can leave it alone: it starts buffered, going in as it comes. A fuzz loads the pickup it's plugged into, which changes its sound, and your interface keeps your real pickup from feeling that, so buffered it's much louder and brighter. When the first pedal is one that reacts so, the panel says it.
 - **Pickup**: the one in your guitar. The player takes your pickup's own tone out and lets the first pedal that's on load a simulated one like it instead, as Solum Builder's renders do. It doesn't make one guitar sound like another. When an amp, a cab, an EQ or a buffered bypass comes first, nothing loads it.
@@ -114,7 +120,7 @@ A preset has everything in it, so it opens on any computer with solum-player.
 | `guitar` | the guitars offered, from `data/guitar.json` |
 | `amp` | a NAM capture, through NAM's own C++ core |
 | `cab`, `wav` | an impulse response at unit energy; reading WAVs and changing their rate |
-| `eq` | the built-in EQ, a block like the others |
+| `eq` | the built-in EQ, a block like the others; the global EQ is another one, at the chain's end (D-1054) |
 | `gate` | the built-in noise gate and its Learn (D-1048) |
 | `echo` | the built-in delay and its *Tails* (D-1050); `delay` is the window about how late the sound is |
 | `adds` | what the delay and the reverb share: Mix, and *Tails* (D-1050) |
@@ -138,6 +144,8 @@ A preset has everything in it, so it opens on any computer with solum-player.
 | `preset_list`, `library_window` | the presets under their name; the Library |
 | `pick_block` | choosing a block by ear (D-1034) |
 | `built_in` | the player's own blocks as a list, and what's said of each (D-1048) |
+| `eq_screen` | an EQ as it's seen and dragged: the curve, its points, the bands' figures, *Flat*, Level (D-1054) |
+| `global_eq` | the window under *Global EQ*, and what's remembered of it |
 | `gate_card` | the middle of the gate's card: its lamp and *Learn* |
 | `delay_card` | the left of the delay's card: Time, Note and *Listen* |
 | `learner` | the button of *Learn* and *Listen* |
@@ -152,7 +160,7 @@ A preset has everything in it, so it opens on any computer with solum-player.
 | `in_out`, `out_meter` | the In and Out of a card, lying down or upright; the main out's meter, beside Volume (D-1052) |
 | `views` | the scope and the spectrum: what each shows, their grids, closing to a bar (D-1053) |
 | `tape.h`, `spectrum` | the sound as it was a moment ago, copied for them; how loud it is at each frequency, and its held peaks |
-| `widgets` | a knob, a fader, the drawn switches, a rotary's stepped knob, a footswitch, the pages' pill, a part that moves with the sound (`Moving`) |
+| `widgets` | a knob, a fader, the drawn switches, a rotary's stepped knob, a footswitch, the pages' pill, a button that can be held, a part that moves with the sound (`Moving`) |
 | `theme`, `art` | every colour, letter and shape (another theme is another one of these); a type's colour, art and icon |
 | `render` | `solum-player-render`: a WAV through the same rig, with no sound card, and changes made to it on the way |
 | `look` | `solum-player-look`: a picture of the window with a rig in it, and what's where, with no screen: for the tests and the guide. `made_up_card.h` is the sound card it can play on |

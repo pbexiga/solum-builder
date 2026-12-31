@@ -57,4 +57,15 @@ Control readSwitch(const juce::var &from) {
   return out;
 }
 
+juce::var placesOf(const std::vector<Control> &controls) {
+  auto *out = new juce::DynamicObject();
+  for (const Control &control : controls) out->setProperty(control.ref, control.at);
+  return out;
+}
+
+void putPlaces(const juce::var &saved, std::vector<Control> &controls) {
+  for (Control &control : controls)
+    if (const juce::Identifier ref(control.ref); saved.hasProperty(ref)) control.at = control.held(saved[ref]);
+}
+
 }  // namespace player

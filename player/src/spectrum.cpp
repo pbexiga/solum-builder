@@ -77,4 +77,17 @@ void Spectrum::fall(const Curve &fresh, double passed) {
   }
 }
 
+std::vector<float> Across::heights(const Spectrum::Curve &of, juce::Rectangle<float> area) const {
+  const double from = Spectrum::at(low()), to = Spectrum::at(high());
+  const int steps = juce::roundToInt(area.getWidth());
+  std::vector<float> out;
+  for (int k = 0; k <= steps; k++) {
+    const double point = std::min(from + (to - from) * k / steps, Spectrum::kPoints - 1.001);
+    const auto j = static_cast<size_t>(point);
+    const double db = of[j] + (point - static_cast<double>(j)) * (of[j + 1] - of[j]);
+    out.push_back(area.getBottom() - area.getHeight() * static_cast<float>(std::clamp((db - Spectrum::kFloor) / (Spectrum::kTop - Spectrum::kFloor), 0.0, 1.0)));
+  }
+  return out;
+}
+
 }  // namespace player

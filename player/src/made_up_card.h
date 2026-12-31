@@ -7,6 +7,7 @@
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <mutex>
 #include <thread>
 #include <vector>
 
@@ -22,12 +23,19 @@ class MadeUpCard : public juce::AudioIODevice, private juce::Thread {
 
   static inline std::vector<float> take;  // what it plays, round and round, instead of its own notes
 
+  static inline std::mutex lock;  // of `gone`
+  static inline juce::StringArray gone;  // pulled out: they ask for no more sound, and say nothing
+  static bool isGone(const juce::String &name) {
+    const std::scoped_lock held(lock);
+    return gone.contains(name);
+  }
+
   explicit MadeUpCard(const juce::String &called) : AudioIODevice(called, "Made up"), Thread("made-up card") {}
   ~MadeUpCard() override { close(); }
 
   juce::StringArray getOutputChannelNames() override { return {"Left", "Right"}; }
   juce::StringArray getInputChannelNames() override { return {"Guitar"}; }
-  juce::Array<double> getAvailableSampleRates() override { return {44100, kRate}; }
+  juce::Array<double> getAvailableSampleRates() override { return {16000, 44100, kRate, 88200, 96000}; }
   juce::Array<int> getAvailableBufferSizes() override { return {32, 64, 128, 256, 1024}; }
   int getDefaultBufferSize() override { return 64; }
   juce::String open(const juce::BigInteger &ins, const juce::BigInteger &outs, double rate, int buffer) override {
@@ -73,7 +81,7 @@ class MadeUpCard : public juce::AudioIODevice, private juce::Thread {
     float *outs[] = {left.data(), right.data()};
     const auto lasts = std::chrono::nanoseconds(static_cast<juce::int64>(1e9 * buffer_ / rate_));
     auto due = std::chrono::steady_clock::now();
-    for (juce::int64 at = 0; !threadShouldExit();) {
+    for (juce::int64 at = 0; !threadShouldExit() && !isGone(getName());) {
       for (float &x : in) {
         if (!take.empty()) {
           x = take[static_cast<size_t>(at++) % take.size()];
@@ -100,8 +108,16 @@ class MadeUpCard : public juce::AudioIODevice, private juce::Thread {
 class MadeUpCards : public juce::AudioIODeviceType {
  public:
   MadeUpCards() : AudioIODeviceType("Made up") {}
-  void scanForDevices() override {}
-  juce::StringArray getDeviceNames(bool) const override { return {"One card", "Another card"}; }
+  void scanForDevices() override {
+    names_.clear();
+    for (const char *each : {"One card", "Another card"})
+      if (!MadeUpCard::isGone(each)) names_.add(each);
+  }
+  juce::StringArray getDeviceNames(bool) const override { return names_; }
+  void tell() {  // as a Mac does when a card comes or goes
+    scanForDevices();
+    callDeviceChangeListeners();
+  }
   int getDefaultDeviceIndex(bool) const override { return 0; }
   int getIndexOfDevice(juce::AudioIODevice *device, bool) const override {
     return device == nullptr ? -1 : getDeviceNames(false).indexOf(device->getName());
@@ -111,6 +127,9 @@ class MadeUpCards : public juce::AudioIODeviceType {
     const juce::String name = out.isNotEmpty() ? out : in;
     return getDeviceNames(false).contains(name) ? new MadeUpCard(name) : nullptr;
   }
+
+ private:
+  juce::StringArray names_;
 };
 
 }  // namespace player

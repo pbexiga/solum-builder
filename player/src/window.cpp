@@ -138,7 +138,7 @@ void Status::paint(juce::Graphics &g) {
 // ---- the window ----
 
 Main::Main(juce::PropertiesFile &settings, Sound &sound, juce::AudioDeviceManager *cards, const juce::File &library)
-    : settings_(settings), sound_(sound), cards_(cards),
+    : settings_(settings), sound_(sound), cards_(cards != nullptr ? std::make_unique<Cards>(*cards, sound) : nullptr),
       presets_(*this, sound.rig, settings, library, settings.getFile().getParentDirectory()), views_(*this, sound.rig.chain, settings), status_(sound), globalEq_(sound.rig.chain, settings, [this] { refresh(); }),
       tuner_(sound.rig.chain, settings, [this] { hush(); refresh(); }) {
   setLookAndFeel(&theme_);
@@ -170,8 +170,7 @@ Main::Main(juce::PropertiesFile &settings, Sound &sound, juce::AudioDeviceManage
 
   if (cards_ != nullptr) {
     const std::unique_ptr<juce::XmlElement> card = settings_.getXmlValue(kCard);
-    cards_->initialise(1, 2, card.get(), true);
-    cards_->addAudioCallback(&sound_);
+    cards_->begin(card.get());
   }
   refresh();
   looked_ = juce::Time::getMillisecondCounterHiRes();
@@ -180,8 +179,8 @@ Main::Main(juce::PropertiesFile &settings, Sound &sound, juce::AudioDeviceManage
 
 Main::~Main() {
   stopTimer();
-  if (cards_ != nullptr) cards_->removeAudioCallback(&sound_);
   remember();
+  cards_.reset();
   juce::LookAndFeel::setDefaultLookAndFeel(nullptr);
   setLookAndFeel(nullptr);
 }
@@ -285,12 +284,18 @@ void Main::showStatus() {
     delay_.show(-1, -1);
     return status_.show({false, "No sound card"}, -1, 0, {});
   }
-  const CardSays says = saysOf(*cards_, sound_);
+  cards_->look();
+  const CardSays says = cards_->says();
+  if (const juce::String wrong = says.plays ? juce::String() : says.words; wrong != card_.getDescription()) {
+    card_.setDescription(wrong);
+    card_.getProperties().set("wrong", !says.plays);
+    card_.repaint();
+  }
   double delay = -1, in = -1, out = -1;
   int breakUps = 0;
-  if (juce::AudioIODevice *device = cards_->getCurrentAudioDevice(); device != nullptr && says.plays) {
-    in = device->getInputLatencyInSamples() / kRate;
-    out = device->getOutputLatencyInSamples() / kRate;
+  if (juce::AudioIODevice *device = cards_->device(); device != nullptr && says.plays) {
+    in = device->getInputLatencyInSamples() / sound_.cardRate + sound_.edge.delay();
+    out = device->getOutputLatencyInSamples() / sound_.cardRate + sound_.edge.delay();
     delay = in + out + rig().delay() / kRate;
     breakUps = std::max(0, device->getXRunCount());
   }
@@ -352,13 +357,14 @@ void Main::showMark() {
 void Main::remember() {
   presets_.remember();
   if (cards_ != nullptr)
-    if (const auto card = cards_->createStateXml()) settings_.setValue(kCard, card.get());
+    if (const auto card = cards_->chosen()) settings_.setValue(kCard, card.get());
 }
 
 void Main::openSoundCard() {
   if (cards_ == nullptr) return;
+  cards_->renew();
   juce::DialogWindow::LaunchOptions window;
-  window.content.setOwned(new SoundCard(*cards_, settings_.getDoubleValue(kInterface, kDefaultDbu), [this](double dbu) {
+  window.content.setOwned(new SoundCard(cards_->manager(), settings_.getDoubleValue(kInterface, kDefaultDbu), [this](double dbu) {
     sound_.rig.chain.setInterfaceLevel(dbu);
     settings_.setValue(kInterface, dbu);
   }));

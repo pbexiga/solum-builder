@@ -117,7 +117,11 @@ int run(const juce::ArgumentList &args) {
   sound.rig.load(juce::JSON::parse(here.getChildFile(args[0].text)), here);
   sound.team.anyPriority = args.containsOption("--any-priority");
   juce::AudioDeviceManager cards;
-  cards.addAudioDeviceType(std::make_unique<player::MadeUpCards>());
+  auto madeUp = std::make_unique<player::MadeUpCards>();
+  player::MadeUpCards &card = *madeUp;
+  cards.addAudioDeviceType(std::move(madeUp));
+  for (const juce::ArgumentList::Argument &arg : args.arguments)
+    if (arg.isLongOption("without")) player::MadeUpCard::gone.add(arg.getLongOptionValue());
   player::Main window(settings, sound, args.containsOption("--card") ? &cards : nullptr, home.getChildFile("Solum Player"));
   // no system windows: a menu's line, and a file, are the next ones given
   juce::StringArray picks, files;
@@ -249,10 +253,19 @@ int run(const juce::ArgumentList &args) {
     } else if (arg.isLongOption("play")) {  // for so many seconds, on the made-up card
       player::MadeUpCard::peak = 0;
       wait(juce::roundToInt(1000 * what.getDoubleValue()));
-    } else if (arg.isLongOption("use-card")) {  // NAME:BUFFER
+    } else if (arg.isLongOption("unplug") || arg.isLongOption("plug") || arg.isLongOption("unplug-told")) {
+      {
+        const std::scoped_lock held(player::MadeUpCard::lock);
+        if (arg.isLongOption("plug")) player::MadeUpCard::gone.removeString(what);
+        else player::MadeUpCard::gone.add(what);
+      }
+      if (arg.isLongOption("unplug-told")) card.tell();
+    } else if (arg.isLongOption("use-card")) {  // NAME:BUFFER[:RATE]
+      const juce::StringArray how = juce::StringArray::fromTokens(what, ":", "");
       juce::AudioDeviceManager::AudioDeviceSetup setup = cards.getAudioDeviceSetup();
-      setup.inputDeviceName = setup.outputDeviceName = what.upToFirstOccurrenceOf(":", false, false);
-      setup.bufferSize = what.fromFirstOccurrenceOf(":", false, false).getIntValue();
+      setup.inputDeviceName = setup.outputDeviceName = how[0];
+      setup.bufferSize = how[1].getIntValue();
+      if (how.size() > 2) setup.sampleRate = how[2].getDoubleValue();
       if (const juce::String wrong = cards.setAudioDeviceSetup(setup, true); wrong.isNotEmpty()) throw std::runtime_error(wrong.toStdString());
       wait();
     } else if (arg.isLongOption("load")) {  // SHARE:SECONDS, as if the sound card had asked for them
@@ -388,7 +401,8 @@ int main(int argc, char **argv) {
     if (args.size() < 2) throw std::runtime_error(
         "usage: solum-player-look RIG.json OUT.png [--size=WxH] [--sharp] [--home=FOLDER]\n"
         "       and in the order given: --press=NAME --turn=NAME:PLACE --figure=NAME:WORDS --type=LINE:WORDS --menu=NAME --double=NAME --click=X,Y --right-click=X,Y --slide=X,Y,ACROSS[,DOWN] --hold=X,Y,ACROSS[,DOWN] --save --leave\n"
-        "       --card: on a made-up sound card, with --any-priority on several cores all the same, then --guitar=FILE.wav, --hard=TIMES, --play=SECONDS, --use-card=NAME:BUFFER\n"
+        "       --card: on a made-up sound card, with --any-priority on several cores all the same, then --guitar=FILE.wav, --hard=TIMES, --play=SECONDS, --use-card=NAME:BUFFER[:RATE],\n"
+        "       --unplug=NAME, --plug=NAME, --unplug-told=NAME as a Mac tells of it; --without=NAME: it isn't there at the start\n"
         "       --views: what the scope and the spectrum draw; --load=SHARE:SECONDS; --would-take=SHARE,INSAVER is what any preset would\n"
         "       --drag=FILE:X,Y --drop=FILE:X,Y --delete=FILE; --pick=LINE and --file=FILE answer the next menu\n"
         "       and the next file asked for");

@@ -19,7 +19,9 @@ puts `solum-player` in `build/player/` (`solum-player.app` on a Mac). On Linux i
    The pedal is written with its power on: cables in, and a battery's switch on and left out of the player. It says so when that changes anything. When a circuit can't be played it says which part and why; when nothing comes out of it at any setting, or it goes wrong at some, it asks before writing it (`--anyway` answers yes beforehand). One that cuts out only in CPU saver is written, if you say so, for high fidelity: the player then keeps it there.
    The file has every position of its drawn switches ([what's in it](docs/solum-file.md)). One written by an earlier player has to be written again.
 2. Start `solum-player`. On Linux with PipeWire, `pw-jack build/player/solum-player` gives the shortest delay: then choose *JACK* in **Sound card**.
-3. **Sound card**, at the top right: your interface, the input the guitar is in, 48 kHz, and the smallest buffer that doesn't crackle (64 or 128 samples). **Interface input level** is the maximum level of its instrument input, in dBu, from its manual, with the input's gain at minimum: it tells the player how many volts your guitar gives. 12 until you change it.
+3. **Sound card**, at the top right: your interface, the input the guitar is in, the sample rate, and the smallest buffer that doesn't crackle (64 or 128 samples). **Interface input level** is the maximum level of its instrument input, in dBu, from its manual, with the input's gain at minimum: it tells the player how many volts your guitar gives. 12 until you change it.
+   - **Any rate from 44.1 kHz up will do, and 48 is best:** the player itself always works at 48. Another rate sounds no better, and adds a tenth of a millisecond. It's there to match a recording project or other gear.
+   - **Pull the card out** and the player goes silent, says so at the bottom, and *Sound card* turns amber; it plays again when the card is back. It never goes over to another one by itself.
 4. **+** in the chain adds a **pedal** (`.solum`), a **built-in** block (an EQ, a noise gate, a delay or a reverb, no file needed), an **amp** (`.nam`) or a **cab** (an impulse response, WAV), while you play. A window shows those in your library, and *From a file...* opens one from anywhere. **Click one and you hear it in the chain**; click others to compare, then *Add*, or *Cancel* to have back what was there. A new one goes where it usually does best: modulation, delay and reverb between the amp and the cab, in that order, and everything else before the amp. Drag it anywhere afterwards. Up to 16 blocks in all. One amp and one cab: with one in the chain, its box says which it *Replaces*. By keys: the arrows and Enter, and Esc closes it.
 5. Turn **Volume** up slowly.
 
@@ -137,7 +139,8 @@ A preset has everything in it, so it opens on any computer with solum-player.
 | `workgroup` | the threads a Mac runs together for the sound card, which the team's have to join (`workgroup.mm`; Linux has none) |
 | `computer` | what's asked of the system: real cores, real-time priority, its CPU and memory |
 | `delay` | the window behind *Delay*: where it comes from (D-1044) |
-| `sound`, `sound_card` | the rig at the sound card; choosing the card |
+| `edge` | the chain at whatever rate the sound card runs: to 48 kHz and back (D-1056) |
+| `sound`, `cards`, `sound_card` | the rig at the sound card; the card that was chosen, missed when it goes and picked up when it's back (D-1056); the window to choose it |
 | `app`, `window` | the program; the window as a whole: what's where, what's remembered, the menus |
 | `desk.h` | what the window's parts ask of it. A part shows the rig and changes it only through here |
 | `presets` | everything the window does with the library, the presets and the global amp and cab |

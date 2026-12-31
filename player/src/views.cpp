@@ -327,7 +327,7 @@ void Views::refresh(int shown) {
   // written only when it's looked at; begun again, it's from now on
   const auto want = [&](std::atomic<bool> &on, std::initializer_list<Tape *> tapes, const Tape *which) {
     const bool wanted = (isVisible() && ((scope_.isOpen() && a.after == which) || (spectrum_.isOpen() && b.after == which))) ||
-                        (cardToo_ && which == &chain_.heard.blocks[Meters::card].after.tape) || (outToo_ && which == &chain_.heard.outTape);
+                        (cardToo_ && which == &chain_.heard.blocks[Meters::card].after.tape) || (outToo_ && which == &chain_.heard.outTape) || (guitarToo_ && which == &chain_.heard.guitarTape);
     if (wanted && !on)
       for (Tape *each : tapes) each->forget();
     on = wanted;

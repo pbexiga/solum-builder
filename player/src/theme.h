@@ -63,6 +63,13 @@ class Theme : public juce::LookAndFeel_V4 {
   void dotted(juce::Graphics &g, juce::Rectangle<float> area, const std::vector<float> &heights, juce::Colour colour) const;  // a curve that isn't heard now
   void point(juce::Graphics &g, juce::Point<float> centre, juce::Colour colour, bool chosen) const;  // of an EQ's curve, to drag
   void well(juce::Graphics &g, juce::Rectangle<float> area) const;  // behind that curve
+  // The tuner's: what's behind the note, `in` tune or not.
+  void tuned(juce::Graphics &g, juce::Rectangle<float> area, bool in) const;
+  // An arc of 50 cents each way round `centre`, its needle at `cents`; none: `any` is false.
+  void arc(juce::Graphics &g, juce::Point<float> centre, float radius, float cents, bool any, juce::uint32 colour) const;
+  // Three rows of bars, finer and finer, `along` pixels from the middle; `trail`: what they leave
+  // behind as they go, in pixels, to the right when it's over 0.
+  void strobe(juce::Graphics &g, juce::Rectangle<float> area, double along, float trail, juce::uint32 colour) const;
   void power(juce::Graphics &g, juce::Point<float> centre, bool on, bool over) const;
   void lamp(juce::Graphics &g, juce::Point<float> centre, bool on) const;
   void footswitch(juce::Graphics &g, juce::Point<float> centre, float radius, bool over) const;

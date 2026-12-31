@@ -10,6 +10,7 @@
 #include <thread>
 
 #include "load.h"
+#include "pitch.h"
 #include "preset.h"
 #include "rig.h"
 #include "wav.h"
@@ -38,6 +39,7 @@ const char *const kUsage =
     "  --cores=N             threads that work it out (1), at whatever priority they get\n"
     "  --live                a buffer at a time as a sound card asks for them, not as fast as can be\n"
     "  --would-take          only says what a preset or --rig would take, timed as before it's opened\n"
+    "  --tune=A              only says what the tuner hears of IN.wav, 15 times a second, its A so many hertz\n"
     "IN.wav is what the interface gives, at 48 kHz.\n";
 
 juce::File file(const juce::String &path) {
@@ -181,10 +183,30 @@ void write(const juce::File &to, const std::vector<float> &samples) {
     throw std::runtime_error("Couldn't write the output file.");
 }
 
+// Seconds, the hertz it hears just then, and the note, cents and words it shows; "-" for none.
+void tune(const std::vector<double> &guitar, double dbu, double a) {
+  constexpr int each = static_cast<int>(player::kRate / 15);
+  const auto tape = std::make_unique<player::Tape>();
+  player::Ear ear;
+  player::Tuning shown;
+  std::vector<double> volts = guitar;
+  for (double &x : volts) x *= player::fullScaleVolts(dbu);
+  for (size_t j = 0; j + each <= volts.size(); j += each) {
+    tape->write(volts.data() + j, each, 1);
+    const player::Ear::Heard heard = ear.hear(*tape, tape->count());
+    shown.hear(heard, a, each / player::kRate);
+    std::cout << static_cast<double>(j + each) / player::kRate << "\t" << juce::String(heard.hertz, 4) << "\t";
+    if (shown.any()) std::cout << shown.name() << shown.octave() << "\t" << juce::String(shown.cents(), 3) << "\t" << shown.says() << "\n";
+    else std::cout << "-\t0\t-\n";
+  }
+}
+
 void render(const juce::ArgumentList &args) {
   const player::Audio clip = player::readWav(*player::readSource(file(args[0].text)).data, 60);
   if (clip.rate != static_cast<int>(player::kRate))
     throw std::runtime_error("The input has to be at 48 kHz.");
+  if (args.containsOption("--tune"))
+    return tune(clip.samples, number(args, "--interface", player::kDefaultDbu), number(args, "--tune", 440));
 
   player::Rig rig;
   rig.setLowLatency(args.containsOption("--low-latency"));

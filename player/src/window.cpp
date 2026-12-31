@@ -139,7 +139,8 @@ void Status::paint(juce::Graphics &g) {
 
 Main::Main(juce::PropertiesFile &settings, Sound &sound, juce::AudioDeviceManager *cards, const juce::File &library)
     : settings_(settings), sound_(sound), cards_(cards),
-      presets_(*this, sound.rig, settings, library, settings.getFile().getParentDirectory()), views_(*this, sound.rig.chain, settings), status_(sound), globalEq_(sound.rig.chain, settings, [this] { refresh(); }) {
+      presets_(*this, sound.rig, settings, library, settings.getFile().getParentDirectory()), views_(*this, sound.rig.chain, settings), status_(sound), globalEq_(sound.rig.chain, settings, [this] { refresh(); }),
+      tuner_(sound.rig.chain, settings, [this] { hush(); refresh(); }) {
   setLookAndFeel(&theme_);
   juce::LookAndFeel::setDefaultLookAndFeel(&theme_);  // for the menus and what's asked
   for (juce::TextButton *each : {&card_, &advanced_}) each->getProperties().set("quiet", true);
@@ -151,11 +152,13 @@ Main::Main(juce::PropertiesFile &settings, Sound &sound, juce::AudioDeviceManage
   card_.onClick = [this] { openSoundCard(); };
   global_.setTooltip("An EQ for the room and your speakers, after every preset. Its lamp says it's on");
   global_.onClick = [this] { globalEq_.open(true); };
+  tune_.setTooltip("Tune your guitar. It's heard before every pedal, whatever they do to it");
+  tune_.onClick = [this] { tuner_.open(true); };
   status_.askedDelay = [this] { delay_.open(true); };
   addAndMakeVisible(all_);
-  for (juce::Component *part : std::initializer_list<juce::Component *>{&name_, &save_, &global_, &card_, &advanced_, &chain_, &views_, &panel_, &amp_, &cab_, &volume_, &status_})
+  for (juce::Component *part : std::initializer_list<juce::Component *>{&name_, &save_, &tune_, &global_, &card_, &advanced_, &chain_, &views_, &panel_, &amp_, &cab_, &volume_, &status_})
     all_.addAndMakeVisible(part);
-  for (juce::Component *over : std::initializer_list<juce::Component *>{&adding_, &delay_, &globalEq_, &presets_.list, &presets_.sheets}) all_.addChildComponent(over);
+  for (juce::Component *over : std::initializer_list<juce::Component *>{&adding_, &delay_, &globalEq_, &tuner_, &presets_.list, &presets_.sheets}) all_.addChildComponent(over);
 
   Rig &rig = sound_.rig;
   rig.chain.setInterfaceLevel(settings_.getDoubleValue(kInterface, kDefaultDbu));
@@ -194,6 +197,7 @@ void Main::resized() {
 void Main::place() {
   const float wide = static_cast<float>(all_.getWidth()), high = static_cast<float>(all_.getHeight());
   const auto put = [](juce::Component &part, Area area) { part.setBounds(area.toNearestInt()); };
+  put(tune_, {wide - 385, 12, 68, 30});
   put(global_, {wide - 307, 12, 104, 30});
   put(card_, {wide - 190, 12, 90, 30});
   put(advanced_, {wide - 98, 12, 82, 30});
@@ -201,7 +205,7 @@ void Main::place() {
   put(name_, {263, 13, named, 28});
   const float marked = mark_.isEmpty() ? 0 : juce::GlyphArrangement::getStringWidth(theme_.text(12), mark_) + 26;
   put(save_, {263 + named + 10 + marked, 13, 56, 28});
-  for (juce::Component *over : std::initializer_list<juce::Component *>{&delay_, &globalEq_, &presets_.list, &presets_.sheets}) put(*over, {0, 0, wide, high});
+  for (juce::Component *over : std::initializer_list<juce::Component *>{&delay_, &globalEq_, &tuner_, &presets_.list, &presets_.sheets}) put(*over, {0, 0, wide, high});
   put(chain_, {0, kTop, wide, kBar});
   const float top = kTop + kBar + kGap, boxes = high - kStatus - kGap - kBoxes;
   put(adding_, {0, 0, wide, high});
@@ -218,6 +222,7 @@ void Main::place() {
   put(volume_, {last, boxes, wide - kEdge - last, kBoxes});
   put(status_, {0, high - kStatus, wide, kStatus});
   delay_.hang({466, status_.getY() - 6});
+  tuner_.hang(tune_.getBounds().getCentreX(), juce::roundToInt(kTop));
   globalEq_.hang({all_.getWidth() - juce::roundToInt(kEdge), juce::roundToInt(kTop)});
 }
 
@@ -262,7 +267,8 @@ void Main::refresh() {
   global_.light(globalEq_.isOn());
   global_.setToggleState(globalEq_.isVisible(), juce::dontSendNotification);
   views_.setVisible(!empty() && !expanded());
-  views_.need(panel_.looks(), globalEq_.looks());
+  tune_.setToggleState(tuner_.isVisible(), juce::dontSendNotification);
+  views_.need(panel_.looks(), globalEq_.looks(), tuner_.isVisible());
   views_.refresh(shown_);
   amp_.refresh();
   cab_.refresh();
@@ -299,6 +305,7 @@ void Main::timerCallback() {
   views_.look((now - looked_) / 1000);
   panel_.look((now - looked_) / 1000);
   globalEq_.look((now - looked_) / 1000);
+  tuner_.look((now - looked_) / 1000);
   looked_ = now;
   volume_.showOut(meters_.out, muted());
   chain_.showClips(meters_.guitar.clips());
@@ -529,13 +536,15 @@ double Main::wouldTake(const Package &preset) {
   return known != takes_.end() ? known->second : takes_[key] = rig().wouldTake(preset, buffer, cores);
 }
 
+void Main::hush() { sound_.rig.chain.setMute(mute_ || tuner_.mutes()); }
+
 void Main::setMute(bool on) {
   mute_ = on;
   if (!on && sound_.load.tooMuch()) {
     sound_.playAgain();
     lookAtLoad();
   }
-  sound_.rig.chain.setMute(on);
+  hush();
   refresh();
 }
 

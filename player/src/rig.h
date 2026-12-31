@@ -16,10 +16,12 @@
 
 namespace player {
 
-enum class Kind { pedal, amp, cab, eq };
-inline Shelf shelfOf(Kind kind) { return kind == Kind::amp ? Shelf::amps : kind == Kind::cab ? Shelf::cabs : Shelf::pedals; }  // not an EQ
+enum class Kind { pedal, amp, cab, eq, gate };
+inline bool paired(Kind kind) { return kind == Kind::amp || kind == Kind::cab; }  // one of each at most
+inline bool builtIn(Kind kind) { return kind == Kind::eq || kind == Kind::gate; }  // the player's own: from no file
+inline Shelf shelfOf(Kind kind) { return kind == Kind::amp ? Shelf::amps : kind == Kind::cab ? Shelf::cabs : Shelf::pedals; }  // not a built-in one
 inline Kind kindOn(Shelf shelf) { return shelf == Shelf::amps ? Kind::amp : shelf == Shelf::cabs ? Kind::cab : Kind::pedal; }  // not the presets'
-inline constexpr size_t kMostBlocks = 16;  // the amp, the cab and EQs counted
+inline constexpr size_t kMostBlocks = 16;  // the amp, the cab and the built-in ones counted
 inline constexpr double kLeastVolume = -60, kMostVolume = 12, kNewVolume = -12;  // dB
 
 enum class Quality { usual, high, saver };  // `usual`: the rig's own, which is one of the other two
@@ -29,7 +31,7 @@ enum class Quality { usual, high, saver };  // `usual`: the rig's own, which is 
 struct Entry {
   int id = 0;
   Kind kind = Kind::pedal;
-  Source source;         // a pedal's, an amp's or a cab's file
+  Source source;         // a pedal's, an amp's or a cab's file; a built-in one has none
   juce::String name;
   juce::StringArray types;  // a pedal's
   std::vector<Control> controls;  // where they are now
@@ -66,7 +68,7 @@ struct Entry {
   std::shared_ptr<PedalFile> file;
   juce::var saved;  // its controls as they were saved, when it has a problem
   std::array<std::shared_ptr<Pedal>, 2> pedals;  // after a buffer, and with the pickup plugged in
-  std::shared_ptr<Block> block;                  // an amp, a cab, an EQ
+  std::shared_ptr<Block> block;                  // any but a pedal
   std::shared_ptr<Slot> slot;
 };
 
@@ -88,17 +90,16 @@ class Rig {
   size_t usualPlace(Kind kind) const;  // where a new one nearly always belongs
   // Puts a new block at `place`, 0 the first. One amp and one cab at most. Returns its id.
   int add(Kind kind, const juce::File &file, size_t place) { return add(kind, readSource(file), place); }
-  int add(Kind kind, Source source, size_t place);
+  int add(Kind kind, Source source, size_t place);  // `source`: none for a built-in one
   void needRoom() const;  // throws when there are kMostBlocks already
-  int addEq(size_t place);
   int duplicate(int id);  // after it
   void remove(int id);
   void move(int id, size_t place);  // `place`: among the others
   // Another file in its place, of the same kind. A pedal written from the same circuit, by its id,
   // keeps the controls both have where they are; any other starts as its file has it.
-  void replace(int id, const juce::File &file) { replaceWith(id, readSource(file), &entry(id)); }
+  void replace(int id, const juce::File &file) { replaceWith(id, entry(id).kind, readSource(file), &entry(id)); }
 
-  // Choosing by ear (D-1034): a file heard in the place of block `id`, or with 0 in a new one at
+  // Choosing by ear (D-1034): a file, or a built-in block, heard in the place of block `id`, or with 0 in a new one at
   // `place`, until it's kept or given up; another takes the place of the one before it. Each is set
   // as if it were the first. When one can't be played, all is as it was before any. Returns the
   // block's id.
@@ -144,7 +145,12 @@ class Rig {
   bool muted(int id) const;  // the engine can't follow this pedal
   double share(int id) const;  // of the time a buffer lasts, that the block takes
   void restart(int id);      // from rest, a muted pedal
-  void tidy();               // call it now and then: frees what's no longer played
+  // A noise gate: whether it's open; and its Learn, whose threshold `tidy` puts where it's to be.
+  // `learning`: how far it is, 0 to 1, or under 0 when it isn't. Switched off or taken out it stops.
+  bool gateOpen(int id) const;
+  void learn(int id, bool on);
+  double learning(int id) const;
+  void tidy();               // call it now and then: frees what's no longer played, and keeps what a gate learned
 
   // The global amp and cab (D-1030): a pair of the computer's own, which with the switch on is
   // heard in the place of the preset's. What replaces, turns or removes an amp or a cab is then
@@ -179,14 +185,14 @@ class Rig {
   using Fade = std::optional<Chain::How>;  // of the whole chain; none: each block where it stands
 
   static Entry made(Kind kind, Source source);
-  static void fill(Entry &entry);  // the block of an amp, a cab or an EQ, new
+  static void fill(Entry &entry);  // the block of any but a pedal, new
   static Entry read(const juce::var &from, const std::vector<Source> &files, Quality usual);  // `usual`: its rig's
   static Entry *of(Kind kind, std::vector<Entry> &in);
   std::unique_ptr<Rig> made(const Package &preset) const;  // with nothing of this one's but its numbers and pair
   std::vector<Entry *> line();
   Entry &entry(int id);  // what's heard
   Entry &place(int id);  // where it stands in the preset: the same, but for the global pair
-  void replaceWith(int id, Source source, const Entry *like);  // set as `like` was; null: as new
+  void replaceWith(int id, Kind kind, Source source, const Entry *like);  // set as `like` was; null: as new
   void putIn(Entry entry, size_t place);
   void insert(Entry entry, size_t place);
   void settlePlaces();

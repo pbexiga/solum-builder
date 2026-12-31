@@ -14,6 +14,7 @@ class PresetDesk : public LibraryDesk {
   virtual const Session &session() const = 0;
   virtual void openPreset(const juce::File &file) = 0;
   virtual void use(const juce::File &file) = 0;  // a preset is opened; anything else goes in the chain
+  virtual void use(Kind builtIn) = 0;  // in the chain
   virtual void newPreset() = 0;
   virtual void saveAs() = 0;
   virtual void openFile() = 0;

@@ -20,7 +20,7 @@ puts `solum-player` in `build/player/` (`solum-player.app` on a Mac). On Linux i
    The file has every position of its drawn switches ([what's in it](docs/solum-file.md)). One written by an earlier player has to be written again.
 2. Start `solum-player`. On Linux with PipeWire, `pw-jack build/player/solum-player` gives the shortest delay: then choose *JACK* in **Sound card**.
 3. **Sound card**, at the top right: your interface, the input the guitar is in, 48 kHz, and the smallest buffer that doesn't crackle (64 or 128 samples). **Interface input level** is the maximum level of its instrument input, in dBu, from its manual, with the input's gain at minimum: it tells the player how many volts your guitar gives. 12 until you change it.
-4. **+** in the chain adds a **pedal** (`.solum`), an **EQ**, an **amp** (`.nam`) or a **cab** (an impulse response, WAV), while you play. A window shows those in your library, and *From a file...* opens one from anywhere. **Click one and you hear it in the chain**; click others to compare, then *Add*, or *Cancel* to have back what was there. Pedals and EQs: up to 16 blocks in all. One amp and one cab: with one in the chain, its box says which it *Replaces*. By keys: the arrows and Enter, and Esc closes it.
+4. **+** in the chain adds a **pedal** (`.solum`), a **built-in** block (an EQ or a noise gate, no file needed), an **amp** (`.nam`) or a **cab** (an impulse response, WAV), while you play. A window shows those in your library, and *From a file...* opens one from anywhere. **Click one and you hear it in the chain**; click others to compare, then *Add*, or *Cancel* to have back what was there. Up to 16 blocks in all. One amp and one cab: with one in the chain, its box says which it *Replaces*. By keys: the arrows and Enter, and Esc closes it.
 5. Turn **Volume** up slowly.
 
 **Your guitar** is the first circle in the chain. *Buffered*, it goes in as it comes. Choose the pickup you have and the first pedal that's on loads it, as a fuzz does; the circle is then your guitar's volume: drag it, or click it for the pickup. A pedal that reacts to this says so under its name: *Buffered input*, or *Loads the guitar*.
@@ -29,7 +29,7 @@ puts `solum-player` in `build/player/` (`solum-player.app` on a Mac). On Linux i
 - **Drag a file in** from your files: a preset opens; a pedal goes where you let it go, or takes the place of the one under it.
 - **Seamless preset changes**, in *Advanced*, takes away the short dip between two. A compressor or a fuzz may take a moment to find its level.
 
-**The library.** **Library...**, at the foot of the presets' list, has your presets, pedals, amps and cabs, each under its tab: stars, groups, renaming, deleting (to the trash), Import (several files at once) and Export. *Add to library*, in a block's three dots, keeps the one that's playing.
+**The library.** **Library...**, at the foot of the presets' list, has your presets, pedals, amps and cabs, each under its tab: stars, groups, renaming, deleting (to the trash), Import (several files at once) and Export. *Built in* has the player's own blocks, only to add. *Add to library*, in a block's three dots, keeps the one that's playing.
 - They're files, in `Presets`, `Pedals`, `Amps` and `Cabs` in `Documents/Solum Player`; a group is a folder. Copy that folder to back them all up. Files put there by hand show up too.
 - Presets have their own copies inside, so deleting a pedal or an amp here changes none of them.
 
@@ -62,6 +62,14 @@ A preset has everything in it, so it opens on any computer with solum-player.
 
 **The amp's and the cab's boxes** work whichever block is open. The amp's *5-band EQ* comes after the capture, with the sliders of a Mesa/Boogie: 12 dB either way at 80, 240, 750, 2200 and 6600 Hz, and a switch to hear it without them. The cab has a *Low cut* and a *High cut*, off at the end of their ranges. A double click puts any slider back.
 
+**The noise gate** silences the hiss when you stop playing. Put it after the pedals with gain, before a delay or a reverb.
+- **Learn** sets it: guitar's volume up, strings muted, press it, and keep them muted for two seconds. The threshold goes a little above the noise it heard.
+- **Threshold** is where it closes: higher if hiss gets through, lower if notes are cut short. **Decay** is how long it takes to close.
+- **Classic**, off at first, is what it goes by. Off, your guitar as it comes into the chain, wherever the gate stands: after a lot of gain, the sound there is as loud with hiss as with notes. On, the sound that reaches it, as most gates do. Each has its own Threshold and Decay.
+- After a lot of gain a long note is still loud when the string has nearly died, so the gate may end it sooner than you'd like: a lower Threshold or a longer Decay helps.
+
+**The EQ** has five bands and a **Level**. With the bands flat it's a volume.
+
 **The guitar**, first in the chain, is for pedals that react to it, fuzzes mostly. You can leave it alone: it starts buffered, going in as it comes. A fuzz loads the pickup it's plugged into, which changes its sound, and your interface keeps your real pickup from feeling that, so buffered it's much louder and brighter. When the first pedal is one that reacts so, the panel says it.
 - **Pickup**: the one in your guitar. The player takes your pickup's own tone out and lets the first pedal that's on load a simulated one like it instead, as Solum Builder's renders do. It doesn't make one guitar sound like another. When an amp, a cab, an EQ or a buffered bypass comes first, nothing loads it.
 - **Volume pot**: your guitar's. It starts at the usual value for the pickup.
@@ -93,6 +101,7 @@ A preset has everything in it, so it opens on any computer with solum-player.
 | `amp` | a NAM capture, through NAM's own C++ core |
 | `cab`, `wav` | an impulse response at unit energy; reading WAVs and changing their rate |
 | `eq` | the built-in EQ, a block like the others |
+| `gate` | the built-in noise gate and its Learn (D-1048) |
 | `filters` | the bands of any equaliser: that one's, the amp's five sliders and the cab's two cuts (D-1032) |
 | `levels.h` | volts and dBu, a gain that moves smoothly |
 | `team` | the chain's blocks shared between cores within the buffer (D-1035) |
@@ -108,7 +117,9 @@ A preset has everything in it, so it opens on any computer with solum-player.
 | `sheets` | the windows inside the window, one over another: questions, names, what went wrong |
 | `shelf_list` | what's in the library as lists: a row, rows that scroll, a shelf with its groups |
 | `preset_list`, `library_window` | the presets under their name; the Library |
-| `pick_block` | choosing a pedal, an amp or a cab by ear (D-1034) |
+| `pick_block` | choosing a block by ear (D-1034) |
+| `built_in` | the player's own blocks as a list, and what's said of each (D-1048) |
+| `gate_card` | the middle of the gate's card: its lamp and *Learn* |
 | `advanced` | the window behind *Advanced* |
 | `lost_files` | the window about files that are missing |
 | `chain_bar`, `panel`, `boxes` | the chain; the open pedal, EQ or guitar; the amp's and the cab's boxes and Volume |

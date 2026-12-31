@@ -26,7 +26,7 @@ struct Lead {
 class Slot {
  public:
   Slot(std::shared_ptr<Block> what, bool heard, std::shared_ptr<Slot> before = nullptr)
-      : block(std::move(what)), heard_(heard), from_(std::move(before)), steps_(block->doubled() && !block->plugged() ? 0 : 2) {}
+      : block(std::move(what)), heard_(heard), from_(std::move(before)), steps_(block->turnsOnly() || (block->doubled() && !block->plugged()) ? 0 : 2) {}
 
   const std::shared_ptr<Block> block;
 

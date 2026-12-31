@@ -27,7 +27,8 @@ std::vector<Control> Eq::controls() {
           control("mid db", "Mid", "dB", -12, 12, 0),
           control("high hz", "High", "Hz", 500, 15000, 3200),
           control("high db", "High", "dB", -12, 12, 0),
-          highCutControl()};
+          highCutControl(),
+          control("level", "Level", "dB", -18, 18, 0)};
 }
 
 std::vector<Band> Eq::bands(const std::vector<Control> &controls) {
@@ -49,6 +50,7 @@ void Eq::set(size_t control, double place) {
     case highHz: return filters_.setHertz(3, place);
     case highDb: return filters_.setDb(3, place);
     case highCut: return filters_.setHertz(4, place);
+    case level: return level_.set(fromDb(place));
     default: return;
   }
 }

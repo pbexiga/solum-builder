@@ -56,6 +56,10 @@ void Slot::give(const Lead &lead, const double *x, int n) {
 }
 
 void Slot::feed(const Lead &lead, int n) {
+  if (block->turnsOnly()) {
+    block->weigh(lead.guitar, lead.x, n, lead.times);
+    return block->apply(lead.x, n, lead.times);
+  }
   const int times = block->doubled() ? 2 : 1;
   jassert(times <= lead.times);  // a doubled one waits until the chain is
   if (times > lead.times) return;
@@ -90,6 +94,11 @@ void Slot::play(const Lead &lead, int n, bool may) {
 void Slot::playBoth(const Lead *leads, const double *news, int n) {
   Slot *its = this;
   while (!its->across_) its = its->from_.get();
+  if (its->block->turnsOnly()) {  // the same sound by both, and the old way's is whole
+    its->block->weigh(leads[0].guitar, leads[0].x, n, leads[0].times);
+    for (int k = 0; k < 2; k++) its->block->apply(leads[k].x, n, leads[k].times);
+    return;
+  }
   const int times = its->block->doubled() ? 2 : 1, all = n * times;
   double x[2 * kBlock] = {}, guitar[kBlock], hears[2 * kBlock];
   std::copy_n(leads[0].guitar, n, guitar);

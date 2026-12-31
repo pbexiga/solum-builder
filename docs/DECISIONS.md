@@ -3846,3 +3846,16 @@ Version 1 of the file, described in `player/docs/solum-file.md`. The draft of D-
 **D-1047 — A pedal's quality is chosen on the pedal and in *Advanced*** (2026-12-30) `project` `look`
 - *Advanced* lists every pedal of the chain with its *Default*, *High fidelity* and *CPU saver*, the same buttons as on the pedal (`player/src/quality.h`). *Default* is the chain's choice above them. More than six scroll.
 *Alternatives:* a sentence naming the pedals with a setting of their own, to be changed on the pedal (built first; the user missed the list, and a chain is quicker to set in one place).
+
+**D-1048 — solum-player has a noise gate, and *Built in* blocks** (2026-12-31) `project` `audio` `look`
+- **Two ways, by the switch *Classic*:** off, it goes by the clean guitar as it comes into the chain, wherever the gate stands, as after a lot of gain the sound there can't tell a note from hiss; on, by the sound that reaches it. Each keeps its own Threshold and Decay, both in the preset.
+- **How it goes** (`player/src/gate.cpp`; its constants stand together, first guesses until they're tuned by ear): it opens in 1 ms (no knob), closes evenly in dB, 90 of them in Decay's time, then to nothing. It opens 5 dB above where it closes, and a peak counts for 25 ms and then falls with a time constant of 20: measured on made-up dying notes with hiss and hum, a gap of 3 and a fall of 8 opened it up to 6 times for one note, these once for nearly all. Two strings beating against each other still open it 3 or 4 times as they die.
+- **Threshold is in dB under full scale at 12 dBu,** from volts, so another interface's level doesn't move it.
+- ***Learn*** listens for 2 seconds and puts the threshold 3 dB above the loudest it heard. With no sound card playing it gives up after a second.
+- **It only turns the level, so it has no rate of its own** (`Block::turnsOnly`): between doubled pedals it adds no delay and doesn't part their row (D-1046).
+- **Built-in blocks come from no file.** They have a box on the + and a tab in the Library, and are chosen by ear like a pedal (D-1034). A new one goes before the amp, an EQ too, which used to go last. What's said of each is in one table, `built_in.cpp`.
+*Alternatives:* an Attack knob (nobody wants a slower one, and a swell would be a block of its own); closing by as much as the guitar is under the threshold (hiss just under it would be only partly silenced); a gate at 48 kHz like the EQ (it would part a row, for no gain); the built-in blocks among the pedals (they aren't pedals, and can't be renamed, moved or exported).
+
+**D-1049 — The built-in EQ has a Level** (2026-12-31) `project` `audio`
+- **-18 to +18 dB, after the bands.** At 0 with the bands flat the sound is as without the block, so it's also the volume block. A preset from before opens at 0.
+*Alternatives:* a level on every block (not realistic, and pedals have theirs); a volume block of its own (the EQ does it).

@@ -26,6 +26,7 @@ void list(juce::Component &window, juce::Component &of, juce::Array<juce::var> &
       if (line != nullptr) part->setProperty("at", line->getText());
       if (slider != nullptr) part->setProperty("at", slider->getValue());
       if (button != nullptr && button->getToggleState()) part->setProperty("lit", true);
+      if (button != nullptr && each->getDescription().isNotEmpty()) part->setProperty("says", each->getDescription());
       part->setProperty("enabled", each->isEnabled());
       const juce::Rectangle<int> area = window.getLocalArea(each, each->getLocalBounds());
       part->setProperty("area", juce::Array<juce::var>{area.getX(), area.getY(), area.getRight(), area.getBottom()});

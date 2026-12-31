@@ -237,6 +237,36 @@ void icon(juce::Graphics &g, juce::Rectangle<float> area, Look look, const juce:
   if (look == Look::eq) draw(juce::Drawable::parseSVGPath("M10 18h8M20 30h8M30 15h8"), 1.6f * line);
 }
 
+float note(juce::Graphics *g, juce::Point<float> foot, const juce::String &name, juce::Colour colour) {
+  constexpr float kHead = 5.6f, kHigh = 12;
+  const int flags = name.contains("1/16") ? 2 : name.contains("1/8") ? 1 : 0;
+  const bool dotted = name.startsWith("Dotted"), triplet = name.contains("triplet");
+  const float side = flags > 0 ? 4 : triplet ? 1 : 0, wide = kHead + std::max(side, dotted ? 3.6f : 0) + (triplet ? 5.5f : 0);
+  if (g == nullptr) return wide;
+  const juce::Point<float> head = foot.translated(kHead / 2, -2.2f);
+  const float stem = foot.x + kHead - .6f, top = foot.y - kHigh;
+  juce::Path all;
+  all.addEllipse(juce::Rectangle<float>(kHead, 4).withCentre(head));
+  all.applyTransform(juce::AffineTransform::rotation(-.35f, head.x, head.y));
+  if (dotted) all.addEllipse(foot.x + kHead + 1.4f, foot.y - 3.4f, 2.2f, 2.2f);
+  g->setColour(colour);
+  g->fillPath(all);
+  juce::Path lines;
+  lines.startNewSubPath(stem, head.y - .8f);
+  lines.lineTo(stem, top);
+  for (int k = 0; k < flags; k++) {
+    const float y = top + 3.4f * static_cast<float>(k);
+    lines.startNewSubPath(stem, y);
+    lines.quadraticTo(stem + .4f, y + 2.4f, stem + 3.6f, y + 4.6f);
+  }
+  g->strokePath(lines, juce::PathStrokeType(1.1f));
+  if (triplet) {
+    g->setFont(juce::Font(juce::FontOptions(9)));
+    g->drawText("3", juce::Rectangle<float>(foot.x + kHead + side, top - 1.5f, 6, 9), juce::Justification::centred, false);
+  }
+  return wide;
+}
+
 juce::FillType anyType(juce::Rectangle<float> area) {
   constexpr Look kSome[] = {Look::compressor, Look::fuzz,  Look::distortion,
                             Look::overdrive,  Look::boost, Look::modulation};

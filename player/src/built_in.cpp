@@ -1,6 +1,9 @@
 #include "built_in.h"
 
 #include "art.h"
+#include "echo.h"
+#include "gate.h"
+#include "reverb.h"
 
 namespace player {
 namespace {
@@ -51,8 +54,8 @@ struct BuiltInList::Row : juce::Button {
     }
     const art::Look look = art::lookOf(its.kind);
     const juce::Rectangle<float> box(20, 11, 36, 36);
-    const auto in = theme.tile(g, box, taken() ? juce::Colour(Theme::kText3) : art::colourOf(look), true, true);
-    art::icon(g, in.reduced(1), look, juce::Colour(Theme::kBack), 2.3f);
+    theme.tile(g, box, taken() ? juce::Colour(Theme::kText3) : art::colourOf(look), true, true);
+    art::icon(g, box.reduced(2), look, juce::Colour(Theme::kBack), 2.3f);
     const float room = static_cast<float>(getWidth()) - 72 - 16;
     theme.write(g, its.name, theme.text(15), taken() ? Theme::kText3 : Theme::kText, 72, 26, room);
     theme.write(g, taken() ? "There's one in the chain already, the most there can be." : its.does, theme.text(12), Theme::kText2, 72, 44, room);
@@ -65,6 +68,14 @@ struct BuiltInList::Row : juce::Button {
 BuiltInList::BuiltInList() {
   for (const BuiltIn &each : kBuiltIn) add(std::make_unique<Row>(*this, each), kRow);
   walked = [](juce::Button &row) { if (row.isEnabled()) row.onClick(); };
+}
+
+juce::String settingOf(const Entry &its) {
+  const auto rounded = [](double value, const char *unit) { return juce::String(juce::roundToInt(value)) + unit; };
+  if (its.kind == Kind::gate) return rounded(its.controls.at(Gate::heard(its.controls, Gate::threshold)).at, " dB");
+  if (its.kind == Kind::delay) return rounded(1000 * Echo::between(its.controls), " ms");
+  if (its.kind == Kind::reverb) return its.controls.at(Reverb::type).positions[juce::roundToInt(its.controls.at(Reverb::type).at)];
+  return its.kind == Kind::eq ? "5-band" : juce::String();
 }
 
 void BuiltInList::refresh(bool reverb) {

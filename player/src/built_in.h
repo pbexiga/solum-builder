@@ -18,6 +18,7 @@ struct BuiltIn {
   Fact facts[2];
 };
 const BuiltIn &aboutBuiltIn(Kind kind);
+juce::String settingOf(const Entry &its);  // what one in the chain is set to, in a word or a figure
 
 class BuiltInList : public Rows {
  public:

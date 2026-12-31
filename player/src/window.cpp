@@ -292,6 +292,7 @@ void Main::timerCallback() {
   lookAtLoad();
   if (advancedOpen_ != nullptr) advancedOpen_->refresh();
   showMark();
+  chain_.look();
   juce::String muted;
   for (const Entry &each : rig().blocks())
     if (rig().muted(each.id)) muted << each.id << " ";

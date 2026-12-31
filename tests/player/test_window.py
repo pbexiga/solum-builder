@@ -385,3 +385,19 @@ def test_a_long_chain_stays_in_the_window(sim: Simulator, tmp_path: Path) -> Non
     parts, _ = look(tmp_path, [pedal(sim, "ts808", tmp_path)] * 16, "--size=1100x670")
     assert_in_place(parts, 1100, 670)
     assert sum(name.startswith("Ibanez") for name in names(parts, "button")) == 16
+
+
+def test_built_in_blocks_say_what_theyre_set_to_in_the_chain(tmp_path: Path) -> None:
+    """As it's turned, too."""
+    blocks: list[Json] = [{"kind": kind} for kind in ("eq", "gate", "delay", "reverb")]
+
+    def said(*options: str) -> list[str]:
+        parts, _ = look(tmp_path, blocks, *options)
+        tiles = [part for part in parts if "says" in part]
+        return [tile["says"] for tile in sorted(tiles, key=lambda tile: tile["area"][0])]
+
+    assert said() == ["5-band", "-68 dB", "440 ms, Dotted 1/8", "Plate"]
+    turned = said(
+        "--press=Delay", "--figure=Time:400", "--press=Noise gate", "--figure=Threshold:-50"
+    )
+    assert turned == ["5-band", "-50 dB", "300 ms, Dotted 1/8", "Plate"]

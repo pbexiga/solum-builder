@@ -1,6 +1,6 @@
 # solum-player
 
-Plays a pedal drawn in Solum Builder live: guitar in, any chain of pedals, a NAM amp, a cab and EQs, out. It isn't released yet: the tuner and more are still to come. The pedals are played by [solum-engine](../engine/README.md); there's no Python in the player.
+Plays a pedal drawn in Solum Builder live: guitar in, any chain of pedals, a NAM amp, a cab and EQs, out. It isn't released yet: more is still to come. The pedals are played by [solum-engine](../engine/README.md); there's no Python in the player.
 
 ## Building it
 
@@ -88,6 +88,8 @@ A preset has everything in it, so it opens on any computer with solum-player.
 
 **Global EQ**, in the top bar, is one more, for the room and your speakers. Every preset goes through it, after Volume. It stays on this computer and is in no preset. Its button's lamp says whether it's on.
 
+**Tuner**, in the top bar, names the nearest note and how many cents flat or sharp it is, for any tuning and any number of strings. It hears your guitar before every pedal, and only while it's open. The sound is muted meanwhile, unless you turn *Mute while tuning* off. The 440 in *A is 440 Hz* can be dragged up or down, or clicked and typed, from 400 to 480; *Reset* brings it back. The needle is at the top when it's in tune. **Strobe** shows bars instead, for the last cent: they drift left when the string is flat, right when it's sharp, and stand still when it's exact. All of this stays on this computer.
+
 **The guitar**, first in the chain, is for pedals that react to it, fuzzes mostly. You can leave it alone: it starts buffered, going in as it comes. A fuzz loads the pickup it's plugged into, which changes its sound, and your interface keeps your real pickup from feeling that, so buffered it's much louder and brighter. When the first pedal is one that reacts so, the panel says it.
 - **Pickup**: the one in your guitar. The player takes your pickup's own tone out and lets the first pedal that's on load a simulated one like it instead, as Solum Builder's renders do. It doesn't make one guitar sound like another. When an amp, a cab, an EQ or a buffered bypass comes first, nothing loads it.
 - **Volume pot**: your guitar's. It starts at the usual value for the pickup.
@@ -146,6 +148,7 @@ A preset has everything in it, so it opens on any computer with solum-player.
 | `built_in` | the player's own blocks as a list, and what's said of each (D-1048) |
 | `eq_screen` | an EQ as it's seen and dragged: the curve, its points, the bands' figures, *Flat*, Level (D-1054) |
 | `global_eq` | the window under *Global EQ*, and what's remembered of it |
+| `tuner`, `pitch` | the window under *Tuner*; which note a string plays (D-1055) |
 | `gate_card` | the middle of the gate's card: its lamp and *Learn* |
 | `delay_card` | the left of the delay's card: Time, Note and *Listen* |
 | `learner` | the button of *Learn* and *Listen* |

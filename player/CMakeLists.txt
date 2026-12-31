@@ -47,7 +47,7 @@ foreach(app solum-player solum-player-look)
     src/add_block.cpp src/advanced.cpp src/art.cpp src/boxes.cpp src/built_in.cpp src/chain_bar.cpp src/delay.cpp src/delay_card.cpp src/eq_screen.cpp src/gate_card.cpp src/global_eq.cpp src/in_out.cpp src/layout.cpp src/learner.cpp src/library.cpp
     src/library_window.cpp src/pick_block.cpp src/shelf_list.cpp
     src/lost_files.cpp src/out_meter.cpp src/panel.cpp src/preset_list.cpp src/presets.cpp src/session.cpp src/sheets.cpp src/sound.cpp
-    src/sound_card.cpp src/spectrum.cpp src/theme.cpp src/views.cpp src/widgets.cpp src/window.cpp
+    src/sound_card.cpp src/spectrum.cpp src/theme.cpp src/tuner.cpp src/views.cpp src/widgets.cpp src/window.cpp
     $<IF:$<PLATFORM_ID:Darwin>,src/calm.mm,src/calm.cpp>
     $<IF:$<PLATFORM_ID:Darwin>,src/workgroup.mm,src/workgroup.cpp>)
   target_link_libraries(${app} PRIVATE player-look juce::juce_audio_utils)
@@ -60,7 +60,7 @@ set_target_properties(player-data PROPERTIES POSITION_INDEPENDENT_CODE ON)
 foreach(app solum-player solum-player-look solum-player-render)
   target_sources(${app} PRIVATE
     src/adds.cpp src/amp.cpp src/cab.cpp src/chain.cpp src/computer.cpp src/control.cpp src/echo.cpp src/eq.cpp src/filters.cpp src/gate.cpp src/guitar.cpp
-    src/pedal.cpp src/pedal_file.cpp src/preset.cpp src/reverb.cpp src/rig.cpp src/spring.cpp src/tank.cpp src/team.cpp src/trial.cpp src/wav.cpp)
+    src/pedal.cpp src/pedal_file.cpp src/pitch.cpp src/preset.cpp src/reverb.cpp src/rig.cpp src/spring.cpp src/tank.cpp src/team.cpp src/trial.cpp src/wav.cpp)
   target_compile_options(${app} PRIVATE ${PLAYER_FLAGS})
   target_compile_definitions(${app} PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
     JUCE_JACK=$<PLATFORM_ID:Linux>  # a Mac has no JACK, and Core Audio needs none

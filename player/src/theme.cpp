@@ -261,6 +261,63 @@ void Theme::well(juce::Graphics &g, juce::Rectangle<float> area) const {
   g.fillRect(area);
 }
 
+void Theme::tuned(juce::Graphics &g, juce::Rectangle<float> area, bool in) const {
+  well(g, area);
+  g.setColour(colour(kOk).withAlpha(in ? .2f : 0));
+  g.fillRect(area);
+}
+
+void Theme::arc(juce::Graphics &g, juce::Point<float> centre, float radius, float cents, bool any, juce::uint32 which) const {
+  constexpr float each = .0227f;  // radians
+  const auto part = [&](float from, float to, float wide, juce::uint32 its) {
+    juce::Path path;
+    path.addCentredArc(centre.x, centre.y, radius, radius, 0, each * from, each * to, true);
+    g.setColour(colour(its));
+    g.strokePath(path, {wide, juce::PathStrokeType::curved, juce::PathStrokeType::rounded});
+  };
+  const auto line = [&](float at, float from, float to, float wide, juce::uint32 its) {
+    juce::Path path;
+    path.startNewSubPath(centre.getPointOnCircumference(from, each * at));
+    path.lineTo(centre.getPointOnCircumference(to, each * at));
+    g.setColour(colour(its));
+    g.strokePath(path, {wide, juce::PathStrokeType::curved, juce::PathStrokeType::rounded});
+  };
+  part(-50, 50, 3, kEdge);
+  for (int k = -50; k <= 50; k += 5)
+    line(static_cast<float>(k), radius - 8, radius - (k == 0 ? 19.0f : k % 10 == 0 ? 15.0f : 12.0f), k == 0 ? 2.0f : 1.0f, k == 0 ? kText2 : kEdge);
+  if (!any) return;
+  part(std::min(0.0f, cents), std::max(0.0f, cents), 4, which);
+  line(cents, radius - 24, radius + 10, 5, which);
+}
+
+void Theme::strobe(juce::Graphics &g, juce::Rectangle<float> area, double along, float trail, juce::uint32 which) const {
+  constexpr int soft = 3;
+  const juce::Graphics::ScopedSaveState kept(g);
+  g.reduceClipRegion(area.getSmallestIntegerContainer());
+  const float high = (area.getHeight() - 6) / 3;
+  float step = 44, y = area.getY();
+  for (const float strong : {.95f, .75f, .55f}) {
+    const float bar = step / 2, tail = std::clamp(trail, -bar, bar);
+    juce::RectangleList<float> bars, tails[soft];
+    const float first = area.getCentreX() - bar / 2 + static_cast<float>(std::fmod(along, static_cast<double>(step)));
+    for (float x = first - step * std::ceil((first - area.getX()) / step + 1); x < area.getRight() + step; x += step) {
+      bars.addWithoutMerging({x, y, bar, high});
+      if (std::abs(tail) < .5f) continue;
+      const float edge = tail > 0 ? x + bar : x + tail;
+      for (int k = 0; k < soft; k++) {  // over one another: strongest by the bar
+        const float wide = std::abs(tail) * static_cast<float>(k + 1) / soft;
+        tails[k].addWithoutMerging({tail > 0 ? edge : x - wide, y, wide, high});
+      }
+    }
+    g.setColour(colour(which).withAlpha(strong));
+    g.fillRectList(bars);
+    g.setColour(colour(which).withAlpha(.2f * strong));
+    for (const auto &each : tails) g.fillRectList(each);
+    y += high + 3;
+    step /= 2;
+  }
+}
+
 void Theme::power(juce::Graphics &g, juce::Point<float> centre, bool on, bool over) const {
   juce::Path sign;
   sign.addCentredArc(centre.x, centre.y + .5f, 5.7f, 5.7f, 0, .75f, 2 * juce::MathConstants<float>::pi - .75f, true);

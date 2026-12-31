@@ -124,8 +124,8 @@ class Views : public juce::Component, private juce::Timer {
   // The block chosen or how it's set has changed. `shown`: the one on the large card.
   void refresh(int shown);
   // Another picture has to have the sound too: what comes out of the block on the large card, or the
-  // main out. From the next `refresh` on.
-  void need(bool card, bool out) { cardToo_ = card; outToo_ = out; }
+  // main out, or the guitar. From the next `refresh` on.
+  void need(bool card, bool out, bool guitar) { cardToo_ = card; outToo_ = out; guitarToo_ = guitar; }
   void look(double passed);
   void resized() override;
   void paint(juce::Graphics &g) override;
@@ -141,7 +141,7 @@ class Views : public juce::Component, private juce::Timer {
   Chain &chain_;
   int shown_ = kNothing, open_ = kNothing;
   Playing playing_;
-  bool cardToo_ = false, outToo_ = false;
+  bool cardToo_ = false, outToo_ = false, guitarToo_ = false;
   double scopeWaits_ = 0, spectrumWaits_ = 0;  // seconds since each was drawn
   bool scopesTurn_ = false;
   std::array<float, 2> way_{1, 1}, from_{1, 1};

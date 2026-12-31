@@ -56,7 +56,7 @@ template <class Part> Part *named(juce::Component &window, const juce::String &n
     for (juce::Component *each : in.getChildren()) {
       if (!each->isVisible()) continue;
       if (dynamic_cast<player::Sheets *>(each) != nullptr) return each->getChildComponent(each->getNumChildComponents() - 1);
-      if (dynamic_cast<player::PresetList *>(each) != nullptr || dynamic_cast<player::GlobalEq *>(each) != nullptr) return each;
+      if (dynamic_cast<player::PresetList *>(each) != nullptr || dynamic_cast<player::GlobalEq *>(each) != nullptr || dynamic_cast<player::Tuner *>(each) != nullptr) return each;
       if (juce::Component *found = front(*each)) return found;
     }
     return nullptr;
@@ -338,6 +338,7 @@ int run(const juce::ArgumentList &args) {
   levels->setProperty("figure", window.out().figure());
   said->setProperty("levels", levels);
   said->setProperty("global eq", window.globalEq().state());
+  said->setProperty("tuner", window.tuner().state());
   if (args.containsOption("--views")) {  // what the scope and the spectrum draw
     const auto all = [](const auto &of) {
       juce::Array<juce::var> list;

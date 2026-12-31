@@ -17,6 +17,7 @@
 #include "sound.h"
 #include "sound_card.h"
 #include "theme.h"
+#include "tuner.h"
 #include "views.h"
 
 namespace player {
@@ -86,6 +87,7 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
   const OutMeter &out() const { return volume_.out(); }
   const Views &views() const { return views_; }
   const GlobalEq &globalEq() const { return globalEq_; }
+  const Tuner &tuner() const { return tuner_; }
   int pointedOut() const { return chain_.pointedOut(); }
 
   // How a menu is shown, a file asked for and a preset timed: the system's way, but for the tests.
@@ -113,6 +115,7 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
   void sayTooMuch();
   void showStatus();
   void showMark();
+  void hush();  // or not: the chain, as it's wanted
   void put(Kind kind, const juce::File &file, size_t place);
   ChainBar::Aim aimAt(const juce::File &file, juce::Point<int> at) const;
   void aim(const ChainBar::Aim &at, const juce::File &file);
@@ -137,7 +140,7 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
   double wouldTake(const Package &preset) override;
   void setGlobal(bool on) override { presets_.setGlobal(on); }
   void setMute(bool on) override;
-  bool muted() const override { return mute_ || tooMuch_; }
+  bool muted() const override { return mute_ || tooMuch_ || tuner_.mutes(); }
   void pop(juce::PopupMenu menu, juce::Component &at) override;
   void chooseFiles(const Wanted &wanted, std::function<void(const juce::Array<juce::File> &)> chosen) override;
 
@@ -162,7 +165,7 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
   Presets presets_;
 
   Drawn all_{*this};
-  juce::TextButton name_, save_{"Save"}, card_{"Sound card"}, advanced_{"Advanced"};
+  juce::TextButton name_, save_{"Save"}, tune_{"Tuner"}, card_{"Sound card"}, advanced_{"Advanced"};
   ChainBar chain_{*this};
   Panel panel_{*this};
   Box amp_{*this, Kind::amp}, cab_{*this, Kind::cab};
@@ -172,6 +175,7 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
   Status status_;
   DelayWindow delay_{*this};
   GlobalEq globalEq_;
+  Tuner tuner_;
   AddWindow adding_{*this, [this] { chain_.repaint(); }};
   std::unique_ptr<juce::FileChooser> chooser_;
   juce::TooltipWindow tips_{this, 600};

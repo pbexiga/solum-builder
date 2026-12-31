@@ -168,9 +168,9 @@ class ChainBar::Tile : public juce::Button {
     const float width = static_cast<float>(getWidth()) - 4 - less;
     theme.centred(g, name, theme.text(13, open()), open() ? Theme::kText : colour, x(), kWire + 42, width);
     if (note.isEmpty()) return theme.centred(g, under, theme.text(12), dim, x(), kWire + 60, width);
-    const float words = juce::GlyphArrangement::getStringWidth(theme.text(12), under), its = art::note(nullptr, {}, note, {}) + 5;
-    art::note(&g, {x() - (words + its) / 2, kWire + 60}, note, juce::Colour(dim));
-    theme.write(g, under, theme.text(12), dim, x() - (words + its) / 2 + its, kWire + 60, words + 4);
+    const float words = juce::GlyphArrangement::getStringWidth(theme.text(12), under) + 5, from = x() - (words + art::note(nullptr, {}, note, {})) / 2;
+    theme.write(g, under, theme.text(12), dim, from, kWire + 60, words);
+    art::note(&g, {from + words, kWire + 60}, note, juce::Colour(dim));
   }
 
   ChainBar &bar_;

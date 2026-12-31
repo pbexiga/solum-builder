@@ -2,6 +2,8 @@
 
 #include "add_block.h"
 #include "art.h"
+#include "gate.h"
+#include "gate_card.h"
 #include "quality.h"
 #include "sheets.h"
 
@@ -49,6 +51,18 @@ juce::String typeOf(const Entry &block) {  // "Fuzz, AC128"
   const juce::String more = variant(block.name);
   return art::wordOf(block) + (more.isEmpty() ? "" : ", " + more);
 }
+
+// The controls of a block that has no page of its own to lay out, and an EQ's.
+std::vector<Page> pagesOf(const Entry &block) {
+  if (block.kind == Kind::eq) return {eqPage(block.controls.size())};
+  if (block.kind == Kind::gate) return {Page()};
+  return pages(block.controls, block.bypass);
+}
+
+// A noise gate's two ways, said beside the switch.
+const char *const kGuitarWay = "Listens to your guitar, wherever the gate stands.\nThe one to use after a lot of gain.";
+const char *const kClassicWay = "Listens to the sound that reaches it, as most gates do.\nBest with little gain before it.";
+bool isClassic(const Entry &gate) { return gate.controls.at(Gate::classic).at > .5; }
 }  // namespace
 
 template <class Part>
@@ -85,7 +99,8 @@ void Panel::refresh() {
                            (block == nullptr ? juce::String(desk_.rig().blocks().empty() ? "empty" : "")
                                              : "/" + block->source.called + "/" + block->problem +
                                                    "/" + juce::String(juce::pointer_sized_int(block->source.data.get())) +
-                                                   (desk_.rig().muted(id_) ? "/muted" : ""));
+                                                   (desk_.rig().muted(id_) ? "/muted" : "") +
+                                                   (block->kind == Kind::gate && isClassic(*block) ? "/classic" : ""));
   if (now != made_ || parts_.empty()) {
     made_ = now;
     build();
@@ -110,11 +125,10 @@ void Panel::resized() {
   for (const Placed &each : parts_) each.place();
 }
 
-// ---- a pedal or an EQ ----
+// ---- a pedal or a built-in block ----
 
 void Panel::buildBlock(const Entry &block) {
   const int id = id_;
-  const std::vector<Page> all = pages(block.controls, block.bypass);
   if (block.reacts())
     fed_ = &part<Fed>(std::make_unique<Fed>(), [this](Fed &its) {
                  const Entry *now = desk_.rig().find(id_);
@@ -124,39 +138,9 @@ void Panel::buildBlock(const Entry &block) {
                  its.setBounds(Area(x, 55, its.wide(), 19).toNearestInt());
                },
                [this, id](Fed &its) { its.show(desk_.rig().loadsFrom(id)); });
-  page_ = std::min(page_, all.size() - 1);
-  const Page &page = all[page_];
   const auto middle = [this] { return extra() / 2; };
-  const auto at = [this, id](size_t control) {
-    const Entry *now = desk_.rig().find(id);
-    return now == nullptr ? 0.0 : now->controls[control].at;
-  };
-
-  for (const Page::Dial &dial : page.dials)
-    part<Knob>(std::make_unique<Knob>(block.controls[dial.control], page.radius, page.two ? Knob::Words::small : Knob::Words::under,
-                                      [this, id, k = dial.control](double place) { desk_.turn(id, k, place); }),
-               [=, this](Knob &knob) { knob.centre(dial.centre.translated(0, middle()), dial.width); },
-               [=, this](Knob &knob) { knob.show(at(dial.control)); });
-  for (const Page::Toggle &each : page.toggles)
-    part<Thrown>(makeSwitch(block.controls[each.control], each.beside ? Names::beside : Names::under,
-                            [this, id, k = each.control](double place) { desk_.turn(id, k, place); }),
-                 [=, this](Thrown &its) { its.setBounds(each.area.translated(0, middle()).toNearestInt()); },
-                 [=, this](Thrown &its) { its.show(at(each.control)); });
-
-  // the drawn footswitches, then the block's own
-  for (const auto &[k, x, width] : page.feet) {
-    const Control &control = block.controls[k];
-    auto foot = std::make_unique<Foot>(control.name);
-    foot->onClick = [this, id, k = k, at, count = control.positions.size()] {
-      desk_.turn(id, k, (juce::roundToInt(at(k)) + 1) % count);
-      refresh();
-    };
-    part<Foot>(std::move(foot), [=, this, x = x, width = width](Foot &its) { its.centre({x, 189 + middle()}, width); },
-               [k = k, at, name = control.name, places = control.positions](Foot &its) {
-                 const int place = juce::roundToInt(at(k));
-                 its.show(place > 0, {name, places[place]});
-               });
-  }
+  const size_t count = buildControls(block);
+  if (block.kind == Kind::gate) buildGate(block);
   auto foot = std::make_unique<Foot>("On");
   foot->onClick = [this, id] {
     const Entry *now = desk_.rig().find(id);
@@ -174,10 +158,10 @@ void Panel::buildBlock(const Entry &block) {
                its.show(now->on, words);
              });
 
-  if (all.size() > 1) {
+  if (count > 1) {
     juce::StringArray numbers;
-    for (size_t k = 1; k <= all.size(); k++) numbers.add(juce::String(static_cast<int>(k)));
-    const float wide = 32 * static_cast<float>(all.size());
+    for (size_t k = 1; k <= count; k++) numbers.add(juce::String(static_cast<int>(k)));
+    const float wide = 32 * static_cast<float>(count);
     part<OneOf>(std::make_unique<OneOf>(numbers, false, [this](int which) {
                   page_ = static_cast<size_t>(which);
                   juce::MessageManager::callAsync([safe = SafePointer<Panel>(this)] { if (safe != nullptr) safe->refresh(); });
@@ -207,6 +191,74 @@ void Panel::buildBlock(const Entry &block) {
   auto dots = std::make_unique<Dots>();
   dots->onClick = [this, id, &its = *dots] { desk_.menu(id, its); };
   part<Dots>(std::move(dots), [=, this](Dots &its) { its.setBounds(Area(664, y + extra(), 28, 28).toNearestInt()); });
+}
+
+// A page of its knobs, its switches and the drawn footswitches.
+size_t Panel::buildControls(const Entry &block) {
+  const int id = id_;
+  const std::vector<Page> all = pagesOf(block);
+  page_ = std::min(page_, all.size() - 1);
+  const Page &page = all[page_];
+  const auto middle = [this] { return extra() / 2; };
+  const auto at = [this, id](size_t control) {
+    const Entry *now = desk_.rig().find(id);
+    return now == nullptr ? 0.0 : now->controls[control].at;
+  };
+
+  for (const Page::Dial &dial : page.dials)
+    part<Knob>(std::make_unique<Knob>(block.controls[dial.control], dial.radius > 0 ? dial.radius : page.radius,
+                                      page.two && dial.radius <= 0 ? Knob::Words::small : Knob::Words::under,
+                                      [this, id, k = dial.control](double place) { desk_.turn(id, k, place); }),
+               [=, this](Knob &knob) { knob.centre(dial.centre.translated(0, middle()), dial.width); },
+               [=, this](Knob &knob) { knob.show(at(dial.control)); });
+  for (const Page::Toggle &each : page.toggles)
+    part<Thrown>(makeSwitch(block.controls[each.control], each.beside ? Names::beside : Names::under,
+                            [this, id, k = each.control](double place) { desk_.turn(id, k, place); }),
+                 [=, this](Thrown &its) { its.setBounds(each.area.translated(0, middle()).toNearestInt()); },
+                 [=, this](Thrown &its) { its.show(at(each.control)); });
+
+  // the drawn footswitches; the block's own comes after them
+  for (const auto &[k, x, width] : page.feet) {
+    const Control &control = block.controls[k];
+    auto foot = std::make_unique<Foot>(control.name);
+    foot->onClick = [this, id, k = k, at, count = control.positions.size()] {
+      desk_.turn(id, k, (juce::roundToInt(at(k)) + 1) % count);
+      refresh();
+    };
+    part<Foot>(std::move(foot), [=, this, x = x, width = width](Foot &its) { its.centre({x, 189 + middle()}, width); },
+               [k = k, at, name = control.name, places = control.positions](Foot &its) {
+                 const int place = juce::roundToInt(at(k));
+                 its.show(place > 0, {name, places[place]});
+               });
+  }
+  return all.size();
+}
+
+void Panel::buildGate(const Entry &block) {
+  const int id = id_;
+  const auto middle = [this] { return extra() / 2; };
+  float x = 102;
+  for (const size_t which : {Gate::threshold, Gate::decay}) {  // made again when it goes the other way
+    const size_t k = Gate::heard(block.controls, which);
+    part<Knob>(std::make_unique<Knob>(block.controls[k], 40.0f, Knob::Words::under, [this, id, k](double place) { desk_.turn(id, k, place); }),
+               [=](Knob &knob) { knob.centre({x, 182 + middle()}, 124); },
+               [this, id, k](Knob &knob) {
+                 if (const Entry *now = desk_.rig().find(id)) knob.show(now->controls[k].at);
+               });
+    x += 130;
+  }
+  part<GateCard>(std::make_unique<GateCard>(desk_, id, [this] {
+                   for (const Placed &each : parts_) each.show();
+                 }),
+                 [=](GateCard &its) { its.setBounds(Area(392, 138 + middle(), GateCard::kCardWide, GateCard::kCardHigh).toNearestInt()); },
+                 [](GateCard &its) { its.refresh(); });
+  part<Thrown>(makeSwitch(block.controls[Gate::classic], Names::across, [this, id](double place) {
+                 desk_.turn(id, Gate::classic, place);
+                 juce::MessageManager::callAsync([safe = SafePointer<Panel>(this)] { if (safe != nullptr) safe->refresh(); });
+               }),
+               [this](Thrown &its) { its.setBounds(Area(34, kPanelHigh - 41 + extra(), 100, 28).toNearestInt()); });
+  part<Words>(std::make_unique<Words>(isClassic(block) ? kClassicWay : kGuitarWay, Theme::kText2, 12.0f),
+              [this](Words &its) { its.setBounds(Area(152, kPanelHigh - 44 + extra(), 420, 36).toNearestInt()); });
 }
 
 void Panel::buildProblem(const Entry &block) {
@@ -343,7 +395,7 @@ void Panel::paint(juce::Graphics &g) {
   const art::Look look = art::lookOf(*block);
   const bool lit = block->on && !block->out && !wrong;
   const juce::Colour colour = lit ? art::colourOf(look) : juce::Colour(Theme::kText3);
-  const size_t count = wrong ? 1 : pages(block->controls, block->bypass).size();
+  const size_t count = wrong ? 1 : pagesOf(*block).size();
   const float end = count > 1 ? kPanelWide - 40 - 32 * static_cast<float>(count) : kPanelWide - 1;
   art::engrave(g, {330, 8, end - 330, 76}, look, colour.withMultipliedAlpha(lit ? 1.0f : .45f));
   title(g, shortName(block->name), typeOf(*block), lit ? art::colourOf(look).getARGB() : Theme::kText3, kTitleWide,
@@ -367,6 +419,7 @@ void Panel::paint(juce::Graphics &g) {
   }
   g.setColour(juce::Colour(Theme::kLine));
   g.fillRect(Area(0, all.getBottom() - kFootHigh, kPanelWide, 1));
+  if (block->kind == Kind::eq) theme.divide(g, kLevelAt, 110 + extra() / 2, 290 + extra() / 2);
   if (block->out) {
     theme.dashed(g, all.reduced(5), Theme::kText3);
     theme.write(g, "Taken out: no sound goes through it.", theme.text(12), Theme::kText2, 34, kTitleHigh + 20, 400);

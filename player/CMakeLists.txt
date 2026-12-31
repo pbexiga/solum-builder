@@ -44,7 +44,7 @@ juce_add_binary_data(player-look NAMESPACE LookData HEADER_NAME LookData.h SOURC
   ${WEB}/assets/brand/solum-logo-outlined.svg)
 foreach(app solum-player solum-player-look)
   target_sources(${app} PRIVATE
-    src/add_block.cpp src/advanced.cpp src/art.cpp src/boxes.cpp src/chain_bar.cpp src/delay.cpp src/layout.cpp src/library.cpp
+    src/add_block.cpp src/advanced.cpp src/art.cpp src/boxes.cpp src/built_in.cpp src/chain_bar.cpp src/delay.cpp src/gate_card.cpp src/layout.cpp src/library.cpp
     src/library_window.cpp src/pick_block.cpp src/shelf_list.cpp
     src/lost_files.cpp src/panel.cpp src/preset_list.cpp src/presets.cpp src/session.cpp src/sheets.cpp src/sound.cpp
     src/sound_card.cpp src/theme.cpp src/widgets.cpp src/window.cpp
@@ -59,7 +59,7 @@ set_target_properties(player-data PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 foreach(app solum-player solum-player-look solum-player-render)
   target_sources(${app} PRIVATE
-    src/amp.cpp src/cab.cpp src/chain.cpp src/computer.cpp src/control.cpp src/eq.cpp src/filters.cpp src/guitar.cpp
+    src/amp.cpp src/cab.cpp src/chain.cpp src/computer.cpp src/control.cpp src/eq.cpp src/filters.cpp src/gate.cpp src/guitar.cpp
     src/pedal.cpp src/pedal_file.cpp src/preset.cpp src/rig.cpp src/team.cpp src/trial.cpp src/wav.cpp)
   target_compile_options(${app} PRIVATE ${PLAYER_FLAGS})
   target_compile_definitions(${app} PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0

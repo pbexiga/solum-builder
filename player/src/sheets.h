@@ -14,6 +14,7 @@ class Words : public juce::Component {
   explicit Words(const juce::String &words, juce::uint32 colour = Theme::kText2, float size = 13)
       : colour_(colour), size_(size) { say(words); }
   void say(const juce::String &words);
+  void tint(juce::uint32 colour) { colour_ = colour; repaint(); }
   juce::String said() const { return words_; }
   void keepToOneLine() { oneLine_ = true; }  // cut short with dots when there's no room
   int highAt(int width) const;  // needs a theme: only once it's in a window

@@ -47,7 +47,7 @@ class Theme : public juce::LookAndFeel_V4 {
   void mute(juce::Graphics &g, juce::Point<float> centre, bool on, bool over) const;  // its button, lamp and word
   void lamp(juce::Graphics &g, juce::Point<float> centre, bool on) const;
   void footswitch(juce::Graphics &g, juce::Point<float> centre, float radius, bool over) const;
-  // A switch's slot with its lever at one of `places`.
+  // A switch's slot with its lever at one of `places`, from the top, or from the left when it lies down.
   void lever(juce::Graphics &g, juce::Rectangle<float> slot, int places, int at, bool lit) const;
   void divide(juce::Graphics &g, float x, float top, float bottom) const;  // two parts of a card
   void logo(juce::Graphics &g, juce::Rectangle<float> area) const;

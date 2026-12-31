@@ -23,6 +23,13 @@ LibraryWindow::LibraryWindow(PresetDesk &desk) : Sheet("Library", kLibraryWide, 
     tabs_.back()->onClick = [this, shelf = each.shelf] { show(shelf); };
     addAndMakeVisible(*tabs_.back());
   }
+  tabs_.push_back(std::make_unique<juce::TextButton>("Built in"));
+  quiet(*tabs_.back());
+  tabs_.back()->onClick = [this] { showBuiltIns(); };
+  addAndMakeVisible(*tabs_.back());
+  addChildComponent(builtIns_);
+  builtIns_.picked = [this](Kind) { enable(); };
+  builtIns_.twice = [this](Kind kind) { desk_.use(kind); };
   const auto does = [this](juce::TextButton &button, std::function<void()> what) {
     button.onClick = std::move(what);
     addAndMakeVisible(button);
@@ -34,7 +41,10 @@ LibraryWindow::LibraryWindow(PresetDesk &desk) : Sheet("Library", kLibraryWide, 
   does(move_, [this] { desk_.moveTo(list_.chosen(), move_); });
   does(export_, [this] { desk_.exportFile(list_.chosen()); });
   does(delete_, [this] { desk_.remove(list_.chosen()); });
-  does(open_, [this] { desk_.use(juce::File(list_.chosen())); });
+  does(open_, [this] {
+    if (own_) desk_.use(*builtIns_.chosen());
+    else desk_.use(juce::File(list_.chosen()));
+  });
   quiet(close_);
   quiet(folder_);
   open_.setToggleState(true, juce::dontSendNotification);
@@ -42,7 +52,23 @@ LibraryWindow::LibraryWindow(PresetDesk &desk) : Sheet("Library", kLibraryWide, 
   resized();
 }
 
+// What's for files isn't there with the built-in ones.
+void LibraryWindow::showing(bool builtIns) {
+  own_ = builtIns;
+  builtIns_.setVisible(own_);
+  for (juce::Component *each : std::initializer_list<juce::Component *>{&find_, &list_, &import_, &folder_, &rename_, &move_, &export_, &delete_})
+    each->setVisible(!own_);
+}
+
+void LibraryWindow::showBuiltIns() {
+  showing(true);
+  open_.setButtonText("Add");
+  open_.setTooltip("In the chain, before the amp");
+  enable();
+}
+
 void LibraryWindow::show(Shelf shelf) {
+  showing(false);
   list_.empty = shelf == Shelf::presets ? juce::String(kNoPresets)
                                         : "No " + about(shelf).many() + " yet. Import... puts them here, and so does Add to library in the three dots of one in the chain.";
   open_.setButtonText(shelf == Shelf::presets ? "Open" : shelf == Shelf::pedals ? "Add" : "Use");
@@ -66,6 +92,7 @@ void LibraryWindow::refresh() {
 
 void LibraryWindow::enable() {
   for (juce::TextButton *each : {&rename_, &move_, &export_, &delete_, &open_}) each->setEnabled(list_.choosable());
+  if (own_) open_.setEnabled(builtIns_.chosen().has_value());
   repaint();
 }
 
@@ -80,6 +107,7 @@ void LibraryWindow::resized() {
     each->setBounds(x, kHead, 80, kTabs - 2);
     x += 82;
   }
+  builtIns_.setBounds(1, top + 10, wide - 2, high - top - 10 - kFoot);
   list_.setBounds(0, top + 10, wide, high - top - 10);
   list_.place({1, 0, kGroupsWide - 1, list_.getHeight() - 48}, {kGroupsWide + 1, 0, wide - kGroupsWide - 2, list_.getHeight() - kFoot});
   folder_.setBounds(10, high - 42, 92, 30);
@@ -98,10 +126,11 @@ void LibraryWindow::paint(juce::Graphics &g) {
   g.setColour(juce::Colour(Theme::kLine));
   const int top = kHead + kTabs;
   g.fillRect(0, top, getWidth(), 1);
-  g.fillRect(kGroupsWide, top, 1, getHeight() - top);
-  g.fillRect(kGroupsWide, getHeight() - kFoot, getWidth() - kGroupsWide, 1);
+  const int from = own_ ? 0 : kGroupsWide;
+  if (!own_) g.fillRect(kGroupsWide, top, 1, getHeight() - top);
+  g.fillRect(from, getHeight() - kFoot, getWidth() - from, 1);
   g.setColour(juce::Colour(Theme::kHigh));
-  const juce::Component &tab = *tabs_[static_cast<size_t>(list_.shelf())];
+  const juce::Component &tab = *(own_ ? tabs_.back() : tabs_[static_cast<size_t>(list_.shelf())]);
   g.fillRect(tab.getX(), top - 1, tab.getWidth(), 2);
 }
 

@@ -7,7 +7,7 @@
 
 namespace player {
 
-// What can be added, as four boxes: a pedal and an EQ, and smaller an amp and a cab, which most
+// What can be added, as four boxes: a pedal and the built-in blocks, and smaller an amp and a cab, which most
 // chains have already; or the pedal's alone. By mouse, or by the arrows and Enter.
 class AddBlock : public juce::Component {
  public:

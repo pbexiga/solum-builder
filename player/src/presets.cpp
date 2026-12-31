@@ -205,7 +205,7 @@ void Presets::openLibrary() {
 // ---- choosing a block ----
 
 void Presets::pick(Kind kind, int id) {
-  if (id == 0 && kind == Kind::pedal) try {
+  if (id == 0 && !paired(kind)) try {
       rig_.needRoom();
     } catch (const std::runtime_error &why) {
       return sheets.tell("There's no room", why.what());
@@ -231,6 +231,17 @@ void Presets::use(const juce::File &file) {
       if (id == 0) id = rig.add(kind, file, rig.usualPlace(kind));
       else rig.replace(id, file);
     });
+    sheets.close(window_);
+    desk_.open(id);
+  } catch (const std::runtime_error &why) {
+    sheets.tell("That didn't work", why.what());
+  }
+}
+
+void Presets::use(Kind builtIn) {
+  try {
+    int id = 0;
+    desk_.attempt([&](Rig &rig) { id = rig.add(builtIn, Source{}, rig.usualPlace(builtIn)); });
     sheets.close(window_);
     desk_.open(id);
   } catch (const std::runtime_error &why) {

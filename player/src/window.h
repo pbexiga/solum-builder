@@ -134,7 +134,7 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
   juce::AudioDeviceManager *const cards_;
   Theme theme_;
   int open_ = kNothing;
-  int shown_ = kNothing;  // in the panel: the last pedal, EQ or guitar opened
+  int shown_ = kNothing;  // in the panel: the last pedal, built-in block or guitar opened
   juce::String muted_, mark_;
   bool mute_ = false, dirty_ = false;  // `dirty_`: the mark says something may be lost
   bool tooMuch_ = false;  // the player has stopped the sound itself

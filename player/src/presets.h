@@ -30,7 +30,7 @@ class Presets : public PresetDesk {
   void save();
   void setGlobal(bool on);
   void useMenu(juce::PopupMenu &menu);  // what of the global pair to put in the preset
-  void pick(Kind kind, int id);  // which to put in block `id`'s place, or 0: in a new one
+  void pick(Kind kind, int id);  // which to put in block `id`'s place, or 0: in a new one. Any of the built-in ones when it's one
   void keepMenu(juce::PopupMenu &menu, Kind kind, const Source &source);  // to put it in the library
   Chain::How how() const;
   void setSeamless(bool on);
@@ -39,6 +39,7 @@ class Presets : public PresetDesk {
   const Session &session() const override { return session_; }
   void openPreset(const juce::File &file) override;
   void use(const juce::File &file) override;
+  void use(Kind builtIn) override;
   void star(const juce::File &file, bool on) override;
   void itemMenu(const juce::File &file, juce::Component &at) override;
   void rename(const juce::File &file) override;

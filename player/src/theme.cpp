@@ -166,9 +166,14 @@ void Theme::lever(juce::Graphics &g, juce::Rectangle<float> slot, int places, in
   g.fillRoundedRectangle(slot, kCorner);
   g.setColour(colour(kEdge));
   g.drawRoundedRectangle(slot.reduced(.5f), kCorner, 1);
+  g.setColour(colour(lit ? kHigh : kText3));
+  if (slot.getWidth() > slot.getHeight()) {
+    const juce::Rectangle<float> way = slot.reduced(3.5f, 3);
+    const float step = way.getWidth() / static_cast<float>(places);
+    return g.fillRoundedRectangle(way.withWidth(step).translated(step * static_cast<float>(at), 0), 3);
+  }
   const juce::Rectangle<float> way = slot.reduced(slot.getWidth() * .17f, 3);
   const float step = way.getHeight() / static_cast<float>(places);
-  g.setColour(colour(lit ? kHigh : kText3));
   g.fillRoundedRectangle(way.withHeight(step).translated(0, step * static_cast<float>(at)), 3);
 }
 

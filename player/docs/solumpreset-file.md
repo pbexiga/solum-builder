@@ -24,9 +24,11 @@ A preset whose checksum doesn't match, or that isn't exactly so inside, is refus
 | `blocks` | in order, 16 at most: below |
 | `files` | below |
 
-**A block** has its `kind` (`pedal`, `amp`, `cab` or `eq`), `on`, `out` (taken out), `controls` (each knob's and switch's place by its `ref`) and `file`: its place in `files`, 0 the first. The same file used twice is there once. A pedal also has `bypass` (`true` or `buffered`) and `quality` (`default`, `high fidelity` or `cpu saver`). An EQ has no file. **An amp or a cab without `file`** is only a place: where the global one stands with this preset (D-1030).
+**A block** has its `kind` (`pedal`, `amp`, `cab`, `eq` or `gate`), `on`, `out` (taken out), `controls` (each knob's and switch's place by its `ref`) and `file`: its place in `files`, 0 the first. The same file used twice is there once. A pedal also has `bypass` (`true` or `buffered`) and `quality` (`default`, `high fidelity` or `cpu saver`). An EQ and a gate have no file. **An amp or a cab without `file`** is only a place: where the global one stands with this preset (D-1030).
 
 **An amp's `controls`:** `input` and `output` in dB, `eq` (its switch: 0 on, 1 off) and its sliders in dB, `eq 80`, `eq 240`, `eq 750`, `eq 2200` and `eq 6600`. **A cab's:** `level` in dB, `low cut` and `high cut` in hertz, off at 20 and 20000. One that isn't there is as it starts: flat, off (D-1032).
+
+**An EQ's** has `level` in dB among them; without it, 0 (D-1049). **A gate's:** `classic` (its switch: 0 off, 1 on), `threshold` in dB under full scale at 12 dBu and `decay` in seconds, and for its other way `classic threshold` and `classic decay` (D-1048).
 
 **A file** has:
 

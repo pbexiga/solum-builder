@@ -323,26 +323,26 @@ def test_a_file_that_is_gone(sim: Simulator, tmp_path: Path) -> None:
     assert len(rig["blocks"]) == 1
 
 
-PEDAL, EQ = "Pedal: A .solum file from Solum Builder", "EQ: Built in, no file needed"
+PEDAL, OWN = "Pedal: A .solum file from Solum Builder", "Built in: EQ, noise gate, no file needed"
 AMP, CAB = "Amp: A NAM capture, .nam", "Cab: An impulse response, .wav"
 
 
 def to_add(parts: list[Json]) -> list[str]:
-    kinds = ("Pedal: ", "EQ: ", "Amp: ", "Cab: ")
+    kinds = ("Pedal: ", "Built in: ", "Amp: ", "Cab: ")
     return [name for name in names(parts, "button") if name.startswith(kinds)]
 
 
 def test_nothing_in_the_chain(tmp_path: Path) -> None:
-    """The four things to add have the room to themselves, at any size; an EQ needs no file."""
+    """The four things to add have the room to themselves, at any size."""
     for width, height in ((1280, 780), (1100, 670), (1920, 1080)):
         parts, rig = look(tmp_path, [], f"--size={width}x{height}")
         assert_in_place(parts, width, height)
-        assert to_add(parts) == [PEDAL, EQ, AMP, CAB]
+        assert to_add(parts) == [PEDAL, OWN, AMP, CAB]
         assert names(parts, "knob") == []
         assert rig["blocks"] == []
     parts, _ = look(tmp_path, [], "--press=Add a block")
-    assert to_add(parts) == [PEDAL, EQ, AMP, CAB]  # once: no window over the same boxes
-    parts, rig = look(tmp_path, [], f"--press={EQ}")
+    assert to_add(parts) == [PEDAL, OWN, AMP, CAB]  # once: no window over the same boxes
+    parts, rig = look(tmp_path, [], f"--press={OWN}", "--press=EQ", "--press=Add")
     assert [block["kind"] for block in rig["blocks"]] == ["eq"]
     assert to_add(parts) == []
     assert_in_place(parts, 1280, 780)
@@ -359,20 +359,20 @@ def test_no_pedal_in_the_chain(tmp_path: Path) -> None:
 
 
 def test_the_window_under_the_plus(sim: Simulator, tmp_path: Path) -> None:
-    """Pressed again it closes; an EQ picked in it goes in last, and closes it."""
+    """Pressed again it closes; an EQ picked by it goes in before the amp."""
     blocks = [pedal(sim, "ts808", tmp_path), amp()]
     plus = "--press=Add a block"
     for width, height in ((1280, 780), (1100, 670), (1920, 1080)):
         parts, rig = look(tmp_path, blocks, plus, f"--size={width}x{height}")
-        assert to_add(parts) == [PEDAL, EQ, "Amp: Replaces standard-random", CAB]
+        assert to_add(parts) == [PEDAL, OWN, "Amp: Replaces standard-random", CAB]
         assert_in_place([p for p in parts if p["name"] in to_add(parts)], width, height)
         assert len(rig["blocks"]) == 2
     parts, rig = look(tmp_path, blocks, plus, plus)
     assert to_add(parts) == []
     assert len(rig["blocks"]) == 2
-    parts, rig = look(tmp_path, blocks, plus, f"--press={EQ}")
+    parts, rig = look(tmp_path, blocks, plus, f"--press={OWN}", "--press=EQ", "--press=Add")
     assert to_add(parts) == []
-    assert [block["kind"] for block in rig["blocks"]] == ["pedal", "amp", "eq"]
+    assert [block["kind"] for block in rig["blocks"]] == ["pedal", "eq", "amp"]
 
 
 def test_a_long_chain_stays_in_the_window(sim: Simulator, tmp_path: Path) -> None:

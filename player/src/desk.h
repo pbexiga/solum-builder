@@ -24,7 +24,7 @@ class Desk {
   virtual int open() const = 0;  // the block chosen: its id, kGuitar or kNothing
   virtual void open(int id) = 0;
   // A new block where its kind nearly always belongs, or, when the chain has its one amp or cab,
-  // another in its place. Asks which, but for an EQ.
+  // another in its place. Asks which; for a built-in one, whichever it is, all of those.
   virtual void add(Kind kind) = 0;
   virtual void replace(int id) = 0;
   virtual void menu(int id, juce::Component &at) = 0;  // what else can be done with a block

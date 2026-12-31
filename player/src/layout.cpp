@@ -83,4 +83,15 @@ std::vector<Page> pages(const std::vector<Control> &controls, int bypass) {
   return out;
 }
 
+Page eqPage(size_t count) {
+  Page out;
+  out.two = true;
+  out.radius = 26;
+  const size_t bands = count - 1, row = (bands + 1) / 2;
+  for (size_t k = 0; k < bands; k++)
+    out.dials.push_back({k, {84 + 108 * static_cast<float>(k % row), 132 + 102 * static_cast<float>(k / row)}, 102});
+  out.dials.push_back({bands, {540, 173}, 96, 32});
+  return out;
+}
+
 }  // namespace player

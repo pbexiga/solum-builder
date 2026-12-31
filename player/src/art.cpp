@@ -18,7 +18,7 @@ constexpr Style kStyles[] = {
     {"Delay", 0xffa9b3ba},     {"Octave", 0xffac8468},     {"EQ", 0xff93b8ae},
     {"Preamp", 0xffc8ab8c},    {"Filter", 0xff78afb4},     {"Amp", kGrey},
     {"Cab", kGrey},            {"Built in", kGrey},        {"Pedal", kGrey},
-    {"Pedal", kGrey}};
+    {"Pedal", kGrey},          {"Built in", kGrey},        {"Built in", kGrey}};
 constexpr int kTypes = static_cast<int>(Look::amp);
 
 double turn(double x) { return std::sin(2 * juce::MathConstants<double>::pi * x); }
@@ -59,7 +59,12 @@ double wave(Look look, double u, double k) {
       const double at = .16 + .66 * std::pow(k, .8);
       return -.78 + 1.3 * bump(u, at, .045) + (u < at ? .32 : .32 * std::exp(-9 * (u - at)));
     }
-    case Look::amp: case Look::cab: case Look::sliders: case Look::other: case Look::pedal:
+    case Look::gate: {  // notes that ring, each cut to silence
+      const double x = std::fmod(3 * u, 1);
+      const double rings = x > .72 ? 0 : std::min({1.0, x / .04, (.72 - x) / .1}) * (.45 + .55 * std::exp(-2.2 * x));
+      return (2 * k - 1) * (.02 + rings) * (.75 + .25 * turn(25 * u));
+    }
+    case Look::amp: case Look::cab: case Look::sliders: case Look::other: case Look::pedal: case Look::builtIn:
     default: return .7 * k * turn(1.5 * u);
   }
 }
@@ -80,7 +85,8 @@ Sheet sheet(Look look, double k, double much) {
     case Look::octave: return {.5, .27 * (.3 + .7 * much), .15 + .85 * much};
     case Look::eq: return {.5, .30 * (.25 + .75 * much), much};
     case Look::filter: return {.44, .2, k};
-    case Look::preamp: case Look::amp: case Look::cab: case Look::sliders: case Look::other: case Look::pedal:
+    case Look::gate: return {0, .42, k};
+    case Look::preamp: case Look::amp: case Look::cab: case Look::sliders: case Look::other: case Look::pedal: case Look::builtIn:
     default: return {.5, .27, much};
   }
 }
@@ -136,6 +142,13 @@ juce::Path glyph(Look look) {
       return rings;
     }
     case Look::sliders: return written("M14 10v28M24 10v28M34 10v28");
+    case Look::gate: return written("M9 17v14M15.5 10v28M22 14.5v19M28.5 24H40");
+    case Look::builtIn: {
+      juce::Path four;
+      for (const float x : {8.0f, 25.5f})
+        for (const float y : {8.0f, 25.5f}) four.addRoundedRectangle(x, y, 14.5f, 14.5f, 2.5f);
+      return four;
+    }
     case Look::pedal: {
       juce::Path box;
       box.addRoundedRectangle(11, 5, 26, 38, 3.5f);
@@ -152,10 +165,18 @@ juce::Path glyph(Look look) {
 }  // namespace
 
 Look lookOf(const Entry &entry) {
-  if (entry.kind == Kind::amp) return Look::amp;
-  if (entry.kind == Kind::cab) return Look::cab;
-  if (entry.kind == Kind::eq) return Look::sliders;
-  return lookOf(entry.types);
+  return entry.kind == Kind::pedal ? lookOf(entry.types) : lookOf(entry.kind);
+}
+
+Look lookOf(Kind kind) {
+  switch (kind) {
+    case Kind::amp: return Look::amp;
+    case Kind::cab: return Look::cab;
+    case Kind::eq: return Look::sliders;
+    case Kind::gate: return Look::gate;
+    case Kind::pedal:
+    default: return Look::other;
+  }
 }
 
 Look lookOf(const juce::StringArray &types) {
@@ -178,7 +199,7 @@ juce::String wordOf(const juce::StringArray &types) {
 
 void engrave(juce::Graphics &g, juce::Rectangle<float> area, Look look, juce::Colour colour) {
   constexpr int kLines = 20;
-  const bool fine = look == Look::fuzz || look == Look::compressor || look == Look::delay;
+  const bool fine = look == Look::fuzz || look == Look::compressor || look == Look::delay || look == Look::gate;
   const juce::Rectangle<double> in = area.toDouble();
   for (int i = 0; i < kLines; i++) {
     const double k = static_cast<double>(i) / (kLines - 1);

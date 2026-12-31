@@ -8,12 +8,12 @@
 
 namespace player {
 
-// The large panel: a pedal or an EQ with its controls, or the guitar, or, when there's nothing to
+// The large panel: a pedal or a built-in block with its controls, or the guitar, or, when there's nothing to
 // show, what to add. That has the whole room under the chain while the chain is empty.
 class Panel : public juce::Component {
  public:
   explicit Panel(Desk &desk) : desk_(desk) {}
-  void show(int id);  // of a pedal or an EQ, kGuitar or kNothing
+  void show(int id);  // of a pedal or a built-in block, kGuitar or kNothing
   void begin();       // the keyboard to the boxes of what to add, when they're there
   void refresh();     // its state; made again only when it shows something else
   void resized() override;
@@ -31,6 +31,8 @@ class Panel : public juce::Component {
                            std::function<void()> pressed);
   void build();
   void buildBlock(const Entry &its);
+  size_t buildControls(const Entry &its);  // how many pages there are
+  void buildGate(const Entry &its);
   void buildProblem(const Entry &its);
   void buildGuitar();
   void buildNothing();

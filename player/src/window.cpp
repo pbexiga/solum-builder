@@ -250,7 +250,7 @@ void Main::refresh() {
   if (shown_ > 0 && rig().find(shown_) == nullptr) shown_ = kNothing;
   if (shown_ == kNothing)  // the first there is, if any
     for (const Entry &each : rig().blocks())
-      if (shown_ == kNothing && (each.kind == Kind::pedal || each.kind == Kind::eq)) shown_ = each.id;
+      if (shown_ == kNothing && !paired(each.kind)) shown_ = each.id;
   if (open_ == kNothing) open_ = shown_;
   showMark();
   chain_.refresh();
@@ -408,7 +408,7 @@ void Main::attempt(const std::function<void(Rig &)> &how) {
 void Main::open(int id) {
   const Entry *its = rig().find(id);
   open_ = id;
-  if (its == nullptr || its->kind == Kind::pedal || its->kind == Kind::eq) shown_ = id;
+  if (its == nullptr || !paired(its->kind)) shown_ = id;
   refresh();
 }
 
@@ -420,9 +420,7 @@ void Main::put(Kind kind, const juce::File &file, size_t place) {
 }
 
 void Main::add(Kind kind) {
-  if (kind == Kind::eq)
-    return change([this](Rig &rig) { open_ = shown_ = rig.addEq(rig.blocks().size()); });
-  if (const Entry *old = rig().first(kind); old != nullptr && kind != Kind::pedal) return replace(old->id);
+  if (const Entry *old = rig().first(kind); old != nullptr && paired(kind)) return replace(old->id);
   presets_.pick(kind, 0);
 }
 
@@ -453,7 +451,7 @@ void Main::menu(int id, juce::Component &at) {
     menu.addSubMenu("Use in this preset", use);
   }
   menu.addSeparator();
-  if (its->kind != Kind::eq && its->source.data != nullptr) presets_.keepMenu(menu, its->kind, its->source);
+  if (!builtIn(its->kind) && its->source.data != nullptr) presets_.keepMenu(menu, its->kind, its->source);
   if (its->kind == Kind::pedal && its->source.data != nullptr)
     menu.addItem("Save this pedal as...", [this, source = its->source] {
       choose({"Save " + source.name(), about(Shelf::pedals).pattern(), about(Shelf::pedals).lastFolder(), juce::File::getCurrentWorkingDirectory().getChildFile(source.called), true},
@@ -462,8 +460,8 @@ void Main::menu(int id, juce::Component &at) {
                  presets_.sheets.tell("That didn't work", "The pedal couldn't be saved there.");
              });
     });
-  if (its->kind != Kind::eq) menu.addItem("Replace...", [this, id] { replace(id); });
-  if ((its->kind == Kind::pedal || its->kind == Kind::eq) && its->problem.isEmpty())
+  if (!builtIn(its->kind)) menu.addItem("Replace...", [this, id] { replace(id); });
+  if (!paired(its->kind) && its->problem.isEmpty())
     menu.addItem("Duplicate", does([this, id](Rig &rig) { open_ = shown_ = rig.duplicate(id); }));
   menu.addSeparator();
   menu.addItem("Remove", does([id](Rig &rig) { rig.remove(id); }));

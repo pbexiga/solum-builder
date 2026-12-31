@@ -1,9 +1,10 @@
-// The Library window: the presets, the pedals, the amps and the cabs, and everything that can be done
+// The Library window: the presets, the pedals, the amps, the cabs and the built-in blocks, and everything that can be done
 // to them and to their groups (D-1031, D-1033).
 #pragma once
 #include <memory>
 #include <vector>
 
+#include "built_in.h"
 #include "preset_list.h"
 
 namespace player {
@@ -18,16 +19,20 @@ class LibraryWindow : public Sheet {
   void begin() override { find_.grabKeyboardFocus(); }
   void resized() override;
   void paint(juce::Graphics &g) override;
-  bool keyPressed(const juce::KeyPress &key) override { return list_.keyPressed(key) || Sheet::keyPressed(key); }
+  bool keyPressed(const juce::KeyPress &key) override { return (own_ ? builtIns_.keyPressed(key) : list_.keyPressed(key)) || Sheet::keyPressed(key); }
 
  private:
   void show(Shelf shelf);
+  void showBuiltIns();
+  void showing(bool builtIns);
   void enable();
 
   PresetDesk &desk_;
   ShelfList list_{desk_, true};
+  BuiltInList builtIns_;
+  bool own_ = false;  // those are shown, not a shelf
   Line find_{"Find", "Find"};
-  std::vector<std::unique_ptr<juce::TextButton>> tabs_;
+  std::vector<std::unique_ptr<juce::TextButton>> tabs_;  // the shelves', and the last the built-in ones'
   juce::TextButton import_{"Import..."}, close_{"Close"}, folder_{"Show folder"}, rename_{"Rename..."},
       move_{"Move to group..."}, export_{"Export..."}, delete_{"Delete"}, open_{"Open"};
 };

@@ -12,14 +12,15 @@ juce::String hertz(double rate) { return juce::String(rate / 1000) + " kHz"; }
 }  // namespace
 
 PickBlock::PickBlock(Desk &desk, LibraryDesk &library, Kind kind, int id, size_t place, std::function<void(int)> kept)
-    : Sheet(about(shelfOf(kind)).one, kPickWide, kPickHigh), desk_(desk), kind_(kind), old_(id), place_(place), kept_(std::move(kept)), id_(id),
+    : Sheet(builtIn(kind) ? "built-in block" : about(shelfOf(kind)).one, kPickWide, kPickHigh), desk_(desk), kind_(kind), old_(id), place_(place), kept_(std::move(kept)), id_(id),
       list_(library, false), find_(juce::String("Find ") + about(shelfOf(kind)).a, juce::String("Find ") + about(shelfOf(kind)).a) {
   const ShelfIs &shelf = about(shelfOf(kind));
   const Entry *old = desk.rig().find(id);
-  const juce::String global = desk.rig().global() && kind != Kind::pedal ? "global " : "";
-  if (old == nullptr) title_ = global.isEmpty() ? juce::String("Add ") + shelf.a : "Add a global " + juce::String(shelf.one);
+  const juce::String global = desk.rig().global() && paired(kind) ? "global " : "";
+  if (builtIn(kind)) title_ = "Add a built-in block";
+  else if (old == nullptr) title_ = global.isEmpty() ? juce::String("Add ") + shelf.a : "Add a global " + juce::String(shelf.one);
   else title_ = kind == Kind::pedal ? "Replace " + desk.rig().nameOf(*old) : "Change the " + global + shelf.one;
-  if (kind != Kind::pedal) foot_ = "Captures and IRs may have terms of their own. You're responsible for them if you share this one in a preset.";
+  if (paired(kind)) foot_ = "Captures and IRs may have terms of their own. You're responsible for them if you share this one in a preset.";
   else if (old != nullptr) foot_ = "Another version of the same circuit keeps its knobs and switches where they are. Any other pedal starts as its file has it.";
   else {
     const std::vector<Entry> &blocks = desk.rig().blocks();
@@ -43,13 +44,14 @@ PickBlock::PickBlock(Desk &desk, LibraryDesk &library, Kind kind, int id, size_t
     desk_.choose({"Open " + juce::String(shelf.a), shelf.pattern(), shelf.lastFolder(), {}, false},
                  [safe = SafePointer<PickBlock>(this)](const juce::File &file) { if (safe != nullptr) safe->hear(file); });
   };
-  addAndMakeVisible(find_);
-  addAndMakeVisible(file_);
-  addAndMakeVisible(list_);
+  builtIns_.picked = [this](Kind which) { hear(which); };
+  builtIns_.twice = [this](Kind) { if (add_->isEnabled()) keep(); };
+  if (builtIn(kind)) addAndMakeVisible(builtIns_);
+  else for (juce::Component *each : std::initializer_list<juce::Component *>{&find_, &file_, &list_}) addAndMakeVisible(each);
   add_ = &answer(old == nullptr ? "Add" : "Replace", true, [this] { keep(); });
   cancel_ = &answer("Cancel", false, [this] { cancel(); });
 
-  list_.show(shelfOf(kind));
+  if (!builtIn(kind)) list_.show(shelfOf(kind));
   if (old != nullptr && old->source.data != nullptr) {
     if (old->problem.isEmpty()) was_ = old->source.checksum;
     if (const Library::Item *its = library.library(shelf.shelf).holding(old->source)) list_.choose(its->file);
@@ -57,6 +59,11 @@ PickBlock::PickBlock(Desk &desk, LibraryDesk &library, Kind kind, int id, size_t
   show();
   resized();
   list_.reveal();
+}
+
+void PickBlock::begin() {
+  if (builtIn(kind_)) builtIns_.buttons()[0]->grabKeyboardFocus();
+  else find_.grabKeyboardFocus();
 }
 
 void PickBlock::back() {
@@ -77,6 +84,19 @@ void PickBlock::hear(const juce::File &file) {
     back();
   }
   list_.choose(file);
+  show();
+}
+
+void PickBlock::hear(Kind builtIn) {
+  if (const Entry *its = desk_.rig().find(id_); its != nullptr && its->kind == builtIn) return;  // it's heard already
+  wrong_ = {};
+  try {
+    desk_.attempt([&](Rig &rig) { id_ = rig.tryOut(builtIn, old_, {}, place_); });
+  } catch (const std::runtime_error &why) {
+    wrong_ = why.what();
+    name_ = aboutBuiltIn(builtIn).name;
+    back();
+  }
   show();
 }
 
@@ -102,6 +122,13 @@ std::vector<PickBlock::Fact> PickBlock::factsOf(const Entry &its) {
     say("Type", types.joinIntoString(", "));
     say("Circuit", variant(its.name));
     say("Controls", controls.joinIntoString(", "));
+    return out;
+  }
+  if (builtIn(its.kind)) {
+    const BuiltIn &about = aboutBuiltIn(its.kind);
+    for (const BuiltIn::Fact &each : about.facts)
+      if (each.what != nullptr) say(each.what, each.is);
+    say("Goes best", about.goes);
     return out;
   }
   say("File", its.source.called);
@@ -146,6 +173,7 @@ void PickBlock::resized() {
   const int foot = high - kFoot, right = wide - 18, adds = old_ == 0 ? 58 : 82;
   add_->setBounds(right - adds, foot + 15, adds, 30);
   cancel_->setBounds(right - adds - 8 - 74, foot + 15, 74, 30);
+  builtIns_.setBounds(1, kHead + 10, side - 1, foot - kHead - 10);
   list_.setBounds(0, kHead + 10, side, foot - kHead - 10);
   list_.place({1, 0, kGroupsWide - 1, list_.getHeight()}, {kGroupsWide + 1, 0, side - kGroupsWide - 1, list_.getHeight()});
 }
@@ -158,7 +186,7 @@ void PickBlock::paint(juce::Graphics &g) {
   g.setColour(juce::Colour(Theme::kLine));
   g.fillRect(juce::Rectangle<float>(0, kHead, wide, 1));
   g.fillRect(juce::Rectangle<float>(0, foot, wide, 1));
-  g.fillRect(juce::Rectangle<float>(kGroupsWide, kHead, 1, foot - kHead));
+  if (!builtIn(kind_)) g.fillRect(juce::Rectangle<float>(kGroupsWide, kHead, 1, foot - kHead));
   g.fillRect(juce::Rectangle<float>(side, kHead, 1, foot - kHead));
 
   // several lines when it needs them; how far down they reach

@@ -41,6 +41,7 @@ class Lever : public Thrown {
   float row() const { return names_ == Names::beside ? 21.0f : 17.0f; }
   Area slot() const {
     const float height = row() * static_cast<float>(count()) + 6, wide = static_cast<float>(getWidth());
+    if (names_ == Names::across) return {0, static_cast<float>(getHeight()) / 2 - 8.5f, 36, 17};
     if (names_ == Names::only) return {wide / 2 - 8.5f, 4, 17, 36};
     if (names_ == Names::beside) return {0, (static_cast<float>(getHeight()) - 20 - height) / 2, 24, height};
     return {wide / 2 - 10, static_cast<float>(getHeight()) - 40 - height, 20, height};
@@ -55,9 +56,12 @@ class Lever : public Thrown {
     const Theme &theme = themeOf(*this);
     const Area in = slot();
     const float wide = static_cast<float>(getWidth());
-    theme.lever(g, in, count(), at(), names_ != Names::only || at() == 0);
+    const bool across = names_ == Names::across;
+    theme.lever(g, in, count(), at(), across ? at() > 0 : names_ != Names::only || at() == 0);
     if (over || press_.hasKeyboardFocus(true)) theme.focus(g, in);
-    if (names_ == Names::only) {
+    if (across) {
+      theme.write(g, control_.name, theme.text(13), at() > 0 ? Theme::kText : Theme::kText2, in.getRight() + 9, in.getCentreY() + 4.5f, wide - in.getRight() - 9);
+    } else if (names_ == Names::only) {
       theme.centred(g, position(), theme.text(11), at() == 0 ? Theme::kText : Theme::kText2, wide / 2, in.getBottom() + 29, wide);
     } else if (names_ == Names::beside) {
       for (int k = 0; k < count(); k++)
@@ -170,6 +174,7 @@ std::unique_ptr<Thrown> makeSwitch(const Control &control, Names names, std::fun
 juce::String sayPlace(const Control &control) {
   if (isPercent(control)) return juce::String(10 * control.at, 1);
   if (control.unit == "dB") return juce::String(control.at, 1) + " dB";
+  if (control.unit == "s") return control.at < 1 ? juce::String(juce::roundToInt(1000 * control.at)) + " ms" : juce::String(control.at, 2) + " s";
   if ((control.ref == "low cut" && control.at <= control.low) ||
       (control.ref == "high cut" && control.at >= control.high))
     return "Off";
@@ -183,6 +188,7 @@ double readPlace(const Control &control, const juce::String &typed) {
   if (!number.containsAnyOf("0123456789")) return control.at;
   double value = number.getDoubleValue();
   if (isPercent(control)) value /= 10;
+  else if (control.unit == "s" && (number.containsIgnoreCase("m") || !number.containsIgnoreCase("s"))) value /= 1000;
   else if (control.unit == "Hz" && number.containsIgnoreCase("k")) value *= 1000;
   return control.held(value);
 }
@@ -191,8 +197,9 @@ Turned::Turned(const Control &control, std::function<void(double)> turned) : con
   slider_.setName(control.name);
   slider_.setTitle(control.name);
   slider_.setTextBoxStyle(juce::Slider::NoTextBox, true, 0, 0);
-  slider_.setRange(control.low, control.high, isPercent(control) ? .001 : control.unit == "dB" ? .1 : 1);
+  slider_.setRange(control.low, control.high, isPercent(control) || control.unit == "s" ? .001 : control.unit == "dB" ? .1 : 1);
   if (control.unit == "Hz") slider_.setSkewFactorFromMidPoint(std::sqrt(control.low * control.high));
+  if (control.unit == "s") slider_.setSkewFactorFromMidPoint(.3);
   slider_.setDoubleClickReturnValue(true, control.usual);
   slider_.setWantsKeyboardFocus(true);
   slider_.setTooltip("Drag up or down, or turn the wheel. Double click: back to " + [&] {

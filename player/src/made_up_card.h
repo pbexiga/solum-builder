@@ -34,7 +34,9 @@ class MadeUpCard : public juce::AudioIODevice, private juce::Thread {
   ~MadeUpCard() override { close(); }
 
   juce::StringArray getOutputChannelNames() override { return {"Left", "Right"}; }
-  juce::StringArray getInputChannelNames() override { return {"Guitar"}; }
+  juce::StringArray getInputChannelNames() override {
+    return getName() == "One card" ? juce::StringArray{"Guitar"} : juce::StringArray{"Input 1", "Input 2", "Input 3", "Input 4", "Input 5", "Input 6", "Input 7", "Input 8"};
+  }
   juce::Array<double> getAvailableSampleRates() override { return {16000, 44100, kRate, 88200, 96000}; }
   juce::Array<int> getAvailableBufferSizes() override { return {32, 64, 128, 256, 1024}; }
   int getDefaultBufferSize() override { return 64; }

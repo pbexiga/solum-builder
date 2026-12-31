@@ -97,6 +97,10 @@ A preset has everything in it, so it opens on any computer with solum-player.
 - **Volume pot**: your guitar's. It starts at the usual value for the pickup.
 - **Guitar volume**: leave your real one at 10 and turn this one, and a fuzz cleans up as it does with a guitar plugged straight in. Your real one only turns the level down. *Buffered*, this one does nothing and is greyed out.
 
+**Your interface:** plug the guitar into its instrument input (Inst or Hi-Z), and choose that input in *Sound card*. **Interface input level** tells the player how many volts your guitar gives, so that a pedal clips as much as the real one would. Two ways to set it, with the *In* meter under it to go by:
+- **Exact:** the interface's gain all the way down, and the maximum level of its instrument input, from its manual (dBV plus 2.2 is dBu). 12.5 dBu is right for most, give or take 1 dB; it's 16 for MOTU's M series, for one, and 15 for SSL's 2 and 2+. *In* stays low, and that's fine.
+- **By the meter:** set the level to 0 dBu, strum as hard as you ever do, and turn the gain up to just before *In* clips. That takes your hardest strum for about 1.1 V, as an ordinary guitar's is. Do it once, not for each guitar, or a weak pickup and a hot one will drive a pedal just the same.
+
 **Along the bottom:** the player's load, and at the right how busy the whole computer is. They're different things: at 100 % of the player's the sound breaks up, even if the rest of the computer is idle. Click the line to count again.
 - **Delay** is from the guitar to the speakers. Click it to see where it comes from: the sound card, in and out, as its driver says, and the chain. *Details* has each block's. Pedals in a row share one; a pedal in CPU saver, an EQ or an amp between them parts the row ([why](docs/oversampling.md)).
 - **Cores** beside the load are those working the sound out now. In amber, with a mark: the system didn't give the player the others (*Advanced* says more).
@@ -163,7 +167,7 @@ A preset has everything in it, so it opens on any computer with solum-player.
 | `layout` | where any number of knobs and switches stand in a panel |
 | `quality.h` | a pedal's own quality, chosen in its menu and in *Advanced* |
 | `meters.h` | what the window makes of the levels: how the bars fall, how long a peak stands |
-| `in_out`, `out_meter` | the In and Out of a card, lying down or upright; the main out's meter, beside Volume (D-1052) |
+| `in_out`, `out_meter` | the In and Out of a card, lying down or upright; the main out's meter, beside Volume (D-1052), and the guitar's in *Sound card* (D-1057) |
 | `views` | the scope and the spectrum: what each shows, their grids, closing to a bar (D-1053) |
 | `tape.h`, `spectrum` | the sound as it was a moment ago, copied for them; how loud it is at each frequency, and its held peaks |
 | `widgets` | a knob, a fader, the drawn switches, a rotary's stepped knob, a footswitch, the pages' pill, a button that can be held, a part that moves with the sound (`Moving`) |

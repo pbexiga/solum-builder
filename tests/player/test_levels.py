@@ -11,7 +11,8 @@ from tests.player.playing import cab
 from tests.player.test_window import amp, look_at
 
 Json = dict[str, Any]
-VOLTS = full_scale_volts(12.0)  # the card's full scale, unless it's told otherwise
+CARD = full_scale_volts(12.5)  # its full scale, unless it's told otherwise (D-1057)
+VOLTS = full_scale_volts(12.0)  # the main out's, and the most between blocks as a rule
 PICKED = 0.3  # of full scale: what the made-up card plays
 
 
@@ -95,9 +96,9 @@ def levels(folder: Path, blocks: list[Json], *options: str, **more: Any) -> Json
 def test_how_loud_it_is(tmp_path: Path) -> None:
     said = levels(tmp_path, [{"kind": "eq", "controls": {"level": 6}}], volume=-12)
     assert said["guitar"] == pytest.approx(PICKED, rel=0.01)
-    assert said["in"] == pytest.approx(PICKED * VOLTS, rel=0.02)
+    assert said["in"] == pytest.approx(PICKED * CARD, rel=0.02)
     assert said["after"] == pytest.approx(said["in"] * 10 ** (6 / 20), rel=0.02)
-    assert said["out"] == pytest.approx(PICKED * 10 ** (-6 / 20), rel=0.02)
+    assert said["out"] == pytest.approx(PICKED * CARD / VOLTS * 10 ** (-6 / 20), rel=0.02)
     assert said["figure"] == "-16 dB"  # 0.3 is -10.5
     assert not said["guitar clips"] and not said["out clips"]
 
@@ -105,10 +106,10 @@ def test_how_loud_it_is(tmp_path: Path) -> None:
 def test_the_levels_are_those_of_the_block_on_the_card(tmp_path: Path) -> None:
     blocks = [{"kind": "eq", "controls": {"level": 6}}, {"kind": "gate"}]
     said = levels(tmp_path, blocks, "--press=Noise gate")
-    assert said["in"] == pytest.approx(PICKED * VOLTS * 10 ** (6 / 20), rel=0.02)
+    assert said["in"] == pytest.approx(PICKED * CARD * 10 ** (6 / 20), rel=0.02)
     # the amp chosen, the card is still the last one opened, and so are its levels
     said = levels(tmp_path, [*blocks, amp()], "--press=Noise gate", "--press=standard-random")
-    assert said["in"] == pytest.approx(PICKED * VOLTS * 10 ** (6 / 20), rel=0.02)
+    assert said["in"] == pytest.approx(PICKED * CARD * 10 ** (6 / 20), rel=0.02)
     said = levels(tmp_path, blocks, "--press=Guitar")
     assert (said["in"], said["after"]) == (0, 0)
 

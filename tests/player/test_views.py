@@ -14,7 +14,8 @@ from solum.simulate import Simulator
 from tests.player.test_window import amp, look_at, pedal
 
 Json = dict[str, Any]
-VOLTS = full_scale_volts(12.0)
+VOLTS = full_scale_volts(12.5)  # the card's (D-1057)
+OVER = 0.5  # dB: what's 12 dBu between blocks is full scale in the spectrum
 # its own picture is off (D-1054), so that only the views want its sound
 EQ: Json = {"kind": "eq", "controls": {"level": 6}, "view": {"spectrum": False}}
 MAIN = "--press=Scope: Main out", "--press=Spectrum: Main out"
@@ -56,7 +57,7 @@ def test_a_block_shows_what_goes_in_and_what_comes_out(tmp_path: Path) -> None:
     spectrum, scope = said["spectrum"], said["scope"]
     # the spectrum is of the out alone: what goes in is what the block before gives
     assert scope["lines"] == 2 and spectrum["lines"] == 1
-    assert top(spectrum["after"], 1000) == pytest.approx(db(0.1) + 6, abs=0.2)
+    assert top(spectrum["after"], 1000) == pytest.approx(db(0.1) + 6 + OVER, abs=0.2)
     assert max(spectrum["after"][point(300)], spectrum["after"][point(4000)]) < db(0.1) + 6 - 50
     assert max(scope["in"]) == pytest.approx(0.1 * VOLTS, rel=0.02)
     assert max(scope["after"]) == pytest.approx(0.1 * VOLTS * 10 ** (6 / 20), rel=0.02)

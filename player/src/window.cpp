@@ -161,7 +161,7 @@ Main::Main(juce::PropertiesFile &settings, Sound &sound, juce::AudioDeviceManage
   for (juce::Component *over : std::initializer_list<juce::Component *>{&adding_, &delay_, &globalEq_, &tuner_, &presets_.list, &presets_.sheets}) all_.addChildComponent(over);
 
   Rig &rig = sound_.rig;
-  rig.chain.setInterfaceLevel(settings_.getDoubleValue(kInterface, kDefaultDbu));
+  rig.chain.setInterfaceLevel(settings_.getDoubleValue(kInterface, kInterfaceDbu));
   sound_.cores.choice = std::clamp(settings_.getIntValue(kCores), 0, 1 + Team::kHelpers);
   rig.setLowLatency(settings_.getBoolValue(kLowLatency, true));
   expanded_ = settings_.getBoolValue(kExpanded, false);
@@ -313,6 +313,7 @@ void Main::timerCallback() {
   tuner_.look((now - looked_) / 1000);
   looked_ = now;
   volume_.showOut(meters_.out, muted());
+  if (soundCardOpen_ != nullptr) soundCardOpen_->show(meters_.guitar);
   chain_.showClips(meters_.guitar.clips());
   panel_.showLevels(meters_);
   amp_.showLevels(meters_);
@@ -363,16 +364,16 @@ void Main::remember() {
 void Main::openSoundCard() {
   if (cards_ == nullptr) return;
   cards_->renew();
-  juce::DialogWindow::LaunchOptions window;
-  window.content.setOwned(new SoundCard(cards_->manager(), settings_.getDoubleValue(kInterface, kDefaultDbu), [this](double dbu) {
+  auto sheet = std::make_unique<SoundCard>(cards_->manager(), settings_.getDoubleValue(kInterface, kInterfaceDbu), [this](double dbu) {
     sound_.rig.chain.setInterfaceLevel(dbu);
     settings_.setValue(kInterface, dbu);
-  }));
-  window.dialogTitle = "Sound card";
-  window.dialogBackgroundColour = juce::Colour(Theme::kBack);
-  window.useNativeTitleBar = true;
-  window.resizable = false;
-  window.launchAsync();
+  });
+  sheet->cancelled = [this] {
+    presets_.sheets.close(soundCardOpen_);
+    if (tooMuch_) sayTooMuch();
+  };
+  soundCardOpen_ = sheet.get();
+  presets_.sheets.show(std::move(sheet));
 }
 
 void Main::openAdvanced() {
@@ -412,7 +413,10 @@ void Main::sayTooMuch() {
              "a larger buffer, or a pedal less." +
              (heaviest != nullptr && rig().share(heaviest->id) > 0 ? " The heaviest is " + rig().nameOf(*heaviest) + "." : juce::String()));
   sheet->answer("Play again", true, [this] { setMute(false); });
-  sheet->answer("Sound card...", false, [this] { openSoundCard(); });
+  sheet->answer("Sound card...", false, [this] {
+    presets_.sheets.close(tooMuchSaid_);  // another buffer would close it, and what's over it
+    openSoundCard();
+  });
   if (high) sheet->answer("CPU saver", false, [this] {
       change([](Rig &rig) { rig.setAll(Quality::saver); });
       setMute(false);

@@ -169,14 +169,14 @@ CardSays Cards::says() const {
   const std::unique_ptr<Names> names = wanted();
   juce::AudioIODevice *its = device();
   const double rate = sound_.cardRate;
-  if (names != nullptr && !names->hears && !names->plays) return {false, "No sound card chosen. Choose one in Sound card"};
+  if (names != nullptr && !names->hears && !names->plays) return {false, "No sound card chosen. Choose one in Sound card."};
   // ALSA's names go on for long after the card's, and it doesn't list one that another program has
   const bool alsa = names != nullptr && names->type == "ALSA";
   const auto shortly = [&](const juce::String &name) { return alsa ? name.upToFirstOccurrenceOf(",", false, false) : name; };
   const bool taken = missing_.isNotEmpty() && alsa && listed_.contains(shortly(missing_));
-  if (its == nullptr && missing_.isNotEmpty() && !taken) return {false, "Sound card not found: " + shortly(missing_).quoted() + ". Plug it in, or choose another"};
-  if (its == nullptr && names != nullptr) return {false, "Can't open the sound card " + shortly(names->in.isNotEmpty() ? names->in : names->out).quoted() + ". Another program may be using it"};
-  if (its == nullptr || rate <= 0) return {false, "No sound card chosen. Choose one in Sound card"};
+  if (its == nullptr && missing_.isNotEmpty() && !taken) return {false, "Sound card not found: " + shortly(missing_).quoted() + ". Plug it in, or choose another."};
+  if (its == nullptr && names != nullptr) return {false, "Can't open the sound card " + shortly(names->in.isNotEmpty() ? names->in : names->out).quoted() + ". Another program may be using it."};
+  if (its == nullptr || rate <= 0) return {false, "No sound card chosen. Choose one in Sound card."};
   if (!Edge::takes(rate)) return {false, "Silent: the card is at " + juce::String(rate / 1000) + " kHz, and the player needs 44.1 or more"};
   if (its->getActiveInputChannels().isZero()) return {false, "No input chosen: see Sound card"};
   return {true, juce::String(rate / 1000) + " kHz, " + juce::String(its->getCurrentBufferSizeSamples()) + " samples"};

@@ -121,7 +121,7 @@ def button(me: Player) -> Json:
     return its
 
 
-GONE = 'Sound card not found: "One card". Plug it in, or choose another'
+GONE = 'Sound card not found: "One card". Plug it in, or choose another.'
 CHOSEN = "--use-card=One card:64"
 
 

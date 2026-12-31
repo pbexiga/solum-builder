@@ -323,7 +323,10 @@ def test_a_file_that_is_gone(sim: Simulator, tmp_path: Path) -> None:
     assert len(rig["blocks"]) == 1
 
 
-PEDAL, OWN = "Pedal: A .solum file from Solum Builder", "Built in: EQ, noise gate, no file needed"
+PEDAL, OWN = (
+    "Pedal: A .solum file from Solum Builder",
+    "Built in: EQ, noise gate, delay, no file needed",
+)
 AMP, CAB = "Amp: A NAM capture, .nam", "Cab: An impulse response, .wav"
 
 

@@ -3859,3 +3859,15 @@ Version 1 of the file, described in `player/docs/solum-file.md`. The draft of D-
 **D-1049 — The built-in EQ has a Level** (2026-12-31) `project` `audio`
 - **-18 to +18 dB, after the bands.** At 0 with the bands flat the sound is as without the block, so it's also the volume block. A preset from before opens at 0.
 *Alternatives:* a level on every block (not realistic, and pedals have theirs); a volume block of its own (the EQ does it).
+
+**D-1050 — solum-player's built-in delay, and *Tails*** (2026-12-31) `project` `audio`
+- **A clean digital delay** (`player/src/echo.cpp`; `delay.cpp` is the window about how late the sound is): Time 20 ms to 2 s, a beat; Note, how much of it lies between two repeats, never more than all; Repeats 1 to 20; Tone; Mix.
+- **Repeats is how many are within 40 dB,** so each is 40 dB over that many softer than the one before: 2 dB at 20, and 1 is a single echo.
+- **It can't run away:** nothing in the loop is ever over 1. So another Time fades over linearly in 30 ms, not at equal power, which could add up while the knob is turned; there's no pitch bend. The tone filter has one pole, whose peaks don't grow either, and at the top it's out of the way.
+- **Mix:** up to halfway your playing stays whole and the repeats come up to it, past that it goes down.
+- ***Tails*** is the block's own switch, on at first, in the preset. Bypassed by the footswitch with it on, the block is still played but let nothing new in (`Block::ringsOn`, `letIn`), and once it has rung out (133 dB under full scale) it's `idle` and costs nothing. *Take out*, removing it and another preset always cut. Cut, it forgets what it held (`Block::clear`), where other blocks are played silence.
+- **A new one starts at** Time 587 ms, a dotted 1/8 (so 440 ms, 102 BPM), 5 repeats, Tone 8 kHz, Mix 30 % (the user: *Another Brick in the Wall*). The 440 ms, 5 to 6 repeats and mix of about 30 % are what gilmourish.com gives for David Gilmour's there (https://www.gilmourish.com/?page_id=50), worked out by players, not from him; Tone is ours.
+- **Time is typed** in ms, seconds or BPM, and what's past an end goes to that end.
+- ***Listen*** takes the tempo from muted strings struck five times: the middle of the four gaps, so one stroke out of time does nothing. It goes by the clean guitar, begins again after 2.5 seconds without a stroke and gives up after 10. The gate's Learn and it are one thing to the rig and the window (`Listener`, `learner`).
+- **It only adds to the sound** (`Block::adds`): your playing goes past at the chain's own rate, so between doubled pedals it neither adds delay nor parts their row (D-1046). Only its repeats go down to 48 kHz and up again. The reverb can use this and *Tails* as they are.
+*Alternatives:* tapping the tempo with the mouse (hands are on the guitar); the last repeat exactly 40 dB under the first (2 would then sound like 1); a tape or analog sound (analog ones are to be drawn as circuits); repeats that oscillate by themselves (overkill here); a delay at 48 kHz like the EQ (it would part a row); Tails done by the chain's slot fading the input (the slot doesn't know when a block has rung out).

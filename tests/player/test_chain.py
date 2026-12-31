@@ -297,6 +297,7 @@ def test_the_delay_is_one_for_a_row_of_pedals(sim: Simulator, low: bool, tmp_pat
         ([ts, eq, ts], 2), ([ts, saver, ts, amp()], 2), ([ts, saver, eq, ts], 3),
         ([ts, eq | {"on": False}, ts], 1),
         ([ts, {"kind": "gate"}, ts], 1), ([{"kind": "gate"}], 0),
+        ([ts, {"kind": "delay"}, ts], 1), ([ts, {"kind": "delay", "on": False}, ts], 1),
     ):  # fmt: skip
         source, out = tmp_path / "in.wav", tmp_path / "out.wav"
         source.write_bytes(write_wav(Audio(RATE, clip())))

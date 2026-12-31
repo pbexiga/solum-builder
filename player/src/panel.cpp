@@ -2,6 +2,8 @@
 
 #include "add_block.h"
 #include "art.h"
+#include "delay_card.h"
+#include "echo.h"
 #include "gate.h"
 #include "gate_card.h"
 #include "quality.h"
@@ -56,6 +58,11 @@ juce::String typeOf(const Entry &block) {  // "Fuzz, AC128"
 std::vector<Page> pagesOf(const Entry &block) {
   if (block.kind == Kind::eq) return {eqPage(block.controls.size())};
   if (block.kind == Kind::gate) return {Page()};
+  if (block.kind == Kind::delay) {  // the rest is its card's; they keep clear of the footswitch
+    Page page;
+    for (const size_t k : {Echo::repeats, Echo::tone, Echo::mix}) page.dials.push_back({k, {328 + 82 * static_cast<float>(page.dials.size()), 182}, 80, 30});
+    return {page};
+  }
   return pages(block.controls, block.bypass);
 }
 
@@ -141,6 +148,7 @@ void Panel::buildBlock(const Entry &block) {
   const auto middle = [this] { return extra() / 2; };
   const size_t count = buildControls(block);
   if (block.kind == Kind::gate) buildGate(block);
+  if (block.kind == Kind::delay) buildDelay(block);
   auto foot = std::make_unique<Foot>("On");
   foot->onClick = [this, id] {
     const Entry *now = desk_.rig().find(id);
@@ -259,6 +267,25 @@ void Panel::buildGate(const Entry &block) {
                [this](Thrown &its) { its.setBounds(Area(34, kPanelHigh - 41 + extra(), 100, 28).toNearestInt()); });
   part<Words>(std::make_unique<Words>(isClassic(block) ? kClassicWay : kGuitarWay, Theme::kText2, 12.0f),
               [this](Words &its) { its.setBounds(Area(152, kPanelHigh - 44 + extra(), 420, 36).toNearestInt()); });
+}
+
+void Panel::buildDelay(const Entry &block) {
+  const int id = id_;
+  part<DelayCard>(std::make_unique<DelayCard>(desk_, id),
+                  [this](DelayCard &its) { its.setBounds(Area(12, 108 + extra() / 2, DelayCard::kCardWide, DelayCard::kCardHigh).toNearestInt()); },
+                  [](DelayCard &its) { its.refresh(); });
+  const auto rings = [this, id] {
+    const Entry *now = desk_.rig().find(id);
+    return now != nullptr && now->controls.at(Echo::tails).at > .5;
+  };
+  part<Thrown>(makeSwitch(block.controls[Echo::tails], Names::across, [this, id](double place) {
+                 desk_.turn(id, Echo::tails, place);
+                 for (const Placed &each : parts_) each.show();
+               }),
+               [this](Thrown &its) { its.setBounds(Area(34, kPanelHigh - 41 + extra(), 100, 28).toNearestInt()); },
+               [rings](Thrown &its) { its.show(rings() ? 1 : 0); });
+  part<Words>(std::make_unique<Words>("", Theme::kText2, 12.0f), [this](Words &its) { its.setBounds(Area(152, kPanelHigh - 36 + extra(), 420, 20).toNearestInt()); },
+              [rings](Words &its) { its.say(rings() ? "Bypassed, its repeats ring out." : "Bypassed, it stops at once."); });
 }
 
 void Panel::buildProblem(const Entry &block) {
@@ -419,6 +446,7 @@ void Panel::paint(juce::Graphics &g) {
   }
   g.setColour(juce::Colour(Theme::kLine));
   g.fillRect(Area(0, all.getBottom() - kFootHigh, kPanelWide, 1));
+  if (block->kind == Kind::delay) theme.divide(g, 272, 110 + extra() / 2, 290 + extra() / 2);
   if (block->kind == Kind::eq) theme.divide(g, kLevelAt, 110 + extra() / 2, 290 + extra() / 2);
   if (block->out) {
     theme.dashed(g, all.reduced(5), Theme::kText3);

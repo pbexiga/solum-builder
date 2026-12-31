@@ -58,6 +58,8 @@ class Slot {
   // What its block takes from there, at the block's own rate. `guitar`: what it `hear`s, if plugged.
   void take(const Lead &lead, const double *guitar, double *out, int n);
   void give(const Lead &lead, const double *x, int n);
+  void add(const Lead &lead, const double *x, int n);  // by a block that `adds`
+  bool rests();  // that block is idle; when it no longer is, what the steps held is from long ago
   void playBoth(const Lead *leads, const double *news, int n);
   bool doubled() const;  // whether what it plays, or is to, needs the chain to be
   void clearSteps(int way) { if (!steps_.empty()) steps_[static_cast<size_t>(way)].clear(); }
@@ -75,6 +77,7 @@ class Slot {
   bool leaving_ = false, begun_ = false, may_ = false;
   // What a run does is settled as it begins, so it's the same in however many pieces it's worked out.
   bool quiet_ = false;  // nobody hears it
+  bool rested_ = false;
   bool comes_ = false;  // its share grows, or stays whole; else it falls
   int mix_ = 0;       // its share, against what goes past it: of kFadeSamples, so that it's exact
   double cross_ = 0;  // of the block, against the one it takes over from

@@ -21,6 +21,7 @@ juce::AttributedString Words::laid() const {
   out.setFont(themeOf(*this).text(size_));
   out.setColour(juce::Colour(colour_));
   out.setLineSpacing(3);
+  if (centred_) out.setJustification(juce::Justification::horizontallyCentred);
   return out;
 }
 

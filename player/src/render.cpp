@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <chrono>
 #include <iostream>
+#include <optional>
 #include <stdexcept>
 #include <thread>
 
@@ -105,6 +106,13 @@ player::Chain::How fade(const juce::var &event) {
   return event["seamless"] ? player::Chain::How::seamless : player::Chain::How::dip;
 }
 
+std::optional<player::Kind> ownKind(const juce::String &word) {  // a built-in block's
+  if (word == "eq") return player::Kind::eq;
+  if (word == "gate") return player::Kind::gate;
+  if (word == "delay") return player::Kind::delay;
+  return {};
+}
+
 // What `event` says: {"at": seconds, "do": "on", "block": 2, "to": false}.
 void happen(player::Rig &rig, const juce::var &event, const juce::File &folder) {
   const juce::String what = event["do"].toString();
@@ -125,15 +133,15 @@ void happen(player::Rig &rig, const juce::var &event, const juce::File &folder) 
   else if (what == "add pedal")
     rig.add(player::Kind::pedal, folder.getChildFile(event["file"].toString()),
             static_cast<size_t>(static_cast<int>(to)));
-  else if (what == "try" && (to.toString() == "eq" || to.toString() == "gate"))
-    rig.tryOut(to.toString() == "eq" ? player::Kind::eq : player::Kind::gate, 0, {}, static_cast<size_t>(static_cast<int>(event["place"])));
+  else if (what == "try" && ownKind(to.toString()))
+    rig.tryOut(*ownKind(to.toString()), 0, {}, static_cast<size_t>(static_cast<int>(event["place"])));
   else if (what == "try")  // "block" 0 or none: a new one
     rig.tryOut(to.toString() == "amp" ? player::Kind::amp : to.toString() == "cab" ? player::Kind::cab : player::Kind::pedal, id,
                player::readSource(folder.getChildFile(event["file"].toString())), static_cast<size_t>(static_cast<int>(event["place"])));
   else if (what == "keep") rig.keepTried();
   else if (what == "give up") rig.giveUp();
-  else if (what == "add eq" || what == "add gate")
-    rig.add(what == "add eq" ? player::Kind::eq : player::Kind::gate, player::Source{}, static_cast<size_t>(static_cast<int>(to)));
+  else if (what.startsWith("add ") && ownKind(what.substring(4)))
+    rig.add(*ownKind(what.substring(4)), player::Source{}, static_cast<size_t>(static_cast<int>(to)));
   else if (what == "learn") rig.learn(id, to);
   else if (what == "turn") rig.turn(id, static_cast<size_t>(static_cast<int>(event["control"])), to);
   else if (what == "quality") id > 0 ? rig.setQuality(id, quality()) : rig.setQuality(quality());

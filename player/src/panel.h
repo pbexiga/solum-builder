@@ -33,6 +33,7 @@ class Panel : public juce::Component {
   void buildBlock(const Entry &its);
   size_t buildControls(const Entry &its);  // how many pages there are
   void buildGate(const Entry &its);
+  void buildDelay(const Entry &its);
   void buildProblem(const Entry &its);
   void buildGuitar();
   void buildNothing();

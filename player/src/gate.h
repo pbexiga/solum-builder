@@ -11,7 +11,7 @@ namespace player {
 // The built-in noise gate (D-1048). Under its threshold it closes, evenly in dB, to silence; it
 // opens some dB above that, so a dying note doesn't make it flutter. It goes by the guitar as it
 // comes into the chain, or, `classic`, by the sound that reaches it.
-class Gate : public Block {
+class Gate : public Block, public Listener {
  public:
   // What a new one has, in this order. Each way has a threshold and a decay of its own.
   enum { classic, threshold, decay, classicThreshold, classicDecay, kControls };
@@ -31,11 +31,12 @@ class Gate : public Block {
   bool open() const { return shown_; }  // any thread
 
   // Learn: it listens for about two seconds, and then has a threshold a little above the loudest it
-  // heard. Not for the audio thread.
-  void learn() { listened_ = 0; }
-  void forget() { listened_ = -1; }
-  double learning() const;            // how far it is, 0 to 1; under 0: it isn't
-  std::optional<double> learned();    // dB, once; nothing before it's done
+  // heard.
+  void learn() override { listened_ = 0; }
+  void forget() override { listened_ = -1; }
+  double learning() const override;
+  int listened() const override { return listened_; }
+  std::optional<Found> learned() override;
 
  private:
   struct Way {

@@ -1,12 +1,13 @@
 #pragma once
 #include <cstddef>
+#include <optional>
 #include <vector>
 
 #include "control.h"
 
 namespace player {
 
-// One thing in the chain: a pedal, an amp, a cab, an EQ, a gate. Volts in, volts out. Made and destroyed
+// One thing in the chain: a pedal, an amp, a cab, an EQ, a gate, a delay. Volts in, volts out. Made and destroyed
 // off the audio thread.
 class Block {
  public:
@@ -28,9 +29,38 @@ class Block {
   virtual bool turnsOnly() const { return false; }
   virtual void weigh(const double * /*guitar*/, const double * /*x*/, int /*n*/, int /*times*/) {}
   virtual void apply(double * /*x*/, int /*n*/, int /*times*/) {}
+  // It adds to the sound, which goes past it at the chain's own rate, wherever it stands, with no
+  // delay: `process` is given a copy at the player's rate and leaves there what's to be added, and
+  // `apply` then turns the sound itself, as above.
+  // Before that it's let `hear` the guitar as it came into the chain, to go by.
+  virtual bool adds() const { return false; }
+  // Bypassed by its switch it goes on being played, taking in nothing new, until what it holds has
+  // rung out: then it's `idle`, and isn't asked for anything. `letIn`: whether the switch is on; not
+  // for the audio thread, as `ringsOn` isn't.
+  virtual bool ringsOn() const { return false; }
+  virtual void letIn(bool) {}
+  virtual bool idle() const { return false; }
   // Seconds what it last heard can go on sounding: switched off it's played silence for as long,
   // so nothing old comes out when it's switched on again.
   virtual double tail() const { return 0.5; }
+  // Forgets what it holds, for one that holds too much for that. For the audio thread, once it's silent.
+  virtual void clear() {}
+};
+
+// A block that can find where one of its controls belongs by listening to the guitar. Any thread but
+// the audio's, all of it.
+class Listener {
+ public:
+  struct Found {
+    size_t control;
+    double place;
+  };
+  virtual ~Listener() = default;
+  virtual void learn() = 0;             // begins, again if it was at it
+  virtual void forget() = 0;            // gives up
+  virtual double learning() const = 0;  // how far it is, 0 to 1; under 0: it isn't
+  virtual int listened() const = 0;     // samples since it began: they stand still when no sound card plays
+  virtual std::optional<Found> learned() = 0;  // once; nothing before it's done
 };
 
 }  // namespace player

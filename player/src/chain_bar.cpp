@@ -170,7 +170,7 @@ ChainBar::ChainBar(Desk &desk)
       add_(std::make_unique<Tile>(*this, kNothing, "Add a block")),
       volume_(std::make_unique<Volume>(*this)) {
   guitar_->setTooltip("Your guitar: its pickup and its volume");
-  add_->setTooltip("Add a pedal, an amp, a cab, an EQ or a noise gate");
+  add_->setTooltip("Add a pedal, an amp, a cab, or a built-in block");
   addAndMakeVisible(*guitar_);
   addAndMakeVisible(*add_);
   addChildComponent(*volume_);
@@ -185,7 +185,7 @@ void ChainBar::refresh() {
                                   [&](const auto &tile) { return tile != nullptr && tile->id == each.id; });
     now.push_back(old != tiles_.end() ? std::move(*old) : std::make_unique<Tile>(*this, each.id, each.name));
     now.back()->setTitle(each.name);
-    const juce::String goes = each.kind == Kind::gate ? juce::String(". Goes best ") + aboutBuiltIn(each.kind).goes : juce::String();
+    const juce::String goes = each.kind == Kind::gate || each.kind == Kind::delay ? juce::String(". Goes best ") + aboutBuiltIn(each.kind).goes : juce::String();
     now.back()->setTooltip(each.name + goes + (Tile::switches(each) ? juce::String(". Double click to ") + (each.on ? "bypass it" : "switch it on") + ", drag to move it"
                                                              : juce::String(". Drag it to move it")));
     addAndMakeVisible(*now.back());

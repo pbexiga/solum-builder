@@ -16,9 +16,9 @@
 
 namespace player {
 
-enum class Kind { pedal, amp, cab, eq, gate };
+enum class Kind { pedal, amp, cab, eq, gate, delay };
 inline bool paired(Kind kind) { return kind == Kind::amp || kind == Kind::cab; }  // one of each at most
-inline bool builtIn(Kind kind) { return kind == Kind::eq || kind == Kind::gate; }  // the player's own: from no file
+inline bool builtIn(Kind kind) { return kind == Kind::eq || kind == Kind::gate || kind == Kind::delay; }  // the player's own: from no file
 inline Shelf shelfOf(Kind kind) { return kind == Kind::amp ? Shelf::amps : kind == Kind::cab ? Shelf::cabs : Shelf::pedals; }  // not a built-in one
 inline Kind kindOn(Shelf shelf) { return shelf == Shelf::amps ? Kind::amp : shelf == Shelf::cabs ? Kind::cab : Kind::pedal; }  // not the presets'
 inline constexpr size_t kMostBlocks = 16;  // the amp, the cab and the built-in ones counted
@@ -56,6 +56,9 @@ struct Entry {
 
   // The circuit's own bypass is in it.
   bool heard() const { return problem.isEmpty() && !out && (on || bypass >= 0); }
+
+  // The sound still goes through it: bypassed, a delay whose Tails are on rings out.
+  bool played() const { return heard() || (problem.isEmpty() && !out && block != nullptr && block->ringsOn()); }
 
   // The global amp or cab, in the place of the preset's own; and that one's name, if it has one.
   bool global = false;
@@ -145,12 +148,13 @@ class Rig {
   bool muted(int id) const;  // the engine can't follow this pedal
   double share(int id) const;  // of the time a buffer lasts, that the block takes
   void restart(int id);      // from rest, a muted pedal
-  // A noise gate: whether it's open; and its Learn, whose threshold `tidy` puts where it's to be.
-  // `learning`: how far it is, 0 to 1, or under 0 when it isn't. Switched off or taken out it stops.
-  bool gateOpen(int id) const;
+  bool gateOpen(int id) const;  // a noise gate
+  // A gate's Learn or a delay's Listen: `tidy` puts what it finds where it's to be. `learning`: how far
+  // it is, 0 to 1, or under 0 when it isn't. Switched off or taken out it stops.
   void learn(int id, bool on);
   double learning(int id) const;
-  void tidy();               // call it now and then: frees what's no longer played, and keeps what a gate learned
+  int listened(int id) const;  // samples, as Listener has it
+  void tidy();               // call it now and then: frees what's no longer played, and keeps what a block learned
 
   // The global amp and cab (D-1030): a pair of the computer's own, which with the switch on is
   // heard in the place of the preset's. What replaces, turns or removes an amp or a cab is then

@@ -195,6 +195,13 @@ int run(const juce::ArgumentList &args) {
       if (slider == nullptr) throw std::runtime_error("There's no knob called " + name.toStdString());
       slider->setValue(what.fromLastOccurrenceOf(":", false, false).getDoubleValue(), juce::sendNotificationSync);
       wait();
+    } else if (arg.isLongOption("figure")) {  // NAME:WORDS, typed under a knob
+      const juce::String name = what.upToFirstOccurrenceOf(":", false, false);
+      auto *slider = named<juce::Slider>(window, name);
+      if (slider == nullptr) throw std::runtime_error("There's no knob called " + name.toStdString());
+      for (juce::Component *each : slider->getParentComponent()->getChildren())
+        if (auto *figure = dynamic_cast<juce::Label *>(each)) figure->setText(what.fromFirstOccurrenceOf(":", false, false), juce::sendNotificationSync);
+      wait();
     }
   }
   const float scale = args.containsOption("--sharp") ? 2.0f : 1.0f;
@@ -247,7 +254,7 @@ int main(int argc, char **argv) {
   try {
     if (args.size() < 2) throw std::runtime_error(
         "usage: solum-player-look RIG.json OUT.png [--size=WxH] [--sharp] [--home=FOLDER]\n"
-        "       and in the order given: --press=NAME --turn=NAME:PLACE --type=LINE:WORDS --menu=NAME --double=NAME --save --leave\n"
+        "       and in the order given: --press=NAME --turn=NAME:PLACE --figure=NAME:WORDS --type=LINE:WORDS --menu=NAME --double=NAME --save --leave\n"
         "       --card: on a made-up sound card, with --any-priority on several cores all the same, then --play=SECONDS, --use-card=NAME:BUFFER\n"
         "       --load=SHARE:SECONDS; --would-take=SHARE,INSAVER is what any preset would\n"
         "       --drag=FILE:X,Y --drop=FILE:X,Y --delete=FILE; --pick=LINE and --file=FILE answer the next menu\n"

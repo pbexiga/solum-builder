@@ -27,6 +27,7 @@ The sound goes up to 96 kHz before the first pedal that needs it and down after 
 - **The engine** is made at 96 kHz, where it doesn't oversample by itself. The filters are the engine's own, by `solum_engine_resampler_*`, so there is one design of them. `Doubler` holds both kinds.
 - **What can't play at 96 kHz** (a pedal in CPU saver, an amp, a cab, an EQ), when it stands between two that do, steps down and up again by itself. That is one more delay, and it's why such a block parts a row.
 - **A noise gate only turns the level,** so it does it at whichever rate the chain has there, and parts nothing (D-1048).
+- **A delay only adds to the sound,** which goes past it at the chain's rate: only its repeats go down and up, and it parts nothing either (D-1050).
 - **Only what's heard counts.** A pedal bypassed or taken out neither adds delay nor parts a row.
 
 Error against 384 kHz on played notes, in decibels: lower is better (110, 330 and 880 Hz).

@@ -129,11 +129,11 @@ double Gate::learning() const {
   return so < 0 ? -1 : static_cast<double>(so) / kLearn;
 }
 
-std::optional<double> Gate::learned() {
+std::optional<Listener::Found> Gate::learned() {
   if (listened_ < kLearn) return {};
   forget();
   const double db = 20 * std::log10(std::max(most_.load(), 1e-9) / fullScaleVolts(kDefaultDbu)) + kAbove;
-  return std::clamp(std::round(10 * db) / 10, kLeast, 0.0);
+  return Found{classic_ ? classicThreshold : threshold, std::clamp(std::round(10 * db) / 10, kLeast, 0.0)};
 }
 
 }  // namespace player

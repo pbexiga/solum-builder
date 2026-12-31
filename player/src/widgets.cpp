@@ -125,7 +125,7 @@ class Dip : public Thrown {
 // A switch with more positions than there's room for: a list.
 class Pick : public Thrown {
  public:
-  Pick(const Control &control, std::function<void(double)> put) : Thrown(control, std::move(put)) {
+  Pick(const Control &control, bool over, std::function<void(double)> put) : Thrown(control, std::move(put)), over_(over) {
     open_.setName(control.name);
     open_.onClick = [this] {
       juce::PopupMenu menu;
@@ -143,14 +143,24 @@ class Pick : public Thrown {
     Thrown::show(at);
     open_.setButtonText(position());
   }
-  void resized() override { open_.setBounds(0, getHeight() / 2 - 24, getWidth(), 28); }
+  void resized() override { open_.setBounds(0, over_ ? getHeight() - 28 : getHeight() / 2 - 24, getWidth(), 28); }
   void paint(juce::Graphics &g) override {
     const Theme &theme = themeOf(*this);
+    if (over_) return theme.write(g, control_.name, theme.text(13), Theme::kText, 0, 13, static_cast<float>(getWidth()));
     theme.centred(g, control_.name, theme.text(12.5f), Theme::kText, static_cast<float>(getWidth()) / 2,
                   static_cast<float>(getHeight()) / 2 + 22, static_cast<float>(getWidth()));
   }
+  void paintOverChildren(juce::Graphics &g) override {  // that it opens
+    if (!over_) return;
+    const Point at = open_.getBounds().toFloat().getTopRight().translated(-14, 12);
+    juce::Path down;
+    down.addTriangle(at.translated(-5, 0), at.translated(5, 0), at.translated(0, 6));
+    g.setColour(juce::Colour(Theme::kText2));
+    g.fillPath(down);
+  }
 
  private:
+  const bool over_;
   juce::TextButton open_;
 };
 
@@ -165,7 +175,7 @@ int dipLevers(const Control &control) {
 
 std::unique_ptr<Thrown> makeSwitch(const Control &control, Names names, std::function<void(double)> put) {
   if (dipLevers(control) > 0) return std::make_unique<Dip>(control, std::move(put));
-  if (control.positions.size() > 3) return std::make_unique<Pick>(control, std::move(put));
+  if (control.positions.size() > 3) return std::make_unique<Pick>(control, names == Names::over, std::move(put));
   return std::make_unique<Lever>(control, names, std::move(put));
 }
 
@@ -173,6 +183,7 @@ std::unique_ptr<Thrown> makeSwitch(const Control &control, Names names, std::fun
 
 juce::String sayPlace(const Control &control) {
   if (isPercent(control)) return juce::String(10 * control.at, 1);
+  if (control.unit == "x") return juce::String(juce::roundToInt(control.at));  // a count
   if (control.unit == "dB") return juce::String(control.at, 1) + " dB";
   if (control.unit == "s") return control.at < 1 ? juce::String(juce::roundToInt(1000 * control.at)) + " ms" : juce::String(control.at, 2) + " s";
   if ((control.ref == "low cut" && control.at <= control.low) ||
@@ -188,6 +199,7 @@ double readPlace(const Control &control, const juce::String &typed) {
   if (!number.containsAnyOf("0123456789")) return control.at;
   double value = number.getDoubleValue();
   if (isPercent(control)) value /= 10;
+  else if (control.unit == "s" && number.containsIgnoreCase("b")) value = value > 0 ? 60 / value : control.at;  // "120 bpm"
   else if (control.unit == "s" && (number.containsIgnoreCase("m") || !number.containsIgnoreCase("s"))) value /= 1000;
   else if (control.unit == "Hz" && number.containsIgnoreCase("k")) value *= 1000;
   return control.held(value);

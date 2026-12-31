@@ -163,6 +163,7 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
   std::map<juce::String, double> takes_;  // what presets were found to take
   juce::Component::SafePointer<Sheet> tooMuchSaid_;
   juce::Component::SafePointer<Advanced> advancedOpen_;
+  juce::Component::SafePointer<SoundCard> soundCardOpen_;
   Presets presets_;
 
   Drawn all_{*this};

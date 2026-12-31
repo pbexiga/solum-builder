@@ -57,7 +57,7 @@ class VolumeBox : public juce::Component {
   Knob knob_;
   OneOf whose_;
   Mute mute_;
-  OutMeter out_;
+  OutMeter out_{"Main out", "What goes to the speakers: its highest, under the most the sound card can take. When it clips, turn Volume down"};
 };
 
 }  // namespace player

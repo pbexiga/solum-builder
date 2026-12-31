@@ -6,11 +6,11 @@
 
 namespace player {
 
-// What goes to the speakers, by Volume: left and right, which are the same, upright, its highest
-// under them, or that it clips or is muted.
+// The sound card's own levels: how high, its highest in figures, or that it clips or is muted. By
+// Volume it stands, left and right, which are the same; in *Sound card* it lies after its name.
 class OutMeter : public juce::Component, public juce::SettableTooltipClient {
  public:
-  OutMeter();
+  explicit OutMeter(const juce::String &name, const juce::String &tip);
   void show(const Meter &out, bool muted);
   const juce::String &figure() const { return figure_; }
   void resized() override;
@@ -19,6 +19,7 @@ class OutMeter : public juce::Component, public juce::SettableTooltipClient {
  private:
   static constexpr double kLeast = -60;  // dB, at the bars' foot
   static float along(double level);      // 0 to 1
+  bool up() const { return getHeight() > getWidth(); }
   void drawBars(juce::Graphics &g, juce::Rectangle<float> area) const;
   float now_ = 0, highest_ = 0;
   bool clips_ = false, muted_ = false;

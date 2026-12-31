@@ -182,3 +182,49 @@ def test_another_card_can_be_chosen_instead(me: Player) -> None:
 
 def test_the_first_start_takes_the_systems_card_at_48(me: Player) -> None:
     assert loaded(me, "--play=0.3")["card"] == "48 kHz, 64 samples"
+
+
+def test_sound_card_takes_the_place_of_too_much(me: Player) -> None:
+    """Another buffer plays again, which closes that window: not the one it's chosen in."""
+    slow = ("--load=1.5:4", "--press=Sound card...")
+    me.start("--card", *slow, blocks=[amp()])
+    assert "instrument input" in me.words()
+    assert "Play again" not in me.buttons()
+    me.start("--card", *slow, "--press=Close", blocks=[amp()])
+    assert "Play again" in me.buttons()
+
+
+def test_the_interfaces_level_is_12_5_until_its_changed_and_is_remembered(me: Player) -> None:
+    def level() -> float:
+        return float(next(p["at"] for p in me.parts if p["name"] == "Interface input level"))
+
+    def given(*options: str) -> float:
+        """The highest that goes into the amp."""
+        said = me.start(
+            "--card", CHOSEN, "--press=Sound card", *options, "--play=1", blocks=[amp()]
+        )
+        return float(said["levels"]["amp in"])
+
+    usual = given()
+    assert level() == 12.5
+    assert given("--turn=Interface input level:16") / usual == pytest.approx(
+        10 ** (3.5 / 20), rel=0.02
+    )
+    assert given() / usual == pytest.approx(10 ** (3.5 / 20), rel=0.02)
+    assert level() == 16
+
+
+@pytest.mark.parametrize(("hard", "says"), [(1, "-10 dB"), (5, "Clips")])
+def test_its_meter_says_how_near_the_guitar_is_to_clipping(
+    me: Player, hard: int, says: str
+) -> None:
+    me.start("--card", f"--hard={hard}", CHOSEN, "--press=Sound card", "--play=1", volume=-40)
+    [meter] = [part for part in me.parts if part["is"] == "levels" and part["name"] == "In"]
+    assert meter["at"] == says
+
+
+def test_it_fits_the_smallest_window(me: Player) -> None:
+    many = "--use-card=Another card:64"
+    me.start("--card", many, "--press=Sound card", "--size=1100x670", blocks=[amp()])
+    [close] = [part for part in me.parts if part["name"] == "Close"]
+    assert close["area"][3] < 670

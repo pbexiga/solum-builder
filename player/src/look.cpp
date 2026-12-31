@@ -17,7 +17,8 @@ void list(juce::Component &window, juce::Component &of, juce::Array<juce::var> &
     const auto *label = dynamic_cast<juce::Label *>(each);
     const auto *line = dynamic_cast<juce::TextEditor *>(each);
     const auto *words = dynamic_cast<player::Words *>(each);
-    const bool levels = dynamic_cast<player::InOut *>(each) != nullptr;
+    const auto *meter = dynamic_cast<player::OutMeter *>(each);
+    const bool levels = meter != nullptr || dynamic_cast<player::InOut *>(each) != nullptr;
     if (button != nullptr || slider != nullptr || label != nullptr || line != nullptr || words != nullptr || levels) {
       auto *part = new juce::DynamicObject();
       part->setProperty("is", button != nullptr ? "button" : slider != nullptr ? "knob" : line != nullptr ? "line" : levels ? "levels" : "text");
@@ -26,6 +27,7 @@ void list(juce::Component &window, juce::Component &of, juce::Array<juce::var> &
       if (const auto *text = dynamic_cast<const juce::TextButton *>(button)) part->setProperty("name", text->getButtonText());
       if (words != nullptr) part->setProperty("name", words->said());
       if (line != nullptr) part->setProperty("at", line->getText());
+      if (meter != nullptr) part->setProperty("at", meter->figure());
       if (slider != nullptr) part->setProperty("at", slider->getValue());
       if (button != nullptr && button->getToggleState()) part->setProperty("lit", true);
       if (button != nullptr && each->getDescription().isNotEmpty()) part->setProperty("says", each->getDescription());

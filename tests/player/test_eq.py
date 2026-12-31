@@ -221,8 +221,9 @@ def test_the_global_eq_is_heard_after_the_volume(tmp_path: Path) -> None:
                        "--press=Spectrum: Main out", *options, "--play=0.6", volume=-6)  # fmt: skip
         return top(said["views"]["spectrum"]["after"], 750)
 
+    level = db(0.1) + 0.5  # in at 12.5 dBu, out at 12 (D-1057)
     louder = (GLOBAL, "--figure=Mid dB:6", "--figure=Level:3")
-    assert out() == pytest.approx(db(0.1) - 6, abs=0.2)
-    assert out(*louder) == pytest.approx(db(0.1) - 6, abs=0.2)  # it isn't on
-    assert out(*louder, "--press=On") == pytest.approx(db(0.1) + 3, abs=0.2)
-    assert out(*louder, "--press=On", "--press=Flat") == pytest.approx(db(0.1) - 3, abs=0.2)
+    assert out() == pytest.approx(level - 6, abs=0.2)
+    assert out(*louder) == pytest.approx(level - 6, abs=0.2)  # it isn't on
+    assert out(*louder, "--press=On") == pytest.approx(level + 3, abs=0.2)
+    assert out(*louder, "--press=On", "--press=Flat") == pytest.approx(level - 3, abs=0.2)

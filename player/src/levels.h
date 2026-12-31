@@ -9,6 +9,7 @@ namespace player {
 inline constexpr double kRate = 48000;     // the one rate the player runs at
 inline constexpr int kBlock = 64;          // samples the chain takes at a time, at most
 inline constexpr double kDefaultDbu = 12;  // a capture that doesn't give its input level
+inline constexpr double kInterfaceDbu = 12.5;  // a sound card's instrument input, until the person says (D-1057)
 
 inline double fromDb(double db) { return std::pow(10.0, db / 20); }
 

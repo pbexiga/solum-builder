@@ -52,6 +52,15 @@ Page page(const std::vector<Control> &controls, const std::vector<size_t> &knobs
       out.toggles.push_back({switches[k], {left + 12, top + each * static_cast<float>(k), room - 12, each}, true});
     return out;
   }
+  // of two, one that can have its names beside it has them, the other a column of its own
+  const float own = room - kNarrow - 8;
+  if (switches.size() == 2 && !beside && own >= 80 && (fits(switches[0]) || fits(switches[1]))) {
+    const bool leads = fits(switches[0]);
+    const Area named(left + (leads ? 12 : kNarrow + 20), top, own - 12, high), other(leads ? left + own + 4 : left + 4, 130, kNarrow + 4, 132);
+    out.toggles.push_back({switches[0], leads ? named : other, leads});
+    out.toggles.push_back({switches[1], leads ? other : named, !leads});
+    return out;
+  }
   const size_t columns = std::min(switches.size(), std::max<size_t>(1, static_cast<size_t>(room / kNarrow)));
   const size_t rows = (switches.size() + columns - 1) / columns;
   const size_t across = (switches.size() + rows - 1) / rows;

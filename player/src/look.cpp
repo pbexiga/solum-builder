@@ -16,9 +16,10 @@ void list(juce::Component &window, juce::Component &of, juce::Array<juce::var> &
     const auto *label = dynamic_cast<juce::Label *>(each);
     const auto *line = dynamic_cast<juce::TextEditor *>(each);
     const auto *words = dynamic_cast<player::Words *>(each);
-    if (button != nullptr || slider != nullptr || label != nullptr || line != nullptr || words != nullptr) {
+    const bool levels = dynamic_cast<player::InOut *>(each) != nullptr;
+    if (button != nullptr || slider != nullptr || label != nullptr || line != nullptr || words != nullptr || levels) {
       auto *part = new juce::DynamicObject();
-      part->setProperty("is", button != nullptr ? "button" : slider != nullptr ? "knob" : line != nullptr ? "line" : "text");
+      part->setProperty("is", button != nullptr ? "button" : slider != nullptr ? "knob" : line != nullptr ? "line" : levels ? "levels" : "text");
       part->setProperty("name", label != nullptr ? label->getText()
                                                  : each->getTitle().isNotEmpty() ? each->getTitle() : each->getName());
       if (const auto *text = dynamic_cast<const juce::TextButton *>(button)) part->setProperty("name", text->getButtonText());
@@ -64,6 +65,39 @@ template <class Part> Part *named(juce::Component &window, const juce::String &n
   return found != nullptr ? found : called<Part>(window, name);
 }
 
+// A menu and those that open from it, side by side, as the window's look draws them: there's no screen to open one on.
+juce::Image drawn(const juce::PopupMenu &menu, juce::LookAndFeel &look) {
+  std::vector<const juce::PopupMenu *> all{&menu};
+  for (juce::PopupMenu::MenuItemIterator item(menu); item.next();)
+    if (item.getItem().subMenu != nullptr) all.push_back(item.getItem().subMenu.get());
+  juce::Image out(juce::Image::RGB, 1800, 800, true);
+  juce::Graphics g(out);
+  g.addTransform(juce::AffineTransform::scale(2));
+  int x = 10;
+  for (const juce::PopupMenu *each : all) {
+    int wide = 0, high = 0;
+    const auto over = [&](auto &&with) {
+      for (juce::PopupMenu::MenuItemIterator item(*each); item.next();) {
+        int w = 0, h = 0;
+        look.getIdealPopupMenuItemSize(item.getItem().text, item.getItem().isSeparator, -1, w, h);
+        with(item.getItem(), w, h);
+      }
+    };
+    over([&](const juce::PopupMenu::Item &, int w, int h) { wide = std::max(wide, w); high += h; });
+    const juce::Graphics::ScopedSaveState kept(g);
+    g.setOrigin(x, 10);
+    g.reduceClipRegion(0, 0, wide, high + 4);
+    look.drawPopupMenuBackground(g, wide, high + 4);
+    int y = 2;
+    over([&](const juce::PopupMenu::Item &its, int, int h) {
+      look.drawPopupMenuItem(g, {0, y, wide, h}, its.isSeparator, its.isEnabled, false, its.isTicked, its.subMenu != nullptr, its.text, {}, nullptr, nullptr);
+      y += h;
+    });
+    x += wide + 10;
+  }
+  return out;
+}
+
 void wait(int ms = 150) { juce::MessageManager::getInstance()->runDispatchLoopUntil(ms); }
 
 int run(const juce::ArgumentList &args) {
@@ -102,6 +136,12 @@ int run(const juce::ArgumentList &args) {
       if (its.text == wanted && its.isEnabled) does = its.action;
     }
     menus.add(all.dropLastCharacters(1));
+    if (args.containsOption("--menus")) {  // the last one's picture
+      const juce::File file = here.getChildFile(args.getValueForOption("--menus"));
+      file.deleteFile();
+      juce::FileOutputStream picture(file);
+      juce::PNGImageFormat().writeImageToStream(drawn(menu, window.getLookAndFeel()), picture);
+    }
     if (does == nullptr) return;
     picks.remove(0);
     does();
@@ -123,6 +163,7 @@ int run(const juce::ArgumentList &args) {
   window.setVisible(true);
   wait();
   bool left = false;
+  juce::Array<juce::var> pointed;  // by each click: the block whose tile swells, or 0
   // in the order they're given
   for (const juce::ArgumentList::Argument &arg : args.arguments) {
     const juce::String what = arg.getLongOptionValue();
@@ -171,6 +212,34 @@ int run(const juce::ArgumentList &args) {
     } else if (arg.isLongOption("leave")) {
       window.leave([&] { left = true; });
       wait();
+    } else if (arg.isLongOption("click") || arg.isLongOption("right-click")) {  // X,Y in the window: what's there is given it
+      const juce::Point<int> at(what.upToFirstOccurrenceOf(",", false, false).getIntValue(), what.fromFirstOccurrenceOf(",", false, false).getIntValue());
+      juce::Component *there = window.getComponentAt(at);
+      if (there == nullptr) throw std::runtime_error("There's nothing at " + what.toStdString());
+      const juce::Point<float> in = there->getLocalPoint(&window, at).toFloat();
+      const juce::Time now = juce::Time::getCurrentTime();
+      const juce::ModifierKeys keys = arg.isLongOption("click") ? juce::ModifierKeys::leftButtonModifier : juce::ModifierKeys::rightButtonModifier;
+      const juce::MouseEvent e{juce::Desktop::getInstance().getMainMouseSource(), in, keys, 1, 0, 0, 0, 0, there, there, now, in, now, 1, false};
+      there->mouseDown(e);
+      pointed.add(window.pointedOut());
+      there->mouseUp(e);
+      wait();
+    } else if (arg.isLongOption("slide") || arg.isLongOption("hold")) {  // X,Y,ACROSS in the window; held, it isn't let go
+      const juce::StringArray way = juce::StringArray::fromTokens(what, ",", "");
+      const juce::Point<int> at(way[0].getIntValue(), way[1].getIntValue());
+      juce::Component *there = window.getComponentAt(at);
+      if (there == nullptr) throw std::runtime_error("There's nothing at " + what.toStdString());
+      const juce::Point<float> in = there->getLocalPoint(&window, at).toFloat(), to = in.translated(way[2].getFloatValue(), 0);
+      const juce::Time now = juce::Time::getCurrentTime();
+      const auto e = [&](juce::Point<float> where) {
+        return juce::MouseEvent{juce::Desktop::getInstance().getMainMouseSource(), where, juce::ModifierKeys::leftButtonModifier, 1, 0, 0, 0, 0, there, there, now, in, now, 1, where != in};
+      };
+      there->mouseDown(e(in));
+      there->mouseDrag(e(to));
+      if (arg.isLongOption("slide")) there->mouseUp(e(to));
+      wait(300);
+    } else if (arg.isLongOption("hard")) {  // how many times harder the made-up card plays
+      player::MadeUpCard::loud = what.getFloatValue();
     } else if (arg.isLongOption("play")) {  // for so many seconds, on the made-up card
       player::MadeUpCard::peak = 0;
       wait(juce::roundToInt(1000 * what.getDoubleValue()));
@@ -241,6 +310,25 @@ int run(const juce::ArgumentList &args) {
   load->setProperty("buffer", sound.buffer());
   load->setProperty("peak", player::MadeUpCard::peak.load());
   said->setProperty("load", load);
+  said->setProperty("pointed", pointed);
+  auto *levels = new juce::DynamicObject();
+  const player::Meters &meters = window.meters();
+  levels->setProperty("guitar", meters.guitar.highest());
+  levels->setProperty("guitar clips", meters.guitar.clips());
+  levels->setProperty("out", meters.out.highest());
+  levels->setProperty("out clips", meters.out.clips());
+  const char *const whose[] = {"", "amp ", "cab "};
+  for (size_t k = 0; k < meters.blocks.size(); k++) {
+    const player::Meters::Levels &its = meters.blocks[k];
+    const juce::String of = whose[k];
+    levels->setProperty(of + "in", its.in.peak.highest());
+    levels->setProperty(of + "after", its.after.peak.highest());
+    levels->setProperty(of + "in loud", its.in.loud.volts());
+    levels->setProperty(of + "after loud", its.after.loud.volts());
+    levels->setProperty(of + "most", sound.rig.most(sound.rig.watched(k)));
+  }
+  levels->setProperty("figure", window.out().figure());
+  said->setProperty("levels", levels);
   std::cout << juce::JSON::toString(juce::var(said)) << "\n";
   return 0;
 }
@@ -255,8 +343,8 @@ int main(int argc, char **argv) {
   try {
     if (args.size() < 2) throw std::runtime_error(
         "usage: solum-player-look RIG.json OUT.png [--size=WxH] [--sharp] [--home=FOLDER]\n"
-        "       and in the order given: --press=NAME --turn=NAME:PLACE --figure=NAME:WORDS --type=LINE:WORDS --menu=NAME --double=NAME --save --leave\n"
-        "       --card: on a made-up sound card, with --any-priority on several cores all the same, then --play=SECONDS, --use-card=NAME:BUFFER\n"
+        "       and in the order given: --press=NAME --turn=NAME:PLACE --figure=NAME:WORDS --type=LINE:WORDS --menu=NAME --double=NAME --click=X,Y --right-click=X,Y --slide=X,Y,ACROSS --hold=X,Y,ACROSS --save --leave\n"
+        "       --card: on a made-up sound card, with --any-priority on several cores all the same, then --hard=TIMES, --play=SECONDS, --use-card=NAME:BUFFER\n"
         "       --load=SHARE:SECONDS; --would-take=SHARE,INSAVER is what any preset would\n"
         "       --drag=FILE:X,Y --drop=FILE:X,Y --delete=FILE; --pick=LINE and --file=FILE answer the next menu\n"
         "       and the next file asked for");

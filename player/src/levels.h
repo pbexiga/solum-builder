@@ -1,5 +1,6 @@
 // Levels between the parts of the chain, as the builder's renders have them (solum/audio/render.py).
 #pragma once
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 
@@ -45,6 +46,21 @@ class Gain {
   double now_ = 0, to_ = 0, step_ = 0;
   int left_ = 0;  // samples until it's there
   bool started_ = false;
+};
+
+// The highest a sound has been since somebody last looked. One thread sees, another takes.
+class Peak {
+ public:
+  template <class Sample> void see(const Sample *x, int n) {
+    double highest = 0;
+    for (int j = 0; j < n; j++) highest = std::max(highest, std::abs(static_cast<double>(x[j])));
+    double was = highest_.load(std::memory_order_relaxed);
+    while (highest > was && !highest_.compare_exchange_weak(was, highest, std::memory_order_relaxed)) {}
+  }
+  double take() { return highest_.exchange(0, std::memory_order_relaxed); }
+
+ private:
+  std::atomic<double> highest_{0};
 };
 
 }  // namespace player

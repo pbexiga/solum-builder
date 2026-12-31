@@ -108,6 +108,21 @@ class Foot : public juce::Button {
   juce::StringArray words_;
 };
 
+// Which of two pages: their numbers in a pill, the open one lit. Pressed, it goes to the other.
+class Pill : public juce::Button {
+ public:
+  static constexpr int kEach = 26, kHigh = 22;
+  explicit Pill(std::function<void(int)> chosen);
+  void show(float at);  // between two pages while they slide
+  void paintButton(juce::Graphics &g, bool over, bool down) override;
+  using Button::clicked;
+  void clicked() override;
+
+ private:
+  float at_ = 0;
+  std::function<void(int)> chosen_;
+};
+
 // Three dots, for a menu.
 class Dots : public juce::Button {
  public:

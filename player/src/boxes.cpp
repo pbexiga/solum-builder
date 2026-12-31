@@ -13,6 +13,7 @@ constexpr float kFoot = 53, kCabFoot = 43;  // the On switch, from the right
 constexpr float kBand = 228, kBands = 44;   // the EQ's first slider, and from one to the next
 constexpr float kBandTop = 82, kBandFoot = 136;
 constexpr float kEqMiddle = kBand + 2 * kBands, kEqSwitch = 449;
+constexpr int kLevels = 126;
 constexpr float kOff = .4f;  // how much is left of the EQ's sliders when it's off
 
 Control volumeControl() {
@@ -68,7 +69,7 @@ juce::String Box::said(const Entry &block) const {
   const Theme &theme = themeOf(*this);
   if (block.global)
     out.add(block.instead.isNotEmpty() && !block.out &&
-                    wide(block.name, theme.title(19, false)) + wide(instead, theme.text(12)) + 140 < static_cast<float>(getWidth())
+                    wide(block.name, theme.title(19, false)) + wide(instead, theme.text(12)) + 140 + (kind_ == Kind::amp ? kLevels + 14 : 0) < static_cast<float>(getWidth())
                 ? instead : juce::String("Global"));
   return out.joinIntoString(", ");
 }
@@ -78,6 +79,7 @@ void Box::build(const Entry *block) {
   eq_.reset();
   on_.reset();
   dots_.reset();
+  levels_.reset();
   first_.reset();
   second_.reset();
   if (block == nullptr) {
@@ -120,6 +122,9 @@ void Box::build(const Entry *block) {
       desk_.change([id, on = !now->on](Rig &rig) { rig.switchOn(id, on); });
   };
   addAndMakeVisible(*on_);
+  levels_ = std::make_unique<InOut>(amp ? "The line over In is the most this capture was made for, moved by Input: past it, it may not sound as the amp would."
+                                        : "The line is where the sound card is full with Volume at 0 dB.");
+  addAndMakeVisible(*levels_);
   dots_ = std::make_unique<Dots>();
   dots_->onClick = [this, id] { desk_.menu(id, *dots_); };
   addAndMakeVisible(*dots_);
@@ -141,16 +146,23 @@ void Box::resized() {
     fader(Cab::highCut, 250, 62, 116, 66);
   }
   if (on_ != nullptr) on_->centre({wide - (kind_ == Kind::amp ? kFoot : kCabFoot), 93}, 76);
+  // the amp's by its name, the cab's under its Level
+  if (levels_ != nullptr) levels_->setBounds(kind_ == Kind::amp ? juce::Rectangle<int>(getWidth() - 54 - kLevels, 12, kLevels, 34) : juce::Rectangle<int>(20, 128, 112, 36));
   if (dots_ != nullptr) dots_->setBounds(getWidth() - 46, 18, 28, 26);
   if (first_ != nullptr) first_->setBounds(24, 116, 90, 30);
   if (second_ != nullptr) second_->setBounds(122, 116, 80, 30);
+}
+
+void Box::showLevels(const Meters &meters) {
+  if (const Entry *block = its(); block != nullptr && levels_ != nullptr)
+    levels_->show(meters.blocks[kind_ == Kind::amp ? Meters::amp : Meters::cab], desk_.rig().most(block->id));
 }
 
 void Box::mouseDown(const juce::MouseEvent &e) {
   const Entry *block = its();
   if (block == nullptr) return;
   if (e.mods.isPopupMenu() && dots_ != nullptr) desk_.menu(block->id, *dots_);
-  else desk_.open(block->id);
+  else if (!e.mods.isPopupMenu()) desk_.pointOut(block->id);  // only the chain chooses
 }
 
 void Box::paint(juce::Graphics &g) {
@@ -169,7 +181,7 @@ void Box::paint(juce::Graphics &g) {
   art::icon(g, Area(44, 44).withCentre({kind_ == Kind::amp ? 38.0f : 37.0f, 30}), art::lookOf(*block), juce::Colour(lit ? Theme::kText2 : Theme::kEdge), 1.75f);
   const juce::Font title = theme.title(19, false), small = theme.text(12);
   const juce::String more = said(*block);
-  const float room = all.getWidth() - 62 - 54, wants = more.isEmpty() ? 0 : juce::GlyphArrangement::getStringWidth(small, more) + 14;
+  const float room = all.getWidth() - 62 - 54 - (levels_ != nullptr && kind_ == Kind::amp ? kLevels + 14 : 0), wants = more.isEmpty() ? 0 : juce::GlyphArrangement::getStringWidth(small, more) + 14;
   theme.write(g, block->name, title, block->out ? Theme::kText3 : Theme::kText, 62, 36, room - wants);
   if (wants > 0) theme.write(g, more, small, Theme::kText2, 62 + room - wants, 35, wants, juce::Justification::right);
   if (wrong) {

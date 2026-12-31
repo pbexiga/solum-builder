@@ -5,6 +5,7 @@
 #include <stdexcept>
 
 #include "pedal_file.h"
+#include "quality.h"
 
 namespace player {
 namespace {
@@ -149,7 +150,7 @@ Main::Main(juce::PropertiesFile &settings, Sound &sound, juce::AudioDeviceManage
   card_.onClick = [this] { openSoundCard(); };
   status_.askedDelay = [this] { delay_.open(true); };
   addAndMakeVisible(all_);
-  for (juce::Component *part : std::initializer_list<juce::Component *>{&name_, &save_, &card_, &advanced_, &chain_, &panel_, &amp_, &cab_, &volume_, &status_})
+  for (juce::Component *part : std::initializer_list<juce::Component *>{&name_, &save_, &card_, &advanced_, &chain_, &panel_, &amp_, &cab_, &volume_, &status_, &out_})
     all_.addAndMakeVisible(part);
   for (juce::Component *over : std::initializer_list<juce::Component *>{&adding_, &delay_, &presets_.list, &presets_.sheets}) all_.addChildComponent(over);
 
@@ -166,7 +167,8 @@ Main::Main(juce::PropertiesFile &settings, Sound &sound, juce::AudioDeviceManage
     cards_->addAudioCallback(&sound_);
   }
   refresh();
-  startTimerHz(10);
+  looked_ = juce::Time::getMillisecondCounterHiRes();
+  startTimerHz(30);
 }
 
 Main::~Main() {
@@ -190,6 +192,7 @@ void Main::place() {
   const auto put = [](juce::Component &part, Area area) { part.setBounds(area.toNearestInt()); };
   put(card_, {wide - 190, 12, 90, 30});
   put(advanced_, {wide - 98, 12, 82, 30});
+  put(out_, {wide - 394, 10, 198, 34});
   const float named = std::min(260.0f, juce::GlyphArrangement::getStringWidth(theme_.text(13), name_.getButtonText()) + 44);
   put(name_, {263, 13, named, 28});
   const float marked = mark_.isEmpty() ? 0 : juce::GlyphArrangement::getStringWidth(theme_.text(12), mark_) + 26;
@@ -232,12 +235,6 @@ void Main::draw(juce::Graphics &g) {
     else g.drawEllipse(x + .5f, 23.5f, 8, 8, 1.2f);
     theme_.write(g, mark_, theme_.text(12), colour, x + 14, 31, 160);
   }
-  if (muted()) {
-    const Area out(static_cast<float>(all_.getWidth()) - 394, 10, 198, 34);
-    g.setColour(juce::Colour(Theme::kError));
-    g.drawRoundedRectangle(out.reduced(.5f), 4, 1);
-    theme_.centred(g, "Muted", theme_.text(13, true), Theme::kError, out.getCentreX(), 32, 190);
-  }
   if (empty()) return;
   for (const auto &[name, area] : {std::pair{"SCOPE", scope_}, {"SPECTRUM", spectrum_}}) {
     theme_.panel(g, area);
@@ -254,6 +251,13 @@ void Main::refresh() {
     for (const Entry &each : rig().blocks())
       if (shown_ == kNothing && !paired(each.kind)) shown_ = each.id;
   if (open_ == kNothing) open_ = shown_;
+  const auto only = [this](Kind kind) { const Entry *its = rig().first(kind); return its == nullptr ? 0 : its->id; };
+  for (const auto &[which, id] : {std::pair<size_t, int>{Meters::card, shown_}, {Meters::amp, only(Kind::amp)}, {Meters::cab, only(Kind::cab)}}) {
+    if (rig().watched(which) == id) continue;
+    sound_.rig.watch(which, id);
+    meters_.turnTo(sound_.rig.chain, which);
+  }
+  out_.show(meters_.out, muted());
   showMark();
   chain_.refresh();
   panel_.show(shown_);
@@ -287,6 +291,15 @@ void Main::showStatus() {
 }
 
 void Main::timerCallback() {
+  const double now = juce::Time::getMillisecondCounterHiRes();
+  meters_.look(sound_.rig.chain, (now - looked_) / 1000);
+  looked_ = now;
+  out_.show(meters_.out, muted());
+  chain_.showClips(meters_.guitar.clips());
+  panel_.showLevels(meters_);
+  amp_.showLevels(meters_);
+  cab_.showLevels(meters_);
+  if (++beats_ % 3 != 0) return;
   sound_.rig.tidy();
   showStatus();
   lookAtLoad();
@@ -448,6 +461,15 @@ void Main::menu(int id, juce::Component &at) {
     bypass.addItem("Buffered bypass", true, its->buffered, does([id](Rig &rig) { rig.setBuffered(id, true); }));
     menu.addSubMenu(its->buffered ? "Bypass: buffered" : "Bypass: true", bypass);
   }
+  if (its->kind == Kind::pedal && its->problem.isEmpty()) {
+    juce::PopupMenu quality;
+    const juce::StringArray names = qualityNames();
+    const Quality now = shown(*its);
+    for (const Quality each : {Quality::usual, Quality::high, Quality::saver})
+      quality.addItem(names[static_cast<int>(each)] + (each == Quality::usual ? " (" + names[static_cast<int>(rig().quality())] + ")" : juce::String()),
+                      !its->onlyHigh() || each == now, each == now, does([id, each](Rig &rig) { rig.setQuality(id, each); }));
+    menu.addSubMenu("Quality: " + names[static_cast<int>(now)], quality);
+  }
   if (its->global) {
     juce::PopupMenu use;
     presets_.useMenu(use);
@@ -456,7 +478,7 @@ void Main::menu(int id, juce::Component &at) {
   menu.addSeparator();
   if (!builtIn(its->kind) && its->source.data != nullptr) presets_.keepMenu(menu, its->kind, its->source);
   if (its->kind == Kind::pedal && its->source.data != nullptr)
-    menu.addItem("Save this pedal as...", [this, source = its->source] {
+    menu.addItem("Export pedal...", [this, source = its->source] {
       choose({"Save " + source.name(), about(Shelf::pedals).pattern(), about(Shelf::pedals).lastFolder(), juce::File::getCurrentWorkingDirectory().getChildFile(source.called), true},
              [this, source](const juce::File &file) {
                if (!file.replaceWithData(source.data->getData(), source.data->getSize()))

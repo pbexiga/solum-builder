@@ -78,6 +78,14 @@ std::string renamedPedal(const juce::String &json, const juce::String &name) {
   throw std::runtime_error("This pedal file is damaged. Write it again from Solum Builder.");
 }
 
+static void checkCount(const PedalFile &pedal) {
+  size_t count = 0;
+  for (size_t k = 0; k < pedal.controls.size(); k++) count += static_cast<int>(k) != pedal.bypass && pedal.controls[k].kind != "footswitch";
+  if (count > kMostControls)
+    throw std::runtime_error("This pedal has " + std::to_string(count) + " knobs and switches, and the player shows " + std::to_string(kMostControls) +
+                             " at most. In Solum Builder, put fixed resistors in place of some, and write it again.");
+}
+
 PedalFile readPedal(const juce::String &json) {
   const juce::var from = juce::JSON::parse(json);
   const juce::String format = from["format"].toString();
@@ -91,11 +99,14 @@ PedalFile readPedal(const juce::String &json) {
         "solum live circuit.json --player pedal.solum");
   if (static_cast<int>(from["version"]) > kVersion)
     throw std::runtime_error("This pedal file is for a newer solum-player. Update the player.");
+  PedalFile out;
   try {
-    return read(from);
+    out = read(from);
   } catch (const json::Damaged &) {
     throw std::runtime_error("This pedal file is damaged. Write it again from Solum Builder.");
   }
+  checkCount(out);
+  return out;
 }
 
 }  // namespace player

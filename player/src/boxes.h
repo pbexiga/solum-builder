@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "desk.h"
+#include "in_out.h"
 #include "widgets.h"
 
 namespace player {
@@ -15,6 +16,7 @@ class Box : public juce::Component, public juce::SettableTooltipClient {
   void resized() override;
   void paint(juce::Graphics &g) override;
   void mouseDown(const juce::MouseEvent &e) override;
+  void showLevels(const Meters &meters);
   void aim(bool here) { aimed_ = here; repaint(); }  // a file is being dragged to it
 
  private:
@@ -30,6 +32,7 @@ class Box : public juce::Component, public juce::SettableTooltipClient {
   std::unique_ptr<Thrown> eq_;                   // an amp's
   std::unique_ptr<Foot> on_;
   std::unique_ptr<Dots> dots_;
+  std::unique_ptr<InOut> levels_;
   std::unique_ptr<juce::TextButton> first_, second_;  // Amp..., or what to do about a problem
 };
 

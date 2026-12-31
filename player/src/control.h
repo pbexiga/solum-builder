@@ -6,6 +6,9 @@
 
 namespace player {
 
+inline constexpr size_t kPage = 10;         // the most knobs and switches at a time on a pedal's card
+inline constexpr size_t kMostControls = 2 * kPage;  // and in all, but for footswitches: `MOST_CONTROLS` in solum/realtime/pedal.py
+
 struct Resistor {
   std::string name;  // in the element list
   // a knob's: evenly along its turn, from one end to the other. A switch's: at each position

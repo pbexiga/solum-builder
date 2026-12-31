@@ -512,7 +512,7 @@ def test_a_pedal_saved_out_of_a_preset_is_the_same_file(
     stocked: Player, files: dict[str, Path], tmp_path: Path
 ) -> None:
     out = tmp_path / "out.solum"
-    stocked.start(f"--file={out}", "--pick=Save this pedal as...", "--press=More")
+    stocked.start(f"--file={out}", "--pick=Export pedal...", "--press=More")
     assert out.read_bytes() == files["pedal"].read_bytes()
 
 

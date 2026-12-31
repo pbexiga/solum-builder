@@ -108,6 +108,8 @@ TOGGLE, SELECTOR, DIP, FOOT = ("toggle", 3), ("selector", 6), ("dip", 8), ("foot
         [],
         [TOGGLE],
         [TOGGLE] * 2,
+        [SELECTOR],
+        [SELECTOR, TOGGLE],
         [DIP, TOGGLE, SELECTOR],
         [FOOT] * 2,
         [TOGGLE, FOOT],
@@ -122,21 +124,45 @@ def test_any_number_of_controls_fits(
         pytest.skip("two pages: the next test")
     parts, _ = look(tmp_path, [made_up(sim, tmp_path, knobs, switches)])
     assert_in_place(parts, 1280, 780)
-    assert len(names(parts, "knob")) == knobs + 1  # and Volume
+    rotaries = sum(kind == "selector" for kind, _ in switches)  # turned as knobs are
+    assert len(names(parts, "knob")) == knobs + rotaries + 1  # and Volume
 
 
 def test_past_ten_controls_there_are_pages(sim: Simulator, tmp_path: Path) -> None:
-    block = made_up(sim, tmp_path, 9, [TOGGLE] * 3)
+    block = made_up(sim, tmp_path, 9, [TOGGLE] * 3 + [FOOT])
     first, _ = look(tmp_path, [block])
-    second, _ = look(tmp_path, [block], "--press=2")
-    for parts, knobs, switches in ((first, 9, ["Switch 0"]), (second, 0, ["Switch 1", "Switch 2"])):
+    second, _ = look(tmp_path, [block], "--press=Page", "--play=.3")
+    again, _ = look(tmp_path, [block], "--press=Page", "--play=.3", "--press=Page", "--play=.3")
+    for parts, knobs, switches in (
+        (first, 9, ["Switch 0", "Switch 3"]),
+        (second, 0, ["Switch 1", "Switch 2", "Switch 3"]),
+        (again, 9, ["Switch 0", "Switch 3"]),
+    ):
         assert_in_place(parts, 1280, 780)
         assert len(names(parts, "knob")) == knobs + 1
-        assert [n for n in names(parts, "button") if n.startswith("Switch")] == switches
-        assert "On" in names(parts, "button")
-        page = next(part["area"] for part in parts if part["name"] == "2")
-        take = next(part["area"] for part in parts if part["name"] == "Take out")
-        assert (page[1], page[3]) == (take[1], take[3])  # at the bottom, out of the art's way
+        shown = [n for n in names(parts, "button") if n.startswith("Switch")]
+        assert sorted(shown) == switches  # the drawn footswitch is on both
+        where = {part["name"]: part["area"] for part in parts}
+        assert where["Page"][3] <= where["On"][1] + 12  # over the footswitch's lamp
+        assert where["Take out"] == next(p["area"] for p in first if p["name"] == "Take out")
+
+
+def test_pages_are_dragged(sim: Simulator, tmp_path: Path) -> None:
+    """From between the knobs, as far as an eighth of the way; the ends give and come back."""
+    block = made_up(sim, tmp_path, 9, [TOGGLE] * 3)
+
+    def after(*drags: str) -> tuple[int, bool]:
+        parts, rig = look(tmp_path, [block], *drags)
+        assert rig["blocks"][0]["controls"] == look(tmp_path, [block])[1]["blocks"][0]["controls"]
+        return len(names(parts, "knob")) - 1, "Switch 1" in names(parts, "button")
+
+    first, second = (9, False), (0, True)
+    at = "--slide=100,384"  # between the rows
+    assert after(f"{at},-300") == second
+    assert after(f"{at},-40") == first
+    assert after(f"{at},300") == first
+    assert after(f"{at},-300", "--slide=400,330,300") == first  # past a switch's names
+    assert after("--hold=100,384,-300") == (9, True)  # both, side by side
 
 
 def test_what_is_pressed_and_turned_reaches_the_rig(sim: Simulator, tmp_path: Path) -> None:
@@ -144,13 +170,13 @@ def test_what_is_pressed_and_turned_reaches_the_rig(sim: Simulator, tmp_path: Pa
     blocks = [pedal(sim, "marshall-bluesbreaker-aion", tmp_path), amp()]
     _, rig = look(
         tmp_path, blocks, "--turn=Drive:0.8", "--press=Clipping", "--press=Gain 2", "--press=On",
-        "--press=CPU saver", "--turn=Output:-6", "--press=Amp on", "--turn=Volume:-20",
+        "--turn=Output:-6", "--press=Amp on", "--turn=Volume:-20",
     )  # fmt: skip
     ours, theirs = rig["blocks"]
     assert ours["controls"]["VR1"] == pytest.approx(0.8)
     assert ours["controls"]["SW1"] == 1
     assert ours["controls"]["SW3"] == 3  # 1 was on
-    assert (ours["on"], ours["quality"]) == (False, "cpu saver")
+    assert ours["on"] is False
     assert theirs["on"] is False
     assert theirs["controls"]["output"] == pytest.approx(-6)
     # Volume is the pedal's knob first, being the first of that name
@@ -240,20 +266,83 @@ def test_it_says_when_the_first_pedal_reacts_to_the_guitar(sim: Simulator, tmp_p
     assert said(fuzz | {"file": str(tmp_path / "old.solum")}) == ""
 
 
+def test_past_twenty_controls_a_pedal_isnt_opened(sim: Simulator, tmp_path: Path) -> None:
+    """Two pages are the most; its footswitches aren't counted."""
+    parts, _ = look(tmp_path, [made_up(sim, tmp_path, 18, [TOGGLE] * 2 + [FOOT])])
+    assert "Page" in names(parts, "button")
+    parts, _ = look(tmp_path, [made_up(sim, tmp_path, 18, [TOGGLE] * 3)])
+    assert "Page" not in names(parts, "button")
+
+
+def test_a_lever_goes_back_and_forth_and_its_names_are_pressed(
+    sim: Simulator, tmp_path: Path
+) -> None:
+    block = pedal(sim, "boss-ds1-aion", tmp_path)
+    parts, _ = look(tmp_path, [block])
+    ref = next(s["ref"] for s in json.loads(Path(block["file"]).read_text())["switches"]
+               if s["name"] == "Mode")  # fmt: skip
+
+    def after(*options: str) -> int:
+        _, rig = look(tmp_path, [block], *options)
+        return int(rig["blocks"][0]["controls"][ref])
+
+    press = "--press=Mode"
+    assert [after(*[press] * times) for times in range(5)] == [0, 1, 2, 1, 0]
+    left, top, _, bottom = next(part["area"] for part in parts if part["name"] == "Mode")
+    first = (top + bottom - 20 - 69) / 2 + 3 + 10  # the middle of the first name's row
+    names_at = [f"--click={left + 40},{round(first + 21 * k)}" for k in range(3)]
+    assert [after(press, each) for each in names_at] == [0, 1, 2]
+    assert after(f"--click={left + 12},{round(first + 42)}") == 1  # on the lever: a position on
+    assert after(f"--click={left + 150},{round(first + 42)}") == 0  # past the words
+
+
+def test_a_rotary_switch_is_turned(sim: Simulator, tmp_path: Path) -> None:
+    """From position to position; under its name the one it's in, which gives them all."""
+    block = made_up(sim, tmp_path, 3, [TOGGLE, SELECTOR])
+    parts, rig = look(tmp_path, [block], "--turn=Switch 1:3.4")
+    assert rig["blocks"][0]["controls"]["SW1"] == 3
+    assert "Switch 1, all positions" in names(parts, "button")
+    assert_in_place(parts, 1280, 780)
+    _, rig = look(tmp_path, [block], "--turn=Switch 1:99")
+    assert rig["blocks"][0]["controls"]["SW1"] == 5
+
+
+def quality(folder: Path, block: Json, *options: str, chain: str) -> tuple[str, list[str], str]:
+    """What the pedal has of its own, its menu's four lines, and what its card says of it."""
+    said = look_at(folder, [block], *options, "--press=More", quality=chain)
+    lines = said["menus"][-1].split("|")
+    three = next(k for k, line in enumerate(lines) if "Default (" in line)
+    own = said["rig"]["blocks"][0].get("quality", "default")
+    return (
+        own,
+        lines[three : three + 3],
+        "CPU saver" if "CPU saver" in names(said["parts"], "text") else "",
+    )
+
+
+def test_the_quality_is_in_the_pedals_menu(sim: Simulator, tmp_path: Path) -> None:
+    """All three, the one it has ticked; its card says only that it's in CPU saver."""
+    ts = pedal(sim, "ts808", tmp_path)
+    to = ("--pick=High fidelity", "--press=More")
+    assert quality(tmp_path, ts, chain="cpu saver") == (
+        "default", ["Default (CPU saver)*", "High fidelity", "CPU saver"], "CPU saver",
+    )  # fmt: skip
+    assert quality(tmp_path, ts, *to, chain="cpu saver") == (
+        "high fidelity", ["Default (CPU saver)", "High fidelity*", "CPU saver"], "",
+    )  # fmt: skip
+    back = ("--pick=Default (CPU saver)", "--press=More")
+    assert quality(tmp_path, ts, *to, *back, chain="cpu saver")[0] == "default"
+    assert quality(tmp_path, ts, chain="high fidelity")[2] == ""
+
+
 def test_a_pedal_that_cant_take_cpu_saver_isnt_offered_it(sim: Simulator, tmp_path: Path) -> None:
     ts = pedal(sim, "ts808", tmp_path)
     only_high = json.loads(Path(ts["file"]).read_text()) | {"cpu_saver": False}
     (tmp_path / "high.solum").write_text(json.dumps(only_high))
-
-    def offered(block: Json) -> list[bool]:
-        parts, _ = look(tmp_path, [block])
-        return [
-            next(part["enabled"] for part in parts if part["name"] == name)
-            for name in ("Default", "High fidelity", "CPU saver")
-        ]
-
-    assert offered(ts) == [True, True, True]
-    assert offered(ts | {"file": str(tmp_path / "high.solum")}) == [False, True, False]
+    high = ts | {"file": str(tmp_path / "high.solum")}
+    assert quality(tmp_path, high, chain="cpu saver")[1:] == (
+        ["-Default (CPU saver)", "High fidelity*", "-CPU saver"], "",
+    )  # fmt: skip
 
 
 def test_a_pedal_that_reacts_says_whether_it_loads_the_guitar(

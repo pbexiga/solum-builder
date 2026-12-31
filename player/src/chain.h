@@ -9,6 +9,7 @@
 #include "block.h"
 #include "doubler.h"
 #include "levels.h"
+#include "loudness.h"
 #include "team.h"
 
 namespace player {
@@ -127,6 +128,24 @@ class Chain {
   void setPrompt(bool on) { prompt_ = on; }
   int latency() const { return wirings_[0].latency(prompt_); }  // samples, once up and back
 
+  // How loud it has been, for the window: the guitar as the sound card gives it and what the card is
+  // to be given, both of its full scale (`out` can pass 1, where it's cut); and what goes into each
+  // block that's watched and comes out of it, in volts.
+  struct Side {
+    Peak peak;
+    Loudness loudness;
+  };
+  struct Watched {
+    std::atomic<const Block *> block{nullptr};  // null: none. Any thread; it's never looked into
+    Side in, after;
+  };
+  static constexpr size_t kWatched = 3;
+  struct Heard {
+    Peak guitar, out;
+    std::array<Watched, kWatched> blocks;
+  };
+  Heard heard;
+
   // For the audio thread. Never louder than full scale. With a team, so many threads of it work
   // out the blocks: the same sound, but for the amp's rounding in smaller pieces.
   void process(const float *in, float *out, int n, Team *team = nullptr, int threads = 1);
@@ -157,7 +176,7 @@ class Chain {
     bool readyFor(int slot) const { return !changing() && ways_[now_].stretch.holds(slot); }
     void follow(const Slots &from, const Slots &to);  // the same way through another list
     void begin(const double *x, int n);
-    void stage(const Slots &slots, int slot, int at, int n);
+    void stage(const Slots &slots, int slot, int at, int n, Watched *watched);  // `watched`: null when it isn't
     void end(double *x, int n);
     int latency(bool prompt) const { return ways_[0].ends.latency(prompt); }
 

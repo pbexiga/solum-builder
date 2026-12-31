@@ -3,6 +3,7 @@
 #pragma once
 #include <juce_audio_devices/juce_audio_devices.h>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -15,6 +16,8 @@ namespace player {
 class MadeUpCard : public juce::AudioIODevice, private juce::Thread {
  public:
   static inline std::atomic<float> peak{0};  // of what it was given, since it was last put to 0
+
+  static inline std::atomic<float> loud{1};  // how much harder it plays; its input takes 1 at most
 
   explicit MadeUpCard(const juce::String &called) : AudioIODevice(called, "Made up"), Thread("made-up card") {}
   ~MadeUpCard() override { close(); }
@@ -70,7 +73,7 @@ class MadeUpCard : public juce::AudioIODevice, private juce::Thread {
     for (juce::int64 at = 0; !threadShouldExit();) {
       for (float &x : in) {
         const double t = static_cast<double>(at++ % static_cast<int>(rate_ / 4)) / rate_;
-        x = static_cast<float>(.3 * std::exp(-4 * t) * std::copysign(1.0, std::sin(2 * juce::MathConstants<double>::pi * 82.4 * t)));
+        x = std::clamp(static_cast<float>(loud * .3 * std::exp(-4 * t) * std::copysign(1.0, std::sin(2 * juce::MathConstants<double>::pi * 82.4 * t))), -1.0f, 1.0f);
       }
       callback_->audioDeviceIOCallbackWithContext(ins, 1, outs, 2, buffer_, {});
       for (const float x : left) peak = std::max(peak.load(), std::abs(x));

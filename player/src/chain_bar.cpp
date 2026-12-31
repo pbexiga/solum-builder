@@ -5,6 +5,7 @@
 
 #include "art.h"
 #include "built_in.h"
+#include "calm.h"
 #include "echo.h"
 #include "widgets.h"
 
@@ -92,6 +93,7 @@ class ChainBar::Tile : public juce::Button {
   }
 
   juce::String getTooltip() override {
+    if (id == kGuitar && bar_.clips_) return "Your guitar is too loud for the sound card's input, which cuts its peaks off: turn the input's gain down";
     const int share = juce::roundToInt(100 * bar_.desk_.rig().share(id));
     return Button::getTooltip() + (share > 0 ? ". It takes " + juce::String(share) + " % of the time there is" : juce::String());
   }
@@ -123,9 +125,11 @@ class ChainBar::Tile : public juce::Button {
     const Volume &volume = *bar_.volume_;
     for (const float r : {23.0f, 14.3f, 6.5f}) {
       if (volume.isVisible()) break;
-      g.setColour(juce::Colour(r > 20 && !over ? Theme::kText2 : r > 7 && r < 20 ? Theme::kLine : Theme::kText));
-      g.drawEllipse(juce::Rectangle<float>(2 * r, 2 * r).withCentre({x(), kWire}), 1.2f);
+      g.setColour(juce::Colour(bar_.clips_ && r > 20 ? Theme::kError : r > 20 && !over ? Theme::kText2 : r > 7 && r < 20 ? Theme::kLine : Theme::kText));
+      g.drawEllipse(juce::Rectangle<float>(2 * r, 2 * r).withCentre({x(), kWire}).expanded(r * bar_.swelling(id)), 1.2f);
     }
+    if (bar_.pointed_ == id && calm() && !open()) theme.focus(g, juce::Rectangle<float>(52, 52).withCentre({x(), kWire}));
+    if (bar_.clips_) return names(g, "Guitar", juce::String::charToString(0x25b2) + " Input clips", Theme::kText, Theme::kError);
     names(g, "Guitar", guitar.buffered() ? "Buffered" : volume.isMouseOverOrDragging() ? volume.figure() : guitar.its().name, Theme::kText, Theme::kText2);
   }
 
@@ -135,7 +139,8 @@ class ChainBar::Tile : public juce::Button {
     const bool passed = its.out || its.problem.isNotEmpty();
     const float in = passed ? kRoom + kInside : 0;
     const float size = std::min(kTile, bar_.pitch_ - (passed ? 2 * in + 6 : 12));
-    const auto box = juce::Rectangle<float>(size, size).withCentre({x(), kWire});
+    const bool pointed = bar_.pointed_ == id;
+    const auto box = juce::Rectangle<float>(size, size).withCentre({x(), kWire}).expanded(size * bar_.swelling(id) / 2);
     const art::Look look = art::lookOf(its);
     const bool muted = bar_.desk_.rig().muted(id), on = its.on && !its.out && its.problem.isEmpty() && !muted;
     const juce::uint32 wrong = its.problem.isNotEmpty() ? Theme::kWarning : Theme::kError;
@@ -146,7 +151,7 @@ class ChainBar::Tile : public juce::Button {
     else if (its.out) theme.dashed(g, dashes, Theme::kText3);
     theme.tile(g, box, art::colourOf(look), on, builtIn(its.kind));
     art::icon(g, box.reduced(size / 13), look, juce::Colour(on ? Theme::kBack : Theme::kText3));
-    if ((over || hasKeyboardFocus(true)) && !open()) theme.focus(g, box.expanded(2));  // the open one is marked already
+    if ((over || hasKeyboardFocus(true) || (pointed && calm())) && !open()) theme.focus(g, box.expanded(2));  // the open one is marked already
     const juce::String mark = juce::String::charToString(0x25b2) + " ";
     const juce::String state = its.missing                  ? mark + "Not found"
                                : its.problem.isNotEmpty()   ? mark + "Can't be played"
@@ -210,6 +215,40 @@ void ChainBar::refresh() {
   place();
 }
 
+void ChainBar::pointOut(int id) {
+  pointed_ = id;
+  swells_ = 0;
+  since_ = juce::Time::getMillisecondCounterHiRes();
+  startTimerHz(60);
+  swell();
+}
+
+void ChainBar::timerCallback() {
+  swells_ = (juce::Time::getMillisecondCounterHiRes() - since_) / 1000 / Theme::kSwells;
+  if (swells_ >= 1) {
+    pointed_ = 0;
+    stopTimer();
+  }
+  swell();
+}
+
+float ChainBar::swelling(int id) const {
+  return pointed_ == id && !calm() ? Theme::kSwell * static_cast<float>(std::sin(juce::MathConstants<double>::pi * swells_)) : 0;
+}
+
+void ChainBar::swell() {
+  const float size = 1 + swelling(kGuitar);
+  volume_->setTransform(juce::AffineTransform::scale(size, size, 56, kWire));
+  repaint();
+}
+
+void ChainBar::showClips(bool clips) {
+  if (clips == clips_) return;
+  clips_ = clips;
+  guitar_->setDescription(clips ? "Input clips" : "");
+  guitar_->repaint();
+}
+
 void ChainBar::look() {
   for (const auto &each : tiles_) each->look();
 }
@@ -235,6 +274,7 @@ void ChainBar::place() {
     if (dragged_ != nullptr && at == to_) at++;  // the space it would go in
     // the open one has its name even when there's no room for the others'
     const bool open = tile->id == desk_.open();
+    tile->setToggleState(open, juce::dontSendNotification);
     put(*tile, middle(at++), open ? std::max(pitch_, kNamed) : pitch_);
     if (open) tile->toFront(false);
   }

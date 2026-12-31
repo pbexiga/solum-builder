@@ -120,7 +120,7 @@ A preset has everything in it, so it opens on any computer with solum-player.
 | `tank` | where a reverb's sound goes round and dies away: Decay, Tone, Pre-delay, Swell and Motion |
 | `spring` | the spring reverb's own way of doing that |
 | `filters` | the bands of any equaliser: that one's, the amp's five sliders and the cab's two cuts (D-1032) |
-| `levels.h` | volts and dBu, a gain that moves smoothly |
+| `levels.h`, `loudness.h` | volts and dBu, a gain that moves smoothly, the highest peak; how loud a sound is to the ear (D-1052) |
 | `team` | the chain's blocks shared between cores within the buffer (D-1035) |
 | `load.h` | what it costs, when it's too much, how many cores it needs (D-1036) |
 | `trial` | what a chain would cost, before it's played |
@@ -145,8 +145,10 @@ A preset has everything in it, so it opens on any computer with solum-player.
 | `add_block` | the boxes of what can be added: in the window under the +, in an empty player, and the pedal's alone when only that is missing |
 | `calm` | whether the system asks for no motion (`calm.mm` on a Mac) |
 | `layout` | where any number of knobs and switches stand in a panel |
-| `quality.h` | a pedal's own quality, chosen on the pedal and in *Advanced* |
-| `widgets` | a knob, a fader, the drawn switches, a footswitch |
+| `quality.h` | a pedal's own quality, chosen in its menu and in *Advanced* |
+| `meters.h` | what the window makes of the levels: how the bars fall, how long a peak stands |
+| `in_out`, `out_meter` | the In and Out of a card; the main out's meter in the top bar (D-1052) |
+| `widgets` | a knob, a fader, the drawn switches, a rotary's stepped knob, a footswitch, the pages' pill |
 | `theme`, `art` | every colour, letter and shape (another theme is another one of these); a type's colour, art and icon |
 | `render` | `solum-player-render`: a WAV through the same rig, with no sound card, and changes made to it on the way |
 | `look` | `solum-player-look`: a picture of the window with a rig in it, and what's where, with no screen: for the tests and the guide. `made_up_card.h` is the sound card it can play on |

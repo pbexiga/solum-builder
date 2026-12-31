@@ -275,9 +275,11 @@ void Chain::Wiring::stage(const Slots &slots, int slot, int at, int n, Watched *
     leads[k] = {in ? way.doubled + 2 * at : way.x + at, in ? 2 : 1, static_cast<int>(which[k]), its.prompt, guitar_ + at};
   }
   // while the way changes both have the same sound
+  const bool taped = watched != nullptr && watched->taped;  // both or neither
   const auto hear = [&](Side &side) {
     side.peak.see(leads[0].x, n * leads[0].times);
     side.loudness.hear(leads[0].x, n, leads[0].times);
+    if (taped) side.tape.write(leads[0].x, n, leads[0].times);
   };
   if (watched != nullptr) hear(watched->in);
   slots[static_cast<size_t>(slot)]->process(leads, count, news_ + at, n);
@@ -467,6 +469,7 @@ void Chain::process(double *x, int n) {
   }
   if (!another) takeSlots();
   volts_.process(x, n);
+  if (heard.guitarTaped) heard.guitarTape.write(x, n, 1);
   if (another) cross(x, n);
   else play(playing_, *heard_, wirings_[wired_], x, n);
   mute_.process(x, n);
@@ -485,6 +488,7 @@ void Chain::process(const float *in, float *out, int n, Team *team, int threads)
     process(x, part);
     started_ = true;
     heard.out.see(x, part);
+    if (heard.outTaped) heard.outTape.write(x, part, 1);
     for (int j = 0; j < part; j++)
       out[done + j] = std::isfinite(x[j]) ? static_cast<float>(std::clamp(x[j], -1.0, 1.0)) : 0;
   }

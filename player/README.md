@@ -1,6 +1,6 @@
 # solum-player
 
-Plays a pedal drawn in Solum Builder live: guitar in, any chain of pedals, a NAM amp, a cab and EQs, out. It isn't released yet: the scope and spectrum, the tuner and more are still to come. The pedals are played by [solum-engine](../engine/README.md); there's no Python in the player.
+Plays a pedal drawn in Solum Builder live: guitar in, any chain of pedals, a NAM amp, a cab and EQs, out. It isn't released yet: the tuner and more are still to come. The pedals are played by [solum-engine](../engine/README.md); there's no Python in the player.
 
 ## Building it
 
@@ -93,6 +93,8 @@ A preset has everything in it, so it opens on any computer with solum-player.
 - **When it's too much:** *Nearly full* in amber, *Breaking up* in red, and if it goes on the player fades the sound out and says so. A larger buffer, *CPU saver*, or fewer pedals help, and so can another order: a compressor costs less first than last. Hold the mouse over a block to see what it takes.
 - **A preset that wouldn't keep up here** asks before it opens. The first time a long one is opened takes a moment more, as it's timed.
 
+**Scope and spectrum:** the chosen block or the *Main out*. The scope has what goes into a block (thin) and what comes out, the spectrum what comes out. The scope's scale is written over it, for one square of its grid. In the spectrum, *Peaks* leaves a line where each frequency has just been, and *Full range* shows 20 Hz to 20 kHz, for hum and fizz. The power button closes either to a bar, and then it costs nothing.
+
 **Advanced:** the whole chain's quality, *High fidelity* or *CPU saver*, and each pedal's own, which can be set on the pedal too, all saved with the preset; and what stays with this computer. **Processor cores** is best left at *Automatic*: a heavy chain is shared between two or three, with the same sound and delay. The system has to give them the priority that sound needs. On Linux that's `rtkit`, which desktops with PipeWire have, for a player started from the desktop, not over ssh. A Mac gives it by itself, and only its performance cores count. Without that priority the player uses one core and says so there.
 - **Low latency** (on unless you turn it off): pedals in *High fidelity* add 0.06 ms of delay instead of 0.65, however many there are in a row. The very highest treble, above 10 kHz, comes a touch later than the rest. Turn it off if you're recording and will blend the sound with a clean track of the same guitar: every frequency is then delayed exactly the same, so the two can be lined up. It's kept with this computer, not in the preset.
 
@@ -148,7 +150,9 @@ A preset has everything in it, so it opens on any computer with solum-player.
 | `quality.h` | a pedal's own quality, chosen in its menu and in *Advanced* |
 | `meters.h` | what the window makes of the levels: how the bars fall, how long a peak stands |
 | `in_out`, `out_meter` | the In and Out of a card, lying down or upright; the main out's meter, beside Volume (D-1052) |
-| `widgets` | a knob, a fader, the drawn switches, a rotary's stepped knob, a footswitch, the pages' pill |
+| `views` | the scope and the spectrum: what each shows, their grids, closing to a bar (D-1053) |
+| `tape.h`, `spectrum` | the sound as it was a moment ago, copied for them; how loud it is at each frequency, and its held peaks |
+| `widgets` | a knob, a fader, the drawn switches, a rotary's stepped knob, a footswitch, the pages' pill, a part that moves with the sound (`Moving`) |
 | `theme`, `art` | every colour, letter and shape (another theme is another one of these); a type's colour, art and icon |
 | `render` | `solum-player-render`: a WAV through the same rig, with no sound card, and changes made to it on the way |
 | `look` | `solum-player-look`: a picture of the window with a rig in it, and what's where, with no screen: for the tests and the guide. `made_up_card.h` is the sound card it can play on |

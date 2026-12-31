@@ -2,6 +2,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include "meters.h"
+#include "widgets.h"
 
 namespace player {
 
@@ -12,15 +13,23 @@ class InOut : public juce::Component, public juce::SettableTooltipClient {
  public:
   explicit InOut(const juce::String &line);  // what the line is
   void show(const Meters::Levels &levels, double most);  // `most`: for what goes in
-  void paint(juce::Graphics &g) override;
+  void resized() override;
+  void paint(juce::Graphics &g) override;  // the words: the bars are parts of their own
 
  private:
   static constexpr double kLeast = .01, kMost = 20;  // volts, at the bars' ends
   static float along(double volts);  // 0 to 1
+  bool up() const { return getHeight() > getWidth(); }  // upright, side by side
   struct One {
     float loud = 0, peak = 0, line = 0;
   };
-  One in_, after_;
+  struct Bar {
+    Moving part{[this](juce::Graphics &g, juce::Rectangle<float>) { themeOf(part).level(g, area, at.loud, at.peak, at.line); }};
+    One at;
+    juce::Rectangle<float> area;  // its line is a little longer
+    void place(juce::Rectangle<float> where);
+    void show(One next);  // drawn again only when it can be seen: half a pixel or more
+  } in_, after_;
 };
 
 }  // namespace player

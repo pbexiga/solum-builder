@@ -138,7 +138,7 @@ void Status::paint(juce::Graphics &g) {
 
 Main::Main(juce::PropertiesFile &settings, Sound &sound, juce::AudioDeviceManager *cards, const juce::File &library)
     : settings_(settings), sound_(sound), cards_(cards),
-      presets_(*this, sound.rig, settings, library, settings.getFile().getParentDirectory()), status_(sound) {
+      presets_(*this, sound.rig, settings, library, settings.getFile().getParentDirectory()), views_(*this, sound.rig.chain, settings), status_(sound) {
   setLookAndFeel(&theme_);
   juce::LookAndFeel::setDefaultLookAndFeel(&theme_);  // for the menus and what's asked
   for (juce::TextButton *each : {&card_, &advanced_}) each->getProperties().set("quiet", true);
@@ -150,7 +150,7 @@ Main::Main(juce::PropertiesFile &settings, Sound &sound, juce::AudioDeviceManage
   card_.onClick = [this] { openSoundCard(); };
   status_.askedDelay = [this] { delay_.open(true); };
   addAndMakeVisible(all_);
-  for (juce::Component *part : std::initializer_list<juce::Component *>{&name_, &save_, &card_, &advanced_, &chain_, &panel_, &amp_, &cab_, &volume_, &status_})
+  for (juce::Component *part : std::initializer_list<juce::Component *>{&name_, &save_, &card_, &advanced_, &chain_, &panel_, &views_, &amp_, &cab_, &volume_, &status_})
     all_.addAndMakeVisible(part);
   for (juce::Component *over : std::initializer_list<juce::Component *>{&adding_, &delay_, &presets_.list, &presets_.sheets}) all_.addChildComponent(over);
 
@@ -201,12 +201,11 @@ void Main::place() {
   const float top = kTop + kBar + kGap, boxes = high - kStatus - kGap - kBoxes;
   put(adding_, {0, 0, wide, high});
   adding_.hang(chain_.plus().x, {0, kTop + kBar, wide, high - kStatus - kTop - kBar});
-  for (juce::Component *part : std::initializer_list<juce::Component *>{&amp_, &cab_, &volume_}) part->setVisible(!empty());
+  for (juce::Component *part : std::initializer_list<juce::Component *>{&views_, &amp_, &cab_, &volume_}) part->setVisible(!empty());
   if (empty()) put(panel_, {kEdge, top, wide - 2 * kEdge, high - kStatus - kGap - top});
   else put(panel_, {kEdge, top, kPanelWide, boxes - kGap - top});
-  const float right = kEdge + kPanelWide + kGap, each = (boxes - 2 * kGap - top) / 2;
-  scope_ = {right, top, wide - kEdge - right, each};
-  spectrum_ = scope_.translated(0, each + kGap);
+  const float right = kEdge + kPanelWide + kGap;
+  put(views_, {right, top, wide - kEdge - right, boxes - kGap - top});
   put(amp_, {kEdge, boxes, kAmpWide, kBoxes});
   put(cab_, {kEdge + kAmpWide + kGap, boxes, kCabWide, kBoxes});
   const float last = kEdge + kAmpWide + kCabWide + 2 * kGap;
@@ -234,13 +233,6 @@ void Main::draw(juce::Graphics &g) {
     else g.drawEllipse(x + .5f, 23.5f, 8, 8, 1.2f);
     theme_.write(g, mark_, theme_.text(12), colour, x + 14, 31, 160);
   }
-  if (empty()) return;
-  for (const auto &[name, area] : {std::pair{"SCOPE", scope_}, {"SPECTRUM", spectrum_}}) {
-    theme_.panel(g, area);
-    theme_.write(g, name, theme_.title(13, false).withExtraKerningFactor(.08f), Theme::kText2, area.getX() + 20,
-                 area.getY() + 26, 200);
-    theme_.centred(g, "Not built yet", theme_.text(12), Theme::kText3, area.getCentreX(), area.getCentreY() + 4, 200);
-  }
 }
 
 void Main::refresh() {
@@ -260,6 +252,7 @@ void Main::refresh() {
   showMark();
   chain_.refresh();
   panel_.show(shown_);
+  views_.refresh(shown_);
   amp_.refresh();
   cab_.refresh();
   volume_.refresh();
@@ -292,6 +285,7 @@ void Main::showStatus() {
 void Main::timerCallback() {
   const double now = juce::Time::getMillisecondCounterHiRes();
   meters_.look(sound_.rig.chain, (now - looked_) / 1000);
+  views_.look((now - looked_) / 1000);
   looked_ = now;
   volume_.showOut(meters_.out, muted());
   chain_.showClips(meters_.guitar.clips());

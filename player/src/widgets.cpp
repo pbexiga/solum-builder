@@ -50,10 +50,11 @@ class Lever : public Thrown {
   };
 
   int count() const { return control_.positions.size(); }
+  bool small() const { return names_ == Names::across && getHeight() < 22; }
   float row() const { return names_ == Names::beside ? 21.0f : 17.0f; }
   Area slot() const {
     const float height = row() * static_cast<float>(count()) + 6, wide = static_cast<float>(getWidth());
-    if (names_ == Names::across) return {0, static_cast<float>(getHeight()) / 2 - 8.5f, 36, 17};
+    if (names_ == Names::across) return Area(0, static_cast<float>(getHeight()) / 2 - (small() ? 8 : 8.5f), small() ? 30.0f : 36.0f, small() ? 16.0f : 17.0f);
     if (names_ == Names::only) return {wide / 2 - 8.5f, 4, 17, 36};
     if (names_ == Names::beside) return {0, (static_cast<float>(getHeight()) - 20 - height) / 2, 24, height};
     return {wide / 2 - 10, static_cast<float>(getHeight()) - 40 - height, 20, height};
@@ -80,7 +81,8 @@ class Lever : public Thrown {
     theme.lever(g, in, count(), at(), across ? at() > 0 : names_ != Names::only || at() == 0);
     if (over || press_.hasKeyboardFocus(true)) theme.focus(g, in);
     if (across) {
-      theme.write(g, control_.name, theme.text(13), at() > 0 ? Theme::kText : Theme::kText2, in.getRight() + 9, in.getCentreY() + 4.5f, wide - in.getRight() - 9);
+      const float gap = small() ? 6 : 9;
+      theme.write(g, control_.name, theme.text(small() ? 12.0f : 13.0f), at() > 0 ? Theme::kText : Theme::kText2, in.getRight() + gap, in.getCentreY() + 4.5f, wide - in.getRight() - gap);
     } else if (names_ == Names::only) {
       theme.centred(g, position(), theme.text(11), at() == 0 ? Theme::kText : Theme::kText2, wide / 2, in.getBottom() + 29, wide);
     } else if (names_ == Names::beside) {
@@ -482,6 +484,17 @@ void Dots::paintButton(juce::Graphics &g, bool over, bool) {
   const Point middle = getLocalBounds().toFloat().getCentre();
   for (const float x : {-6.0f, 0.0f, 6.0f}) g.fillEllipse(Area(3.4f, 3.4f).withCentre(middle.translated(x, 0)));
   if (hasKeyboardFocus(true)) themeOf(*this).focus(g, getLocalBounds().toFloat());
+}
+
+Moving::Moving(std::function<void(juce::Graphics &, juce::Rectangle<float>)> draw) : draw_(std::move(draw)) {
+  setOpaque(true);
+  setInterceptsMouseClicks(false, false);
+}
+
+void Moving::paint(juce::Graphics &g) {
+  g.fillAll(juce::Colour(Theme::kPanel));
+  g.setOrigin(-getPosition());
+  draw_(g, getBounds().toFloat());
 }
 
 OneOf::OneOf(const juce::StringArray &names, bool down, std::function<void(int)> chosen) : down_(down) {

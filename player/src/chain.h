@@ -10,6 +10,7 @@
 #include "doubler.h"
 #include "levels.h"
 #include "loudness.h"
+#include "tape.h"
 #include "team.h"
 
 namespace player {
@@ -134,14 +135,18 @@ class Chain {
   struct Side {
     Peak peak;
     Loudness loudness;
+    Tape tape;  // the sound itself, while `taped`
   };
   struct Watched {
     std::atomic<const Block *> block{nullptr};  // null: none. Any thread; it's never looked into
+    std::atomic<bool> taped{false};
     Side in, after;
   };
   static constexpr size_t kWatched = 3;
   struct Heard {
     Peak guitar, out;
+    Tape guitarTape, outTape;  // in volts; of the card's full scale
+    std::atomic<bool> guitarTaped{false}, outTaped{false};
     std::array<Watched, kWatched> blocks;
   };
   Heard heard;

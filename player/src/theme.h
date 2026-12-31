@@ -23,6 +23,10 @@ class Theme : public juce::LookAndFeel_V4 {
   static constexpr double kSwells = .4;
   static constexpr float kSwell = .16f;
 
+  static constexpr double kViewSlides = .16;  // a view closing or opening, in seconds
+  static constexpr float kGrid = .55f;        // of kLine, behind their curves
+  static constexpr float kStillArt = .26f;    // how strong the art is where both are closed
+
   static constexpr float kFaderThumb = 10;  // a fader's, along its way
 
   // Letters, by their size in pixels.
@@ -52,6 +56,11 @@ class Theme : public juce::LookAndFeel_V4 {
   void mute(juce::Graphics &g, juce::Point<float> centre, bool on, bool over) const;  // its button, lamp and word
   // How loud, lying down, or upright in an area that is: to `full`, its highest a mark at `highest`; a line at `line`, amber with the mark that has passed it. All 0 to 1.
   void level(juce::Graphics &g, juce::Rectangle<float> area, float full, float highest, float line) const;
+  // A view's curve, by its height at even steps across `area`; `main`: the one to look at. They're drawn 15 times a second.
+  void trace(juce::Graphics &g, juce::Rectangle<float> area, const std::vector<float> &heights, juce::Colour colour, bool main) const;
+  void fill(juce::Graphics &g, juce::Rectangle<float> area, const std::vector<float> &heights, juce::Colour colour) const;  // under it
+  void grid(juce::Graphics &g, juce::Rectangle<float> area, const std::vector<float> &upright, const std::vector<float> &level) const;  // lines so far in, and so far down
+  void power(juce::Graphics &g, juce::Point<float> centre, bool on, bool over) const;
   void lamp(juce::Graphics &g, juce::Point<float> centre, bool on) const;
   void footswitch(juce::Graphics &g, juce::Point<float> centre, float radius, bool over) const;
   // A switch's slot with its lever at one of `places`, from the top, or from the left when it lies down.

@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "chain.h"
+#include "eq.h"
 #include "guitar.h"
 #include "pedal.h"
 #include "pedal_file.h"
@@ -39,6 +40,7 @@ struct Entry {
   bool out = false;      // taken out: the sound goes past it, whatever `on` says
   bool buffered = false;  // a pedal bypassed: with a buffer, or true bypass
   Quality quality = Quality::usual;  // a pedal's
+  EqView view;           // an EQ's
   int bypass = -1;       // the control that is the circuit's own bypass, or -1
   int bypassed = 1;      // that one's position where the pedal is bypassed
   int placeFor(bool isOn) const { return isOn ? 1 - bypassed : bypassed; }
@@ -117,6 +119,7 @@ class Rig {
   void switchOn(int id, bool on);
   void takeOut(int id, bool out);
   void setBuffered(int id, bool buffered);
+  void setView(int id, const EqView &view);  // an EQ's
   void setQuality(int id, Quality quality);
 
   const Guitar &guitar() const { return guitar_; }

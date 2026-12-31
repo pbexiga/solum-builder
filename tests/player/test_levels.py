@@ -36,7 +36,7 @@ def middle(said: Json, name: str) -> str:
     return f"{(left + right) // 2},{(top + bottom) // 2}"
 
 
-AMP, CAB, PANEL = "200,590", "750,590", "300,250"  # by their names, on their cards
+AMP, CAB, PANEL = "200,590", "750,590", "400,515"  # where there's nothing on their cards
 
 
 def test_only_the_chain_chooses(tmp_path: Path) -> None:
@@ -63,6 +63,20 @@ def test_a_control_on_a_card_points_nothing_out(tmp_path: Path) -> None:
         said = look_at(tmp_path, blocks, f"--click={middle(before, control)}")
         assert said["pointed"] == [0], control
         assert lit(said) == lit(before)
+
+
+def test_nor_does_anything_on_the_large_card(tmp_path: Path) -> None:
+    """The EQ's graph is a control too, where it has no point as well (D-1054)."""
+    graph = ("300,250", "302,328", "400,420")
+    for blocks, names in (
+        ([{"kind": "eq"}, amp()], ("Mid band", "Flat", "EQ: Peaks")),
+        ([{"kind": "gate"}, amp()], ("Threshold",)),
+    ):
+        before = look_at(tmp_path, blocks)
+        there = [middle(before, name) for name in names]
+        for at in (*there, *(graph if "Flat" in names else ())):
+            said = look_at(tmp_path, blocks, f"--press={before['heard'][1]}", f"--click={at}")
+            assert said["pointed"] == [0], (names, at)
 
 
 def test_a_right_click_on_a_card_is_its_menu(tmp_path: Path) -> None:

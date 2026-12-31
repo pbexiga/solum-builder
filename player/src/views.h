@@ -14,7 +14,7 @@ namespace player {
 
 // What there is to see, and which of it.
 struct Seen {
-  Tape *in = nullptr, *after = nullptr;  // `in`: for the scope; null when there's one line only
+  const Tape *in = nullptr, *after = nullptr;  // `in`: for the scope; null when there's one line only
   double full = 1;                       // of what they hold, for the spectrum
   bool main = false;                     // the main out
   juce::Colour colour;                   // of what comes out
@@ -112,8 +112,7 @@ class SpectrumView : public View {
   void placeMore(float right) override;
   void drawAround(juce::Graphics &g, juce::Rectangle<float> area) override;
   juce::Rectangle<float> picture() const override;
-  template <class Does> void hertz(Does does) const;  // each that's marked: how far across, and its word
-  std::vector<float> curve(const Spectrum::Curve &of, juce::Rectangle<float> area) const;
+  Across across() const { return {wide_}; }
   Spectrum after_;
   bool peaks_, wide_;
 };
@@ -124,6 +123,9 @@ class Views : public juce::Component, private juce::Timer {
   Views(Desk &desk, Chain &chain, juce::PropertiesFile &settings);
   // The block chosen or how it's set has changed. `shown`: the one on the large card.
   void refresh(int shown);
+  // Another picture has to have the sound too: what comes out of the block on the large card, or the
+  // main out. From the next `refresh` on.
+  void need(bool card, bool out) { cardToo_ = card; outToo_ = out; }
   void look(double passed);
   void resized() override;
   void paint(juce::Graphics &g) override;
@@ -138,8 +140,8 @@ class Views : public juce::Component, private juce::Timer {
   Desk &desk_;
   Chain &chain_;
   int shown_ = kNothing, open_ = kNothing;
-  std::uint64_t last_ = 0;   // samples of the main out
-  double silent_ = 0;        // seconds since there was another
+  Playing playing_;
+  bool cardToo_ = false, outToo_ = false;
   double scopeWaits_ = 0, spectrumWaits_ = 0;  // seconds since each was drawn
   bool scopesTurn_ = false;
   std::array<float, 2> way_{1, 1}, from_{1, 1};

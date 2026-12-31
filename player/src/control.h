@@ -35,6 +35,10 @@ struct Control {
   void ohmsAt(double place, std::vector<double> &ohms) const;
 };
 
+// Where they are, by their `ref`; and put there again, those that `saved` has.
+juce::var placesOf(const std::vector<Control> &controls);
+void putPlaces(const juce::var &saved, std::vector<Control> &controls);
+
 // From a file's JSON. They throw json::Damaged.
 Control readKnob(const juce::var &from, double at);
 Control readSwitch(const juce::var &from);

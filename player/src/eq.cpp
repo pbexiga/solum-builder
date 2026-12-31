@@ -19,7 +19,21 @@ Control control(const char *ref, const char *name, const char *unit, double low,
 
 }  // namespace
 
+juce::var EqView::said() const {
+  auto *out = new juce::DynamicObject();
+  out->setProperty("spectrum", spectrum);
+  out->setProperty("peaks", peaks);
+  out->setProperty("full range", wide);
+  return out;
+}
+
+EqView EqView::read(const juce::var &from, EqView otherwise) {
+  return {from.getProperty("spectrum", otherwise.spectrum), from.getProperty("peaks", otherwise.peaks), from.getProperty("full range", otherwise.wide)};
+}
+
 std::vector<Control> Eq::controls() {
+  Control flat = control("flat", "Flat", "", 0, 1, 0);
+  flat.positions = {"Off", "On"};
   return {lowCutControl(),
           control("low hz", "Low", "Hz", 40, 1000, 200),
           control("low db", "Low", "dB", -12, 12, 0),
@@ -28,7 +42,8 @@ std::vector<Control> Eq::controls() {
           control("high hz", "High", "Hz", 500, 15000, 3200),
           control("high db", "High", "dB", -12, 12, 0),
           highCutControl(),
-          control("level", "Level", "dB", -18, 18, 0)};
+          control("level", "Level", "dB", -18, 18, 0),
+          flat};
 }
 
 std::vector<Band> Eq::bands(const std::vector<Control> &controls) {
@@ -38,6 +53,15 @@ std::vector<Band> Eq::bands(const std::vector<Control> &controls) {
           {Band::bell, at(midHz), at(midDb), kBandWidth},
           {Band::bell, at(highHz), at(highDb), kBandWidth},
           {Band::highCut, at(highCut)}};
+}
+
+std::vector<Control> Eq::flattened(std::vector<Control> controls) {
+  for (const Handle &each : kBands) {
+    Control &its = controls.at(each.cuts() ? each.hertz : each.db);
+    its.at = its.usual;
+  }
+  controls.at(flat).at = 0;
+  return controls;
 }
 
 void Eq::set(size_t control, double place) {
@@ -51,6 +75,7 @@ void Eq::set(size_t control, double place) {
     case highDb: return filters_.setDb(3, place);
     case highCut: return filters_.setHertz(4, place);
     case level: return level_.set(fromDb(place));
+    case flat: return filters_.setFlat(place > .5);
     default: return;
   }
 }

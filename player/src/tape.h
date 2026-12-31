@@ -44,4 +44,19 @@ class Tape {
   std::atomic<int> times_{1};
 };
 
+// Whether a tape is still being written, looked at now and then: a large buffer is longer than from
+// one look to the next.
+class Playing {
+ public:
+  bool look(std::uint64_t count, double passed) {  // seconds since the last time
+    silent_ = count == last_ ? silent_ + passed : 0;
+    last_ = count;
+    return silent_ < .25;
+  }
+
+ private:
+  std::uint64_t last_ = 0;
+  double silent_ = 0;
+};
+
 }  // namespace player

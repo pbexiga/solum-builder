@@ -36,7 +36,7 @@ class Lever : public Thrown {
     void paintButton(juce::Graphics &g, bool over, bool) override { of.draw(g, over); }
     bool hitTest(int x, int y) override {
       const Point at(static_cast<float>(x), static_cast<float>(y));
-      return of.slot().expanded(4).contains(at) || of.nameAt(at) >= 0;
+      return of.slot().expanded(4).contains(at) || of.word().contains(at) || of.nameAt(at) >= 0;
     }
     void mouseUp(const juce::MouseEvent &e) override {
       name = of.nameAt(e.position);
@@ -58,6 +58,10 @@ class Lever : public Thrown {
     if (names_ == Names::only) return {wide / 2 - 8.5f, 4, 17, 36};
     if (names_ == Names::beside) return {0, (static_cast<float>(getHeight()) - 20 - height) / 2, 24, height};
     return {wide / 2 - 10, static_cast<float>(getHeight()) - 40 - height, 20, height};
+  }
+  Area word() const {  // lying down, its name beside it is pressed as it is
+    if (names_ != Names::across) return {};
+    return slot().withX(slot().getRight()).withWidth((small() ? 6.0f : 9.0f) + juce::GlyphArrangement::getStringWidth(themeOf(*this).text(small() ? 12.0f : 13.0f), control_.name)).expanded(0, 3);
   }
   int nameAt(Point mouse) const {  // the words themselves; -1: none
     if (names_ != Names::beside) return -1;
@@ -278,6 +282,28 @@ std::unique_ptr<Thrown> makeSwitch(const Control &control, Names names, std::fun
   return std::make_unique<Lever>(control, names, std::move(put));
 }
 
+std::unique_ptr<Thrown> onOff(const juce::String &name, const juce::String &tip, bool on, std::function<void(bool)> put) {
+  Control control;
+  control.name = name;
+  control.positions = {"Off", "On"};
+  control.at = on ? 1 : 0;
+  std::unique_ptr<Thrown> its = makeSwitch(control, Names::across, [put = std::move(put)](double at) { put(at > 0); });
+  its->setName(name);
+  for (juce::Component *each : its->getChildren())
+    if (auto *button = dynamic_cast<juce::Button *>(each)) button->setTooltip(tip);
+  return its;
+}
+
+void lineUp(const std::vector<juce::Component *> &switches, float right, float middle) {
+  constexpr float kLever = 36, kApart = 14;
+  for (size_t k = switches.size(); k-- > 0;) {
+    juce::Component &its = *switches[k];
+    const float wide = kLever + 1 + juce::GlyphArrangement::getStringWidth(themeOf(its).text(12), its.getName());
+    its.setBounds(Area(right - wide, middle - 10, wide + 1, 20).toNearestInt());
+    right -= wide + kApart;
+  }
+}
+
 // ---- a knob ----
 
 static bool isLong(const Control &control) { return control.unit == "s" && control.high > 5; }  // typed in seconds, not ms
@@ -292,6 +318,11 @@ juce::String sayPlace(const Control &control) {
     return "Off";
   if (control.at >= 1000) return juce::String(control.at / 1000, control.at >= 10000 ? 1 : 2) + " k" + control.unit;
   return juce::String(juce::roundToInt(control.at)) + " " + control.unit;
+}
+
+juce::String sayDb(double db) {
+  const juce::String words(db, 1);
+  return db >= .05 ? "+" + words : db > -.05 ? juce::String("0.0") : words;
 }
 
 double readPlace(const Control &control, const juce::String &typed) {
@@ -404,8 +435,7 @@ Fader::Fader(const Control &control, bool band, std::function<void(double)> turn
 
 juce::String Fader::figure() const {
   if (!band_) return Turned::figure();
-  const juce::String db(control_.at, 1);
-  return control_.at >= .05 ? "+" + db : control_.at > -.05 ? juce::String("0.0") : db;
+  return sayDb(control_.at);
 }
 
 void Fader::place(float x, float top, float bottom, float width) {
@@ -477,6 +507,61 @@ void Pill::paintButton(juce::Graphics &g, bool over, bool) {
   for (int k = 0; k < 2; k++)
     theme.centred(g, juce::String(k + 1), theme.figures(11), k == juce::roundToInt(at_) ? Theme::kBack : Theme::kText2, all.getX() + each * (static_cast<float>(k) + .5f), all.getCentreY() + 4, each);
   if (hasKeyboardFocus(true)) g.drawRoundedRectangle(all, round, 1.5f);
+}
+
+void HoldButton::mouseDown(const juce::MouseEvent &e) {
+  TextButton::mouseDown(e);
+  if (e.mods.isPopupMenu() || !isEnabled()) return;
+  done_ = false;
+  since_ = juce::Time::getMillisecondCounterHiRes();
+  startTimerHz(30);
+}
+
+void HoldButton::mouseDrag(const juce::MouseEvent &e) {
+  TextButton::mouseDrag(e);
+  if (!getLocalBounds().contains(e.getPosition())) stop();
+}
+
+void HoldButton::mouseUp(const juce::MouseEvent &e) {
+  stop();
+  TextButton::mouseUp(e);
+  done_ = false;
+}
+
+void HoldButton::stop() {
+  stopTimer();
+  way_ = 0;
+  repaint();
+}
+
+void HoldButton::timerCallback() {
+  const double held = (juce::Time::getMillisecondCounterHiRes() - since_) / 1000;
+  way_ = static_cast<float>(std::clamp((held - kShows) / (kHeld - kShows), 0.0, 1.0));
+  repaint();
+  if (held < kHeld) return;
+  stop();
+  done_ = true;
+  heldDown_();
+}
+
+void HoldButton::clicked() { if (!done_) pressed_(); }
+
+void HoldButton::paintButton(juce::Graphics &g, bool over, bool down) {
+  if (way_ <= 0) return TextButton::paintButton(g, over, down);
+  Theme &theme = themeOf(*this);
+  const Area all = getLocalBounds().toFloat();
+  theme.drawButtonBackground(g, *this, {}, over, down);
+  g.setColour(juce::Colour(Theme::kHigh).withAlpha(.45f));
+  g.fillRect(all.reduced(1.5f).withWidth((all.getWidth() - 3) * way_));
+  theme.centred(g, held_, theme.text(13), Theme::kText, all.getCentreX(), all.getCentreY() + 4.5f, all.getWidth());
+}
+
+void LampButton::paintButton(juce::Graphics &g, bool over, bool down) {
+  Theme &theme = themeOf(*this);
+  const Area all = getLocalBounds().toFloat();
+  theme.drawButtonBackground(g, *this, {}, over, down);
+  theme.lamp(g, {17, all.getCentreY()}, lit_);
+  theme.write(g, getButtonText(), theme.text(13), Theme::kText, 29, all.getCentreY() + 4.5f, all.getWidth() - 34);
 }
 
 void Dots::paintButton(juce::Graphics &g, bool over, bool) {

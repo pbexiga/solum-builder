@@ -239,6 +239,28 @@ void Theme::grid(juce::Graphics &g, juce::Rectangle<float> area, const std::vect
   g.fillRectList(lines);
 }
 
+void Theme::dotted(juce::Graphics &g, juce::Rectangle<float> area, const std::vector<float> &heights, juce::Colour its) const {
+  if (heights.size() < 2) return;
+  const float each[] = {3, 4};
+  juce::Path dots;
+  juce::PathStrokeType(1.2f).createDashedStroke(dots, through(area, heights), each, 2);
+  g.setColour(its);
+  g.fillPath(dots);
+}
+
+void Theme::point(juce::Graphics &g, juce::Point<float> centre, juce::Colour its, bool chosen) const {
+  const auto ring = juce::Rectangle<float>(12, 12).withCentre(centre);
+  g.setColour(chosen ? its : colour(kBack));
+  g.fillEllipse(ring);
+  g.setColour(its);
+  g.drawEllipse(ring, 2);
+}
+
+void Theme::well(juce::Graphics &g, juce::Rectangle<float> area) const {
+  g.setColour(colour(kBack));
+  g.fillRect(area);
+}
+
 void Theme::power(juce::Graphics &g, juce::Point<float> centre, bool on, bool over) const {
   juce::Path sign;
   sign.addCentredArc(centre.x, centre.y + .5f, 5.7f, 5.7f, 0, .75f, 2 * juce::MathConstants<float>::pi - .75f, true);

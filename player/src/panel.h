@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "desk.h"
+#include "eq_screen.h"
 #include "in_out.h"
 #include "layout.h"
 #include "widgets.h"
@@ -18,6 +19,8 @@ class Panel : public juce::Component, private juce::Timer {
   void begin();       // the keyboard to the boxes of what to add, when they're there
   void refresh();     // its state; made again only when it shows something else
   void showLevels(const Meters &meters) { if (levels_ != nullptr) levels_->show(meters.blocks[Meters::card], desk_.rig().most(id_)); }
+  bool looks() const;  // it shows an EQ that wants the sound that comes out of it
+  void look(double passed) { if (eq_ != nullptr) eq_->look(passed); }
   void resized() override;
   void paint(juce::Graphics &g) override;
   void mouseDown(const juce::MouseEvent &e) override;  // only the chain chooses
@@ -41,6 +44,7 @@ class Panel : public juce::Component, private juce::Timer {
   void turnTo(int page);
   void slide();  // the pages to where they are
   int count() const { return static_cast<int>(pages_.size()); }
+  void buildEq(const Entry &its);
   void buildGate(const Entry &its);
   void buildDelay(const Entry &its);
   void buildReverb(const Entry &its);
@@ -53,6 +57,7 @@ class Panel : public juce::Component, private juce::Timer {
   void title(juce::Graphics &g, const juce::String &name, const juce::String &under, juce::uint32 colour,
              float width, float below);  // `below`: what `under` may take
   const Entry *its() const { return id_ > 0 ? desk_.rig().find(id_) : nullptr; }
+  float wider() const { return id_ > 0 ? static_cast<float>(getWidth()) - kPanelWide : 0; }  // an EQ, expanded
   float extra() const { return static_cast<float>(getHeight()) - kPanelHigh; }  // over the drawn height
 
   Desk &desk_;
@@ -67,8 +72,10 @@ class Panel : public juce::Component, private juce::Timer {
   Pill *pill_ = nullptr;
   float boxes_ = 0;  // the top of what to add
   juce::String made_;  // what the parts were made for
+  std::unique_ptr<EqOwner> eqOwner_;  // what `eq_` shows; it outlives it
   std::vector<Placed> parts_;
   InOut *levels_ = nullptr;  // one of them
+  EqScreen *eq_ = nullptr;   // one of them
   juce::Component *fed_ = nullptr;  // one of them: whether a pedal loads the guitar
 };
 

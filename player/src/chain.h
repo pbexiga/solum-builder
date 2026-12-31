@@ -8,6 +8,7 @@
 
 #include "block.h"
 #include "doubler.h"
+#include "eq.h"
 #include "levels.h"
 #include "loudness.h"
 #include "tape.h"
@@ -128,6 +129,10 @@ class Chain {
   // The filters where it's doubled: `prompt`, or every frequency in step. Any thread; it fades over.
   void setPrompt(bool on) { prompt_ = on; }
   int latency() const { return wirings_[0].latency(prompt_); }  // samples, once up and back
+
+  // The global EQ, after every preset and its volume (D-1054). Any thread turns it by its `set`; as it
+  // is here it changes nothing.
+  Eq output{Eq::controls()};
 
   // How loud it has been, for the window: the guitar as the sound card gives it and what the card is
   // to be given, both of its full scale (`out` can pass 1, where it's cut); and what goes into each

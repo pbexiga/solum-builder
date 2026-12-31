@@ -11,6 +11,7 @@
 #include "chain_bar.h"
 #include "delay.h"
 #include "desk.h"
+#include "global_eq.h"
 #include "panel.h"
 #include "presets.h"
 #include "sound.h"
@@ -84,6 +85,7 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
   const Meters &meters() const { return meters_; }
   const OutMeter &out() const { return volume_.out(); }
   const Views &views() const { return views_; }
+  const GlobalEq &globalEq() const { return globalEq_; }
   int pointedOut() const { return chain_.pointedOut(); }
 
   // How a menu is shown, a file asked for and a preset timed: the system's way, but for the tests.
@@ -128,6 +130,8 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
   void add(Kind kind) override;
   void replace(int id) override;
   void menu(int id, juce::Component &at) override;
+  bool expanded() const override;
+  void expand(bool on) override;
   void toggleAdd() override;
   bool adding() const override { return adding_.isOpen(); }
   double wouldTake(const Package &preset) override;
@@ -145,6 +149,7 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
   int shown_ = kNothing;  // in the panel: the last pedal, built-in block or guitar opened
   juce::String muted_, mark_;
   bool mute_ = false, dirty_ = false;  // `dirty_`: the mark says something may be lost
+  bool expanded_ = false;  // an EQ, whenever it's the block chosen
   bool tooMuch_ = false;  // the player has stopped the sound itself
   int ticks_ = 0, beats_ = 0;
   double looked_ = 0;  // at the meters, ms
@@ -162,9 +167,11 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
   Panel panel_{*this};
   Box amp_{*this, Kind::amp}, cab_{*this, Kind::cab};
   Views views_;
+  LampButton global_{"Global EQ"};
   VolumeBox volume_{*this};
   Status status_;
   DelayWindow delay_{*this};
+  GlobalEq globalEq_;
   AddWindow adding_{*this, [this] { chain_.repaint(); }};
   std::unique_ptr<juce::FileChooser> chooser_;
   juce::TooltipWindow tips_{this, 600};

@@ -86,8 +86,9 @@ class Thrown : public juce::Component {
 };
 
 // How much is written by a switch: every position beside it, or only the one it's in, under it;
-// `only`: that and not its name; `across`: a switch of two lying down, its name beside it.
-enum class Names { beside, under, only, across };
+// `only`: that and not its name; `across`: a switch of two lying down, its name beside it;
+// `over`: a list's, its name over it.
+enum class Names { beside, under, only, across, over };
 std::unique_ptr<Thrown> makeSwitch(const Control &control, Names names, std::function<void(double)> put);
 int dipLevers(const Control &control);  // 0: it isn't one
 

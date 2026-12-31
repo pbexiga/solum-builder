@@ -7,6 +7,7 @@
 
 #include "amp.h"
 #include "cab.h"
+#include "echo.h"
 #include "eq.h"
 #include "gate.h"
 #include "trial.h"
@@ -14,7 +15,7 @@
 namespace player {
 namespace {
 
-const char *const kKinds[] = {"pedal", "amp", "cab", "eq", "gate"};
+const char *const kKinds[] = {"pedal", "amp", "cab", "eq", "gate", "delay"};
 const char *const kQualities[] = {"default", "high fidelity", "cpu saver"};
 
 template <size_t N>
@@ -55,7 +56,7 @@ void keep(const std::vector<Control> &from, std::vector<Control> &to) {
 }
 
 size_t inPair(Kind kind) { return kind == Kind::amp ? 0 : 1; }
-Gate *gateOf(const std::shared_ptr<Block> &block) { return dynamic_cast<Gate *>(block.get()); }
+Listener *listenerOf(const std::shared_ptr<Block> &block) { return dynamic_cast<Listener *>(block.get()); }
 
 }  // namespace
 
@@ -130,13 +131,14 @@ void Rig::fill(Entry &entry) {
   else if (entry.kind == Kind::cab) entry.block = std::make_shared<Cab>(*entry.source.data, entry.controls);
   else if (entry.kind == Kind::eq) entry.block = std::make_shared<Eq>(entry.controls);
   else if (entry.kind == Kind::gate) entry.block = std::make_shared<Gate>(entry.controls);
+  else if (entry.kind == Kind::delay) entry.block = std::make_shared<Echo>(entry.controls);
 }
 
 Entry Rig::made(Kind kind, Source source) {
   Entry out;
   out.kind = kind;
   out.source = std::move(source);
-  out.name = kind == Kind::eq ? juce::String("EQ") : kind == Kind::gate ? juce::String("Noise gate") : out.source.name();
+  out.name = kind == Kind::eq ? juce::String("EQ") : kind == Kind::gate ? juce::String("Noise gate") : kind == Kind::delay ? juce::String("Delay") : out.source.name();
   if (kind == Kind::pedal) {
     out.file = std::make_shared<PedalFile>(readPedal(out.source.data->toString()));
     out.name = out.file->name;
@@ -148,7 +150,8 @@ Entry Rig::made(Kind kind, Source source) {
     out.controls = kind == Kind::amp   ? Amp::controls()
                    : kind == Kind::cab ? Cab::controls()
                    : kind == Kind::eq  ? Eq::controls()
-                                       : Gate::controls();
+                   : kind == Kind::gate ? Gate::controls()
+                                        : Echo::controls();
     fill(out);
   }
   return out;
@@ -261,7 +264,7 @@ void Rig::move(int id, size_t to) {
   const Entry *shown = find(id);
   if (shown != nullptr && static_cast<size_t>(shown - blocks_.data()) == to) return;
   change([&] {
-    if (Entry &its = entry(id); its.slot != nullptr) its.slot = std::make_shared<Slot>(its.slot->block, its.heard());
+    if (Entry &its = entry(id); its.slot != nullptr) its.slot = std::make_shared<Slot>(its.slot->block, its.played());
     Entry moved = place(id);
     moved.byItself = false;
     all_.erase(all_.begin() + (&place(id) - all_.data()));
@@ -399,7 +402,10 @@ void Rig::turn(int id, size_t control, double place) {
   Entry &its = entry(id);
   Control &turned = its.controls.at(control);
   turned.at = turned.held(place);
-  if (its.block != nullptr) its.block->set(control, turned.at);
+  if (its.block != nullptr) {
+    its.block->set(control, turned.at);
+    if (its.slot != nullptr) its.slot->hear(its.played());  // Tails, turned while it's bypassed
+  }
   for (const auto &pedal : its.pedals)
     if (pedal != nullptr) pedal->set(control, turned.at);
   if (static_cast<int>(control) == its.bypass) its.on = juce::roundToInt(turned.at) == its.placeFor(true);
@@ -557,10 +563,11 @@ void Rig::update(Fade whole) {
   Chain::Slots slots;
   for (size_t k = 0; k < heard.size(); k++) {
     Entry &each = *heard[k];
-    if (each.slot == nullptr) each.slot = std::make_shared<Slot>(now[k], each.heard());
+    if (each.block != nullptr) each.block->letIn(each.on);
+    if (each.slot == nullptr) each.slot = std::make_shared<Slot>(now[k], each.played());
     else if (each.slot->block != now[k])
-      each.slot = std::make_shared<Slot>(now[k], each.heard(), each.slot);
-    each.slot->hear(each.heard());
+      each.slot = std::make_shared<Slot>(now[k], each.played(), each.slot);
+    each.slot->hear(each.played());
     slots.push_back(each.slot);
   }
   blocks_.clear();
@@ -616,7 +623,7 @@ std::map<int, Rig::Delay> Rig::delays() const {
   bool begun = false, joined = false;  // `joined`: the way up before this one is counted already
   for (const Entry &each : blocks_) {
     Delay &its = out[each.id];
-    if (each.heard() && each.slot->block->turnsOnly()) continue;  // at whatever rate the chain has there
+    if (each.heard() && (each.slot->block->turnsOnly() || each.slot->block->adds())) continue;  // at whatever rate the chain has there
     const bool goesUp = doubled(each);
     if (last == 0 || !each.heard() || (!begun && !goesUp)) continue;
     begun = true;
@@ -648,31 +655,37 @@ void Rig::tidy() {
   chain.tidy();
   for (Entry &each : blocks_) {
     each.slot->tidy();
-    Gate *gate = gateOf(each.block);
-    if (gate == nullptr) continue;
-    if (!each.heard()) gate->forget();
-    else if (const std::optional<double> db = gate->learned()) turn(each.id, Gate::heard(each.controls, Gate::threshold), *db);
+    Listener *its = listenerOf(each.block);
+    if (its == nullptr) continue;
+    if (!each.heard()) its->forget();
+    else if (const auto found = its->learned()) turn(each.id, found->control, found->place);
   }
 }
 
 bool Rig::gateOpen(int id) const {
   const Entry *its = find(id);
-  const Gate *gate = its == nullptr || !its->heard() ? nullptr : gateOf(its->block);
+  const Gate *gate = its == nullptr || !its->heard() ? nullptr : dynamic_cast<const Gate *>(its->block.get());
   return gate != nullptr && gate->open();
 }
 
 void Rig::learn(int id, bool on) {
   const Entry *its = find(id);
-  Gate *gate = its == nullptr ? nullptr : gateOf(its->block);
-  if (gate == nullptr) return;
-  if (on && its->heard()) gate->learn();
-  else gate->forget();
+  Listener *listener = its == nullptr ? nullptr : listenerOf(its->block);
+  if (listener == nullptr) return;
+  if (on && its->heard()) listener->learn();
+  else listener->forget();
 }
 
 double Rig::learning(int id) const {
   const Entry *its = find(id);
-  const Gate *gate = its == nullptr || !its->heard() ? nullptr : gateOf(its->block);
-  return gate == nullptr ? -1 : gate->learning();
+  const Listener *listener = its == nullptr || !its->heard() ? nullptr : listenerOf(its->block);
+  return listener == nullptr ? -1 : listener->learning();
+}
+
+int Rig::listened(int id) const {
+  const Entry *its = find(id);
+  const Listener *listener = its == nullptr || !its->heard() ? nullptr : listenerOf(its->block);
+  return listener == nullptr ? -1 : listener->listened();
 }
 
 // ---- saving it ----

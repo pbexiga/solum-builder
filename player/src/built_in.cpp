@@ -10,7 +10,9 @@ constexpr BuiltIn kBuiltIn[] = {
     {Kind::eq, "EQ", "Five bands, and a level. Flat, it works as a volume.", "anywhere in the chain",
      {{"Controls", "Low cut, Low, Mid, High, High cut, Level"}, {}}},
     {Kind::gate, "Noise gate", "Silences the hiss when you stop playing.", "after the pedals with gain, before a delay or a reverb",
-     {{"Controls", "Threshold, Decay"}, {"Modes", "Guitar or Classic"}}}};
+     {{"Controls", "Threshold, Decay"}, {"Modes", "Guitar or Classic"}}},
+    {Kind::delay, "Delay", "Repeats what you play, each softer than the last.", "after the pedals with gain, before the amp or between it and the cab",
+     {{"Controls", "Time, Note, Repeats, Tone, Mix"}, {"Tails", "Ring out when bypassed, or not"}}}};
 }  // namespace
 
 const BuiltIn &aboutBuiltIn(Kind kind) {

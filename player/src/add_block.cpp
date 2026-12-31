@@ -19,7 +19,7 @@ struct Offer {
   const char *name, *first, *second;
 };
 constexpr Offer kOffers[] = {{Kind::pedal, art::Look::pedal, "Pedal", "A .solum file", "from Solum Builder"},
-                             {Kind::eq, art::Look::builtIn, "Built in", "EQ, noise gate,", "no file needed"},
+                             {Kind::eq, art::Look::builtIn, "Built in", "EQ, noise gate, delay,", "no file needed"},
                              {Kind::amp, art::Look::amp, "Amp", "A NAM capture,", ".nam"},
                              {Kind::cab, art::Look::cab, "Cab", "An impulse", "response, .wav"}};
 

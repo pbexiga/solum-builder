@@ -55,10 +55,35 @@ void Slot::give(const Lead &lead, const double *x, int n) {
   else std::copy_n(x, n * times, lead.x);
 }
 
+void Slot::add(const Lead &lead, const double *x, int n) {
+  block->apply(lead.x, n, lead.times);
+  double doubled[2 * kBlock];
+  if (lead.times > 1) steps_[static_cast<size_t>(lead.way)].up(lead.prompt, x, doubled, n);
+  const double *added = lead.times > 1 ? doubled : x;
+  for (int j = 0; j < n * lead.times; j++) lead.x[j] += added[j];
+}
+
+bool Slot::rests() {
+  const bool idle = block->idle();
+  if (rested_ && !idle)
+    for (Doubler &each : steps_) each.clear();
+  rested_ = idle;
+  return idle;
+}
+
 void Slot::feed(const Lead &lead, int n) {
   if (block->turnsOnly()) {
     block->weigh(lead.guitar, lead.x, n, lead.times);
     return block->apply(lead.x, n, lead.times);
+  }
+  if (block->adds()) {
+    if (rests()) return;
+    double x[kBlock];
+    std::copy_n(lead.guitar, n, x);
+    block->hear(x, n);
+    take(lead, nullptr, x, n);
+    block->process(x, n);
+    return add(lead, x, n);
   }
   const int times = block->doubled() ? 2 : 1;
   jassert(times <= lead.times);  // a doubled one waits until the chain is
@@ -99,16 +124,17 @@ void Slot::playBoth(const Lead *leads, const double *news, int n) {
     for (int k = 0; k < 2; k++) its->block->apply(leads[k].x, n, leads[k].times);
     return;
   }
+  if (its->block->adds() && its->rests()) return;
   const int times = its->block->doubled() ? 2 : 1, all = n * times;
   double x[2 * kBlock] = {}, guitar[kBlock], hears[2 * kBlock];
   std::copy_n(leads[0].guitar, n, guitar);
-  if (its->block->plugged()) its->block->hear(guitar, n);
+  if (its->block->plugged() || its->block->adds()) its->block->hear(guitar, n);
   for (int k = 0; k < 2; k++) {
     its->take(leads[k], guitar, hears, n);
     for (int j = 0; j < all; j++) x[j] += (k == 0 ? 1 - news[j / times] : news[j / times]) * hears[j];
   }
   its->block->process(x, all);
-  for (int k = 0; k < 2; k++) its->give(leads[k], x, n);
+  for (int k = 0; k < 2; k++) its->block->adds() ? its->add(leads[k], x, n) : its->give(leads[k], x, n);
 }
 
 void Slot::inherit() {
@@ -162,6 +188,7 @@ void Slot::fade(const Lead *leads, int count, const double *news, int n) {
     for (int j = 0; j < n * lead.times; j++) lead.x[j] = past[k][j] + mixed((j + 1.0) / lead.times) * (lead.x[j] - past[k][j]);
   }
   mix_ = std::clamp(mix_ + way * n, 0, kFadeSamples);
+  if (silent() && !leaving_) block->clear();  // one that's leaving may only be moving
 }
 
 // ---- the way through the slots ----

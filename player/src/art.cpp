@@ -174,6 +174,7 @@ Look lookOf(Kind kind) {
     case Kind::cab: return Look::cab;
     case Kind::eq: return Look::sliders;
     case Kind::gate: return Look::gate;
+    case Kind::delay: return Look::delay;
     case Kind::pedal:
     default: return Look::other;
   }
@@ -188,6 +189,7 @@ Look lookOf(const juce::StringArray &types) {
 juce::Colour colourOf(Look look) { return juce::Colour(kStyles[static_cast<int>(look)].colour); }
 
 juce::String wordOf(const Entry &entry) {
+  if (builtIn(entry.kind)) return kStyles[static_cast<int>(Look::builtIn)].word;  // a delay has its pedals' look
   return entry.kind == Kind::pedal ? wordOf(entry.types) : juce::String(kStyles[static_cast<int>(lookOf(entry))].word);
 }
 

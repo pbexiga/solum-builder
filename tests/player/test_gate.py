@@ -311,7 +311,7 @@ def test_off_it_says_so_and_cant_learn(tmp_path: Path) -> None:
     assert not next(p["enabled"] for p in parts if p["name"] == "Learn")
 
 
-ADD = ["--press=Add a block", "--press=Built in: EQ, noise gate, no file needed"]
+ADD = ["--press=Add a block", "--press=Built in: EQ, noise gate, delay, no file needed"]
 
 
 def test_chosen_by_ear(me: Stocked, ts: list[Json], files: dict[str, Path]) -> None:  # noqa: F811

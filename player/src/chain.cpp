@@ -263,7 +263,7 @@ void Chain::Wiring::begin(const double *x, int n) {
   for (int j = 0; j < n; j++) news_[j] = std::clamp(static_cast<double>(changed_ + j + 1 - kFill) / kOver, 0.0, 1.0);
 }
 
-void Chain::Wiring::stage(const Slots &slots, int slot, int at, int n) {
+void Chain::Wiring::stage(const Slots &slots, int slot, int at, int n, Watched *watched) {
   Lead leads[2];
   const int count = changing() ? 2 : 1;
   const size_t which[] = {now_, 1 - now_};
@@ -274,7 +274,14 @@ void Chain::Wiring::stage(const Slots &slots, int slot, int at, int n) {
     const bool in = its.holds(slot);
     leads[k] = {in ? way.doubled + 2 * at : way.x + at, in ? 2 : 1, static_cast<int>(which[k]), its.prompt, guitar_ + at};
   }
+  // while the way changes both have the same sound
+  const auto hear = [&](Side &side) {
+    side.peak.see(leads[0].x, n * leads[0].times);
+    side.loudness.hear(leads[0].x, n, leads[0].times);
+  };
+  if (watched != nullptr) hear(watched->in);
   slots[static_cast<size_t>(slot)]->process(leads, count, news_ + at, n);
+  if (watched != nullptr) hear(watched->after);
   for (int k = 0; k < count; k++) {
     Way &way = ways_[which[k]];
     const Stretch &its = way.stretch;
@@ -387,11 +394,15 @@ void Chain::play(const Slots &slots, Levels &levels, Wiring &wiring, double *x, 
     const Slots &slots;
     Wiring &wiring;
     const double *start;
+    std::array<const Block *, kWatched> watched;  // as the run begins
+    Heard &heard;
   };
-  const Row row{slots, wiring, x};
+  const Row row{slots, wiring, x, {heard.blocks[0].block, heard.blocks[1].block, heard.blocks[2].block}, heard};
   const Team::Does one = [](const void *of, int stage, double *y, int m) {
     const Row &its = *static_cast<const Row *>(of);
-    its.wiring.stage(its.slots, stage, static_cast<int>(y - its.start), m);
+    const auto which = std::find(its.watched.begin(), its.watched.end(), its.slots[static_cast<size_t>(stage)]->block.get());
+    its.wiring.stage(its.slots, stage, static_cast<int>(y - its.start), m,
+                     which == its.watched.end() ? nullptr : &its.heard.blocks[static_cast<size_t>(which - its.watched.begin())]);
   };
   if (team_ != nullptr && threads_ > 1 && count > 1 && count <= Team::kStages && n > piece_) {
     team_->run(one, &row, count, x, n, piece_, threads_);
@@ -466,12 +477,14 @@ void Chain::process(const float *in, float *out, int n, Team *team, int threads)
   team_ = team;
   threads_ = threads;
   piece_ = n <= 32 ? 8 : 16;
+  heard.guitar.see(in, n);
   double x[kRun];
   for (int done = 0; done < n; done += kRun) {
     const int part = std::min(kRun, n - done);
     std::copy_n(in + done, part, x);
     process(x, part);
     started_ = true;
+    heard.out.see(x, part);
     for (int j = 0; j < part; j++)
       out[done + j] = std::isfinite(x[j]) ? static_cast<float>(std::clamp(x[j], -1.0, 1.0)) : 0;
   }

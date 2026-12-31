@@ -9,8 +9,10 @@ namespace {
 using Area = juce::Rectangle<float>;
 
 // Where things are in the two boxes, from their left.
-constexpr float kFoot = 53, kCabFoot = 43;  // the On switch, from the right
-constexpr float kBand = 228, kBands = 44;   // the EQ's first slider, and from one to the next
+constexpr float kFoot = 44, kCabFoot = 43;  // the On switch, from the right
+constexpr float kOnWide = 88, kCabOnWide = 84;  // its part of the box
+constexpr float kLeft = 201, kCabLeft = 164;  // the line past the levels and the knobs
+constexpr float kBand = 247, kBands = 40;  // the EQ's first slider, and from one to the next
 constexpr float kBandTop = 82, kBandFoot = 136;
 constexpr float kEqMiddle = kBand + 2 * kBands, kEqSwitch = 449;
 constexpr float kOff = .4f;  // how much is left of the EQ's sliders when it's off
@@ -78,6 +80,7 @@ void Box::build(const Entry *block) {
   eq_.reset();
   on_.reset();
   dots_.reset();
+  levels_.reset();
   first_.reset();
   second_.reset();
   if (block == nullptr) {
@@ -110,7 +113,7 @@ void Box::build(const Entry *block) {
       addAndMakeVisible(*eq_);
       continue;
     }
-    if (k < static_cast<size_t>(amp ? int{Amp::firstBand} : int{Cab::lowCut})) turned_.back() = std::make_unique<Knob>(control, 20.0f, Knob::Words::beside, turn);
+    if (k < static_cast<size_t>(amp ? int{Amp::firstBand} : int{Cab::lowCut})) turned_.back() = std::make_unique<Knob>(control, amp ? 20.0f : 24.0f, amp ? Knob::Words::beside : Knob::Words::under, turn);
     else turned_.back() = std::make_unique<Fader>(control, amp, turn);
     addAndMakeVisible(*turned_.back());
   }
@@ -120,6 +123,9 @@ void Box::build(const Entry *block) {
       desk_.change([id, on = !now->on](Rig &rig) { rig.switchOn(id, on); });
   };
   addAndMakeVisible(*on_);
+  levels_ = std::make_unique<InOut>(amp ? "The line over In is the most this capture was made for, moved by Input: past it, it may not sound as the amp would."
+                                        : "The line is where the sound card is full with Volume at 0 dB.");
+  addAndMakeVisible(*levels_);
   dots_ = std::make_unique<Dots>();
   dots_->onClick = [this, id] { desk_.menu(id, *dots_); };
   addAndMakeVisible(*dots_);
@@ -130,27 +136,33 @@ void Box::resized() {
   const auto knob = [&](size_t k, float x, float y, float words) { static_cast<Knob &>(*turned_[k]).centre({x, y}, words); };
   const auto fader = [&](size_t k, float x, float top, float foot, float width) { static_cast<Fader &>(*turned_[k]).place(x, top, foot, width); };
   if (eq_ != nullptr) {
-    knob(Amp::input, 48, 77, 84);
-    knob(Amp::output, 48, 136, 84);
+    knob(Amp::input, 99, 77, 61);
+    knob(Amp::output, 99, 136, 61);
     for (size_t k = Amp::firstBand; k < turned_.size(); k++)
       fader(k, kBand + kBands * static_cast<float>(k - Amp::firstBand), kBandTop, kBandFoot, kBands);
     eq_->setBounds(Area(kEqSwitch - 20, 87, 40, 76).toNearestInt());
   } else if (!turned_.empty()) {
-    knob(Cab::level, 48, 99, 56);
-    fader(Cab::lowCut, 184, 62, 116, 66);
-    fader(Cab::highCut, 250, 62, 116, 66);
+    static_cast<Knob &>(*turned_[Cab::level]).centre({108, 90}, 72, 38);
+    fader(Cab::lowCut, 202, kBandTop, kBandFoot, 70);
+    fader(Cab::highCut, 276, kBandTop, kBandFoot, 70);
   }
   if (on_ != nullptr) on_->centre({wide - (kind_ == Kind::amp ? kFoot : kCabFoot), 93}, 76);
+  if (levels_ != nullptr) levels_->setBounds(12, 58, 46, 102);
   if (dots_ != nullptr) dots_->setBounds(getWidth() - 46, 18, 28, 26);
   if (first_ != nullptr) first_->setBounds(24, 116, 90, 30);
   if (second_ != nullptr) second_->setBounds(122, 116, 80, 30);
+}
+
+void Box::showLevels(const Meters &meters) {
+  if (const Entry *block = its(); block != nullptr && levels_ != nullptr)
+    levels_->show(meters.blocks[kind_ == Kind::amp ? Meters::amp : Meters::cab], desk_.rig().most(block->id));
 }
 
 void Box::mouseDown(const juce::MouseEvent &e) {
   const Entry *block = its();
   if (block == nullptr) return;
   if (e.mods.isPopupMenu() && dots_ != nullptr) desk_.menu(block->id, *dots_);
-  else desk_.open(block->id);
+  else if (!e.mods.isPopupMenu()) desk_.pointOut(block->id);  // only the chain chooses
 }
 
 void Box::paint(juce::Graphics &g) {
@@ -179,12 +191,12 @@ void Box::paint(juce::Graphics &g) {
                 theme.text(12), Theme::kText2, 24, 86, all.getWidth() - 48);
     return;
   }
-  theme.divide(g, all.getWidth() - (kind_ == Kind::amp ? 106 : 84), 50, 160);
-  theme.divide(g, kind_ == Kind::amp ? 172 : 142, 50, 160);
+  theme.divide(g, all.getWidth() - (kind_ == Kind::amp ? kOnWide : kCabOnWide), 50, 160);
+  theme.divide(g, kind_ == Kind::amp ? kLeft : kCabLeft, 50, 160);
   if (kind_ == Kind::amp) {
     theme.centred(g, "5-band EQ", theme.text(13), Theme::kText, kEqMiddle, 53, 100);
-    theme.write(g, "dB", theme.text(10), Theme::kText3, 184, 72, 20, juce::Justification::horizontallyCentred);
-    theme.write(g, "Hz", theme.text(10), Theme::kText3, 184, 156, 20, juce::Justification::horizontallyCentred);
+    theme.write(g, "dB", theme.text(10), Theme::kText3, kBand - 43, 72, 20, juce::Justification::horizontallyCentred);
+    theme.write(g, "Hz", theme.text(10), Theme::kText3, kBand - 43, 156, 20, juce::Justification::horizontallyCentred);
     const float dashes[] = {2, 3};
     g.setColour(juce::Colour(Theme::kText2).withAlpha(.55f));
     g.drawDashedLine({kBand - 20, (kBandTop + kBandFoot) / 2, kBand + 4 * kBands + 20, (kBandTop + kBandFoot) / 2}, dashes, 2);
@@ -193,7 +205,7 @@ void Box::paint(juce::Graphics &g) {
 }
 
 VolumeBox::VolumeBox(Desk &desk)
-    : desk_(desk), knob_(volumeControl(), 41.0f, Knob::Words::under, [this](double db) { desk_.change([db](Rig &rig) { rig.setVolume(db); }); }),
+    : desk_(desk), knob_(volumeControl(), 35.0f, Knob::Words::under, [this](double db) { desk_.change([db](Rig &rig) { rig.setVolume(db); }); }),
       whose_({"Preset", "Global"}, false, [this](int which) { desk_.setGlobal(which == 1); }) {
   whose_.button(0).setTooltip("The amp and cab saved in the preset");
   whose_.button(1).setTooltip("Your own amp and cab, the same with every preset");
@@ -202,6 +214,7 @@ VolumeBox::VolumeBox(Desk &desk)
   addAndMakeVisible(knob_);
   addAndMakeVisible(whose_);
   addAndMakeVisible(mute_);
+  addAndMakeVisible(out_);
 }
 
 void VolumeBox::refresh() {
@@ -212,10 +225,10 @@ void VolumeBox::refresh() {
 }
 
 void VolumeBox::resized() {
-  const float wide = static_cast<float>(getWidth());
-  knob_.centre({wide / 2, 93}, 120, 32);
+  knob_.centre({122, 95}, 106, 32);
+  out_.setBounds(12, 56, 52, 104);
   whose_.setBounds(getWidth() - 121, 8, 109, 25);
-  mute_.setBounds(getWidth() - 62, 52, 50, 66);
+  mute_.setBounds(getWidth() - 62, 63, 50, 66);  // its button level with the knob
 }
 
 void VolumeBox::paint(juce::Graphics &g) {

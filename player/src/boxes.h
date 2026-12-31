@@ -3,6 +3,8 @@
 #include <vector>
 
 #include "desk.h"
+#include "in_out.h"
+#include "out_meter.h"
 #include "widgets.h"
 
 namespace player {
@@ -15,6 +17,7 @@ class Box : public juce::Component, public juce::SettableTooltipClient {
   void resized() override;
   void paint(juce::Graphics &g) override;
   void mouseDown(const juce::MouseEvent &e) override;
+  void showLevels(const Meters &meters);
   void aim(bool here) { aimed_ = here; repaint(); }  // a file is being dragged to it
 
  private:
@@ -30,14 +33,17 @@ class Box : public juce::Component, public juce::SettableTooltipClient {
   std::unique_ptr<Thrown> eq_;                   // an amp's
   std::unique_ptr<Foot> on_;
   std::unique_ptr<Dots> dots_;
+  std::unique_ptr<InOut> levels_;
   std::unique_ptr<juce::TextButton> first_, second_;  // Amp..., or what to do about a problem
 };
 
-// The last knob before the speakers, with Mute, and over it whose amp and cab are heard.
+// The last knob before the speakers, with Mute and the meter of what goes to them, and over it whose amp and cab are heard.
 class VolumeBox : public juce::Component {
  public:
   explicit VolumeBox(Desk &desk);
   void refresh();
+  void showOut(const Meter &out, bool muted) { out_.show(out, muted); }
+  const OutMeter &out() const { return out_; }
   void resized() override;
   void paint(juce::Graphics &g) override;
 
@@ -51,6 +57,7 @@ class VolumeBox : public juce::Component {
   Knob knob_;
   OneOf whose_;
   Mute mute_;
+  OutMeter out_;
 };
 
 }  // namespace player

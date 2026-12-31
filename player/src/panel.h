@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "desk.h"
+#include "in_out.h"
 #include "layout.h"
 #include "widgets.h"
 
@@ -10,14 +11,18 @@ namespace player {
 
 // The large panel: a pedal or a built-in block with its controls, or the guitar, or, when there's nothing to
 // show, what to add. That has the whole room under the chain while the chain is empty.
-class Panel : public juce::Component {
+class Panel : public juce::Component, private juce::Timer {
  public:
   explicit Panel(Desk &desk) : desk_(desk) {}
   void show(int id);  // of a pedal or a built-in block, kGuitar or kNothing
   void begin();       // the keyboard to the boxes of what to add, when they're there
   void refresh();     // its state; made again only when it shows something else
+  void showLevels(const Meters &meters) { if (levels_ != nullptr) levels_->show(meters.blocks[Meters::card], desk_.rig().most(id_)); }
   void resized() override;
   void paint(juce::Graphics &g) override;
+  void mouseDown(const juce::MouseEvent &e) override;  // only the chain chooses
+  void mouseDrag(const juce::MouseEvent &e) override;  // from between the knobs: to another page
+  void mouseUp(const juce::MouseEvent &e) override;
 
  private:
   struct Placed {
@@ -31,7 +36,11 @@ class Panel : public juce::Component {
                            std::function<void()> pressed);
   void build();
   void buildBlock(const Entry &its);
-  size_t buildControls(const Entry &its);  // how many pages there are
+  void buildControls(const Entry &its);
+  void timerCallback() override;
+  void turnTo(int page);
+  void slide();  // the pages to where they are
+  int count() const { return static_cast<int>(pages_.size()); }
   void buildGate(const Entry &its);
   void buildDelay(const Entry &its);
   void buildReverb(const Entry &its);
@@ -48,10 +57,18 @@ class Panel : public juce::Component {
 
   Desk &desk_;
   int id_ = kNothing;
-  size_t page_ = 0;
+  int page_ = 0;
+  // The pages side by side, in what they show through; `at_` is between two of them as they slide.
+  float at_ = 0, from_ = 0;
+  double since_ = 0;
+  bool dragged_ = false;
+  juce::Component *strip_ = nullptr;
+  std::vector<juce::Component *> pages_;
+  Pill *pill_ = nullptr;
   float boxes_ = 0;  // the top of what to add
   juce::String made_;  // what the parts were made for
   std::vector<Placed> parts_;
+  InOut *levels_ = nullptr;  // one of them
   juce::Component *fed_ = nullptr;  // one of them: whether a pedal loads the guitar
 };
 

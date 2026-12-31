@@ -2,12 +2,12 @@
 
 #include "add_block.h"
 #include "art.h"
+#include "calm.h"
 #include "delay_card.h"
 #include "echo.h"
 #include "reverb.h"
 #include "gate.h"
 #include "gate_card.h"
-#include "quality.h"
 #include "sheets.h"
 
 namespace player {
@@ -48,6 +48,27 @@ class Fed : public Words, public juce::SettableTooltipClient {
   static constexpr float kWords = 21;
   bool loads_ = false;
 };
+
+// Shown while a pedal plays in CPU saver, its own or the whole chain's: a leaf, as for saving power.
+class Leaf : public Words, public juce::SettableTooltipClient {
+ public:
+  Leaf() : Words("CPU saver") { setTooltip("CPU saver: a bit over half the work, and no added delay. Loud high notes may sound harsher. Change it under the three dots"); }
+  void paint(juce::Graphics &g) override {
+    juce::Path leaf;  // in a square of 18
+    leaf.startNewSubPath(5, 13);
+    leaf.cubicTo(1.5f, 6, 8, 2.5f, 16, 2.5f);
+    leaf.cubicTo(16, 10.5f, 12, 16.5f, 5, 13);
+    leaf.startNewSubPath(2.5f, 15.5f);
+    leaf.lineTo(11, 7.5f);
+    const Area all = getLocalBounds().toFloat();
+    g.setColour(juce::Colour(Theme::kOk).withMultipliedAlpha(.5f));  // there to be found, not to be seen first
+    g.strokePath(leaf, juce::PathStrokeType(1.4f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded),
+                 juce::AffineTransform::translation(all.getCentreX() - 9, all.getCentreY() - 9));
+  }
+};
+constexpr float kLevelsWide = 126, kOwnAt = 178, kOwnWordsAt = 282;  // the bottom row: the levels, then a block's own switch and its words
+constexpr float kDragged = .12f;  // of a page: let go past it, it goes to the next
+constexpr double kSlides = .2;    // seconds
 constexpr float kTitleWide = 288, kApart = 15;
 
 juce::String typeOf(const Entry &block) {  // "Fuzz, AC128"
@@ -112,7 +133,12 @@ juce::TextButton &Panel::button(const juce::String &words, Area area, std::funct
 }
 
 void Panel::show(int id) {
-  if (id != id_) page_ = 0;
+  if (id != id_) {
+    stopTimer();
+    page_ = 0;
+    at_ = 0;
+    dragged_ = false;
+  }
   id_ = id;
   refresh();
 }
@@ -124,7 +150,7 @@ void Panel::begin() {
 
 void Panel::refresh() {
   const Entry *block = its();
-  const juce::String now = juce::String(id_) + "/" + juce::String(static_cast<int>(page_)) +
+  const juce::String now = juce::String(id_) +
                            (block == nullptr ? juce::String(desk_.rig().blocks().empty() ? "empty" : "")
                                              : "/" + block->source.called + "/" + block->problem +
                                                    "/" + juce::String(juce::pointer_sized_int(block->source.data.get())) +
@@ -142,6 +168,10 @@ void Panel::refresh() {
 
 void Panel::build() {
   fed_ = nullptr;
+  levels_ = nullptr;
+  strip_ = nullptr;
+  pill_ = nullptr;
+  pages_.clear();
   parts_.clear();
   const Entry *block = its();
   if (id_ == kGuitar) buildGuitar();
@@ -153,6 +183,60 @@ void Panel::build() {
 
 void Panel::resized() {
   for (const Placed &each : parts_) each.place();
+  slide();
+}
+
+// ---- its pages ----
+
+void Panel::slide() {
+  if (strip_ == nullptr) return;
+  const float wide = static_cast<float>(strip_->getWidth());
+  for (int k = 0; k < count(); k++) {
+    juce::Component &page = *pages_[static_cast<size_t>(k)];
+    const float off = static_cast<float>(k) - at_;
+    page.setVisible(std::abs(off) < .999f);
+    page.setBounds(juce::roundToInt(off * wide) - strip_->getX(), 0, getWidth(), getHeight());
+  }
+  if (pill_ != nullptr) pill_->show(at_);
+}
+
+void Panel::turnTo(int page) {
+  page_ = page;
+  from_ = at_;
+  since_ = juce::Time::getMillisecondCounterHiRes();
+  if (!calm()) return startTimerHz(60);
+  at_ = static_cast<float>(page_);
+  slide();
+}
+
+void Panel::timerCallback() {
+  const double t = std::min(1.0, (juce::Time::getMillisecondCounterHiRes() - since_) / 1000 / kSlides);
+  at_ = from_ + (static_cast<float>(page_) - from_) * static_cast<float>(1 - std::pow(1 - t, 3));
+  if (t >= 1) stopTimer();
+  slide();
+}
+
+void Panel::mouseDown(const juce::MouseEvent &e) {
+  dragged_ = false;
+  if (!e.mods.isPopupMenu()) desk_.pointOut(id_);
+}
+
+void Panel::mouseDrag(const juce::MouseEvent &e) {
+  const float from = static_cast<float>(e.getMouseDownY());
+  if (count() < 2 || e.mods.isPopupMenu() || from < kTitleHigh || from > static_cast<float>(getHeight()) - kFootHigh) return;
+  if (!dragged_ && std::abs(e.getDistanceFromDragStartX()) < 6) return;
+  if (!dragged_) from_ = at_;
+  dragged_ = true;
+  stopTimer();
+  const float last = static_cast<float>(count() - 1), to = from_ - static_cast<float>(e.getDistanceFromDragStartX()) / static_cast<float>(strip_->getWidth());
+  at_ = to < 0 ? to / 4 : to > last ? last + (to - last) / 4 : to;  // it gives a little at the ends
+  slide();
+}
+
+void Panel::mouseUp(const juce::MouseEvent &) {
+  if (!std::exchange(dragged_, false)) return;
+  const float gone = at_ - static_cast<float>(page_);
+  turnTo(juce::jlimit(0, count() - 1, page_ + (gone > kDragged ? 1 : gone < -kDragged ? -1 : 0)));
 }
 
 // ---- a pedal or a built-in block ----
@@ -169,7 +253,7 @@ void Panel::buildBlock(const Entry &block) {
                },
                [this, id](Fed &its) { its.show(desk_.rig().loadsFrom(id)); });
   const auto middle = [this] { return extra() / 2; };
-  const size_t count = buildControls(block);
+  buildControls(block);
   if (block.kind == Kind::gate) buildGate(block);
   if (block.kind == Kind::delay) buildDelay(block);
   if (block.kind == Kind::reverb) buildReverb(block);
@@ -183,35 +267,31 @@ void Panel::buildBlock(const Entry &block) {
                const Entry *now = desk_.rig().find(id);
                if (now == nullptr) return;
                juce::StringArray words{now->on ? "On" : "Bypassed"};
-               if (now->bypass >= 0) words.addArray({"The circuit's", "own bypass"});
-               else if (now->kind == Kind::pedal && now->buffered) words.addArray({"Buffered", "bypass"});
+               if (now->bypass >= 0) words.add("Own bypass");
+               else if (now->kind == Kind::pedal && now->buffered) words.add("Buffered bypass");
                else if (now->kind == Kind::pedal) words.add("True bypass");
                its.setEnabled(!now->out);
                its.show(now->on, words);
              });
 
-  if (count > 1) {  // at the bottom, between its quality and Take out
-    juce::StringArray numbers;
-    for (size_t k = 1; k <= count; k++) numbers.add(juce::String(static_cast<int>(k)));
-    const float wide = 32 * static_cast<float>(count);
-    part<Words>(std::make_unique<Words>("Page", Theme::kText2, 12.0f), [=, this](Words &its) { its.setBounds(Area(424 - wide / 2 - 38, kPanelHigh - 34 + extra(), 34, 20).toNearestInt()); });
-    part<OneOf>(std::make_unique<OneOf>(numbers, false, [this](int which) {
-                  page_ = static_cast<size_t>(which);
-                  juce::MessageManager::callAsync([safe = SafePointer<Panel>(this)] { if (safe != nullptr) safe->refresh(); });
-                }),
-                [=, this](OneOf &its) { its.setBounds(Area(424 - wide / 2, kPanelHigh - 41 + extra(), wide, 28).toNearestInt()); },
-                [this](OneOf &its) { its.show(static_cast<int>(page_)); });
-  }
+  if (count() > 1)
+    pill_ = &part<Pill>(std::make_unique<Pill>([this](int page) { turnTo(page); }), [=, this](Pill &its) {
+      const juce::Rectangle<int> area(2 * Pill::kEach, Pill::kHigh);
+      its.setBounds(area.withCentre(juce::Point<float>(kFootX, 116 + middle()).toInt()));
+    });
+
+  const bool pedal = block.kind == Kind::pedal;
+  levels_ = &part<InOut>(std::make_unique<InOut>("Past the line it's a hot signal for whatever comes next, and may distort it more than you want."),
+                         [=, this](InOut &its) { its.setBounds(Area(34, kPanelHigh - kFootHigh + extra(), kLevelsWide, kFootHigh).toNearestInt()); });
 
   const float y = kPanelHigh - 41;
-  if (block.kind == Kind::pedal) {
-    part<OneOf>(qualityOf(desk_, block), [=, this](OneOf &its) { its.setBounds(Area(34, y + extra(), 270, 28).toNearestInt()); },
-                [this, id](OneOf &its) {
-                  if (const Entry *now = desk_.rig().find(id)) showQuality(its, *now);
-                });
-  }
-  const bool file = block.kind == Kind::pedal;
-  juce::TextButton &take = button("Take out", {file ? 500.0f : 584.0f, y, 76, 28}, [this, id] {
+  if (pedal)  // chosen in its menu
+    part<Leaf>(std::make_unique<Leaf>(), [=, this](Leaf &its) { its.setBounds(Area(8, 8, 24, 24).toNearestInt()); },
+               [this, id](Leaf &its) {
+                 const Entry *now = desk_.rig().find(id);
+                 its.setVisible(now != nullptr && desk_.rig().saver(*now));
+               });
+  juce::TextButton &take = button("Take out", {584, y, 76, 28}, [this, id] {
     const Entry *now = desk_.rig().find(id);
     if (now != nullptr) desk_.change([id, out = !now->out](Rig &rig) { rig.takeOut(id, out); });
   });
@@ -220,38 +300,47 @@ void Panel::buildBlock(const Entry &block) {
     take.setButtonText(now != nullptr && now->out ? "Put back" : "Take out");
   };
   take.setTooltip("Out of the chain for a moment, as if it weren't there");
-  if (file) button("Replace...", {582, y, 78, 28}, [this, id] { desk_.replace(id); });
   auto dots = std::make_unique<Dots>();
   dots->onClick = [this, id, &its = *dots] { desk_.menu(id, its); };
   part<Dots>(std::move(dots), [=, this](Dots &its) { its.setBounds(Area(664, y + extra(), 28, 28).toNearestInt()); });
 }
 
-// A page of its knobs, its switches and the drawn footswitches.
-size_t Panel::buildControls(const Entry &block) {
+// Its knobs and switches, page by page, and the drawn footswitches, which are on all of them.
+void Panel::buildControls(const Entry &block) {
   const int id = id_;
   const std::vector<Page> all = pagesOf(block);
-  page_ = std::min(page_, all.size() - 1);
-  const Page &page = all[page_];
+  page_ = std::min(page_, static_cast<int>(all.size()) - 1);
+  const std::vector<Page::Foot> &feet = all[0].feet;
+  // one page has the whole width; several stop short of the footswitches
+  const float end = all.size() == 1 ? kPanelWide : feet.empty() ? kFootX - 50 : feet[0].x - feet[0].width / 2;
+  strip_ = &part<juce::Component>(std::make_unique<juce::Component>(), [=, this](juce::Component &its) { its.setBounds(1, 0, juce::roundToInt(end) - 1, getHeight()); });
+  strip_->setInterceptsMouseClicks(false, true);  // between the controls the panel itself is dragged
   const auto middle = [this] { return extra() / 2; };
   const auto at = [this, id](size_t control) {
     const Entry *now = desk_.rig().find(id);
     return now == nullptr ? 0.0 : now->controls[control].at;
   };
 
-  for (const Page::Dial &dial : page.dials)
-    part<Knob>(std::make_unique<Knob>(block.controls[dial.control], dial.radius > 0 ? dial.radius : page.radius,
-                                      page.two && dial.radius <= 0 ? Knob::Words::small : Knob::Words::under,
-                                      [this, id, k = dial.control](double place) { desk_.turn(id, k, place); }),
-               [=, this](Knob &knob) { knob.centre(dial.centre.translated(0, middle()), dial.width); },
-               [=, this](Knob &knob) { knob.show(at(dial.control)); });
-  for (const Page::Toggle &each : page.toggles)
-    part<Thrown>(makeSwitch(block.controls[each.control], each.beside ? Names::beside : Names::under,
-                            [this, id, k = each.control](double place) { desk_.turn(id, k, place); }),
-                 [=, this](Thrown &its) { its.setBounds(each.area.translated(0, middle()).toNearestInt()); },
-                 [=, this](Thrown &its) { its.show(at(each.control)); });
+  for (const Page &page : all) {
+    juce::Component &on = part<juce::Component>(std::make_unique<juce::Component>(), [](juce::Component &) {});
+    on.setInterceptsMouseClicks(false, true);
+    strip_->addChildComponent(on);
+    pages_.push_back(&on);
+    for (const Page::Dial &dial : page.dials)
+      on.addAndMakeVisible(part<Knob>(std::make_unique<Knob>(block.controls[dial.control], dial.radius > 0 ? dial.radius : page.radius,
+                                        page.two && dial.radius <= 0 ? Knob::Words::small : Knob::Words::under,
+                                        [this, id, k = dial.control](double place) { desk_.turn(id, k, place); }),
+                 [=, this](Knob &knob) { knob.setInterceptsMouseClicks(false, true); knob.centre(dial.centre.translated(0, middle()), dial.width); },
+                 [=, this](Knob &knob) { knob.show(at(dial.control)); }));
+    for (const Page::Toggle &each : page.toggles)
+      on.addAndMakeVisible(part<Thrown>(makeSwitch(block.controls[each.control], each.beside ? Names::beside : Names::under,
+                              [this, id, k = each.control](double place) { desk_.turn(id, k, place); }),
+                   [=, this](Thrown &its) { its.setBounds(each.area.translated(0, middle()).toNearestInt()); },
+                   [=, this](Thrown &its) { its.show(at(each.control)); }));
+  }
 
   // the drawn footswitches; the block's own comes after them
-  for (const auto &[k, x, width] : page.feet) {
+  for (const auto &[k, x, width] : feet) {
     const Control &control = block.controls[k];
     auto foot = std::make_unique<Foot>(control.name);
     foot->onClick = [this, id, k = k, at, count = control.positions.size()] {
@@ -264,7 +353,6 @@ size_t Panel::buildControls(const Entry &block) {
                  its.show(place > 0, {name, places[place]});
                });
   }
-  return all.size();
 }
 
 void Panel::buildGate(const Entry &block) {
@@ -289,9 +377,9 @@ void Panel::buildGate(const Entry &block) {
                  desk_.turn(id, Gate::classic, place);
                  juce::MessageManager::callAsync([safe = SafePointer<Panel>(this)] { if (safe != nullptr) safe->refresh(); });
                }),
-               [this](Thrown &its) { its.setBounds(Area(34, kPanelHigh - 41 + extra(), 100, 28).toNearestInt()); });
+               [this](Thrown &its) { its.setBounds(Area(kOwnAt, kPanelHigh - 41 + extra(), 100, 28).toNearestInt()); });
   part<Words>(std::make_unique<Words>(isClassic(block) ? kClassicWay : kGuitarWay, Theme::kText2, 12.0f),
-              [this](Words &its) { its.setBounds(Area(152, kPanelHigh - 44 + extra(), 420, 36).toNearestInt()); });
+              [this](Words &its) { its.setBounds(Area(kOwnWordsAt, kPanelHigh - 44 + extra(), 288, 36).toNearestInt()); });
 }
 
 void Panel::buildDelay(const Entry &block) {
@@ -342,9 +430,9 @@ void Panel::buildTails(const Entry &block, size_t tails, const char *ring) {
                  desk_.turn(id, tails, place);
                  for (const Placed &each : parts_) each.show();
                }),
-               [this](Thrown &its) { its.setBounds(Area(34, kPanelHigh - 41 + extra(), 100, 28).toNearestInt()); },
+               [this](Thrown &its) { its.setBounds(Area(kOwnAt, kPanelHigh - 41 + extra(), 100, 28).toNearestInt()); },
                [rings](Thrown &its) { its.show(rings() ? 1 : 0); });
-  part<Words>(std::make_unique<Words>("", Theme::kText2, 12.0f), [this](Words &its) { its.setBounds(Area(152, kPanelHigh - 36 + extra(), 420, 20).toNearestInt()); },
+  part<Words>(std::make_unique<Words>("", Theme::kText2, 12.0f), [this](Words &its) { its.setBounds(Area(kOwnWordsAt, kPanelHigh - 36 + extra(), 288, 20).toNearestInt()); },
               [rings, ring](Words &its) { its.say(rings() ? ring : "Bypassed, it stops at once."); });
 }
 

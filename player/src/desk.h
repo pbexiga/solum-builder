@@ -23,6 +23,7 @@ class Desk {
   virtual void attempt(const std::function<void(Rig &)> &how) = 0;
   virtual int open() const = 0;  // the block chosen: its id, kGuitar or kNothing
   virtual void open(int id) = 0;
+  virtual void pointOut(int id) = 0;  // a card's block or the guitar, in the chain, for a moment, unless it's the one chosen; it isn't chosen by it
   // A new block where its kind nearly always belongs, or, when the chain has its one amp or cab,
   // another in its place. Asks which; for a built-in one, whichever it is, all of those.
   virtual void add(Kind kind) = 0;

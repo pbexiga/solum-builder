@@ -11,7 +11,6 @@ namespace player {
 inline constexpr float kPanelWide = 708, kPanelHigh = 360;
 inline constexpr float kTitleHigh = 92, kFootHigh = 54;  // the panel's title bar and bottom row
 inline constexpr float kFootX = kPanelWide - 54;         // the footswitch, from the panel's left
-inline constexpr size_t kPage = 10;                      // the most controls at a time
 
 struct Page {
   struct Dial {

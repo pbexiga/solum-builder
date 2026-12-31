@@ -1,4 +1,4 @@
-// A pedal's own quality, chosen on the pedal and in Advanced.
+// A pedal's own quality, as Advanced has it for each; its menu has the same three (`Main::menu`).
 #pragma once
 #include <memory>
 
@@ -7,8 +7,11 @@
 
 namespace player {
 
+inline juce::StringArray qualityNames() { return {"Default", "High fidelity", "CPU saver"}; }  // as `Quality` has them
+inline Quality shown(const Entry &pedal) { return pedal.onlyHigh() ? Quality::high : pedal.quality; }
+
 inline std::unique_ptr<OneOf> qualityOf(Desk &desk, const Entry &pedal) {
-  const juce::StringArray names{"Default", "High fidelity", "CPU saver"};  // as `Quality` has them
+  const juce::StringArray names = qualityNames();
   auto out = std::make_unique<OneOf>(names, false, [&desk, id = pedal.id](int which) {
     desk.change([id, which](Rig &rig) { rig.setQuality(id, static_cast<Quality>(which)); });
   });
@@ -25,7 +28,7 @@ inline std::unique_ptr<OneOf> qualityOf(Desk &desk, const Entry &pedal) {
 }
 
 inline void showQuality(OneOf &its, const Entry &pedal) {
-  its.show(static_cast<int>(pedal.onlyHigh() ? Quality::high : pedal.quality));
+  its.show(static_cast<int>(shown(pedal)));
 }
 
 }  // namespace player

@@ -25,6 +25,8 @@ It's JSON, UTF-8, about 10 KB.
 
 **A switch** has its `ref` (`SW1`, whatever its poles), its `name`, its `kind` (`toggle`, `selector`, `dip` or `footswitch`), its `positions` by name, `at`, the one it's drawn in (0 the first), and `resistors`: one a contact, with its `ohms` at each position (0.01 shut, 1e12 open). A DIP's positions are every combination of its little switches, the first the lowest bit: with two, *All off*, *1 on*, *2 on*, *1 and 2 on*.
 
+**At most 20 knobs and switches,** footswitches and the circuit's own bypass aside: two pages of the player's card (D-1052). A pedal with more isn't written, and a file with more isn't opened.
+
 **The bypass** is the footswitch called *Bypass*, or the one chosen when the file was written (D-1038). Bypassed is the position called *Bypassed*, else the second. In a file without the field, the player takes a footswitch named *Bypass*, on in its first position.
 
 **The guitar isn't in it.** The player adds it: a buffered one is `V V_IN <input> 0 0 1`; a pickup is its coil, its cable and its volume pot. They're the player's own, the same for every pedal (`player/data/guitar.json`, which `scripts/player_guitar.py` writes from Solum Builder's pickup guide). So is the filter that takes the real guitar's pickup out.

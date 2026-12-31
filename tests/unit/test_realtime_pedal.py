@@ -11,7 +11,14 @@ from solum.circuit.schema import Circuit
 from solum.guides import pickup_guide
 from solum.realtime.bypass import Bypass
 from solum.realtime.compile import ElementList
-from solum.realtime.pedal import FORMAT_VERSION, GUITAR_POTS, TURN_STEPS, Pedal, player_file
+from solum.realtime.pedal import (
+    FORMAT_VERSION,
+    GUITAR_POTS,
+    MOST_CONTROLS,
+    TURN_STEPS,
+    Pedal,
+    player_file,
+)
 from tests.conftest import CircuitBuilder
 
 ROOT = Path(__file__).parents[2]
@@ -124,3 +131,16 @@ def test_the_guitars_volume_pots() -> None:
 def test_every_pickup_in_the_guide_has_its_usual_pot_offered() -> None:
     guide = pickup_guide(ROOT / "library")
     assert {p.volume for p in guide.pickups} <= set(GUITAR_POTS)
+
+
+def test_past_twenty_knobs_and_switches_it_isnt_written() -> None:
+    """The player's card has two pages of ten. Footswitches aren't counted."""
+    b = drawn()
+    for k in range(MOST_CONTROLS):
+        b.part(f"VR{k + 1}", "pot", "in", "out", "0", value="10k")
+    b.part("SW1", "switch", "in", "out", kind="footswitch-momentary")
+    file = written(b.build())
+    assert (len(file["knobs"]), len(file["switches"])) == (MOST_CONTROLS, 1)
+    b.part("VR99", "pot", "in", "out", "0", value="10k")
+    with pytest.raises(ValueError, match="has 21 knobs and switches"):
+        written(b.build())

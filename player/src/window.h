@@ -80,6 +80,9 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
   void filesDropped(const juce::StringArray &files, int x, int y) override;
 
   const Status &status() const { return status_; }
+  const Meters &meters() const { return meters_; }
+  const OutMeter &out() const { return volume_.out(); }
+  int pointedOut() const { return chain_.pointedOut(); }
 
   // How a menu is shown, a file asked for and a preset timed: the system's way, but for the tests.
   std::function<void(juce::PopupMenu, juce::Component &)> popped;
@@ -119,6 +122,7 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
   void attempt(const std::function<void(Rig &)> &how) override;
   int open() const override { return open_; }
   void open(int id) override;
+  void pointOut(int id) override { if (id != open_ && id != kNothing) chain_.pointOut(id); }
   void add(Kind kind) override;
   void replace(int id) override;
   void menu(int id, juce::Component &at) override;
@@ -140,7 +144,9 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
   juce::String muted_, mark_;
   bool mute_ = false, dirty_ = false;  // `dirty_`: the mark says something may be lost
   bool tooMuch_ = false;  // the player has stopped the sound itself
-  int ticks_ = 0;
+  int ticks_ = 0, beats_ = 0;
+  double looked_ = 0;  // at the meters, ms
+  Meters meters_;
   Computer computer_;
   Computer::Use use_;
   std::map<juce::String, double> takes_;  // what presets were found to take

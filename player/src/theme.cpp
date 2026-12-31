@@ -1,5 +1,7 @@
 #include "theme.h"
 
+#include <algorithm>
+
 #include "LookData.h"
 
 namespace player {
@@ -138,6 +140,22 @@ void Theme::lamp(juce::Graphics &g, juce::Point<float> centre, bool on) const {
   g.setColour(colour(on ? kOk : kText3));
   if (on) g.fillEllipse(dot);
   else g.drawEllipse(dot.reduced(.6f), 1.2f);
+}
+
+void Theme::level(juce::Graphics &g, juce::Rectangle<float> area, float full, float highest, float line) const {
+  const bool past = highest > line, up = area.getHeight() > area.getWidth();
+  const auto mark = [&](float at, float over) {
+    if (up) g.fillRect(area.withHeight(1.5f).withY(area.getBottom() - 1.5f - (area.getHeight() - 1.5f) * at).expanded(over, 0));
+    else g.fillRect(area.withWidth(1.5f).translated((area.getWidth() - 1.5f) * at, 0).expanded(0, over));
+  };
+  g.setColour(colour(kWell));
+  g.fillRect(area);
+  g.setColour(colour(kOk));
+  g.fillRect(up ? area.withTrimmedTop(area.getHeight() * (1 - full)) : area.withWidth(area.getWidth() * full));
+  g.setColour(colour(past ? kWarning : kText2));
+  mark(line, 3);
+  g.setColour(colour(past ? kWarning : kText));
+  if (highest > 0) mark(highest, 0);
 }
 
 void Theme::mute(juce::Graphics &g, juce::Point<float> centre, bool on, bool over) const {

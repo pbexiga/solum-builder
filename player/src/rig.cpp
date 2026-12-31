@@ -615,6 +615,7 @@ void Rig::update(Fade whole) {
     guitarParts().pots[guitar_.pot].ohmsAt(guitar_.volume, halves);
     level = halves[0] / (halves[0] + halves[1]);
   }
+  for (size_t k = 0; k < watched_.size(); k++) watch(k, watched_[k]);
   if (whole) {
     playing_ = slots;
     return chain.setAll(std::move(slots), level, volume_, *whole);
@@ -675,6 +676,18 @@ bool Rig::muted(int id) const {
   if (its == nullptr || !its->heard()) return false;
   const auto *pedal = dynamic_cast<const Pedal *>(its->slot->block.get());
   return pedal != nullptr && pedal->muted();
+}
+
+void Rig::watch(size_t which, int id) {
+  watched_[which] = id;
+  const Entry *its = find(id);
+  chain.heard.blocks[which].block = its == nullptr || its->slot == nullptr ? nullptr : its->slot->block.get();
+}
+
+double Rig::most(int id) const {
+  const Entry *its = find(id);
+  const auto *amp = its == nullptr ? nullptr : dynamic_cast<const Amp *>(its->block.get());
+  return amp == nullptr ? kUsualMost : amp->full() / fromDb(its->controls.at(Amp::input).at);
 }
 
 double Rig::share(int id) const {

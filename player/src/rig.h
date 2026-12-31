@@ -148,6 +148,14 @@ class Rig {
   };
   Delay delay(int id) const { return delays().at(id); }
   bool muted(int id) const;  // the engine can't follow this pedal
+  // The blocks whose levels the chain tells (`Chain::Heard`), however they're moved or made again; 0: none.
+  void watch(size_t which, int id);
+  int watched(size_t which) const { return watched_[which]; }
+  // The peak, in volts, past which what goes into a block is a lot: what the amp's capture takes as
+  // full, by its Input, and the usual most for any other. That's about as far as a pedal on 9 V can
+  // swing, and with Volume at 0 dB the sound card's full scale.
+  static inline const double kUsualMost = fullScaleVolts(kDefaultDbu);
+  double most(int id) const;
   double share(int id) const;  // of the time a buffer lasts, that the block takes
   void restart(int id);      // from rest, a muted pedal
   bool gateOpen(int id) const;  // a noise gate
@@ -226,6 +234,7 @@ class Rig {
   bool lowLatency_ = true;
   double volume_ = 0;
   int nextId_ = 1;
+  std::array<int, Chain::kWatched> watched_{};
   int loaded_ = 0;  // the block that loads the pickup; 0: none
   Chain::Slots playing_;  // as the chain was last given
 };

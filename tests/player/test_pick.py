@@ -405,5 +405,5 @@ def test_another_tried_moves_to_its_own_place_and_a_replacement_stays(
     chain = [*ts, block("amp", files["amp"])]
     both = [*ADD, "--press=Virga", f"--press={FUZZ}"]
     assert me.start(*both, blocks=chain)["heard"] == [TS, FUZZ, "Plexi, bright"]
-    swap = ["--press=Replace...", "--press=Virga", "--press=Replace"]
+    swap = ["--press=More", "--pick=Replace...", "--press=Virga", "--press=Replace"]
     assert me.start(*swap, blocks=chain)["heard"] == ["Virga", "Plexi, bright"]

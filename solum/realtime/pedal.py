@@ -41,6 +41,7 @@ GUITAR_NODE = "IN"  # stands for the pedal's input in a pickup's elements
 # of the pickups, the one that tells the starters apart best: Big Muffs 2 dB, a Rangemaster 4
 TELLING_PICKUP, REACTS_DB = "Tele bridge", 3.0
 REACTS_AT = Ac(start=1000.0, stop=2000.0, per_decade=10)  # its first, 1 kHz, is what's read
+MOST_CONTROLS = 20  # two pages of the player's card (`kMostControls` in player/src/control.h)
 TURN_STEPS = 100  # a knob's turn in the file: every taper bends on one of these (a test checks)
 
 
@@ -117,6 +118,15 @@ def player_file(
         [source] = [s for s in lines if s.split()[:2] == ["V", element_name("V", guitar.ref)]]
         lines.remove(source)
         node = source.split()[2]
+    knobs = _knobs(circuit)
+    switches = [s for s in _switches(circuit) if s["ref"] not in fixed]
+    own = bypass.switch if bypass else None
+    count = len(knobs) + sum(s["kind"] != "footswitch" and s["ref"] != own for s in switches)
+    if count > MOST_CONTROLS:
+        raise ValueError(
+            f"This pedal has {count} knobs and switches, and solum-player shows {MOST_CONTROLS} "
+            "at most. Put fixed resistors in place of some."
+        )
     return {
         "format": FORMAT,
         "version": FORMAT_VERSION,
@@ -130,8 +140,8 @@ def player_file(
         "engine": engine,
         "input": node,
         "output": pedal.probe,
-        "knobs": _knobs(circuit),
-        "switches": [s for s in _switches(circuit) if s["ref"] not in fixed],
+        "knobs": knobs,
+        "switches": switches,
         "bypass": {"switch": bypass.switch, "position": bypass.position} if bypass else None,
         "reacts_to_pickup": reacts,
         "cpu_saver": saver,

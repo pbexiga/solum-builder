@@ -24,7 +24,7 @@ constexpr double kWaits = 2.5, kGivesUp = 10;      // seconds: past that it begi
 constexpr struct {
   const char *name;
   double beats;
-} kNotes[] = {{"1/4", 1}, {"Dotted 1/8", .75}, {"1/4 triplet", 2 / 3.0}, {"1/8", .5}, {"1/8 triplet", 1 / 3.0}, {"1/16", .25}};
+} kNotes[] = {{"1/4", 1}, {"Dotted 1/8", .75}, {"1/8", .5}, {"1/8 triplet", 1 / 3.0}};
 
 Control knob(const char *ref, const char *name, const char *unit, double low, double high, double at) {
   Control out;

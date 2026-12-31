@@ -3884,6 +3884,7 @@ Version 1 of the file, described in `player/docs/solum-file.md`. The draft of D-
 - **One in a chain** (the user); a second in a preset is passed over. A new one goes after the amp, right before the cab.
 - **Where a new block goes** (the user; a delay went before the amp, D-1050): what traditionally belongs in an effects loop goes between the amp and the cab, modulation, then delay, then reverb, pedals by the first type in their file. Everything else goes before the amp. With no amp, the loop is the ones of those at the chain's end, and an amp goes in before them. A block being tried moves to where its own type belongs; one that replaces another, or is dropped on a spot in the chain, stays there.
 - **A built-in block's icon has a frame** of its colour, in the size of a pedal's icon (the user): a delay or an EQ looks the same built in or as a pedal, and the frame tells them apart. Under its name the chain writes what it's set to: the gate's threshold, the reverb's type, the time between the delay's repeats with its note (the user).
+- **The delay's Note has four choices**, not the six of D-1050: 1/4, dotted 1/8, 1/8 and 1/8 triplet (the user: fewer to choose from; the DD-200 has nine). The rest are reached with Time.
 - **A pedal's page numbers** are at the bottom of its card, so the engraving always reaches the end (the user).
 - **Its card** shows only the knobs of its type, spaced as a pedal's two rows, and is made again when the type changes.
 - **Cost:** 0.6 to 0.8 % of a core on the user's PC.

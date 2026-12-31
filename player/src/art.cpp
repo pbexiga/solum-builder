@@ -239,9 +239,9 @@ void icon(juce::Graphics &g, juce::Rectangle<float> area, Look look, const juce:
 
 float note(juce::Graphics *g, juce::Point<float> foot, const juce::String &name, juce::Colour colour) {
   constexpr float kHead = 5.6f, kHigh = 12;
-  const int flags = name.contains("1/16") ? 2 : name.contains("1/8") ? 1 : 0;
+  const bool eighth = name.contains("1/8");
   const bool dotted = name.startsWith("Dotted"), triplet = name.contains("triplet");
-  const float side = flags > 0 ? 4 : triplet ? 1 : 0, wide = kHead + std::max(side, dotted ? 3.6f : 0) + (triplet ? 5.5f : 0);
+  const float side = eighth ? 4 : 0, wide = kHead + std::max(side, dotted ? 3.6f : 0) + (triplet ? 5.5f : 0);
   if (g == nullptr) return wide;
   const juce::Point<float> head = foot.translated(kHead / 2, -2.2f);
   const float stem = foot.x + kHead - .6f, top = foot.y - kHigh;
@@ -254,10 +254,9 @@ float note(juce::Graphics *g, juce::Point<float> foot, const juce::String &name,
   juce::Path lines;
   lines.startNewSubPath(stem, head.y - .8f);
   lines.lineTo(stem, top);
-  for (int k = 0; k < flags; k++) {
-    const float y = top + 3.4f * static_cast<float>(k);
-    lines.startNewSubPath(stem, y);
-    lines.quadraticTo(stem + .4f, y + 2.4f, stem + 3.6f, y + 4.6f);
+  if (eighth) {
+    lines.startNewSubPath(stem, top);
+    lines.quadraticTo(stem + .4f, top + 2.4f, stem + 3.6f, top + 4.6f);
   }
   g->strokePath(lines, juce::PathStrokeType(1.1f));
   if (triplet) {

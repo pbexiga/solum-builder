@@ -15,10 +15,11 @@ constexpr juce::uint32 kGrey = 0xffb0b8bd;
 constexpr Style kStyles[] = {
     {"Overdrive", 0xffa9ae78}, {"Distortion", 0xffd39a6c}, {"Fuzz", 0xffa78dc6},
     {"Boost", 0xffd3c294},     {"Compressor", 0xffcb8078}, {"Modulation", 0xff93a3ce},
-    {"Delay", 0xffa9b3ba},     {"Octave", 0xffac8468},     {"EQ", 0xff93b8ae},
+    {"Delay", 0xff8db3d1},     {"Octave", 0xffac8468},     {"EQ", 0xff93b8ae},
     {"Preamp", 0xffc8ab8c},    {"Filter", 0xff78afb4},     {"Amp", kGrey},
-    {"Cab", kGrey},            {"Built in", kGrey},        {"Pedal", kGrey},
-    {"Pedal", kGrey},          {"Built in", kGrey},        {"Built in", kGrey}};
+    {"Cab", kGrey},            {"Built in", 0xff93b8ae},   {"Pedal", kGrey},
+    {"Pedal", kGrey},          {"Built in", 0xff8fb887},   {"Built in", kGrey},
+    {"Built in", 0xffc793b0}};
 constexpr int kTypes = static_cast<int>(Look::amp);
 
 double turn(double x) { return std::sin(2 * juce::MathConstants<double>::pi * x); }
@@ -34,9 +35,9 @@ double wave(Look look, double u, double k) {
       return std::clamp((.4 + 7 * std::pow(k, 1.3)) * turn(2.5 * u), -top, top);
     }
     case Look::fuzz: {
-      const double x = std::fmod(5 * u, 1), top = .3 + .65 * k;
+      const double x = std::fmod(4 * u, 1), top = .3 + .65 * k;
       return (x < .36 ? top * (1 - .45 * x / .36) : -top * (.55 - .3 * (x - .36) / .64)) +
-             .035 * turn(60 * u + k * 2.3);
+             .02 * turn(36 * u + k * 2.3);
     }
     case Look::boost: return k * (.1 + .9 * std::pow(u, 1.5)) * turn(5 * u);
     case Look::compressor: return turn(9 * u) * (.4 + .6 * std::exp(-5 * u));
@@ -46,11 +47,13 @@ double wave(Look look, double u, double k) {
       const double x = 5 * u - echo;
       return .95 * k * std::pow(.64, echo) * turn(4 * x) * bump(x, .42, .2);
     }
+    case Look::reverb: return .95 * k * std::min(1.0, u / .05) * std::exp(-1.9 * u) * turn(5.5 * u + .35 * k * u * turn(2 * u));
     case Look::octave: {
       const double much = std::pow(k, .55);
       return .9 * ((1 - much) * turn(2 * u) + much * (2 * std::abs(turn(2 * u)) - 1));
     }
-    case Look::eq: return bump(u, .2, .1) - .95 * bump(u, .5, .1) + .7 * bump(u, .79, .1);
+    case Look::eq: case Look::sliders:  // five bands: where one's up the lines part, where it's down they meet
+      return (2 * k - 1) * (.62 * bump(u, .1, .06) - .66 * bump(u, .29, .065) + .5 * bump(u, .49, .075) - .5 * bump(u, .7, .06) + .66 * bump(u, .88, .065));
     case Look::preamp: {
       const double s = turn(3 * u);
       return s > 0 ? .95 * k * s : .36 * std::tanh(7 * k * s) + .1 * k * s;
@@ -64,7 +67,7 @@ double wave(Look look, double u, double k) {
       const double rings = x > .72 ? 0 : std::min({1.0, x / .04, (.72 - x) / .1}) * (.45 + .55 * std::exp(-2.2 * x));
       return (2 * k - 1) * (.02 + rings) * (.75 + .25 * turn(25 * u));
     }
-    case Look::amp: case Look::cab: case Look::sliders: case Look::other: case Look::pedal: case Look::builtIn:
+    case Look::amp: case Look::cab: case Look::other: case Look::pedal: case Look::builtIn:
     default: return .7 * k * turn(1.5 * u);
   }
 }
@@ -79,14 +82,15 @@ Sheet sheet(Look look, double k, double much) {
     case Look::distortion: return {.42, .30 * (.25 + .75 * much), much};
     case Look::fuzz: return {.44, .27 * (.15 + .85 * much), much};
     case Look::boost:
+    case Look::reverb:
     case Look::delay: return {.40, .38, much};
     case Look::compressor: return {.30, .36 * (.3 + .7 * much), 1};
     case Look::modulation: return {.42, .27 * (.35 + .65 * much), k};
     case Look::octave: return {.5, .27 * (.3 + .7 * much), .15 + .85 * much};
-    case Look::eq: return {.5, .30 * (.25 + .75 * much), much};
+    case Look::eq: case Look::sliders: return {.4, .36, k};
     case Look::filter: return {.44, .2, k};
     case Look::gate: return {0, .42, k};
-    case Look::preamp: case Look::amp: case Look::cab: case Look::sliders: case Look::other: case Look::pedal: case Look::builtIn:
+    case Look::preamp: case Look::amp: case Look::cab: case Look::other: case Look::pedal: case Look::builtIn:
     default: return {.5, .27, much};
   }
 }
@@ -142,6 +146,7 @@ juce::Path glyph(Look look) {
       return rings;
     }
     case Look::sliders: return written("M14 10v28M24 10v28M34 10v28");
+    case Look::reverb: return written("M8 38V24a16 16 0 0 1 32 0v14M17.5 38V25a6.5 6.5 0 0 1 13 0v13");  // vaults
     case Look::gate: return written("M9 17v14M15.5 10v28M22 14.5v19M28.5 24H40");
     case Look::builtIn: {
       juce::Path four;
@@ -175,6 +180,7 @@ Look lookOf(Kind kind) {
     case Kind::eq: return Look::sliders;
     case Kind::gate: return Look::gate;
     case Kind::delay: return Look::delay;
+    case Kind::reverb: return Look::reverb;
     case Kind::pedal:
     default: return Look::other;
   }
@@ -200,12 +206,17 @@ juce::String wordOf(const juce::StringArray &types) {
 }
 
 void engrave(juce::Graphics &g, juce::Rectangle<float> area, Look look, juce::Colour colour) {
-  constexpr int kLines = 20;
-  const bool fine = look == Look::fuzz || look == Look::compressor || look == Look::delay || look == Look::gate;
+  // fewer where the shape is busy enough
+  const int lines = look == Look::compressor || look == Look::delay || look == Look::filter || look == Look::gate ? 12
+                    : look == Look::fuzz                                                                          ? 13
+                    : look == Look::reverb                                                                        ? 14
+                    : look == Look::eq || look == Look::sliders                                                   ? 16
+                                                                                                                  : 20;
+  const bool fine = look == Look::fuzz || look == Look::compressor || look == Look::delay || look == Look::gate || look == Look::reverb;
   const juce::Rectangle<double> in = area.toDouble();
-  for (int i = 0; i < kLines; i++) {
-    const double k = static_cast<double>(i) / (kLines - 1);
-    const double much = std::sin(juce::MathConstants<double>::pi * (i + .6) / (kLines + .2));
+  for (int i = 0; i < lines; i++) {
+    const double k = static_cast<double>(i) / (lines - 1);
+    const double much = std::sin(juce::MathConstants<double>::pi * (i + .6) / (lines + .2));
     const Sheet how = sheet(look, k, much);
     const double y = in.getY() + in.getHeight() * (.5 + how.spread * (k - .5) * 1.35);
     g.setColour(colour.withMultipliedAlpha(static_cast<float>(.35 + .6 * much)));

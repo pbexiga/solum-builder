@@ -16,9 +16,9 @@
 
 namespace player {
 
-enum class Kind { pedal, amp, cab, eq, gate, delay };
+enum class Kind { pedal, amp, cab, eq, gate, delay, reverb };
 inline bool paired(Kind kind) { return kind == Kind::amp || kind == Kind::cab; }  // one of each at most
-inline bool builtIn(Kind kind) { return kind == Kind::eq || kind == Kind::gate || kind == Kind::delay; }  // the player's own: from no file
+inline bool builtIn(Kind kind) { return kind == Kind::eq || kind == Kind::gate || kind == Kind::delay || kind == Kind::reverb; }  // the player's own: from no file
 inline Shelf shelfOf(Kind kind) { return kind == Kind::amp ? Shelf::amps : kind == Kind::cab ? Shelf::cabs : Shelf::pedals; }  // not a built-in one
 inline Kind kindOn(Shelf shelf) { return shelf == Shelf::amps ? Kind::amp : shelf == Shelf::cabs ? Kind::cab : Kind::pedal; }  // not the presets'
 inline constexpr size_t kMostBlocks = 16;  // the amp, the cab and the built-in ones counted
@@ -90,8 +90,10 @@ class Rig {
   const Entry *find(int id) const;
   const Entry *first(Kind kind) const;  // the amp, say; null when there's none
 
-  size_t usualPlace(Kind kind) const;  // where a new one nearly always belongs
-  // Puts a new block at `place`, 0 the first. One amp and one cab at most. Returns its id.
+  // Where a new one nearly always belongs, as if block `but` weren't there. `types`: a pedal's.
+  size_t usualPlace(Kind kind, const juce::StringArray &types = {}, int but = 0) const;
+  void settle(int id);  // moves it there
+  // Puts a new block at `place`, 0 the first. One amp, one cab and one reverb at most. Returns its id.
   int add(Kind kind, const juce::File &file, size_t place) { return add(kind, readSource(file), place); }
   int add(Kind kind, Source source, size_t place);  // `source`: none for a built-in one
   void needRoom() const;  // throws when there are kMostBlocks already
@@ -196,6 +198,7 @@ class Rig {
   std::vector<Entry *> line();
   Entry &entry(int id);  // what's heard
   Entry &place(int id);  // where it stands in the preset: the same, but for the global pair
+  void needNoReverb(Kind kind, int id) const;
   void replaceWith(int id, Kind kind, Source source, const Entry *like);  // set as `like` was; null: as new
   void putIn(Entry entry, size_t place);
   void insert(Entry entry, size_t place);

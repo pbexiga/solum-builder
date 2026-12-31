@@ -33,6 +33,7 @@ class Filters {
   void setFlat(bool flat) { flat_ = flat; }  // the bells at 0 dB, wherever they're set
 
   void process(double *x, int n);  // the audio thread
+  void clear();                    // the same: forgets the sound it holds
 
   // How much louder `hertz` comes out, in dB: the curve to draw.
   static double response(const std::vector<Band> &bands, double hertz);

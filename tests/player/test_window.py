@@ -134,6 +134,9 @@ def test_past_ten_controls_there_are_pages(sim: Simulator, tmp_path: Path) -> No
         assert len(names(parts, "knob")) == knobs + 1
         assert [n for n in names(parts, "button") if n.startswith("Switch")] == switches
         assert "On" in names(parts, "button")
+        page = next(part["area"] for part in parts if part["name"] == "2")
+        take = next(part["area"] for part in parts if part["name"] == "Take out")
+        assert (page[1], page[3]) == (take[1], take[3])  # at the bottom, out of the art's way
 
 
 def test_what_is_pressed_and_turned_reaches_the_rig(sim: Simulator, tmp_path: Path) -> None:
@@ -325,7 +328,7 @@ def test_a_file_that_is_gone(sim: Simulator, tmp_path: Path) -> None:
 
 PEDAL, OWN = (
     "Pedal: A .solum file from Solum Builder",
-    "Built in: EQ, noise gate, delay, no file needed",
+    "Built in: EQ, gate, delay, reverb, no file",
 )
 AMP, CAB = "Amp: A NAM capture, .nam", "Cab: An impulse response, .wav"
 

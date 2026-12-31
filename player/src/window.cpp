@@ -4,6 +4,8 @@
 #include <optional>
 #include <stdexcept>
 
+#include "pedal_file.h"
+
 namespace player {
 namespace {
 
@@ -461,7 +463,7 @@ void Main::menu(int id, juce::Component &at) {
              });
     });
   if (!builtIn(its->kind)) menu.addItem("Replace...", [this, id] { replace(id); });
-  if (!paired(its->kind) && its->problem.isEmpty())
+  if (!paired(its->kind) && its->kind != Kind::reverb && its->problem.isEmpty())
     menu.addItem("Duplicate", does([this, id](Rig &rig) { open_ = shown_ = rig.duplicate(id); }));
   menu.addSeparator();
   menu.addItem("Remove", does([id](Rig &rig) { rig.remove(id); }));
@@ -531,7 +533,17 @@ ChainBar::Aim Main::aimAt(const juce::File &file, juce::Point<int> at) const {
     return old != nullptr ? Aim{Aim::over, 0, old->id} : Aim{Aim::between, rig().usualPlace(*kind), 0};
   }
   const juce::Point<int> in = chain_.getLocalPoint(this, at);
-  if (!chain_.getLocalBounds().contains(in)) return {Aim::between, rig().usualPlace(Kind::pedal), 0};
+  if (!chain_.getLocalBounds().contains(in)) {
+    if (file != aimed_) {  // it's read once, not at each move of the mouse
+      aimed_ = file;
+      aimedTypes_ = {};
+      try {
+        aimedTypes_ = readPedal(readSource(file).data->toString()).types;
+      } catch (const std::runtime_error &) {  // said when it's dropped
+      }
+    }
+    return {Aim::between, rig().usualPlace(Kind::pedal, aimedTypes_), 0};
+  }
   const Aim aim = chain_.aimAt(static_cast<float>(in.x));
   const Entry *over = rig().find(aim.id);
   if (aim.what != Aim::over || (over != nullptr && over->kind == Kind::pedal)) return aim;

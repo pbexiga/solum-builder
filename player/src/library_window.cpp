@@ -63,7 +63,8 @@ void LibraryWindow::showing(bool builtIns) {
 void LibraryWindow::showBuiltIns() {
   showing(true);
   open_.setButtonText("Add");
-  open_.setTooltip("In the chain, before the amp");
+  open_.setTooltip("In the chain, where it does best");
+  builtIns_.refresh(desk_.hasReverb());
   enable();
 }
 
@@ -73,7 +74,7 @@ void LibraryWindow::show(Shelf shelf) {
                                         : "No " + about(shelf).many() + " yet. Import... puts them here, and so does Add to library in the three dots of one in the chain.";
   open_.setButtonText(shelf == Shelf::presets ? "Open" : shelf == Shelf::pedals ? "Add" : "Use");
   open_.setTooltip(shelf == Shelf::presets  ? juce::String()
-                   : shelf == Shelf::pedals ? juce::String("In the chain, before the amp")
+                   : shelf == Shelf::pedals ? juce::String("In the chain, where it does best")
                                             : "In the chain, in place of the " + juce::String(about(shelf).one) + " there is");
   list_.show(shelf);
   refresh();

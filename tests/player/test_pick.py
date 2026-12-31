@@ -336,3 +336,74 @@ def test_they_fit_at_any_size(me: Stocked, ts: list[Json], size: tuple[int, int]
         for part in seen:
             left, top, right, bottom = part["area"]
             assert 0 <= left < right <= size[0] and 0 <= top < bottom <= size[1], part
+
+
+# ---- where a new one goes ----
+
+
+@pytest.fixture
+def typed(me: Stocked, files: dict[str, Path]) -> dict[str, Path]:
+    """A chorus and an analog delay, as their files would say it, in the library."""
+    out = {}
+    for name, kind in (("Virga", "modulation"), ("Echoes", "delay")):
+        out[name] = me.home / "Solum Player" / "Pedals" / f"{name}.solum"
+        file = json.loads(files["ts"].read_text())
+        file |= {"name": name, "type": [kind], "circuit": {"id": name, "version": [1, 0]}}
+        out[name].write_text(json.dumps(file))
+    return out
+
+
+def test_what_belongs_in_a_loop_goes_after_the_amp(
+    me: Stocked, ts: list[Json], files: dict[str, Path], typed: dict[str, Path]
+) -> None:
+    """Modulation, delay, reverb, then the cab, whichever comes first and however it's added."""
+    plexi, cab = block("amp", files["amp"]), block("cab", files["cab"])
+    virga, echoes = block("pedal", typed["Virga"]), block("pedal", typed["Echoes"])
+    space = {"kind": "reverb"}
+
+    def ways(name: str, *chain: Json) -> list[str]:
+        said = [
+            me.start(*ADD, f"--press={name}", "--press=Add", blocks=list(chain))["heard"],
+            me.start(*shelf("Pedals"), f"--press={name}", "--press=Add", blocks=list(chain))[
+                "heard"
+            ],
+        ]
+        if name in typed:
+            said.append(me.start(f"--drop={typed[name]}:600,400", blocks=list(chain))["heard"])
+        assert all(each == said[0] for each in said)
+        out: list[str] = said[0]
+        return out
+
+    amp, box = "Plexi, bright", "V30"
+    assert ways("Virga", *ts, plexi, cab) == [TS, amp, "Virga", box]
+    assert ways("Echoes", *ts, plexi, virga, space, cab) == [
+        TS,
+        amp,
+        "Virga",
+        "Echoes",
+        "Reverb",
+        box,
+    ]
+    assert ways("Virga", *ts, plexi, echoes, space) == [TS, amp, "Virga", "Echoes", "Reverb"]
+    assert ways("Virga", *ts) == [TS, "Virga"]
+    assert ways(FUZZ, *ts, plexi, virga, cab) == [TS, FUZZ, amp, "Virga", box]
+    assert ways(FUZZ, *ts, virga, space) == [TS, FUZZ, "Virga", "Reverb"]  # no amp
+    assert ways(FUZZ, virga, *ts, cab) == ["Virga", TS, FUZZ, box]  # put first by hand
+
+
+def test_an_amp_goes_in_before_the_loop(
+    me: Stocked, ts: list[Json], files: dict[str, Path], typed: dict[str, Path]
+) -> None:
+    chain = [*ts, block("pedal", typed["Virga"]), {"kind": "delay"}, block("cab", files["cab"])]
+    said = me.start(f"--drop={files['amp']}:600,400", blocks=chain)
+    assert said["heard"] == [TS, "Plexi, bright", "Virga", "Delay", "V30"]
+
+
+def test_another_tried_moves_to_its_own_place_and_a_replacement_stays(
+    me: Stocked, ts: list[Json], files: dict[str, Path], typed: dict[str, Path]
+) -> None:
+    chain = [*ts, block("amp", files["amp"])]
+    both = [*ADD, "--press=Virga", f"--press={FUZZ}"]
+    assert me.start(*both, blocks=chain)["heard"] == [TS, FUZZ, "Plexi, bright"]
+    swap = ["--press=Replace...", "--press=Virga", "--press=Replace"]
+    assert me.start(*swap, blocks=chain)["heard"] == ["Virga", "Plexi, bright"]

@@ -370,7 +370,7 @@ def test_listen_on_the_card(tmp_path: Path) -> None:
 
 
 def test_chosen_by_ear_and_from_the_library(me: Stocked) -> None:  # noqa: F811
-    add = ["--press=Add a block", "--press=Built in: EQ, noise gate, delay, no file needed", CARD]
+    add = ["--press=Add a block", "--press=Built in: EQ, gate, delay, reverb, no file", CARD]
     assert me.start(*add, blocks=[{"kind": "eq"}])["heard"] == ["EQ", "Delay"]
     assert me.start(*add, "--press=Cancel", blocks=[{"kind": "eq"}])["heard"] == ["EQ"]
     assert me.start(*add, "--press=Add", blocks=[{"kind": "eq"}])["heard"] == ["EQ", "Delay"]

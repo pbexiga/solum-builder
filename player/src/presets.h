@@ -40,6 +40,7 @@ class Presets : public PresetDesk {
   void openPreset(const juce::File &file) override;
   void use(const juce::File &file) override;
   void use(Kind builtIn) override;
+  bool hasReverb() const override { return rig_.first(Kind::reverb) != nullptr; }
   void star(const juce::File &file, bool on) override;
   void itemMenu(const juce::File &file, juce::Component &at) override;
   void rename(const juce::File &file) override;

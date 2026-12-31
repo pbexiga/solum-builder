@@ -8,7 +8,7 @@ namespace player::art {
 
 enum class Look {
   overdrive, distortion, fuzz, boost, compressor, modulation, delay, octave, eq, preamp, filter,
-  amp, cab, sliders, other, pedal, gate, builtIn
+  amp, cab, sliders, other, pedal, gate, builtIn, reverb
 };
 
 Look lookOf(const Entry &entry);  // by its kind and its first type; `other` for one not known

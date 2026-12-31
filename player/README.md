@@ -20,7 +20,7 @@ puts `solum-player` in `build/player/` (`solum-player.app` on a Mac). On Linux i
    The file has every position of its drawn switches ([what's in it](docs/solum-file.md)). One written by an earlier player has to be written again.
 2. Start `solum-player`. On Linux with PipeWire, `pw-jack build/player/solum-player` gives the shortest delay: then choose *JACK* in **Sound card**.
 3. **Sound card**, at the top right: your interface, the input the guitar is in, 48 kHz, and the smallest buffer that doesn't crackle (64 or 128 samples). **Interface input level** is the maximum level of its instrument input, in dBu, from its manual, with the input's gain at minimum: it tells the player how many volts your guitar gives. 12 until you change it.
-4. **+** in the chain adds a **pedal** (`.solum`), a **built-in** block (an EQ, a noise gate or a delay, no file needed), an **amp** (`.nam`) or a **cab** (an impulse response, WAV), while you play. A window shows those in your library, and *From a file...* opens one from anywhere. **Click one and you hear it in the chain**; click others to compare, then *Add*, or *Cancel* to have back what was there. Up to 16 blocks in all. One amp and one cab: with one in the chain, its box says which it *Replaces*. By keys: the arrows and Enter, and Esc closes it.
+4. **+** in the chain adds a **pedal** (`.solum`), a **built-in** block (an EQ, a noise gate, a delay or a reverb, no file needed), an **amp** (`.nam`) or a **cab** (an impulse response, WAV), while you play. A window shows those in your library, and *From a file...* opens one from anywhere. **Click one and you hear it in the chain**; click others to compare, then *Add*, or *Cancel* to have back what was there. A new one goes where it usually does best: modulation, delay and reverb between the amp and the cab, in that order, and everything else before the amp. Drag it anywhere afterwards. Up to 16 blocks in all. One amp and one cab: with one in the chain, its box says which it *Replaces*. By keys: the arrows and Enter, and Esc closes it.
 5. Turn **Volume** up slowly.
 
 **Your guitar** is the first circle in the chain. *Buffered*, it goes in as it comes. Choose the pickup you have and the first pedal that's on loads it, as a fuzz does; the circle is then your guitar's volume: drag it, or click it for the pickup. A pedal that reacts to this says so under its name: *Buffered input*, or *Loads the guitar*.
@@ -68,11 +68,17 @@ A preset has everything in it, so it opens on any computer with solum-player.
 - **Classic**, off at first, is what it goes by. Off, your guitar as it comes into the chain, wherever the gate stands: after a lot of gain, the sound there is as loud with hiss as with notes. On, the sound that reaches it, as most gates do. Each has its own Threshold and Decay.
 - After a lot of gain a long note is still loud when the string has nearly died, so the gate may end it sooner than you'd like: a lower Threshold or a longer Decay helps.
 
-**The delay** repeats what you play, cleanly. Put it after the pedals with gain, before the amp or between the amp and the cab.
+**The delay** repeats what you play, cleanly. A new one goes between the amp and the cab, before a reverb there; it can be dragged anywhere.
 - **Time** is a beat, 20 ms to 2 s. Click its figure to type one: `400`, `1.5 s` or `120 bpm`. **Note** is how much of the beat lies between two repeats, and under it is what that comes to.
 - **Listen** takes the tempo from your guitar: press it, then strike muted strings five times on the beat.
 - **Repeats** is how many you hear. **Tone** makes each darker than the one before; at the top they're exact copies. **Mix**: up to halfway your playing stays as it is and the repeats come up to it; past that your playing goes down.
 - **Tails**, on at first: bypassed, its repeats ring out. Off, they stop at once. *Take out* and opening another preset always stop them.
+
+**The reverb** puts a space around what you play. A new one goes between the amp and the cab, and there can be one in a chain.
+- **Type**: Room, Hall, Church, Plate, Spring or Serein. Each keeps its own knobs, so you can go from one to another and back; **Mix** and **Tails** are the same for all, and work as the delay's.
+- **Decay** is how long it takes to die away. **Tone** is how much treble it keeps. **Pre-delay** is the time before it begins, which keeps your notes clear of it.
+- **Spring** has two, three or five **Springs**, and **Dwell**, how hard they're driven.
+- **Serein** is a wash that comes up behind your notes. **Swell** is how long that takes, and at 0 it's there at once. **Motion** is how much it moves. **Light** changes nothing in its middle, lifts the upper mids above it and softens them below. **Linger** is its decay, **Distance** its pre-delay.
 
 **The EQ** has five bands and a **Level**. With the bands flat it's a volume.
 
@@ -109,6 +115,10 @@ A preset has everything in it, so it opens on any computer with solum-player.
 | `eq` | the built-in EQ, a block like the others |
 | `gate` | the built-in noise gate and its Learn (D-1048) |
 | `echo` | the built-in delay and its *Tails* (D-1050); `delay` is the window about how late the sound is |
+| `adds` | what the delay and the reverb share: Mix, and *Tails* (D-1050) |
+| `reverb` | the built-in reverb: its types, their own knobs, one fading into another (D-1051) |
+| `tank` | where a reverb's sound goes round and dies away: Decay, Tone, Pre-delay, Swell and Motion |
+| `spring` | the spring reverb's own way of doing that |
 | `filters` | the bands of any equaliser: that one's, the amp's five sliders and the cab's two cuts (D-1032) |
 | `levels.h` | volts and dBu, a gain that moves smoothly |
 | `team` | the chain's blocks shared between cores within the buffer (D-1035) |

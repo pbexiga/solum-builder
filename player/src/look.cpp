@@ -30,6 +30,7 @@ void list(juce::Component &window, juce::Component &of, juce::Array<juce::var> &
       if (meter != nullptr) part->setProperty("at", meter->figure());
       if (slider != nullptr) part->setProperty("at", slider->getValue());
       if (button != nullptr && button->getToggleState()) part->setProperty("lit", true);
+      if (button != nullptr && each->getTitle().isNotEmpty()) part->setProperty("title", each->getTitle());
       if (button != nullptr && each->getDescription().isNotEmpty()) part->setProperty("says", each->getDescription());
       part->setProperty("enabled", each->isEnabled());
       const juce::Rectangle<int> area = window.getLocalArea(each, each->getLocalBounds());
@@ -118,13 +119,24 @@ int run(const juce::ArgumentList &args) {
   player::Sound sound;
   sound.rig.load(juce::JSON::parse(here.getChildFile(args[0].text)), here);
   sound.team.anyPriority = args.containsOption("--any-priority");
-  juce::AudioDeviceManager cards;
+  juce::AudioDeviceManager madeUpCards;
+  player::CardManager realCards;
+  const bool real = args.containsOption("--real-card");
+  juce::AudioDeviceManager &cards = real ? realCards : madeUpCards;
   auto madeUp = std::make_unique<player::MadeUpCards>();
   player::MadeUpCards &card = *madeUp;
-  cards.addAudioDeviceType(std::move(madeUp));
+  madeUpCards.addAudioDeviceType(std::move(madeUp));
   for (const juce::ArgumentList::Argument &arg : args.arguments)
     if (arg.isLongOption("without")) player::MadeUpCard::gone.add(arg.getLongOptionValue());
-  player::Main window(settings, sound, args.containsOption("--card") ? &cards : nullptr, home.getChildFile("Solum Player"));
+  if (args.containsOption("--card") && !args.containsOption("--first") && settings.getXmlValue("sound card") == nullptr) {  // someone who has played before
+    juce::XmlElement usual("DEVICESETUP");
+    usual.setAttribute("deviceType", "Made up");
+    for (const char *each : {"audioOutputDeviceName", "audioInputDeviceName"}) usual.setAttribute(each, "One card");
+    usual.setAttribute("audioDeviceRate", player::kRate);
+    usual.setAttribute("audioDeviceBufferSize", 64);
+    settings.setValue("sound card", &usual);
+  }
+  player::Main window(settings, sound, real || args.containsOption("--card") ? &cards : nullptr, home.getChildFile("Solum Player"));
   // no system windows: a menu's line, and a file, are the next ones given
   juce::StringArray picks, files;
   for (const juce::ArgumentList::Argument &arg : args.arguments) {
@@ -253,7 +265,7 @@ int run(const juce::ArgumentList &args) {
       const std::vector<double> take = player::readWav(wav, 60).samples;
       player::MadeUpCard::take.assign(take.begin(), take.end());
     } else if (arg.isLongOption("play")) {  // for so many seconds, on the made-up card
-      player::MadeUpCard::peak = 0;
+      player::MadeUpCard::peak = player::MadeUpCard::rightPeak = 0;
       wait(juce::roundToInt(1000 * what.getDoubleValue()));
     } else if (arg.isLongOption("unplug") || arg.isLongOption("plug") || arg.isLongOption("unplug-told")) {
       {
@@ -332,6 +344,7 @@ int run(const juce::ArgumentList &args) {
   load->setProperty("now", sound.load.now());
   load->setProperty("buffer", sound.buffer());
   load->setProperty("peak", player::MadeUpCard::peak.load());
+  load->setProperty("right peak", player::MadeUpCard::rightPeak.load());
   said->setProperty("load", load);
   said->setProperty("pointed", pointed);
   auto *levels = new juce::DynamicObject();
@@ -403,7 +416,8 @@ int main(int argc, char **argv) {
     if (args.size() < 2) throw std::runtime_error(
         "usage: solum-player-look RIG.json OUT.png [--size=WxH] [--sharp] [--home=FOLDER]\n"
         "       and in the order given: --press=NAME --turn=NAME:PLACE --figure=NAME:WORDS --type=LINE:WORDS --menu=NAME --double=NAME --click=X,Y --right-click=X,Y --slide=X,Y,ACROSS[,DOWN] --hold=X,Y,ACROSS[,DOWN] --save --leave\n"
-        "       --card: on a made-up sound card, with --any-priority on several cores all the same, then --guitar=FILE.wav, --hard=TIMES, --play=SECONDS, --use-card=NAME:BUFFER[:RATE],\n"
+        "       --card: on a made-up sound card (with --first, as the very first time), with --any-priority on several cores all the same, then --guitar=FILE.wav, --hard=TIMES, --play=SECONDS, --use-card=NAME:BUFFER[:RATE],\n"
+        "       --real-card: on this computer's own, which starts as the very first time does, silent\n"
         "       --unplug=NAME, --plug=NAME, --unplug-told=NAME as a Mac tells of it; --without=NAME: it isn't there at the start\n"
         "       --views: what the scope and the spectrum draw; --load=SHARE:SECONDS; --would-take=SHARE,INSAVER is what any preset would\n"
         "       --drag=FILE:X,Y --drop=FILE:X,Y --delete=FILE; --pick=LINE and --file=FILE answer the next menu\n"

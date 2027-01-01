@@ -10,7 +10,8 @@
 
 namespace player {
 
-// JUCE's, but for ALSA, whose cards it lists once and never again.
+// JUCE's, but for ALSA, whose cards it lists once and never again, and for JACK, which comes first
+// on Linux (`jack`).
 class CardManager : public juce::AudioDeviceManager {
  public:
   void createAudioDeviceTypes(juce::OwnedArray<juce::AudioIODeviceType> &list) override;
@@ -32,6 +33,14 @@ class Cards {
   void renew();  // before the person chooses: the cards there are now
   std::unique_ptr<juce::XmlElement> chosen() const;  // to remember, there or not
   CardSays says() const;
+  // As it's chosen, there or not.
+  struct Chosen {
+    juce::String type;
+    juce::AudioDeviceManager::AudioDeviceSetup its;
+  };
+  Chosen setup() const;
+  juce::String use(const juce::AudioDeviceManager::AudioDeviceSetup &setup);  // the person's choice; what's wrong, or nothing
+  juce::String useDriver(const juce::String &type);  // at the same buffer, and 48 kHz
   juce::AudioIODevice *device() const { return manager_.getCurrentAudioDevice(); }
   juce::AudioDeviceManager &manager() { return manager_; }
 

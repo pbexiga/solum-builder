@@ -170,6 +170,8 @@ Main::Main(juce::PropertiesFile &settings, Sound &sound, juce::AudioDeviceManage
 
   if (cards_ != nullptr) {
     const std::unique_ptr<juce::XmlElement> card = settings_.getXmlValue(kCard);
+    starting_ = card == nullptr;
+    hush();
     cards_->begin(card.get());
   }
   refresh();
@@ -300,6 +302,7 @@ void Main::showStatus() {
     breakUps = std::max(0, device->getXRunCount());
   }
   delay_.show(in, out);
+  if (soundCardOpen_ != nullptr) soundCardOpen_->showDelay(in, out);
   if (ticks_ % 10 == 0) use_ = computer_.look();
   status_.show(says, delay, breakUps, use_);
 }
@@ -322,6 +325,8 @@ void Main::timerCallback() {
   sound_.rig.tidy();
   showStatus();
   lookAtLoad();
+  if (soundCardOpen_ != nullptr) soundCardOpen_->look();
+  else if (beats_ == 3 && cards_ != nullptr && !presets_.sheets.any() && (starting_ || !cards_->says().plays)) openSoundCard();  // at the start
   if (advancedOpen_ != nullptr) advancedOpen_->refresh();
   showMark();
   chain_.look();
@@ -357,18 +362,29 @@ void Main::showMark() {
 
 void Main::remember() {
   presets_.remember();
-  if (cards_ != nullptr)
+  if (cards_ != nullptr && !starting_)
     if (const auto card = cards_->chosen()) settings_.setValue(kCard, card.get());
 }
 
 void Main::openSoundCard() {
   if (cards_ == nullptr) return;
   cards_->renew();
-  auto sheet = std::make_unique<SoundCard>(cards_->manager(), settings_.getDoubleValue(kInterface, kInterfaceDbu), [this](double dbu) {
+  SoundCard::Does does;
+  does.levelSet = [this](double dbu) {
     sound_.rig.chain.setInterfaceLevel(dbu);
     settings_.setValue(kInterface, dbu);
-  });
-  sheet->cancelled = [this] {
+  };
+  does.pop = [this](juce::PopupMenu menu, juce::Component &at) { pop(std::move(menu), at); };
+  does.test = [this] { sound_.test(); };
+  if (starting_) does.start = [this] {
+    starting_ = false;
+    presets_.sheets.close(soundCardOpen_);
+    remember();
+    hush();
+    refresh();
+  };
+  auto sheet = std::make_unique<SoundCard>(*cards_, settings_.getDoubleValue(kInterface, kInterfaceDbu), std::move(does));
+  if (!starting_) sheet->cancelled = [this] {
     presets_.sheets.close(soundCardOpen_);
     if (tooMuch_) sayTooMuch();
   };
@@ -546,7 +562,7 @@ double Main::wouldTake(const Package &preset) {
   return known != takes_.end() ? known->second : takes_[key] = rig().wouldTake(preset, buffer, cores);
 }
 
-void Main::hush() { sound_.rig.chain.setMute(mute_ || tuner_.mutes()); }
+void Main::hush() { sound_.rig.chain.setMute(mute_ || starting_ || tuner_.mutes()); }
 
 void Main::setMute(bool on) {
   mute_ = on;

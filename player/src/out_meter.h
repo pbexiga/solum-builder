@@ -7,7 +7,7 @@
 namespace player {
 
 // The sound card's own levels: how high, its highest in figures, or that it clips or is muted. By
-// Volume it stands, left and right, which are the same; in *Sound card* it lies after its name.
+// Volume it stands, left and right, which are the same; in *Sound card* it lies, its name over it.
 class OutMeter : public juce::Component, public juce::SettableTooltipClient {
  public:
   explicit OutMeter(const juce::String &name, const juce::String &tip);

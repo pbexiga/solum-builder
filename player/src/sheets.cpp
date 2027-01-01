@@ -140,6 +140,7 @@ void Sheet::fit() {
   const int wide = width_ - 2 * kSide;
   int y = kTitled;
   for (const Row &row : rows_) {
+    if (!row.part->isVisible()) continue;
     const auto *words = dynamic_cast<const Words *>(row.part.get());
     const int high = row.high > 0 ? row.high : words != nullptr ? words->highAt(wide - row.in) : row.part->getHeight();
     row.part->setBounds(kSide + row.in, y, wide - row.in, high);
@@ -164,7 +165,10 @@ void Sheet::resized() {
     each->setBounds(right - wide(*each), y, wide(*each), kAnswer);
     right -= wide(*each) + 8;
   }
-  if (aside_ != nullptr) aside_->setBounds(kSide - 10, y, std::min(wide(*aside_), right - kSide + 10), kAnswer);
+  if (aside_ != nullptr) {
+    const int left = aside_->getProperties()["quiet"] ? kSide - 10 : kSide;  // its words in line, or its edge
+    aside_->setBounds(left, y, std::min(wide(*aside_), right - left), kAnswer);
+  }
 }
 
 void Sheet::begin() {

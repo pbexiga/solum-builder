@@ -48,6 +48,7 @@ class AddWindow : public juce::Component, private juce::Timer {
   void show();
 
   const std::function<void()> changed_;
+  juce::Component under_;  // the chain: what it comes out from, where the theme has it slide
   Sheet sheet_;
   AddBlock boxes_;
   juce::Component::SafePointer<juce::Component> before_;  // had the keyboard

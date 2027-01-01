@@ -3999,9 +3999,9 @@ Every screen was looked through with the user before the other two themes copy w
 *Alternatives:* the second position always (wrong for a switch drawn the other way round); asking with no suggestion.
 
 **D-1063 — Everything in solum-player's window is drawn through its theme** (2027-01-01) `project` `look`
-Enamel and River change colours, shapes and motion, never places or words, so neither may need a change in the parts.
-- **A part names a colour by what it's for** (`Theme::Tone`: `kText`, `kLine`...) and the theme it's drawn in has the colour. A name can't be used as a colour by mistake: the compiler refuses it. A type's colour is asked of the theme too (`Theme::colour(look)`), as Enamel has its own for the amp and the cab.
-- **The theme is found from the part, not kept in one place** (`themeOf`, JUCE's own way). So a box may be given another than the window's: Enamel's painted pedal, whose writing is dark, is a theme of its own and its knobs need not know.
+Backline and River change colours, shapes and motion, never places or words, so neither may need a change in the parts.
+- **A part names a colour by what it's for** (`Theme::Tone`: `kText`, `kLine`...) and the theme it's drawn in has the colour. A name can't be used as a colour by mistake: the compiler refuses it. A type's colour is asked of the theme too (`Theme::colour(look)`), as Backline has its own for the amp and the cab.
+- **The theme is found from the part, not kept in one place** (`themeOf`, JUCE's own way). So a box may be given another than the window's: Backline's painted pedal, whose writing is dark, is a theme of its own and its knobs need not know.
 - **What a part drew for itself is the theme's:** the lines between parts, the rows of a list, the chain's ground, a stepped knob, the page switch, the tick box, the three dots, the load's bar. An icon or a sign (the leaf, the arrows, the art) is the same in every theme and stays with its part, in the theme's colours.
 - **What differs without drawing is a few figures** (`Theme::Manner`): the colours, the corners, how long things take to open.
 - **A theme is put on while the window is open** (`Main::wear`), so what's remembered by a part is the name and not the colour.
@@ -4010,20 +4010,48 @@ Enamel and River change colours, shapes and motion, never places or words, so ne
 *Alternatives:* one set of colours the whole program reads and a theme overwrites (a painted box couldn't have its own); every colour passed to each part (hundreds of arguments for what the part's place already tells).
 
 **D-1064 — solum-player's theme is picked in *Advanced*, by a picture of each** (2027-01-01) `project` `look`
-- **Three cards along the bottom of *Advanced*:** the whole window in each theme, small, with its name; the one worn has a light edge and *In use*. What it's like ("Pedals painted in their colour") is its tooltip. A click changes the window there and then.
+- **Three cards along the bottom of *Advanced*:** the whole window in each theme, small, with its name; the one worn has a light edge and *In use*. What it's like ("Painted steel that has been on the road") is its tooltip. A click changes the window there and then.
 - **The same pedal and the same chain in every picture,** so that only the theme differs. They're pictures taken of the player itself and shipped (`player/data/themes/`; how: `player/README.md`), one per theme, to be taken again when the window changes much.
 - **Kept on the computer, in no preset,** by the theme's name; a name that's gone gives Classic.
-- **Nothing of it shows while there's one theme** (`themes()` has one): *Advanced* is as high as it was.
 *Alternatives:* plain buttons with the names, in *Advanced* or in the bottom line (they don't say what you'd get, and what's behind *Advanced* is blurred); the pictures cut to the chain and the pedal (the amp's and cab's colours are then left out).
 
 **D-1065 — Classic has round corners, and its switches keep square ones** (2027-01-01) `project` `look`
 The user saw a made-up theme of the tests, Classic with corners of 12 in place of 4, and liked it better.
 - **Boxes, windows, buttons and lists have corners of 12; a switch's slot keeps 4** (`Manner::corner`, `slotCorner`): in a rounder slot the lever's own corners stick out.
-- **Buttons of which one is chosen are one long pill,** the chosen part lit in it (`Theme::several`), lying or upright: with round corners each by itself looked like a string of beads.
+- **Buttons of which one is chosen are one long pill,** the chosen part lit in it (`Theme::several`), lying or upright: with round corners each by itself looked like a string of beads. The EQ's five bands too, in every theme.
 - **A tile has corners of 10 of its 52** (`tileCorner`, before 6), and a line to type in is round like a button.
-- **Classic itself changes,** it isn't a fourth theme: the two are too alike to be a choice, and Enamel and River are round too.
+- **Classic itself changes,** it isn't a fourth theme: the two are too alike to be a choice, and Backline and River are round too.
 
 **D-1066 — What's chosen slides to its place, and the amp's box is wider** (2027-01-01) `project` `look`
 - **The lit part of a pill, every lever, DIP and rotary switch, and the line under the *Library*'s open tab** go to their new place in 0.12 s (`Slide`, `Manner::switches`); they jumped. What they do is done at the click, not when they arrive. A rotary's pointer goes from point to point, and never rests between two.
 - **No switch of our own to turn animations off.** All of them stop when the system asks for no motion (`calm()`, D-1027), which is where a person who needs it sets it, for every program. They're too short and small to be a load worth a setting.
 - **The amp's, the cab's and Volume's knobs are as far from their levels,** and the cab's two cuts as near each other as "300 Hz" and "12.0 kHz" allow. The room this leaves is the amp's: its box is 587 wide (556), its bands 46 apart (40).
+
+**D-1067 — Backline: painted boxes that stand in a dark opening** (2027-01-01) `project` `look`
+solum-player's second theme, for the face of an old amp: what a band takes on stage, worn by it. It was called Enamel until it had its sides and its wear (the user, 2027-01-01); the drawings and notes from before say so. The user wanted the space between the boxes to look like a void and chose from drawings.
+- **Pedals, the built-in blocks, the amp and the cab are in their type's colour with dark writing;** the EQ, the guitar and what can't be played stay grey. Bypassed, the paint is dull.
+- **Each box has sides, seen a little from its front right,** 9 of the 14 pixels between two: folded steel, which catches the light where it bends and darkens down to a lip. The opening has inner walls at the left and the top. No brass round it.
+- **A box is a theme of its own in the window's** (`Theme::painted`, `grey`; worn at each refresh, `wearIn`), so its knobs needn't know. What's written on a dark button goes by the window's (`buttons`).
+- **The block in use comes nearer:** 2 pixels higher, and larger by 5 on each side (`Manner::rises`, `swells`), what's on it too. Nothing else is in another place than in Classic (tested).
+- **Moulded controls, in a light from the top left:** ribbed knobs, steel footswitches, levers and faders in sunk slots, levels as rows of small lights behind glass. A knob's shadow falls past its own room, so its box draws it (`Stands`, `shadows`).
+- **Road wear:** chips at corners and edges, fine scratches, more round the footswitch (`worn`). Each card has its own, from its block's name (`ownMark`), so it's the same every time. None in a graph or on the words under a footswitch.
+- **One beam of light lies across the scope and the spectrum** (`beam`), and over the EQ when it's large, under the wear. Each box with its own light looked like a beam that didn't join up.
+- **Classic is the same to the pixel** in 17 states: what Backline adds to `Theme` and `Manner` is nothing there.
+*Alternatives:* a cut in a flat plate, a brass edge, the boxes seen from the top right (drawn, not chosen); 3 pixels higher (too much). Tried in the player: a white edge round the block in use (harsh), a glow (it fills the dark between the boxes), sides that fade with no end (looked fake).
+
+**D-1068 — Backline's motion: cards slide under, like a train** (2027-01-01) `project` `look`
+- **The next pedal's card slides in from the right when it's further along the chain,** from the left when it's before, 0.5 s, a little lower than the rest: under the scope and the spectrum, or out under the frame. Where the large EQ comes or goes, the whole row slides.
+- **Chosen again on the way, the new card joins the others** and they go on from where they are: neither a jump nor a hole.
+- **The cards are pictures taken once** (`Passing`): each step draws two pictures, not two pedals, as the player has a sound to make. Knobs already answer where they'll be.
+- **To the amp or the cab nothing travels:** its box comes nearer as the other goes back, 0.26 s. An edge gliding across the window was tried and the user didn't like it. The mark in the chain does slide.
+- **The EQ grows over the scope and the spectrum,** which stay until it covers them, with a shadow on them (`cast`), in Classic too, fainter. They used to go at once and leave a hole. Its bands' names and figures go from two lines to one on the way, by the room there is.
+- **What hangs from the top bar comes down from under it** (0.38 s, back 0.28), the + window from under the chain (0.30, 0.22). A footswitch's cap goes in as it's pressed.
+- **None of it where the system asks for no motion** (D-1027).
+*Alternatives:* the card sinks into the dark and the next one rises (drawn: the pedal's place goes black at every change).
+
+**D-1069 — Esc lets go of the block in use** (2027-01-01) `project` `look`
+The user wanted a window with nothing chosen in it, for just playing.
+- **What's open closes first,** then the large EQ gets small, and only then is nothing chosen: no tile marked, no box nearer.
+- **The large card, the scope and the spectrum stay with the last block** (`Desk::open`; what's marked is `Desk::marked`): the user may be watching them.
+- **A click on a tile or on a card chooses again.** With a block chosen, a click on another's card still only points at its tile.
+*Alternatives:* the scope and the spectrum going to the main output (offered, not wanted).

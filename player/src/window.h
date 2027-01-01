@@ -16,6 +16,7 @@
 #include "glass.h"
 #include "global_eq.h"
 #include "panel.h"
+#include "passing.h"
 #include "presets.h"
 #include "sound.h"
 #include "sound_card.h"
@@ -65,7 +66,7 @@ class Status : public juce::SettableTooltipClient, public juce::Component {
 // All the window shows. It's drawn at 1280 by 780: everything grows and shrinks with the window by
 // the smaller of the two, and what's left over goes to the chain, the scope and the spectrum, or
 // down to the pedal. Without `cards` there's no sound: for pictures of it, and the tests.
-class Main : public juce::Component, public juce::FileDragAndDropTarget, private Desk, private juce::Timer, private juce::ComponentListener {
+class Main : public juce::Component, public juce::FileDragAndDropTarget, private Desk, private juce::Timer, private juce::ComponentListener, private juce::ChangeListener {
  public:
   // `library`: the folder of the person's library.
   Main(juce::PropertiesFile &settings, Sound &sound, juce::AudioDeviceManager *cards, const juce::File &library);
@@ -112,6 +113,12 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
   bool empty() const { return rig().blocks().empty() && shown_ == kNothing; }  // only what to add
   void place();
   void draw(juce::Graphics &g);
+  void drawUnder(juce::Graphics &g);  // what the boxes stand in, and their sides
+  void stand();  // the boxes, the one in use higher
+  void moved();  // that one, or the cards, a step further
+  Passing::Cards cards(bool views);  // what's under the chain as it's now, without what marks the one in use; `views`: as one with the scope and the spectrum
+  Passing::Cards leaving(bool &views);  // those that are to slide out, if they are
+  void drop();  // what hangs from the top bar, when it has come or gone
   void timerCallback() override;
   void remember();
   void componentVisibilityChanged(juce::Component &) override { cover(); }
@@ -140,13 +147,17 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
   void change(const std::function<void(Rig &)> &how) override;
   void attempt(const std::function<void(Rig &)> &how) override;
   int open() const override { return open_; }
+  int marked() const override { return letGo_ ? kNothing : open_; }
   void open(int id) override;
-  void pointOut(int id) override { if (id != open_ && id != kNothing) chain_.pointOut(id); }
+  float inUse(int id) const override { return plain_ ? 0 : passing_.inUse(id); }
+  void pointOut(int id) override;
   void add(Kind kind) override;
   void replace(int id) override;
   void menu(int id, juce::Component &at) override;
   bool expanded() const override;
   void expand(bool on) override;
+  void changeListenerCallback(juce::ChangeBroadcaster *) override;  // the EQ has its size
+  void grown();
   void toggleAdd() override;
   bool adding() const override { return adding_.isOpen(); }
   double wouldTake(const Package &preset) override;
@@ -160,6 +171,7 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
   Sound &sound_;
   std::unique_ptr<Cards> cards_;  // none: no sound
   std::unique_ptr<Theme> theme_;
+  bool letGo_ = false;  // nothing is chosen
   int open_ = kNothing;
   int shown_ = kNothing;  // in the panel: the last pedal, built-in block or guitar opened
   juce::String muted_, mark_;
@@ -180,8 +192,12 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
 
   Drawn all_{*this};
   struct Parts : juce::Component {
-    Parts() { setInterceptsMouseClicks(false, true); }
-  } parts_;  // everything under the top bar
+    explicit Parts(Main &its) : of(its) { setInterceptsMouseClicks(false, true); }
+    void paint(juce::Graphics &g) override { of.drawUnder(g); }
+    void paintOverChildren(juce::Graphics &g) override;
+    void childBoundsChanged(juce::Component *its) override;
+    Main &of;
+  } parts_{*this};  // everything under the top bar
   Glass glass_{[this](juce::Graphics &g) { drawBehind(g); }};
   juce::TextButton name_, save_{"Save"}, tune_{"Tuner"}, card_{"Sound card"}, advanced_{"Advanced"};
   ChainBar chain_{*this};
@@ -191,6 +207,15 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
   LampButton global_{"Global EQ"};
   VolumeBox volume_{*this};
   Status status_;
+  Passing passing_{[this] { moved(); }};
+  bool hides_ = false;  // the views slide with the cards
+  juce::Range<int> growth_;  // from the narrower of its two widths to the wider
+  bool grows_ = false;  // the EQ is on its way to larger or smaller, over the views
+  bool plain_ = false, wide_ = false;  // a card is photographed; the EQ has the views' room
+  juce::Rectangle<int> panelAt_, ampAt_, cabAt_;  // where they stand when they aren't in use
+  Drop drop_;
+  juce::Component::SafePointer<juce::Component> hangs_;  // from the top bar, and where
+  juce::Rectangle<int> hangsAt_;
   DelayWindow delay_{*this};
   GlobalEq globalEq_;
   Tuner tuner_;

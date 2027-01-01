@@ -1,6 +1,7 @@
 """The EQ's screen, its Flat and its picture, and the global EQ after every preset (D-1054)."""
 
 import math
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
@@ -172,7 +173,7 @@ def test_not_on_the_large_card_it_costs_nothing(tmp_path: Path) -> None:
 def test_expanded_it_has_the_views_room(tmp_path: Path) -> None:
     home = f"--home={tmp_path / 'home'}"
     blocks = [EQ, amp()]
-    parts, _ = look(tmp_path, blocks, home, "--press=Expand")
+    parts, _ = look(tmp_path, blocks, home, "--press=Expand", "--play=.5")
     again, _ = look(tmp_path, blocks, home)  # it's kept
     for now in (parts, again):
         assert_in_place(now, 1280, 780)
@@ -181,13 +182,32 @@ def test_expanded_it_has_the_views_room(tmp_path: Path) -> None:
         assert foot["area"][0] > 1100
     capture = look_at(tmp_path, blocks)["heard"][1]
     for back in (f"--press={capture}", "--press=Shrink"):  # the amp has a scope to show
-        parts, _ = look(tmp_path, blocks, home, back)
+        parts, _ = look(tmp_path, blocks, home, back, "--play=.5")
         assert_in_place(parts, 1280, 780)
         assert "Main out" in names(parts, "button")
 
 
+def test_it_grows_over_the_views(tmp_path: Path) -> None:
+    for _ in range(5):  # a busy computer may be too late to catch it
+        parts, _ = look(tmp_path, [EQ, amp()], "--play=.2", "--glimpse=Expand")
+        foot = next(part for part in parts if part["name"] == "On")
+        if foot["area"][0] < 1100:
+            assert "Main out" in names(parts, "button")  # still there, under it
+            return
+    pytest.fail("It jumps.")
+
+
+def test_its_bands_are_one_pill(tmp_path: Path) -> None:
+    for pressed in ((), ("--press=Expand", "--play=.5")):
+        parts, _ = look(tmp_path, [EQ], *pressed)
+        bands = [part["area"] for part in parts if part["name"].endswith(" band")]
+        assert len(bands) == 5
+        for one, other in pairwise(bands):
+            assert one[2] == pytest.approx(other[0], abs=1)  # no gap between them
+
+
 @pytest.mark.parametrize("size", ["1100x670", "1280x1000", "1920x1080"])
-@pytest.mark.parametrize("pressed", [(), ("--press=Expand",)])
+@pytest.mark.parametrize("pressed", [(), ("--press=Expand", "--play=.5")])
 def test_it_fits(size: str, pressed: tuple[str, ...], tmp_path: Path) -> None:
     parts, _ = look(tmp_path, [EQ, amp()], f"--size={size}", *pressed)
     assert_in_place(parts, *(int(x) for x in size.split("x")))

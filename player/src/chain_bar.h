@@ -33,8 +33,14 @@ class ChainBar : public juce::Component, private juce::Timer {
 
  private:
   class Tile;
+  struct Mark {  // behind the chosen one
+    juce::Rectangle<float> area;
+    juce::Colour colour;
+  };
   class Volume;
   void timerCallback() override;
+  void follow();  // the mark to the chosen one
+  Mark mark() const;  // as far as it is
   void swell();  // as far as it is
   float swelling(int id) const;  // how much larger than it is, 0 to Theme::kSwell
   void place();                     // the tiles, one being dragged where the mouse is
@@ -55,6 +61,9 @@ class ChainBar : public juce::Component, private juce::Timer {
   int pointed_ = 0;  // the block pointed out
   double since_ = 0, swells_ = 0;  // when, and how far through it is, 0 to 1
   bool clips_ = false;
+  int marked_ = kNothing;  // the one the mark is at, or on its way to (D-1068)
+  Mark mark_, left_;       // there, and where it set out from
+  double set_ = 0, gone_ = 1;  // when it set out, and how far it is, 0 to 1
 };
 
 }  // namespace player

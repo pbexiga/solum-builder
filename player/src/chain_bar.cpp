@@ -16,6 +16,7 @@ constexpr float kNamed = 112;  // narrower than this only the open block has its
 constexpr float kRoom = 5;      // between a wire that goes round a block and the block's space
 constexpr float kInside = 5;    // between that wire and the box in it, at the top and the sides
 constexpr float kOver = 4;      // how high the wire goes
+constexpr double kArrives = .8;  // of the time the cards take, the mark's
 constexpr float kAfter = 114;  // for + and the way out
 }  // namespace
 
@@ -105,9 +106,26 @@ class ChainBar::Tile : public juce::Button {
 
   const int id;
 
+  // Behind it when it's the one chosen.
+  Mark mark() const {
+    const Theme &theme = themeOf(*this);
+    const auto area = getLocalBounds().toFloat();
+    const Entry *its = bar_.desk_.rig().find(id);
+    if (its == nullptr) return {area.withTrimmedTop(9).withTrimmedBottom(3), {}};
+    const bool on = its->on && its->problem.isEmpty() && !bar_.desk_.rig().muted(id);
+    return {area.withTrimmedTop(kOver + kInside).withTrimmedBottom(3).reduced(inside(*its), 0), theme.colour(art::lookOf(*its), on)};
+  }
+
  private:
+  // One the wire goes round stands inside it.
+  static float inside(const Entry &its) { return its.problem.isNotEmpty() ? kRoom + kInside : 0; }
+  void paintMark(juce::Graphics &g) {
+    if (!open() || bar_.gone_ < 1) return;
+    const Mark its = mark();
+    themeOf(*this).chosen(g, its.area, its.colour);
+  }
   float x() const { return static_cast<float>(getWidth()) / 2; }
-  bool open() const { return bar_.desk_.open() == id; }
+  bool open() const { return bar_.desk_.marked() == id; }
 
   void paintAdd(juce::Graphics &g, bool over) {
     const Theme &theme = themeOf(*this);
@@ -121,7 +139,7 @@ class ChainBar::Tile : public juce::Button {
   void paintGuitar(juce::Graphics &g, bool over) {
     const Theme &theme = themeOf(*this);
     const Guitar &guitar = bar_.desk_.rig().guitar();
-    if (open()) theme.chosen(g, getLocalBounds().toFloat().withTrimmedTop(9).withTrimmedBottom(3));
+    paintMark(g);
     const Volume &volume = *bar_.volume_;
     if (!volume.isVisible()) theme.guitar(g, {x(), kWire}, bar_.swelling(id), bar_.clips_, over);
     if (bar_.pointed_ == id && calm() && !open()) theme.focus(g, juce::Rectangle<float>(52, 52).withCentre({x(), kWire}));
@@ -131,17 +149,16 @@ class ChainBar::Tile : public juce::Button {
 
   void paintBlock(juce::Graphics &g, const Entry &its, bool over) {
     const Theme &theme = themeOf(*this);
-    // one the wire goes round stands inside it
     const bool passed = its.problem.isNotEmpty();
-    const float in = passed ? kRoom + kInside : 0;
+    const float in = inside(its);
     const float size = std::min(kTile, bar_.pitch_ - (passed ? 2 * in + 6 : 12));
     const bool pointed = bar_.pointed_ == id;
     const auto box = juce::Rectangle<float>(size, size).withCentre({x(), kWire}).expanded(size * bar_.swelling(id) / 2);
     const art::Look look = art::lookOf(its);
     const bool muted = bar_.desk_.rig().muted(id), on = its.on && its.problem.isEmpty() && !muted;
     const Theme::Tone wrong = its.problem.isNotEmpty() ? Theme::kWarning : Theme::kError;
-    const auto round = getLocalBounds().toFloat().withTrimmedTop(kOver + kInside).withTrimmedBottom(3).reduced(in, 0);
-    if (open()) theme.chosen(g, round);
+    const auto round = mark().area;
+    paintMark(g);
     const auto dashes = passed && !open() ? round : round.reduced(2);
     if (its.problem.isNotEmpty() || muted) theme.dashed(g, dashes, wrong);
     theme.tile(g, box, theme.colour(look), on, builtIn(its.kind));
@@ -218,12 +235,38 @@ void ChainBar::pointOut(int id) {
 }
 
 void ChainBar::timerCallback() {
-  swells_ = (juce::Time::getMillisecondCounterHiRes() - since_) / 1000 / Theme::kSwells;
-  if (swells_ >= 1) {
-    pointed_ = 0;
-    stopTimer();
-  }
+  const double now = juce::Time::getMillisecondCounterHiRes();
+  if (gone_ < 1) gone_ = std::min(1.0, (now - set_) / 1000 / (kArrives * themeOf(*this).manner.cards));
+  if (pointed_ != 0) swells_ = (now - since_) / 1000 / Theme::kSwells;
+  if (swells_ >= 1) pointed_ = 0;
+  if (pointed_ == 0 && gone_ >= 1) stopTimer();
   swell();
+}
+
+void ChainBar::follow() {
+  const Tile *its = guitar_->id == desk_.marked() ? guitar_.get() : nullptr;
+  for (const auto &tile : tiles_)
+    if (tile->id == desk_.marked()) its = tile.get();
+  const int now = its == nullptr ? kNothing : its->id;
+  if (now != marked_) {
+    const bool there = marked_ == kGuitar || desk_.rig().find(marked_) != nullptr;
+    left_ = mark();
+    gone_ = there && now != kNothing && dragged_ == nullptr && themeOf(*this).manner.cards > 0 && !calm() ? 0 : 1;
+    marked_ = now;
+    set_ = juce::Time::getMillisecondCounterHiRes();
+    if (gone_ < 1) startTimerHz(60);
+  }
+  if (its == nullptr) return;
+  mark_ = its->mark();
+  mark_.area += its->getPosition().toFloat();
+}
+
+ChainBar::Mark ChainBar::mark() const {
+  const auto way = static_cast<float>(gone_ < .5 ? 4 * gone_ * gone_ * gone_ : 1 - std::pow(2 - 2 * gone_, 3) / 2);
+  const auto between = [way](float a, float b) { return a + (b - a) * way; };
+  const juce::Rectangle<float> a = left_.area, b = mark_.area;
+  return {{between(a.getX(), b.getX()), between(a.getY(), b.getY()), between(a.getWidth(), b.getWidth()), between(a.getHeight(), b.getHeight())},
+          left_.colour.isTransparent() || mark_.colour.isTransparent() ? (way < .5f ? left_ : mark_).colour : left_.colour.interpolatedWith(mark_.colour, way)};
 }
 
 float ChainBar::swelling(int id) const {
@@ -267,7 +310,7 @@ void ChainBar::place() {
     if (tile.get() == dragged_) continue;
     if (dragged_ != nullptr && at == to_) at++;  // the space it would go in
     // the open one has its name even when there's no room for the others'
-    const bool open = tile->id == desk_.open();
+    const bool open = tile->id == desk_.marked();
     tile->setToggleState(open, juce::dontSendNotification);
     put(*tile, middle(at++), open ? std::max(pitch_, kNamed) : pitch_);
     if (open) tile->toFront(false);
@@ -276,6 +319,7 @@ void ChainBar::place() {
     put(*dragged_, x_, pitch_);
     dragged_->toFront(false);
   }
+  follow();
   repaint();
 }
 
@@ -358,6 +402,10 @@ void ChainBar::paint(juce::Graphics &g) {
   path.startNewSubPath(plus().x + 22, kWire);
   path.lineTo(end - 42, kWire);
   theme.wire(g, path);
+  if (gone_ < 1) {
+    const Mark its = mark();
+    theme.chosen(g, its.area, its.colour);
+  }
   juce::Path out;
   out.addTriangle(end - 43, kWire - 6, end - 32, kWire, end - 43, kWire + 6);
   g.setColour(theme.colour(Theme::kText2));

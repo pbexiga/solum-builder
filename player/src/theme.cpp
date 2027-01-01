@@ -12,7 +12,7 @@ using Area = juce::Rectangle<float>;
 const Theme::Manner Theme::kClassic{
     {0xff1e1e1b, 0xff262622, 0xff2f2f2b, 0xff3d4145, 0xff565a5c, 0xfff0ede8, 0xff9da8b0, 0xff868e94,
      0xff8b7d5e, 0xffb3a47e, 0xff2c3d4f, 0xff141412, 0xff30302b, 0xff7fa07a, 0xffc9a24a, 0xffcf7466},
-    12, 4, 10, .12, .10, .12, .16, .26f};
+    12, 12, 4, 10, .12, .10, .12, .16, .24, .26f};
 
 Theme::Theme(const Manner &its)
     : manner(its), light_(juce::Typeface::createSystemTypefaceFor(LookData::FahkwangLight_ttf,
@@ -83,9 +83,13 @@ void Theme::card(juce::Graphics &g, juce::Rectangle<float> area, bool over) cons
   g.drawRoundedRectangle(area.reduced(over ? .8f : .5f), manner.corner, over ? 1.6f : 1.0f);
 }
 
+void Theme::cardIcon(juce::Graphics &g, juce::Rectangle<float> area, art::Look look, float) const {
+  art::icon(g, area, look, look == art::Look::pedal ? art::anyType(area.reduced(0, area.getHeight() * 5 / 48)) : juce::FillType(colour(look)), 1.6f);
+}
+
 void Theme::picture(juce::Graphics &g, juce::Rectangle<float> area, const juce::Image &of, bool chosen, bool over) const {
   juce::Path edge;
-  edge.addRoundedRectangle(area, manner.corner);
+  edge.addRoundedRectangle(area, manner.small);
   {
     const juce::Graphics::ScopedSaveState whole(g);
     g.reduceClipRegion(edge);
@@ -159,7 +163,7 @@ void Theme::guitar(juce::Graphics &g, juce::Point<float> centre, float swelling,
 
 void Theme::aimed(juce::Graphics &g, juce::Rectangle<float> area) const {
   g.setColour(colour(kHigh));
-  g.drawRoundedRectangle(area.reduced(1), manner.corner - 1, 2);
+  g.drawRoundedRectangle(area.reduced(1), manner.small - 1, 2);
 }
 
 void Theme::star(juce::Graphics &g, juce::Rectangle<float> area, bool on) const {
@@ -172,7 +176,7 @@ void Theme::star(juce::Graphics &g, juce::Rectangle<float> area, bool on) const 
 
 void Theme::dashed(juce::Graphics &g, juce::Rectangle<float> area, Tone tone) const {
   juce::Path box, dashes;
-  box.addRoundedRectangle(area, manner.corner - 1);
+  box.addRoundedRectangle(area, manner.small - 1);
   const float each[] = {4, 4};
   juce::PathStrokeType(1).createDashedStroke(dashes, box, each, 2);
   g.setColour(colour(tone));
@@ -198,15 +202,15 @@ void Theme::tile(juce::Graphics &g, juce::Rectangle<float> area, juce::Colour it
   else g.drawRoundedRectangle(area.reduced(.8f), corner, 1.6f);
 }
 
-void Theme::chosen(juce::Graphics &g, juce::Rectangle<float> area) const {
+void Theme::chosen(juce::Graphics &g, juce::Rectangle<float> area, juce::Colour) const {
   g.setColour(colour(kChosen));
-  g.fillRoundedRectangle(area, manner.corner - 1);
+  g.fillRoundedRectangle(area, manner.small - 1);
   g.setColour(colour(kAccent));
-  g.drawRoundedRectangle(area.reduced(.6f), manner.corner - 1, 1.2f);
+  g.drawRoundedRectangle(area.reduced(.6f), manner.small - 1, 1.2f);
 }
 
 void Theme::several(juce::Graphics &g, juce::Rectangle<float> area, float each, juce::Rectangle<float> lit) const {
-  const float corner = std::min(manner.corner, each / 2);
+  const float corner = std::min(manner.small, each / 2);
   g.setColour(colour(kBack));
   g.fillRoundedRectangle(area, corner);
   g.setColour(colour(kLine));
@@ -223,6 +227,37 @@ void Theme::lamp(juce::Graphics &g, juce::Point<float> centre, bool on) const {
   g.setColour(colour(on ? kOk : kText3));
   if (on) g.fillEllipse(dot);
   else g.drawEllipse(dot.reduced(.6f), 1.2f);
+}
+
+// The light comes from the top left: it falls to the right, and a little down.
+void Theme::cast(juce::Graphics &g, juce::Rectangle<float> face, float much) const {
+  constexpr float kDown = 26, kAcross = kShade, kFrom = 16;  // `kFrom`: how far down it begins
+  const juce::Colour dark = juce::Colours::black.withAlpha(manner.casts * much), none = juce::Colours::transparentBlack;
+  const auto fading = [&](juce::Point<float> from, juce::Point<float> to, bool round) {
+    juce::ColourGradient its(dark, from, none, to, round);
+    its.addColour(.35, dark.withMultipliedAlpha(.5f));
+    its.addColour(.7, dark.withMultipliedAlpha(.13f));
+    g.setGradientFill(its);
+  };
+  const juce::Point<float> corner = face.getBottomRight().translated(-7, -7);
+  const auto at = [&](juce::AffineTransform how, juce::Rectangle<float> area, juce::Point<float> to, bool round) {
+    const juce::Graphics::ScopedSaveState whole(g);
+    g.addTransform(how);
+    fading(corner, to, round);
+    g.fillRect(area);
+  };
+  const float top = face.getY() + kFrom;
+  at({}, {corner.x, top + kAcross, kAcross, corner.y - top - kAcross}, corner.translated(kAcross, 0), false);
+  at(juce::AffineTransform::translation(0, top + kAcross - corner.y), {corner.x, corner.y - kAcross, kAcross, kAcross}, corner.translated(kAcross, 0), true);
+  const auto flat = juce::AffineTransform::scale(1, kDown / kAcross, corner.x, corner.y);
+  at(flat, {corner.x, corner.y, kAcross, kAcross}, corner.translated(kAcross, 0), true);
+  at(flat, {face.getX() + kFrom, corner.y, corner.x - face.getX() - kFrom, kAcross}, corner.translated(0, kAcross), false);
+}
+
+juce::AffineTransform Theme::swollen(juce::Rectangle<float> face, float much) const {
+  if (manner.swells * much <= 0 || face.isEmpty()) return {};
+  const float size = 1 + 2 * manner.swells * much / face.getWidth();
+  return juce::AffineTransform::scale(size, size, face.getCentreX(), face.getCentreY());
 }
 
 void Theme::level(juce::Graphics &g, juce::Rectangle<float> area, float full, float highest, float line, Tone tone) const {
@@ -251,7 +286,7 @@ void Theme::load(juce::Graphics &g, juce::Rectangle<float> area, float now, floa
   g.fillRect(area.withWidth(2).translated(area.getWidth() * worst - 1, 0));
 }
 
-void Theme::mute(juce::Graphics &g, juce::Point<float> centre, bool on, bool over) const {
+void Theme::mute(juce::Graphics &g, juce::Point<float> centre, bool on, bool over, float) const {
   const auto ring = [&](float r, float down = 0) { return juce::Rectangle<float>(2 * r, 2 * r).withCentre(centre.translated(0, down)); };
   g.setColour(colour(on ? kError : kEdge));
   if (on) g.fillEllipse(ring(3.8f, -19));
@@ -268,7 +303,7 @@ void Theme::mute(juce::Graphics &g, juce::Point<float> centre, bool on, bool ove
 }
 
 void Theme::footswitch(juce::Graphics &g, juce::Point<float> centre, float radius,
-                       bool over) const {
+                       bool over, float) const {
   const auto ring = [&](float r) { return juce::Rectangle<float>(2 * r, 2 * r).withCentre(centre); };
   g.setColour(colour(over ? kHigh : kText));
   g.drawEllipse(ring(radius), 1.4f);
@@ -499,9 +534,9 @@ void Theme::logo(juce::Graphics &g, juce::Rectangle<float> area) const {
   logo_->drawWithin(g, area, juce::RectanglePlacement::centred, 1);
 }
 
-void Theme::focus(juce::Graphics &g, juce::Rectangle<float> area) const {
+void Theme::focus(juce::Graphics &g, juce::Rectangle<float> area, float corner) const {
   g.setColour(colour(kHigh));
-  g.drawRoundedRectangle(area.reduced(.75f), manner.corner, 1.5f);
+  g.drawRoundedRectangle(area.reduced(.75f), corner < 0 ? manner.small : corner, 1.5f);
 }
 
 void Theme::drawScrollbar(juce::Graphics &g, juce::ScrollBar &, int x, int y, int width, int height, bool upright,
@@ -571,22 +606,22 @@ void Theme::drawButtonBackground(juce::Graphics &g, juce::Button &button, const 
   const bool on = button.getToggleState(), plain = button.getProperties()["quiet"] || button.getProperties()["one of several"];
   if (!plain) {
     g.setColour(colour(on ? kChosen : down ? kRaised : kBack));
-    g.fillRoundedRectangle(area, manner.corner);
+    g.fillRoundedRectangle(area, manner.small);
     g.setColour(colour(on ? kAccent : over && button.isEnabled() ? kEdge : kLine));
-    g.drawRoundedRectangle(area.reduced(.5f), manner.corner, 1);
+    g.drawRoundedRectangle(area.reduced(.5f), manner.small, 1);
   }
   if (button.hasKeyboardFocus(true)) focus(g, area);
 }
 
 void Theme::fillTextEditorBackground(juce::Graphics &g, int width, int height, juce::TextEditor &line) {
   g.setColour(line.findColour(juce::TextEditor::backgroundColourId));
-  g.fillRoundedRectangle(juce::Rectangle<int>(width, height).toFloat(), manner.corner);
+  g.fillRoundedRectangle(juce::Rectangle<int>(width, height).toFloat(), manner.small);
 }
 
 void Theme::drawTextEditorOutline(juce::Graphics &g, int width, int height, juce::TextEditor &line) {
   const bool typing = line.hasKeyboardFocus(true) && !line.isReadOnly();
   g.setColour(line.findColour(typing ? juce::TextEditor::focusedOutlineColourId : juce::TextEditor::outlineColourId));
-  g.drawRoundedRectangle(juce::Rectangle<int>(width, height).toFloat().reduced(typing ? .75f : .5f), manner.corner, typing ? 1.5f : 1.0f);
+  g.drawRoundedRectangle(juce::Rectangle<int>(width, height).toFloat().reduced(typing ? .75f : .5f), manner.small, typing ? 1.5f : 1.0f);
 }
 
 void Theme::drawButtonText(juce::Graphics &g, juce::TextButton &button, bool over, bool) {

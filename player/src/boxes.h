@@ -10,8 +10,9 @@
 namespace player {
 
 // The amp's box, or the cab's: its knobs work whether or not it's the block chosen.
-class Box : public juce::Component, public juce::SettableTooltipClient {
+class Box : public juce::Component, public juce::SettableTooltipClient, public Ground {
  public:
+  void drawGround(juce::Graphics &g) override;
   Box(Desk &desk, Kind kind) : desk_(desk), kind_(kind) {}
   void refresh();
   void resized() override;
@@ -38,8 +39,9 @@ class Box : public juce::Component, public juce::SettableTooltipClient {
 };
 
 // The last knob before the speakers, with Mute and the meter of what goes to them, and over it whose amp and cab are heard.
-class VolumeBox : public juce::Component {
+class VolumeBox : public juce::Component, public Ground {
  public:
+  void drawGround(juce::Graphics &g) override;
   explicit VolumeBox(Desk &desk);
   void refresh();
   void showOut(const Meter &out, bool muted) { out_.show(out, muted); }
@@ -49,8 +51,10 @@ class VolumeBox : public juce::Component {
 
  private:
   // Small, and red when it's on.
-  struct Mute : juce::Button {
+  struct Mute : juce::Button, Stands {
     Mute() : Button("Mute") {}
+    void shadow(juce::Graphics &g, const Theme &theme) const override { theme.shadow(g, {static_cast<float>(getWidth()) / 2, 32}, 11.5f, false); }
+    Slide press_{*this};
     void paintButton(juce::Graphics &g, bool over, bool down) override;
   };
   Desk &desk_;

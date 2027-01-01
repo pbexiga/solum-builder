@@ -16,7 +16,7 @@ struct ThemeChoice {
 std::vector<ThemeChoice> &themes();  // the first is the one worn when none is set
 const ThemeChoice &themeCalled(const juce::String &name);  // the first, when there's none of that name
 
-// Each with its picture, the one worn marked. Only for where there's more than one.
+// Each with its picture, the one worn marked.
 class ThemePicker : public juce::Component {
  public:
   static constexpr int kHigh = 152;

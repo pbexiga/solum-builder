@@ -12,10 +12,14 @@ namespace player {
 
 // The large panel: a pedal or a built-in block with its controls, or the guitar, or, when there's nothing to
 // show, what to add. That has the whole room under the chain while the chain is empty.
-class Panel : public juce::Component, private juce::Timer {
+class Panel : public juce::Component, public Ground, private juce::Timer {
  public:
+  void drawGround(juce::Graphics &g) override;
+  juce::Rectangle<float> light() const override { return eq_ == nullptr ? juce::Rectangle<float>() : light_ - getPosition().toFloat(); }
+  void lightFrom(juce::Rectangle<float> views) { light_ = views; }  // which the large EQ lies over; beside this
   explicit Panel(Desk &desk) : desk_(desk) {}
   void show(int id);  // of a pedal or a built-in block, kGuitar or kNothing
+  int shown() const { return id_; }
   void begin();       // the keyboard to the boxes of what to add, when they're there
   void refresh();     // its state; made again only when it shows something else
   void showLevels(const Meters &meters) { if (levels_ != nullptr) levels_->show(meters.blocks[Meters::card], desk_.rig().most(id_)); }
@@ -62,6 +66,7 @@ class Panel : public juce::Component, private juce::Timer {
 
   Desk &desk_;
   int id_ = kNothing;
+  juce::Rectangle<float> light_;
   int page_ = 0;
   // The pages side by side, in what they show through; `at_` is between two of them as they slide.
   float at_ = 0, from_ = 0;
@@ -69,6 +74,7 @@ class Panel : public juce::Component, private juce::Timer {
   bool dragged_ = false;
   juce::Component *strip_ = nullptr;
   std::vector<juce::Component *> pages_;
+  bool tall_ = false;  // one row of knobs: there's room for taller art by its name
   Pill *pill_ = nullptr;
   float boxes_ = 0;  // the top of what to add
   juce::String made_;  // what the parts were made for

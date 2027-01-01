@@ -13,6 +13,7 @@ class GlobalEq : public juce::Component, private EqOwner {
   bool isOn() const { return on_; }
   bool looks() const { return isVisible() && view_.spectrum; }  // at the main out
   void look(double passed) { if (isVisible()) screen_.look(passed); }
+  juce::Rectangle<int> box() const { return box_; }
   void hang(juce::Point<int> corner);  // its upper right one
   juce::var state() const;             // as it's remembered
 

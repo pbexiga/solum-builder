@@ -106,13 +106,13 @@ juce::Image drawn(const juce::PopupMenu &menu, juce::LookAndFeel &look) {
 std::unique_ptr<player::Theme> inverse() {
   player::Theme::Manner manner = player::Theme::kClassic;
   for (juce::uint32 &each : manner.colours) each ^= 0xffffff;
-  manner.corner = 4;
+  manner.corner = manner.small = 4;
   return std::make_unique<player::Theme>(manner);
 }
 
 std::unique_ptr<player::Theme> square() {
   player::Theme::Manner manner = player::Theme::kClassic;
-  manner.corner = 4;
+  manner.corner = manner.small = 4;
   return std::make_unique<player::Theme>(manner);
 }
 
@@ -200,6 +200,7 @@ int run(const juce::ArgumentList &args) {
   if (size.size() == 2) window.setSize(size[0].getIntValue(), size[1].getIntValue());
   window.setVisible(true);
   if (args.containsOption("--inverse")) window.wear(inverse());
+  if (args.containsOption("--theme")) window.wear(player::themeCalled(args.getValueForOption("--theme")).make());
   wait();
   bool left = false;
   juce::Array<juce::var> pointed;  // by each click: the block whose tile swells, or 0
@@ -309,6 +310,9 @@ int run(const juce::ArgumentList &args) {
         sound.cores.add(what.getDoubleValue(), 64);
       }
       wait(250);
+    } else if (arg.isLongOption("escape")) {
+      window.keyPressed(juce::KeyPress(juce::KeyPress::escapeKey));
+      wait(150);
     } else if (arg.isLongOption("save")) {
       window.keyPressed(juce::KeyPress('s', juce::ModifierKeys::commandModifier, 0));
       wait();
@@ -439,13 +443,13 @@ int main(int argc, char **argv) {
   try {
     if (args.size() < 2) throw std::runtime_error(
         "usage: solum-player-look RIG.json OUT.png [--size=WxH] [--sharp] [--home=FOLDER]\n"
-        "       --inverse: in a theme with every colour turned round; --then-inverse: put on once the rest is done; --themes: two made-up ones to pick\n"
+        "       --theme=NAME: in that theme; --inverse: in a theme with every colour turned round; --then-inverse: put on once the rest is done; --themes: two made-up ones to pick\n"
         "       and in the order given: --press=NAME --glimpse=NAME (the picture's taken before what it moves has arrived) --turn=NAME:PLACE --figure=NAME:WORDS --type=LINE:WORDS --menu=NAME --double=NAME --click=X,Y --right-click=X,Y --slide=X,Y,ACROSS[,DOWN] --hold=X,Y,ACROSS[,DOWN] --save --leave\n"
         "       --card: on a made-up sound card (with --first, as the very first time), with --any-priority on several cores all the same, then --guitar=FILE.wav, --hard=TIMES, --play=SECONDS, --use-card=NAME:BUFFER[:RATE],\n"
         "       --real-card: on this computer's own, which starts as the very first time does, silent\n"
         "       --unplug=NAME, --plug=NAME, --unplug-told=NAME as a Mac tells of it; --without=NAME: it isn't there at the start\n"
         "       --views: what the scope and the spectrum draw; --load=SHARE:SECONDS; --would-take=SHARE,INSAVER is what any preset would\n"
-        "       --drag=FILE:X,Y --drop=FILE:X,Y --delete=FILE; --pick=LINE and --file=FILE answer the next menu\n"
+        "       --drag=FILE:X,Y --drop=FILE:X,Y --delete=FILE --escape; --pick=LINE and --file=FILE answer the next menu\n"
         "       and the next file asked for");
     return run(args);
   } catch (const std::exception &why) {

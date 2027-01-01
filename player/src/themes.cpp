@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "LookData.h"
+#include "backline.h"
 
 namespace player {
 namespace {
@@ -16,7 +17,9 @@ const char *const kSays[] = {"Stays on this computer.", "Changes as you click."}
 std::vector<ThemeChoice> &themes() {
   static std::vector<ThemeChoice> all{
       {"Classic", "Quiet, with thin lines", [] { return std::make_unique<Theme>(); },
-       juce::ImageFileFormat::loadFrom(LookData::classic_png, LookData::classic_pngSize)}};
+       juce::ImageFileFormat::loadFrom(LookData::classic_png, LookData::classic_pngSize)},
+      {"Backline", "Painted steel that has been on the road", [] { return std::make_unique<Backline>(); },
+       juce::ImageFileFormat::loadFrom(LookData::backline_png, LookData::backline_pngSize)}};
   return all;
 }
 

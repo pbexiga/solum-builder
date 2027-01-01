@@ -37,6 +37,9 @@ Control knob(const char *ref, const char *name, const char *unit, double low, do
   return out;
 }
 
+// One is a single echo; the ceiling is far from running away, as nothing in the loop is over 1.
+double softer(double repeats) { return repeats < 1.5 ? 0 : fromDb(-kHeard / std::min(std::round(repeats), kMany)); }
+
 double beatsOf(double note) { return kNotes[std::min(static_cast<size_t>(std::max(0.0, note)), std::size(kNotes) - 1)].beats; }
 
 }  // namespace
@@ -57,6 +60,8 @@ std::vector<Control> Echo::controls() {
           knob("tone", "Tone", "Hz", kDarkest, kOpen, 8000), knob("mix", "Mix", "%", 0, 100, 30), rings};
 }
 
+double Echo::again(const std::vector<Control> &controls) { return softer(controls.at(repeats).at); }
+
 double Echo::between(const std::vector<Control> &controls) { return controls.at(time).at * beatsOf(controls.at(note).at); }
 
 Echo::Echo(const std::vector<Control> &controls) {
@@ -70,8 +75,7 @@ void Echo::set(size_t control, double place) {
   switch (control) {
     case time: time_ = place; return settle();
     case note: note_ = static_cast<size_t>(place); return settle();
-    // one is a single echo; the ceiling is far from running away, as nothing in the loop is over 1
-    case repeats: return again_.gain.set(place < 1.5 ? 0 : fromDb(-kHeard / std::min(std::round(place), kMany)));
+    case repeats: return again_.gain.set(softer(place));
     case tone: opens_ = place >= kOpen ? 1 : 1 - std::exp(-2 * std::numbers::pi * place / kRate); return;
     case mix: return setMix(place);
     case tails: return setTails(place > .5);

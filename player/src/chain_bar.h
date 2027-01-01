@@ -1,8 +1,11 @@
 #pragma once
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "desk.h"
+#include "passed_on.h"
+#include "theme.h"
 
 namespace player {
 
@@ -17,7 +20,17 @@ class ChainBar : public juce::Component, private juce::Timer {
   void pointOut(int id);  // its tile swells once, or, where no motion is wanted, lights up as long
   int pointedOut() const { return pointed_; }  // 0: none
   void showClips(bool clips);  // the sound card's input
+  void live(bool on);  // its lines move with the sound, where the theme has such
+  void hear(double guitar, double passed);  // how loud it is, of the card's full scale
   juce::Point<float> plus() const;  // the middle of the +
+  juce::Rectangle<float> tab() const { return marked_ == kNothing ? juce::Rectangle<float>() : mark_.area; }  // round the chosen one; empty: none is
+  juce::Rectangle<float> plusBox() const { return juce::Rectangle<float>(44, 44).withCentre(plus()); }
+  struct Adds {
+    juce::Rectangle<float> area;  // in the bar
+    float way;  // how far open
+  };
+  std::function<Adds()> adds;  // the window that hangs from the +
+  std::function<void()> marks;       // that has moved
   // Where something dragged over the bar would go: between two blocks, or over one; or the whole
   // chain gives way to it.
   struct Aim {
@@ -61,6 +74,8 @@ class ChainBar : public juce::Component, private juce::Timer {
   int pointed_ = 0;  // the block pointed out
   double since_ = 0, swells_ = 0;  // when, and how far through it is, 0 to 1
   bool clips_ = false;
+  bool live_ = false;
+  PassedOn passes_;  // how loud it is between two tiles
   int marked_ = kNothing;  // the one the mark is at, or on its way to (D-1068)
   Mark mark_, left_;       // there, and where it set out from
   double set_ = 0, gone_ = 1;  // when it set out, and how far it is, 0 to 1

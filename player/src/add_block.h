@@ -31,11 +31,14 @@ class AddBlock : public juce::Component {
 // the + too; so does Esc, also while it's still opening.
 class AddWindow : public juce::Component, private juce::Timer {
  public:
-  AddWindow(Desk &desk, std::function<void()> changed);  // `changed`: it was opened or closed
+  // `changed`: it was opened or closed; `moved`: it's a step further.
+  AddWindow(Desk &desk, std::function<void()> changed, std::function<void()> moved);
+  float way() const { return static_cast<float>(way_); }  // how far open, 0 to 1
   bool isOpen() const { return open_; }
   void open(bool open);
   void refresh() { boxes_.refresh(); }
-  void hang(float x, int top);  // its middle, as near as there's room
+  void hang(juce::Rectangle<float> plus, int top);  // under it, as near as there's room
+  juce::Rectangle<float> sheet() const { return (sheet_.getBounds() + under_.getPosition()).toFloat(); }
   void mouseDown(const juce::MouseEvent &) override { open(false); }
   bool keyPressed(const juce::KeyPress &key) override;
   std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override;
@@ -44,11 +47,17 @@ class AddWindow : public juce::Component, private juce::Timer {
   struct Sheet : juce::Component {
     void paint(juce::Graphics &g) override;
   };
+  struct Under : juce::Component {  // the chain: what it comes out from, where the theme has it slide
+    explicit Under(AddWindow &its) : of(its) {}
+    void paint(juce::Graphics &g) override;
+    AddWindow &of;
+  };
   void timerCallback() override;
   void show();
 
-  const std::function<void()> changed_;
-  juce::Component under_;  // the chain: what it comes out from, where the theme has it slide
+  const std::function<void()> changed_, moved_;
+  Under under_{*this};
+  juce::Rectangle<float> plus_;
   Sheet sheet_;
   AddBlock boxes_;
   juce::Component::SafePointer<juce::Component> before_;  // had the keyboard

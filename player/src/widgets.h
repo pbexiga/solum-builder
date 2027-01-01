@@ -124,7 +124,7 @@ class Fader : public Turned {
 class Thrown : public juce::Component {
  public:
   Thrown(const Control &control, std::function<void(double)> put) : control_(control), put_(std::move(put)) {}
-  virtual void show(double at) { control_.at = at; repaint(); }
+  virtual void show(double at) { if (!juce::exactlyEqual(std::exchange(control_.at, at), at)) repaint(); }  // told often what it's at already
 
  protected:
   void put(int place) {
@@ -227,11 +227,13 @@ class Dots : public juce::Button {
 };
 
 // The part of a panel that moves with the sound. Nothing shows through it, so that drawing it again
-// draws nothing round it (D-1053). `draw` is given where it is in its parent, and draws there.
+// draws nothing round it (D-1053), but where the theme's boxes are seen through. `draw` is given where it is in its parent, and draws there.
 class Moving : public juce::Component {
  public:
   explicit Moving(std::function<void(juce::Graphics &, juce::Rectangle<float>)> draw);
   void paint(juce::Graphics &g) override;
+  void lookAndFeelChanged() override;
+  void parentHierarchyChanged() override { lookAndFeelChanged(); }
 
  private:
   std::function<void(juce::Graphics &, juce::Rectangle<float>)> draw_;
@@ -247,12 +249,13 @@ class OneOf : public juce::Component {
   void show(int which);
   juce::TextButton &button(int which) { return *buttons_[static_cast<size_t>(which)]; }
   void even() { even_ = true; }  // the same width each, too
+  void still() { still_ = true; }  // it has nothing to do with the open block
   void paint(juce::Graphics &g) override;
   void resized() override;  // widths by their words, across; the same height each, down
 
  private:
   const bool down_;
-  bool even_ = false, any_ = false;  // `any_`: one is chosen
+  bool even_ = false, still_ = false, any_ = false;  // `any_`: one is chosen
   Slide lit_{*this};
   std::vector<std::unique_ptr<juce::TextButton>> buttons_;
 };

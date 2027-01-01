@@ -28,17 +28,13 @@ Control volumeControl() {
   out.at = out.usual = kNewVolume;
   return out;
 }
-
-juce::String missingWords(const Entry &block) {
-  const juce::File there = block.source.file.getParentDirectory();
-  return block.source.file == juce::File() ? juce::String("The sound goes past it.") : "It was last in " + there.getFullPathName();
-}
 }  // namespace
 
 void Box::refresh() {
   const Entry *block = its();
   Theme &window = themeOf(*getParentComponent());
-  wearIn(*this, block == nullptr ? window : block->problem.isNotEmpty() ? window.grey() : window.painted(art::lookOf(*block), block->on));
+  const bool used = block != nullptr && desk_.marked() == block->id;
+  wearIn(*this, block == nullptr ? window : block->problem.isNotEmpty() ? window.grey(used) : window.painted(art::lookOf(*block), block->on, used));
   const juce::String now = block == nullptr ? juce::String()
                                             : juce::String(block->id) + "/" + block->source.checksum + block->source.called + "/" + block->problem +
                                                   (block->global ? "/global" : "");
@@ -162,6 +158,7 @@ void Box::mouseDown(const juce::MouseEvent &e) {
 }
 
 void Box::drawGround(juce::Graphics &g) {
+  if (desk_.bare()) return;
   const Theme &theme = themeOf(*this);
   const Entry *block = its();
   const Area all = getLocalBounds().toFloat();
@@ -194,7 +191,7 @@ void Box::paint(juce::Graphics &g) {
   if (wrong) {
     theme.write(g, juce::String::charToString(0x25b2) + (block->missing ? " File not found" : " Can't be played"), theme.text(13),
                 Theme::kWarning, 24, 64, 400);
-    theme.write(g, block->missing ? missingWords(*block) : block->problem,
+    theme.write(g, block->missing ? block->needs() : block->problem,
                 theme.text(12), Theme::kText2, 24, 86, all.getWidth() - 48);
     return;
   }
@@ -213,6 +210,7 @@ void Box::paint(juce::Graphics &g) {
 VolumeBox::VolumeBox(Desk &desk)
     : desk_(desk), knob_(volumeControl(), 35.0f, Knob::Words::under, [this](double db) { desk_.change([db](Rig &rig) { rig.setVolume(db); }); }),
       whose_({"Preset", "Global"}, false, [this](int which) { desk_.setGlobal(which == 1); }) {
+  whose_.still();
   whose_.button(0).setTooltip("The amp and cab saved in the preset");
   whose_.button(1).setTooltip("Your own amp and cab, the same with every preset");
   mute_.setTooltip("No sound, until you press it again. It isn't saved in the preset");

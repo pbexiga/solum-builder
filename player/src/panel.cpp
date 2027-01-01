@@ -70,6 +70,18 @@ class Leaf : public Words, public juce::SettableTooltipClient {
 constexpr float kLevelsWide = 126, kOwnAt = 178, kOwnWordsAt = 282;  // the bottom row: the levels, then a block's own switch and its words
 constexpr float kDragged = .12f;  // of a page: let go past it, it goes to the next
 constexpr double kSlides = .2;    // seconds
+constexpr double kFlows = .42;    // where they flow across
+
+// How far a control of page `page` is from where its page has it, with `at` of them gone by: they go one after another as a
+// stream does, those ahead first, along a bend. They never overtake each other, as all of them set out in their order.
+juce::AffineTransform stray(const juce::Component &its, int page, float at, float wide) {
+  constexpr float kLate = .5f, kBend = 12;
+  const float before = std::floor(at), part = at - before;
+  if (part <= 0) return {};
+  const float place = (static_cast<float>(page) - before) + its.getBounds().toFloat().getCentreX() / wide;  // 0 to 2, in the order they go by
+  const float own = Theme::eased(juce::jlimit(0.0f, 1.0f, part * (1 + kLate) - kLate * juce::jlimit(0.0f, 1.0f, place / 2)));
+  return juce::AffineTransform::translation((part - own) * wide, -kBend * std::sin(juce::MathConstants<float>::twoPi * (own - place / 4)) * std::sin(juce::MathConstants<float>::pi * own));
+}
 constexpr float kTitleWide = 288, kApart = 15;
 
 juce::String typeOf(const Entry &block) {  // "Fuzz, AC128"
@@ -180,9 +192,10 @@ void Panel::begin() {
 void Panel::refresh() {
   const Entry *block = its();
   Theme &window = themeOf(*getParentComponent());
-  if (block == nullptr) wearIn(*this, id_ == kGuitar ? window.grey() : window);
-  else if (block->kind == Kind::eq || block->problem.isNotEmpty() || desk_.rig().muted(id_)) wearIn(*this, window.grey());
-  else wearIn(*this, window.painted(art::lookOf(*block), block->on));
+  const bool used = id_ != kNothing && desk_.marked() == id_;
+  if (block == nullptr) wearIn(*this, id_ == kGuitar ? window.grey(used) : window.windows());
+  else if (block->problem.isNotEmpty() || desk_.rig().muted(id_)) wearIn(*this, window.grey(used));
+  else wearIn(*this, window.painted(art::lookOf(*block), block->on, used));
   const juce::String now = juce::String(id_) +
                            (block == nullptr ? juce::String(desk_.rig().blocks().empty() ? "empty" : "")
                                              : "/" + block->source.called + "/" + block->problem +
@@ -226,12 +239,16 @@ void Panel::resized() {
 void Panel::slide() {
   if (strip_ == nullptr) return;
   const float wide = static_cast<float>(strip_->getWidth());
+  const bool flows = themeOf(*this).manner.flows > 0;
   for (int k = 0; k < count(); k++) {
     juce::Component &page = *pages_[static_cast<size_t>(k)];
     const float off = static_cast<float>(k) - at_;
     page.setVisible(std::abs(off) < .999f);
     page.setBounds(juce::roundToInt(off * wide) - strip_->getX(), 0, getWidth(), getHeight());
+    page.setPaintingIsUnclipped(flows);  // its controls go past it
+    for (juce::Component *each : page.getChildren()) each->setTransform(flows ? stray(*each, k, at_, wide) : juce::AffineTransform());
   }
+  if (flows) strip_->repaint();
   if (pill_ != nullptr) pill_->show(at_);
 }
 
@@ -245,8 +262,8 @@ void Panel::turnTo(int page) {
 }
 
 void Panel::timerCallback() {
-  const double t = std::min(1.0, (juce::Time::getMillisecondCounterHiRes() - since_) / 1000 / kSlides);
-  at_ = from_ + (static_cast<float>(page_) - from_) * static_cast<float>(1 - std::pow(1 - t, 3));
+  const double t = std::min(1.0, (juce::Time::getMillisecondCounterHiRes() - since_) / 1000 / (themeOf(*this).manner.flows > 0 ? kFlows : kSlides));
+  at_ = from_ + (static_cast<float>(page_) - from_) * (themeOf(*this).manner.flows > 0 ? Theme::eased(t) : static_cast<float>(1 - std::pow(1 - t, 3)));
   if (t >= 1) stopTimer();
   slide();
 }
@@ -594,6 +611,7 @@ void Panel::title(juce::Graphics &g, const juce::String &name, const juce::Strin
 }
 
 void Panel::drawGround(juce::Graphics &g) {
+  if (desk_.bare()) return;
   const Theme &theme = themeOf(*this);
   const Entry *block = its();
   const Area all = getLocalBounds().toFloat();
@@ -620,7 +638,7 @@ void Panel::paint(juce::Graphics &g) {
   if (eq_ != nullptr) {  // its curve has the title's room
     theme.write(g, shortName(block->name), theme.title(30), Theme::kText, 34, 41, 50);
     theme.write(g, typeOf(*block), theme.text(13), colour, 92, 41, 80);
-  } else art::engrave(g, {330, theme.manner.artTop, kPanelWide - theme.manner.artEnds - 330, tall_ ? theme.manner.tallArt : theme.manner.artHigh}, look, colour.withMultipliedAlpha(lit ? 1.0f : .45f));
+  } else theme.engraving(g, {Theme::kArtFrom, theme.manner.artTop, kPanelWide - theme.manner.artEnds - Theme::kArtFrom, tall_ ? theme.manner.tallArt : theme.manner.artHigh}, look, colour.withMultipliedAlpha(lit ? 1.0f : Theme::kUnheard));
   if (eq_ == nullptr) title(g, shortName(block->name), typeOf(*block), colour, kTitleWide,
         fed_ != nullptr && fed_->isVisible() ? static_cast<float>(fed_->getX()) - kApart - 35 + 1 : kTitleWide);
 
@@ -630,10 +648,7 @@ void Panel::paint(juce::Graphics &g) {
                 theme.text(13), muted ? Theme::kError : Theme::kWarning, 34, 126, 640);
     juce::AttributedString why(muted ? "The engine can't follow this pedal as it's set. No sound gets through it. Turn "
                                        "one of its knobs back, start it again, or remove it."
-                               : block->missing ? block->source.called +
-                                                      (block->source.file == juce::File() ? juce::String(" isn't in the preset.")
-                                                                                          : " was last in " + block->source.file.getParentDirectory().getFullPathName() + ".") +
-                                                      " The sound goes past it."
+                               : block->missing ? block->needs()
                                                 : block->problem + " The sound goes past it.");
     why.setFont(theme.text(13));
     why.setColour(theme.colour(Theme::kText2));

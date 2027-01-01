@@ -454,6 +454,7 @@ void Knob::resized() {
     return;
   }
   const float x = static_cast<float>(getWidth()) / 2;
+  if (words_ != Words::figure) slider_.getProperties().set("name from", getHeight() - (words_ == Words::small ? 30 : 34));  // a theme's knob keeps clear of it
   slider_.setBounds(Area(x - r, 0, 2 * r, 2 * r).toNearestInt());
   figure_.setBounds(getLocalBounds().removeFromBottom(18).withSizeKeepingCentre(std::min(getWidth(), 64), 18));
 }
@@ -531,8 +532,7 @@ void Foot::paintButton(juce::Graphics &g, bool over, bool down) {
   press_.to(down ? 1.0f : 0.0f);
   const Theme &theme = themeOf(*this);
   const float x = static_cast<float>(getWidth()) / 2, y = radius_ + 24;
-  theme.lamp(g, {x, y - radius_ - 17}, lit_ && isEnabled());
-  theme.footswitch(g, {x, y}, radius_, (over && isEnabled()) || hasKeyboardFocus(true), press_.at());
+  theme.stomp(g, {x, y}, radius_, lit_ && isEnabled(), (over && isEnabled()) || hasKeyboardFocus(true), press_.at());
   for (int k = 0; k < words_.size(); k++)
     theme.centred(g, words_[k], theme.text(k == 0 ? 14.0f : 11.0f), k == 0 ? Theme::kText : Theme::kText2, x,
                   y + radius_ + (k == 0 ? 23.0f : 25.0f + 14 * static_cast<float>(k)),
@@ -612,7 +612,6 @@ void Dots::paintButton(juce::Graphics &g, bool over, bool) {
 }
 
 Moving::Moving(std::function<void(juce::Graphics &, juce::Rectangle<float>)> draw) : draw_(std::move(draw)) {
-  setOpaque(true);
   setInterceptsMouseClicks(false, false);
 }
 
@@ -625,8 +624,13 @@ juce::Rectangle<float> lightOver(const juce::Component &its) {
   return {};
 }
 
+void Moving::lookAndFeelChanged() {
+  const auto *theme = dynamic_cast<const Theme *>(&getLookAndFeel());  // not ours before it's in the window, and after
+  setOpaque(theme == nullptr || !theme->clear());
+}
+
 void Moving::paint(juce::Graphics &g) {
-  g.fillAll(themeOf(*this).colour(Theme::kPanel));
+  if (isOpaque()) g.fillAll(themeOf(*this).colour(Theme::kPanel));
   if (!themeOf(*this).plain())
     for (juce::Component *box = getParentComponent(); box != nullptr; box = box->getParentComponent())
       if (auto *ground = dynamic_cast<Ground *>(box)) {
@@ -669,7 +673,7 @@ void OneOf::paint(juce::Graphics &g) {
   if (buttons_.empty()) return;
   const size_t from = static_cast<size_t>(lit_.at()), to = std::min(from + 1, buttons_.size() - 1);
   const Area lit = between(*buttons_[from], *buttons_[to], lit_.at() - static_cast<float>(from));
-  themeOf(*this).several(g, getLocalBounds().toFloat(), lit.getHeight(), any_ ? lit : Area());
+  themeOf(*this).several(g, getLocalBounds().toFloat(), lit.getHeight(), any_ ? lit : Area(), still_);
 }
 
 void OneOf::resized() {

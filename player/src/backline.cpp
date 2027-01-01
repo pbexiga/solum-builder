@@ -10,7 +10,7 @@ namespace {
 using Area = juce::Rectangle<float>;
 const juce::Colour kInk(0xff1e1e1b), kBone(0xfff0ede8), kSteel(0xffd9ddde), kDull(0xff868e94), kFace(0xff33332e);
 const juce::Colour kFrame(0xff2b2b27), kVoid(0xff050504), kSheet(0xff383832);
-const juce::Colour kRed(0xffcf3f2e), kOut(0xff4a2a24);  // a lamp, on and off
+const juce::Colour kRed(0xffcf3f2e), kOut(0xff4a2a24), kLit(0xffff4a30);  // a lamp, on and off
 constexpr float kDeep = 9, kWall = 7;  // how far a box's sides go, and the opening's
 constexpr float kWellRound = 6;
 
@@ -123,12 +123,14 @@ void knob(juce::Graphics &g, juce::Point<float> centre, float radius, float angl
 const std::initializer_list<std::pair<double, int>> kSteelTones{{0, 232}, {.22, 205}, {.45, 148}, {.62, 110}, {.8, 168}, {1, 112}};
 
 // A lamp in its steel ring. Lit, a little of it falls on what's round it.
-void bulb(juce::Graphics &g, juce::Point<float> centre, float radius, bool on) {
-  if (on) soft(g, centre, 2.5f * radius, juce::Colour(0xffff4a30).withAlpha(.4f));
+void bulb(juce::Graphics &g, juce::Point<float> centre, float radius, bool on, juce::Colour its = kLit) {
+  const auto glows = [&](juce::uint32 red, juce::Colour other) { return its == kLit ? juce::Colour(red) : other; };
+  const auto dark = [&](juce::uint32 red, float bright) { return glows(red, its.withMultipliedSaturation(.7f).withMultipliedBrightness(bright)); };
+  if (on) soft(g, centre, 2.5f * radius, its.withAlpha(.4f));
   round(g, centre, radius + 1.6f, juce::FillType(across(centre, radius + 1.6f, kSteelTones)));
-  round(g, centre, radius + .2f, 0xff3a0d08);
-  juce::ColourGradient glass(juce::Colour(on ? 0xffffb3a2 : 0xff7d4a41), centre.translated(-.3f * radius, -.35f * radius), juce::Colour(on ? 0xff8d2317 : 0xff2c1411), centre.translated(.75f * radius, .75f * radius), true);
-  glass.addColour(.4, on ? juce::Colour(0xffe0503c) : juce::Colour(0xff4a2a24));
+  round(g, centre, radius + .2f, dark(0xff3a0d08, .22f));
+  juce::ColourGradient glass(on ? glows(0xffffb3a2, its.brighter(2.5f)) : dark(0xff7d4a41, .5f), centre.translated(-.3f * radius, -.35f * radius), on ? glows(0xff8d2317, its.darker(.35f)) : dark(0xff2c1411, .18f), centre.translated(.75f * radius, .75f * radius), true);
+  glass.addColour(.4, on ? glows(0xffe0503c, its) : dark(0xff4a2a24, .3f));
   round(g, centre, radius - .3f, juce::FillType(glass));
   g.setColour(juce::Colours::white.withAlpha(on ? .8f : .28f));
   g.fillEllipse(Area(.62f * radius, .38f * radius).withCentre(centre.translated(-.3f * radius, -.4f * radius)));
@@ -175,16 +177,17 @@ juce::Colour Backline::colour(art::Look look, bool lit) const {
   return look == art::Look::amp ? juce::Colour(0xffb79c6b) : look == art::Look::cab ? juce::Colour(0xff93a0a9) : art::colourOf(look);
 }
 
-Theme &Backline::painted(art::Look look, bool lit) {
-  if (window_ != nullptr) return window_->painted(look, lit);
+Theme &Backline::painted(art::Look look, bool lit, bool used) {
+  if (window_ != nullptr) return window_->painted(look, lit, used);
+  if (look == art::Look::eq) return grey(used);  // its screen is what's in colour
   const juce::Colour its = look == art::Look::pedal ? juce::Colour(0xffd8d2c4) : colour(look), paint = lit ? its : mix(its, kSheet, .42f);
   auto &made = made_[paint.getARGB()];
   if (made == nullptr) made.reset(new Backline(with(paint, true), *this, true));
   return *made;
 }
 
-Theme &Backline::grey() {
-  if (window_ != nullptr) return window_->grey();
+Theme &Backline::grey(bool used) {
+  if (window_ != nullptr) return window_->grey(used);
   auto &made = made_[kSheet.getARGB()];
   if (made == nullptr) made.reset(new Backline(with(kSheet, false), *this, false));
   return *made;
@@ -192,7 +195,8 @@ Theme &Backline::grey() {
 
 // ---- the boxes and what they stand in ----
 
-void Backline::ground(juce::Graphics &g, Area all, Area hole) const {
+void Backline::ground(juce::Graphics &g, const Scene &its) const {
+  const Area all = its.all, hole = its.hole;
   constexpr float round = kHoleRound;
   g.setColour(kFrame);
   g.fillRect(all);
@@ -429,7 +433,7 @@ void Backline::chosen(juce::Graphics &g, Area area, juce::Colour its) const {
   g.drawRoundedRectangle(area.reduced(.8f), manner.small, 1.6f);
 }
 
-void Backline::several(juce::Graphics &g, Area area, float each, Area lit) const {
+void Backline::several(juce::Graphics &g, Area area, float each, Area lit, bool) const {
   const float corner = std::min(manner.small, each / 2);
   slot(g, area, corner);
   if (!lit.isEmpty()) key(g, lit.reduced(1.5f), true, false, false);
@@ -514,7 +518,7 @@ void Backline::level(juce::Graphics &g, Area area, float full, float highest, fl
     g.fillRect(up ? Area(1.6f, 1.6f).withCentre({area.getCentreX() + side * (area.getWidth() / 2 + 2.3f), area.getBottom() - at}) : Area(1.6f, 1.6f).withCentre({area.getX() + at, area.getCentreY() + side * (area.getHeight() / 2 + 2.3f)}));
 }
 
-void Backline::lamp(juce::Graphics &g, juce::Point<float> centre, bool on) const { bulb(g, centre, 4.6f, on); }
+void Backline::lamp(juce::Graphics &g, juce::Point<float> centre, bool on, std::optional<juce::Colour> its) const { bulb(g, centre, 4.6f, on, its ? its->withMultipliedSaturation(1.5f).brighter(.5f) : kLit); }  // brighter than the paint it's on
 
 void Backline::footswitch(juce::Graphics &g, juce::Point<float> centre, float radius, bool over, float down) const {
   round(g, centre, radius, 0xff2c2e31);
@@ -542,6 +546,16 @@ void Backline::mute(juce::Graphics &g, juce::Point<float> centre, bool on, bool 
   centred(g, on ? "Muted" : "Mute", text(12, on), on ? kError : kText2, centre.x, centre.y + 31, 60);
 }
 
+void Backline::tab(juce::Graphics &g, Area area, float corner, bool lit) const {
+  const auto its = [lit](juce::uint32 on, juce::uint32 off) { return juce::Colour(lit ? on : off); };
+  g.setColour(its(0xffa9a497, 0xff5a6166));
+  g.fillRoundedRectangle(area, corner);
+  g.setColour(its(0xfffffefa, 0xffa9b0b5));
+  g.fillRoundedRectangle(area.withTrimmedRight(.8f).withTrimmedBottom(.9f), corner);
+  g.setColour(its(0xffe9e5dd, 0xff858d93));
+  g.fillRoundedRectangle(area.reduced(1).withTrimmedBottom(.3f), corner - .8f);
+}
+
 void Backline::lever(juce::Graphics &g, Area area, int places, float at, bool lit) const {
   slot(g, area, manner.slotCorner);
   const bool lies = area.getWidth() > area.getHeight();
@@ -552,13 +566,7 @@ void Backline::lever(juce::Graphics &g, Area area, int places, float at, bool li
     g.setColour(juce::Colours::black.withAlpha(.45f));
     g.fillRoundedRectangle(tab.translated(.5f * far, far).getIntersection(area.reduced(1)), 3);
   }
-  const auto its = [lit](juce::uint32 on, juce::uint32 off) { return juce::Colour(lit ? on : off); };
-  g.setColour(its(0xffa9a497, 0xff5a6166));
-  g.fillRoundedRectangle(tab, 3);
-  g.setColour(its(0xfffffefa, 0xffa9b0b5));
-  g.fillRoundedRectangle(tab.withTrimmedRight(.8f).withTrimmedBottom(.9f), 3);
-  g.setColour(its(0xffe9e5dd, 0xff858d93));
-  g.fillRoundedRectangle(tab.reduced(1).withTrimmedBottom(.3f), 2.2f);
+  this->tab(g, tab, 3, lit);
   const int ribs = std::max(tab.getWidth(), tab.getHeight()) > 15 ? 5 : 3;
   const float long_ = (lies ? tab.getHeight() : tab.getWidth()) - 5;
   for (int k = 0; k < ribs; k++) {
@@ -581,7 +589,16 @@ void Backline::stepped(juce::Graphics &g, juce::Point<float> centre, const std::
 
 void Backline::pages(juce::Graphics &g, Area area, float at, bool over, bool focused) const {
   if (paint_) return window_->pages(g, area, at, over, focused);
-  Theme::pages(g, area, at, over, focused);
+  const float round = area.getHeight() / 2, each = area.getWidth() / 2;
+  slot(g, area, round);
+  const Area lit = area.withWidth(each).translated(each * at, 0).reduced(2.5f);
+  for (const float far : {2.4f, 1.2f}) {
+    g.setColour(juce::Colours::black.withAlpha(.45f));
+    g.fillRoundedRectangle(lit.translated(.5f * far, far).getIntersection(area.reduced(1)), round - 2.5f);
+  }
+  tab(g, lit, round - 2.5f, true);
+  pageNumbers(g, area, lit, over ? kText : kText2);
+  if (focused) focus(g, area, round);
 }
 
 void Backline::drawRotarySlider(juce::Graphics &g, int x, int y, int width, int height, float place, float start, float end, juce::Slider &slider) {

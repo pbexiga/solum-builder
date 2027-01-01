@@ -1,9 +1,11 @@
 // Every colour, letter and shape of the window (docs/DESIGN.md): what's where is not its business,
 // so another theme is another one of these. Classic: thin lines, round corners.
 #pragma once
+#include <vector>
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <array>
+#include <optional>
 
 #include "art.h"
 
@@ -33,6 +35,9 @@ class Theme : public juce::LookAndFeel_V4 {
     double cards = 0, rising = 0;  // a pedal's card sliding out as the next slides in, and a box rising, in seconds; 0: at once
     float casts = .55f;    // how dark the shadow is of a box that moves over others
     double drops = 0, lifts = 0;   // what hangs from the top bar coming down from under it, and going back, in seconds; 0: it's just there
+    double flows = 0;      // the block in use and its tile are one shape, which the chain leaves to `ground`: how long it takes from one to another; 0: they aren't
+    bool live = false;     // the chain's lines can move with the sound
+    float tab = 1000;      // the mark round the chosen tile is at most so wide
   };
   static const Manner kClassic;
 
@@ -44,8 +49,10 @@ class Theme : public juce::LookAndFeel_V4 {
 
   // The theme of a box in this one: a block's, in its type's colour where boxes are painted, and that of
   // what stays grey. Themselves only where they differ from the window's.
-  virtual Theme &painted(art::Look, bool /*lit*/) { return *this; }
-  virtual Theme &grey() { return *this; }
+  // `used`: it's the one in use.
+  virtual Theme &painted(art::Look, bool /*lit*/, bool /*used*/) { return *this; }
+  virtual Theme &grey(bool /*used*/) { return *this; }
+  virtual Theme &windows() { return *this; }  // of what opens over the rest
   virtual const Theme &buttons() const { return *this; }  // what's written on a button goes by
 
   // What's behind a window: how far it goes towards kBack, and how blurred it is, in pixels.
@@ -77,17 +84,55 @@ class Theme : public juce::LookAndFeel_V4 {
                Tone tone, float x, float y, float width) const;
 
   virtual void panel(juce::Graphics &g, juce::Rectangle<float> area, Tone edge = kLine) const;
-  void window(juce::Graphics &g, juce::Rectangle<float> area, Tone edge = kEdge) const;  // over everything else
+  virtual void window(juce::Graphics &g, juce::Rectangle<float> area, Tone edge = kEdge) const;  // over everything else
   virtual void card(juce::Graphics &g, juce::Rectangle<float> area, bool over) const;  // a box to pick
-  void sheet(juce::Graphics &g, juce::Rectangle<float> area) const;  // what opens over the rest
+  virtual void sheet(juce::Graphics &g, juce::Rectangle<float> area) const;  // what opens over the rest
   // One that hangs from its button: that, with a band along its top and its name there, `in` from the left.
   static constexpr int kBand = 44;
-  void hung(juce::Graphics &g, juce::Rectangle<float> area, const juce::String &name, float in) const;
+  virtual void hung(juce::Graphics &g, juce::Rectangle<float> area, const juce::String &name, float in) const;
   void capitals(juce::Graphics &g, const juce::String &words, float size, float x, float y, float width) const;
   void picture(juce::Graphics &g, juce::Rectangle<float> area, const juce::Image &of, bool chosen, bool over) const;  // one to pick
-  virtual void several(juce::Graphics &g, juce::Rectangle<float> area, float each, juce::Rectangle<float> lit) const;  // behind buttons of which one is chosen, each so high: one long pill, `lit` the chosen one's part; empty: none is
+  virtual void several(juce::Graphics &g, juce::Rectangle<float> area, float each, juce::Rectangle<float> lit, bool still = false) const;  // behind buttons of which one is chosen, each so high: one long pill, `lit` the chosen one's part; empty: none is; `still`: it has nothing to do with the open block
   // What the boxes stand in, `hole` of the window, and under each, by its own theme, the sides that are seen of it.
-  virtual void ground(juce::Graphics &, juce::Rectangle<float> /*all*/, juce::Rectangle<float> /*hole*/) const {}
+  struct Scene {
+    juce::Rectangle<float> all, hole;
+    juce::Rectangle<float> rest{};      // what both views leave free, closed, and how far they are
+    float restMuch = 1;
+    juce::Rectangle<float> tab{}, box{};  // of the block in use: round its tile, and its box; empty: none is
+    art::Look look = art::Look::other;  // of the one the views follow
+    bool lit = true;                    // it's heard
+    // On the way here from another: how far, 0 to 1, and how it was.
+    float way = 1;
+    std::vector<juce::Point<float>> from{};  // the block in use and its box, drawn then; empty: none was
+    art::Look oldLook = art::Look::other;
+    bool oldLit = true;
+    float oldMuch = 1;                  // how much of the old one's art was seen
+    struct Box {
+      juce::Rectangle<float> area;
+      float used;  // 0 to 1
+      bool comes;  // into use, or stays in it
+    };
+    std::vector<Box> boxes{};           // those drawn without their own ground meanwhile
+    struct Pane {
+      juce::Rectangle<float> area;
+      float much;  // of it that's seen
+    };
+    std::vector<Pane> panes{};          // the other boxes, which aren't the one in use
+    bool waves = false;                 // the box in use has the art by its name
+    bool grows = false;                 // it's being made larger, or smaller again
+  };
+  virtual bool clear() const { return false; }  // `ground` draws the boxes too, and what's behind one is seen through it
+  // The shape of the block in use and its box as it is now, as points: where the next one sets out from.
+  virtual std::vector<juce::Point<float>> outline(const Scene &) const { return {}; }
+  static float eased(double t);          // slow, fast, slow
+  static float comes(double t) { return eased((t - .35) / .65); }  // one picture over another: the new one's part, and the old one's
+  static float goes(double t) { return 1 - eased(t / .6); }
+  virtual void ground(juce::Graphics &, const Scene &) const {}
+  // The window that's open under its button and what joins them, one shape, so much of the way from the button; empty: nothing does.
+  virtual juce::Path hanging(juce::Rectangle<float> /*button*/, juce::Rectangle<float> /*window*/, float /*way*/) const { return {}; }
+  virtual void hangs(juce::Graphics &g, juce::Rectangle<float> button, juce::Rectangle<float> window, float way = 1) const;
+  virtual juce::Colour windowColour() const { return colour(kPanel); }
+  static float body(double way) { return eased((way - .45) / .55); }  // how much of what's in it is seen by then
   virtual void sides(juce::Graphics &, juce::Rectangle<float> /*face*/, float /*raised*/) const {}
   static constexpr int kShade = 72;  // how far that of `cast` reaches
   void cast(juce::Graphics &g, juce::Rectangle<float> face, float much) const;  // its shadow on what a box moves over, `much` from 0 to 1
@@ -118,6 +163,22 @@ class Theme : public juce::LookAndFeel_V4 {
   void row(juce::Graphics &g, juce::Rectangle<float> area, bool chosen) const;  // of a list, chosen or under the mouse
   void dashed(juce::Graphics &g, juce::Rectangle<float> area, Tone tone) const;
   void wire(juce::Graphics &g, const juce::Path &path) const;
+  struct Live {
+    float loud = 0;   // the sound there, 0 to 1
+    float clock = 0;  // in seconds, slower the quieter it is; from 0 to two pi and round again
+    float open = 1;   // 0: a noise gate has shut it off, and the line is flat
+  };
+  // The chain's, one from each block to the next.
+  struct Wire {
+    juce::Path path;
+    float from = 0, to = 0, y = 0;      // where it's straight; else `to` is `from`
+    art::Look after = art::Look::other;  // the last block that's heard before it
+    bool guitar = true;                 // there's none
+    std::optional<Live> live;           // it moves with the sound
+  };
+  virtual void wires(juce::Graphics &g, const std::vector<Wire> &all) const;
+  static constexpr float kArtFrom = 330, kUnheard = .45f;  // where that art begins, from its card's left; and how strong it is of a block that isn't heard
+  virtual void engraving(juce::Graphics &g, juce::Rectangle<float> area, art::Look look, juce::Colour colour) const { art::engrave(g, area, look, colour); }  // by a pedal's name, to its card's right edge
   // A block's tile: full when it's on, an outline when it isn't.
   // `framed`: a built-in block's, smaller in a frame of its colour.
   void tile(juce::Graphics &g, juce::Rectangle<float> area, juce::Colour colour, bool on, bool framed = false) const;
@@ -144,19 +205,22 @@ class Theme : public juce::LookAndFeel_V4 {
   // behind as they go, in pixels, to the right when it's over 0.
   void strobe(juce::Graphics &g, juce::Rectangle<float> area, double along, float trail, Tone tone) const;
   void power(juce::Graphics &g, juce::Point<float> centre, bool on, bool over) const;
-  virtual void lamp(juce::Graphics &g, juce::Point<float> centre, bool on) const;
+  virtual void lamp(juce::Graphics &g, juce::Point<float> centre, bool on, std::optional<juce::Colour> its = {}) const;  // `its`: its light, where that's a block's
+  virtual void stomp(juce::Graphics &g, juce::Point<float> centre, float radius, bool lit, bool over, float down) const;  // a footswitch and its lamp over it
   virtual void footswitch(juce::Graphics &g, juce::Point<float> centre, float radius, bool over, float down = 0) const;  // `down`: how far it's pressed, 0 to 1
   // A switch's slot with its lever at one of `places`, from the top, or from the left when it lies down.
   virtual void lever(juce::Graphics &g, juce::Rectangle<float> slot, int places, float at, bool lit) const;
   // A rotary switch's knob at `angle`, with a dot at each of `places`, in radians; `at`: which it's in.
   virtual void stepped(juce::Graphics &g, juce::Point<float> centre, const std::vector<float> &places, size_t at, float angle, bool lit) const;
   virtual void pages(juce::Graphics &g, juce::Rectangle<float> area, float at, bool over, bool focused) const;  // which of two is open, 0 to 1
+  // Their numbers, each dark only as far as `lit`, what slides, is under it.
+  void pageNumbers(juce::Graphics &g, juce::Rectangle<float> area, juce::Rectangle<float> lit, Tone off) const;
   void tick(juce::Graphics &g, juce::Rectangle<float> area, bool on, bool over) const;  // a box to tick
   void dots(juce::Graphics &g, juce::Point<float> centre, bool over) const;  // a menu's three
   void opens(juce::Graphics &g, juce::Point<float> at, Tone tone) const;  // that a list does: a triangle down from there
   void held(juce::Graphics &g, juce::Rectangle<float> area, float way) const;  // how far a button held down has come, 0 to 1
   void logo(juce::Graphics &g, juce::Rectangle<float> area) const;
-  void focus(juce::Graphics &g, juce::Rectangle<float> area, float corner = -1) const;  // `corner`: not a button's
+  virtual void focus(juce::Graphics &g, juce::Rectangle<float> area, float corner = -1) const;  // `corner`: not a button's
 
   void drawScrollbar(juce::Graphics &, juce::ScrollBar &, int x, int y, int width, int height, bool upright, int start,
                      int size, bool over, bool down) override;

@@ -46,7 +46,7 @@ class Advanced::Pedal : public juce::Component {
 };
 
 Advanced::Advanced(Desk &desk, Presets &presets, Sound &sound, std::function<void(int)> coresChosen,
-                   std::function<void(bool)> lowLatencyChosen, const juce::String &worn, std::function<void(const ThemeChoice &)> themeChosen)
+                   std::function<void(bool)> lowLatencyChosen, const juce::String &worn, std::function<void(const ThemeChoice &)> themeChosen, bool live, std::function<void(bool)> liveChosen)
     : Sheet("Advanced", kAdvancedWide, kAdvancedHigh + ThemePicker::kHigh), desk_(desk), sound_(sound),
       which_({"High fidelity", "CPU saver"}, false, [this](int which) { desk_.change([which](Rig &rig) { rig.setQuality(which == 0 ? Quality::high : Quality::saver); }); }),
       seamlessWords_("Two presets, or your own amp and cab and the global ones, cross over with no gap. For that moment both are "
@@ -66,7 +66,7 @@ Advanced::Advanced(Desk &desk, Presets &presets, Sound &sound, std::function<voi
   for (juce::Component *each : std::initializer_list<juce::Component *>{&which_, &about_, &close_, &own_, &rows_, &now_, &cores_, low_.get(), &lowWords_, seamless_.get(), &seamlessWords_})
     addAndMakeVisible(each);
   addChildComponent(back_);
-  addAndMakeVisible(*(themes_ = std::make_unique<ThemePicker>(worn, std::move(themeChosen))));
+  addAndMakeVisible(*(themes_ = std::make_unique<ThemePicker>(worn, std::move(themeChosen), live, std::move(liveChosen))));
   refresh();
   resized();
 }

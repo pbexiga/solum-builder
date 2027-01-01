@@ -135,6 +135,9 @@ class Views : public juce::Component, private juce::Timer {
   const Scope &scope() const { return scope_; }
   const SpectrumView &spectrum() const { return spectrum_; }
   std::vector<juce::Rectangle<float>> boxes() const;  // each that's drawn here, and where
+  juce::Rectangle<float> free() const;                // where there's neither, both closed; empty: no room
+  juce::Rectangle<float> below() const { return rest().getHeight() >= 20 ? rest() : juce::Rectangle<float>(); }  // the same on the way there
+  float closed() const { return (1 - way_[0]) * (1 - way_[1]); }  // how far both are
   std::function<void()> placed;                       // they've moved
 
  private:

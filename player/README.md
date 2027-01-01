@@ -68,7 +68,7 @@ A preset has everything in it, so it opens on any computer with solum-player.
 - After a lot of gain a long note is still loud when the string has nearly died, so the gate may end it sooner than you'd like: a lower Threshold or a longer Decay helps.
 
 **The delay** repeats what you play, cleanly. A new one goes between the amp and the cab, before a reverb there; it can be dragged anywhere.
-- **Time** is a beat, 20 ms to 2 s. Click its figure to type one: `400`, `1.5 s` or `120 bpm`. **Note** is how much of the beat lies between two repeats, and under it is what that comes to.
+- **Time** is a beat, 20 ms to 2 s. Click its figure to type one: `400`, `1.5 s` or `120 bpm`. **Note** is how much of the beat lies between two repeats, and under it is what that comes to. The light by Time flashes once for each repeat; with repeats closer than 150 ms it stays lit.
 - **Listen** takes the tempo from your guitar: press it, then strike muted strings five times on the beat.
 - **Repeats** is how many you hear. **Tone** makes each darker than the one before; at the top they're exact copies. **Mix**: up to halfway your playing stays as it is and the repeats come up to it; past that your playing goes down.
 - **Tails**, on at first: bypassed, its repeats ring out. Off, they stop at once. Opening another preset always stops them.
@@ -172,7 +172,8 @@ A preset has everything in it, so it opens on any computer with solum-player.
 | `widgets` | a knob, a fader, the drawn switches, a rotary's stepped knob, a footswitch, the pages' pill, a button that can be held, a part that moves with the sound (`Moving`) |
 | `theme`, `art` | every colour, letter and shape, and how long things take to open: another theme is another one of these, and a part asks the one it's drawn in (D-1063); a type's colour, art and icon |
 | `backline` | the second theme: painted boxes with sides, in a dark opening, worn by the road (D-1067); what a theme may add to a box: `worn`, `beam`, `shadow`, `sides`, `swollen` |
-| `passing` | what moves in it from block to block, `Passing`, and what comes down from the top bar, `Drop` (D-1068); in Classic neither does anything |
+| `river` | the third theme: the block in use and its tile are one shape, the boxes pressed into a canvas with the open block's art, buttons as ink, the chain's lines the sound itself (D-1070 to D-1072, D-1074); `passed_on`: how loud it is after each block, for those (D-1075); what a theme may do with the ground: `ground`, `outline`, `hanging`, `clear`, `wires` |
+| `passing` | what moves from block to block: Backline's cards, `Passing`, and River's shape, `Flowing`; and what comes out from the top bar, `Drop` (D-1068, D-1071); in Classic none does anything |
 | `themes` | the themes there are, and where one is picked, in *Advanced*; `data/themes/` has the picture of each (D-1064) |
 | `render` | `solum-player-render`: a WAV through the same rig, with no sound card, and changes made to it on the way |
 | `look` | `solum-player-look`: a picture of the window with a rig in it, and what's where, with no screen: for the tests and the guide. `made_up_card.h` is the sound card it can play on |
@@ -187,4 +188,4 @@ It uses `engine/` only through its C interface, and takes its fonts and logo fro
 
 ### The themes' pictures
 
-*Advanced* shows each theme by a picture of the window, `data/themes/NAME.png`, 332 by 202. All have the same chain, so that only the theme differs: a Fuzz Face, a bypassed Klon Centaur, the Aion Bluesbreaker open (it has knobs and switches), an amp, a cab and the EQ, with a chord playing for the scope and the spectrum. To take one, give `solum-player-look` that rig with `--size=1280x780 --sharp --card --any-priority --guitar=CHORD.wav --hard=2`, `--press` the Bluesbreaker, save the preset so that it isn't marked as changed, `--use-card="One card:128" --play=2`, and make the picture smaller. Take them all again when the window's layout changes much.
+*Advanced* shows each theme by a picture of the window, `data/themes/NAME.png`, 332 by 202. All have the same chain, so that only the theme differs: a Fuzz Face, a bypassed Klon Centaur, the Aion Bluesbreaker open (it has knobs and switches), an amp, a cab and the EQ, with a chord playing for the scope and the spectrum. To take one, give `solum-player-look` that rig with `--size=1280x780 --sharp --card --any-priority --guitar=CHORD.wav --hard=2`, `--press` the Bluesbreaker, save the preset so that it isn't marked as changed, `--use-card="One card:128" --play=2`, and make the picture smaller. River's has no waves in its chain, as the picker draws them over it (`River::onPicture`): take them out of the large picture, each gap filled from what's above and below. Take them all again when the window's layout changes much.

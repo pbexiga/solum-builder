@@ -3976,3 +3976,8 @@ The first page of D-1058 was a form in the middle of the window, which the user 
 - **The first start is the same page**, with *Start playing* along its foot and what's behind it dimmed, as nothing else can be used yet.
 - **A first start asks for 128 samples on every system.** A Mac's own is 512, and it stayed so when the Scarlett was chosen: 22.5 ms.
 *Alternatives:* the card's sockets drawn, to click (crowded with a large interface, and not as its real front); the guitar, the player and the output on a wire with the delay written on it (no bar, and the names say as much); a smaller window with the level behind a tab.
+
+**D-1060 — On a Mac, solum-player's settings are in Application Support** (2027-01-01) `project`
+- They're in `~/Library/Application Support/solum-player/solum-player.settings`, where Apple asks for them and where the builder keeps its own (D-323). They were in `~/Library/solum-player/` by mistake: JUCE was given a whole path, which replaces its `osxLibrarySubFolder`. On Linux they stay in `~/.config/solum-player/`.
+- **The player doesn't look for the old file:** it was never released, so the only ones are on the developer's own Mac, moved by hand.
+*Alternatives:* moving the old file at the start (code kept for one computer).

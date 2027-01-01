@@ -143,9 +143,9 @@ void DelayWindow::lay() {
 }
 
 void DelayWindow::paint(juce::Graphics &g) {
-  themeOf(*this).sheet(g, box_.toFloat());
-  g.setColour(juce::Colour(Theme::kLine));
-  for (const int y : lines_) g.fillRect(box_.getX() + kRound, box_.getY() + y, box_.getWidth() - 2 * kRound, 1);
+  const Theme &theme = themeOf(*this);
+  theme.sheet(g, box_.toFloat());
+  for (const int y : lines_) theme.rule(g, box_.reduced(kRound, 0).withY(box_.getY() + y).withHeight(1).toFloat());
 }
 
 void DelayWindow::mouseDown(const juce::MouseEvent &e) {

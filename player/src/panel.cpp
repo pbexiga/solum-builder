@@ -36,9 +36,9 @@ class Fed : public Words, public juce::SettableTooltipClient {
   float wide() const { return kWords + juce::GlyphArrangement::getStringWidth(themeOf(*this).text(13), said()) + 2; }
   void paint(juce::Graphics &g) override {
     const Theme &theme = themeOf(*this);
-    const juce::uint32 colour = loads_ ? Theme::kHigh : Theme::kText3;
+    const Theme::Tone colour = loads_ ? Theme::kHigh : Theme::kText3;
     const float y = static_cast<float>(getHeight()) / 2;
-    g.setColour(juce::Colour(colour));
+    g.setColour(theme.colour(colour));
     g.drawEllipse(Area(13, 13).withCentre({7.5f, y}), 1);
     const Area inside = Area(6, 6).withCentre({7.5f, y});
     loads_ ? g.fillEllipse(inside) : g.drawEllipse(inside, 1);
@@ -62,7 +62,7 @@ class Leaf : public Words, public juce::SettableTooltipClient {
     leaf.startNewSubPath(2.5f, 15.5f);
     leaf.lineTo(11, 7.5f);
     const Area all = getLocalBounds().toFloat();
-    g.setColour(juce::Colour(Theme::kOk).withMultipliedAlpha(.5f));  // there to be found, not to be seen first
+    g.setColour(themeOf(*this).colour(Theme::kOk).withMultipliedAlpha(.5f));  // there to be found, not to be seen first
     g.strokePath(leaf, juce::PathStrokeType(1.4f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded),
                  juce::AffineTransform::translation(all.getCentreX() - 9, all.getCentreY() - 9));
   }
@@ -122,7 +122,8 @@ class BlockEq : public EqOwner {
     const Entry &now = its();
     if (now.heard()) out.after = &desk_.rig().chain.heard.blocks[Meters::card].after.tape;
     out.full = fullScaleVolts(kDefaultDbu);
-    out.colour = now.heard() ? art::colourOf(art::lookOf(now)) : juce::Colour(Theme::kText3);
+    out.look = art::lookOf(now);
+    out.lit = now.heard();
     return out;
   }
 
@@ -537,7 +538,7 @@ void Panel::buildGuitar() {
 void Panel::paintGuitar(juce::Graphics &g) {
   const Theme &theme = themeOf(*this);
   const Rig &rig = desk_.rig();
-  title(g, "Guitar", "Before everything else in the chain", Theme::kText2, 400, 400);
+  title(g, "Guitar", "Before everything else in the chain", theme.colour(Theme::kText2), 400, 400);
   theme.write(g, "Pickup", theme.text(12), Theme::kText2, 34, kBetween - 9, 200);
   theme.write(g, "Volume pot", theme.text(12), Theme::kText2, 262, kBetween - 9, 120);
   const Entry *loads = rig.find(rig.loadedBy());
@@ -547,7 +548,7 @@ void Panel::paintGuitar(juce::Graphics &g) {
   theme.centred(g, said, theme.text(12), Theme::kText2, 548, 268, 300);
   juce::AttributedString help(kGuitarHelp);
   help.setFont(theme.text(12));
-  help.setColour(juce::Colour(Theme::kText2));
+  help.setColour(theme.colour(Theme::kText2));
   help.draw(g, Area(262, 286, kPanelWide - 262 - 30, 66 + extra()));
 }
 
@@ -576,15 +577,14 @@ void Panel::paintNothing(juce::Graphics &g) {
 
 // ---- drawing ----
 
-void Panel::title(juce::Graphics &g, const juce::String &name, const juce::String &under, juce::uint32 colour,
+void Panel::title(juce::Graphics &g, const juce::String &name, const juce::String &under, juce::Colour colour,
                   float width, float below) {
   const Theme &theme = themeOf(*this);
   float size = 30;  // a long name is a little smaller, then cut
   while (size > 22 && juce::GlyphArrangement::getStringWidth(theme.title(size), name) > width) size--;
   theme.write(g, name, theme.title(size), Theme::kText, 34, 45, width);
   theme.write(g, under, theme.text(13), colour, 35, 69, below);
-  g.setColour(juce::Colour(Theme::kLine));
-  g.fillRect(Area(0, kTitleHigh, kPanelWide, 1));
+  theme.rule(g, {0, kTitleHigh, kPanelWide, 1});
 }
 
 void Panel::paint(juce::Graphics &g) {
@@ -593,19 +593,19 @@ void Panel::paint(juce::Graphics &g) {
   const bool muted = desk_.rig().muted(id_);
   const Area all = getLocalBounds().toFloat();
   const bool wrong = block != nullptr && (block->problem.isNotEmpty() || muted);
-  const juce::uint32 mark = muted ? Theme::kError : Theme::kWarning;
+  const Theme::Tone mark = muted ? Theme::kError : Theme::kWarning;
   theme.panel(g, all, wrong ? mark : Theme::kLine);
   if (id_ == kGuitar) return paintGuitar(g);
   if (block == nullptr) return paintNothing(g);
 
   const art::Look look = art::lookOf(*block);
   const bool lit = block->on && !wrong;
-  const juce::Colour colour = lit ? art::colourOf(look) : juce::Colour(Theme::kText3);
+  const juce::Colour colour = theme.colour(look, lit);
   if (eq_ != nullptr) {  // its curve has the title's room
     theme.write(g, shortName(block->name), theme.title(30), Theme::kText, 34, 41, 50);
-    theme.write(g, typeOf(*block), theme.text(13), colour.getARGB(), 92, 41, 80);
+    theme.write(g, typeOf(*block), theme.text(13), colour, 92, 41, 80);
   } else art::engrave(g, {330, 8, kPanelWide - 1 - 330, 76}, look, colour.withMultipliedAlpha(lit ? 1.0f : .45f));
-  if (eq_ == nullptr) title(g, shortName(block->name), typeOf(*block), lit ? art::colourOf(look).getARGB() : Theme::kText3, kTitleWide,
+  if (eq_ == nullptr) title(g, shortName(block->name), typeOf(*block), colour, kTitleWide,
         fed_ != nullptr && fed_->isVisible() ? static_cast<float>(fed_->getX()) - kApart - 35 + 1 : kTitleWide);
 
   if (wrong) {
@@ -620,14 +620,13 @@ void Panel::paint(juce::Graphics &g) {
                                                       " The sound goes past it."
                                                 : block->problem + " The sound goes past it.");
     why.setFont(theme.text(13));
-    why.setColour(juce::Colour(Theme::kText2));
+    why.setColour(theme.colour(Theme::kText2));
     why.draw(g, {34, 140, kPanelWide - 68, 60});
     return;
   }
-  g.setColour(juce::Colour(Theme::kLine));
-  g.fillRect(Area(0, all.getBottom() - kFootHigh, all.getWidth(), 1));
-  if (block->kind == Kind::reverb) theme.divide(g, kTypesEnd, 110 + extra() / 2, 290 + extra() / 2);
-  if (block->kind == Kind::delay) theme.divide(g, 272, 110 + extra() / 2, 290 + extra() / 2);
+  theme.rule(g, {0, all.getBottom() - kFootHigh, all.getWidth(), 1});
+  if (block->kind == Kind::reverb) theme.rule(g, {kTypesEnd, 110 + extra() / 2, 1, 180});
+  if (block->kind == Kind::delay) theme.rule(g, {272, 110 + extra() / 2, 1, 180});
 }
 
 }  // namespace player

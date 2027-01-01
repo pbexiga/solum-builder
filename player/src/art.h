@@ -1,4 +1,4 @@
-// What a pedal's type looks like: its colour, its art and its icon. The same in every theme.
+// What a pedal's type looks like: its colour, its art and its icon.
 #pragma once
 #include <juce_graphics/juce_graphics.h>
 
@@ -14,7 +14,7 @@ enum class Look {
 Look lookOf(const Entry &entry);  // by its kind and its first type; `other` for one not known
 Look lookOf(Kind kind);  // `other` for a pedal
 Look lookOf(const juce::StringArray &types);  // a pedal's
-juce::Colour colourOf(Look look);
+juce::Colour colourOf(Look look);  // as it is before a theme: what's drawn asks Theme::colour
 // What's said of it: "Overdrive", "Amp", "Built in"; a type not known as it's written.
 juce::String wordOf(const Entry &entry);
 juce::String wordOf(const juce::StringArray &types);

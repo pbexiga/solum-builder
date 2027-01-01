@@ -68,7 +68,7 @@ class AddBlock::Card : public juce::Button {
     const bool small = high < 100;
     theme.card(g, all, over || hasKeyboardFocus(true));
     const Area at = small ? Area(38, 38).withCentre({34, high / 2}) : Area(63, 63).withCentre({wide / 2, 51});
-    art::icon(g, at, offer.look, offer.look == art::Look::pedal ? art::anyType(at.reduced(0, at.getHeight() * 5 / 48)) : juce::FillType(art::colourOf(offer.look)),
+    art::icon(g, at, offer.look, offer.look == art::Look::pedal ? art::anyType(at.reduced(0, at.getHeight() * 5 / 48)) : juce::FillType(theme.colour(offer.look)),
               1.6f);
     if (small) {
       const float x = 60, room = wide - x - 8;
@@ -159,7 +159,8 @@ void AddWindow::open(bool open) {
 void AddWindow::timerCallback() {
   const double now = juce::Time::getMillisecondCounterHiRes(), passed = (now - last_) / 1000;
   last_ = now;
-  way_ = std::clamp(way_ + (open_ ? passed / Theme::kOpens : -passed / Theme::kCloses), 0.0, 1.0);
+  const Theme::Manner &manner = themeOf(*this).manner;
+  way_ = std::clamp(way_ + (open_ ? passed / manner.opens : -passed / manner.closes), 0.0, 1.0);
   show();
 }
 

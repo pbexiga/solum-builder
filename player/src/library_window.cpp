@@ -123,13 +123,13 @@ void LibraryWindow::paint(juce::Graphics &g) {
   const Theme &theme = themeOf(*this);
   theme.window(g, getLocalBounds().toFloat());
   theme.write(g, "Library", theme.title(21, false), Theme::kText, 22, 37, 200);
-  g.setColour(juce::Colour(Theme::kLine));
   const int top = kHead + kTabs;
-  g.fillRect(0, top, getWidth(), 1);
+  const auto rule = [&](int x, int y, int wide, int high) { theme.rule(g, juce::Rectangle<int>(x, y, wide, high).toFloat()); };
+  rule(0, top, getWidth(), 1);
   const int from = own_ ? 0 : kGroupsWide;
-  if (!own_) g.fillRect(kGroupsWide, top, 1, getHeight() - top);
-  g.fillRect(from, getHeight() - kFoot, getWidth() - from, 1);
-  g.setColour(juce::Colour(Theme::kHigh));
+  if (!own_) rule(kGroupsWide, top, 1, getHeight() - top);
+  rule(from, getHeight() - kFoot, getWidth() - from, 1);
+  g.setColour(theme.colour(Theme::kHigh));
   const juce::Component &tab = *(own_ ? tabs_.back() : tabs_[static_cast<size_t>(list_.shelf())]);
   g.fillRect(tab.getX(), top - 1, tab.getWidth(), 2);
 }

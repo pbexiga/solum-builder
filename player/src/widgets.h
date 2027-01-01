@@ -21,6 +21,18 @@ juce::String sayDb(double db);  // "+3.0", with its sign and no unit
 // What was typed there; where it is already when it isn't a number.
 double readPlace(const Control &control, const juce::String &typed);
 
+// Figures that can be typed, in one of the theme's colours, whichever theme it is.
+class Figure : public juce::Label {
+ public:
+  explicit Figure(Theme::Tone tone = Theme::kText2) : tone_(tone) {}
+  void tint(Theme::Tone tone);
+  void lookAndFeelChanged() override;
+  void parentHierarchyChanged() override { lookAndFeelChanged(); }
+
+ private:
+  Theme::Tone tone_;
+};
+
 // What's turned or slid to a place, with its figure, which can be typed.
 class Turned : public juce::Component {
  public:
@@ -32,7 +44,7 @@ class Turned : public juce::Component {
   void say() { figure_.setText(figure(), juce::dontSendNotification); }
   Control control_;
   juce::Slider slider_;
-  juce::Label figure_;
+  Figure figure_{Theme::kText3};
 };
 
 // A knob with its name and its figure under it, or beside it.

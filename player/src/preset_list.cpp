@@ -96,9 +96,9 @@ void PresetList::resized() {
 }
 
 void PresetList::paint(juce::Graphics &g) {
-  themeOf(*this).window(g, sheet_.toFloat());
-  g.setColour(juce::Colour(Theme::kLine));
-  g.fillRect(sheet_.getX(), sheet_.getBottom() - 46, sheet_.getWidth(), 1);
+  const Theme &theme = themeOf(*this);
+  theme.window(g, sheet_.toFloat());
+  theme.rule(g, sheet_.withTop(sheet_.getBottom() - 46).withHeight(1).toFloat());
 }
 
 bool PresetList::keyPressed(const juce::KeyPress &key) {

@@ -54,7 +54,7 @@ class Panel : public juce::Component, private juce::Timer {
   void buildNothing();
   void paintGuitar(juce::Graphics &g);
   void paintNothing(juce::Graphics &g);
-  void title(juce::Graphics &g, const juce::String &name, const juce::String &under, juce::uint32 colour,
+  void title(juce::Graphics &g, const juce::String &name, const juce::String &under, juce::Colour colour,
              float width, float below);  // `below`: what `under` may take
   const Entry *its() const { return id_ > 0 ? desk_.rig().find(id_) : nullptr; }
   float wider() const { return id_ > 0 ? static_cast<float>(getWidth()) - kPanelWide : 0; }  // an EQ, expanded

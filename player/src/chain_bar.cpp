@@ -123,11 +123,7 @@ class ChainBar::Tile : public juce::Button {
     const Guitar &guitar = bar_.desk_.rig().guitar();
     if (open()) theme.chosen(g, getLocalBounds().toFloat().withTrimmedTop(9).withTrimmedBottom(3));
     const Volume &volume = *bar_.volume_;
-    for (const float r : {23.0f, 14.3f, 6.5f}) {
-      if (volume.isVisible()) break;
-      g.setColour(juce::Colour(bar_.clips_ && r > 20 ? Theme::kError : r > 20 && !over ? Theme::kText2 : r > 7 && r < 20 ? Theme::kLine : Theme::kText));
-      g.drawEllipse(juce::Rectangle<float>(2 * r, 2 * r).withCentre({x(), kWire}).expanded(r * bar_.swelling(id)), 1.2f);
-    }
+    if (!volume.isVisible()) theme.guitar(g, {x(), kWire}, bar_.swelling(id), bar_.clips_, over);
     if (bar_.pointed_ == id && calm() && !open()) theme.focus(g, juce::Rectangle<float>(52, 52).withCentre({x(), kWire}));
     if (bar_.clips_) return names(g, "Guitar", juce::String::charToString(0x25b2) + " Input clips", Theme::kText, Theme::kError);
     names(g, "Guitar", guitar.buffered() ? "Buffered" : volume.isMouseOverOrDragging() ? volume.figure() : guitar.its().name, Theme::kText, Theme::kText2);
@@ -143,13 +139,13 @@ class ChainBar::Tile : public juce::Button {
     const auto box = juce::Rectangle<float>(size, size).withCentre({x(), kWire}).expanded(size * bar_.swelling(id) / 2);
     const art::Look look = art::lookOf(its);
     const bool muted = bar_.desk_.rig().muted(id), on = its.on && its.problem.isEmpty() && !muted;
-    const juce::uint32 wrong = its.problem.isNotEmpty() ? Theme::kWarning : Theme::kError;
+    const Theme::Tone wrong = its.problem.isNotEmpty() ? Theme::kWarning : Theme::kError;
     const auto round = getLocalBounds().toFloat().withTrimmedTop(kOver + kInside).withTrimmedBottom(3).reduced(in, 0);
     if (open()) theme.chosen(g, round);
     const auto dashes = passed && !open() ? round : round.reduced(2);
     if (its.problem.isNotEmpty() || muted) theme.dashed(g, dashes, wrong);
-    theme.tile(g, box, art::colourOf(look), on, builtIn(its.kind));
-    art::icon(g, box.reduced(size / 13), look, juce::Colour(on ? Theme::kBack : Theme::kText3));
+    theme.tile(g, box, theme.colour(look), on, builtIn(its.kind));
+    art::icon(g, box.reduced(size / 13), look, theme.colour(on ? Theme::kBack : Theme::kText3));
     if ((over || hasKeyboardFocus(true) || (pointed && calm())) && !open()) theme.focus(g, box.expanded(2));  // the open one is marked already
     const juce::String mark = juce::String::charToString(0x25b2) + " ";
     const juce::String state = its.missing                  ? mark + "Not found"
@@ -164,8 +160,8 @@ class ChainBar::Tile : public juce::Button {
           its.problem.isNotEmpty() || muted ? wrong : open() ? Theme::kText : Theme::kText2, 2 * in, note);
   }
 
-  void names(juce::Graphics &g, const juce::String &name, const juce::String &under, juce::uint32 colour,
-             juce::uint32 dim, float less = 0, const juce::String &note = {}) {
+  void names(juce::Graphics &g, const juce::String &name, const juce::String &under, Theme::Tone colour,
+             Theme::Tone dim, float less = 0, const juce::String &note = {}) {
     if (!open() && id != kGuitar && bar_.pitch_ < kNamed) return;
     const Theme &theme = themeOf(*this);
     const float width = static_cast<float>(getWidth()) - 4 - less;
@@ -173,7 +169,7 @@ class ChainBar::Tile : public juce::Button {
     if (note.isEmpty()) return theme.centred(g, under, theme.text(12), dim, x(), kWire + 60, width);
     const float words = juce::GlyphArrangement::getStringWidth(theme.text(12), under) + 5, from = x() - (words + art::note(nullptr, {}, note, {})) / 2;
     theme.write(g, under, theme.text(12), dim, from, kWire + 60, words);
-    art::note(&g, {from + words, kWire + 60}, note, juce::Colour(dim));
+    art::note(&g, {from + words, kWire + 60}, note, theme.colour(dim));
   }
 
   ChainBar &bar_;
@@ -315,20 +311,18 @@ void ChainBar::show(const Aim &aim) {
 
 void ChainBar::paintOverChildren(juce::Graphics &g) {
   if (aim_.what == Aim::nowhere) return;
-  g.setColour(juce::Colour(Theme::kHigh));
+  const Theme &theme = themeOf(*this);
+  g.setColour(theme.colour(Theme::kHigh));
   if (aim_.what == Aim::whole) g.drawRect(getLocalBounds().toFloat().reduced(1), 2);
   if (aim_.what == Aim::between) g.fillRoundedRectangle(kFirst + pitch_ * static_cast<float>(aim_.place) - 1.5f, 12, 3, 66, 1.5f);
   for (const auto &tile : tiles_)
     if (aim_.what == Aim::over && tile->id == aim_.id)
-      g.drawRoundedRectangle(tile->getBounds().toFloat().withTrimmedTop(9).withTrimmedBottom(3).reduced(1), 3, 2);
+      theme.aimed(g, tile->getBounds().toFloat().withTrimmedTop(9).withTrimmedBottom(3));
 }
 
 void ChainBar::paint(juce::Graphics &g) {
   const Theme &theme = themeOf(*this);
-  g.fillAll(juce::Colour(Theme::kPanel));
-  g.setColour(juce::Colour(Theme::kLine));
-  g.fillRect(0, 0, getWidth(), 1);
-  g.fillRect(0, getHeight() - 1, getWidth(), 1);
+  theme.band(g, getLocalBounds().toFloat());
 
   juce::Path path;
   path.startNewSubPath(86, kWire);
@@ -366,7 +360,7 @@ void ChainBar::paint(juce::Graphics &g) {
   theme.wire(g, path);
   juce::Path out;
   out.addTriangle(end - 43, kWire - 6, end - 32, kWire, end - 43, kWire + 6);
-  g.setColour(juce::Colour(Theme::kText2));
+  g.setColour(theme.colour(Theme::kText2));
   g.fillPath(out);
 }
 

@@ -34,8 +34,7 @@ class Advanced::Pedal : public juce::Component {
     name_.setBounds(0, 8, getWidth() - kBar - kWide - 8, 20);
   }
   void paint(juce::Graphics &g) override {
-    g.setColour(juce::Colour(Theme::kLine));
-    g.fillRect(0, 0, getWidth() - 14, 1);
+    themeOf(*this).rule(g, {0, 0, static_cast<float>(getWidth() - 14), 1});
   }
 
  private:
@@ -143,10 +142,8 @@ void Advanced::paint(juce::Graphics &g) {
   };
   part("QUALITY", "Saved with the preset", kLeft);
   part("THIS COMPUTER", "Processor cores that work the sound out", kRight);
-  g.setColour(juce::Colour(Theme::kLine));
-  g.fillRect(kRight - 20, kTop + 4, 1, kAdvancedHigh - kTop - 24);
-  g.fillRect(kRight, kTop + 164, kRightWide, 1);
-  g.fillRect(kRight, kTop + 305, kRightWide, 1);
+  theme.rule(g, {kRight - 20, kTop + 4, 1, kAdvancedHigh - kTop - 24});
+  for (const float y : {164.0f, 305.0f}) theme.rule(g, {kRight, kTop + y, kRightWide, 1});
 }
 
 }  // namespace player

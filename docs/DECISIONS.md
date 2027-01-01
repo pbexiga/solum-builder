@@ -3997,3 +3997,14 @@ Every screen was looked through with the user before the other two themes copy w
 - **When neither position is called *Bypassed*, `solum live` asks which it is** and suggests one from the circuit (the user): bypassed, what comes out is nearly what goes in, so it's the position whose quiet response, from 100 Hz to 5 kHz with the knobs as drawn, is nearer to 0 dB. With nobody to ask, or with `--bypass`, the suggestion is taken; when the two are within half a dB, or it can't be worked out, the second, as before.
 - **Two positions compared, not one measured:** D-1038 found that no limit tells a bypassed pedal by itself, as the built Klon's buffered bypass lets some of the effect through. Compared it's clear: over 54 settings of its knobs and its mode, bypassed was nearer every time, by 4.5 dB at the least.
 *Alternatives:* the second position always (wrong for a switch drawn the other way round); asking with no suggestion.
+
+**D-1063 — Everything in solum-player's window is drawn through its theme** (2027-01-01) `project` `look`
+Enamel and River change colours, shapes and motion, never places or words, so neither may need a change in the parts.
+- **A part names a colour by what it's for** (`Theme::Tone`: `kText`, `kLine`...) and the theme it's drawn in has the colour. A name can't be used as a colour by mistake: the compiler refuses it. A type's colour is asked of the theme too (`Theme::colour(look)`), as Enamel has its own for the amp and the cab.
+- **The theme is found from the part, not kept in one place** (`themeOf`, JUCE's own way). So a box may be given another than the window's: Enamel's painted pedal, whose writing is dark, is a theme of its own and its knobs need not know.
+- **What a part drew for itself is the theme's:** the lines between parts, the rows of a list, the chain's ground, a stepped knob, the page switch, the tick box, the three dots, the load's bar. An icon or a sign (the leaf, the arrows, the art) is the same in every theme and stays with its part, in the theme's colours.
+- **What differs without drawing is a few figures** (`Theme::Manner`): the colours, the corners, how long things take to open.
+- **A theme is put on while the window is open** (`Main::wear`), so what's remembered by a part is the name and not the colour.
+- **Tested with a made-up theme,** every colour of Classic's turned round: in five screens nothing is left in Classic's own, everything is where it was, and put on with a window open it looks as if it had been there from the start.
+- **Classic came out the same** in 60 screens, but for a window with a red or amber edge: its corners had the grey edge under it.
+*Alternatives:* one set of colours the whole program reads and a theme overwrites (a painted box couldn't have its own); every colour passed to each part (hundreds of arguments for what the part's place already tells).

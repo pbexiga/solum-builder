@@ -102,6 +102,14 @@ juce::Image drawn(const juce::PopupMenu &menu, juce::LookAndFeel &look) {
   return out;
 }
 
+// Classic the other way round: with it on, nothing in the window is in Classic's colours or has its corners.
+std::unique_ptr<player::Theme> inverse() {
+  player::Theme::Manner manner = player::Theme::kClassic;
+  for (juce::uint32 &each : manner.colours) each ^= 0xffffff;
+  manner.corner = 12;
+  return std::make_unique<player::Theme>(manner);
+}
+
 void wait(int ms = 150) { juce::MessageManager::getInstance()->runDispatchLoopUntil(ms); }
 
 int run(const juce::ArgumentList &args) {
@@ -180,6 +188,7 @@ int run(const juce::ArgumentList &args) {
   const juce::StringArray size = juce::StringArray::fromTokens(args.getValueForOption("--size"), "x", "");
   if (size.size() == 2) window.setSize(size[0].getIntValue(), size[1].getIntValue());
   window.setVisible(true);
+  if (args.containsOption("--inverse")) window.wear(inverse());
   wait();
   bool left = false;
   juce::Array<juce::var> pointed;  // by each click: the block whose tile swells, or 0
@@ -309,6 +318,10 @@ int run(const juce::ArgumentList &args) {
       wait();
     }
   }
+  if (args.containsOption("--then-inverse")) {
+    window.wear(inverse());
+    wait();
+  }
   const float scale = args.containsOption("--sharp") ? 2.0f : 1.0f;
   juce::File picture = juce::File::getCurrentWorkingDirectory().getChildFile(args[1].text);
   picture.deleteFile();
@@ -415,6 +428,7 @@ int main(int argc, char **argv) {
   try {
     if (args.size() < 2) throw std::runtime_error(
         "usage: solum-player-look RIG.json OUT.png [--size=WxH] [--sharp] [--home=FOLDER]\n"
+        "       --inverse: in a theme with every colour turned round; --then-inverse: put on once the rest is done\n"
         "       and in the order given: --press=NAME --turn=NAME:PLACE --figure=NAME:WORDS --type=LINE:WORDS --menu=NAME --double=NAME --click=X,Y --right-click=X,Y --slide=X,Y,ACROSS[,DOWN] --hold=X,Y,ACROSS[,DOWN] --save --leave\n"
         "       --card: on a made-up sound card (with --first, as the very first time), with --any-priority on several cores all the same, then --guitar=FILE.wav, --hard=TIMES, --play=SECONDS, --use-card=NAME:BUFFER[:RATE],\n"
         "       --real-card: on this computer's own, which starts as the very first time does, silent\n"

@@ -13,10 +13,10 @@ namespace player {
 // Words that go on over several lines, as many as they need.
 class Words : public juce::Component {
  public:
-  explicit Words(const juce::String &words, juce::uint32 colour = Theme::kText2, float size = 13)
+  explicit Words(const juce::String &words, Theme::Tone colour = Theme::kText2, float size = 13)
       : colour_(colour), size_(size) { say(words); }
   void say(const juce::String &words);
-  void tint(juce::uint32 colour) { colour_ = colour; repaint(); }
+  void tint(Theme::Tone colour) { colour_ = colour; repaint(); }
   juce::String said() const { return words_; }
   void centre() { centred_ = true; }
   void keepToOneLine() { oneLine_ = true; }  // cut short with dots when there's no room
@@ -26,7 +26,7 @@ class Words : public juce::Component {
  private:
   juce::AttributedString laid() const;
   juce::String words_;
-  juce::uint32 colour_;
+  Theme::Tone colour_;
   const float size_;
   bool oneLine_ = false, centred_ = false;
 };
@@ -59,6 +59,9 @@ class Line : public juce::TextEditor {
   bool keyPressed(const juce::KeyPress &key) override {  // up and down are the list's under it
     return !key.isKeyCode(juce::KeyPress::upKey) && !key.isKeyCode(juce::KeyPress::downKey) && TextEditor::keyPressed(key);
   }
+
+ private:
+  const juce::String hint_;
 };
 
 // One of them: a title, rows under one another, and its answers along the bottom.
@@ -82,7 +85,7 @@ class Sheet : public juce::Component {
   // At the bottom, the first the furthest right; the `main` one is Enter's.
   juce::TextButton &answer(const juce::String &words, bool main, std::function<void()> pressed);
   juce::TextButton &aside(const juce::String &words, std::function<void()> pressed);  // at the left
-  void mark(juce::uint32 colour) { marked_ = colour; }  // its title, as a warning
+  void mark(Theme::Tone colour) { marked_ = colour; }  // its title, as a warning
   // What went wrong, over the answers; empty: nothing.
   void warn(const juce::String &words);
   // `how`, or what's wrong with it said here.
@@ -119,7 +122,7 @@ class Sheet : public juce::Component {
   std::vector<std::unique_ptr<juce::TextButton>> answers_;
   std::unique_ptr<juce::TextButton> aside_;
   juce::TextButton *main_ = nullptr;
-  juce::uint32 marked_ = 0;
+  std::optional<Theme::Tone> marked_;
   std::optional<juce::Point<int>> corner_;
   Words warning_{{}, Theme::kWarning};
 };

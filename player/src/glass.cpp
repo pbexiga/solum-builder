@@ -5,7 +5,7 @@
 #include <vector>
 
 #include "calm.h"
-#include "theme.h"
+#include "widgets.h"
 
 namespace player {
 namespace {
@@ -113,7 +113,7 @@ void Glass::handleAsyncUpdate() {
     behind_(g);
   }
   blur(picture_, Theme::kGlassBlurs);
-  juce::Graphics(picture_).fillAll(juce::Colour(Theme::kBack).withAlpha(Theme::kGlassFades));
+  juce::Graphics(picture_).fillAll(themeOf(*this).colour(Theme::kBack).withAlpha(Theme::kGlassFades));
   setBounds(area_);
   setVisible(true);
   repaint();
@@ -130,7 +130,8 @@ void Glass::come(bool on) {
 void Glass::timerCallback() {
   const double now = juce::Time::getMillisecondCounterHiRes(), passed = (now - last_) / 1000;
   last_ = now;
-  way_ = std::clamp(way_ + (on_ ? passed / Theme::kOpens : -passed / Theme::kCloses), 0.0, 1.0);
+  const Theme::Manner &manner = themeOf(*this).manner;
+  way_ = std::clamp(way_ + (on_ ? passed / manner.opens : -passed / manner.closes), 0.0, 1.0);
   show();
 }
 

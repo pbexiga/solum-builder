@@ -13,8 +13,8 @@ from tests.player.test_window import amp
 BAR, CHAIN, FOOT = 54, 167, 742  # the top bar's end, the chain's, and where the bottom line begins
 
 
-def picture(path: Path) -> np.ndarray:
-    """A PNG's pixels, as light as they are: 8 bits a colour, as the player writes it."""
+def pixels(path: Path) -> np.ndarray:
+    """A PNG's, each its red, green and blue: 8 bits a colour, as the player writes it."""
     data, at, packed = path.read_bytes(), 8, b""
     wide = high = each = 0
     while at < len(data):
@@ -43,7 +43,12 @@ def picture(path: Path) -> np.ndarray:
                 add = {1: left, 3: (left + above[x]) // 2, 4: near}[int(line[0])]
                 row[x] = (row[x] + add) % 256
         out[y] = row
-    return out.reshape(high, wide, each)[:, :, :3].mean(axis=2)
+    return out.reshape(high, wide, each)[:, :, :3]
+
+
+def picture(path: Path) -> np.ndarray:
+    """How light each is."""
+    return pixels(path).mean(axis=2)
 
 
 def seen(me: Player, *press: str) -> np.ndarray:

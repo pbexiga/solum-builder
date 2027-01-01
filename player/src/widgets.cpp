@@ -164,12 +164,6 @@ void listPositions(const Control &control, juce::Component &from, std::function<
                      });
 }
 
-void opens(juce::Graphics &g, Point at) {  // that a list does: a triangle down from there
-  juce::Path down;
-  down.addTriangle(at.translated(-4, 0), at.translated(4, 0), at.translated(0, 5));
-  g.fillPath(down);
-}
-
 // A list, its name over it.
 class Pick : public Thrown {
  public:
@@ -234,18 +228,9 @@ class Stepped : public Thrown {
   struct Turn : juce::Slider {
     explicit Turn(Stepped &its) : of(its) {}
     void paint(juce::Graphics &g) override {
-      const Point centre = getLocalBounds().toFloat().getCentre();
-      for (int k = 0; k <= of.last(); k++) {
-        g.setColour(juce::Colour(k == of.at() ? Theme::kHigh : Theme::kText3));
-        g.fillEllipse(Area(4, 4).withCentre(centre.getPointOnCircumference(23, of.angle(k))));
-      }
-      const Area cap = Area(35, 35).withCentre(centre);
-      g.setColour(juce::Colour(Theme::kCap));
-      g.fillEllipse(cap);
-      g.setColour(juce::Colour(isMouseOverOrDragging() || hasKeyboardFocus(true) ? Theme::kHigh : Theme::kLine));
-      g.drawEllipse(cap, 1);
-      g.setColour(juce::Colour(Theme::kText));
-      g.drawLine({centre.getPointOnCircumference(7, of.angle(of.at())), centre.getPointOnCircumference(14, of.angle(of.at()))}, 2.2f);
+      std::vector<float> places;
+      for (int k = 0; k <= of.last(); k++) places.push_back(of.angle(k));
+      themeOf(*this).stepped(g, getLocalBounds().toFloat().getCentre(), places, static_cast<size_t>(of.at()), isMouseOverOrDragging() || hasKeyboardFocus(true));
     }
     Stepped &of;
   };
@@ -257,10 +242,9 @@ class Stepped : public Thrown {
       const float wide = static_cast<float>(getWidth()), most = wide - 13;
       const juce::String words = fitted(of.position(), font, most);
       const float said = std::min(most, juce::GlyphArrangement::getStringWidth(font, words)), left = (wide - said - 13) / 2;
-      const juce::uint32 colour = over || hasKeyboardFocus(true) ? Theme::kText : Theme::kText2;
+      const Theme::Tone colour = over || hasKeyboardFocus(true) ? Theme::kText : Theme::kText2;
       theme.write(g, words, font, colour, left, 12, said + 1);
-      g.setColour(juce::Colour(colour));
-      opens(g, {left + said + 9, 6});
+      theme.opens(g, {left + said + 9, 6}, colour);
     }
     Stepped &of;
   };
@@ -339,6 +323,15 @@ double readPlace(const Control &control, const juce::String &typed) {
   return control.held(value);
 }
 
+void Figure::tint(Theme::Tone tone) {
+  tone_ = tone;
+  lookAndFeelChanged();
+}
+
+void Figure::lookAndFeelChanged() {  // not in a window yet, it has no theme: then it's told again
+  if (const auto *theme = dynamic_cast<const Theme *>(&getLookAndFeel())) setColour(textColourId, theme->colour(tone_));
+}
+
 Turned::Turned(const Control &control, std::function<void(double)> turned) : control_(control) {
   slider_.setName(control.name);
   slider_.setTitle(control.name);
@@ -364,7 +357,6 @@ Turned::Turned(const Control &control, std::function<void(double)> turned) : con
   figure_.setJustificationType(juce::Justification::centred);
   figure_.setBorderSize({});
   figure_.setMinimumHorizontalScale(1);
-  figure_.setColour(juce::Label::textColourId, juce::Colour(Theme::kText3));
   figure_.setEditable(true);
   figure_.setTooltip("Click to type");
   figure_.onTextChange = [this] {
@@ -432,7 +424,7 @@ Fader::Fader(const Control &control, bool band, std::function<void(double)> turn
     : Turned(control, std::move(turned)), band_(band) {
   slider_.setSliderStyle(juce::Slider::LinearVertical);
   slider_.setSliderSnapsToMousePosition(false);  // it's dragged from where it is, never leaps
-  if (band) figure_.setColour(juce::Label::textColourId, juce::Colour(Theme::kText));
+  if (band) figure_.tint(Theme::kText);
   say();
 }
 
@@ -498,18 +490,7 @@ void Pill::show(float at) {
 void Pill::clicked() { chosen_(1 - juce::roundToInt(at_)); }
 
 void Pill::paintButton(juce::Graphics &g, bool over, bool) {
-  const Theme &theme = themeOf(*this);
-  const Area all = getLocalBounds().toFloat().reduced(.5f);
-  const float round = all.getHeight() / 2, each = all.getWidth() / 2;
-  g.setColour(juce::Colour(Theme::kBack));
-  g.fillRoundedRectangle(all, round);
-  g.setColour(juce::Colour(over ? Theme::kText3 : Theme::kEdge));
-  g.drawRoundedRectangle(all, round, 1);
-  g.setColour(juce::Colour(Theme::kHigh));
-  g.fillRoundedRectangle(all.withWidth(each).translated(each * at_, 0).reduced(2.5f), round - 2.5f);
-  for (int k = 0; k < 2; k++)
-    theme.centred(g, juce::String(k + 1), theme.figures(11), k == juce::roundToInt(at_) ? Theme::kBack : Theme::kText2, all.getX() + each * (static_cast<float>(k) + .5f), all.getCentreY() + 4, each);
-  if (hasKeyboardFocus(true)) g.drawRoundedRectangle(all, round, 1.5f);
+  themeOf(*this).pages(g, getLocalBounds().toFloat().reduced(.5f), at_, over, hasKeyboardFocus(true));
 }
 
 void HoldButton::mouseDown(const juce::MouseEvent &e) {
@@ -554,8 +535,7 @@ void HoldButton::paintButton(juce::Graphics &g, bool over, bool down) {
   Theme &theme = themeOf(*this);
   const Area all = getLocalBounds().toFloat();
   theme.drawButtonBackground(g, *this, {}, over, down);
-  g.setColour(juce::Colour(Theme::kHigh).withAlpha(.45f));
-  g.fillRect(all.reduced(1.5f).withWidth((all.getWidth() - 3) * way_));
+  theme.held(g, all, way_);
   theme.centred(g, held_, theme.text(13), Theme::kText, all.getCentreX(), all.getCentreY() + 4.5f, all.getWidth());
 }
 
@@ -568,9 +548,7 @@ void LampButton::paintButton(juce::Graphics &g, bool over, bool down) {
 }
 
 void Dots::paintButton(juce::Graphics &g, bool over, bool) {
-  g.setColour(juce::Colour(over ? Theme::kText : Theme::kText2));
-  const Point middle = getLocalBounds().toFloat().getCentre();
-  for (const float x : {-6.0f, 0.0f, 6.0f}) g.fillEllipse(Area(3.4f, 3.4f).withCentre(middle.translated(x, 0)));
+  themeOf(*this).dots(g, getLocalBounds().toFloat().getCentre(), over);
   if (hasKeyboardFocus(true)) themeOf(*this).focus(g, getLocalBounds().toFloat());
 }
 
@@ -580,7 +558,7 @@ Moving::Moving(std::function<void(juce::Graphics &, juce::Rectangle<float>)> dra
 }
 
 void Moving::paint(juce::Graphics &g) {
-  g.fillAll(juce::Colour(Theme::kPanel));
+  g.fillAll(themeOf(*this).colour(Theme::kPanel));
   g.setOrigin(-getPosition());
   draw_(g, getBounds().toFloat());
 }

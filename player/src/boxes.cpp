@@ -171,7 +171,7 @@ void Box::paint(juce::Graphics &g) {
     return;
   }
   const bool lit = block->on && !wrong;
-  art::icon(g, Area(44, 44).withCentre({kind_ == Kind::amp ? 38.0f : 37.0f, 30}), art::lookOf(*block), juce::Colour(lit ? Theme::kText2 : Theme::kEdge), 1.75f);
+  art::icon(g, Area(44, 44).withCentre({kind_ == Kind::amp ? 38.0f : 37.0f, 30}), art::lookOf(*block), theme.colour(lit ? Theme::kText2 : Theme::kEdge), 1.75f);
   const juce::Font title = theme.title(19, false), small = theme.text(12);
   const juce::String more = said(*block);
   const float room = all.getWidth() - 62 - 54, wants = more.isEmpty() ? 0 : juce::GlyphArrangement::getStringWidth(small, more) + 14;
@@ -184,14 +184,14 @@ void Box::paint(juce::Graphics &g) {
                 theme.text(12), Theme::kText2, 24, 86, all.getWidth() - 48);
     return;
   }
-  theme.divide(g, all.getWidth() - (kind_ == Kind::amp ? kOnWide : kCabOnWide), 50, 160);
-  theme.divide(g, kind_ == Kind::amp ? kLeft : kCabLeft, 50, 160);
+  theme.rule(g, {all.getWidth() - (kind_ == Kind::amp ? kOnWide : kCabOnWide), 50, 1, 110});
+  theme.rule(g, {kind_ == Kind::amp ? kLeft : kCabLeft, 50, 1, 110});
   if (kind_ == Kind::amp) {
     theme.centred(g, "5-band EQ", theme.text(13), Theme::kText, kEqMiddle, 53, 100);
     theme.write(g, "dB", theme.text(10), Theme::kText3, kBand - 43, 72, 20, juce::Justification::horizontallyCentred);
     theme.write(g, "Hz", theme.text(10), Theme::kText3, kBand - 43, 156, 20, juce::Justification::horizontallyCentred);
     const float dashes[] = {2, 3};
-    g.setColour(juce::Colour(Theme::kText2).withAlpha(.55f));
+    g.setColour(theme.colour(Theme::kText2).withAlpha(.55f));
     g.drawDashedLine({kBand - 20, (kBandTop + kBandFoot) / 2, kBand + 4 * kBands + 20, (kBandTop + kBandFoot) / 2}, dashes, 2);
   }
 }
@@ -227,8 +227,7 @@ void VolumeBox::paint(juce::Graphics &g) {
   const Theme &theme = themeOf(*this);
   theme.panel(g, getLocalBounds().toFloat());
   theme.write(g, "Amp and cab", theme.text(12), Theme::kText2, 20, 25, 100);
-  g.setColour(juce::Colour(Theme::kLine));
-  g.fillRect(0, 42, getWidth(), 1);
+  theme.rule(g, {0, 42, static_cast<float>(getWidth()), 1});
 }
 
 void VolumeBox::Mute::paintButton(juce::Graphics &g, bool over, bool) {

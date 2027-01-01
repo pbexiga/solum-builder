@@ -82,3 +82,30 @@ def test_not_asked_without_a_footswitch() -> None:
         raise AssertionError("asked")
 
     assert ask_bypass(drawn("Bypass", foot=False), ask, ask) is None
+
+
+def test_a_position_that_says_nothing_goes_by_the_circuit() -> None:
+    """Called Bypassed, it's that one whatever the sound."""
+    circuit = drawn("Bypass", names=["Off", "On"])
+    for guessed, position in ((0, 0), (1, 1), (None, 1)):
+        found = Bypass("SW1", position)
+        assert called_bypass(circuit, lambda _, its=guessed: its) == found
+        assert chosen_bypass(circuit, "SW1", lambda _, its=guessed: its) == found
+    assert called_bypass(drawn("Bypass"), lambda _: 0) == Bypass("SW1", 1)
+
+
+@pytest.mark.parametrize(
+    ("answers", "guessed", "position"),
+    [
+        (["", ""], 0, 0),
+        (["", ""], None, 1),
+        (["", "2"], 0, 1),
+        (["", "maybe", "off"], 1, 0),
+    ],
+)
+def test_asked_where_it_is_bypassed(answers: list[str], guessed: int | None, position: int) -> None:
+    left, said = list(answers), list[str]()
+    circuit = drawn("Bypass", names=["Off", "On"])
+    found = ask_bypass(circuit, lambda _: left.pop(0), said.append, lambda _: guessed)
+    assert found == Bypass("SW1", position) and left == []
+    assert any("looks like this one" in line for line in said) == (guessed is not None)

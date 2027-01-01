@@ -45,7 +45,6 @@ LibraryWindow::LibraryWindow(PresetDesk &desk) : Sheet("Library", kLibraryWide, 
     if (own_) desk_.use(*builtIns_.chosen());
     else desk_.use(juce::File(list_.chosen()));
   });
-  quiet(close_);
   quiet(folder_);
   open_.setToggleState(true, juce::dontSendNotification);
   show(Shelf::presets);
@@ -100,9 +99,9 @@ void LibraryWindow::enable() {
 void LibraryWindow::resized() {
   if (tabs_.empty()) return;
   const int wide = getWidth(), high = getHeight(), top = kHead + kTabs + 1;
-  close_.setBounds(wide - 74, 14, 60, 30);
-  import_.setBounds(wide - 158, 14, 84, 30);
-  find_.setBounds(wide - 398, 13, 230, 32);
+  close_.setBounds(wide - 84, 15, 68, 28);
+  import_.setBounds(wide - 176, 15, 84, 28);
+  find_.setBounds(wide - 414, 13, 230, 32);
   int x = 6;
   for (const auto &each : tabs_) {
     each->setBounds(x, kHead, 80, kTabs - 2);

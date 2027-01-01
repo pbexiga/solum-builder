@@ -14,7 +14,7 @@ puts `solum-player` in `build/player/` (`solum-player.app` on a Mac). On Linux i
 
        solum live my-pedal.json --player my-pedal.solum
 
-   With a footswitch in the circuit it asks which one is the pedal's bypass, and suggests the one called *Bypass*. `--bypass SW2`, or `--bypass none`, answers beforehand.
+   With a footswitch in the circuit it asks which one is the pedal's bypass, and suggests the one called *Bypass*. When neither of its positions is called *Bypassed* it asks in which the pedal is bypassed too, and suggests the one where the circuit lets the sound through unchanged. `--bypass SW2`, or `--bypass none`, answers beforehand, with the position it would have suggested.
 
    The pedal is written with its power on: cables in, and a battery's switch on and left out of the player. It says so when that changes anything. When a circuit can't be played it says which part and why; when nothing comes out of it at any setting, or it goes wrong at some, it asks before writing it (`--anyway` answers yes beforehand). One that cuts out only in CPU saver is written, if you say so, for high fidelity: the player then keeps it there.
    The file has every position of its drawn switches ([what's in it](docs/solum-file.md)). One written by an earlier player has to be written again.
@@ -44,28 +44,25 @@ puts `solum-player` in `build/player/` (`solum-player.app` on a Mac). On Linux i
 A preset has everything in it, so it opens on any computer with solum-player.
 - **To send one, use *Export...* in the Library.** The pedals go with it. The amp's capture and the cab's impulse response only go if you tick the box: many may not be passed on, and that's yours to check. Without them, their names go.
 - **A preset copied by hand from the folder has them inside.** So does a backup.
-- **Opening one that came without files:** the player looks where they were, beside the preset, and in `Amps`, `Cabs` and `Pedals` in `Documents/Solum Player`, and knows them by their contents, whatever they're called. For one it can't find it asks: **Locate...** the same file, **Swap...** it for another, **Leave out**, or keep the amp and cab you have now. What you were playing goes on until you choose.
+- **Opening one that came without files:** the player looks where they were, beside the preset, and in `Amps`, `Cabs` and `Pedals` in `Documents/Solum Player`, and knows them by their contents, whatever they're called. For one it can't find it asks: **Find it...**, the same file somewhere else, **Replace...** it with another, **Leave out**, or keep the amp and cab you have now. What you were playing goes on until you choose.
 - Folders with your user name in them aren't written in a preset.
 
 [What's in the file](docs/solumpreset-file.md).
 
 ## The chain and the pedals
 
-**The chain.** Click a block to open it. **Double click to bypass it**, or to switch it on again. Drag it to move it. Two pedals of the same name have what's in their brackets too. A right click has the rest: *Take out*, *Bypass*, *Replace...*, *Duplicate*, *Remove*; so have the three dots in its panel.
+**The chain.** Click a block to open it. **Double click to bypass it**, or to switch it on again. Drag it to move it. Two pedals of the same name have what's in their brackets too. A right click has the rest: *Bypass*, *Replace...*, *Duplicate*, *Remove*; so have the three dots in its panel.
 
 **A pedal's panel.** Drag a knob up or down, turn the wheel over it, click its figure to type one, or double click to put it back. Past ten knobs and switches there are pages, at the top right.
 - **The footswitch** is the bypass drawn in the circuit when it has one, and the small words say so. Otherwise it's the player's: *true*, or *buffered*, chosen in the three dots. Which one that is, `solum live` asks you when it writes the file: the footswitch called *Bypass* unless you say another, or none.
-- **Bypass, Take out and Remove** are three things:
-  - *Bypass* is the footswitch. The pedal is still in the chain, so one with a buffered bypass still buffers the guitar.
-  - *Take out* is as if you pulled its cables and joined them. Nothing of it is heard, its buffer neither, but it keeps its place and its knobs, in the preset too, until you *Put back*.
-  - *Remove* deletes it from the chain.
+- **Bypass or Remove:** *Bypass* is the footswitch. The pedal is still in the chain, so one with a buffered bypass still buffers the guitar; with *true* bypass nothing of it is heard. *Remove* deletes it from the chain. A pedal you add is on, wherever its switch was when its file was written.
 - **Replace...** with another pedal, and that one starts as its file has it. With the same circuit, changed in Solum Builder and written again, your knobs stay where they are. It's known by the name of its circuit's file, so a renamed one counts as another pedal.
 - **Quality:** *CPU saver* takes a bit over half the work, and adds no delay. Loud high notes get more false tones: the harder a circuit clips, the more you may hear, and on a mild overdrive perhaps nothing ([where to listen](../engine/docs/how-it-works.md#light-mode)). *Default* is what the whole chain is set to, in *Advanced*.
 
 **The amp's and the cab's boxes** work whichever block is open. The amp's *5-band EQ* comes after the capture, with the sliders of a Mesa/Boogie: 12 dB either way at 80, 240, 750, 2200 and 6600 Hz, and a switch to hear it without them. The cab has a *Low cut* and a *High cut*, off at the end of their ranges. A double click puts any slider back.
 
 **The noise gate** silences the hiss when you stop playing. Put it after the pedals with gain, before a delay or a reverb.
-- **Learn** sets it: guitar's volume up, strings muted, press it, and keep them muted for two seconds. The threshold goes a little above the noise it heard.
+- **Listen** sets it: guitar's volume up, strings muted, press it, and keep them muted for two seconds. The threshold goes a little above the noise it heard.
 - **Threshold** is where it closes: higher if hiss gets through, lower if notes are cut short. **Decay** is how long it takes to close.
 - **Classic**, off at first, is what it goes by. Off, your guitar as it comes into the chain, wherever the gate stands: after a lot of gain, the sound there is as loud with hiss as with notes. On, the sound that reaches it, as most gates do. Each has its own Threshold and Decay.
 - After a lot of gain a long note is still loud when the string has nearly died, so the gate may end it sooner than you'd like: a lower Threshold or a longer Decay helps.
@@ -74,7 +71,7 @@ A preset has everything in it, so it opens on any computer with solum-player.
 - **Time** is a beat, 20 ms to 2 s. Click its figure to type one: `400`, `1.5 s` or `120 bpm`. **Note** is how much of the beat lies between two repeats, and under it is what that comes to.
 - **Listen** takes the tempo from your guitar: press it, then strike muted strings five times on the beat.
 - **Repeats** is how many you hear. **Tone** makes each darker than the one before; at the top they're exact copies. **Mix**: up to halfway your playing stays as it is and the repeats come up to it; past that your playing goes down.
-- **Tails**, on at first: bypassed, its repeats ring out. Off, they stop at once. *Take out* and opening another preset always stop them.
+- **Tails**, on at first: bypassed, its repeats ring out. Off, they stop at once. Opening another preset always stops them.
 
 **The reverb** puts a space around what you play. A new one goes between the amp and the cab, and there can be one in a chain.
 - **Type**: Room, Hall, Church, Plate, Spring or Serein. Each keeps its own knobs, so you can go from one to another and back; **Mix** and **Tails** are the same for all, and work as the delay's.
@@ -129,7 +126,7 @@ A preset has everything in it, so it opens on any computer with solum-player.
 | `amp` | a NAM capture, through NAM's own C++ core |
 | `cab`, `wav` | an impulse response at unit energy; reading WAVs and changing their rate |
 | `eq` | the built-in EQ, a block like the others; the global EQ is another one, at the chain's end (D-1054) |
-| `gate` | the built-in noise gate and its Learn (D-1048) |
+| `gate` | the built-in noise gate and its *Listen* (D-1048) |
 | `echo` | the built-in delay and its *Tails* (D-1050); `delay` is the window about how late the sound is |
 | `adds` | what the delay and the reverb share: Mix, and *Tails* (D-1050) |
 | `reverb` | the built-in reverb: its types, their own knobs, one fading into another (D-1051) |
@@ -150,6 +147,7 @@ A preset has everything in it, so it opens on any computer with solum-player.
 | `desk.h` | what the window's parts ask of it. A part shows the rig and changes it only through here |
 | `presets` | everything the window does with the library, the presets and the global amp and cab |
 | `sheets` | the windows inside the window, one over another: questions, names, what went wrong |
+| `glass` | what's behind an open window, blurred and faded (D-1061) |
 | `shelf_list` | what's in the library as lists: a row, rows that scroll, a shelf with its groups |
 | `preset_list`, `library_window` | the presets under their name; the Library |
 | `pick_block` | choosing a block by ear (D-1034) |
@@ -157,9 +155,9 @@ A preset has everything in it, so it opens on any computer with solum-player.
 | `eq_screen` | an EQ as it's seen and dragged: the curve, its points, the bands' figures, *Flat*, Level (D-1054) |
 | `global_eq` | the window under *Global EQ*, and what's remembered of it |
 | `tuner`, `pitch` | the window under *Tuner*; which note a string plays (D-1055) |
-| `gate_card` | the middle of the gate's card: its lamp and *Learn* |
+| `gate_card` | the middle of the gate's card: its lamp and *Listen* |
 | `delay_card` | the left of the delay's card: Time, Note and *Listen* |
-| `learner` | the button of *Learn* and *Listen* |
+| `learner` | the button *Listen*, the gate's and the delay's |
 | `advanced` | the window behind *Advanced* |
 | `lost_files` | the window about files that are missing |
 | `chain_bar`, `panel`, `boxes` | the chain; the open pedal, EQ or guitar; the amp's and the cab's boxes and Volume |

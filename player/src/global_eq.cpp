@@ -42,8 +42,8 @@ void GlobalEq::open(bool open) {
 void GlobalEq::hang(juce::Point<int> corner) {
   box_ = {corner.x - kBoxWide, corner.y, kBoxWide, kBoxHigh};
   screen_.setBounds(box_);
-  switch_->setBounds(box_.getX() + 148, box_.getY() + 22, 56, 20);
-  close_.setBounds(box_.getRight() - 92, box_.getBottom() - 53, 68, 28);
+  switch_->setBounds(box_.getX() + 148, box_.getY() + 12, 56, 20);
+  close_.setBounds(box_.getRight() - 84, box_.getY() + 8, 68, 28);
   repaint();
 }
 
@@ -86,9 +86,8 @@ void GlobalEq::remember() { settings_.setValue(kKept, juce::JSON::toString(state
 void GlobalEq::paint(juce::Graphics &g) {
   const Theme &theme = themeOf(*this);
   const juce::Rectangle<float> all = box_.toFloat();
-  theme.sheet(g, all);
-  theme.write(g, "GLOBAL EQ", theme.title(15, false).withExtraKerningFactor(.08f), Theme::kText, all.getX() + 28, all.getY() + 37, 118);
-  theme.write(g, "For the room and your speakers. Every preset goes through it, and it stays on this computer.", theme.text(12), Theme::kText2, all.getX() + 28, all.getY() + 63, 640);
+  theme.hung(g, all, "Global EQ", 28);
+  theme.write(g, "For the room and your speakers. Every preset goes through it, and it stays on this computer.", theme.text(12), Theme::kText2, all.getX() + 28, all.getY() + 65, 640);
 }
 
 void GlobalEq::mouseDown(const juce::MouseEvent &e) {

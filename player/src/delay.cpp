@@ -87,7 +87,6 @@ std::vector<DelayWindow::Line> DelayWindow::lines() const {
       out.push_back({rig.nameOf(each),
                      each.missing                 ? juce::String("Not found")
                      : each.problem.isNotEmpty()  ? juce::String("Can't play")
-                     : each.out                   ? juce::String("Taken out")
                      : !each.heard()              ? juce::String("Bypassed")
                      : its.shared                 ? juce::String("Shared")
                      : its.samples > 0            ? milliseconds(its.samples / kRate)

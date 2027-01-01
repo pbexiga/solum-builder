@@ -35,10 +35,7 @@ class AddWindow : public juce::Component, private juce::Timer {
   bool isOpen() const { return open_; }
   void open(bool open);
   void refresh() { boxes_.refresh(); }
-  // Under the + at `x`, and over `below`, which it dims.
-  void hang(float x, juce::Rectangle<float> below);
-
-  void paint(juce::Graphics &g) override;
+  void hang(float x, int top);  // its middle, as near as there's room
   void mouseDown(const juce::MouseEvent &) override { open(false); }
   bool keyPressed(const juce::KeyPress &key) override;
   std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override;
@@ -53,7 +50,6 @@ class AddWindow : public juce::Component, private juce::Timer {
   const std::function<void()> changed_;
   Sheet sheet_;
   AddBlock boxes_;
-  juce::Rectangle<float> below_;
   juce::Component::SafePointer<juce::Component> before_;  // had the keyboard
   bool open_ = false;
   double way_ = 0, last_ = 0;  // how far open, 0 to 1; when that was, in milliseconds

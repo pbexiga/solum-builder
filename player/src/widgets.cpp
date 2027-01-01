@@ -27,6 +27,11 @@ class Lever : public Thrown {
     press_.setTooltip(control.name + ": " + control.positions.joinIntoString(", "));
     addAndMakeVisible(press_);
     setInterceptsMouseClicks(false, true);
+    Lever::show(control.at);
+  }
+  void show(double at) override {
+    Thrown::show(at);
+    press_.setToggleState(names_ == Names::across && at > 0, juce::dontSendNotification);  // said to a screen reader
   }
   void resized() override { press_.setBounds(getLocalBounds()); }
 
@@ -170,6 +175,7 @@ class Pick : public Thrown {
  public:
   Pick(const Control &control, std::function<void(double)> put) : Thrown(control, std::move(put)) {
     open_.setName(control.name);
+    open_.getProperties().set("list", true);
     open_.onClick = [this] { listPositions(control_, open_, [this](int k) { this->put(k); }); };
     addAndMakeVisible(open_);
     Pick::show(control.at);
@@ -180,10 +186,6 @@ class Pick : public Thrown {
   }
   void resized() override { open_.setBounds(0, getHeight() - 28, getWidth(), 28); }
   void paint(juce::Graphics &g) override { themeOf(*this).write(g, control_.name, themeOf(*this).text(13), Theme::kText, 0, 13, static_cast<float>(getWidth())); }
-  void paintOverChildren(juce::Graphics &g) override {
-    g.setColour(juce::Colour(Theme::kText2));
-    opens(g, open_.getBounds().toFloat().getTopRight().translated(-14, 12));
-  }
 
  private:
   juce::TextButton open_;

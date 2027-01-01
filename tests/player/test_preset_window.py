@@ -242,7 +242,7 @@ def test_nothing_opens_until_each_file_has_an_answer(away: Path, tmp_path: Path)
     assert said["heard"] == []
     assert "Lead was exported without them." in you.words()
     assert not you.enabled("Open")
-    locate = [f"--file={moved / 'Plexi.nam'}", "--press=Locate... Plexi.nam"]
+    locate = [f"--file={moved / 'Plexi.nam'}", "--press=Find it... Plexi.nam"]
     you.start(*opened(away), *locate)
     assert not you.enabled("Open")
     said = you.start(*opened(away), *locate, "--press=Leave out V30.wav", "--press=Open")
@@ -261,13 +261,13 @@ def test_another_file_isnt_taken_for_it_unless_asked(
     away: Path, other: Path, tmp_path: Path
 ) -> None:
     you = Player(tmp_path / "you")
-    wrong = [f"--file={other}", "--press=Locate... Plexi.nam", "--press=Leave out V30.wav"]
+    wrong = [f"--file={other}", "--press=Find it... Plexi.nam", "--press=Leave out V30.wav"]
     you.start(*opened(away), *wrong)
     assert "Tweed.nam isn't the same one." in you.words()
     assert not you.enabled("Open")
     said = you.start(*opened(away), *wrong, "--press=Use it anyway Plexi.nam", "--press=Open")
     assert said["heard"][1] == "Tweed"
-    swap = [f"--file={other}", "--press=Swap... Plexi.nam", "--press=Leave out V30.wav"]
+    swap = [f"--file={other}", "--press=Replace... Plexi.nam", "--press=Leave out V30.wav"]
     said = you.start(*opened(away), *swap, "--press=Open")
     assert said["heard"][1] == "Tweed"
 
@@ -276,7 +276,7 @@ def test_a_file_that_cant_play_is_refused(away: Path, tmp_path: Path) -> None:
     you, bad = Player(tmp_path / "you"), tmp_path / "bad.nam"
     bad.write_text("not a capture")
     you.start(
-        *opened(away), f"--file={bad}", "--press=Swap... Plexi.nam", "--press=Leave out V30.wav"
+        *opened(away), f"--file={bad}", "--press=Replace... Plexi.nam", "--press=Leave out V30.wav"
     )
     assert not you.enabled("Open")
 

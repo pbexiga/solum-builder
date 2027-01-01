@@ -301,7 +301,6 @@ Seen Views::seen(bool main) {
   }
   const Entry *its = desk_.rig().find(open_);
   if (its == nullptr) out.says = "Choose a block in the chain.";
-  else if (its->out) out.says = "Taken out: no sound goes through it.";
   else if (its->problem.isNotEmpty()) out.says = "It can't be played: the sound goes past it.";
   if (out.says.isNotEmpty()) return out;
   for (size_t k = 0; k < Chain::kWatched; k++) {

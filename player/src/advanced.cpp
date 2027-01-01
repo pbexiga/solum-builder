@@ -5,7 +5,7 @@
 namespace player {
 namespace {
 
-constexpr int kAdvancedWide = 880, kAdvancedHigh = 566;
+constexpr int kAdvancedWide = 880, kAdvancedHigh = 528;
 constexpr int kLeft = 24, kLeftWide = 450, kRight = 512, kRightWide = 344, kTop = 58;
 constexpr int kRowHigh = 34, kRowsHigh = 13 * kRowHigh / 2;  // six and a half: that there are more is seen
 
@@ -17,32 +17,6 @@ juce::StringArray choices() {
 }
 
 }  // namespace
-
-// One of two, with what it means under its name.
-class Advanced::Choice : public juce::Button {
- public:
-  Choice(const juce::String &name, const juce::String &more) : Button(name), words_(more) {
-    words_.setInterceptsMouseClicks(false, false);
-    addAndMakeVisible(words_);
-  }
-  void explain(const juce::String &more) { words_.say(more); }
-  void resized() override { words_.setBounds(42, 32, getWidth() - 54, getHeight() - 34); }
-  void paintButton(juce::Graphics &g, bool over, bool) override {
-    const Theme &theme = themeOf(*this);
-    const auto all = getLocalBounds().toFloat();
-    if (getToggleState()) theme.chosen(g, all);
-    else theme.card(g, all, over);
-    const auto dot = juce::Rectangle<float>(16, 16).withCentre({22, 22});
-    g.setColour(juce::Colour(getToggleState() ? Theme::kHigh : Theme::kText2));
-    g.drawEllipse(dot.reduced(.6f), 1.2f);
-    if (getToggleState()) g.fillEllipse(dot.reduced(4.5f));
-    theme.write(g, getButtonText(), theme.text(14), Theme::kText, 42, 26, all.getWidth() - 54);
-    if (hasKeyboardFocus(true)) theme.focus(g, all);
-  }
-
- private:
-  Words words_;
-};
 
 // A pedal of the chain, and the quality it plays in.
 class Advanced::Pedal : public juce::Component {
@@ -75,8 +49,7 @@ class Advanced::Pedal : public juce::Component {
 Advanced::Advanced(Desk &desk, Presets &presets, Sound &sound, std::function<void(int)> coresChosen,
                    std::function<void(bool)> lowLatencyChosen)
     : Sheet("Advanced", kAdvancedWide, kAdvancedHigh), desk_(desk), sound_(sound),
-      high_(std::make_unique<Choice>("High fidelity", "")),
-      saver_(std::make_unique<Choice>("CPU saver", "A bit over half the work, and no added delay. Loud high notes get more false tones.")),
+      which_({"High fidelity", "CPU saver"}, false, [this](int which) { desk_.change([which](Rig &rig) { rig.setQuality(which == 0 ? Quality::high : Quality::saver); }); }),
       seamlessWords_("Two presets, or your own amp and cab and the global ones, cross over with no gap. For that moment both are "
                      "worked out, which takes up to double the CPU: with a chain that's near the limit you may hear a crackle. Off, "
                      "there's a dip of about 20 ms.", Theme::kText2, 12),
@@ -86,16 +59,14 @@ Advanced::Advanced(Desk &desk, Presets &presets, Sound &sound, std::function<voi
         coresChosen(which);
         refresh();
       }) {
-  high_->onClick = [this] { desk_.change([](Rig &rig) { rig.setQuality(Quality::high); }); };
-  saver_->onClick = [this] { desk_.change([](Rig &rig) { rig.setQuality(Quality::saver); }); };
+  which_.even();
   back_.onClick = [this] { desk_.change([](Rig &rig) { rig.setAll(rig.quality()); }); };
-  seamless_.setToggleState(presets.how() == Chain::How::seamless, juce::dontSendNotification);
-  seamless_.onClick = [this, &presets] { presets.setSeamless(seamless_.getToggleState()); };
-  low_.onClick = [this, lowLatencyChosen] { lowLatencyChosen(low_.getToggleState()); };
-  for (juce::Component *each : std::initializer_list<juce::Component *>{high_.get(), saver_.get(), &own_, &rows_, &now_, &cores_, &low_, &lowWords_, &seamless_, &seamlessWords_})
+  seamless_ = onOff("Seamless preset changes", "", presets.how() == Chain::How::seamless, [&presets](bool on) { presets.setSeamless(on); });
+  low_ = onOff("Low latency", "", desk.rig().lowLatency(), [lowLatencyChosen](bool on) { lowLatencyChosen(on); });
+  close_.onClick = [this] { cancel(); };
+  for (juce::Component *each : std::initializer_list<juce::Component *>{&which_, &about_, &close_, &own_, &rows_, &now_, &cores_, low_.get(), &lowWords_, seamless_.get(), &seamlessWords_})
     addAndMakeVisible(each);
   addChildComponent(back_);
-  answer("Close", true, [this] { cancel(); });
   refresh();
   resized();
 }
@@ -104,10 +75,11 @@ Advanced::~Advanced() = default;
 
 void Advanced::refresh() {
   const Rig &rig = desk_.rig();
-  high_->setToggleState(rig.quality() == Quality::high, juce::dontSendNotification);
-  high_->explain(juce::String("The pedals as true as they get. A row adds ") + (rig.lowLatency() ? "0.06" : "0.65") + " ms of delay.");
-  low_.setToggleState(rig.lowLatency(), juce::dontSendNotification);
-  saver_->setToggleState(rig.quality() == Quality::saver, juce::dontSendNotification);
+  const bool high = rig.quality() == Quality::high;
+  which_.show(high ? 0 : 1);
+  about_.say(high ? juce::String("The pedals as true as they get. A row adds ") + (rig.lowLatency() ? "0.06" : "0.65") + " ms of delay."
+                  : juce::String("A bit over half the work, and no added delay. Loud high notes get more false tones."));
+  low_->show(rig.lowLatency() ? 1 : 0);
   list();
 
   const int now = sound_.cores.now(), wanted = sound_.cores.choice;
@@ -146,24 +118,25 @@ void Advanced::list() {
 }
 
 void Advanced::resized() {
-  if (high_ == nullptr) return;
+  if (low_ == nullptr) return;
   Sheet::resized();
-  high_->setBounds(kLeft, kTop + 52, kLeftWide, 60);
-  saver_->setBounds(kLeft, kTop + 122, kLeftWide, 78);
-  back_.setBounds(kLeft + kLeftWide - 140, kTop + 212, 140, 28);
-  own_.setBounds(kLeft, kTop + 218, kLeftWide - 156, 20);
-  rows_.setBounds(kLeft, kTop + 250, kLeftWide, kRowsHigh);
+  close_.setBounds(getWidth() - 84, 8, 68, 28);
+  which_.setBounds(kLeft, kTop + 66, 240, 28);
+  about_.setBounds(kLeft, kTop + 104, kLeftWide, 36);
+  back_.setBounds(kLeft + kLeftWide - 140, kTop + 154, 140, 28);
+  own_.setBounds(kLeft, kTop + 160, kLeftWide - 156, 20);
+  rows_.setBounds(kLeft, kTop + 192, kLeftWide, kRowsHigh);
   cores_.setBounds(kRight, kTop + 66, 75 * static_cast<int>(choices().size()), 28);
   now_.setBounds(kRight, kTop + 104, kRightWide, 50);
-  low_.setBounds(kRight, kTop + 178, kRightWide, 20);
-  lowWords_.setBounds(kRight + 27, kTop + 203, kRightWide - 27, 92);
-  seamless_.setBounds(kRight, kTop + 319, kRightWide, 20);
-  seamlessWords_.setBounds(kRight + 27, kTop + 344, kRightWide - 27, 108);
+  low_->setBounds(kRight, kTop + 178, kRightWide, 20);
+  lowWords_.setBounds(kRight + 37, kTop + 203, kRightWide - 37, 92);
+  seamless_->setBounds(kRight, kTop + 319, kRightWide, 20);
+  seamlessWords_.setBounds(kRight + 37, kTop + 344, kRightWide - 37, 108);
 }
 
 void Advanced::paint(juce::Graphics &g) {
-  Sheet::paint(g);
   const Theme &theme = themeOf(*this);
+  theme.hung(g, getLocalBounds().toFloat(), getTitle(), kLeft);
   const auto part = [&](const char *name, const char *more, float x) {
     theme.write(g, name, theme.title(12, false).withExtraKerningFactor(.14f), Theme::kText, x, kTop + 16, 300);
     theme.write(g, more, theme.text(12), Theme::kText2, x, kTop + 38, 340);
@@ -171,7 +144,7 @@ void Advanced::paint(juce::Graphics &g) {
   part("QUALITY", "Saved with the preset", kLeft);
   part("THIS COMPUTER", "Processor cores that work the sound out", kRight);
   g.setColour(juce::Colour(Theme::kLine));
-  g.fillRect(kRight - 20, kTop + 4, 1, kAdvancedHigh - kTop - 70);
+  g.fillRect(kRight - 20, kTop + 4, 1, kAdvancedHigh - kTop - 24);
   g.fillRect(kRight, kTop + 164, kRightWide, 1);
   g.fillRect(kRight, kTop + 305, kRightWide, 1);
 }

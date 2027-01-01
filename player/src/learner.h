@@ -1,4 +1,4 @@
-// The button that has a block listen to the guitar: a gate's Learn, a delay's Listen.
+// The button that has a block listen to the guitar: Listen, a gate's and a delay's.
 #pragma once
 #include "desk.h"
 

@@ -3981,3 +3981,19 @@ The first page of D-1058 was a form in the middle of the window, which the user 
 - They're in `~/Library/Application Support/solum-player/solum-player.settings`, where Apple asks for them and where the builder keeps its own (D-323). They were in `~/Library/solum-player/` by mistake: JUCE was given a whole path, which replaces its `osxLibrarySubFolder`. On Linux they stay in `~/.config/solum-player/`.
 - **The player doesn't look for the old file:** it was never released, so the only ones are on the developer's own Mac, moved by hand.
 *Alternatives:* moving the old file at the start (code kept for one computer).
+
+**D-1061 — One way of doing each thing in solum-player's window** (2027-01-01) `project` `look`
+Every screen was looked through with the user before the other two themes copy what's uneven.
+- **On or off is a lever with its name beside it; one of a few is blue segments, one of many a list,** always the same list; a thing done once is a button. So *Low latency* and *Seamless preset changes* are levers, and the quality two segments with a line on the one chosen. Left as they are (the user): the amp's EQ switch upright, *Classic* on the gate, the tick box in *Export*.
+- **What hangs from a button in the top bar has one look:** a band with its name and, at the right, *Close*; its button is blue while it's open, the preset's name too. *Advanced* hangs as the others do, and every button there has an edge.
+- **Behind any open window the player is blurred and faded** (`Glass`; the user, from drawings): a blur of 3 pixels, .55 of the way to the background. Windows in the middle too, and a question over a window blurs that one. The top bar stays clear, as the buttons are there, and the bottom line, whose figures go on (the user); so does the chain under the +, which shows where the block goes. Not behind menus and lists.
+- **It's a still picture,** taken when a window opens, when the rig changes and when the window is resized. What moves behind it costs nothing, since a fully opaque picture hides it.
+- ***Take out* is gone** (the user): with true bypass it did the same, and three words for nearly one thing had to be explained. A preset's `out` is passed over: nobody has any yet. A block that can't be played still has the wire going round it.
+- **One word for one thing:** *Bypassed* on the amp and the cab too; *Listen* on the gate as on the delay; *Find it...* and *Replace...* for missing files as on a card.
+*Alternatives:* a plain fade, .72 or stronger (drawn); a stronger blur (drawn; nothing could be made out); the blur only behind what hangs; *True bypass* offered for a pedal whose bypass is drawn (the user: over-complicating it).
+
+**D-1062 — A pedal is added switched on, and the export asks where it's bypassed** (2027-01-01) `project` `audio`
+- **A pedal whose bypass is drawn is added with that switch where it's on,** whatever position the file was written in. Before, one written while bypassed came with its lamp on and played bypassed.
+- **When neither position is called *Bypassed*, `solum live` asks which it is** and suggests one from the circuit (the user): bypassed, what comes out is nearly what goes in, so it's the position whose quiet response, from 100 Hz to 5 kHz with the knobs as drawn, is nearer to 0 dB. With nobody to ask, or with `--bypass`, the suggestion is taken; when the two are within half a dB, or it can't be worked out, the second, as before.
+- **Two positions compared, not one measured:** D-1038 found that no limit tells a bypassed pedal by itself, as the built Klon's buffered bypass lets some of the effect through. Compared it's clear: over 54 settings of its knobs and its mode, bypassed was nearer every time, by 4.5 dB at the least.
+*Alternatives:* the second position always (wrong for a switch drawn the other way round); asking with no suggestion.

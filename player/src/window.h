@@ -1,6 +1,7 @@
 #pragma once
 #include <juce_audio_utils/juce_audio_utils.h>
 
+#include <array>
 #include <map>
 #include <memory>
 
@@ -12,6 +13,7 @@
 #include "chain_bar.h"
 #include "delay.h"
 #include "desk.h"
+#include "glass.h"
 #include "global_eq.h"
 #include "panel.h"
 #include "presets.h"
@@ -63,7 +65,7 @@ class Status : public juce::SettableTooltipClient, public juce::Component {
 // All the window shows. It's drawn at 1280 by 780: everything grows and shrinks with the window by
 // the smaller of the two, and what's left over goes to the chain, the scope and the spectrum, or
 // down to the pedal. Without `cards` there's no sound: for pictures of it, and the tests.
-class Main : public juce::Component, public juce::FileDragAndDropTarget, private Desk, private juce::Timer {
+class Main : public juce::Component, public juce::FileDragAndDropTarget, private Desk, private juce::Timer, private juce::ComponentListener {
  public:
   // `library`: the folder of the person's library.
   Main(juce::PropertiesFile &settings, Sound &sound, juce::AudioDeviceManager *cards, const juce::File &library);
@@ -110,9 +112,14 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
   void draw(juce::Graphics &g);
   void timerCallback() override;
   void remember();
+  void componentVisibilityChanged(juce::Component &) override { cover(); }
+  void cover();  // what's behind the window that's in front, if one is
+  void drawBehind(juce::Graphics &g);
+  bool isOpen(const juce::Component &over) const { return &over == &adding_ ? adding_.isOpen() : over.isVisible(); }
+  std::array<juce::Component *, 6> overs() { return {&adding_, &delay_, &globalEq_, &tuner_, &presets_.list, &presets_.sheets}; }
   void openSoundCard();
   void closeSoundCard();
-  void lightCard(bool open);
+  void light(juce::TextButton &button, bool open);  // while what hangs from it is open
   void openAdvanced();
   void lookAtLoad();  // says so when it was too much, and when it no longer is
   void sayTooMuch();
@@ -170,6 +177,10 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
   Presets presets_;
 
   Drawn all_{*this};
+  struct Parts : juce::Component {
+    Parts() { setInterceptsMouseClicks(false, true); }
+  } parts_;  // everything under the top bar
+  Glass glass_{[this](juce::Graphics &g) { drawBehind(g); }};
   juce::TextButton name_, save_{"Save"}, tune_{"Tuner"}, card_{"Sound card"}, advanced_{"Advanced"};
   ChainBar chain_{*this};
   Panel panel_{*this};
@@ -181,7 +192,7 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
   DelayWindow delay_{*this};
   GlobalEq globalEq_;
   Tuner tuner_;
-  AddWindow adding_{*this, [this] { chain_.repaint(); }};
+  AddWindow adding_{*this, [this] { chain_.repaint(); cover(); }};
   std::unique_ptr<juce::FileChooser> chooser_;
   juce::TooltipWindow tips_{this, 600};
 };

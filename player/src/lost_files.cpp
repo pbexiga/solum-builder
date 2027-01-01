@@ -15,7 +15,7 @@ const char *wordOf(Kind kind) { return kind == Kind::amp ? "Amp" : kind == Kind:
 // One file: what it is, what's known of it, and what can be done.
 class LostFiles::Card : public juce::Component {
  public:
-  Card(LostFiles &window, size_t which) : window_(window), which_(which), locate_("Locate..."), swap_("Swap..."), leave_("Leave out"), anyway_("Use it anyway") {
+  Card(LostFiles &window, size_t which) : window_(window), which_(which), locate_("Find it..."), swap_("Replace..."), leave_("Leave out"), anyway_("Use it anyway") {
     const juce::String name = file().called;
     locate_.setTooltip("Where " + name + " is now");
     swap_.setTooltip("Another in its place, with the knobs as they are");
@@ -45,7 +45,7 @@ class LostFiles::Card : public juce::Component {
   void resized() override {
     said_.setBounds(14, 36, getWidth() - 28, 20);
     int x = 14;
-    for (const auto &[button, width] : {std::pair{&locate_, 84}, {&swap_, 76}, {&leave_, 92}, {&anyway_, 120}}) {
+    for (const auto &[button, width] : {std::pair{&locate_, 84}, {&swap_, 84}, {&leave_, 92}, {&anyway_, 120}}) {
       button->setBounds(x, 61, width, 30);
       x += width + 8;
     }
@@ -69,7 +69,7 @@ class LostFiles::Card : public juce::Component {
   juce::String words() const {
     switch (its().answer) {
       case Answer::found: return "Found.";
-      case Answer::swapped: return "Swapped for " + its().source.called + ".";
+      case Answer::swapped: return "Replaced by " + its().source.called + ".";
       case Answer::anyway: return "Using " + its().source.called + ", though it isn't the same one.";
       case Answer::leftOut: return "Left out: the sound goes past it.";
       case Answer::kept: return "Keeping " + its().source.name() + ", as it's set now.";
@@ -167,7 +167,7 @@ void LostFiles::locate(size_t which, bool same) {
   const Source &wanted = preset_.holds.files[files_[which].lost.which];
   const Kind kind = files_[which].kind;
   Desk::Wanted ask;
-  ask.title = same ? "Locate " + wanted.called : "Swap " + wanted.called + " for";
+  ask.title = same ? "Find " + wanted.called : "Replace " + wanted.called + " with";
   ask.pattern = about(shelfOf(kind)).pattern();
   ask.folder = about(shelfOf(kind)).lastFolder();
   desk_.choose(ask, [safe = SafePointer<LostFiles>(this), which, same](const juce::File &chosen) {

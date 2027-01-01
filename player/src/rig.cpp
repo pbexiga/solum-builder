@@ -123,7 +123,6 @@ std::vector<Entry *> Rig::line() {
       its = &pair_[inPair(each.kind)];
       its->id = each.id;
       its->on = each.on;
-      its->out = each.out;
       its->instead = each.bare ? juce::String() : each.name;
     }
     if (!its->bare) out.push_back(its);
@@ -167,6 +166,8 @@ Entry Rig::made(Kind kind, Source source) {
     out.controls = out.file->controls;
     out.bypass = out.file->bypass;
     out.bypassed = out.file->bypassed;
+    // on, wherever its switch was when the file was written (D-1062)
+    if (out.bypass >= 0) out.controls[static_cast<size_t>(out.bypass)].at = out.placeFor(true);
   } else {
     out.controls = kind == Kind::amp   ? Amp::controls()
                    : kind == Kind::cab ? Cab::controls()
@@ -267,7 +268,6 @@ int Rig::duplicate(int id) {
   copy.controls = old.controls;
   put({}, copy.controls, copy.block.get());
   copy.on = old.on;
-  copy.out = old.out;
   copy.buffered = old.buffered;
   copy.quality = old.quality;
   copy.view = old.view;
@@ -314,7 +314,6 @@ void Rig::replaceWith(int id, Kind kind, Source source, const Entry *like) {
     if (same) keep(old.controls, fresh.controls);
     put(old.saved, fresh.controls, fresh.block.get());
     fresh.on = old.on;
-    fresh.out = old.out;
     fresh.buffered = old.buffered;
     fresh.quality = old.quality;
     // its own bypass is where the old block's switch was
@@ -415,7 +414,6 @@ void Rig::useInPreset(Kind kind) {
     Entry copy = from;
     copy.id = own->id;
     copy.on = own->on;
-    copy.out = own->out;
     copy.global = false;
     copy.instead = {};
     copy.slot = nullptr;
@@ -459,13 +457,6 @@ void Rig::switchOn(int id, bool on) {
   if (its.bypass >= 0) return turn(id, static_cast<size_t>(its.bypass), its.placeFor(on));
   change([&] {
     place(id).on = on;
-    place(id).byItself = false;
-  });
-}
-
-void Rig::takeOut(int id, bool out) {
-  change([&] {
-    place(id).out = out;
     place(id).byItself = false;
   });
 }
@@ -552,7 +543,7 @@ int Rig::loading(const std::vector<const Entry *> &line, const Guitar &guitar) {
     const Entry &each = *at;
     if (each.problem.isNotEmpty()) continue;
     if (each.heard()) return each.kind == Kind::pedal && !each.file->input.empty() ? each.id : 0;
-    if (!each.out && each.kind == Kind::pedal && each.buffered) return 0;
+    if (each.kind == Kind::pedal && each.buffered) return 0;
   }
   return 0;
 }
@@ -562,7 +553,6 @@ bool Rig::loadsFrom(int id) const {
   if (its == nullptr) return false;
   Entry on = *its;
   on.on = true;
-  on.out = false;
   std::vector<const Entry *> line;
   for (const Entry &each : blocks_) line.push_back(each.id == id ? &on : &each);
   return loading(line, guitar_) == id;
@@ -635,7 +625,7 @@ void Rig::prepare() {
   if (guitar_.buffered()) return;
   for (Entry *at : line()) {
     Entry &each = *at;
-    if (each.out || each.problem.isNotEmpty()) continue;
+    if (each.problem.isNotEmpty()) continue;
     if (each.kind != Kind::pedal || each.file->input.empty()) return;
     for (const bool pickup : {false, true}) try {
         pedal(each, pickup);
@@ -772,7 +762,6 @@ Package Rig::state() const {
     block->setProperty("kind", kKinds[static_cast<int>(each.kind)]);
     if (!builtIn(each.kind) && !each.bare) block->setProperty("file", filed(each.source, out.files));
     block->setProperty("on", each.on);
-    block->setProperty("out", each.out);
     if (each.kind == Kind::pedal) {
       block->setProperty("bypass", each.buffered ? "buffered" : "true");
       block->setProperty("quality", kQualities[static_cast<int>(each.quality)]);
@@ -813,7 +802,6 @@ Entry Rig::read(const juce::var &from, const std::vector<Source> &files, Quality
   const auto set = [&](Entry &its) {
     its.on = from.getProperty("on", true);
     if (its.bypass >= 0) its.controls[static_cast<size_t>(its.bypass)].at = its.placeFor(its.on);
-    its.out = from.getProperty("out", false);
     its.buffered = from["bypass"].toString() == "buffered";
     its.quality = static_cast<Quality>(called(from["quality"], kQualities, 0));
   };

@@ -210,7 +210,7 @@ void Tuner::paint(juce::Graphics &g) {
   const Theme &theme = themeOf(*this);
   const Area all = box_.toFloat();
   theme.window(g, all);
-  theme.write(g, "TUNER", theme.title(15, false).withExtraKerningFactor(.08f), Theme::kText, all.getX() + 18, all.getY() + 27, 118);
+  theme.capitals(g, "Tuner", 15, all.getX() + 18, all.getY() + 27, 118);
   g.setColour(juce::Colour(Theme::kLine));
   for (const int line : {screen_.getY() - 1, screen_.getBottom()}) g.fillRect(box_.getX() + 1, line, box_.getWidth() - 2, 1);
   const float y = all.getBottom() - kFoot / 2.0f + 4.5f;

@@ -12,6 +12,7 @@ from solum import cli
 from solum.circuit.io import circuit_to_dict, load_circuit
 from solum.guides import pickup_guide
 from solum.models import load_models
+from solum.realtime.bypass import flatter, two_way_footswitches
 from solum.realtime.check import (
     LOUD,
     LiveCheck,
@@ -161,6 +162,19 @@ def test_the_bypass_in_the_file(
         assert json.loads(path.read_text())["bypass"] == bypass
     assert cli.main(["live", str(circuit), "--player", str(path), "--bypass", "SW7"]) == 1
     assert "Choose SW1, SW2, none" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("mode", [0, 1], ids=["true bypass", "buffered"])
+def test_the_built_klons_bypassed_position_is_the_flat_one(
+    engine: NativeNgspice, mode: int
+) -> None:
+    """Even with every knob up, where its buffered bypass lets the effect through (D-1062)."""
+    sim = Simulator(engine, load_models([LIBRARY / "models"]))
+    klon = load_circuit(STARTERS / "klon-centaur-aion-built.json")
+    for ref, turned in {"SW1": {"position": mode}, "VR1": {"rotation": 1.0},
+                        "VR2": {"rotation": 1.0}, "VR3": {"rotation": 1.0}}.items():  # fmt: skip
+        klon = klon.with_part(ref, **turned)
+    assert flatter(sim, buffered(klon))(two_way_footswitches(klon)["SW2"]) == 1
 
 
 def test_a_pedal_drawn_switched_off_plays(

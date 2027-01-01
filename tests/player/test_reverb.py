@@ -300,11 +300,9 @@ def test_with_tails_it_rings_out_when_its_bypassed(kind: str, tmp_path: Path) ->
     assert loud(added[2 * RATE :]) < 0.03 * loud(added[SWITCHED : SWITCHED + RATE // 5])
 
 
-@pytest.mark.parametrize("what", ["without tails", "taken out"])
-def test_what_cuts_it(what: str, tmp_path: Path) -> None:
-    its = reverb("church", mix=50, tails=what != "without tails")
-    event = OFF if what == "without tails" else {"at": 0.5, "do": "out", "block": 1, "to": True}
-    ours = played(tmp_path, held(), rig(tmp_path, its, events=[event]))
+def test_without_tails_it_stops_at_once(tmp_path: Path) -> None:
+    its = reverb("church", mix=50, tails=False)
+    ours = played(tmp_path, held(), rig(tmp_path, its, events=[OFF]))
     plain = played(tmp_path, held(), rig(tmp_path))
     end = slice(SWITCHED + RATE // 100 + 64, None)
     assert np.array_equal(ours[end], plain[end])

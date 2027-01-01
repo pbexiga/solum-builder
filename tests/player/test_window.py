@@ -150,7 +150,7 @@ def test_past_ten_controls_there_are_pages(sim: Simulator, tmp_path: Path) -> No
         assert sorted(shown) == switches  # the drawn footswitch is on both
         where = {part["name"]: part["area"] for part in parts}
         assert where["Page"][3] <= where["On"][1] + 12  # over the footswitch's lamp
-        assert where["Take out"] == next(p["area"] for p in first if p["name"] == "Take out")
+        assert where["More"] == next(p["area"] for p in first if p["name"] == "More")
 
 
 def test_pages_are_dragged(sim: Simulator, tmp_path: Path) -> None:
@@ -187,10 +187,6 @@ def test_what_is_pressed_and_turned_reaches_the_rig(sim: Simulator, tmp_path: Pa
     assert theirs["controls"]["output"] == pytest.approx(-6)
     # Volume is the pedal's knob first, being the first of that name
     assert ours["controls"]["VR3"] == 0
-    _, rig = look(tmp_path, blocks, "--press=Take out")
-    assert rig["blocks"][0]["out"] is True
-    _, rig = look(tmp_path, blocks, "--press=Take out", "--press=Put back")
-    assert rig["blocks"][0]["out"] is False
 
 
 def test_the_amps_and_the_cabs_cards(tmp_path: Path) -> None:
@@ -224,6 +220,19 @@ def test_the_footswitch_works_the_circuits_own_bypass(sim: Simulator, tmp_path: 
     assert "Bypass" not in names(parts, "button")
     assert rig["blocks"][0]["on"] is False
     assert rig["blocks"][0]["controls"]["SW2"] == 1
+
+
+def test_a_pedal_written_while_bypassed_is_added_on(sim: Simulator, tmp_path: Path) -> None:
+    """Its lamp and its sound agree, wherever the drawn switch was (D-1062)."""
+    path = Path(pedal(sim, OWN_BYPASS, tmp_path)["file"])
+    file = json.loads(path.read_text())
+    [own] = [each for each in file["switches"] if each["ref"] == "SW2"]
+    own["at"] = file["bypass"]["position"]
+    path.write_text(json.dumps(file))
+    for press, on in (([], True), (["--press=On"], False)):
+        _, rig = look(tmp_path, [], f"--drop={path}:400,400", *press)
+        assert rig["blocks"][0]["on"] is on
+        assert rig["blocks"][0]["controls"]["SW2"] == (0 if on else 1)
 
 
 def test_the_guitar(sim: Simulator, tmp_path: Path) -> None:
@@ -366,10 +375,10 @@ def test_a_pedal_that_reacts_says_whether_it_loads_the_guitar(
     assert said([fuzz], face, guitar=paf) == ["Loads the guitar"]
     assert said([ts, fuzz], face, guitar=paf) == ["Buffered input"]
     assert said([ts | {"on": False}, fuzz], face, guitar=paf) == ["Loads the guitar"]
-    for off in ({"on": False}, {"out": True}):  # by its place, as if it were on
-        assert said([fuzz | off], face) == ["Buffered input"]
-        assert said([fuzz | off], face, guitar=paf) == ["Loads the guitar"]
-        assert said([ts, fuzz | off], face, guitar=paf) == ["Buffered input"]
+    off = {"on": False}  # by its place, as if it were on
+    assert said([fuzz | off], face) == ["Buffered input"]
+    assert said([fuzz | off], face, guitar=paf) == ["Loads the guitar"]
+    assert said([ts, fuzz | off], face, guitar=paf) == ["Buffered input"]
     assert said([ts], screamer, guitar=paf) == []
 
 
@@ -397,9 +406,8 @@ def test_a_double_click_is_its_footswitch(sim: Simulator, tmp_path: Path) -> Non
         assert all(each["on"] for each in rig["blocks"])
     _, rig = look(tmp_path, blocks, f"--double={klon}")
     assert rig["blocks"][2]["controls"]["SW2"] == 1
-    for nothing, name in ((blocks, "Guitar"), ([ts | {"out": True}], first)):
-        _, rig = look(tmp_path, nothing, f"--double={name}")
-        assert all(each["on"] for each in rig["blocks"])
+    _, rig = look(tmp_path, blocks, "--double=Guitar")
+    assert all(each["on"] for each in rig["blocks"])
 
 
 def test_the_brackets_are_in_a_name_only_to_tell_two_apart(sim: Simulator, tmp_path: Path) -> None:

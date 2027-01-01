@@ -54,10 +54,14 @@ class App : public juce::JUCEApplication {
     juce::PropertiesFile::Options where;
     where.applicationName = "solum-player";
     where.filenameSuffix = ".settings";
+#if JUCE_MAC
+    where.osxLibrarySubFolder = "Application Support";
+    where.folderName = "solum-player";  // inside that one: a whole path here would replace it
+#else
     where.folderName = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
                            .getChildFile("solum-player")
                            .getFullPathName();
-    where.osxLibrarySubFolder = "Application Support";
+#endif
     settings_.setStorageParameters(where);
     using juce::RuntimePermissions;
     // macOS asks the person once; the window opens either way, and says so when there's no input

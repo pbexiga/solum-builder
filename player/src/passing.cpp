@@ -161,6 +161,78 @@ void Flowing::timerCallback() {
   moved_();
 }
 
+// ---- a colour that runs out, or in ----
+
+const Draining::Each *Draining::of(int id) const {
+  const auto its = std::find_if(all_.begin(), all_.end(), [id](const Each &each) { return each.id == id; });
+  return its == all_.end() ? nullptr : &*its;
+}
+
+float Draining::full(const Each &its) const {
+  if (its.since <= 0) return its.from;
+  const float to = its.on ? 1 : 0, far = std::abs(to - its.from);
+  return far <= 0 ? to : its.from + (to - its.from) * Theme::eased((at_ - its.since) / (lasts(its) * far));
+}
+
+// Switched back on the way, it turns round where it is.
+void Draining::turn(Each its) {
+  const Each *before = of(its.id);
+  its.from = before != nullptr ? full(*before) : its.on ? 0 : 1;
+  std::erase_if(all_, [&](const Each &each) { return each.id == its.id; });
+  all_.push_back(std::move(its));
+  begun_ = false;
+}
+
+void Draining::begin() {
+  if (all_.empty() || begun_) return;
+  begun_ = true;
+  drawn_ = false;
+  began_ = now();
+  startTimerHz(60);
+  moved_();
+}
+
+void Draining::stop() {
+  stopTimer();
+  if (all_.empty()) return;
+  for (const Each &each : all_)
+    if (each.box != nullptr) each.box->setAlpha(1);
+  all_.clear();
+  begun_ = false;
+  moved_();
+}
+
+bool Draining::has(const juce::Component *box) const {
+  return begun_ && std::any_of(all_.begin(), all_.end(), [box](const Each &each) { return each.box == box; });
+}
+
+void Draining::timerCallback() {
+  constexpr double kReady = .2;  // what the first picture takes isn't its time, if it comes by then
+  if (!drawn_ && now() - began_ < kReady) return;
+  at_ = now();
+  for (Each &each : all_)
+    if (each.since <= 0) each.since = at_;
+  const auto there = [this](const Each &each) { return std::abs(full(each) - (each.on ? 1.0f : 0.0f)) < .001f; };
+  if (std::all_of(all_.begin(), all_.end(), there)) return stop();
+  moved_();
+}
+
+void Draining::draw(juce::Graphics &g, const std::function<float(const Each &)> &line) const {
+  drawn_ = true;
+  g.setOpacity(1);
+  for (const Each &each : all_) {
+    if (!has(each.box) || each.box == nullptr) continue;
+    const juce::Path above = Theme::filled(each.area, line(each));
+    juce::Path below = above;
+    below.addRectangle(each.area);
+    below.setUsingNonZeroWinding(false);
+    for (const auto &[shape, picture] : {std::pair<const juce::Path *, const juce::Image *>{&above, &each.full}, {&below, &each.empty}}) {
+      const juce::Graphics::ScopedSaveState whole(g);
+      if (g.reduceClipRegion(*shape)) g.drawImage(*picture, each.area);
+    }
+  }
+}
+
 // ---- from under the top bar ----
 
 Drop::Drop() {

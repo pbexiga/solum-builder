@@ -240,6 +240,21 @@ void Theme::several(juce::Graphics &g, juce::Rectangle<float> area, float each, 
   g.drawRoundedRectangle(lit.reduced(.5f), corner, 1);
 }
 
+float Theme::ripple(float x, float line) { return line + 4.5f * std::sin(x / 38 + line / 23) + 2.5f * std::sin(x / 17 - line / 31); }
+
+juce::Path Theme::filled(juce::Rectangle<float> area, float line) {
+  juce::Path out;
+  out.startNewSubPath(area.getTopLeft());
+  for (float x = area.getX();; x += 4) {
+    const float at = std::min(x, area.getRight());
+    out.lineTo(at, std::max(area.getY(), std::min(area.getBottom(), ripple(at, line))));
+    if (at >= area.getRight()) break;
+  }
+  out.lineTo(area.getTopRight());
+  out.closeSubPath();
+  return out;
+}
+
 void Theme::lamp(juce::Graphics &g, juce::Point<float> centre, bool on, std::optional<juce::Colour> its) const {
   const auto dot = juce::Rectangle<float>(10, 10).withCentre(centre);
   g.setColour(on ? its.value_or(colour(kOk)) : colour(kText3));

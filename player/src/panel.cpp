@@ -193,6 +193,7 @@ void Panel::refresh() {
   const Entry *block = its();
   Theme &window = themeOf(*getParentComponent());
   const bool used = id_ != kNothing && desk_.marked() == id_;
+  lit_ = block != nullptr && block->on;
   if (block == nullptr) wearIn(*this, id_ == kGuitar ? window.grey(used) : window.windows());
   else if (block->problem.isNotEmpty() || desk_.rig().muted(id_)) wearIn(*this, window.grey(used));
   else wearIn(*this, window.painted(art::lookOf(*block), block->on, used));
@@ -633,7 +634,7 @@ void Panel::paint(juce::Graphics &g) {
   if (block == nullptr) return paintNothing(g);
 
   const art::Look look = art::lookOf(*block);
-  const bool lit = block->on && !wrong;
+  const bool lit = lit_ && !wrong;
   const juce::Colour colour = theme.colour(look, lit);
   if (eq_ != nullptr) {  // its curve has the title's room
     theme.write(g, shortName(block->name), theme.title(30), Theme::kText, 34, 41, 50);

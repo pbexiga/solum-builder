@@ -528,7 +528,7 @@ void River::compose(juce::Graphics &g, const Scene &its, float scale) const {
   const Area tab = used ? tabOf(its) : Area();
   const juce::Path there = used ? flow(tab, its.box, manner.corner) : juce::Path(), flowing = moves ? closed(outline(its)) : there;
   const juce::Colour tint = colour(its.oldLook, its.oldLit).interpolatedWith(colour(its.look, its.lit), moves ? eased(its.way) : 1);
-  ink_ = tint;
+  if (moves) ink_ = tint;
   // Each of the two arts that's seen, as `draw` shows it.
   const auto both = [&](auto &&draw) {
     if (before > 0) draw(canvasOf(its.oldLook, its.oldLit, its, scale), before);
@@ -631,20 +631,71 @@ void River::ahead(const Scene &its, const juce::Path &flow, Area tab, float scal
 }
 
 // What moves with the sound draws it again behind itself: that takes only a picture of it.
-void River::ground(juce::Graphics &g, const Scene &its) const {
-  const float scale = g.getInternalContext().getPhysicalPixelScaleFactor();
-  if (!juce::exactlyEqual(scale, whole_.scale) || !same(its, whole_.of)) {
-    whole_ = {its, scale, {}};
-    return compose(g, its, scale);
-  }
-  if (whole_.picture.isNull()) {
-    whole_.picture = juce::Image(juce::Image::ARGB, std::max(1, juce::roundToInt(std::ceil(its.all.getWidth() * scale))), std::max(1, juce::roundToInt(std::ceil(its.all.getHeight() * scale))), false);
-    juce::Graphics to(whole_.picture);
+const juce::Image &River::wholeOf(const Scene &its, float scale) const {
+  Whole &whole = whole_[its.lit ? 1 : 0];
+  if (!juce::exactlyEqual(scale, whole.scale) || !same(its, whole.of)) whole = {its, scale, {}};
+  if (whole.picture.isNull()) {
+    whole.picture = juce::Image(juce::Image::ARGB, std::max(1, juce::roundToInt(std::ceil(its.all.getWidth() * scale))), std::max(1, juce::roundToInt(std::ceil(its.all.getHeight() * scale))), false);
+    juce::Graphics to(whole.picture);
     to.addTransform(juce::AffineTransform::translation(-its.all.getPosition()).scaled(scale));
     compose(to, its, scale);
   }
+  return whole.picture;
+}
+
+void River::ground(juce::Graphics &g, const Scene &its) const {
+  const float scale = g.getInternalContext().getPhysicalPixelScaleFactor();
+  if (its.line) return drain(g, its, scale);
+  ink_ = its.way < 1 ? ink_ : colour(its.look, its.lit);
+  Whole &whole = whole_[its.lit ? 1 : 0];
+  if (!juce::exactlyEqual(scale, whole.scale) || !same(its, whole.of)) {
+    whole = {its, scale, {}};
+    return compose(g, its, scale);
+  }
   g.setOpacity(1);
-  g.drawImageTransformed(whole_.picture, juce::AffineTransform::scale(1 / scale).translated(its.all.getPosition()));
+  g.drawImageTransformed(wholeOf(its, scale), juce::AffineTransform::scale(1 / scale).translated(its.all.getPosition()));
+}
+
+// The block in use as it is on and as it is bypassed, one above the line and the other below it; round it, one fades into the other.
+void River::drain(juce::Graphics &g, const Scene &its, float scale) const {
+  Scene each = its;
+  each.line.reset();
+  each.full = 1;
+  const auto draw = [&](bool lit, float much) {
+    each.lit = lit;
+    g.setOpacity(much);
+    g.drawImageTransformed(wholeOf(each, scale), juce::AffineTransform::scale(1 / scale).translated(its.all.getPosition()));
+  };
+  const juce::Path shape = flow(tabOf(its), its.box, manner.corner);
+  {
+    const juce::Graphics::ScopedSaveState whole(g);
+    g.reduceClipRegion(outside(shape, its.all));
+    draw(false, 1);
+    draw(true, its.full);
+  }
+  ink_ = colour(its.look, false).interpolatedWith(colour(its.look, true), its.full);
+  const juce::Graphics::ScopedSaveState whole(g);
+  g.reduceClipRegion(shape);
+  const juce::Path above = filled(its.all, *its.line);
+  {
+    const juce::Graphics::ScopedSaveState part(g);
+    g.reduceClipRegion(outside(above, its.all));
+    draw(false, 1);
+  }
+  {
+    const juce::Graphics::ScopedSaveState part(g);
+    g.reduceClipRegion(above);
+    draw(true, 1);
+  }
+  juce::Path edge;
+  for (float x = its.all.getX(); x <= its.all.getRight(); x += 4) {
+    const Point at(x, ripple(x, *its.line));
+    edge.isEmpty() ? edge.startNewSubPath(at) : edge.lineTo(at);
+  }
+  for (const auto &[wide, much] : {std::pair{9.0f, .07f}, {4.0f, .14f}, {1.5f, .5f}}) {  // ink gathers there
+    g.setColour(colour(its.look).withAlpha(much));
+    g.strokePath(edge, juce::PathStrokeType(wide));
+  }
 }
 
 // From one to the other each point goes its own way, and the tab leads: what's furthest from it comes last. With none

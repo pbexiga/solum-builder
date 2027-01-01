@@ -86,6 +86,41 @@ class Flowing : private juce::Timer {
   double since_ = 0, lasts_ = 0, way_ = 1;
 };
 
+// A block that's switched, where the block in use and its box are one shape: its colour runs out, up through its box
+// into its tile and out of that; or in, its tile first (D-1076). The sound is switched at once.
+class Draining : private juce::Timer {
+ public:
+  struct Each {
+    int id;
+    bool on;                          // where it goes
+    juce::Component *box = nullptr;   // it's seen in; null: in none
+    bool open = false;                // that and its tile are one
+    juce::Image full{}, empty{};      // of the box, without its ground
+    juce::Rectangle<float> area{};
+    float from = 0;                   // how much of its colour there was as this began
+    double since = 0;
+  };
+  explicit Draining(std::function<void()> moved) : moved_(std::move(moved)) {}
+  void turn(Each its);  // it stays as it was until `begin`
+  void begin();
+  void stop();          // all are where they go
+  bool begun() const { return begun_; }
+  const Each *of(int id) const;
+  float full(const Each &its) const;  // how much of its colour there is, 0 to 1
+  bool has(const juce::Component *box) const;  // it's a picture now
+  const std::vector<Each> &all() const { return all_; }
+  void draw(juce::Graphics &g, const std::function<float(const Each &)> &line) const;  // the boxes; `line`: where the colour ends
+
+ private:
+  void timerCallback() override;
+  static double lasts(const Each &its) { return its.box != nullptr ? .6 : .26; }
+  const std::function<void()> moved_;
+  std::vector<Each> all_;
+  bool begun_ = false;
+  double began_ = 0, at_ = 0;  // `at_`: the time all of a step is drawn for
+  mutable bool drawn_ = false;
+};
+
 // What hangs from the top bar comes down from under it, and goes back up there; or, where the theme joins the two,
 // flows out of its button: a picture of it, in front of everything while it moves.
 class Drop : public juce::Component, private juce::Timer {

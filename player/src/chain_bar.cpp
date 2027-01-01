@@ -161,8 +161,20 @@ class ChainBar::Tile : public juce::Button {
     paintMark(g);
     const auto dashes = passed && !open() ? round : round.reduced(2);
     if (its.problem.isNotEmpty() || muted) theme.dashed(g, dashes, wrong);
-    theme.tile(g, box, theme.colour(look), on, builtIn(its.kind));
-    art::icon(g, box.reduced(size / 13), look, theme.colour(on ? Theme::kBack : Theme::kText3));
+    const auto tile = [&](bool full) {
+      theme.tile(g, box, theme.colour(look), full, builtIn(its.kind));
+      art::icon(g, box.reduced(size / 13), look, theme.colour(full ? Theme::kBack : Theme::kText3));
+    };
+    if (const std::optional<float> line = bar_.fills ? bar_.fills(id) : std::nullopt) {
+      const juce::Path above = Theme::filled(box.expanded(3), *line - static_cast<float>(getY()));
+      juce::Path below = above;
+      below.addRectangle(box.expanded(3));
+      below.setUsingNonZeroWinding(false);
+      for (const bool full : {true, false}) {
+        const juce::Graphics::ScopedSaveState part(g);
+        if (g.reduceClipRegion(full ? above : below)) tile(full);
+      }
+    } else tile(on);
     if ((over || hasKeyboardFocus(true) || (pointed && calm())) && !open()) theme.focus(g, box.expanded(2));  // the open one is marked already
     const juce::String mark = juce::String::charToString(0x25b2) + " ";
     const juce::String state = its.missing                  ? mark + "Not found"
@@ -355,6 +367,8 @@ void ChainBar::drop(Tile &tile) {
   desk_.change([id, to](Rig &rig) { rig.move(id, to); });
   place();
 }
+
+juce::Range<float> ChainBar::tileHigh() { return {kWire - kTile / 2, kWire + kTile / 2}; }
 
 ChainBar::Aim ChainBar::aimAt(float x) const {
   const float along = (x - kFirst) / pitch_, count = static_cast<float>(tiles_.size());

@@ -30,6 +30,7 @@ class ChainBar : public juce::Component, private juce::Timer {
     float way;  // how far open
   };
   std::function<Adds()> adds;  // the window that hangs from the +
+  std::function<std::optional<float>(int id)> fills;  // while a tile's colour runs in or out: how far down it reaches, in the bar
   std::function<void()> marks;       // that has moved
   // Where something dragged over the bar would go: between two blocks, or over one; or the whole
   // chain gives way to it.
@@ -39,6 +40,7 @@ class ChainBar : public juce::Component, private juce::Timer {
     int id = 0;        // `over`
   };
   Aim aimAt(float x) const;
+  static juce::Range<float> tileHigh();  // from its top to its foot, at its largest
   void show(const Aim &aim);
   void resized() override;
   void paint(juce::Graphics &g) override;

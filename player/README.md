@@ -173,7 +173,7 @@ A preset has everything in it, so it opens on any computer with solum-player.
 | `theme`, `art` | every colour, letter and shape, and how long things take to open: another theme is another one of these, and a part asks the one it's drawn in (D-1063); a type's colour, art and icon |
 | `backline` | the second theme: painted boxes with sides, in a dark opening, worn by the road (D-1067); what a theme may add to a box: `worn`, `beam`, `shadow`, `sides`, `swollen` |
 | `river` | the third theme: the block in use and its tile are one shape, the boxes pressed into a canvas with the open block's art, buttons as ink, the chain's lines the sound itself (D-1070 to D-1072, D-1074); `passed_on`: how loud it is after each block, for those (D-1075); what a theme may do with the ground: `ground`, `outline`, `hanging`, `clear`, `wires` |
-| `passing` | what moves from block to block: Backline's cards, `Passing`, and River's shape, `Flowing`; and what comes out from the top bar, `Drop` (D-1068, D-1071); in Classic none does anything |
+| `passing` | what moves from block to block: Backline's cards, `Passing`, River's shape, `Flowing`, and its colour as a block is switched, `Draining` (D-1076); and what comes out from the top bar, `Drop` (D-1068, D-1071); in Classic none does anything |
 | `themes` | the themes there are, and where one is picked, in *Advanced*; `data/themes/` has the picture of each (D-1064) |
 | `render` | `solum-player-render`: a WAV through the same rig, with no sound card, and changes made to it on the way |
 | `look` | `solum-player-look`: a picture of the window with a rig in it, and what's where, with no screen: for the tests and the guide. `made_up_card.h` is the sound card it can play on |

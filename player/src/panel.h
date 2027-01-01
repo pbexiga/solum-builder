@@ -77,6 +77,7 @@ class Panel : public juce::Component, public Ground, private juce::Timer {
   bool tall_ = false;  // one row of knobs: there's room for taller art by its name
   Pill *pill_ = nullptr;
   float boxes_ = 0;  // the top of what to add
+  bool lit_ = false;  // it was on when last refreshed
   juce::String made_;  // what the parts were made for
   std::unique_ptr<EqOwner> eqOwner_;  // what `eq_` shows; it outlives it
   std::vector<Placed> parts_;

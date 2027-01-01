@@ -15,6 +15,9 @@ namespace player {
 
 inline Theme &themeOf(const juce::Component &of) { return dynamic_cast<Theme &>(of.getLookAndFeel()); }
 
+// A box in a theme of its own, or in the window's again.
+inline void wearIn(juce::Component &box, Theme &theme) { if (&box.getLookAndFeel() != &theme) box.setLookAndFeel(&theme); }
+
 // Where a knob is, as it's written under it: a pedal's from 0 to 10, or in its unit.
 juce::String sayPlace(const Control &control);
 juce::String sayDb(double db);  // "+3.0", with its sign and no unit
@@ -32,6 +35,25 @@ class Figure : public juce::Label {
  private:
   Theme::Tone tone_;
 };
+
+// What stands on its box and has a shadow there, which the box draws: it reaches past the part's own room.
+class Stands {
+ public:
+  virtual ~Stands() = default;
+  virtual void shadow(juce::Graphics &g, const Theme &theme) const = 0;
+};
+// Of all that's in `box`, and in its parts.
+void shadows(juce::Graphics &g, const juce::Component &box);
+
+// A box that isn't one plain colour: what moves with the sound draws it again behind itself.
+class Ground {
+ public:
+  virtual ~Ground() = default;
+  virtual void drawGround(juce::Graphics &g) = 0;
+  virtual juce::Rectangle<float> light() const { return {}; }  // where `Theme::beam` goes over it and others
+};
+// That of the box `its` is in, from where `its` is.
+juce::Rectangle<float> lightOver(const juce::Component &its);
 
 // The way of something drawn from one place to another: a lever, the lit part of a pill. The first
 // place is where it starts; where the system asks for no motion it's there at once.
@@ -64,8 +86,9 @@ class Turned : public juce::Component {
 };
 
 // A knob with its name and its figure under it, or beside it.
-class Knob : public Turned {
+class Knob : public Turned, public Stands {
  public:
+  void shadow(juce::Graphics &g, const Theme &theme) const override;
   // `small`: the names and figures a size down, for two rows.
   // `figure`: that alone under it, as what's around it says what it is.
   enum class Words { under, small, beside, figure };
@@ -129,8 +152,9 @@ std::unique_ptr<Thrown> onOff(const juce::String &name, const juce::String &tip,
 void lineUp(const std::vector<juce::Component *> &switches, float right, float middle);
 
 // A footswitch, its lamp over it and up to three lines under it.
-class Foot : public juce::Button {
+class Foot : public juce::Button, public Stands {
  public:
+  void shadow(juce::Graphics &g, const Theme &theme) const override;
   explicit Foot(const juce::String &name, float radius = 26) : Button(name), radius_(radius) {}
   // `lit`: its lamp. `words`: under it; the first is the larger.
   void show(bool lit, juce::StringArray words);
@@ -142,6 +166,7 @@ class Foot : public juce::Button {
   const float radius_;
   bool lit_ = true;
   juce::StringArray words_;
+  Slide press_{*this};
 };
 
 // Which of two pages: their numbers in a pill, the open one lit. Pressed, it goes to the other.
@@ -211,6 +236,9 @@ class Moving : public juce::Component {
  private:
   std::function<void(juce::Graphics &, juce::Rectangle<float>)> draw_;
 };
+
+// The lit part of a pill on its way from one button to another, `way` from 0 to 1.
+juce::Rectangle<float> between(const juce::Component &one, const juce::Component &other, float way);
 
 // Several buttons in a row, one of them chosen.
 class OneOf : public juce::Component {

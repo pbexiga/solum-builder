@@ -18,6 +18,7 @@ class Tuner : public juce::Component {
   void open(bool open);
   bool mutes() const { return isVisible() && mute_; }
   void look(double passed);  // seconds since the last time
+  juce::Rectangle<int> box() const { return box_; }
   void hang(int middle, int top);
   juce::var state() const;  // what it shows, for the tests
 

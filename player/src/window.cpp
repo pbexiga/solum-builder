@@ -12,7 +12,7 @@ namespace player {
 namespace {
 
 using Area = juce::Rectangle<float>;
-constexpr float kGap = 14, kEdge = 28;
+constexpr float kGap = 14, kEdge = 28, kHoleRound = Theme::kHoleRound;
 constexpr float kTop = 54, kBar = 114, kBoxes = 172, kStatus = 38, kAmpWide = 587, kCabWide = 377;
 constexpr int kComputer = 350;  // the end of the line along the bottom
 const char *const kCard = "sound card", *const kInterface = "interface dBu", *const kExact = "interface dBu, exact", *const kCores = "cores", *const kLowLatency = "low latency", *const kExpanded = "eq expanded", *const kTheme = "theme";
@@ -152,11 +152,13 @@ Main::Main(juce::PropertiesFile &settings, Sound &sound, juce::AudioDeviceManage
   for (juce::Component *part : std::initializer_list<juce::Component *>{&name_, &save_, &tune_, &global_, &card_, &advanced_, &parts_}) all_.addAndMakeVisible(part);
   for (juce::Component *part : std::initializer_list<juce::Component *>{&chain_, &views_, &panel_, &amp_, &cab_, &volume_, &status_}) parts_.addAndMakeVisible(part);
   all_.addChildComponent(glass_);
+  all_.addChildComponent(drop_);
   for (juce::Component *over : overs()) {
     all_.addChildComponent(over);
     over->addComponentListener(this);
   }
   presets_.sheets.changed = [this] { cover(); };
+  views_.placed = [this] { if (theme_->manner.rises > 0) parts_.repaint(views_.getBounds().expanded(juce::roundToInt(kGap))); };
 
   Rig &rig = sound_.rig;
   rig.chain.setInterfaceLevel(settings_.getDoubleValue(kInterface, kInterfaceDbu));
@@ -179,6 +181,7 @@ Main::Main(juce::PropertiesFile &settings, Sound &sound, juce::AudioDeviceManage
 
 Main::~Main() {
   stopTimer();
+  grown();
   for (juce::Component *over : overs()) over->removeComponentListener(this);
   presets_.sheets.changed = nullptr;
   remember();
@@ -188,6 +191,9 @@ Main::~Main() {
 }
 
 void Main::wear(std::unique_ptr<Theme> theme) {
+  grown();
+  passing_.stop();  // its pictures are in the one before
+  drop_.stop();
   std::swap(theme_, theme);  // the one before goes once nothing has it
   juce::LookAndFeel::setDefaultLookAndFeel(theme_.get());
   setLookAndFeel(theme_.get());
@@ -214,18 +220,23 @@ void Main::place() {
   const float marked = mark_.isEmpty() ? 0 : juce::GlyphArrangement::getStringWidth(theme_->text(12), mark_) + 26;
   put(save_, {263 + named + 10 + marked, 13, 56, 28});
   put(parts_, {0, 0, wide, high});
+  put(drop_, {0, kTop, wide, high - kTop});
   for (juce::Component *over : overs()) put(*over, {0, 0, wide, high});
   put(chain_, {0, kTop, wide, kBar});
   const float top = kTop + kBar + kGap, boxes = high - kStatus - kGap - kBoxes;
   adding_.hang(chain_.plus().x, juce::roundToInt(kTop + kBar));
   for (juce::Component *part : std::initializer_list<juce::Component *>{&amp_, &cab_, &volume_}) part->setVisible(!empty());
-  views_.setVisible(!empty() && !expanded());
+  views_.setVisible(!empty() && (!expanded() || grows_));
   if (empty()) put(panel_, {kEdge, top, wide - 2 * kEdge, high - kStatus - kGap - top});
   else put(panel_, {kEdge, top, expanded() ? wide - 2 * kEdge : kPanelWide, boxes - kGap - top});
+  panelAt_ = panel_.getBounds();
+  wide_ = expanded();
   const float right = kEdge + kPanelWide + kGap;
   put(views_, {right, top, wide - kEdge - right, boxes - kGap - top});
-  put(amp_, {kEdge, boxes, kAmpWide, kBoxes});
-  put(cab_, {kEdge + kAmpWide + kGap, boxes, kCabWide, kBoxes});
+  panel_.lightFrom(views_.getBounds().toFloat());
+  ampAt_ = Area(kEdge, boxes, kAmpWide, kBoxes).toNearestInt();
+  cabAt_ = Area(kEdge + kAmpWide + kGap, boxes, kCabWide, kBoxes).toNearestInt();
+  stand();
   const float last = kEdge + kAmpWide + kCabWide + 2 * kGap;
   put(volume_, {last, boxes, wide - kEdge - last, kBoxes});
   put(status_, {0, high - kStatus, wide, kStatus});
@@ -233,6 +244,85 @@ void Main::place() {
   tuner_.hang(tune_.getBounds().getCentreX(), juce::roundToInt(kTop));
   globalEq_.hang({all_.getWidth() - juce::roundToInt(kEdge), juce::roundToInt(kTop)});
   cover();
+}
+
+// Where a box is seen, swollen or not.
+static Area seenAt(const juce::Component &box) { return box.getBounds().toFloat().transformedBy(box.getTransform()); }
+
+void Main::stand() {
+  const auto put = [this](juce::Component &box, juce::Rectangle<int> at, int id) {
+    const int up = id == kNothing ? 0 : juce::roundToInt(static_cast<float>(theme_->manner.rises) * inUse(id));
+    box.setBounds(at.translated(-up, -up));
+    box.setTransform(theme_->swollen(box.getBounds().toFloat(), id == kNothing ? 0 : inUse(id)));
+  };
+  const auto only = [this](Kind kind) { const Entry *its = rig().first(kind); return its == nullptr ? kNothing : its->id; };
+  if (!grows_) put(panel_, panelAt_, empty() ? kNothing : shown_);
+  put(amp_, ampAt_, only(Kind::amp));
+  put(cab_, cabAt_, only(Kind::cab));
+}
+
+// Only what's seen to change is drawn again: the views over the cards take long to draw.
+void Main::moved() {
+  const bool slides = passing_.slides();
+  panel_.setAlpha(slides ? 0.0f : 1.0f);
+  const bool views = slides && hides_;
+  views_.setAlpha(views ? 0.0f : 1.0f);
+  if (all_.getWidth() <= 0 || theme_->manner.rises == 0) return;
+  stand();
+  amp_.repaint();
+  cab_.repaint();
+  const int gap = juce::roundToInt(kGap), wide = parts_.getWidth();
+  const juce::Rectangle<int> row = panelAt_.expanded(gap).withX(0).withWidth(wide);
+  if (!slides || views || !views_.isVisible()) return parts_.repaint(row);
+  constexpr int kRoundEnd = 20;  // the views' corners, which the cards are seen in
+  parts_.repaint(row.withRight(views_.getX() + kRoundEnd));
+  parts_.repaint(row.withLeft(views_.getRight() - kRoundEnd));
+  for (const Area &box : views_.boxes()) parts_.repaint((box + views_.getPosition().toFloat()).getSmallestIntegerContainer().withTop(juce::roundToInt(box.getBottom()) + views_.getY() - kRoundEnd).expanded(0, gap));
+}
+
+void Main::Parts::childBoundsChanged(juce::Component *its) {  // its sides go past it
+  if (of.theme_->manner.rises == 0 && !of.grows_) return;
+  if (of.grows_ && its == &of.panel_) of.panel_.setTransform(of.theme_->swollen(of.panel_.getBounds().toFloat(), 1));
+  const int past = of.grows_ && its == &of.panel_ ? Theme::kShade : juce::roundToInt(kGap + of.theme_->manner.swells);
+  repaint(its->getBoundsInParent().expanded(past));
+  if (its == &of.panel_) repaint(of.panelAt_.expanded(past).withRight(getWidth()));
+}
+
+Passing::Cards Main::cards(bool views) {
+  const juce::ScopedValueSetter<bool> plain(plain_, true);
+  Passing::Cards out;
+  const auto add = [&](juce::Component &its, juce::Rectangle<int> at, std::vector<Area> boxes, int id) {
+    out.push_back({photographed(its, its.getLocalBounds(), parts_), at.toFloat(), std::move(boxes), &themeOf(its), id});
+  };
+  add(panel_, panelAt_, {panelAt_.toFloat()}, panel_.shown());
+  if (!views || !views_.isVisible()) return out;
+  std::vector<Area> boxes = views_.boxes();
+  for (Area &each : boxes) each += views_.getPosition().toFloat();
+  add(views_, views_.getBounds(), std::move(boxes), kNothing);
+  return out;
+}
+
+void Main::Parts::paintOverChildren(juce::Graphics &g) {  // the sides of the EQ that grows, over the views
+  if (!of.grows_) return;
+  const Area face = seenAt(of.panel_);
+  juce::Path round;
+  round.addRectangle(face.expanded(Theme::kShade));
+  round.addRoundedRectangle(face, of.theme_->manner.corner);
+  round.setUsingNonZeroWinding(false);
+  const juce::Graphics::ScopedSaveState whole(g);
+  g.reduceClipRegion(round);
+  const float way = static_cast<float>(of.panel_.getWidth() - of.growth_.getStart()) / static_cast<float>(std::max(1, of.growth_.getLength()));
+  of.theme_->cast(g, face, std::sqrt(std::sin(juce::MathConstants<float>::pi * juce::jlimit(0.0f, 1.0f, way))));  // none at either end
+  themeOf(of.panel_).sides(g, face, static_cast<float>(of.panelAt_.getX() - of.panel_.getX()));
+}
+
+// From one pedal, built-in block or the guitar to another, both of them in the chain.
+Passing::Cards Main::leaving(bool &views) {
+  const int old = panel_.shown();
+  const auto there = [this](int id) { return id == kGuitar || (id > 0 && rig().find(id) != nullptr); };
+  if (theme_->manner.cards <= 0 || calm() || old == shown_ || !there(old) || !there(shown_) || panelAt_.isEmpty()) return {};
+  views = wide_ || expanded();
+  return cards(views);
 }
 
 // The top bar stays clear, as what hangs there hangs from its buttons, and so does the bottom line; the
@@ -245,10 +335,25 @@ void Main::cover() {
   light(name_, front == &presets_.list);
   light(card_, presets_.sheets.has(soundCardOpen_));
   light(advanced_, presets_.sheets.has(advancedOpen_));
+  drop();
   if (front == nullptr) return glass_.uncover();
   glass_.toBehind(const_cast<juce::Component *>(front));
   const int top = juce::roundToInt(front == &adding_ ? kTop + kBar : kTop), foot = juce::roundToInt(kStatus);
   glass_.cover(all_.getLocalBounds().withTrimmedTop(top).withTrimmedBottom(foot));
+}
+
+void Main::drop() {
+  juce::Component *now = globalEq_.isVisible() ? static_cast<juce::Component *>(&globalEq_) : tuner_.isVisible() ? static_cast<juce::Component *>(&tuner_) : presets_.sheets.hanging();
+  const auto where = [this, now] { return now == &globalEq_ ? globalEq_.box() : now == &tuner_ ? tuner_.box() : now->getBounds(); };
+  if (now != nullptr && now == hangs_) {
+    hangsAt_ = where();
+    return;
+  }
+  const juce::Component::SafePointer<juce::Component> before = std::exchange(hangs_, now);
+  const juce::Rectangle<int> there = std::exchange(hangsAt_, now == nullptr ? juce::Rectangle<int>() : where());
+  if (theme_->manner.drops <= 0 || calm() || presets_.sheets.any() != (now != nullptr && now != &globalEq_ && now != &tuner_)) return drop_.stop();
+  if (now != nullptr) return drop_.come(*now, where);
+  if (before != nullptr) drop_.go(*before, there);
 }
 
 void Main::drawBehind(juce::Graphics &g) {
@@ -267,6 +372,34 @@ void Main::drawBehind(juce::Graphics &g) {
         last = over;
       }
   if (last == &presets_.sheets) presets_.sheets.paintCovered(g);
+}
+
+void Main::drawUnder(juce::Graphics &g) {
+  const Area clip = g.getClipBounds().toFloat();
+  std::vector<std::pair<const juce::Component *, Area>> boxes;
+  const bool slides = passing_.slides();
+  for (const juce::Component *each : std::initializer_list<const juce::Component *>{&panel_, &amp_, &cab_, &volume_})
+    if (each->isVisible() && !((slides || grows_) && each == &panel_)) boxes.push_back({each, seenAt(*each)});
+  if (views_.isVisible() && !(slides && hides_))
+    for (const Area &each : views_.boxes()) boxes.push_back({&views_, each + views_.getPosition().toFloat()});
+  for (const auto &[box, area] : boxes)
+    if (area.reduced(8).contains(clip)) return;  // nothing of it is seen there: a knob is turned, say
+  const Area all = all_.getLocalBounds().toFloat().withTrimmedTop(kTop);
+  const Area hole = all.withTrimmedTop(kBar).withTrimmedBottom(kStatus).reduced(kGap, 0);
+  theme_->ground(g, all, hole);
+  const auto raised = [this](const juce::Component *box) {
+    const juce::Rectangle<int> at = box == &panel_ ? panelAt_ : box == &amp_ ? ampAt_ : box == &cab_ ? cabAt_ : box->getBounds();
+    return static_cast<float>(at.getX() - box->getX());
+  };
+  if (slides) {
+    juce::Path in;
+    in.addRoundedRectangle(hole.reduced(.5f), kHoleRound);
+    const juce::Graphics::ScopedSaveState whole(g);
+    g.reduceClipRegion(in);
+    passing_.draw(g);
+    if (!hides_) theme_->under(g, hole.withLeft(static_cast<float>(panelAt_.getRight())));
+  }
+  for (const auto &[box, area] : boxes) themeOf(*box).sides(g, area, raised(box));
 }
 
 void Main::paint(juce::Graphics &g) { g.fillAll(theme_->colour(Theme::kBack)); }
@@ -296,6 +429,10 @@ void Main::refresh() {
     for (const Entry &each : rig().blocks())
       if (shown_ == kNothing && !paired(each.kind)) shown_ = each.id;
   if (open_ == kNothing) open_ = shown_;
+  bool views = false;
+  Passing::Cards before = leaving(views);
+  const int from = panel_.shown();
+  if (marked() != passing_.chosen() || shown_ != from) passing_.choose(marked(), before.empty() ? calm() ? 0 : theme_->manner.rising : theme_->manner.cards);
   const auto only = [this](Kind kind) { const Entry *its = rig().first(kind); return its == nullptr ? 0 : its->id; };
   for (const auto &[which, id] : {std::pair<size_t, int>{Meters::card, shown_}, {Meters::amp, only(Kind::amp)}, {Meters::cab, only(Kind::cab)}}) {
     if (rig().watched(which) == id) continue;
@@ -308,7 +445,7 @@ void Main::refresh() {
   panel_.show(shown_);
   global_.light(globalEq_.isOn());
   global_.setToggleState(globalEq_.isVisible(), juce::dontSendNotification);
-  views_.setVisible(!empty() && !expanded());
+  views_.setVisible(!empty() && (!expanded() || grows_));
   tune_.setToggleState(tuner_.isVisible(), juce::dontSendNotification);
   views_.need(panel_.looks(), globalEq_.looks(), tuner_.isVisible());
   views_.refresh(shown_);
@@ -318,6 +455,17 @@ void Main::refresh() {
   adding_.refresh();
   if (advancedOpen_ != nullptr) advancedOpen_->refresh();
   if (all_.getWidth() > 0) place();
+  if (!before.empty()) {
+    const auto along = [this](int id) {  // where it is in the chain
+      for (size_t k = 0; k < rig().blocks().size(); k++)
+        if (rig().blocks()[k].id == id) return static_cast<int>(k);
+      return -1;
+    };
+    hides_ = views;
+    const float by = (views ? static_cast<float>(all_.getWidth()) - 2 * kEdge : kPanelWide) + kGap;
+    passing_.slide(std::move(before), cards(views), along(shown_) > along(from) ? by : -by, theme_->manner.cards);
+    moved();
+  }
   all_.repaint();
   leaveFocus(all_);
 }
@@ -515,14 +663,23 @@ void Main::attempt(const std::function<void(Rig &)> &how) {
 }
 
 void Main::open(int id) {
+  grown();
   const Entry *its = rig().find(id);
   open_ = id;
+  letGo_ = false;
   if (its == nullptr || !paired(its->kind)) shown_ = id;
   refresh();
 }
 
+void Main::pointOut(int id) {
+  if (id == kNothing || id == marked()) return;
+  if (letGo_) open(id);
+  else chain_.pointOut(id);
+}
+
 void Main::put(Kind kind, const juce::File &file, size_t place) {
   change([&](Rig &rig) {
+    letGo_ = false;
     open_ = rig.add(kind, file, place);
     if (kind == Kind::pedal) shown_ = open_;
   });
@@ -546,12 +703,33 @@ void Main::expand(bool on) {
   expanded_ = on;
   settings_.setValue(kExpanded, on);
   open_ = shown_;
+  letGo_ = false;
+  passing_.stop();
+  grown();
   const juce::Rectangle<int> before = panel_.getBounds();
+  grows_ = !calm();
   refresh();
-  if (calm()) return;
-  const juce::Rectangle<int> after = panel_.getBounds();
+  if (!grows_) return;
+  const juce::Rectangle<int> after = panelAt_;
+  growth_ = juce::Range<int>::between(before.getWidth(), after.getWidth());
   panel_.setBounds(before);
-  juce::Desktop::getInstance().getAnimator().animateComponent(&panel_, after, 1, juce::roundToInt(1000 * theme_->manner.viewSlides), false, 1, .2);
+  juce::ComponentAnimator &all = juce::Desktop::getInstance().getAnimator();
+  all.addChangeListener(this);
+  all.animateComponent(&panel_, after, 1, juce::roundToInt(1000 * theme_->manner.grows), false, 1, .2);
+}
+
+void Main::changeListenerCallback(juce::ChangeBroadcaster *) {
+  if (!juce::Desktop::getInstance().getAnimator().isAnimating(&panel_)) grown();
+}
+
+void Main::grown() {
+  juce::ComponentAnimator &all = juce::Desktop::getInstance().getAnimator();
+  all.removeChangeListener(this);
+  if (!std::exchange(grows_, false)) return;
+  all.cancelAnimation(&panel_, false);
+  views_.setVisible(!empty() && !expanded());
+  stand();
+  parts_.repaint();
 }
 
 void Main::toggleAdd() {
@@ -600,7 +778,10 @@ void Main::menu(int id, juce::Component &at) {
     });
   if (!builtIn(its->kind)) menu.addItem("Replace...", [this, id] { replace(id); });
   if (!paired(its->kind) && its->kind != Kind::reverb && its->problem.isEmpty())
-    menu.addItem("Duplicate", does([this, id](Rig &rig) { open_ = shown_ = rig.duplicate(id); }));
+    menu.addItem("Duplicate", does([this, id](Rig &rig) {
+      open_ = shown_ = rig.duplicate(id);
+      letGo_ = false;
+    }));
   menu.addSeparator();
   menu.addItem("Remove", does([id](Rig &rig) { rig.remove(id); }));
   pop(std::move(menu), at);
@@ -650,6 +831,19 @@ void Main::chooseFiles(const Wanted &wanted, std::function<void(const juce::Arra
 }
 
 bool Main::keyPressed(const juce::KeyPress &key) {
+  if (key.isKeyCode(juce::KeyPress::escapeKey)) {  // what's open closes first, by itself
+    for (const juce::Component *over : overs())
+      if (isOpen(*over)) return false;
+    if (marked() == kNothing) return false;
+    if (expanded()) {
+      expand(false);
+      return true;
+    }
+    letGo_ = true;
+    grown();
+    refresh();
+    return true;
+  }
   if (key != juce::KeyPress('s', juce::ModifierKeys::commandModifier, 0) || presets_.sheets.any()) return false;
   if (save_.isEnabled()) presets_.save();
   return true;

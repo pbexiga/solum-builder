@@ -43,7 +43,7 @@ void Tick::paintButton(juce::Graphics &g, bool over, bool) {
   const Theme &theme = themeOf(*this);
   const Area box(0, static_cast<float>(getHeight() - 16) / 2, 16, 16);
   theme.tick(g, box, getToggleState(), over);
-  if (hasKeyboardFocus(true)) theme.focus(g, box.expanded(3));
+  if (hasKeyboardFocus(true)) theme.focus(g, box.expanded(3), 5);
   theme.write(g, getButtonText(), theme.text(13), Theme::kText, 27, static_cast<float>(getHeight()) / 2 + 5,
               static_cast<float>(getWidth()) - 27);
 }

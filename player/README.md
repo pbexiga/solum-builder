@@ -53,7 +53,7 @@ A preset has everything in it, so it opens on any computer with solum-player.
 
 **The chain.** Click a block to open it. **Double click to bypass it**, or to switch it on again. Drag it to move it. Two pedals of the same name have what's in their brackets too. A right click has the rest: *Bypass*, *Replace...*, *Duplicate*, *Remove*; so have the three dots in its panel.
 
-**A pedal's panel.** Drag a knob up or down, turn the wheel over it, click its figure to type one, or double click to put it back. Past ten knobs and switches there are pages, at the top right.
+**A pedal's panel.** Drag a knob up or down, turn the wheel over it, click its figure to type one, or double click to put it back. Past ten knobs and switches there are pages, at the top right. **Esc** lets go of the block you chose, so nothing stands out while you play; the scope and the spectrum stay with it. Click a block to choose it again.
 - **The footswitch** is the bypass drawn in the circuit when it has one, and the small words say so. Otherwise it's the player's: *true*, or *buffered*, chosen in the three dots. Which one that is, `solum live` asks you when it writes the file: the footswitch called *Bypass* unless you say another, or none.
 - **Bypass or Remove:** *Bypass* is the footswitch. The pedal is still in the chain, so one with a buffered bypass still buffers the guitar; with *true* bypass nothing of it is heard. *Remove* deletes it from the chain. A pedal you add is on, wherever its switch was when its file was written.
 - **Replace...** with another pedal, and that one starts as its file has it. With the same circuit, changed in Solum Builder and written again, your knobs stay where they are. It's known by the name of its circuit's file, so a renamed one counts as another pedal.
@@ -171,6 +171,8 @@ A preset has everything in it, so it opens on any computer with solum-player.
 | `tape.h`, `spectrum` | the sound as it was a moment ago, copied for them; how loud it is at each frequency, and its held peaks |
 | `widgets` | a knob, a fader, the drawn switches, a rotary's stepped knob, a footswitch, the pages' pill, a button that can be held, a part that moves with the sound (`Moving`) |
 | `theme`, `art` | every colour, letter and shape, and how long things take to open: another theme is another one of these, and a part asks the one it's drawn in (D-1063); a type's colour, art and icon |
+| `backline` | the second theme: painted boxes with sides, in a dark opening, worn by the road (D-1067); what a theme may add to a box: `worn`, `beam`, `shadow`, `sides`, `swollen` |
+| `passing` | what moves in it from block to block, `Passing`, and what comes down from the top bar, `Drop` (D-1068); in Classic neither does anything |
 | `themes` | the themes there are, and where one is picked, in *Advanced*; `data/themes/` has the picture of each (D-1064) |
 | `render` | `solum-player-render`: a WAV through the same rig, with no sound card, and changes made to it on the way |
 | `look` | `solum-player-look`: a picture of the window with a rig in it, and what's where, with no screen: for the tests and the guide. `made_up_card.h` is the sound card it can play on |

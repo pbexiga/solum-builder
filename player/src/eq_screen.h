@@ -95,18 +95,21 @@ class EqScreen : public juce::Component {
 
  private:
   class Box;
+  class Bands;
   void turn(size_t control, double place);
   void choose(int band);
   void show(const std::function<void(EqView &)> &how);
   juce::Rectangle<float> plot() const;
   float faderAt() const;
+  float gone(float from, float to) const;  // 0 to 1, as a band has that much room
+  float up() const;
 
   EqOwner &owner_;
   const Where where_;
   bool expanded_ = false;
   int chosen_ = 2;
   EqCurve curve_;
-  std::array<std::unique_ptr<Box>, Eq::kBands.size()> boxes_;
+  std::unique_ptr<Bands> bands_;
   std::array<std::unique_ptr<Thrown>, 3> levers_;
   HoldButton flat_;
   Fader level_;

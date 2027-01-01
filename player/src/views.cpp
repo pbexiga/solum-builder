@@ -105,9 +105,16 @@ void View::resized() {
   plot_.setBounds(picture().toNearestInt());
 }
 
+void View::drawGround(juce::Graphics &g) {
+  const Theme &theme = themeOf(*this);
+  const Area all = getLocalBounds().toFloat();
+  theme.panel(g, all);
+  theme.worn(g, all, {static_cast<juce::uint64>(getName().hashCode64()), {}, way_ > 0 ? area() : Area(), light(), false});
+}
+
 void View::paint(juce::Graphics &g) {
   const Theme &theme = themeOf(*this);
-  theme.panel(g, getLocalBounds().toFloat());
+  drawGround(g);
   theme.write(g, getName().toUpperCase(), theme.title(13, false).withExtraKerningFactor(.08f), open_ ? Theme::kText : Theme::kText2, kSide, 26, 100);
   if (way_ <= 0 || area().getHeight() < 20) return;
   if (seen_.says.isNotEmpty())
@@ -390,20 +397,34 @@ void Views::place() {
   put(scope_, 0, first, way_[0]);
   put(spectrum_, first + kGap, second, way_[1]);
   repaint(Area(0, first + second + kGap, static_cast<float>(getWidth()), high).getSmallestIntegerContainer());
+  if (placed) placed();
+}
+
+Area Views::rest() const {
+  const float top = static_cast<float>(spectrum_.getBottom()) + kGap;
+  return {0, top, static_cast<float>(getWidth()), static_cast<float>(getHeight()) - top};
+}
+
+std::vector<Area> Views::boxes() const {
+  std::vector<Area> out{scope_.getBounds().toFloat(), spectrum_.getBounds().toFloat()};
+  if (way_[0] <= 0 && way_[1] <= 0 && rest().getHeight() >= 20) out.push_back(rest());
+  return out;
 }
 
 void Views::paint(juce::Graphics &g) {
-  const float closed = (1 - way_[0]) * (1 - way_[1]), top = static_cast<float>(spectrum_.getBottom()) + kGap;
-  const Area left(0, top, static_cast<float>(getWidth()), static_cast<float>(getHeight()) - top);
+  const float closed = (1 - way_[0]) * (1 - way_[1]);
+  const Area left = rest();
   if (closed <= 0 || left.getHeight() < 20) return;
   g.beginTransparencyLayer(closed);
   const Theme &theme = themeOf(*this);
   theme.panel(g, left);
+  theme.worn(g, left, {3, {}, {}, getLocalBounds().toFloat(), false});
   const Entry *its = desk_.rig().find(shown_);
   const art::Look look = its == nullptr ? art::Look::other : art::lookOf(*its);
   g.reduceClipRegion(left.reduced(1).getSmallestIntegerContainer());
   const Area drawn = left.expanded(0, .19f * left.getHeight());  // about one wave of it, as high as the box
   art::engrave(g, drawn.withWidth(drawn.getWidth() * 2), look, theme.colour(look).withAlpha(theme.manner.stillArt));
+  theme.inner(g, left);
   g.endTransparencyLayer();
 }
 

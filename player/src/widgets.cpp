@@ -91,7 +91,7 @@ class Lever : public Thrown {
     const float wide = static_cast<float>(getWidth());
     const bool across = names_ == Names::across;
     theme.lever(g, in, count(), way_.at(), across ? at() > 0 : names_ != Names::only || at() == 0);
-    if (over || press_.hasKeyboardFocus(true)) theme.focus(g, in);
+    if (over || press_.hasKeyboardFocus(true)) theme.focus(g, in, theme.manner.slotCorner);
     if (across) {
       const float gap = small() ? 6 : 9;
       theme.write(g, control_.name, theme.text(small() ? 12.0f : 13.0f), at() > 0 ? Theme::kText : Theme::kText2, in.getRight() + gap, in.getCentreY() + 4.5f, wide - in.getRight() - gap);
@@ -154,7 +154,7 @@ class Dip : public Thrown {
       const Theme &theme = themeOf(*this);
       const Area in(0, 0, 15, 34);
       theme.lever(g, in, 2, way.at(), on());
-      if (over || hasKeyboardFocus(true)) theme.focus(g, in);
+      if (over || hasKeyboardFocus(true)) theme.focus(g, in, theme.manner.slotCorner);
       theme.centred(g, juce::String(bit + 1), theme.figures(10), Theme::kText, 7.5f, 45, 15);
     }
     Dip &of;
@@ -237,8 +237,9 @@ class Stepped : public Thrown {
     const float apart = std::min(30.0f, 300.0f / static_cast<float>(last()));
     return juce::degreesToRadians(apart * (static_cast<float>(k) - static_cast<float>(last()) / 2));
   }
-  struct Turn : juce::Slider {
+  struct Turn : juce::Slider, Stands {
     explicit Turn(Stepped &its) : of(its) {}
+    void shadow(juce::Graphics &g, const Theme &theme) const override { theme.shadow(g, getLocalBounds().toFloat().getCentre(), 23, true); }
     void paint(juce::Graphics &g) override {
       std::vector<float> places;
       for (int k = 0; k <= of.last(); k++) places.push_back(of.angle(k));
@@ -418,6 +419,26 @@ Knob::Knob(const Control &control, float radius, Words words, std::function<void
   say();
 }
 
+void Knob::shadow(juce::Graphics &g, const Theme &theme) const {
+  const Area dial = slider_.getBounds().toFloat();
+  theme.shadow(g, dial.getCentre(), std::min(dial.getWidth(), dial.getHeight()) / 2, true);
+}
+
+void shadows(juce::Graphics &g, const juce::Component &box) {
+  if (themeOf(box).plain()) return;
+  for (const juce::Component *each : box.getChildren()) {
+    if (!each->isVisible()) continue;
+    const juce::Graphics::ScopedSaveState whole(g);
+    if (const auto *its = dynamic_cast<const Stands *>(each)) {
+      g.setOrigin(each->getPosition());
+      its->shadow(g, themeOf(box));
+    } else if (each->getNumChildComponents() > 0 && g.reduceClipRegion(each->getBounds())) {
+      g.setOrigin(each->getPosition());
+      shadows(g, *each);
+    }
+  }
+}
+
 void Knob::centre(Point at, float width, float words) {
   const float high = radius_ + 5, low = radius_ + (words > 0 ? words : words_ == Words::figure ? 26 : words_ == Words::small ? 36 : 46);
   if (words_ == Words::beside) setBounds(Area(at.x - high, at.y - high, 2 * high + 9 + width, 2 * high).toNearestInt());
@@ -498,17 +519,20 @@ void Foot::show(bool lit, juce::StringArray words) {
   repaint();
 }
 
+void Foot::shadow(juce::Graphics &g, const Theme &theme) const { theme.shadow(g, {static_cast<float>(getWidth()) / 2, radius_ + 24}, radius_, false); }
+
 void Foot::centre(Point at, float width) {
   setBounds(Area(at.x - width / 2, at.y - radius_ - 24, width, 2 * radius_ + 92).toNearestInt());
 }
 
 bool Foot::hitTest(int, int y) { return y < 2 * radius_ + 34; }
 
-void Foot::paintButton(juce::Graphics &g, bool over, bool) {
+void Foot::paintButton(juce::Graphics &g, bool over, bool down) {
+  press_.to(down ? 1.0f : 0.0f);
   const Theme &theme = themeOf(*this);
   const float x = static_cast<float>(getWidth()) / 2, y = radius_ + 24;
   theme.lamp(g, {x, y - radius_ - 17}, lit_ && isEnabled());
-  theme.footswitch(g, {x, y}, radius_, (over && isEnabled()) || hasKeyboardFocus(true));
+  theme.footswitch(g, {x, y}, radius_, (over && isEnabled()) || hasKeyboardFocus(true), press_.at());
   for (int k = 0; k < words_.size(); k++)
     theme.centred(g, words_[k], theme.text(k == 0 ? 14.0f : 11.0f), k == 0 ? Theme::kText : Theme::kText2, x,
                   y + radius_ + (k == 0 ? 23.0f : 25.0f + 14 * static_cast<float>(k)),
@@ -571,7 +595,7 @@ void HoldButton::paintButton(juce::Graphics &g, bool over, bool down) {
   const Area all = getLocalBounds().toFloat();
   theme.drawButtonBackground(g, *this, {}, over, down);
   theme.held(g, all, way_);
-  theme.centred(g, held_, theme.text(13), Theme::kText, all.getCentreX(), all.getCentreY() + 4.5f, all.getWidth());
+  theme.buttons().centred(g, held_, theme.text(13), Theme::kText, all.getCentreX(), all.getCentreY() + 4.5f, all.getWidth());
 }
 
 void LampButton::paintButton(juce::Graphics &g, bool over, bool down) {
@@ -579,7 +603,7 @@ void LampButton::paintButton(juce::Graphics &g, bool over, bool down) {
   const Area all = getLocalBounds().toFloat();
   theme.drawButtonBackground(g, *this, {}, over, down);
   theme.lamp(g, {17, all.getCentreY()}, lit_);
-  theme.write(g, getButtonText(), theme.text(13), Theme::kText, 29, all.getCentreY() + 4.5f, all.getWidth() - 34);
+  theme.buttons().write(g, getButtonText(), theme.text(13), Theme::kText, 29, all.getCentreY() + 4.5f, all.getWidth() - 34);
 }
 
 void Dots::paintButton(juce::Graphics &g, bool over, bool) {
@@ -592,10 +616,33 @@ Moving::Moving(std::function<void(juce::Graphics &, juce::Rectangle<float>)> dra
   setInterceptsMouseClicks(false, false);
 }
 
+juce::Rectangle<float> lightOver(const juce::Component &its) {
+  for (const juce::Component *box = its.getParentComponent(); box != nullptr; box = box->getParentComponent())
+    if (const auto *ground = dynamic_cast<const Ground *>(box)) {
+      const juce::Rectangle<float> light = ground->light();
+      return light.isEmpty() ? light : light - box->getLocalPoint(&its, juce::Point<float>());
+    }
+  return {};
+}
+
 void Moving::paint(juce::Graphics &g) {
   g.fillAll(themeOf(*this).colour(Theme::kPanel));
+  if (!themeOf(*this).plain())
+    for (juce::Component *box = getParentComponent(); box != nullptr; box = box->getParentComponent())
+      if (auto *ground = dynamic_cast<Ground *>(box)) {
+        const juce::Graphics::ScopedSaveState whole(g);
+        g.setOrigin(-box->getLocalPoint(this, juce::Point<int>()));
+        ground->drawGround(g);
+        break;
+      }
   g.setOrigin(-getPosition());
   draw_(g, getBounds().toFloat());
+}
+
+Area between(const juce::Component &one, const juce::Component &other, float way) {
+  const Area a = one.getBounds().toFloat(), b = other.getBounds().toFloat();
+  const auto mid = [way](float from, float to) { return from + (to - from) * way; };
+  return {mid(a.getX(), b.getX()), mid(a.getY(), b.getY()), mid(a.getWidth(), b.getWidth()), mid(a.getHeight(), b.getHeight())};
 }
 
 OneOf::OneOf(const juce::StringArray &names, bool down, std::function<void(int)> chosen) : down_(down) {
@@ -621,11 +668,8 @@ void OneOf::show(int which) {
 void OneOf::paint(juce::Graphics &g) {
   if (buttons_.empty()) return;
   const size_t from = static_cast<size_t>(lit_.at()), to = std::min(from + 1, buttons_.size() - 1);
-  const Area a = buttons_[from]->getBounds().toFloat(), b = buttons_[to]->getBounds().toFloat();
-  const float way = lit_.at() - static_cast<float>(from);
-  const auto mid = [way](float one, float other) { return one + (other - one) * way; };
-  const Area lit(mid(a.getX(), b.getX()), mid(a.getY(), b.getY()), mid(a.getWidth(), b.getWidth()), mid(a.getHeight(), b.getHeight()));
-  themeOf(*this).several(g, getLocalBounds().toFloat(), a.getHeight(), any_ ? lit : Area());
+  const Area lit = between(*buttons_[from], *buttons_[to], lit_.at() - static_cast<float>(from));
+  themeOf(*this).several(g, getLocalBounds().toFloat(), lit.getHeight(), any_ ? lit : Area());
 }
 
 void OneOf::resized() {

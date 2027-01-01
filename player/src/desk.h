@@ -21,9 +21,13 @@ class Desk {
   virtual void change(const std::function<void(Rig &)> &how) = 0;
   // The same, but what's wrong is thrown.
   virtual void attempt(const std::function<void(Rig &)> &how) = 0;
-  virtual int open() const = 0;  // the block chosen: its id, kGuitar or kNothing
+  virtual int open() const = 0;  // the block chosen last, which the views follow: its id, kGuitar or kNothing
+  virtual int marked() const = 0;  // the same, or kNothing when it was let go
   virtual void open(int id) = 0;
-  virtual void pointOut(int id) = 0;  // a card's block or the guitar, in the chain, for a moment, unless it's the one chosen; it isn't chosen by it
+  virtual float inUse(int id) const = 0;  // whether it's the one chosen, 0 to 1 on the way from one to another
+  // A card's block or the guitar, clicked beside its chain: shown there for a moment, unless it's the one
+  // chosen. It isn't chosen by it, unless nothing is.
+  virtual void pointOut(int id) = 0;
   // A new block where its kind nearly always belongs, or, when the chain has its one amp or cab,
   // another in its place. Asks which; for a built-in one, whichever it is, all of those.
   virtual void add(Kind kind) = 0;
@@ -53,5 +57,15 @@ class Desk {
     chooseFiles(wanted, [chosen = std::move(chosen)](const juce::Array<juce::File> &files) { chosen(files[0]); });
   }
 };
+
+// What's always the same for a block, and another's is not: by its name, and how many of that name come before it.
+inline juce::uint64 ownMark(const Rig &rig, const Entry &block) {
+  juce::uint64 before = 0;
+  for (const Entry &each : rig.blocks()) {
+    if (each.id == block.id) break;
+    if (each.name == block.name) before++;
+  }
+  return static_cast<juce::uint64>(block.name.hashCode64()) + before * 0x9e3779b97f4a7c15u;
+}
 
 }  // namespace player

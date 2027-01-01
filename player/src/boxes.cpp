@@ -37,6 +37,8 @@ juce::String missingWords(const Entry &block) {
 
 void Box::refresh() {
   const Entry *block = its();
+  Theme &window = themeOf(*getParentComponent());
+  wearIn(*this, block == nullptr ? window : block->problem.isNotEmpty() ? window.grey() : window.painted(art::lookOf(*block), block->on));
   const juce::String now = block == nullptr ? juce::String()
                                             : juce::String(block->id) + "/" + block->source.checksum + block->source.called + "/" + block->problem +
                                                   (block->global ? "/global" : "");
@@ -156,7 +158,18 @@ void Box::mouseDown(const juce::MouseEvent &e) {
   const Entry *block = its();
   if (block == nullptr) return;
   if (e.mods.isPopupMenu() && dots_ != nullptr) desk_.menu(block->id, *dots_);
-  else if (!e.mods.isPopupMenu()) desk_.pointOut(block->id);  // only the chain chooses
+  else if (!e.mods.isPopupMenu()) desk_.pointOut(block->id);  // only the chain chooses, unless nothing is chosen
+}
+
+void Box::drawGround(juce::Graphics &g) {
+  const Theme &theme = themeOf(*this);
+  const Entry *block = its();
+  const Area all = getLocalBounds().toFloat();
+  const bool wrong = block != nullptr && block->problem.isNotEmpty();
+  theme.panel(g, all, aimed_ ? Theme::kHigh : wrong ? Theme::kWarning : block != nullptr && theme.manner.rises == 0 && desk_.marked() == block->id ? Theme::kAccent : Theme::kLine);
+  if (block == nullptr) return;
+  theme.worn(g, all, {ownMark(desk_.rig(), *block), wrong ? juce::Point<float>() : juce::Point<float>(all.getWidth() - (kind_ == Kind::amp ? kFoot : kCabFoot), 93)});
+  shadows(g, *this);
 }
 
 void Box::paint(juce::Graphics &g) {
@@ -165,7 +178,7 @@ void Box::paint(juce::Graphics &g) {
   const Area all = getLocalBounds().toFloat();
   const juce::String word = kind_ == Kind::amp ? "Amp" : "Cab";
   const bool wrong = block != nullptr && block->problem.isNotEmpty();
-  theme.panel(g, all, aimed_ ? Theme::kHigh : wrong ? Theme::kWarning : block != nullptr && desk_.open() == block->id ? Theme::kAccent : Theme::kLine);
+  drawGround(g);
   if (block == nullptr) {
     theme.write(g, (desk_.rig().global() ? "No global " : "No ") + word.toLowerCase(), theme.title(19, false), Theme::kText2, 24, 36, 300);
     theme.write(g, kind_ == Kind::amp ? "A NAM capture (.nam)" : "An impulse response (.wav)", theme.text(12), Theme::kText2, 24, 64, 340);
@@ -224,15 +237,23 @@ void VolumeBox::resized() {
   mute_.setBounds(getWidth() - 62, 63, 50, 66);  // its button level with the knob
 }
 
-void VolumeBox::paint(juce::Graphics &g) {
+void VolumeBox::drawGround(juce::Graphics &g) {
   const Theme &theme = themeOf(*this);
   theme.panel(g, getLocalBounds().toFloat());
-  theme.write(g, "Amp and cab", theme.text(12), Theme::kText2, 20, 25, 100);
-  theme.rule(g, {0, 42, static_cast<float>(getWidth()), 1});
+  theme.worn(g, getLocalBounds().toFloat(), {2});
+  shadows(g, *this);
 }
 
-void VolumeBox::Mute::paintButton(juce::Graphics &g, bool over, bool) {
-  themeOf(*this).mute(g, {static_cast<float>(getWidth()) / 2, 32}, getToggleState(), over || hasKeyboardFocus(true));
+void VolumeBox::paint(juce::Graphics &g) {
+  const Theme &theme = themeOf(*this);
+  drawGround(g);
+  theme.write(g, "Amp and cab", theme.text(12), Theme::kText2, 20, 25, 100);
+  theme.split(g, {0, 42, static_cast<float>(getWidth()), 1});
+}
+
+void VolumeBox::Mute::paintButton(juce::Graphics &g, bool over, bool down) {
+  press_.to(down ? 1.0f : 0.0f);
+  themeOf(*this).mute(g, {static_cast<float>(getWidth()) / 2, 32}, getToggleState(), over || hasKeyboardFocus(true), press_.at());
 }
 
 }  // namespace player

@@ -35,7 +35,7 @@ class Advanced : public Sheet {
   juce::TextButton back_{"All back to default"};
   OneOf cores_;
   std::unique_ptr<Thrown> low_, seamless_;
-  std::unique_ptr<ThemePicker> themes_;  // none while there's one theme
+  std::unique_ptr<ThemePicker> themes_;
 };
 
 }  // namespace player

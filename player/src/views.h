@@ -23,8 +23,10 @@ struct Seen {
   bool operator==(const Seen &other) const { return in == other.in && after == other.after && main == other.main && says == other.says && look == other.look && lit == other.lit && juce::exactlyEqual(full, other.full); }
 };
 
-class View : public juce::Component, public juce::SettableTooltipClient {
+class View : public juce::Component, public juce::SettableTooltipClient, public Ground {
  public:
+  void drawGround(juce::Graphics &g) override;
+  juce::Rectangle<float> light() const override { return getParentComponent() == nullptr ? juce::Rectangle<float>() : (getParentComponent()->getLocalBounds() - getPosition()).toFloat(); }
   static constexpr int kBar = 40;  // how high it is closed
 
   // `changed`: it was opened, closed or turned to something else.
@@ -132,12 +134,15 @@ class Views : public juce::Component, private juce::Timer {
   void paint(juce::Graphics &g) override;
   const Scope &scope() const { return scope_; }
   const SpectrumView &spectrum() const { return spectrum_; }
+  std::vector<juce::Rectangle<float>> boxes() const;  // each that's drawn here, and where
+  std::function<void()> placed;                       // they've moved
 
  private:
   Seen seen(bool main);
   void timerCallback() override;
   void changed();
   void place();
+  juce::Rectangle<float> rest() const;  // what the two views leave free
   Desk &desk_;
   Chain &chain_;
   int shown_ = kNothing, open_ = kNothing;

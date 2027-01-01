@@ -226,6 +226,7 @@ void EqCurve::paint(juce::Graphics &g) {
 void EqCurve::draw(juce::Graphics &g, Area in) {
   const Theme &theme = themeOf(*this);
   theme.well(g, in);
+  theme.beam(g, lightOver(plot_), in);
   std::vector<float> upright, level;
   across().marks([&](float at, const char *) { upright.push_back(in.getWidth() * at); });
   for (int db = juce::roundToInt(std::ceil(range_.low / step())) * step(); db < range_.high; db += step()) level.push_back(levelOf(db));
@@ -263,6 +264,7 @@ class EqScreen::Box : public juce::Button {
     hertz_.setName(juce::String(handle(band).name) + " Hz");
     db_.setName(juce::String(handle(band).name) + " dB");
     hertz_.onTextChange = [this] { typed(handle(band_).hertz, hertz_); };
+    getProperties().set("one of several", true);
     addAndMakeVisible(hertz_);
     if (handle(band).cuts()) return;
     db_.onTextChange = [this] { typed(handle(band_).db, db_); };
@@ -270,43 +272,44 @@ class EqScreen::Box : public juce::Button {
   }
   using Button::clicked;
   void clicked() override { of_.choose(band_); }
-  void show(const std::vector<Control> &heard, bool chosen, bool line) {
-    line_ = line;
+  void show(const std::vector<Control> &heard, bool chosen) {
     setToggleState(chosen, juce::dontSendNotification);
     const Control &its = heard.at(handle(band_).hertz);
     const bool cuts = handle(band_).cuts();
     put(hertz_, cuts && isOff(its) ? juce::String("Off") : !cuts ? sayHertz(its.at) : its.at < 1000 ? sayHertz(its.at) + " Hz" : sayHertz(its.at).replace("k", " kHz"));
     if (!cuts) put(db_, sayDb(heard.at(handle(band_).db).at));
-    for (Figure *each : {&hertz_, &db_}) {
-      each->setFont(themeOf(*this).figures(line ? 12.0f : 11.0f));
-      each->tint(chosen ? Theme::kText : Theme::kText2);
-    }
+    for (Figure *each : {&hertz_, &db_}) each->tint(chosen ? Theme::kText : Theme::kText2);
     resized();
   }
+  // How far it is from two lines, the figures under the name, to one: first `along`, to each side, then
+  // `up`, so that they never meet on the way.
+  void lie(float along, float up) {
+    along_ = along;
+    up_ = up;
+    for (Figure *each : {&hertz_, &db_}) each->setFont(themeOf(*this).figures(11 + up));
+    resized();
+    repaint();
+  }
   void resized() override {
-    using Side = juce::Justification;
     const bool cuts = handle(band_).cuts();
-    if (line_) {
-      auto all = getLocalBounds().reduced(12, 6);
-      if (!cuts) db_.setBounds(all.removeFromRight(44));
-      hertz_.setBounds(all.removeFromRight(60));
-      hertz_.setJustificationType(Side::centredRight);
-      db_.setJustificationType(Side::centredRight);
-      return;
-    }
-    auto all = getLocalBounds().withTrimmedTop(20).withHeight(15).reduced(3, 0);
-    hertz_.setJustificationType(cuts ? Side::centred : Side::centredRight);
-    db_.setJustificationType(Side::centredLeft);
-    if (cuts) return hertz_.setBounds(all);
-    hertz_.setBounds(all.removeFromLeft(all.getWidth() / 2 - 3));
-    db_.setBounds(all.withTrimmedLeft(5));
+    const float wide = static_cast<float>(getWidth());
+    const juce::Font own = themeOf(*this).figures(12), font = named();
+    const auto said = [](const juce::Font &its, const juce::String &words) { return juce::GlyphArrangement::getStringWidth(its, words); };
+    const float name = said(font, handle(band_).name), hertz = said(own, hertz_.getText());
+    constexpr float kApart = 10;
+    const float line = (wide - name - kApart - hertz - (cuts ? 0 : kApart + said(own, "0.0"))) / 2;
+    name_ = part(wide / 2 - name / 2, line, along_);
+    const float after = line + name + kApart, half = (wide - 6) / 2 - 3;
+    const Area under(3, 20, cuts ? wide - 6 : half, 15), beside(after - 2, 6, hertz + 4, 18);
+    hertz_.setJustificationType(cuts ? juce::Justification::centred : juce::Justification::centredRight);
+    hertz_.setBounds(part(under, beside).toNearestInt());
+    db_.setJustificationType(juce::Justification::centredLeft);
+    db_.setBounds(part(Area(8 + half, 20, half - 2, 15), Area(after + hertz + kApart, 6, 44, 18)).toNearestInt());
   }
   void paintButton(juce::Graphics &g, bool over, bool down) override {
     Theme &theme = themeOf(*this);
     theme.drawButtonBackground(g, *this, {}, over, down);
-    const float wide = static_cast<float>(getWidth());
-    if (line_) theme.write(g, handle(band_).name, theme.text(13), Theme::kText, 12, 19.5f, wide / 2);
-    else theme.centred(g, handle(band_).name, theme.text(12), Theme::kText, wide / 2, 16, wide);
+    theme.write(g, handle(band_).name, named(), Theme::kText, name_, 16 + 3.5f * up_, static_cast<float>(getWidth()));
   }
 
  private:
@@ -319,8 +322,42 @@ class EqScreen::Box : public juce::Button {
   }
   EqScreen &of_;
   const int band_;
-  bool line_ = false;  // its name and figures side by side
+  juce::Font named() const { return themeOf(*this).text(12 + up_); }
+  static float part(float from, float to, float way) { return from + (to - from) * way; }
+  Area part(Area from, Area to) const {
+    return {part(from.getX(), to.getX(), along_), part(from.getY(), to.getY(), up_), part(from.getWidth(), to.getWidth(), along_), part(from.getHeight(), to.getHeight(), up_)};
+  }
+  float along_ = 0, up_ = 0, name_ = 0;  // `name_`: where it begins
   Figure hertz_, db_;
+};
+
+// All of them, in one pill.
+class EqScreen::Bands : public juce::Component {
+ public:
+  explicit Bands(EqScreen &of) {
+    for (size_t k = 0; k < boxes_.size(); k++) addAndMakeVisible(*(boxes_[k] = std::make_unique<Box>(of, static_cast<int>(k))));
+  }
+  void show(const std::vector<Control> &heard, int chosen) {
+    for (size_t k = 0; k < boxes_.size(); k++) boxes_[k]->show(heard, static_cast<int>(k) == chosen);
+    lit_.to(static_cast<float>(chosen));
+  }
+  void lie(float along, float up) { for (const auto &each : boxes_) each->lie(along, up); }
+  void resized() override {
+    const int count = static_cast<int>(boxes_.size());
+    for (int k = 0; k < count; k++) {
+      const int from = k * getWidth() / count;
+      boxes_[static_cast<size_t>(k)]->setBounds(from, 0, (k + 1) * getWidth() / count - from, getHeight());
+    }
+  }
+  void paint(juce::Graphics &g) override {
+    const size_t from = static_cast<size_t>(lit_.at()), to = std::min(from + 1, boxes_.size() - 1);
+    const Area lit = between(*boxes_[from], *boxes_[to], lit_.at() - static_cast<float>(from));
+    themeOf(*this).several(g, getLocalBounds().toFloat(), lit.getHeight(), lit);
+  }
+
+ private:
+  std::array<std::unique_ptr<Box>, Eq::kBands.size()> boxes_;
+  Slide lit_{*this};
 };
 
 // ---- all of it ----
@@ -346,7 +383,7 @@ EqScreen::EqScreen(EqOwner &owner, Where where, std::function<void()> expand)
   levers_[2] = onOff("Full range", "20 Hz to 20 kHz, for hum and fizz. Off: 50 Hz to 10 kHz, where a guitar is", view.wide, [this](bool on) { show([on](EqView &its) { its.wide = on; }); });
   flat_.setTooltip("Every band flat, to compare; pressed again, as it was. Hold it to reset the EQ, its Level too");
   addAndMakeVisible(curve_);
-  for (int k = 0; k < static_cast<int>(boxes_.size()); k++) addAndMakeVisible(*(boxes_[static_cast<size_t>(k)] = std::make_unique<Box>(*this, k)));
+  addAndMakeVisible(*(bands_ = std::make_unique<Bands>(*this)));
   for (const auto &each : levers_) {
     for (juce::Component *button : each->getChildren()) button->setTitle("EQ: " + each->getName());  // the spectrum at the right has the same
     addAndMakeVisible(*each);
@@ -381,11 +418,11 @@ void EqScreen::show(const std::function<void(EqView &)> &how) {
 }
 
 void EqScreen::refresh(bool expanded) {
-  if (std::exchange(expanded_, expanded) != expanded) resized();
+  expanded_ = expanded;
   const std::vector<Control> &set = owner_.controls();
   const bool flat = set.at(Eq::flat).at > .5;
   const std::vector<Control> heard = flat ? Eq::flattened(set) : set;
-  for (int k = 0; k < static_cast<int>(boxes_.size()); k++) boxes_[static_cast<size_t>(k)]->show(heard, k == chosen_, expanded_);
+  bands_->show(heard, chosen_);
   const EqView view = owner_.view();
   levers_[0]->show(view.spectrum);
   levers_[1]->show(view.peaks);
@@ -401,8 +438,16 @@ void EqScreen::refresh(bool expanded) {
 Area EqScreen::plot() const {
   const float wide = static_cast<float>(getWidth()), high = static_cast<float>(getHeight());
   if (where_ == Where::window) return {46, 80, wide - 146, high - 164};
-  return {42, 58, wide - 232, high - 58 - (expanded_ ? 64.0f : 72.0f)};
+  return {42, 58, wide - 232, high - 58 - 72 + 8 * up()};
 }
+
+// A band's name and figures are side by side where there's room. By the width alone, so that they go there
+// as the card grows.
+float EqScreen::gone(float from, float to) const {
+  const float each = (static_cast<float>(getWidth()) - 232) / 5, t = where_ == Where::window ? 0 : std::clamp((each - from) / (to - from), 0.0f, 1.0f);
+  return t * t * (3 - 2 * t);
+}
+float EqScreen::up() const { return gone(132, 182); }
 
 float EqScreen::faderAt() const { return static_cast<float>(getWidth()) - (where_ == Where::window ? 58.0f : 146.0f); }
 
@@ -412,10 +457,8 @@ void EqScreen::resized() {
   const float wide = static_cast<float>(getWidth());
   const Area in = plot();
   curve_.setBounds(Area(in.getX() - EqCurve::kBefore, in.getY(), in.getWidth() + EqCurve::kBefore, in.getHeight() + EqCurve::kUnder).toNearestInt());
-  constexpr float kApart = 6;
-  const float each = (in.getWidth() - 4 * kApart) / 5, top = in.getBottom() + (expanded_ ? 22.0f : 24.0f);
-  for (size_t k = 0; k < boxes_.size(); k++)
-    boxes_[k]->setBounds(Area(in.getX() + static_cast<float>(k) * (each + kApart), top, each, expanded_ ? 30.0f : 38.0f).toNearestInt());
+  bands_->setBounds(in.withY(in.getBottom() + 24 - 2 * up()).withHeight(38 - 8 * up()).toNearestInt());
+  bands_->lie(gone(98, 142), up());
   flat_.setBounds(card ? juce::Rectangle<int>(184, 17, 56, 28) : juce::Rectangle<int>(216, 8, 56, 28));
   lineUp({levers_[0].get(), levers_[1].get(), levers_[2].get()}, wide - (expand_ != nullptr ? 60.0f : card ? 28.0f : 104.0f), card ? 31.0f : 22.0f);
   if (expand_ != nullptr) expand_->setBounds(Area(wide - 46, 17, 28, 28).toNearestInt());

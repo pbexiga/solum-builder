@@ -179,6 +179,10 @@ void Panel::begin() {
 
 void Panel::refresh() {
   const Entry *block = its();
+  Theme &window = themeOf(*getParentComponent());
+  if (block == nullptr) wearIn(*this, id_ == kGuitar ? window.grey() : window);
+  else if (block->kind == Kind::eq || block->problem.isNotEmpty() || desk_.rig().muted(id_)) wearIn(*this, window.grey());
+  else wearIn(*this, window.painted(art::lookOf(*block), block->on));
   const juce::String now = juce::String(id_) +
                            (block == nullptr ? juce::String(desk_.rig().blocks().empty() ? "empty" : "")
                                              : "/" + block->source.called + "/" + block->problem +
@@ -202,6 +206,7 @@ void Panel::build() {
   strip_ = nullptr;
   pill_ = nullptr;
   pages_.clear();
+  tall_ = false;
   parts_.clear();
   const Entry *block = its();
   if (id_ == kGuitar) buildGuitar();
@@ -331,6 +336,7 @@ void Panel::buildControls(const Entry &block) {
   const int id = id_;
   const std::vector<Page> all = pagesOf(block);
   page_ = std::min(page_, static_cast<int>(all.size()) - 1);
+  tall_ = block.kind == Kind::pedal && all.size() == 1 && !all[0].two && std::none_of(all[0].toggles.begin(), all[0].toggles.end(), [](const Page::Toggle &each) { return each.beside; });
   const std::vector<Page::Foot> &feet = all[0].feet;
   // one page has the whole width; several stop short of the footswitches
   const float end = all.size() == 1 ? kPanelWide : feet.empty() ? kFootX - 50 : feet[0].x - feet[0].width / 2;
@@ -584,7 +590,18 @@ void Panel::title(juce::Graphics &g, const juce::String &name, const juce::Strin
   while (size > 22 && juce::GlyphArrangement::getStringWidth(theme.title(size), name) > width) size--;
   theme.write(g, name, theme.title(size), Theme::kText, 34, 45, width);
   theme.write(g, under, theme.text(13), colour, 35, 69, below);
-  theme.rule(g, {0, kTitleHigh, kPanelWide, 1});
+  theme.split(g, {0, kTitleHigh, kPanelWide, 1});
+}
+
+void Panel::drawGround(juce::Graphics &g) {
+  const Theme &theme = themeOf(*this);
+  const Entry *block = its();
+  const Area all = getLocalBounds().toFloat();
+  const bool muted = desk_.rig().muted(id_), wrong = block != nullptr && (block->problem.isNotEmpty() || muted);
+  theme.panel(g, all, wrong ? muted ? Theme::kError : Theme::kWarning : Theme::kLine);
+  if (block == nullptr && id_ != kGuitar) return;
+  theme.worn(g, all, {block == nullptr ? 1 : ownMark(desk_.rig(), *block), block == nullptr || wrong ? juce::Point<float>() : juce::Point<float>(all.getWidth() - (kPanelWide - kFootX), 189 + extra() / 2), {}, light()});
+  shadows(g, *this);
 }
 
 void Panel::paint(juce::Graphics &g) {
@@ -593,8 +610,7 @@ void Panel::paint(juce::Graphics &g) {
   const bool muted = desk_.rig().muted(id_);
   const Area all = getLocalBounds().toFloat();
   const bool wrong = block != nullptr && (block->problem.isNotEmpty() || muted);
-  const Theme::Tone mark = muted ? Theme::kError : Theme::kWarning;
-  theme.panel(g, all, wrong ? mark : Theme::kLine);
+  drawGround(g);
   if (id_ == kGuitar) return paintGuitar(g);
   if (block == nullptr) return paintNothing(g);
 
@@ -604,14 +620,14 @@ void Panel::paint(juce::Graphics &g) {
   if (eq_ != nullptr) {  // its curve has the title's room
     theme.write(g, shortName(block->name), theme.title(30), Theme::kText, 34, 41, 50);
     theme.write(g, typeOf(*block), theme.text(13), colour, 92, 41, 80);
-  } else art::engrave(g, {330, 8, kPanelWide - 1 - 330, 76}, look, colour.withMultipliedAlpha(lit ? 1.0f : .45f));
+  } else art::engrave(g, {330, theme.manner.artTop, kPanelWide - theme.manner.artEnds - 330, tall_ ? theme.manner.tallArt : theme.manner.artHigh}, look, colour.withMultipliedAlpha(lit ? 1.0f : .45f));
   if (eq_ == nullptr) title(g, shortName(block->name), typeOf(*block), colour, kTitleWide,
         fed_ != nullptr && fed_->isVisible() ? static_cast<float>(fed_->getX()) - kApart - 35 + 1 : kTitleWide);
 
   if (wrong) {
     const juce::String sign = juce::String::charToString(0x25b2) + " ";
     theme.write(g, sign + (muted ? "Muted" : block->missing ? "File not found" : "Can't be played"),
-                theme.text(13), mark, 34, 126, 640);
+                theme.text(13), muted ? Theme::kError : Theme::kWarning, 34, 126, 640);
     juce::AttributedString why(muted ? "The engine can't follow this pedal as it's set. No sound gets through it. Turn "
                                        "one of its knobs back, start it again, or remove it."
                                : block->missing ? block->source.called +
@@ -624,7 +640,7 @@ void Panel::paint(juce::Graphics &g) {
     why.draw(g, {34, 140, kPanelWide - 68, 60});
     return;
   }
-  theme.rule(g, {0, all.getBottom() - kFootHigh, all.getWidth(), 1});
+  theme.split(g, {0, all.getBottom() - kFootHigh, all.getWidth(), 1});
   if (block->kind == Kind::reverb) theme.rule(g, {kTypesEnd, 110 + extra() / 2, 1, 180});
   if (block->kind == Kind::delay) theme.rule(g, {272, 110 + extra() / 2, 1, 180});
 }

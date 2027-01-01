@@ -580,6 +580,10 @@ void OneOf::show(int which) {
     buttons_[k]->setToggleState(static_cast<int>(k) == which, juce::dontSendNotification);
 }
 
+void OneOf::paint(juce::Graphics &g) {
+  if (!buttons_.empty()) themeOf(*this).several(g, getLocalBounds().toFloat(), static_cast<float>(buttons_.front()->getHeight()));
+}
+
 void OneOf::resized() {
   const int count = static_cast<int>(buttons_.size());
   if (down_) {

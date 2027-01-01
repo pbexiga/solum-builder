@@ -1,5 +1,5 @@
 // Every colour, letter and shape of the window (docs/DESIGN.md): what's where is not its business,
-// so another theme is another one of these. Classic: thin lines, corners of 4.
+// so another theme is another one of these. Classic: thin lines, round corners.
 #pragma once
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -20,7 +20,7 @@ class Theme : public juce::LookAndFeel_V4 {
   // What one theme has different from another, besides how it draws.
   struct Manner {
     std::array<juce::uint32, kTones> colours;  // by Tone
-    float corner;
+    float corner, slotCorner, tileCorner;  // of boxes and buttons, of a switch's slot, and of a tile 52 wide
     double opens, closes;  // how long the window under the + takes to come and go, and the glass behind any, in seconds
     double viewSlides;     // a view closing or opening, and the EQ made larger, in seconds
     float stillArt;        // how strong the art is where both views are closed
@@ -68,6 +68,7 @@ class Theme : public juce::LookAndFeel_V4 {
   void hung(juce::Graphics &g, juce::Rectangle<float> area, const juce::String &name, float in) const;
   void capitals(juce::Graphics &g, const juce::String &words, float size, float x, float y, float width) const;
   void picture(juce::Graphics &g, juce::Rectangle<float> area, const juce::Image &of, bool chosen, bool over) const;  // one to pick
+  void several(juce::Graphics &g, juce::Rectangle<float> area, float each) const;  // behind buttons of which one is chosen, each so high: one long pill
   void rule(juce::Graphics &g, juce::Rectangle<float> area) const;  // a line between two parts, lying or upright
   void band(juce::Graphics &g, juce::Rectangle<float> area) const;  // behind the chain, edge to edge
   void foot(juce::Graphics &g, juce::Rectangle<float> area) const;  // behind the line along the bottom
@@ -124,6 +125,8 @@ class Theme : public juce::LookAndFeel_V4 {
   void drawButtonBackground(juce::Graphics &, juce::Button &, const juce::Colour &, bool over,
                             bool down) override;
   void drawButtonText(juce::Graphics &, juce::TextButton &, bool over, bool down) override;
+  void fillTextEditorBackground(juce::Graphics &, int width, int height, juce::TextEditor &) override;
+  void drawTextEditorOutline(juce::Graphics &, int width, int height, juce::TextEditor &) override;
   juce::Font getTextButtonFont(juce::TextButton &, int height) override;
   juce::Font getPopupMenuFont() override { return text(13); }
 

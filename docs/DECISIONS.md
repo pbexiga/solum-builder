@@ -4015,3 +4015,10 @@ Enamel and River change colours, shapes and motion, never places or words, so ne
 - **Kept on the computer, in no preset,** by the theme's name; a name that's gone gives Classic.
 - **Nothing of it shows while there's one theme** (`themes()` has one): *Advanced* is as high as it was.
 *Alternatives:* plain buttons with the names, in *Advanced* or in the bottom line (they don't say what you'd get, and what's behind *Advanced* is blurred); the pictures cut to the chain and the pedal (the amp's and cab's colours are then left out).
+
+**D-1065 — Classic has round corners, and its switches keep square ones** (2027-01-01) `project` `look`
+The user saw a made-up theme of the tests, Classic with corners of 12 in place of 4, and liked it better.
+- **Boxes, windows, buttons and lists have corners of 12; a switch's slot keeps 4** (`Manner::corner`, `slotCorner`): in a rounder slot the lever's own corners stick out.
+- **Buttons of which one is chosen are one long pill,** the chosen part lit in it (`Theme::several`), lying or upright: with round corners each by itself looked like a string of beads.
+- **A tile has corners of 10 of its 52** (`tileCorner`, before 6), and a line to type in is round like a button.
+- **Classic itself changes,** it isn't a fourth theme: the two are too alike to be a choice, and Enamel and River are round too.

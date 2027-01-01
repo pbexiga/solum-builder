@@ -203,6 +203,7 @@ class OneOf : public juce::Component {
   void show(int which);
   juce::TextButton &button(int which) { return *buttons_[static_cast<size_t>(which)]; }
   void even() { even_ = true; }  // the same width each, too
+  void paint(juce::Graphics &g) override;
   void resized() override;  // widths by their words, across; the same height each, down
 
  private:

@@ -12,7 +12,7 @@ using Area = juce::Rectangle<float>;
 const Theme::Manner Theme::kClassic{
     {0xff1e1e1b, 0xff262622, 0xff2f2f2b, 0xff3d4145, 0xff565a5c, 0xfff0ede8, 0xff9da8b0, 0xff868e94,
      0xff8b7d5e, 0xffb3a47e, 0xff2c3d4f, 0xff141412, 0xff30302b, 0xff7fa07a, 0xffc9a24a, 0xffcf7466},
-    4, .12, .10, .16, .26f};
+    12, 4, 10, .12, .10, .16, .26f};
 
 Theme::Theme(const Manner &its)
     : manner(its), light_(juce::Typeface::createSystemTypefaceFor(LookData::FahkwangLight_ttf,
@@ -186,13 +186,13 @@ void Theme::wire(juce::Graphics &g, const juce::Path &path) const {
 
 void Theme::tile(juce::Graphics &g, juce::Rectangle<float> area, juce::Colour its, bool on, bool framed) const {
   const float part = area.getWidth() / 52;
-  float corner = 6 * part;
+  float corner = manner.tileCorner * part;
   g.setColour(on ? its : colour(kText3));
   if (framed) {
     const float line = 1.8f * part;
     g.drawRoundedRectangle(area.reduced(line / 2), corner, line);
     area = area.reduced(4.6f * part);
-    corner = 3 * part;
+    corner = std::max(2.0f, manner.tileCorner - 4.6f) * part;
   }
   if (on) g.fillRoundedRectangle(area, corner);
   else g.drawRoundedRectangle(area.reduced(.8f), corner, 1.6f);
@@ -203,6 +203,14 @@ void Theme::chosen(juce::Graphics &g, juce::Rectangle<float> area) const {
   g.fillRoundedRectangle(area, manner.corner - 1);
   g.setColour(colour(kAccent));
   g.drawRoundedRectangle(area.reduced(.6f), manner.corner - 1, 1.2f);
+}
+
+void Theme::several(juce::Graphics &g, juce::Rectangle<float> area, float each) const {
+  const float corner = std::min(manner.corner, each / 2);
+  g.setColour(colour(kBack));
+  g.fillRoundedRectangle(area, corner);
+  g.setColour(colour(kLine));
+  g.drawRoundedRectangle(area.reduced(.5f), corner, 1);
 }
 
 void Theme::lamp(juce::Graphics &g, juce::Point<float> centre, bool on) const {
@@ -410,9 +418,9 @@ void Theme::power(juce::Graphics &g, juce::Point<float> centre, bool on, bool ov
 void Theme::lever(juce::Graphics &g, juce::Rectangle<float> slot, int places, int at,
                   bool lit) const {
   g.setColour(colour(kBack));
-  g.fillRoundedRectangle(slot, manner.corner);
+  g.fillRoundedRectangle(slot, manner.slotCorner);
   g.setColour(colour(kEdge));
-  g.drawRoundedRectangle(slot.reduced(.5f), manner.corner, 1);
+  g.drawRoundedRectangle(slot.reduced(.5f), manner.slotCorner, 1);
   g.setColour(colour(lit ? kHigh : kText3));
   if (slot.getWidth() > slot.getHeight()) {
     const juce::Rectangle<float> way = slot.reduced(3.5f, 3);
@@ -550,18 +558,30 @@ void Theme::drawLinearSlider(juce::Graphics &g, int x, int y, int width, int hei
 }
 
 // A button is dark with a thin edge; the one chosen of several is blue with a brass edge; with
-// "quiet" set it's only its words, until the mouse is on it. With "wrong" set they're amber.
+// "quiet" set it's only its words, until the mouse is on it, and so are those not chosen, in the pill
+// of `several`. With "wrong" set they're amber.
 void Theme::drawButtonBackground(juce::Graphics &g, juce::Button &button, const juce::Colour &,
                                  bool over, bool down) {
   const auto area = button.getLocalBounds().toFloat();
-  const bool on = button.getToggleState();
-  if (!button.getProperties()["quiet"]) {
+  const bool on = button.getToggleState(), plain = button.getProperties()["quiet"] || (button.getProperties()["one of several"] && !on);
+  if (!plain) {
     g.setColour(colour(on ? kChosen : down ? kRaised : kBack));
     g.fillRoundedRectangle(area, manner.corner);
     g.setColour(colour(on ? kAccent : over && button.isEnabled() ? kEdge : kLine));
     g.drawRoundedRectangle(area.reduced(.5f), manner.corner, 1);
   }
   if (button.hasKeyboardFocus(true)) focus(g, area);
+}
+
+void Theme::fillTextEditorBackground(juce::Graphics &g, int width, int height, juce::TextEditor &line) {
+  g.setColour(line.findColour(juce::TextEditor::backgroundColourId));
+  g.fillRoundedRectangle(juce::Rectangle<int>(width, height).toFloat(), manner.corner);
+}
+
+void Theme::drawTextEditorOutline(juce::Graphics &g, int width, int height, juce::TextEditor &line) {
+  const bool typing = line.hasKeyboardFocus(true) && !line.isReadOnly();
+  g.setColour(line.findColour(typing ? juce::TextEditor::focusedOutlineColourId : juce::TextEditor::outlineColourId));
+  g.drawRoundedRectangle(juce::Rectangle<int>(width, height).toFloat().reduced(typing ? .75f : .5f), manner.corner, typing ? 1.5f : 1.0f);
 }
 
 void Theme::drawButtonText(juce::Graphics &g, juce::TextButton &button, bool over, bool) {

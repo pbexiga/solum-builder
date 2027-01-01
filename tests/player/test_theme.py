@@ -62,7 +62,7 @@ def test_a_theme_put_on_with_a_window_open_is_as_if_it_had_been_there(me: Player
 
 def worn(said: dict[str, object]) -> list[str]:
     """Which theme's card is lit, of those offered."""
-    offered = ("Classic", "Inverse", "Round")
+    offered = ("Classic", "Inverse", "Square")
     parts = [p for p in said["parts"] if p["is"] == "button" and p["name"] in offered]  # type: ignore[attr-defined]
     return [p["name"] for p in parts if p.get("lit")]
 
@@ -75,10 +75,10 @@ def test_one_theme_is_nothing_to_pick(me: Player) -> None:
 def test_a_theme_picked_is_put_on_and_kept_on_this_computer(me: Player) -> None:
     come = ("--themes", "--press=Advanced")
     first = me.start(*come)
-    assert [b for b in me.buttons() if b in ("Classic", "Inverse", "Round")] == [
+    assert [b for b in me.buttons() if b in ("Classic", "Inverse", "Square")] == [
         "Classic",
         "Inverse",
-        "Round",
+        "Square",
     ]
     assert worn(first) == ["Classic"]
     picked = me.start(*come, "--press=Inverse")
@@ -98,7 +98,7 @@ def test_a_theme_that_isnt_there_any_more_gives_classic(me: Player) -> None:
 def test_the_themes_are_in_the_middle_of_what_the_words_leave(me: Player) -> None:
     said = me.start("--size=1280x780", "--themes", "--press=Advanced")
     area = {p["name"]: p["area"] for p in said["parts"] if p["is"] == "button"}
-    left, right = area["Classic"][0], area["Round"][2]
+    left, right = area["Classic"][0], area["Square"][2]
     edge = 1280 - 28  # Advanced's own right edge
     words = edge - 880 + 24 + 125  # where "Stays on this computer." ends
     before, after = left - words, edge - right

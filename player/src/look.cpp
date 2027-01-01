@@ -106,13 +106,13 @@ juce::Image drawn(const juce::PopupMenu &menu, juce::LookAndFeel &look) {
 std::unique_ptr<player::Theme> inverse() {
   player::Theme::Manner manner = player::Theme::kClassic;
   for (juce::uint32 &each : manner.colours) each ^= 0xffffff;
-  manner.corner = 12;
+  manner.corner = 4;
   return std::make_unique<player::Theme>(manner);
 }
 
-std::unique_ptr<player::Theme> round() {
+std::unique_ptr<player::Theme> square() {
   player::Theme::Manner manner = player::Theme::kClassic;
-  manner.corner = 12;
+  manner.corner = 4;
   return std::make_unique<player::Theme>(manner);
 }
 
@@ -153,7 +153,7 @@ int run(const juce::ArgumentList &args) {
   if (args.containsOption("--themes")) {
     const juce::Image any = player::themes().front().picture;
     player::themes().push_back({"Inverse", "Every colour turned round", inverse, any});
-    player::themes().push_back({"Round", "Classic with round corners", round, any});
+    player::themes().push_back({"Square", "Classic with square corners", square, any});
   }
   player::Main window(settings, sound, real || args.containsOption("--card") ? &cards : nullptr, home.getChildFile("Solum Player"));
   // no system windows: a menu's line, and a file, are the next ones given

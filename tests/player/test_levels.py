@@ -83,7 +83,7 @@ def test_nor_does_anything_on_the_large_card(tmp_path: Path) -> None:
 def test_a_right_click_on_a_card_is_its_menu(tmp_path: Path) -> None:
     said = look_at(tmp_path, both(tmp_path), f"--right-click={AMP}")
     assert said["pointed"] == [0]
-    assert len(said["menus"]) == 1 and "Take out" in said["menus"][0]
+    assert len(said["menus"]) == 1 and "Remove" in said["menus"][0]
 
 
 def levels(folder: Path, blocks: list[Json], *options: str, **more: Any) -> Json:

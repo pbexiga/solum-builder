@@ -143,7 +143,6 @@ Main::Main(juce::PropertiesFile &settings, Sound &sound, juce::AudioDeviceManage
       tuner_(sound.rig.chain, settings, [this] { hush(); refresh(); }) {
   setLookAndFeel(&theme_);
   juce::LookAndFeel::setDefaultLookAndFeel(&theme_);  // for the menus and what's asked
-  for (juce::TextButton *each : {&card_, &advanced_}) each->getProperties().set("quiet", true);
   name_.getProperties().set("list", true);
   name_.setTooltip("Your presets");
   name_.onClick = [this] { presets_.toggleList(); };
@@ -156,9 +155,14 @@ Main::Main(juce::PropertiesFile &settings, Sound &sound, juce::AudioDeviceManage
   tune_.onClick = [this] { tuner_.open(true); };
   status_.askedDelay = [this] { delay_.open(true); };
   addAndMakeVisible(all_);
-  for (juce::Component *part : std::initializer_list<juce::Component *>{&name_, &save_, &tune_, &global_, &card_, &advanced_, &chain_, &views_, &panel_, &amp_, &cab_, &volume_, &status_})
-    all_.addAndMakeVisible(part);
-  for (juce::Component *over : std::initializer_list<juce::Component *>{&adding_, &delay_, &globalEq_, &tuner_, &presets_.list, &presets_.sheets}) all_.addChildComponent(over);
+  for (juce::Component *part : std::initializer_list<juce::Component *>{&name_, &save_, &tune_, &global_, &card_, &advanced_, &parts_}) all_.addAndMakeVisible(part);
+  for (juce::Component *part : std::initializer_list<juce::Component *>{&chain_, &views_, &panel_, &amp_, &cab_, &volume_, &status_}) parts_.addAndMakeVisible(part);
+  all_.addChildComponent(glass_);
+  for (juce::Component *over : overs()) {
+    all_.addChildComponent(over);
+    over->addComponentListener(this);
+  }
+  presets_.sheets.changed = [this] { cover(); };
 
   Rig &rig = sound_.rig;
   rig.chain.setInterfaceLevel(settings_.getDoubleValue(kInterface, kInterfaceDbu));
@@ -181,6 +185,8 @@ Main::Main(juce::PropertiesFile &settings, Sound &sound, juce::AudioDeviceManage
 
 Main::~Main() {
   stopTimer();
+  for (juce::Component *over : overs()) over->removeComponentListener(this);
+  presets_.sheets.changed = nullptr;
   remember();
   cards_.reset();
   juce::LookAndFeel::setDefaultLookAndFeel(nullptr);
@@ -198,19 +204,19 @@ void Main::resized() {
 void Main::place() {
   const float wide = static_cast<float>(all_.getWidth()), high = static_cast<float>(all_.getHeight());
   const auto put = [](juce::Component &part, Area area) { part.setBounds(area.toNearestInt()); };
-  put(tune_, {wide - 385, 12, 68, 30});
-  put(global_, {wide - 307, 12, 104, 30});
-  put(card_, {wide - 190, 12, 90, 30});
+  put(tune_, {wide - 384, 12, 68, 30});
+  put(global_, {wide - 308, 12, 104, 30});
+  put(card_, {wide - 196, 12, 90, 30});
   put(advanced_, {wide - 98, 12, 82, 30});
   const float named = std::min(260.0f, juce::GlyphArrangement::getStringWidth(theme_.text(13), name_.getButtonText()) + 44);
   put(name_, {263, 13, named, 28});
   const float marked = mark_.isEmpty() ? 0 : juce::GlyphArrangement::getStringWidth(theme_.text(12), mark_) + 26;
   put(save_, {263 + named + 10 + marked, 13, 56, 28});
-  for (juce::Component *over : std::initializer_list<juce::Component *>{&delay_, &globalEq_, &tuner_, &presets_.list, &presets_.sheets}) put(*over, {0, 0, wide, high});
+  put(parts_, {0, 0, wide, high});
+  for (juce::Component *over : overs()) put(*over, {0, 0, wide, high});
   put(chain_, {0, kTop, wide, kBar});
   const float top = kTop + kBar + kGap, boxes = high - kStatus - kGap - kBoxes;
-  put(adding_, {0, 0, wide, high});
-  adding_.hang(chain_.plus().x, {0, kTop + kBar, wide, high - kStatus - kTop - kBar});
+  adding_.hang(chain_.plus().x, juce::roundToInt(kTop + kBar));
   for (juce::Component *part : std::initializer_list<juce::Component *>{&amp_, &cab_, &volume_}) part->setVisible(!empty());
   views_.setVisible(!empty() && !expanded());
   if (empty()) put(panel_, {kEdge, top, wide - 2 * kEdge, high - kStatus - kGap - top});
@@ -225,6 +231,41 @@ void Main::place() {
   delay_.hang({466, status_.getY() - 6});
   tuner_.hang(tune_.getBounds().getCentreX(), juce::roundToInt(kTop));
   globalEq_.hang({all_.getWidth() - juce::roundToInt(kEdge), juce::roundToInt(kTop)});
+  cover();
+}
+
+// The top bar stays clear, as what hangs there hangs from its buttons, and so does the bottom line; the
+// chain too while a block is added, to show where it goes.
+void Main::cover() {
+  const juce::Component *front = nullptr;
+  for (juce::Component *each : all_.getChildren())
+    for (const juce::Component *over : overs())
+      if (each == over && isOpen(*over)) front = over;
+  light(name_, front == &presets_.list);
+  light(card_, presets_.sheets.has(soundCardOpen_));
+  light(advanced_, presets_.sheets.has(advancedOpen_));
+  if (front == nullptr) return glass_.uncover();
+  glass_.toBehind(const_cast<juce::Component *>(front));
+  const int top = juce::roundToInt(front == &adding_ ? kTop + kBar : kTop), foot = juce::roundToInt(kStatus);
+  glass_.cover(all_.getLocalBounds().withTrimmedTop(top).withTrimmedBottom(foot));
+}
+
+void Main::drawBehind(juce::Graphics &g) {
+  g.fillAll(juce::Colour(Theme::kBack));
+  const auto draw = [&g](juce::Component &its) {
+    const juce::Graphics::ScopedSaveState kept(g);
+    g.setOrigin(its.getPosition());
+    its.paintEntireComponent(g, false);
+  };
+  draw(parts_);
+  juce::Component *last = nullptr;  // the one in front, which isn't behind itself
+  for (juce::Component *each : all_.getChildren())
+    for (juce::Component *over : overs())
+      if (each == over && isOpen(*over)) {
+        if (last != nullptr) draw(*last);
+        last = over;
+      }
+  if (last == &presets_.sheets) presets_.sheets.paintCovered(g);
 }
 
 void Main::paint(juce::Graphics &g) { g.fillAll(juce::Colour(Theme::kBack)); }
@@ -325,7 +366,6 @@ void Main::timerCallback() {
   sound_.rig.tidy();
   showStatus();
   lookAtLoad();
-  lightCard(soundCardOpen_ != nullptr);
   if (soundCardOpen_ != nullptr) soundCardOpen_->look();
   else if (beats_ == 3 && cards_ != nullptr && !presets_.sheets.any() && (starting_ || !cards_->says().plays)) openSoundCard();  // at the start
   if (advancedOpen_ != nullptr) advancedOpen_->refresh();
@@ -394,20 +434,12 @@ void Main::openSoundCard() {
   };
   soundCardOpen_ = sheet.get();
   presets_.sheets.show(std::move(sheet));
-  lightCard(true);
 }
 
-void Main::closeSoundCard() {
-  presets_.sheets.close(soundCardOpen_);
-  lightCard(false);
-}
+void Main::closeSoundCard() { presets_.sheets.close(soundCardOpen_); }
 
-// Its button, while its window hangs from it.
-void Main::lightCard(bool open) {
-  if (open == card_.getToggleState()) return;
-  card_.getProperties().set("quiet", !open);
-  card_.setToggleState(open, juce::dontSendNotification);
-  card_.repaint();
+void Main::light(juce::TextButton &button, bool open) {
+  if (open != button.getToggleState()) button.setToggleState(open, juce::dontSendNotification);
 }
 
 void Main::openAdvanced() {
@@ -418,6 +450,7 @@ void Main::openAdvanced() {
     change([on](Rig &rig) { rig.setLowLatency(on); });
     settings_.setValue(kLowLatency, rig().lowLatency());
   });
+  sheet->hang({juce::roundToInt(kEdge), juce::roundToInt(kTop)});
   sheet->cancelled = [this] { presets_.sheets.close(advancedOpen_); };
   advancedOpen_ = sheet.get();
   presets_.sheets.show(std::move(sheet));
@@ -528,7 +561,6 @@ void Main::menu(int id, juce::Component &at) {
   if (its == nullptr) return;
   const auto does = [this](std::function<void(Rig &)> how) { return [this, how = std::move(how)] { change(how); }; };
   juce::PopupMenu menu;
-  menu.addItem(its->out ? "Put back" : "Take out", does([id, out = !its->out](Rig &rig) { rig.takeOut(id, out); }));
   if (its->kind == Kind::pedal && its->bypass < 0 && its->problem.isEmpty()) {
     juce::PopupMenu bypass;
     bypass.addItem("True bypass", true, !its->buffered, does([id](Rig &rig) { rig.setBuffered(id, false); }));

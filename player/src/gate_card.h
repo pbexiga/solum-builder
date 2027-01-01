@@ -1,4 +1,4 @@
-// The middle of a noise gate's card: whether it's open, and Learn (D-1048). It looks by itself, many
+// The middle of a noise gate's card: whether it's open, and Listen (D-1048). It looks by itself, many
 // times a second, as the lamp goes with the playing.
 #pragma once
 #include "learner.h"
@@ -23,7 +23,7 @@ class GateCard : public juce::Component, private juce::Timer {
   const int id_;
   const std::function<void()> learned_;
   bool lit_ = false;
-  Learner learn_;
+  Learner listen_;
   Words state_{"Closed"}, note_{"", Theme::kText3, 12};
 };
 

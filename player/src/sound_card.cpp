@@ -7,7 +7,7 @@
 namespace player {
 namespace {
 
-constexpr int kWide = 500, kSide = 20, kHead = 44, kBand = 122, kFoot = 52;
+constexpr int kWide = 500, kSide = 20, kHead = Theme::kBand, kBand = 122, kFoot = 52;
 constexpr int kNames = 72;              // the names' column
 constexpr int kList = 32, kButtons = 30, kLevel = 178;  // high
 constexpr int kInLevel = 124;           // from the left to what's beside the level's knob
@@ -313,22 +313,12 @@ void SoundCard::resized() {
 void SoundCard::paint(juce::Graphics &g) {
   const Theme &theme = themeOf(*this);
   const juce::Rectangle<float> all = getLocalBounds().toFloat();
-  theme.sheet(g, all);
-  {
-    const juce::Graphics::ScopedSaveState whole(g);
-    g.reduceClipRegion(1, 1, kWide - 2, kHead - 1);
-    g.setColour(juce::Colour(Theme::kRaised));
-    g.fillRoundedRectangle(all.reduced(1), 3);
-  }
+  theme.hung(g, all, getTitle(), kSide);
   const int level = levelAt();
   g.setColour(juce::Colour(Theme::kLine));
-  for (const int y : {kHead, kHead + kBand, level}) g.fillRect(1, y, kWide - 2, 1);
+  for (const int y : {kHead + kBand, level}) g.fillRect(1, y, kWide - 2, 1);
   if (does_.start) g.fillRect(1, getHeight() - kFoot, kWide - 2, 1);
-  const auto capitals = [&](const juce::String &words, float size, float y) {
-    theme.write(g, words.toUpperCase(), theme.title(size, false).withExtraKerningFactor(.08f), Theme::kText, kSide, y, 260);
-  };
-  capitals(getTitle(), 15, 27);
-  capitals("Guitar level", 13, static_cast<float>(level) + 33);
+  theme.capitals(g, "Guitar level", 13, kSide, static_cast<float>(level) + 33, 260);
   const auto named = [&](const juce::String &words, const juce::Component &what) {
     theme.write(g, words, theme.text(13), Theme::kText2, kSide, static_cast<float>(what.getBounds().getCentreY()) + 4.5f, kNames);
   };

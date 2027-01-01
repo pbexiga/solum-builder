@@ -24,7 +24,7 @@ A preset whose checksum doesn't match, or that isn't exactly so inside, is refus
 | `blocks` | in order, 16 at most: below |
 | `files` | below |
 
-**A block** has its `kind` (`pedal`, `amp`, `cab`, `eq`, `gate`, `delay` or `reverb`), `on`, `out` (taken out), `controls` (each knob's and switch's place by its `ref`) and `file`: its place in `files`, 0 the first. The same file used twice is there once. A pedal also has `bypass` (`true` or `buffered`) and `quality` (`default`, `high fidelity` or `cpu saver`). An EQ, a gate, a delay and a reverb have no file. **An amp or a cab without `file`** is only a place: where the global one stands with this preset (D-1030).
+**A block** has its `kind` (`pedal`, `amp`, `cab`, `eq`, `gate`, `delay` or `reverb`), `on`, `controls` (each knob's and switch's place by its `ref`) and `file`: its place in `files`, 0 the first. The same file used twice is there once. A pedal also has `bypass` (`true` or `buffered`) and `quality` (`default`, `high fidelity` or `cpu saver`). An EQ, a gate, a delay and a reverb have no file. **An amp or a cab without `file`** is only a place: where the global one stands with this preset (D-1030).
 
 **An amp's `controls`:** `input` and `output` in dB, `eq` (its switch: 0 on, 1 off) and its sliders in dB, `eq 80`, `eq 240`, `eq 750`, `eq 2200` and `eq 6600`. **A cab's:** `level` in dB, `low cut` and `high cut` in hertz, off at 20 and 20000. One that isn't there is as it starts: flat, off (D-1032).
 

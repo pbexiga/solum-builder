@@ -85,6 +85,24 @@ void Theme::sheet(juce::Graphics &g, juce::Rectangle<float> area) const {
   g.drawRoundedRectangle(area.reduced(.5f), kCorner, 1);
 }
 
+void Theme::hung(juce::Graphics &g, juce::Rectangle<float> area, const juce::String &name, float in) const {
+  sheet(g, area);
+  const auto band = area.reduced(1).withHeight(kBand - 1);
+  {
+    const juce::Graphics::ScopedSaveState whole(g);
+    g.reduceClipRegion(band.toNearestInt());
+    g.setColour(colour(kRaised));
+    g.fillRoundedRectangle(area.reduced(1), kCorner - 1);
+  }
+  g.setColour(colour(kLine));
+  g.fillRect(band.withTop(band.getBottom()).withHeight(1));
+  capitals(g, name, 15, area.getX() + in, area.getY() + 27, 260);
+}
+
+void Theme::capitals(juce::Graphics &g, const juce::String &words, float size, float x, float y, float width) const {
+  write(g, words.toUpperCase(), title(size, false).withExtraKerningFactor(.08f), kText, x, y, width);
+}
+
 void Theme::window(juce::Graphics &g, juce::Rectangle<float> area) const {
   g.setColour(colour(kRaised));
   g.fillRoundedRectangle(area, kCorner);

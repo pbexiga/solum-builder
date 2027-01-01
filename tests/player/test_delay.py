@@ -149,10 +149,8 @@ def test_with_tails_it_rings_out_when_its_bypassed(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     "events",
     [[{"at": 0, "do": "turn", "block": 1, "control": 5, "to": 0}, OFF],
-     [{"at": 0.5, "do": "out", "block": 1, "to": True}],
-     [OFF | {"at": 0.45}, {"at": 0.5, "do": "turn", "block": 1, "control": 5, "to": 0}],
-     [OFF | {"at": 0.45}, {"at": 0.5, "do": "out", "block": 1, "to": True}]],
-    ids=["without tails", "taken out", "tails off while it rings", "taken out while it rings"],
+     [OFF | {"at": 0.45}, {"at": 0.5, "do": "turn", "block": 1, "control": 5, "to": 0}]],
+    ids=["without tails", "tails off while it rings"],
 )  # fmt: skip
 def test_what_cuts_it(events: list[Json], tmp_path: Path) -> None:
     ours, plain = switched(tmp_path, *events), played(tmp_path, held(), rig(tmp_path))
@@ -207,7 +205,7 @@ def test_between_pedals_your_playing_goes_past_untouched(
     x, saver = quiet(clip(), 0.5), one | {"quality": "cpu saver"}
     its = delay(**(ITS | {"mix": 100, "repeats": 1}))
     late = played(tmp_path, x, rig(tmp_path, saver, its), *options)
-    inside = played(tmp_path, x, rig(tmp_path, one, its, two | {"on": False}, one | {"out": True}),
+    inside = played(tmp_path, x, rig(tmp_path, one, its, two | {"on": False}, one | {"on": False}),
                     *options)  # fmt: skip
     assert loud(inside) == pytest.approx(loud(late), rel=0.05)
 

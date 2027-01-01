@@ -492,8 +492,8 @@ def test_moved_or_switched_the_place_is_the_presets(
     played(tmp_path, clip()[:64], rig(tmp_path, EQ_LOW, EQ_HIGH, events=events), f"--save={path}")
     preset, files = unpacked(path)
     assert files == []
-    assert preset["blocks"][0] == {"kind": "amp", "on": True, "out": False}
-    assert preset["blocks"][-1] == {"kind": "cab", "on": False, "out": False}
+    assert preset["blocks"][0] == {"kind": "amp", "on": True}
+    assert preset["blocks"][-1] == {"kind": "cab", "on": False}
     # opened without Global they aren't there, and the places are kept
     again = tmp_path / "again.solumpreset"
     ours = played(tmp_path, clip(), f"--rig={path}", f"--save={again}")

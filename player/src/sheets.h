@@ -1,5 +1,6 @@
 // Windows inside the window: what asks, tells or lists, over everything else (D-1031).
 #pragma once
+#include <algorithm>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -94,7 +95,6 @@ class Sheet : public juce::Component {
   // Where it hangs from the top, so far from the right; none: it's in the middle.
   void hang(juce::Point<int> corner) { corner_ = corner; }
   std::optional<juce::Point<int>> hung() const { return corner_; }
-  virtual bool dims() const { return !corner_; }  // what's behind it
 
   void resized() override;
   void paint(juce::Graphics &g) override;
@@ -132,6 +132,9 @@ class Sheets : public juce::Component {
   void close(const juce::Component *sheet);  // it, and those over it
   void closeLast();
   bool any() const { return !sheets_.empty(); }
+  bool has(const juce::Component *sheet) const { return std::any_of(sheets_.begin(), sheets_.end(), [&](const auto &each) { return each.get() == sheet; }); }
+  std::function<void()> changed;  // one came or went
+  void paintCovered(juce::Graphics &g);  // those under the last, which aren't shown while it's there
 
   // What went wrong, with nothing to choose.
   void tell(const juce::String &title, const juce::String &words);
@@ -142,7 +145,6 @@ class Sheets : public juce::Component {
             std::function<void(const juce::String &)> done);
 
   void resized() override;
-  void paint(juce::Graphics &g) override;
   void mouseDown(const juce::MouseEvent &e) override;  // beside one that hangs: it's closed
   void childBoundsChanged(juce::Component *) override { resized(); }
 

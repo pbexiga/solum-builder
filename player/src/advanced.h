@@ -20,18 +20,19 @@ class Advanced : public Sheet {
   void paint(juce::Graphics &g) override;
 
  private:
-  class Choice;
   class Pedal;
   void list();
   Desk &desk_;
   Sound &sound_;
-  std::unique_ptr<Choice> high_, saver_;
+  OneOf which_;
+  Words about_{{}, Theme::kText2, 12};  // that one
+  juce::TextButton close_{"Close"};
   Rows rows_;  // the chain's pedals
   std::vector<Pedal *> pedals_;
   Words own_{{}}, now_{{}, Theme::kText2, 12}, seamlessWords_, lowWords_;
   juce::TextButton back_{"All back to default"};
   OneOf cores_;
-  Tick low_{"Low latency"}, seamless_{"Seamless preset changes"};
+  std::unique_ptr<Thrown> low_, seamless_;
 };
 
 }  // namespace player

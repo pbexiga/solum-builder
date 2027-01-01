@@ -10,7 +10,7 @@ namespace {
 // To tune by ear, all of these with a new one's controls.
 constexpr double kOpens = .001;    // seconds from closed to open
 constexpr double kApart = 5;       // dB it opens above where it closes
-constexpr double kAbove = 3;       // dB Learn puts the threshold above the loudest it heard
+constexpr double kAbove = 3;       // dB Listen puts the threshold above the loudest it heard
 constexpr double kHold = .025;     // seconds a peak counts for: longer than a low B's cycle
 constexpr double kLets = .02;      // seconds, the time constant it falls with after that
 constexpr double kSilence = 90;    // dB down, where it goes to nothing

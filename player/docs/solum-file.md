@@ -27,7 +27,7 @@ It's JSON, UTF-8, about 10 KB.
 
 **At most 20 knobs and switches,** footswitches and the circuit's own bypass aside: two pages of the player's card (D-1052). A pedal with more isn't written, and a file with more isn't opened.
 
-**The bypass** is the footswitch called *Bypass*, or the one chosen when the file was written (D-1038). Bypassed is the position called *Bypassed*, else the second. In a file without the field, the player takes a footswitch named *Bypass*, on in its first position.
+**The bypass** is the footswitch called *Bypass*, or the one chosen when the file was written (D-1038). Bypassed is the position called *Bypassed*, else the one chosen then: the one suggested is where the circuit lets the sound through nearest to unchanged, or the second when that doesn't tell (D-1062). A pedal is added to a chain on, whatever `at` its switch has. In a file without the field, the player takes a footswitch named *Bypass*, on in its first position.
 
 **The guitar isn't in it.** The player adds it: a buffered one is `V V_IN <input> 0 0 1`; a pickup is its coil, its cable and its volume pot. They're the player's own, the same for every pedal (`player/data/guitar.json`, which `scripts/player_guitar.py` writes from Solum Builder's pickup guide). So is the filter that takes the real guitar's pickup out.
 

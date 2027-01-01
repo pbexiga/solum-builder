@@ -300,7 +300,6 @@ void Panel::buildBlock(const Entry &block) {
                if (now->bypass >= 0) words.add("Own bypass");
                else if (now->kind == Kind::pedal && now->buffered) words.add("Buffered bypass");
                else if (now->kind == Kind::pedal) words.add("True bypass");
-               its.setEnabled(!now->out);
                its.show(now->on, words);
              });
 
@@ -321,15 +320,6 @@ void Panel::buildBlock(const Entry &block) {
                  const Entry *now = desk_.rig().find(id);
                  its.setVisible(now != nullptr && desk_.rig().saver(*now));
                });
-  juce::TextButton &take = button("Take out", {584, y, 76, 28}, [this, id] {
-    const Entry *now = desk_.rig().find(id);
-    if (now != nullptr) desk_.change([id, out = !now->out](Rig &rig) { rig.takeOut(id, out); });
-  });
-  parts_.back().show = [this, id, &take] {
-    const Entry *now = desk_.rig().find(id);
-    take.setButtonText(now != nullptr && now->out ? "Put back" : "Take out");
-  };
-  take.setTooltip("Out of the chain for a moment, as if it weren't there");
   auto dots = std::make_unique<Dots>();
   dots->onClick = [this, id, &its = *dots] { desk_.menu(id, its); };
   part<Dots>(std::move(dots), [=, this](Dots &its) { its.setBounds(Area(664 + wider(), y + extra(), 28, 28).toNearestInt()); });
@@ -487,9 +477,7 @@ void Panel::buildProblem(const Entry &block) {
     else desk_.replace(id);
   });
   first.setToggleState(true, juce::dontSendNotification);
-  button(muted ? "Take out" : "Remove", {148, 206, 90, 30}, [this, id, muted] {
-    desk_.change([id, muted](Rig &rig) { muted ? rig.takeOut(id, true) : rig.remove(id); });
-  });
+  button("Remove", {148, 206, 90, 30}, [this, id] { desk_.change([id](Rig &rig) { rig.remove(id); }); });
 }
 
 // ---- the guitar ----
@@ -611,7 +599,7 @@ void Panel::paint(juce::Graphics &g) {
   if (block == nullptr) return paintNothing(g);
 
   const art::Look look = art::lookOf(*block);
-  const bool lit = block->on && !block->out && !wrong;
+  const bool lit = block->on && !wrong;
   const juce::Colour colour = lit ? art::colourOf(look) : juce::Colour(Theme::kText3);
   if (eq_ != nullptr) {  // its curve has the title's room
     theme.write(g, shortName(block->name), theme.title(30), Theme::kText, 34, 41, 50);
@@ -625,7 +613,7 @@ void Panel::paint(juce::Graphics &g) {
     theme.write(g, sign + (muted ? "Muted" : block->missing ? "File not found" : "Can't be played"),
                 theme.text(13), mark, 34, 126, 640);
     juce::AttributedString why(muted ? "The engine can't follow this pedal as it's set. No sound gets through it. Turn "
-                                       "one of its knobs back, start it again, or take it out."
+                                       "one of its knobs back, start it again, or remove it."
                                : block->missing ? block->source.called +
                                                       (block->source.file == juce::File() ? juce::String(" isn't in the preset.")
                                                                                           : " was last in " + block->source.file.getParentDirectory().getFullPathName() + ".") +
@@ -640,10 +628,6 @@ void Panel::paint(juce::Graphics &g) {
   g.fillRect(Area(0, all.getBottom() - kFootHigh, all.getWidth(), 1));
   if (block->kind == Kind::reverb) theme.divide(g, kTypesEnd, 110 + extra() / 2, 290 + extra() / 2);
   if (block->kind == Kind::delay) theme.divide(g, 272, 110 + extra() / 2, 290 + extra() / 2);
-  if (block->out) {
-    theme.dashed(g, all.reduced(5), Theme::kText3);
-    theme.write(g, "Taken out: no sound goes through it.", theme.text(12), Theme::kText2, eq_ != nullptr ? kOwnAt : 34, eq_ != nullptr ? all.getBottom() - 22 : kTitleHigh + 20, 400);
-  }
 }
 
 }  // namespace player

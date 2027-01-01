@@ -159,7 +159,7 @@ void AddWindow::open(bool open) {
 void AddWindow::timerCallback() {
   const double now = juce::Time::getMillisecondCounterHiRes(), passed = (now - last_) / 1000;
   last_ = now;
-  way_ = std::clamp(way_ + (open_ ? passed / Theme::kAddOpens : -passed / Theme::kAddCloses), 0.0, 1.0);
+  way_ = std::clamp(way_ + (open_ ? passed / Theme::kOpens : -passed / Theme::kCloses), 0.0, 1.0);
   show();
 }
 
@@ -167,19 +167,11 @@ void AddWindow::show() {
   if (open_ ? way_ >= 1 : way_ <= 0) stopTimer();
   if (!open_ && way_ <= 0) setVisible(false);
   sheet_.setAlpha(static_cast<float>(1 - std::pow(1 - way_, 3)));
-  repaint();
 }
 
-void AddWindow::hang(float x, Area below) {
-  below_ = below;
+void AddWindow::hang(float x, int top) {
   const float wide = static_cast<float>(sheet_.getWidth()), edge = 28;
-  sheet_.setTopLeftPosition(juce::roundToInt(juce::jlimit(edge, below.getWidth() - edge - wide, x - wide / 2)),
-                            juce::roundToInt(below.getY()) + 8);
-}
-
-void AddWindow::paint(juce::Graphics &g) {
-  g.setColour(juce::Colour(Theme::kBack).withAlpha(.45f * sheet_.getAlpha()));
-  g.fillRect(below_);
+  sheet_.setTopLeftPosition(juce::roundToInt(juce::jlimit(edge, static_cast<float>(getWidth()) - edge - wide, x - wide / 2)), top + 8);
 }
 
 void AddWindow::Sheet::paint(juce::Graphics &g) { themeOf(*this).sheet(g, getLocalBounds().toFloat()); }

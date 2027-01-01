@@ -133,14 +133,15 @@ def test_the_amp_and_the_guitar_have_theirs(tmp_path: Path) -> None:
     assert said["scope"]["lines"] == 1 and 0 < max(said["scope"]["after"]) < 0.31 * VOLTS
 
 
-def test_bypassed_there_is_one_line_and_taken_out_none(tmp_path: Path) -> None:
+def test_bypassed_there_is_one_line_and_none_from_a_missing_one(tmp_path: Path) -> None:
     said = views(tmp_path, [{**EQ, "on": False}])
     assert said["scope"]["lines"] == said["spectrum"]["lines"] == 1
     assert 0 < max(said["scope"]["after"]) < 0.31 * VOLTS  # not 6 dB up
-    said = views(tmp_path, [{**EQ, "out": True}])
-    assert "Taken out" in said["scope"]["says"] and said["scope"]["lines"] == 0
+    gone = {"kind": "pedal", "file": "gone.solum"}
+    said = views(tmp_path, [gone])
+    assert "can't be played" in said["scope"]["says"] and said["scope"]["lines"] == 0
     # the main out still has the guitar
-    said = views(tmp_path, [{**EQ, "out": True}], MAIN[0])
+    said = views(tmp_path, [gone], MAIN[0])
     assert said["scope"]["says"] == "" and max(said["scope"]["after"]) > 0
 
 

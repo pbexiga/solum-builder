@@ -30,7 +30,6 @@ class SoundCard : public Sheet, private juce::ChangeListener {
   void fit() override;
   void resized() override;
   void paint(juce::Graphics &g) override;
-  bool dims() const override { return does_.start != nullptr; }  // nothing else can be used yet
 
  private:
   class Band;

@@ -22,7 +22,7 @@ class Box : public juce::Component, public juce::SettableTooltipClient {
 
  private:
   void build(const Entry *its);
-  juce::String said(const Entry &its) const;  // by its name: taken out, global
+  juce::String said(const Entry &its) const;  // by its name, a global one's
   const Entry *its() const { return desk_.rig().first(kind_); }
 
   Desk &desk_;

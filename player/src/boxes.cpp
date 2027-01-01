@@ -53,26 +53,19 @@ void Box::refresh() {
       eq_->show(at);
       for (size_t k = Amp::firstBand; k < turned_.size(); k++) turned_[k]->setAlpha(at > .5 ? kOff : 1.0f);
     }
-    if (on_ != nullptr) {
-      on_->show(block->on, {block->on ? "On" : "Off"});
-      on_->setEnabled(!block->out);
-    }
+    if (on_ != nullptr) on_->show(block->on, {block->on ? "On" : "Bypassed"});
   }
   repaint();
 }
 
 juce::String Box::said(const Entry &block) const {
-  juce::StringArray out;
-  if (block.out) out.add("Taken out");
+  if (!block.global) return {};
   // what it's instead of only where there's room for it: it's in the tooltip too
   const juce::String instead = "Global, instead of " + block.instead;
   const auto wide = [&](const juce::String &words, const juce::Font &font) { return juce::GlyphArrangement::getStringWidth(font, words); };
   const Theme &theme = themeOf(*this);
-  if (block.global)
-    out.add(block.instead.isNotEmpty() && !block.out &&
-                    wide(block.name, theme.title(19, false)) + wide(instead, theme.text(12)) + 140 < static_cast<float>(getWidth())
-                ? instead : juce::String("Global"));
-  return out.joinIntoString(", ");
+  const bool room = wide(block.name, theme.title(19, false)) + wide(instead, theme.text(12)) + 140 < static_cast<float>(getWidth());
+  return block.instead.isNotEmpty() && room ? instead : juce::String("Global");
 }
 
 void Box::build(const Entry *block) {
@@ -177,12 +170,12 @@ void Box::paint(juce::Graphics &g) {
     theme.write(g, kind_ == Kind::amp ? "A NAM capture (.nam)" : "An impulse response (.wav)", theme.text(12), Theme::kText2, 24, 64, 340);
     return;
   }
-  const bool lit = block->on && !block->out && !wrong;
+  const bool lit = block->on && !wrong;
   art::icon(g, Area(44, 44).withCentre({kind_ == Kind::amp ? 38.0f : 37.0f, 30}), art::lookOf(*block), juce::Colour(lit ? Theme::kText2 : Theme::kEdge), 1.75f);
   const juce::Font title = theme.title(19, false), small = theme.text(12);
   const juce::String more = said(*block);
   const float room = all.getWidth() - 62 - 54, wants = more.isEmpty() ? 0 : juce::GlyphArrangement::getStringWidth(small, more) + 14;
-  theme.write(g, block->name, title, block->out ? Theme::kText3 : Theme::kText, 62, 36, room - wants);
+  theme.write(g, block->name, title, Theme::kText, 62, 36, room - wants);
   if (wants > 0) theme.write(g, more, small, Theme::kText2, 62 + room - wants, 35, wants, juce::Justification::right);
   if (wrong) {
     theme.write(g, juce::String::charToString(0x25b2) + (block->missing ? " File not found" : " Can't be played"), theme.text(13),
@@ -201,7 +194,6 @@ void Box::paint(juce::Graphics &g) {
     g.setColour(juce::Colour(Theme::kText2).withAlpha(.55f));
     g.drawDashedLine({kBand - 20, (kBandTop + kBandFoot) / 2, kBand + 4 * kBands + 20, (kBandTop + kBandFoot) / 2}, dashes, 2);
   }
-  if (block->out) theme.dashed(g, all.reduced(5), Theme::kText3);
 }
 
 VolumeBox::VolumeBox(Desk &desk)

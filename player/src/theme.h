@@ -16,8 +16,10 @@ class Theme : public juce::LookAndFeel_V4 {
                                 kCap = 0xff30302b, kOk = 0xff7fa07a, kWarning = 0xffc9a24a,
                                 kError = 0xffcf7466;
 
-  // How long the window under the + takes to come and go, in seconds: it fades.
-  static constexpr double kAddOpens = .12, kAddCloses = .10;
+  // How long the window under the + takes to come and go, and the glass behind any, in seconds: they fade.
+  static constexpr double kOpens = .12, kCloses = .10;
+  // What's behind a window: how far it goes towards kBack, and how blurred it is, in pixels.
+  static constexpr float kGlassFades = .55f, kGlassBlurs = 3;
 
   // How long a tile swells for, pointed out from its card, in seconds, and by how much of its size.
   static constexpr double kSwells = .4;
@@ -46,6 +48,10 @@ class Theme : public juce::LookAndFeel_V4 {
   void window(juce::Graphics &g, juce::Rectangle<float> area) const;  // over everything else
   void card(juce::Graphics &g, juce::Rectangle<float> area, bool over) const;  // a box to pick
   void sheet(juce::Graphics &g, juce::Rectangle<float> area) const;  // what opens over the rest
+  // One that hangs from its button: that, with a band along its top and its name there, `in` from the left.
+  static constexpr int kBand = 44;
+  void hung(juce::Graphics &g, juce::Rectangle<float> area, const juce::String &name, float in) const;
+  void capitals(juce::Graphics &g, const juce::String &words, float size, float x, float y, float width) const;
   void dashed(juce::Graphics &g, juce::Rectangle<float> area, juce::uint32 colour) const;
   void wire(juce::Graphics &g, const juce::Path &path) const;
   // A block's tile: full when it's on, an outline when it isn't.

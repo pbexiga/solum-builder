@@ -219,7 +219,7 @@ void PickBlock::paint(juce::Graphics &g) {
   if (const Entry *its = desk_.rig().find(id_)) {
     const bool heard = its->heard() && its->on;
     theme.lamp(g, {x + 5, y + 7}, heard);
-    theme.write(g, its->problem.isNotEmpty() ? "Not playing" : heard ? "Playing now" : its->out ? "Taken out: not heard" : "Switched off: not heard",
+    theme.write(g, its->problem.isNotEmpty() ? "Not playing" : heard ? "Playing now" : "Bypassed: not heard",
                 theme.text(12), heard ? Theme::kOk : Theme::kText2, x + 17, y + 11, room - 17);
     y += 28;
   }

@@ -37,7 +37,6 @@ struct Entry {
   juce::StringArray types;  // a pedal's
   std::vector<Control> controls;  // where they are now
   bool on = true;        // its footswitch, or its On switch
-  bool out = false;      // taken out: the sound goes past it, whatever `on` says
   bool buffered = false;  // a pedal bypassed: with a buffer, or true bypass
   Quality quality = Quality::usual;  // a pedal's
   EqView view;           // an EQ's
@@ -57,10 +56,10 @@ struct Entry {
   bool reacts() const { return file != nullptr && file->reacts; }
 
   // The circuit's own bypass is in it.
-  bool heard() const { return problem.isEmpty() && !out && (on || bypass >= 0); }
+  bool heard() const { return problem.isEmpty() && (on || bypass >= 0); }
 
   // The sound still goes through it: bypassed, a delay whose Tails are on rings out.
-  bool played() const { return heard() || (problem.isEmpty() && !out && block != nullptr && block->ringsOn()); }
+  bool played() const { return heard() || (problem.isEmpty() && block != nullptr && block->ringsOn()); }
 
   // The global amp or cab, in the place of the preset's own; and that one's name, if it has one.
   bool global = false;
@@ -117,7 +116,6 @@ class Rig {
 
   void turn(int id, size_t control, double place);
   void switchOn(int id, bool on);
-  void takeOut(int id, bool out);
   void setBuffered(int id, bool buffered);
   void setView(int id, const EqView &view);  // an EQ's
   void setQuality(int id, Quality quality);
@@ -135,7 +133,7 @@ class Rig {
   void setVolume(double db);
 
   int loadedBy() const { return loaded_; }  // the pedal that loads the pickup chosen; 0: none
-  // Whether this pedal, where it stands, loads the pickup chosen, or would once it's on and put back.
+  // Whether this pedal, where it stands, loads the pickup chosen, or would once it's on.
   bool loadsFrom(int id) const;
   // Buffered: the pedal that would load a pickup, when its file says it sounds clearly different
   // with one, else null.
@@ -162,8 +160,8 @@ class Rig {
   double share(int id) const;  // of the time a buffer lasts, that the block takes
   void restart(int id);      // from rest, a muted pedal
   bool gateOpen(int id) const;  // a noise gate
-  // A gate's Learn or a delay's Listen: `tidy` puts what it finds where it's to be. `learning`: how far
-  // it is, 0 to 1, or under 0 when it isn't. Switched off or taken out it stops.
+  // A gate's or a delay's Listen: `tidy` puts what it finds where it's to be. `learning`: how far
+  // it is, 0 to 1, or under 0 when it isn't. Switched off it stops.
   void learn(int id, bool on);
   double learning(int id) const;
   int listened(int id) const;  // samples, as Listener has it
@@ -171,7 +169,7 @@ class Rig {
 
   // The global amp and cab (D-1030): a pair of the computer's own, which with the switch on is
   // heard in the place of the preset's. What replaces, turns or removes an amp or a cab is then
-  // done to the pair; where they stand, and whether they're on or out, stays the preset's.
+  // done to the pair; where they stand, and whether they're on, stays the preset's.
   bool global() const { return global_; }
   void setGlobal(bool on, Chain::How how);
   Package pair() const;  // to save: its blocks alone

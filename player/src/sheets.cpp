@@ -5,7 +5,7 @@
 namespace player {
 namespace {
 using Area = juce::Rectangle<float>;
-constexpr int kSide = 24, kTitled = 58, kAnswer = 30, kBar = 54;
+constexpr int kSide = 24, kTitled = 58, kAnswer = 30;
 }  // namespace
 
 // ---- what's in them ----
@@ -210,7 +210,7 @@ Sheets::Sheets() { setVisible(false); }
 
 void Sheets::show(std::unique_ptr<Sheet> sheet) {
   if (sheets_.empty()) before_ = getCurrentlyFocusedComponent();
-  else sheets_.back()->setEnabled(false);
+  else sheets_.back()->setVisible(false);
   Sheet &its = *sheet;
   sheets_.push_back(std::move(sheet));
   addAndMakeVisible(its);
@@ -219,6 +219,7 @@ void Sheets::show(std::unique_ptr<Sheet> sheet) {
   its.fit();
   resized();
   its.begin();
+  if (changed) changed();
 }
 
 void Sheets::close(const juce::Component *sheet) {
@@ -235,10 +236,10 @@ void Sheets::close(const juce::Component *sheet) {
     setVisible(false);
     if (before_ != nullptr && before_->isShowing()) before_->grabKeyboardFocus();
   } else {
-    sheets_.back()->setEnabled(true);
+    sheets_.back()->setVisible(true);
     sheets_.back()->begin();
   }
-  repaint();
+  if (changed) changed();
 }
 
 void Sheets::closeLast() {
@@ -295,10 +296,12 @@ void Sheets::mouseDown(const juce::MouseEvent &) {
   if (!sheets_.empty() && sheets_.back()->hung()) sheets_.back()->cancel();
 }
 
-void Sheets::paint(juce::Graphics &g) {
-  if (std::none_of(sheets_.begin(), sheets_.end(), [](const auto &each) { return each->dims(); })) return;
-  g.setColour(juce::Colour(Theme::kBack).withAlpha(.72f));
-  g.fillRect(getLocalBounds().withTrimmedTop(kBar));
+void Sheets::paintCovered(juce::Graphics &g) {
+  for (size_t k = 0; k + 1 < sheets_.size(); k++) {
+    const juce::Graphics::ScopedSaveState kept(g);
+    g.setOrigin(sheets_[k]->getPosition());
+    sheets_[k]->paintEntireComponent(g, false);
+  }
 }
 
 }  // namespace player

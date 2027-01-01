@@ -128,7 +128,6 @@ void happen(player::Rig &rig, const juce::var &event, const juce::File &folder) 
                                               : player::Quality::usual;
   };
   if (what == "on") rig.switchOn(id, to);
-  else if (what == "out") rig.takeOut(id, to);
   else if (what == "buffered") rig.setBuffered(id, to);
   else if (what == "move") rig.move(id, static_cast<size_t>(static_cast<int>(to)));
   else if (what == "remove") rig.remove(id);

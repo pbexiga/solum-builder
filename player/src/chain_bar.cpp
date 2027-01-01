@@ -79,7 +79,7 @@ class ChainBar::Tile : public juce::Button {
     setDescription(now);
     repaint();
   }
-  static bool switches(const Entry &its) { return !its.out && its.problem.isEmpty(); }  // the double click does something
+  static bool switches(const Entry &its) { return its.problem.isEmpty(); }  // the double click does something
 
   void mouseDrag(const juce::MouseEvent &e) override {
     if (id <= 0 || e.mods.isPopupMenu()) return;
@@ -136,26 +136,24 @@ class ChainBar::Tile : public juce::Button {
   void paintBlock(juce::Graphics &g, const Entry &its, bool over) {
     const Theme &theme = themeOf(*this);
     // one the wire goes round stands inside it
-    const bool passed = its.out || its.problem.isNotEmpty();
+    const bool passed = its.problem.isNotEmpty();
     const float in = passed ? kRoom + kInside : 0;
     const float size = std::min(kTile, bar_.pitch_ - (passed ? 2 * in + 6 : 12));
     const bool pointed = bar_.pointed_ == id;
     const auto box = juce::Rectangle<float>(size, size).withCentre({x(), kWire}).expanded(size * bar_.swelling(id) / 2);
     const art::Look look = art::lookOf(its);
-    const bool muted = bar_.desk_.rig().muted(id), on = its.on && !its.out && its.problem.isEmpty() && !muted;
+    const bool muted = bar_.desk_.rig().muted(id), on = its.on && its.problem.isEmpty() && !muted;
     const juce::uint32 wrong = its.problem.isNotEmpty() ? Theme::kWarning : Theme::kError;
     const auto round = getLocalBounds().toFloat().withTrimmedTop(kOver + kInside).withTrimmedBottom(3).reduced(in, 0);
     if (open()) theme.chosen(g, round);
     const auto dashes = passed && !open() ? round : round.reduced(2);
     if (its.problem.isNotEmpty() || muted) theme.dashed(g, dashes, wrong);
-    else if (its.out) theme.dashed(g, dashes, Theme::kText3);
     theme.tile(g, box, art::colourOf(look), on, builtIn(its.kind));
     art::icon(g, box.reduced(size / 13), look, juce::Colour(on ? Theme::kBack : Theme::kText3));
     if ((over || hasKeyboardFocus(true) || (pointed && calm())) && !open()) theme.focus(g, box.expanded(2));  // the open one is marked already
     const juce::String mark = juce::String::charToString(0x25b2) + " ";
     const juce::String state = its.missing                  ? mark + "Not found"
                                : its.problem.isNotEmpty()   ? mark + "Can't be played"
-                               : its.out                    ? juce::String("Taken out")
                                : muted                      ? mark + "Muted"
                                : !its.on                    ? juce::String("Bypassed")
                                : its.global                 ? juce::String("Global")
@@ -336,7 +334,7 @@ void ChainBar::paint(juce::Graphics &g) {
   path.startNewSubPath(86, kWire);
   const auto passed = [&](size_t at) {
     const Entry *its = at < tiles_.size() ? desk_.rig().find(tiles_[at]->id) : nullptr;
-    return its != nullptr && (its->out || its->problem.isNotEmpty());
+    return its != nullptr && its->problem.isNotEmpty();
   };
   bool over = false;
   for (size_t k = 0; k < tiles_.size() && dragged_ == nullptr; k++) {

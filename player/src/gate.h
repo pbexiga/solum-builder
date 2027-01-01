@@ -30,7 +30,7 @@ class Gate : public Block, public Listener {
 
   bool open() const { return shown_; }  // any thread
 
-  // Learn: it listens for about two seconds, and then has a threshold a little above the loudest it
+  // Listen: it listens for about two seconds, and then has a threshold a little above the loudest it
   // heard.
   void learn() override { listened_ = 0; }
   void forget() override { listened_ = -1; }

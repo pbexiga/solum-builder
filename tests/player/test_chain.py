@@ -82,10 +82,10 @@ def test_pedals_an_amp_and_a_cab_in_any_order(sim: Simulator, tmp_path: Path) ->
     assert_same(played(tmp_path, clip(), rig(tmp_path, *blocks)), volts / OUT)
 
 
-def test_what_is_off_or_taken_out_is_a_wire(sim: Simulator, tmp_path: Path) -> None:
+def test_what_is_off_is_a_wire(sim: Simulator, tmp_path: Path) -> None:
     rat = pedal(sim, "proco-rat", tmp_path)
-    blocks = [rat | {"on": False}, pedal(sim, "ts808", tmp_path), rat | {"out": True},
-              amp() | {"on": False}, speaker(tmp_path) | {"out": True}]  # fmt: skip
+    blocks = [rat | {"on": False}, pedal(sim, "ts808", tmp_path), rat | {"on": False},
+              amp() | {"on": False}, speaker(tmp_path) | {"on": False}]  # fmt: skip
     theirs = through_pedal(sim, "ts808", guitar()) / OUT
     assert_same(played(tmp_path, clip(), rig(tmp_path, *blocks)), theirs)
 
@@ -357,13 +357,13 @@ def test_the_way_changes_under_a_chord(
 
 
 def test_the_first_pedal_that_is_on_loads_the_pickup(sim: Simulator, tmp_path: Path) -> None:
-    """With what's before it bypassed or taken out; the later ones hear the pedal before them."""
+    """With what's before it bypassed; the later ones hear the pedal before them."""
     fuzz, rat = pedal(sim, "fuzz-face", tmp_path), pedal(sim, "proco-rat", tmp_path)
     paf = {"pickup": PAF, "pot": "500k", "volume": 0.8}
     theirs = through_paf(sim, "fuzz-face", clip(), "500k", 0.8)
     alone = played(tmp_path, clip(), rig(tmp_path, fuzz, guitar=paf))
     assert_same(alone, theirs)
-    before = [rat | {"on": False}, rat | {"out": True}]
+    before = [rat | {"on": False}] * 2
     assert_same(played(tmp_path, clip(), rig(tmp_path, *before, fuzz, guitar=paf)), theirs)
     after = played(tmp_path, clip(), rig(tmp_path, fuzz, {"kind": "eq"}, rat, guitar=paf))
     assert_same(after, through_pedal(sim, "proco-rat", theirs * OUT) / OUT)
@@ -465,7 +465,6 @@ def changed(sim: Simulator, folder: Path, what: str) -> tuple[list[Json], list[J
     chain = [ts, klon, eq]
     event, after = {
         "bypass": ({"do": "on", "block": 1, "to": False}, [ts | {"on": False}, klon, eq]),
-        "take out": ({"do": "out", "block": 2, "to": True}, [ts, klon | {"out": True}, eq]),
         "remove": ({"do": "remove", "block": 1}, [klon, eq]),
         "move": ({"do": "move", "block": 1, "to": 2}, [klon, eq, ts]),
         "add": ({"do": "add pedal", "file": fuzz["file"], "to": 1}, [ts, fuzz, klon, eq]),
@@ -484,7 +483,7 @@ def changed(sim: Simulator, folder: Path, what: str) -> tuple[list[Json], list[J
     return chain, [{"at": 0.5} | event], {"blocks": after} | more
 
 
-CHANGES = ["bypass", "take out", "remove", "move", "add", "add an EQ", "duplicate", "replace",
+CHANGES = ["bypass", "remove", "move", "add", "add an EQ", "duplicate", "replace",
            "one pedal's quality", "the chain's quality", "the pickup"]  # fmt: skip
 
 

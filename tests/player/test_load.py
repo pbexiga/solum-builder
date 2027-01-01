@@ -315,7 +315,7 @@ def test_low_latency_is_on_until_its_turned_off_and_remembered(
 def test_delay_says_where_it_comes_from(sim: Simulator, tmp_path: Path) -> None:
     """The card's two parts, the chain's and what they come to; with the details, each block's."""
     ts, rat = pedal(sim, "ts808", tmp_path), pedal(sim, "proco-rat", tmp_path)
-    blocks = [ts, rat, rat | {"quality": "cpu saver"}, ts, ts | {"on": False}, rat | {"out": True},
+    blocks = [ts, rat, rat | {"quality": "cpu saver"}, ts, ts | {"on": False},
               {"kind": "eq"}, {"kind": "pedal", "file": "gone.solum"},
               amp() | {"on": False}]  # fmt: skip
 
@@ -330,7 +330,7 @@ def test_delay_says_where_it_comes_from(sim: Simulator, tmp_path: Path) -> None:
     assert said("--card", "--play=0.2", "--press=Delay")[1:8:2] == sums
     assert said("--press=Delay")[1:8:2] == ["-", "-", "0.12 ms", "0.12 ms"]
     details = said("--card", "--play=0.2", "--press=Delay", "--press=Details")[1::2]
-    each = ["0.06 ms", "Shared", "0 ms", "0.06 ms", "Bypassed", "Taken out", "0 ms", "Not found",
+    each = ["0.06 ms", "Shared", "0 ms", "0.06 ms", "Bypassed", "0 ms", "Not found",
             "Bypassed"]  # fmt: skip
     assert details == [*sums, *each]
 

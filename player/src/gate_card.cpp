@@ -4,16 +4,16 @@ namespace player {
 
 GateCard::GateCard(Desk &desk, int id, std::function<void()> learned)
     : desk_(desk), id_(id), learned_(std::move(learned)),
-      learn_(desk, id, "Learn", "Finds the threshold: it listens for two seconds, and puts it a little above the noise it hears") {
-  for (juce::Component *each : std::initializer_list<juce::Component *>{&learn_, &state_, &note_}) addAndMakeVisible(each);
+      listen_(desk, id, "Listen", "Finds the threshold: it listens for two seconds, and puts it a little above the noise it hears") {
+  for (juce::Component *each : std::initializer_list<juce::Component *>{&listen_, &state_, &note_}) addAndMakeVisible(each);
   startTimerHz(Learner::kLooks);
 }
 
 void GateCard::refresh() {
   const Entry *its = desk_.rig().find(id_);
   if (its == nullptr) return;
-  const bool over = learn_.refresh();
-  if (const juce::String note = learn_.listening() ? "Keep the strings muted." : "Mute the strings, then press it."; note != note_.said()) note_.say(note);
+  const bool over = listen_.refresh();
+  if (const juce::String note = listen_.listening() ? "Keep the strings muted." : "Mute the strings, then press it."; note != note_.said()) note_.say(note);
   const bool open = desk_.rig().gateOpen(id_);
   if (const juce::String state = !its->heard() ? "Off" : open ? "Open" : "Closed"; state != state_.said() || open != lit_) {
     lit_ = open;
@@ -26,7 +26,7 @@ void GateCard::refresh() {
 
 void GateCard::resized() {
   state_.setBounds(18, 0, getWidth() - 18, 18);
-  learn_.setBounds(0, 29, 150, 30);
+  listen_.setBounds(0, 29, 150, 30);
   note_.setBounds(0, 66, getWidth(), 18);
 }
 

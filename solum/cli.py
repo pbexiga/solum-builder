@@ -144,17 +144,18 @@ def _write_player_file(
     path: Path, powered: "Powered", sim: "Simulator", bypass: str | None, saver: bool
 ) -> None:
     from solum.guides import pickup_guide
-    from solum.realtime.bypass import ask_bypass, called_bypass, chosen_bypass
+    from solum.realtime.bypass import ask_bypass, called_bypass, chosen_bypass, flatter
     from solum.realtime.native import load_library
     from solum.realtime.pedal import buffered, compile_pedal, player_file, reacts_to_pickup
 
     circuit = powered.circuit
+    guess = flatter(sim, buffered(circuit))
     if bypass is not None:
-        own = chosen_bypass(circuit, bypass)
+        own = chosen_bypass(circuit, bypass, guess)
     elif _asking():
-        own = ask_bypass(circuit, input, print)
+        own = ask_bypass(circuit, input, print, guess)
     else:  # nobody to ask
-        own = called_bypass(circuit)
+        own = called_bypass(circuit, guess)
     ready = compile_pedal(sim, buffered(circuit))
     reacts = reacts_to_pickup(sim, ready, pickup_guide(load_settings().library_dir))
     pedal = player_file(ready, load_library().version, own, reacts, powered.fixed, saver)

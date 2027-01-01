@@ -416,8 +416,8 @@ void EqScreen::resized() {
   const float each = (in.getWidth() - 4 * kApart) / 5, top = in.getBottom() + (expanded_ ? 22.0f : 24.0f);
   for (size_t k = 0; k < boxes_.size(); k++)
     boxes_[k]->setBounds(Area(in.getX() + static_cast<float>(k) * (each + kApart), top, each, expanded_ ? 30.0f : 38.0f).toNearestInt());
-  flat_.setBounds(card ? juce::Rectangle<int>(184, 17, 56, 28) : juce::Rectangle<int>(216, 18, 56, 28));
-  lineUp({levers_[0].get(), levers_[1].get(), levers_[2].get()}, wide - (expand_ != nullptr ? 60.0f : 28.0f), card ? 31.0f : 32.0f);
+  flat_.setBounds(card ? juce::Rectangle<int>(184, 17, 56, 28) : juce::Rectangle<int>(216, 8, 56, 28));
+  lineUp({levers_[0].get(), levers_[1].get(), levers_[2].get()}, wide - (expand_ != nullptr ? 60.0f : card ? 28.0f : 104.0f), card ? 31.0f : 22.0f);
   if (expand_ != nullptr) expand_->setBounds(Area(wide - 46, 17, 28, 28).toNearestInt());
   level_.place(faderAt(), in.getY() + 20, in.getBottom() - 6, 76);
 }

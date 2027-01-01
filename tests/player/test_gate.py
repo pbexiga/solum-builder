@@ -1,4 +1,4 @@
-"""The noise gate and the EQ's level: what's heard, Learn, and where they're chosen (D-1048,
+"""The noise gate and the EQ's level: what's heard, Listen, and where they're chosen (D-1048,
 D-1049)."""
 
 import json
@@ -97,7 +97,7 @@ def test_it_closes_evenly_in_decibels_in_the_decays_time(tmp_path: Path) -> None
 
 @pytest.mark.parametrize("hertz", [62, 82, 110, 330])
 def test_a_dying_note_doesnt_make_it_flutter(hertz: float, tmp_path: Path) -> None:
-    """With the threshold Learn finds it opens once for a note."""
+    """With the threshold Listen finds it opens once for a note."""
     x = np.concatenate([np.zeros(RATE // 4), note(hertz, 2.75, 4)]) + hiss(3, -90)
     learned = learn(tmp_path, hiss(3, -90))
     ours = played(tmp_path, x, rig(tmp_path, gate(threshold=learned, decay=0.02)))
@@ -173,7 +173,7 @@ def test_the_same_on_any_number_of_cores_and_any_buffer(
     assert np.abs(first - played(tmp_path, notes(), still, "--buffer=37")).max() < 1e-6
 
 
-# ---- Learn ----
+# ---- Listen ----
 
 
 def kept(folder: Path, x: Samples, *blocks: Json, events: list[Json] | None = None) -> Json:
@@ -204,12 +204,11 @@ def test_learn_is_for_the_way_it_goes_now(tmp_path: Path) -> None:
     assert now["threshold"] == -68 and -72 < now["classic threshold"] < -60
 
 
-@pytest.mark.parametrize("what", ["stopped", "off", "taken out", "the other way", "too short"])
+@pytest.mark.parametrize("what", ["stopped", "off", "the other way", "too short"])
 def test_learn_given_up_changes_nothing(what: str, tmp_path: Path) -> None:
     event = {
         "stopped": {"do": "learn", "block": 1, "to": False},
         "off": {"do": "on", "block": 1, "to": False},
-        "taken out": {"do": "out", "block": 1, "to": True},
         "the other way": {"do": "turn", "block": 1, "control": 0, "to": 1},
         "too short": {"do": "volume", "to": 0},
     }[what]
@@ -291,24 +290,24 @@ def test_the_knobs_are_those_of_the_way_it_goes(tmp_path: Path) -> None:
 
 def test_learn_on_the_card(tmp_path: Path) -> None:
     blocks, card = [gate(), amp()], ["--card", CARD]
-    parts, _ = look(tmp_path, blocks, *card, "--press=Learn", "--play=.5")
+    parts, _ = look(tmp_path, blocks, *card, "--press=Listen", "--play=.5")
     assert "Listening..." in {p["name"] for p in parts} and "Keep the strings muted." in words(
         parts
     )
-    parts, now = look(tmp_path, blocks, *card, "--press=Learn", "--play=3")
-    assert "Learn" in {p["name"] for p in parts}
+    parts, now = look(tmp_path, blocks, *card, "--press=Listen", "--play=3")
+    assert "Listen" in {p["name"] for p in parts}
     assert now["blocks"][0]["controls"]["threshold"] > -30  # the made-up card plays loud notes
     shown = next(p["at"] for p in parts if p["name"] == "Threshold")
     assert shown == pytest.approx(now["blocks"][0]["controls"]["threshold"])
     # with no sound card it never hears anything: it gives up
-    parts, now = look(tmp_path, blocks, CARD, "--press=Learn", "--play=2")
-    assert "Learn" in {p["name"] for p in parts} and now["blocks"][0]["controls"] == FIRST
+    parts, now = look(tmp_path, blocks, CARD, "--press=Listen", "--play=2")
+    assert "Listen" in {p["name"] for p in parts} and now["blocks"][0]["controls"] == FIRST
 
 
 def test_off_it_says_so_and_cant_learn(tmp_path: Path) -> None:
     parts, _ = look(tmp_path, [gate() | {"on": False}, amp()], CARD)
     assert "Off" in words(parts)
-    assert not next(p["enabled"] for p in parts if p["name"] == "Learn")
+    assert not next(p["enabled"] for p in parts if p["name"] == "Listen")
 
 
 ADD = ["--press=Add a block", "--press=Built in: EQ, gate, delay, reverb, no file"]
@@ -325,7 +324,7 @@ def test_chosen_by_ear(me: Stocked, ts: list[Json], files: dict[str, Path]) -> N
     assert me.start(*both, "--press=Cancel", blocks=chain)["heard"] == [name, plexi]
     said = me.start(*both, "--press=Add", blocks=chain)
     assert said["heard"] == [name, "Noise gate", plexi]
-    assert "Cancel" not in me.buttons() and "Learn" in me.buttons()  # it's open
+    assert "Cancel" not in me.buttons() and "Listen" in me.buttons()  # it's open
     assert last(me, "Save")["enabled"]
 
 

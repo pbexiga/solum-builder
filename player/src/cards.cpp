@@ -66,6 +66,7 @@ Cards::~Cards() { manager_.removeAudioCallback(&sound_); }
 void Cards::begin(const juce::XmlElement *chosen) {
   juce::AudioDeviceManager::AudioDeviceSetup usual;
   usual.sampleRate = kRate;
+  usual.bufferSize = 128;  // a Mac's own would be 512
   listed_ = cardsNow();
   manager_.initialise(1, 2, chosen, false, {}, chosen == nullptr ? &usual : nullptr);
   manager_.addAudioCallback(&sound_);

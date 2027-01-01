@@ -26,6 +26,11 @@ def chosen(me: Player) -> dict[str, str]:
     return {p["title"]: p["name"] for p in me.parts if p["is"] == "button" and "title" in p}
 
 
+def lit(me: Player) -> set[str]:
+    """Which of the page's buttons in a row are chosen."""
+    return {p["name"] for p in me.parts if p["is"] == "button" and p.get("lit")}
+
+
 def pick(where: str, what: str) -> list[str]:
     return [f"--pick={what}", f"--press={where}"]
 
@@ -36,19 +41,19 @@ def test_it_says_what_is_chosen(me: Player) -> None:
     assert [now[name] for name in LISTS] == [
         "Another card", "Input 1", "Another card", "1 left, 2 right",
     ]  # fmt: skip
-    assert (now["Buffer"], now["Sample rate"]) == ("64 samples", "48 kHz")
+    assert {"64", "48", "Gain all the way down"} <= lit(me)
+    assert {"32", "128", "256", "1024", "44.1", "88.2", "96"} <= set(me.buttons()) - lit(me)
     assert "Driver" not in now  # there's only one
 
 
 def test_its_lists(me: Player) -> None:
     """One input; two outputs, or one."""
-    said = start(me, EIGHT, OPEN, *(f"--press={name}" for name in (*LISTS, "Sample rate")))
+    said = start(me, EIGHT, OPEN, *(f"--press={name}" for name in LISTS))
     assert said["menus"] == [
         "One card|Another card*|Jack card",
         "|".join(f"Input {k}{'*' if k == 1 else ''}" for k in range(1, 9)),
         "One card|Another card*|Jack card",
         "1 left, 2 right*|3 left, 4 right|1 only|2 only|3 only|4 only",
-        "44.1 kHz|48 kHz*|88.2 kHz|96 kHz",  # none the player can't use
     ]
 
 
@@ -65,7 +70,7 @@ def test_the_guitars_card_takes_the_speakers_along(me: Player) -> None:
 def test_what_is_chosen_is_remembered(me: Player) -> None:
     start(me, EIGHT, OPEN, *pick("Input channel", "Input 3"),
           *pick("Output channels", "3 left, 4 right"),
-          *pick("Buffer", "128 samples"))  # fmt: skip
+          "--press=128")  # fmt: skip
     said = start(me, OPEN, "--play=0.4")
     now = chosen(me)
     assert now["Input channel"] == "Input 3"
@@ -93,13 +98,13 @@ def test_the_cards_delay_follows_what_is_chosen(me: Player) -> None:
     def delay(*options: str) -> list[str]:
         start(me, EIGHT, OPEN, *options, "--play=0.4")
         said = [p["name"] for p in me.parts if p["is"] == "text"]
-        at = next(k for k, each in enumerate(said) if each.startswith("Input  "))
+        at = next(k for k, each in enumerate(said) if each.startswith("In "))
         return said[at : at + 3]
 
-    assert delay() == ["Input  1.3 ms", "Output  1.3 ms", "2.7 ms"]
-    assert delay(*pick("Buffer", "256 samples")) == ["Input  5.3 ms", "Output  5.3 ms", "10.7 ms"]
+    assert delay() == ["In 1.3 ms", "Out 1.3 ms", "2.7 ms"]
+    assert delay("--press=256") == ["In 5.3 ms", "Out 5.3 ms", "10.7 ms"]
     # twice the rate halves it, but for the way to 48 and back
-    assert delay(*pick("Sample rate", "96 kHz"))[2] == "1.4 ms"
+    assert delay("--press=96")[2] == "1.4 ms"
 
 
 def test_jacks_names_in_plain_words(me: Player) -> None:
@@ -134,7 +139,7 @@ def test_a_card_that_is_missing_at_the_start_opens_it(me: Player) -> None:
 
 
 def test_what_cannot_be_opened_is_said_and_the_card_plays_on(me: Player) -> None:
-    refused = ["--play=0.3", OPEN, *pick("Buffer", "1024 samples")]
+    refused = ["--play=0.3", OPEN, "--press=1024"]
     start(me, *refused)
     assert 'Can\'t open "One card" that way. Another program may be using it.' in me.words()
     load = start(me, *refused, "--play=2.5")["load"]
@@ -175,8 +180,36 @@ def test_it_fits_the_smallest_window(me: Player, how: list[str]) -> None:
     start(me, *how, "--size=1100x670")
     last = next(p for p in me.parts if p["name"] in ("Close", "Start playing"))
     assert last["area"][3] < 670
-    ours = (*LISTS, "Buffer", "Sample rate")
-    page = [p for p in me.parts if p.get("title") in ours or p["name"] == "Play a test sound"]
-    assert len(page) == 7
+    ours = ("Play a test sound", "Gain all the way down", "By the meter", "Interface input level")
+    page = [p for p in me.parts if p.get("title") in LISTS or p["name"] in ours]
+    assert len(page) == 8
     page += [last, next(p for p in me.parts if p["name"] == "In")]
     assert_in_place(page, 1100, 670)
+
+
+def test_the_two_ways_to_set_the_level(me: Player) -> None:
+    """By the meter is 0 dBu; the other way has its own level again, another day too (D-1059)."""
+
+    def level() -> float:
+        return float(next(p["at"] for p in me.parts if p["name"] == "Interface input level"))
+
+    start(me, EIGHT, OPEN)
+    assert level() == 12.5
+    start(me, OPEN, "--turn=Interface input level:9.5")
+    start(me, OPEN, "--press=By the meter")
+    assert level() == 0 and "By the meter" in lit(me) and not me.enabled("Interface input level")
+    start(me, OPEN)
+    assert level() == 0 and "By the meter" in lit(me)
+    start(me, OPEN, "--press=Gain all the way down")
+    assert level() == 9.5 and me.enabled("Interface input level")
+
+
+def test_its_button_is_lit_while_it_is_open(me: Player) -> None:
+    start(me, EIGHT, OPEN)
+    assert "Sound card" in lit(me)
+    start(me, OPEN, "--press=Close")
+    assert "Sound card" not in lit(me) and "Close" not in me.buttons()
+
+
+def test_a_first_start_takes_a_short_buffer(me: Player) -> None:
+    assert start(me, "--first", "--play=0.3")["load"]["card"] == "48 kHz, 128 samples"

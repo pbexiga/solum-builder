@@ -285,11 +285,18 @@ void Sheets::name(const juce::String &title, const juce::String &label, const ju
 }
 
 void Sheets::resized() {
-  for (const auto &each : sheets_)
-    each->setTopLeftPosition((getWidth() - each->getWidth()) / 2, std::max(8, (getHeight() - each->getHeight()) / 2));
+  for (const auto &each : sheets_) {
+    if (const auto corner = each->hung()) each->setTopRightPosition(getWidth() - corner->x, corner->y);
+    else each->setTopLeftPosition((getWidth() - each->getWidth()) / 2, std::max(8, (getHeight() - each->getHeight()) / 2));
+  }
+}
+
+void Sheets::mouseDown(const juce::MouseEvent &) {
+  if (!sheets_.empty() && sheets_.back()->hung()) sheets_.back()->cancel();
 }
 
 void Sheets::paint(juce::Graphics &g) {
+  if (std::none_of(sheets_.begin(), sheets_.end(), [](const auto &each) { return each->dims(); })) return;
   g.setColour(juce::Colour(Theme::kBack).withAlpha(.72f));
   g.fillRect(getLocalBounds().withTrimmedTop(kBar));
 }

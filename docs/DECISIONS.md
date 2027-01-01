@@ -3966,3 +3966,13 @@ Version 1 of the file, described in `player/docs/solum-file.md`. The draft of D-
 - **Tried by hand there, on that Scarlett** (the user): a cable pulled out while playing or before the start, and put back, plays again by itself with the same choices, and nothing comes from the Mac's own speakers. A hard strum at 12.5 dBu, its gain all the way down, reads -17 to -20 dB, which is 0.5 to 0.65 V; with INST off it read -35. What its outputs 3 to 6 play is up to Focusrite's own mixer.
 - **The page can outlive `Cards`**, when the player closes with it open, so it keeps JUCE's manager itself.
 *Alternatives:* any two outputs, left and right chosen apart (one more way to be wrong); two lists in all, every card's inputs in one (ALSA has to open a card to name its inputs); `jack_set_buffer_size` (JUCE keeps its client to itself, and on a real JACK it changes everybody's); telling the person to start with `pw-jack` (as before).
+
+**D-1059 — The *Sound card* page hangs from its button, with the guitar's level always in sight** (2027-01-01) `project` `audio` `look`
+The first page of D-1058 was a form in the middle of the window, which the user found uninteresting, confusing and unlike the rest. Chosen by them from drawings.
+- **It hangs from *Sound card*, like the tuner and the global EQ**, and a click beside it closes it. At the top, the card's delay in large figures, with a bar of its two parts; then input and output, buffer and rate; then *Guitar level*. One page and no tabs: behind a tab the level would be missed (the user).
+- **Buffer and rate are buttons.** Of the buffers, the powers of two from 32 to 1024 and the one in use: a Scarlett on a Mac has nine, ALSA dozens. A list where more than seven are left, or only one.
+- **The level's two ways (D-1057) are two buttons, with one way's words at a time.** *By the meter* is 0 dBu, and the knob rests; *Gain all the way down* brings the last level back, another day too. Both begin with *Inst or Hi-Z*: with INST off on the user's Scarlett, *In* read -35 dB where it's -17 to -20, and nothing else told them.
+- **What's wrong with the card is said in the delay's place.**
+- **The first start is the same page**, with *Start playing* along its foot and what's behind it dimmed, as nothing else can be used yet.
+- **A first start asks for 128 samples on every system.** A Mac's own is 512, and it stayed so when the Scarlett was chosen: 22.5 ms.
+*Alternatives:* the card's sockets drawn, to click (crowded with a large interface, and not as its real front); the guitar, the player and the output on a wire with the delay written on it (no bar, and the names say as much); a smaller window with the level behind a tab.

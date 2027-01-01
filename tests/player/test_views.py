@@ -53,7 +53,8 @@ def db(x: float) -> float:
 
 
 def test_a_block_shows_what_goes_in_and_what_comes_out(tmp_path: Path) -> None:
-    said = views(tmp_path, [EQ], tone(tmp_path, 1002, 0.1), "--use-card=One card:64")
+    # half a second more, as the splash of the first note is still falling at 0.6
+    said = views(tmp_path, [EQ], tone(tmp_path, 1002, 0.1), "--use-card=One card:64", "--play=0.5")
     spectrum, scope = said["spectrum"], said["scope"]
     # the spectrum is of the out alone: what goes in is what the block before gives
     assert scope["lines"] == 2 and spectrum["lines"] == 1

@@ -1,5 +1,7 @@
 #include "card_choices.h"
 
+#include <algorithm>
+
 namespace player {
 
 using Setup = juce::AudioDeviceManager::AudioDeviceSetup;
@@ -128,8 +130,12 @@ CardChoices::Choices CardChoices::buffers() {
   Choices out;
   juce::AudioIODevice *device = cards_.device();
   if (device == nullptr) return out;
-  for (const int samples : device->getAvailableBufferSizes())
-    out.push_back({sayBuffer(samples), samples == device->getCurrentBufferSizeSamples(), [this, samples] {
+  const juce::Array<int> all = device->getAvailableBufferSizes();
+  const int now = device->getCurrentBufferSizeSamples();
+  const auto usual = [](int samples) { return samples >= 32 && samples <= 1024 && juce::isPowerOfTwo(samples); };
+  const bool any = std::any_of(all.begin(), all.end(), usual);  // else what there is: a driver may have its own
+  for (const int samples : all)
+    if (!any || usual(samples) || samples == now) out.push_back({sayBuffer(samples), samples == now, [this, samples] {
       Setup setup = cards_.setup().its;
       setup.bufferSize = samples;
       use(setup);

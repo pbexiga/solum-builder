@@ -7,161 +7,112 @@
 namespace player {
 namespace {
 
-constexpr int kLabelled = 46, kControl = 30, kApart = 10;
-
-// The interface's level, with its two buttons.
-class Level : public juce::Component {
- public:
-  Level(double dbu, std::function<void(double)> set) {
-    level_.setTitle("Interface input level");
-    level_.setSliderStyle(juce::Slider::IncDecButtons);
-    level_.setTextBoxStyle(juce::Slider::TextBoxLeft, false, 84, kControl);
-    level_.setRange(0, 30, 0.1);
-    level_.setTextValueSuffix(" dBu");
-    level_.setValue(dbu, juce::dontSendNotification);
-    level_.onValueChange = [this, set = std::move(set)] { set(level_.getValue()); };
-    addAndMakeVisible(level_);
-  }
-  void resized() override { level_.setBounds(getLocalBounds()); }
-
- private:
-  juce::Slider level_;
-};
-
-struct Rule : juce::Component {
-  void paint(juce::Graphics &g) override { g.fillAll(juce::Colour(Theme::kLine)); }
-};
+constexpr int kWide = 500, kSide = 20, kHead = 44, kBand = 122, kFoot = 52;
+constexpr int kNames = 72;              // the names' column
+constexpr int kList = 32, kButtons = 30, kLevel = 178;  // high
+constexpr int kInLevel = 124;           // from the left to what's beside the level's knob
+constexpr size_t kMost = 7;             // buttons in a line
 
 }  // namespace
 
-// Side by side, each with its name over it.
-class SoundCard::Fields : public juce::Component {
+// The card's own delay, in and then out, without the pedals': in all, and each on a bar of 20 ms or
+// as much as there is, a line every 5. Or, over the bar, what's the matter with the card.
+class SoundCard::Band : public juce::Component, public juce::SettableTooltipClient {
  public:
-  template <class Part> Part *add(const juce::String &name, std::unique_ptr<Part> part, float share) {
-    Part *out = part.get();
-    addAndMakeVisible(*part);
-    all_.push_back({name, share, std::move(part)});
-    return out;
-  }
-  void resized() override {
-    float shares = 0;
-    for (const One &each : all_) shares += each.share;
-    const float room = static_cast<float>(getWidth() - kApart * (static_cast<int>(all_.size()) - 1));
-    float x = 0;
-    for (const One &each : all_) {
-      const float wide = room * each.share / shares;
-      each.part->setBounds(juce::Rectangle<float>(x, kLabelled - kControl, wide, kControl).toNearestInt());
-      x += wide + kApart;
-    }
-  }
-  void paint(juce::Graphics &g) override {
-    const Theme &theme = themeOf(*this);
-    for (const One &each : all_)
-      theme.write(g, each.name, theme.text(12), Theme::kText2, static_cast<float>(each.part->getX()), 10, static_cast<float>(each.part->getWidth()));
-  }
-
- private:
-  struct One {
-    juce::String name;
-    float share;
-    std::unique_ptr<juce::Component> part;
-  };
-  std::vector<One> all_;
-};
-
-// What's the matter with the card.
-class SoundCard::Warning : public juce::Component {
- public:
-  Warning() {
-    words_.keepToOneLine();
-    addAndMakeVisible(words_);
-  }
-  const juce::String said() const { return words_.said(); }
-  void say(const juce::String &words) {
-    words_.say(words);
-    setTooltip(words);
-  }
-  void resized() override { words_.setBounds(34, 9, getWidth() - 44, getHeight() - 12); }
-  void paint(juce::Graphics &g) override {
-    g.setColour(juce::Colour(Theme::kWarning));
-    g.drawRoundedRectangle(getLocalBounds().toFloat().reduced(.5f), 4, 1);
-    themeOf(*this).write(g, juce::String::charToString(0x25b2), themeOf(*this).text(13), Theme::kWarning, 12, 21, 16);
-  }
-
- private:
-  void setTooltip(const juce::String &words) { words_.setHelpText(words); }
-  Words words_{{}, Theme::kWarning};
-};
-
-// The sound card's own delay, in and then out, without the pedals': each as long as it takes, on a
-// scale of 20 ms or as much as there is, a line every 5.
-class SoundCard::Delay : public juce::Component {
- public:
-  static constexpr int kHigh = 62;
-  Delay() {
+  Band() {
+    setTooltip("Only the sound going into the card and coming out of it. Delay, in the bottom line, has the pedals' too");
     for (Part &each : parts_) addAndMakeVisible(each.words);
-    addAndMakeVisible(total_);
+    for (Words *each : {&total_, &wrong_}) addAndMakeVisible(each);
+    wrong_.centre();
   }
   void show(double in, double out) {
     const bool plays = in >= 0;
-    const double all = plays ? in + out : 0;
     const std::array<double, 2> now{plays ? in : 0, plays ? out : 0};
-    const juce::String total = plays ? say(all, 1) : juce::String("-");
+    const juce::String total = plays ? juce::String(1000 * (in + out), 1) + " ms" : juce::String("-");
+    bool same = total == total_.said();
     for (size_t k = 0; k < now.size(); k++) {
-      const juce::String words = parts_[k].name + "  " + (plays ? say(now[k], now[k] < .001 ? 2 : 1) : juce::String("-"));
-      if (words == parts_[k].words.said() && total == total_.said()) continue;
+      const juce::String words = parts_[k].name + " " + (plays ? juce::String(1000 * now[k], now[k] < .001 ? 2 : 1) + " ms" : juce::String("-"));
+      same = same && words == parts_[k].words.said();
       parts_[k].words.say(words);
-      repaint();
+      parts_[k].seconds = now[k];
     }
-    for (size_t k = 0; k < now.size(); k++) parts_[k].seconds = now[k];
+    if (same) return;
     total_.say(total);
-    atTheRight();
+    repaint();
+  }
+  const juce::String said() const { return wrong_.said(); }
+  void say(const juce::String &wrong) {
+    wrong_.say(wrong);
+    wrong_.setHelpText(wrong);
+    repaint();
   }
   void resized() override {
-    atTheRight();
-    for (size_t k = 0; k < parts_.size(); k++) parts_[k].words.setBounds(static_cast<int>(k) * kEach + 15, 42, kEach - 20, 18);
+    total_.setBounds(0, 0, 0, 0);  // drawn here, large
+    wrong_.setBounds(60, 16, getWidth() - 120, 40);
+    for (size_t k = 0; k < parts_.size(); k++) parts_[k].words.setBounds(key(k) + 14, 71, kKey - 16, 18);
   }
   void paint(juce::Graphics &g) override {
     const Theme &theme = themeOf(*this);
-    theme.write(g, "Sound card delay: only the sound going in and coming out, without the pedals", theme.text(12), Theme::kText2, 0, 11, static_cast<float>(getWidth() - 70));
-    const juce::Rectangle<float> bar(0, 20, static_cast<float>(getWidth()), 12);
+    const auto wide = static_cast<float>(getWidth());
+    g.fillAll(juce::Colour(Theme::kBack));
+    if (wrong_.said().isEmpty()) {
+      drawWaves(g);
+      theme.centred(g, total_.said(), theme.title(36, false), Theme::kText, wide / 2, 46, 180);
+    } else {
+      theme.write(g, juce::String::charToString(0x25b2), theme.text(14), Theme::kWarning, 36, 28, 18);
+    }
+    theme.write(g, "The sound card's delay", theme.text(12), Theme::kText2, kSide, 82, 200);
+    const juce::Rectangle<float> bar(kSide, 94, wide - 2 * kSide, 13);
     g.setColour(juce::Colour(Theme::kWell));
     g.fillRect(bar);
     double all = 0;
     for (const Part &each : parts_) all += each.seconds;
     const double scale = bar.getWidth() / std::max(.02, all);
-    for (int k = 1; k * .005 * scale < bar.getWidth() - 1; k++) {
-      const auto at = static_cast<float>(k * .005 * scale);
+    const int every = all > .1 ? 20 : all > .04 ? 10 : 5;  // ms
+    for (int k = every; .001 * k * scale < bar.getWidth() - 1; k += every) {
+      const float at = bar.getX() + static_cast<float>(.001 * k * scale);
       g.setColour(juce::Colour(Theme::kLine));
       g.fillRect(at, bar.getY(), 1.0f, bar.getHeight());
-      if (k * .005 > all) theme.write(g, juce::String(5 * k) + " ms", theme.text(9), Theme::kText3, at + 4, bar.getBottom() - 2.5f, 40);
+      if (.001 * k > all) theme.write(g, juce::String(k) + " ms", theme.text(10), Theme::kText3, at + 4, bar.getBottom() - 3, 40);
     }
     double x = 0;
     for (size_t k = 0; k < parts_.size(); k++) {
       const Part &each = parts_[k];
-      const auto wide = static_cast<float>(each.seconds * scale);
       g.setColour(juce::Colour(each.colour));
-      if (each.seconds > 0) g.fillRect(static_cast<float>(x), bar.getY(), std::max(1.5f, wide - 1), bar.getHeight());
+      if (each.seconds > 0) g.fillRect(bar.getX() + static_cast<float>(x), bar.getY(), std::max(1.5f, static_cast<float>(each.seconds * scale) - 1), bar.getHeight());
       x += each.seconds * scale;
-      g.fillRect(static_cast<float>(k) * kEach, 46.0f, 9.0f, 9.0f);
+      g.fillRect(static_cast<float>(key(k)), 73.0f, 9.0f, 9.0f);
     }
   }
 
  private:
-  static constexpr int kEach = 130;
-  void atTheRight() {
-    const int wide = juce::roundToInt(std::ceil(juce::GlyphArrangement::getStringWidth(themeOf(*this).text(13), total_.said()))) + 2;
-    total_.setBounds(getWidth() - wide, 0, wide, 18);
+  static constexpr int kKey = 84;
+  int key(size_t k) const { return getWidth() - kSide + 6 - static_cast<int>(parts_.size() - k) * kKey; }
+  // A note before the figure and one after it: what goes in, and comes out.
+  void drawWaves(juce::Graphics &g) const {
+    constexpr int kLines = 9;
+    const float way = static_cast<float>(getWidth()) / 2 - 90, pi = juce::MathConstants<float>::pi;
+    for (const float from : {0.0f, static_cast<float>(getWidth()) - way})
+      for (int k = -kLines; k <= kLines; k++) {
+        juce::Path line;
+        for (float x = 0; x <= way; x += 2) {
+          const float tall = .04f + .96f * std::pow(std::max(0.0f, std::sin(x / way * pi)), 1.4f);
+          const juce::Point<float> at(from + x, 32 + 23 * tall * (1 + .1f * std::cos(.3f * x)) * static_cast<float>(k) / kLines);
+          if (x > 0) line.lineTo(at);
+          else line.startNewSubPath(at);
+        }
+        g.setColour(juce::Colour(Theme::kHigh).withAlpha(.5f - .035f * static_cast<float>(std::abs(k))));
+        g.strokePath(line, juce::PathStrokeType(.8f));
+      }
   }
-  static juce::String say(double seconds, int places) { return juce::String(1000 * seconds, places) + " ms"; }
   struct Part {
     juce::String name;
     juce::uint32 colour;
     Words words{{}, Theme::kText2, 12};
     double seconds = 0;
   };
-  std::array<Part, 2> parts_{Part{"Input", Theme::kText2}, Part{"Output", Theme::kEdge}};
-  Words total_{{}, Theme::kText, 13};
+  std::array<Part, 2> parts_{Part{"In", Theme::kHigh}, Part{"Out", Theme::kText2}};
+  Words total_{{}, Theme::kText, 13}, wrong_{{}, Theme::kWarning};
 };
 
 // A button that says what's chosen and lists the rest.
@@ -190,52 +141,118 @@ class SoundCard::List : public juce::TextButton {
   const std::function<void(juce::PopupMenu, juce::Component &)> pop_;
 };
 
-std::unique_ptr<SoundCard::List> SoundCard::list(const juce::String &title, std::function<CardChoices::Choices()> all) {
-  return std::make_unique<List>(title, [this, all = std::move(all)] {
-    CardChoices::Choices out = all();
-    for (CardChoices::Choice &each : out)
-      each.take = [this, take = std::move(each.take)] {
-        take();
-        refresh();
-      };
-    return out;
-  }, does_.pop);
+// A button for each of them; a list when there are more than fit in a line, or only one.
+class SoundCard::Several : public juce::Component {
+ public:
+  Several(const juce::String &name, juce::String unit, std::function<CardChoices::Choices()> all, std::function<void(juce::PopupMenu, juce::Component &)> pop)
+      : unit_(" " + unit), all_(all), list_(name, std::move(all), std::move(pop)) {
+    setTitle(name);
+    addChildComponent(list_);
+  }
+  void show(const juce::String &now, const juce::String &tip) {
+    const CardChoices::Choices all = all_();
+    const bool buttons = all.size() > 1 && all.size() <= kMost;
+    juce::StringArray names;
+    int chosen = -1;
+    for (const CardChoices::Choice &each : all) {
+      if (each.chosen) chosen = names.size();
+      names.add(each.name.upToFirstOccurrenceOf(unit_, false, false));
+    }
+    if (buttons && (buttons_ == nullptr || names != names_)) {
+      before_ = std::move(buttons_);  // not freed yet: it may be what was pressed
+      if (before_ != nullptr) removeChildComponent(before_.get());
+      buttons_ = std::make_unique<OneOf>(names, false, [this](int which) {
+        const CardChoices::Choices there = all_();
+        if (which < static_cast<int>(there.size())) there[static_cast<size_t>(which)].take();
+      });
+      buttons_->even();
+      addAndMakeVisible(*buttons_);
+      names_ = names;
+      resized();
+    }
+    if (buttons_ != nullptr) {
+      buttons_->setVisible(buttons);
+      buttons_->show(chosen);
+    }
+    list_.setVisible(!buttons);
+    list_.show(now, all.size() > 1, tip);
+  }
+  void resized() override {
+    list_.setBounds(getLocalBounds());
+    if (buttons_ != nullptr) buttons_->setBounds(getLocalBounds());
+  }
+
+ private:
+  const juce::String unit_;
+  const std::function<CardChoices::Choices()> all_;
+  List list_;
+  juce::StringArray names_;
+  std::unique_ptr<OneOf> buttons_, before_;
+};
+
+CardChoices::Choices SoundCard::then(CardChoices::Choices all) {
+  for (CardChoices::Choice &each : all)
+    each.take = [this, take = std::move(each.take)] {
+      take();
+      refresh();
+    };
+  return all;
 }
 
-SoundCard::SoundCard(Cards &cards, double dbu, Does does)
-    : Sheet(does.start ? "Plug in your guitar" : "Sound card", 660), cards_(cards), manager_(cards.manager()), does_(std::move(does)) {
-  if (does_.start) say("Nothing is heard until you press Start playing. Sound card, at the top, has all this again.");
-  warning_ = &row(std::make_unique<Warning>(), 34);
-  auto guitar = std::make_unique<Fields>(), speakers = std::make_unique<Fields>(), how = std::make_unique<Fields>(), level = std::make_unique<Fields>();
-  inCard_ = guitar->add("Input", list("Input", [this] { return choices_.cards(true); }), 1.6f);
-  inChannel_ = guitar->add("", list("Input channel", [this] { return choices_.channels(true); }), 1);
-  outCard_ = speakers->add("Output", list("Output", [this] { return choices_.cards(false); }), 1.6f);
-  outChannel_ = speakers->add("", list("Output channels", [this] { return choices_.channels(false); }), 1);
-  buffer_ = how->add("Buffer", list("Buffer", [this] { return choices_.buffers(); }), 1);
-  rate_ = how->add("Sample rate", list("Sample rate", [this] { return choices_.rates(); }), 1);
-  if (choices_.drivers().size() > 1) driver_ = how->add("Driver", list("Driver", [this] { return choices_.drivers(); }), 1);
-  level->add("Interface input level", std::make_unique<Level>(dbu, does_.levelSet), 1);
-  in_ = level->add("In: play something loud", std::make_unique<OutMeter>("In", "Your guitar, as the sound card gives it. When it clips, turn the interface's gain down"), 2.4f);
-  row(std::move(guitar), kLabelled);
-  row(std::move(speakers), kLabelled);
-  row(std::move(how), kLabelled);
-  delay_ = &row(std::make_unique<Delay>(), Delay::kHigh);
-  row(std::make_unique<Rule>(), 1);
-  row(std::move(level), kLabelled);
-  Sheet::say("Plug your guitar into an instrument input (Inst or Hi-Z). There are two ways to set its level:");
-  Sheet::say("Exact: turn the interface's gain all the way down. 12.5 dBu is a good default; your interface's manual has its own, the maximum "
-             "level of its instrument input. In stays low, and that's fine.");
-  Sheet::say("By the meter: set the level to 0 dBu, strum as hard as you ever do, and turn the gain up to just before In clips.");
-  juce::TextButton &test = aside("Play a test sound", does_.test);
-  test.setTooltip("Left, then right");
-  test.getProperties().remove("quiet");
-  if (does_.start) answer("Start playing", true, does_.start);
-  else answer("Close", true, [this] { cancel(); });
+SoundCard::List &SoundCard::list(const juce::String &title, std::function<CardChoices::Choices()> all) {
+  lists_.push_back(std::make_unique<List>(title, [this, all = std::move(all)] { return then(all()); }, does_.pop));
+  addAndMakeVisible(*lists_.back());
+  return *lists_.back();
+}
+
+SoundCard::SoundCard(Cards &cards, double dbu, double exact, Does does)
+    : Sheet(does.start ? "Plug in your guitar" : "Sound card", kWide, 0), cards_(cards), manager_(cards.manager()), does_(std::move(does)), exact_(exact),
+      band_(std::make_unique<Band>()),
+      ways_({"Gain all the way down", "By the meter"}, false, [this](int which) { setWay(which == 1); }),
+      level_([&] {
+        Control its;
+        its.ref = its.name = "Interface input level";
+        its.at = dbu;
+        its.high = 30;
+        its.unit = "dBu";
+        its.usual = kInterfaceDbu;
+        return its;
+      }(), 34, Knob::Words::figure, [this](double now) {
+        if (now > 0) exact_ = now;
+        does_.levelSet(now);
+      }) {
+  addAndMakeVisible(*band_);
+  inCard_ = &list("Input", [this] { return choices_.cards(true); });
+  inChannel_ = &list("Input channel", [this] { return choices_.channels(true); });
+  outCard_ = &list("Output", [this] { return choices_.cards(false); });
+  outChannel_ = &list("Output channels", [this] { return choices_.channels(false); });
+  buffer_ = std::make_unique<Several>("Buffer", "samples", [this] { return then(choices_.buffers()); }, does_.pop);
+  rate_ = std::make_unique<Several>("Sample rate", "kHz", [this] { return then(choices_.rates()); }, does_.pop);
+  for (Several *each : {buffer_.get(), rate_.get()}) addAndMakeVisible(each);
+  if (choices_.drivers().size() > 1) driver_ = &list("Driver", [this] { return choices_.drivers(); });
+  ways_.even();
+  for (juce::Component *each : std::initializer_list<juce::Component *>{&ways_, &level_, &in_, &how_}) addAndMakeVisible(each);
+  close_ = &(does_.start ? answer("Start playing", true, does_.start) : answer("Close", false, [this] { cancel(); }));
+  test_ = &aside("Play a test sound", does_.test);
+  test_->setTooltip("Left, then right");
+  test_->getProperties().remove("quiet");
   manager_.addChangeListener(this);
   refresh();
+  setWay(dbu <= 0);
 }
 
 SoundCard::~SoundCard() { manager_.removeChangeListener(this); }
+
+// The two ways to set the guitar's level (D-1057).
+void SoundCard::setWay(bool byMeter) {
+  ways_.show(byMeter ? 1 : 0);
+  level_.show(byMeter ? 0 : exact_);
+  level_.setEnabled(!byMeter);
+  does_.levelSet(byMeter ? 0 : exact_);
+  how_.say(byMeter ? "Use an instrument input (Inst or Hi-Z). Strum as hard as you ever do, and turn the interface's gain up to just before In clips."
+                   : "Use an instrument input (Inst or Hi-Z) with its gain all the way down, and set the maximum level its manual gives. "
+                     "12.5 dBu is a good start. In stays low, and that's fine.");
+}
 
 void SoundCard::refresh() {
   const bool there = cards_.device() != nullptr;
@@ -243,22 +260,87 @@ void SoundCard::refresh() {
     (input ? inCard_ : outCard_)->show(choices_.card(input), true);
     (input ? inChannel_ : outChannel_)->show(choices_.channel(input), there);
   }
-  buffer_->show(choices_.buffer(), choices_.buffers().size() > 1);
-  rate_->show(choices_.rate(), choices_.rates().size() > 1,
-              choices_.driver() == "JACK" ? "With JACK, every program on the computer shares one rate" : "");
+  buffer_->show(choices_.buffer(), {});
+  rate_->show(choices_.rate(), choices_.driver() == "JACK" ? "With JACK, every program on the computer shares one rate" : "");
   if (driver_ != nullptr) driver_->show(choices_.driver(), true);
   look();
 }
 
-void SoundCard::showDelay(double in, double out) { delay_->show(in, out); }
+void SoundCard::showDelay(double in, double out) { band_->show(in, out); }
 
 void SoundCard::look() {
   const CardSays says = cards_.says();
   const juce::String words = choices_.wrong().isNotEmpty() ? choices_.wrong() : says.plays ? juce::String() : says.words;
-  if (words == warning_->said() && warning_->isVisible() == words.isNotEmpty()) return;
-  warning_->say(words);
-  warning_->setVisible(words.isNotEmpty());
-  if (getParentComponent() != nullptr) fit();
+  if (words != band_->said()) band_->say(words);
+}
+
+int SoundCard::levelAt() const { return kHead + kBand + 16 + 2 * 40 + 4 + 2 * 38 + (driver_ != nullptr ? 42 : 0) + 8; }
+
+void SoundCard::fit() {
+  setSize(kWide, levelAt() + kLevel + (does_.start ? kFoot : 0));
+  resized();
+}
+
+void SoundCard::resized() {
+  const auto wide = [this](const juce::TextButton &button) {
+    return juce::roundToInt(juce::GlyphArrangement::getStringWidth(themeOf(*this).text(13), button.getButtonText())) + 28;
+  };
+  const int right = kWide - kSide, x = kSide + kNames, room = right - x, high = getHeight();
+  close_->setBounds(does_.start ? juce::Rectangle<int>(right - 120, high - kFoot + 11, 120, kButtons) : juce::Rectangle<int>(kWide - 16 - 64, 8, 64, 28));
+  const int test = wide(*test_);
+  test_->setBounds((does_.start ? kWide - 16 : close_->getX() - 8) - test, 8, test, 28);
+  band_->setBounds(1, kHead + 1, kWide - 2, kBand - 1);
+  int y = kHead + kBand + 16;
+  const int card = room * 3 / 5;
+  for (const auto &[whole, part] : {std::pair{inCard_, inChannel_}, std::pair{outCard_, outChannel_}}) {
+    whole->setBounds(x, y, card, kList);
+    part->setBounds(x + card + 8, y, room - card - 8, kList);
+    y += 40;
+  }
+  y += 4;
+  for (Several *each : {buffer_.get(), rate_.get()}) {
+    each->setBounds(x, y, room, kButtons);
+    y += 38;
+  }
+  if (driver_ != nullptr) driver_->setBounds(x, y, room, kList);
+  y = levelAt();
+  ways_.setBounds(x + 76, y + 14, room - 76, 28);
+  level_.centre({kSide + 44.0f, static_cast<float>(y) + 102}, 88);
+  in_.setBounds(kSide + kInLevel + 24, y + 58, right - kSide - kInLevel - 24, 20);
+  how_.setBounds(kSide + kInLevel, y + 90, right - kSide - kInLevel, 76);
+}
+
+void SoundCard::paint(juce::Graphics &g) {
+  const Theme &theme = themeOf(*this);
+  const juce::Rectangle<float> all = getLocalBounds().toFloat();
+  theme.sheet(g, all);
+  {
+    const juce::Graphics::ScopedSaveState whole(g);
+    g.reduceClipRegion(1, 1, kWide - 2, kHead - 1);
+    g.setColour(juce::Colour(Theme::kRaised));
+    g.fillRoundedRectangle(all.reduced(1), 3);
+  }
+  const int level = levelAt();
+  g.setColour(juce::Colour(Theme::kLine));
+  for (const int y : {kHead, kHead + kBand, level}) g.fillRect(1, y, kWide - 2, 1);
+  if (does_.start) g.fillRect(1, getHeight() - kFoot, kWide - 2, 1);
+  const auto capitals = [&](const juce::String &words, float size, float y) {
+    theme.write(g, words.toUpperCase(), theme.title(size, false).withExtraKerningFactor(.08f), Theme::kText, kSide, y, 260);
+  };
+  capitals(getTitle(), 15, 27);
+  capitals("Guitar level", 13, static_cast<float>(level) + 33);
+  const auto named = [&](const juce::String &words, const juce::Component &what) {
+    theme.write(g, words, theme.text(13), Theme::kText2, kSide, static_cast<float>(what.getBounds().getCentreY()) + 4.5f, kNames);
+  };
+  named("Input", *inCard_);
+  named("Output", *outCard_);
+  named("Buffer", *buffer_);
+  named("Rate, kHz", *rate_);
+  if (driver_ != nullptr) named("Driver", *driver_);
+  theme.write(g, "In", theme.text(12), Theme::kText2, kSide + kInLevel, static_cast<float>(in_.getBounds().getCentreY()) + 4.5f, 20);
+  if (does_.start)
+    theme.write(g, "Nothing is heard until you press", theme.text(12), Theme::kText2, kSide, static_cast<float>(close_->getBounds().getCentreY()) + 4.5f,
+                static_cast<float>(close_->getX() - kSide - 12), juce::Justification::right);
 }
 
 }  // namespace player

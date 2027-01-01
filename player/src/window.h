@@ -111,6 +111,8 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
   void timerCallback() override;
   void remember();
   void openSoundCard();
+  void closeSoundCard();
+  void lightCard(bool open);
   void openAdvanced();
   void lookAtLoad();  // says so when it was too much, and when it no longer is
   void sayTooMuch();

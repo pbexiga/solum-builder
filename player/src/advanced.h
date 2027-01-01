@@ -6,13 +6,15 @@
 #include "presets.h"
 #include "shelf_list.h"
 #include "sound.h"
+#include "themes.h"
 
 namespace player {
 
 class Advanced : public Sheet {
  public:
+  // `worn`: the theme's name.
   Advanced(Desk &desk, Presets &presets, Sound &sound, std::function<void(int)> coresChosen,
-           std::function<void(bool)> lowLatencyChosen);
+           std::function<void(bool)> lowLatencyChosen, const juce::String &worn, std::function<void(const ThemeChoice &)> themeChosen);
   ~Advanced() override;
   void refresh();  // when the chain has changed, and now and then for the cores
   void fit() override {}
@@ -33,6 +35,7 @@ class Advanced : public Sheet {
   juce::TextButton back_{"All back to default"};
   OneOf cores_;
   std::unique_ptr<Thrown> low_, seamless_;
+  std::unique_ptr<ThemePicker> themes_;  // none while there's one theme
 };
 
 }  // namespace player

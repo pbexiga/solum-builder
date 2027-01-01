@@ -110,6 +110,12 @@ std::unique_ptr<player::Theme> inverse() {
   return std::make_unique<player::Theme>(manner);
 }
 
+std::unique_ptr<player::Theme> round() {
+  player::Theme::Manner manner = player::Theme::kClassic;
+  manner.corner = 12;
+  return std::make_unique<player::Theme>(manner);
+}
+
 void wait(int ms = 150) { juce::MessageManager::getInstance()->runDispatchLoopUntil(ms); }
 
 int run(const juce::ArgumentList &args) {
@@ -143,6 +149,11 @@ int run(const juce::ArgumentList &args) {
     usual.setAttribute("audioDeviceRate", player::kRate);
     usual.setAttribute("audioDeviceBufferSize", 64);
     settings.setValue("sound card", &usual);
+  }
+  if (args.containsOption("--themes")) {
+    const juce::Image any = player::themes().front().picture;
+    player::themes().push_back({"Inverse", "Every colour turned round", inverse, any});
+    player::themes().push_back({"Round", "Classic with round corners", round, any});
   }
   player::Main window(settings, sound, real || args.containsOption("--card") ? &cards : nullptr, home.getChildFile("Solum Player"));
   // no system windows: a menu's line, and a file, are the next ones given
@@ -428,7 +439,7 @@ int main(int argc, char **argv) {
   try {
     if (args.size() < 2) throw std::runtime_error(
         "usage: solum-player-look RIG.json OUT.png [--size=WxH] [--sharp] [--home=FOLDER]\n"
-        "       --inverse: in a theme with every colour turned round; --then-inverse: put on once the rest is done\n"
+        "       --inverse: in a theme with every colour turned round; --then-inverse: put on once the rest is done; --themes: two made-up ones to pick\n"
         "       and in the order given: --press=NAME --turn=NAME:PLACE --figure=NAME:WORDS --type=LINE:WORDS --menu=NAME --double=NAME --click=X,Y --right-click=X,Y --slide=X,Y,ACROSS[,DOWN] --hold=X,Y,ACROSS[,DOWN] --save --leave\n"
         "       --card: on a made-up sound card (with --first, as the very first time), with --any-priority on several cores all the same, then --guitar=FILE.wav, --hard=TIMES, --play=SECONDS, --use-card=NAME:BUFFER[:RATE],\n"
         "       --real-card: on this computer's own, which starts as the very first time does, silent\n"

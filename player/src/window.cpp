@@ -15,7 +15,7 @@ using Area = juce::Rectangle<float>;
 constexpr float kGap = 14, kEdge = 28;
 constexpr float kTop = 54, kBar = 114, kBoxes = 172, kStatus = 38, kAmpWide = 556, kCabWide = 398;
 constexpr int kComputer = 350;  // the end of the line along the bottom
-const char *const kCard = "sound card", *const kInterface = "interface dBu", *const kExact = "interface dBu, exact", *const kCores = "cores", *const kLowLatency = "low latency", *const kExpanded = "eq expanded";
+const char *const kCard = "sound card", *const kInterface = "interface dBu", *const kExact = "interface dBu, exact", *const kCores = "cores", *const kLowLatency = "low latency", *const kExpanded = "eq expanded", *const kTheme = "theme";
 
 // So the ring that shows where the keyboard is comes with Tab, not with a click.
 void leaveFocus(juce::Component &in) {
@@ -134,6 +134,7 @@ Main::Main(juce::PropertiesFile &settings, Sound &sound, juce::AudioDeviceManage
     : settings_(settings), sound_(sound), cards_(cards != nullptr ? std::make_unique<Cards>(*cards, sound) : nullptr),
       presets_(*this, sound.rig, settings, library, settings.getFile().getParentDirectory()), views_(*this, sound.rig.chain, settings), status_(sound), globalEq_(sound.rig.chain, settings, [this] { refresh(); }),
       tuner_(sound.rig.chain, settings, [this] { hush(); refresh(); }) {
+  theme_ = themeCalled(settings_.getValue(kTheme)).make();
   setLookAndFeel(theme_.get());
   juce::LookAndFeel::setDefaultLookAndFeel(theme_.get());  // for the menus and what's asked
   name_.getProperties().set("list", true);
@@ -448,6 +449,9 @@ void Main::openAdvanced() {
   }, [this](bool on) {
     change([on](Rig &rig) { rig.setLowLatency(on); });
     settings_.setValue(kLowLatency, rig().lowLatency());
+  }, themeCalled(settings_.getValue(kTheme)).name, [this](const ThemeChoice &its) {
+    settings_.setValue(kTheme, its.name);
+    wear(its.make());
   });
   sheet->hang({juce::roundToInt(kEdge), juce::roundToInt(kTop)});
   sheet->cancelled = [this] { presets_.sheets.close(advancedOpen_); };

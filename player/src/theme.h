@@ -67,6 +67,7 @@ class Theme : public juce::LookAndFeel_V4 {
   static constexpr int kBand = 44;
   void hung(juce::Graphics &g, juce::Rectangle<float> area, const juce::String &name, float in) const;
   void capitals(juce::Graphics &g, const juce::String &words, float size, float x, float y, float width) const;
+  void picture(juce::Graphics &g, juce::Rectangle<float> area, const juce::Image &of, bool chosen, bool over) const;  // one to pick
   void rule(juce::Graphics &g, juce::Rectangle<float> area) const;  // a line between two parts, lying or upright
   void band(juce::Graphics &g, juce::Rectangle<float> area) const;  // behind the chain, edge to edge
   void foot(juce::Graphics &g, juce::Rectangle<float> area) const;  // behind the line along the bottom

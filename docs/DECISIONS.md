@@ -4008,3 +4008,10 @@ Enamel and River change colours, shapes and motion, never places or words, so ne
 - **Tested with a made-up theme,** every colour of Classic's turned round: in five screens nothing is left in Classic's own, everything is where it was, and put on with a window open it looks as if it had been there from the start.
 - **Classic came out the same** in 60 screens, but for a window with a red or amber edge: its corners had the grey edge under it.
 *Alternatives:* one set of colours the whole program reads and a theme overwrites (a painted box couldn't have its own); every colour passed to each part (hundreds of arguments for what the part's place already tells).
+
+**D-1064 — solum-player's theme is picked in *Advanced*, by a picture of each** (2027-01-01) `project` `look`
+- **Three cards along the bottom of *Advanced*:** the whole window in each theme, small, with its name; the one worn has a light edge and *In use*. What it's like ("Pedals painted in their colour") is its tooltip. A click changes the window there and then.
+- **The same pedal and the same chain in every picture,** so that only the theme differs. They're pictures taken of the player itself and shipped (`player/data/themes/`; how: `player/README.md`), one per theme, to be taken again when the window changes much.
+- **Kept on the computer, in no preset,** by the theme's name; a name that's gone gives Classic.
+- **Nothing of it shows while there's one theme** (`themes()` has one): *Advanced* is as high as it was.
+*Alternatives:* plain buttons with the names, in *Advanced* or in the bottom line (they don't say what you'd get, and what's behind *Advanced* is blurred); the pictures cut to the chain and the pedal (the amp's and cab's colours are then left out).

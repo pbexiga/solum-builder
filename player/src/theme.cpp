@@ -83,6 +83,19 @@ void Theme::card(juce::Graphics &g, juce::Rectangle<float> area, bool over) cons
   g.drawRoundedRectangle(area.reduced(over ? .8f : .5f), manner.corner, over ? 1.6f : 1.0f);
 }
 
+void Theme::picture(juce::Graphics &g, juce::Rectangle<float> area, const juce::Image &of, bool chosen, bool over) const {
+  juce::Path edge;
+  edge.addRoundedRectangle(area, manner.corner);
+  {
+    const juce::Graphics::ScopedSaveState whole(g);
+    g.reduceClipRegion(edge);
+    g.setImageResamplingQuality(juce::Graphics::highResamplingQuality);
+    g.drawImage(of, area);
+  }
+  g.setColour(colour(chosen ? kHigh : over ? kAccent : kEdge));
+  g.strokePath(edge, juce::PathStrokeType(chosen ? 2.5f : over ? 1.6f : 1.0f));
+}
+
 void Theme::sheet(juce::Graphics &g, juce::Rectangle<float> area) const {
   g.setColour(colour(kPanel));
   g.fillRoundedRectangle(area, manner.corner);

@@ -159,7 +159,7 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
   juce::PropertiesFile &settings_;
   Sound &sound_;
   std::unique_ptr<Cards> cards_;  // none: no sound
-  std::unique_ptr<Theme> theme_ = std::make_unique<Theme>();
+  std::unique_ptr<Theme> theme_;
   int open_ = kNothing;
   int shown_ = kNothing;  // in the panel: the last pedal, built-in block or guitar opened
   juce::String muted_, mark_;

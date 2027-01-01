@@ -34,8 +34,7 @@ class Advanced::Pedal : public juce::Component {
     name_.setBounds(0, 8, getWidth() - kBar - kWide - 8, 20);
   }
   void paint(juce::Graphics &g) override {
-    g.setColour(juce::Colour(Theme::kLine));
-    g.fillRect(0, 0, getWidth() - 14, 1);
+    themeOf(*this).rule(g, {0, 0, static_cast<float>(getWidth() - 14), 1});
   }
 
  private:
@@ -47,8 +46,8 @@ class Advanced::Pedal : public juce::Component {
 };
 
 Advanced::Advanced(Desk &desk, Presets &presets, Sound &sound, std::function<void(int)> coresChosen,
-                   std::function<void(bool)> lowLatencyChosen)
-    : Sheet("Advanced", kAdvancedWide, kAdvancedHigh), desk_(desk), sound_(sound),
+                   std::function<void(bool)> lowLatencyChosen, const juce::String &worn, std::function<void(const ThemeChoice &)> themeChosen)
+    : Sheet("Advanced", kAdvancedWide, kAdvancedHigh + (themes().size() > 1 ? ThemePicker::kHigh : 0)), desk_(desk), sound_(sound),
       which_({"High fidelity", "CPU saver"}, false, [this](int which) { desk_.change([which](Rig &rig) { rig.setQuality(which == 0 ? Quality::high : Quality::saver); }); }),
       seamlessWords_("Two presets, or your own amp and cab and the global ones, cross over with no gap. For that moment both are "
                      "worked out, which takes up to double the CPU: with a chain that's near the limit you may hear a crackle. Off, "
@@ -67,6 +66,7 @@ Advanced::Advanced(Desk &desk, Presets &presets, Sound &sound, std::function<voi
   for (juce::Component *each : std::initializer_list<juce::Component *>{&which_, &about_, &close_, &own_, &rows_, &now_, &cores_, low_.get(), &lowWords_, seamless_.get(), &seamlessWords_})
     addAndMakeVisible(each);
   addChildComponent(back_);
+  if (themes().size() > 1) addAndMakeVisible(*(themes_ = std::make_unique<ThemePicker>(worn, std::move(themeChosen))));
   refresh();
   resized();
 }
@@ -132,6 +132,7 @@ void Advanced::resized() {
   lowWords_.setBounds(kRight + 37, kTop + 203, kRightWide - 37, 92);
   seamless_->setBounds(kRight, kTop + 319, kRightWide, 20);
   seamlessWords_.setBounds(kRight + 37, kTop + 344, kRightWide - 37, 108);
+  if (themes_ != nullptr) themes_->setBounds(0, kAdvancedHigh, getWidth(), ThemePicker::kHigh);
 }
 
 void Advanced::paint(juce::Graphics &g) {
@@ -143,10 +144,8 @@ void Advanced::paint(juce::Graphics &g) {
   };
   part("QUALITY", "Saved with the preset", kLeft);
   part("THIS COMPUTER", "Processor cores that work the sound out", kRight);
-  g.setColour(juce::Colour(Theme::kLine));
-  g.fillRect(kRight - 20, kTop + 4, 1, kAdvancedHigh - kTop - 24);
-  g.fillRect(kRight, kTop + 164, kRightWide, 1);
-  g.fillRect(kRight, kTop + 305, kRightWide, 1);
+  theme.rule(g, {kRight - 20, kTop + 4, 1, kAdvancedHigh - kTop - 24});
+  for (const float y : {164.0f, 305.0f}) theme.rule(g, {kRight, kTop + y, kRightWide, 1});
 }
 
 }  // namespace player

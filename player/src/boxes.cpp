@@ -11,10 +11,11 @@ using Area = juce::Rectangle<float>;
 // Where things are in the two boxes, from their left.
 constexpr float kFoot = 44, kCabFoot = 43;  // the On switch, from the right
 constexpr float kOnWide = 88, kCabOnWide = 84;  // its part of the box
-constexpr float kLeft = 201, kCabLeft = 164;  // the line past the levels and the knobs
-constexpr float kBand = 247, kBands = 40;  // the EQ's first slider, and from one to the next
+constexpr float kLeft = 206, kCabLeft = 159;  // the line past the levels and the knobs
+constexpr float kBand = 252, kBands = 46;  // the EQ's first slider, and from one to the next
 constexpr float kBandTop = 82, kBandFoot = 136;
-constexpr float kEqMiddle = kBand + 2 * kBands, kEqSwitch = 449;
+constexpr float kEqMiddle = kBand + 2 * kBands, kEqSwitch = 478;
+constexpr float kLowCut = 197, kCuts = 58;  // the cab's two: as near as their figures allow
 constexpr float kOff = .4f;  // how much is left of the EQ's sliders when it's off
 
 Control volumeControl() {
@@ -135,9 +136,9 @@ void Box::resized() {
       fader(k, kBand + kBands * static_cast<float>(k - Amp::firstBand), kBandTop, kBandFoot, kBands);
     eq_->setBounds(Area(kEqSwitch - 20, 87, 40, 76).toNearestInt());
   } else if (!turned_.empty()) {
-    static_cast<Knob &>(*turned_[Cab::level]).centre({108, 90}, 72, 38);
-    fader(Cab::lowCut, 202, kBandTop, kBandFoot, 70);
-    fader(Cab::highCut, 276, kBandTop, kBandFoot, 70);
+    static_cast<Knob &>(*turned_[Cab::level]).centre({103, 90}, 72, 38);
+    fader(Cab::lowCut, kLowCut, kBandTop, kBandFoot, kCuts);
+    fader(Cab::highCut, kLowCut + kCuts, kBandTop, kBandFoot, kCuts);
   }
   if (on_ != nullptr) on_->centre({wide - (kind_ == Kind::amp ? kFoot : kCabFoot), 93}, 76);
   if (levels_ != nullptr) levels_->setBounds(12, 58, 46, 102);
@@ -171,7 +172,7 @@ void Box::paint(juce::Graphics &g) {
     return;
   }
   const bool lit = block->on && !wrong;
-  art::icon(g, Area(44, 44).withCentre({kind_ == Kind::amp ? 38.0f : 37.0f, 30}), art::lookOf(*block), juce::Colour(lit ? Theme::kText2 : Theme::kEdge), 1.75f);
+  art::icon(g, Area(44, 44).withCentre({kind_ == Kind::amp ? 38.0f : 37.0f, 30}), art::lookOf(*block), theme.colour(lit ? Theme::kText2 : Theme::kEdge), 1.75f);
   const juce::Font title = theme.title(19, false), small = theme.text(12);
   const juce::String more = said(*block);
   const float room = all.getWidth() - 62 - 54, wants = more.isEmpty() ? 0 : juce::GlyphArrangement::getStringWidth(small, more) + 14;
@@ -184,14 +185,14 @@ void Box::paint(juce::Graphics &g) {
                 theme.text(12), Theme::kText2, 24, 86, all.getWidth() - 48);
     return;
   }
-  theme.divide(g, all.getWidth() - (kind_ == Kind::amp ? kOnWide : kCabOnWide), 50, 160);
-  theme.divide(g, kind_ == Kind::amp ? kLeft : kCabLeft, 50, 160);
+  theme.rule(g, {all.getWidth() - (kind_ == Kind::amp ? kOnWide : kCabOnWide), 50, 1, 110});
+  theme.rule(g, {kind_ == Kind::amp ? kLeft : kCabLeft, 50, 1, 110});
   if (kind_ == Kind::amp) {
     theme.centred(g, "5-band EQ", theme.text(13), Theme::kText, kEqMiddle, 53, 100);
     theme.write(g, "dB", theme.text(10), Theme::kText3, kBand - 43, 72, 20, juce::Justification::horizontallyCentred);
     theme.write(g, "Hz", theme.text(10), Theme::kText3, kBand - 43, 156, 20, juce::Justification::horizontallyCentred);
     const float dashes[] = {2, 3};
-    g.setColour(juce::Colour(Theme::kText2).withAlpha(.55f));
+    g.setColour(theme.colour(Theme::kText2).withAlpha(.55f));
     g.drawDashedLine({kBand - 20, (kBandTop + kBandFoot) / 2, kBand + 4 * kBands + 20, (kBandTop + kBandFoot) / 2}, dashes, 2);
   }
 }
@@ -217,7 +218,7 @@ void VolumeBox::refresh() {
 }
 
 void VolumeBox::resized() {
-  knob_.centre({122, 95}, 106, 32);
+  knob_.centre({112, 95}, 106, 32);  // as far from its meter as the amp's and the cab's from theirs
   out_.setBounds(12, 56, 52, 104);
   whose_.setBounds(getWidth() - 121, 8, 109, 25);
   mute_.setBounds(getWidth() - 62, 63, 50, 66);  // its button level with the knob
@@ -227,8 +228,7 @@ void VolumeBox::paint(juce::Graphics &g) {
   const Theme &theme = themeOf(*this);
   theme.panel(g, getLocalBounds().toFloat());
   theme.write(g, "Amp and cab", theme.text(12), Theme::kText2, 20, 25, 100);
-  g.setColour(juce::Colour(Theme::kLine));
-  g.fillRect(0, 42, getWidth(), 1);
+  theme.rule(g, {0, 42, static_cast<float>(getWidth()), 1});
 }
 
 void VolumeBox::Mute::paintButton(juce::Graphics &g, bool over, bool) {

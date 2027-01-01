@@ -10,9 +10,10 @@ namespace {
 class Window : public juce::DocumentWindow {
  public:
   explicit Window(juce::PropertiesFile &settings)
-      : DocumentWindow("solum-player", juce::Colour(player::Theme::kBack), allButtons), settings_(settings) {
+      : DocumentWindow("solum-player", juce::Colours::black, allButtons), settings_(settings) {
     setUsingNativeTitleBar(true);
     setContentOwned(main_ = new player::Main(settings, sound_, &cards_, library()), true);
+    setBackgroundColour(player::themeOf(*main_).colour(player::Theme::kBack));
     setResizable(true, false);
     setResizeLimits(player::kLeastWide, player::kLeastHigh, 1 << 15, 1 << 15);
     const juce::String place = settings_.getValue(kPlace);

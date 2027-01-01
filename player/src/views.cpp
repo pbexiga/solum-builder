@@ -212,15 +212,15 @@ void Scope::draw(juce::Graphics &g, Area area) {
   for (int k = 0; k <= kAcross; k++) upright.push_back(area.getWidth() * static_cast<float>(k) / kAcross);
   for (int k = 0; k <= rows; k++) level.push_back(row * static_cast<float>(k));
   theme.grid(g, area, upright, level);
-  g.setColour(juce::Colour(Theme::kLine));
-  g.fillRect(area.withHeight(1).withY(middle));
+  theme.rule(g, area.withHeight(1).withY(middle));
   const auto line = [&](std::vector<float> of, juce::Colour colour, bool main) {
     for (float &each : of) each = middle - tall * each;
     theme.trace(g, area, of, colour, main);
   };
+  const juce::Colour colour = theme.colour(seen_.look, seen_.lit);
   // what goes in is dimmer beside an amp's grey
-  line(in_, juce::Colour(seen_.colour == art::colourOf(art::Look::other) ? Theme::kText3 : Theme::kText2), false);
-  line(after_, seen_.colour, true);
+  line(in_, theme.colour(colour == theme.colour(art::Look::other) ? Theme::kText3 : Theme::kText2), false);
+  line(after_, colour, true);
 }
 
 // ---- the spectrum ----
@@ -272,9 +272,10 @@ void SpectrumView::draw(juce::Graphics &g, Area area) {
   for (int db = -20; db > Spectrum::kFloor; db -= 20) level.push_back(downTo(db, area));
   theme.grid(g, area, upright, level);
   const std::vector<float> after = across().heights(after_.now(), area);
-  theme.fill(g, area, after, seen_.colour);
-  theme.trace(g, area, after, seen_.colour, true);
-  if (peaks_) theme.trace(g, area, across().heights(after_.held(), area), juce::Colour(Theme::kText).withAlpha(.5f), false);
+  const juce::Colour colour = theme.colour(seen_.look, seen_.lit);
+  theme.fill(g, area, after, colour);
+  theme.trace(g, area, after, colour, true);
+  if (peaks_) theme.trace(g, area, across().heights(after_.held(), area), theme.colour(Theme::kText).withAlpha(.5f), false);
 }
 
 // ---- both ----
@@ -289,7 +290,6 @@ Views::Views(Desk &desk, Chain &chain, juce::PropertiesFile &settings)
 Seen Views::seen(bool main) {
   Seen out;
   out.main = main;
-  out.colour = art::colourOf(art::Look::other);
   if (main) {
     out.after = &chain_.heard.outTape;
     return out;
@@ -309,7 +309,7 @@ Seen Views::seen(bool main) {
     out.after = &from.after.tape;
     // bypassed, what goes in is what comes out, unless it still rings
     if (its->on || (its->bypass < 0 && its->played())) out.in = &from.in.tape;
-    if (its->on) out.colour = art::colourOf(art::lookOf(*its));
+    if (its->on) out.look = art::lookOf(*its);
     break;
   }
   return out;
@@ -367,7 +367,7 @@ void Views::changed() {
 }
 
 void Views::timerCallback() {
-  const double t = std::min(1.0, (juce::Time::getMillisecondCounterHiRes() - since_) / 1000 / Theme::kViewSlides);
+  const double t = std::min(1.0, (juce::Time::getMillisecondCounterHiRes() - since_) / 1000 / themeOf(*this).manner.viewSlides);
   const auto eased = static_cast<float>(1 - std::pow(1 - t, 3));
   const std::array<bool, 2> open{scope_.isOpen(), spectrum_.isOpen()};
   for (size_t k = 0; k < 2; k++) way_[k] = from_[k] + ((open[k] ? 1.0f : 0.0f) - from_[k]) * eased;
@@ -397,12 +397,13 @@ void Views::paint(juce::Graphics &g) {
   const Area left(0, top, static_cast<float>(getWidth()), static_cast<float>(getHeight()) - top);
   if (closed <= 0 || left.getHeight() < 20) return;
   g.beginTransparencyLayer(closed);
-  themeOf(*this).panel(g, left);
+  const Theme &theme = themeOf(*this);
+  theme.panel(g, left);
   const Entry *its = desk_.rig().find(shown_);
   const art::Look look = its == nullptr ? art::Look::other : art::lookOf(*its);
   g.reduceClipRegion(left.reduced(1).getSmallestIntegerContainer());
   const Area drawn = left.expanded(0, .19f * left.getHeight());  // about one wave of it, as high as the box
-  art::engrave(g, drawn.withWidth(drawn.getWidth() * 2), look, art::colourOf(look).withAlpha(Theme::kStillArt));
+  art::engrave(g, drawn.withWidth(drawn.getWidth() * 2), look, theme.colour(look).withAlpha(theme.manner.stillArt));
   g.endTransparencyLayer();
 }
 

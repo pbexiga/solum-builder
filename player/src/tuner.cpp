@@ -139,12 +139,12 @@ void Tuner::draw(juce::Graphics &g) {
   const Area all = box_.toFloat();
   const float x = all.getCentreX(), y = all.getY();
   theme.tuned(g, screen_.getBounds().toFloat(), shown_.in);
-  const juce::uint32 colour = !shown_.any ? Theme::kText2 : shown_.in ? Theme::kOk : Theme::kWarning;
+  const Theme::Tone colour = !shown_.any ? Theme::kText2 : shown_.in ? Theme::kOk : Theme::kWarning;
   if (strobe_) theme.strobe(g, bars().toFloat(), shown_.along, static_cast<float>(-kTrails * speed()), shown_.any ? colour : Theme::kLine);
   else theme.arc(g, {x, y + 230}, 160, shown_.cents, shown_.any, colour);
   const float foot = y + (strobe_ ? 120 : 190);  // the note's
   if (!shown_.any) {
-    g.setColour(juce::Colour(Theme::kText3));
+    g.setColour(theme.colour(Theme::kText3));
     g.fillRect(Area(48, 3).withCentre({x, foot - 28}));
     return theme.centred(g, shown_.words, theme.text(13), colour, x, y + 244, 400);
   }
@@ -163,7 +163,6 @@ Tuner::Number::Number(Tuner &its) : Label("A"), of_(its) {
   setEditable(true);
   setBorderSize({0, kSide, 0, 0});  // room to spare at the right, or it would be cut short
   setMinimumHorizontalScale(1);
-  setColour(textColourId, juce::Colour(Theme::kText));
   for (const int none : {backgroundWhenEditingColourId, outlineWhenEditingColourId}) setColour(none, juce::Colours::transparentBlack);
   setMouseCursor(juce::MouseCursor::UpDownResizeCursor);
   onTextChange = [this] { of_.setA(getText().getIntValue()); };
@@ -178,8 +177,8 @@ juce::TextEditor *Tuner::Number::createEditorComponent() {
   typed->setInputRestrictions(3, "0123456789");
   for (const int none : {juce::TextEditor::backgroundColourId, juce::TextEditor::outlineColourId, juce::TextEditor::focusedOutlineColourId, juce::TextEditor::shadowColourId})
     typed->setColour(none, juce::Colours::transparentBlack);
-  typed->setColour(juce::TextEditor::highlightColourId, juce::Colour(Theme::kChosen));
-  typed->setColour(juce::TextEditor::highlightedTextColourId, juce::Colour(Theme::kText));
+  typed->setColour(juce::TextEditor::highlightColourId, themeOf(*this).colour(Theme::kChosen));
+  typed->setColour(juce::TextEditor::highlightedTextColourId, themeOf(*this).colour(Theme::kText));
   return typed;
 }
 
@@ -202,7 +201,7 @@ void Tuner::Number::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWh
 }
 
 void Tuner::Number::paintOverChildren(juce::Graphics &g) {
-  g.setColour(juce::Colour(isBeingEdited() ? Theme::kHigh : isMouseOverOrDragging() ? Theme::kText2 : Theme::kEdge));
+  g.setColour(themeOf(*this).colour(isBeingEdited() ? Theme::kHigh : isMouseOverOrDragging() ? Theme::kText2 : Theme::kEdge));
   g.fillRect(kSide, getHeight() - 3, getWidth() - 2 * kSide, 1);
 }
 
@@ -211,8 +210,7 @@ void Tuner::paint(juce::Graphics &g) {
   const Area all = box_.toFloat();
   theme.window(g, all);
   theme.capitals(g, "Tuner", 15, all.getX() + 18, all.getY() + 27, 118);
-  g.setColour(juce::Colour(Theme::kLine));
-  for (const int line : {screen_.getY() - 1, screen_.getBottom()}) g.fillRect(box_.getX() + 1, line, box_.getWidth() - 2, 1);
+  for (const int line : {screen_.getY() - 1, screen_.getBottom()}) theme.rule(g, box_.reduced(1, 0).withY(line).withHeight(1).toFloat());
   const float y = all.getBottom() - kFoot / 2.0f + 4.5f;
   theme.write(g, "A is", theme.text(13), Theme::kText2, all.getX() + 18, y, 30);
   theme.write(g, "Hz", theme.figures(13), Theme::kText2, static_cast<float>(number_.getRight()) + 2, y, 24);

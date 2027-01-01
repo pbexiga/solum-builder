@@ -74,6 +74,8 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
   void leave(std::function<void()> then) { presets_.leave(std::move(then)); }  // asks first, when something isn't saved
   void lookAgain() { presets_.lookAgain(); }  // the window is in front again
 
+  void wear(std::unique_ptr<Theme> theme);  // the whole window looks like that from now on
+
   void resized() override;
   void paint(juce::Graphics &g) override;
   bool keyPressed(const juce::KeyPress &key) override;
@@ -157,7 +159,7 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
   juce::PropertiesFile &settings_;
   Sound &sound_;
   std::unique_ptr<Cards> cards_;  // none: no sound
-  Theme theme_;
+  std::unique_ptr<Theme> theme_;
   int open_ = kNothing;
   int shown_ = kNothing;  // in the panel: the last pedal, built-in block or guitar opened
   juce::String muted_, mark_;

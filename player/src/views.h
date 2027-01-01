@@ -17,9 +17,10 @@ struct Seen {
   const Tape *in = nullptr, *after = nullptr;  // `in`: for the scope; null when there's one line only
   double full = 1;                       // of what they hold, for the spectrum
   bool main = false;                     // the main out
-  juce::Colour colour;                   // of what comes out
+  art::Look look = art::Look::other;     // of what comes out, for its colour
+  bool lit = true;                       // it's heard
   juce::String says;                     // instead of any line
-  bool operator==(const Seen &other) const { return in == other.in && after == other.after && main == other.main && says == other.says && colour == other.colour && juce::exactlyEqual(full, other.full); }
+  bool operator==(const Seen &other) const { return in == other.in && after == other.after && main == other.main && says == other.says && look == other.look && lit == other.lit && juce::exactlyEqual(full, other.full); }
 };
 
 class View : public juce::Component, public juce::SettableTooltipClient {

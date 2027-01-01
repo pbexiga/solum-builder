@@ -34,7 +34,7 @@ bool Learner::refresh() {
 
 void Learner::paintOverChildren(juce::Graphics &g) {
   if (way_ < 0) return;
-  g.setColour(juce::Colour(Theme::kHigh));
+  g.setColour(themeOf(*this).colour(Theme::kHigh));
   g.fillRect(getLocalBounds().toFloat().reduced(1, 0).removeFromBottom(3.5f).withTrimmedBottom(1).withWidth(static_cast<float>(way_) * static_cast<float>(getWidth() - 2)));
 }
 

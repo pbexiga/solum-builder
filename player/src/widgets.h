@@ -21,6 +21,34 @@ juce::String sayDb(double db);  // "+3.0", with its sign and no unit
 // What was typed there; where it is already when it isn't a number.
 double readPlace(const Control &control, const juce::String &typed);
 
+// Figures that can be typed, in one of the theme's colours, whichever theme it is.
+class Figure : public juce::Label {
+ public:
+  explicit Figure(Theme::Tone tone = Theme::kText2) : tone_(tone) {}
+  void tint(Theme::Tone tone);
+  void lookAndFeelChanged() override;
+  void parentHierarchyChanged() override { lookAndFeelChanged(); }
+
+ private:
+  Theme::Tone tone_;
+};
+
+// The way of something drawn from one place to another: a lever, the lit part of a pill. The first
+// place is where it starts; where the system asks for no motion it's there at once.
+class Slide : private juce::Timer {
+ public:
+  explicit Slide(juce::Component &of) : of_(of) {}
+  void to(float place);
+  float at() const { return at_; }
+
+ private:
+  void timerCallback() override;
+  juce::Component &of_;  // drawn again as it goes
+  bool begun_ = false;
+  float from_ = 0, to_ = 0, at_ = 0;
+  double since_ = 0;
+};
+
 // What's turned or slid to a place, with its figure, which can be typed.
 class Turned : public juce::Component {
  public:
@@ -32,7 +60,7 @@ class Turned : public juce::Component {
   void say() { figure_.setText(figure(), juce::dontSendNotification); }
   Control control_;
   juce::Slider slider_;
-  juce::Label figure_;
+  Figure figure_{Theme::kText3};
 };
 
 // A knob with its name and its figure under it, or beside it.
@@ -191,11 +219,13 @@ class OneOf : public juce::Component {
   void show(int which);
   juce::TextButton &button(int which) { return *buttons_[static_cast<size_t>(which)]; }
   void even() { even_ = true; }  // the same width each, too
+  void paint(juce::Graphics &g) override;
   void resized() override;  // widths by their words, across; the same height each, down
 
  private:
   const bool down_;
-  bool even_ = false;
+  bool even_ = false, any_ = false;  // `any_`: one is chosen
+  Slide lit_{*this};
   std::vector<std::unique_ptr<juce::TextButton>> buttons_;
 };
 

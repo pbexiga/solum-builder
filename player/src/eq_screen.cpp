@@ -45,7 +45,7 @@ class Arrows : public juce::Button {  // outwards, or inwards while it's large
       arrows.startNewSubPath(at(far, -far));
       arrows.lineTo(at(near, -near));
     }
-    g.setColour(juce::Colour(Theme::kText));
+    g.setColour(themeOf(*this).colour(Theme::kText));
     g.strokePath(arrows, {1.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded});
   }
 
@@ -230,17 +230,17 @@ void EqCurve::draw(juce::Graphics &g, Area in) {
   across().marks([&](float at, const char *) { upright.push_back(in.getWidth() * at); });
   for (int db = juce::roundToInt(std::ceil(range_.low / step())) * step(); db < range_.high; db += step()) level.push_back(levelOf(db));
   theme.grid(g, in, upright, level);
-  g.setColour(juce::Colour(Theme::kLine));
-  g.fillRect(in.withHeight(1).withY(in.getY() + levelOf(0)));
-  const juce::Colour colour = owner_.seen().colour;
+  theme.rule(g, in.withHeight(1).withY(in.getY() + levelOf(0)));
+  const Seen seen = owner_.seen();
+  const juce::Colour colour = theme.colour(seen.look, seen.lit);
   if (view_.spectrum && !spectrum_.empty()) {
     const std::vector<float> now = across().heights(spectrum_.now(), in);
     theme.fill(g, in, now, colour);
     theme.trace(g, in, now, colour.withAlpha(.55f), false);
-    if (view_.peaks) theme.trace(g, in, across().heights(spectrum_.held(), in), juce::Colour(Theme::kText).withAlpha(.38f), false);
+    if (view_.peaks) theme.trace(g, in, across().heights(spectrum_.held(), in), theme.colour(Theme::kText).withAlpha(.38f), false);
   }
-  if (!kept_.empty()) theme.dotted(g, in, kept_, juce::Colour(Theme::kText).withAlpha(.45f));
-  theme.trace(g, in, curve_, juce::Colour(Theme::kText), true);
+  if (!kept_.empty()) theme.dotted(g, in, kept_, theme.colour(Theme::kText).withAlpha(.45f));
+  theme.trace(g, in, curve_, theme.colour(Theme::kText), true);
   if (curve_.empty()) return;
   for (int k = 0; k < static_cast<int>(Eq::kBands.size()); k++)
     if (k != chosen_) theme.point(g, pointOf(k), colour, false);
@@ -277,9 +277,9 @@ class EqScreen::Box : public juce::Button {
     const bool cuts = handle(band_).cuts();
     put(hertz_, cuts && isOff(its) ? juce::String("Off") : !cuts ? sayHertz(its.at) : its.at < 1000 ? sayHertz(its.at) + " Hz" : sayHertz(its.at).replace("k", " kHz"));
     if (!cuts) put(db_, sayDb(heard.at(handle(band_).db).at));
-    for (juce::Label *each : {&hertz_, &db_}) {
+    for (Figure *each : {&hertz_, &db_}) {
       each->setFont(themeOf(*this).figures(line ? 12.0f : 11.0f));
-      each->setColour(juce::Label::textColourId, juce::Colour(chosen ? Theme::kText : Theme::kText2));
+      each->tint(chosen ? Theme::kText : Theme::kText2);
     }
     resized();
   }
@@ -320,7 +320,7 @@ class EqScreen::Box : public juce::Button {
   EqScreen &of_;
   const int band_;
   bool line_ = false;  // its name and figures side by side
-  juce::Label hertz_, db_;
+  Figure hertz_, db_;
 };
 
 // ---- all of it ----
@@ -425,7 +425,7 @@ void EqScreen::resized() {
 void EqScreen::paint(juce::Graphics &g) {  // where its Level changes nothing
   const Area in = plot();
   const float y = (in.getY() + 20 + in.getBottom() - 6) / 2;
-  g.setColour(juce::Colour(Theme::kText3));
+  g.setColour(themeOf(*this).colour(Theme::kText3));
   for (const float side : {-1.0f, 1.0f}) g.fillRect(Area(5, 1).withCentre({faderAt() + side * 17, y}));
 }
 

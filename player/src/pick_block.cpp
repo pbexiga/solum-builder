@@ -186,17 +186,16 @@ void PickBlock::paint(juce::Graphics &g) {
   const float wide = static_cast<float>(getWidth()), foot = static_cast<float>(getHeight() - kFoot), side = wide - kSideWide;
   theme.window(g, getLocalBounds().toFloat());
   theme.write(g, title_, theme.title(21, false), Theme::kText, 22, 37, wide - 400);
-  g.setColour(juce::Colour(Theme::kLine));
-  g.fillRect(juce::Rectangle<float>(0, kHead, wide, 1));
-  g.fillRect(juce::Rectangle<float>(0, foot, wide, 1));
-  if (!builtIn(kind_)) g.fillRect(juce::Rectangle<float>(kGroupsWide, kHead, 1, foot - kHead));
-  g.fillRect(juce::Rectangle<float>(side, kHead, 1, foot - kHead));
+  theme.rule(g, {0, kHead, wide, 1});
+  theme.rule(g, {0, foot, wide, 1});
+  if (!builtIn(kind_)) theme.rule(g, {kGroupsWide, kHead, 1, foot - kHead});
+  theme.rule(g, {side, kHead, 1, foot - kHead});
 
   // several lines when it needs them; how far down they reach
-  const auto lines = [&](const juce::String &words, const juce::Font &font, juce::uint32 colour, float x, float y, float room) {
+  const auto lines = [&](const juce::String &words, const juce::Font &font, Theme::Tone colour, float x, float y, float room) {
     juce::AttributedString all(words);
     all.setFont(font);
-    all.setColour(juce::Colour(colour));
+    all.setColour(theme.colour(colour));
     all.setLineSpacing(3);
     juce::TextLayout layout;
     layout.createLayout(all, room);

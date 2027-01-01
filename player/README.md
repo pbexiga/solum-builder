@@ -170,7 +170,8 @@ A preset has everything in it, so it opens on any computer with solum-player.
 | `views` | the scope and the spectrum: what each shows, their grids, closing to a bar (D-1053) |
 | `tape.h`, `spectrum` | the sound as it was a moment ago, copied for them; how loud it is at each frequency, and its held peaks |
 | `widgets` | a knob, a fader, the drawn switches, a rotary's stepped knob, a footswitch, the pages' pill, a button that can be held, a part that moves with the sound (`Moving`) |
-| `theme`, `art` | every colour, letter and shape (another theme is another one of these); a type's colour, art and icon |
+| `theme`, `art` | every colour, letter and shape, and how long things take to open: another theme is another one of these, and a part asks the one it's drawn in (D-1063); a type's colour, art and icon |
+| `themes` | the themes there are, and where one is picked, in *Advanced*; `data/themes/` has the picture of each (D-1064) |
 | `render` | `solum-player-render`: a WAV through the same rig, with no sound card, and changes made to it on the way |
 | `look` | `solum-player-look`: a picture of the window with a rig in it, and what's where, with no screen: for the tests and the guide. `made_up_card.h` is the sound card it can play on |
 
@@ -181,3 +182,7 @@ Between blocks it's volts. Levels are those of Solum Builder's renders (`solum/a
 It uses `engine/` only through its C interface, and takes its fonts and logo from `web/`. Nothing outside `player/` depends on it.
 
 *Solum* and the logo aren't licensed with the code: see [TRADEMARKS.md](../TRADEMARKS.md).
+
+### The themes' pictures
+
+*Advanced* shows each theme by a picture of the window, `data/themes/NAME.png`, 332 by 202. All have the same chain, so that only the theme differs: a Fuzz Face, a bypassed Klon Centaur, the Aion Bluesbreaker open (it has knobs and switches), an amp, a cab and the EQ, with a chord playing for the scope and the spectrum. To take one, give `solum-player-look` that rig with `--size=1280x780 --sharp --card --any-priority --guitar=CHORD.wav --hard=2`, `--press` the Bluesbreaker, save the preset so that it isn't marked as changed, `--use-card="One card:128" --play=2`, and make the picture smaller. Take them all again when the window's layout changes much.

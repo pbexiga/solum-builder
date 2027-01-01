@@ -54,7 +54,7 @@ class SoundCard::Band : public juce::Component, public juce::SettableTooltipClie
   void paint(juce::Graphics &g) override {
     const Theme &theme = themeOf(*this);
     const auto wide = static_cast<float>(getWidth());
-    g.fillAll(juce::Colour(Theme::kBack));
+    g.fillAll(theme.colour(Theme::kBack));
     if (wrong_.said().isEmpty()) {
       drawWaves(g);
       theme.centred(g, total_.said(), theme.title(36, false), Theme::kText, wide / 2, 46, 180);
@@ -63,7 +63,7 @@ class SoundCard::Band : public juce::Component, public juce::SettableTooltipClie
     }
     theme.write(g, "The sound card's delay", theme.text(12), Theme::kText2, kSide, 82, 200);
     const juce::Rectangle<float> bar(kSide, 94, wide - 2 * kSide, 13);
-    g.setColour(juce::Colour(Theme::kWell));
+    g.setColour(theme.colour(Theme::kWell));
     g.fillRect(bar);
     double all = 0;
     for (const Part &each : parts_) all += each.seconds;
@@ -71,14 +71,13 @@ class SoundCard::Band : public juce::Component, public juce::SettableTooltipClie
     const int every = all > .1 ? 20 : all > .04 ? 10 : 5;  // ms
     for (int k = every; .001 * k * scale < bar.getWidth() - 1; k += every) {
       const float at = bar.getX() + static_cast<float>(.001 * k * scale);
-      g.setColour(juce::Colour(Theme::kLine));
-      g.fillRect(at, bar.getY(), 1.0f, bar.getHeight());
+      theme.rule(g, {at, bar.getY(), 1, bar.getHeight()});
       if (.001 * k > all) theme.write(g, juce::String(k) + " ms", theme.text(10), Theme::kText3, at + 4, bar.getBottom() - 3, 40);
     }
     double x = 0;
     for (size_t k = 0; k < parts_.size(); k++) {
       const Part &each = parts_[k];
-      g.setColour(juce::Colour(each.colour));
+      g.setColour(theme.colour(each.colour));
       if (each.seconds > 0) g.fillRect(bar.getX() + static_cast<float>(x), bar.getY(), std::max(1.5f, static_cast<float>(each.seconds * scale) - 1), bar.getHeight());
       x += each.seconds * scale;
       g.fillRect(static_cast<float>(key(k)), 73.0f, 9.0f, 9.0f);
@@ -101,13 +100,13 @@ class SoundCard::Band : public juce::Component, public juce::SettableTooltipClie
           if (x > 0) line.lineTo(at);
           else line.startNewSubPath(at);
         }
-        g.setColour(juce::Colour(Theme::kHigh).withAlpha(.5f - .035f * static_cast<float>(std::abs(k))));
+        g.setColour(themeOf(*this).colour(Theme::kHigh).withAlpha(.5f - .035f * static_cast<float>(std::abs(k))));
         g.strokePath(line, juce::PathStrokeType(.8f));
       }
   }
   struct Part {
     juce::String name;
-    juce::uint32 colour;
+    Theme::Tone colour;
     Words words{{}, Theme::kText2, 12};
     double seconds = 0;
   };
@@ -315,9 +314,8 @@ void SoundCard::paint(juce::Graphics &g) {
   const juce::Rectangle<float> all = getLocalBounds().toFloat();
   theme.hung(g, all, getTitle(), kSide);
   const int level = levelAt();
-  g.setColour(juce::Colour(Theme::kLine));
-  for (const int y : {kHead + kBand, level}) g.fillRect(1, y, kWide - 2, 1);
-  if (does_.start) g.fillRect(1, getHeight() - kFoot, kWide - 2, 1);
+  for (const int y : {kHead + kBand, level}) theme.rule(g, {1, static_cast<float>(y), kWide - 2, 1});
+  if (does_.start) theme.rule(g, {1, static_cast<float>(getHeight() - kFoot), kWide - 2, 1});
   theme.capitals(g, "Guitar level", 13, kSide, static_cast<float>(level) + 33, 260);
   const auto named = [&](const juce::String &words, const juce::Component &what) {
     theme.write(g, words, theme.text(13), Theme::kText2, kSide, static_cast<float>(what.getBounds().getCentreY()) + 4.5f, kNames);

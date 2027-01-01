@@ -69,7 +69,7 @@ Seen GlobalEq::seen() const {
   Seen out;
   out.after = &chain_.heard.outTape;
   out.main = true;
-  out.colour = on_ ? art::colourOf(art::Look::other) : juce::Colour(Theme::kText3);
+  out.lit = on_;
   return out;
 }
 

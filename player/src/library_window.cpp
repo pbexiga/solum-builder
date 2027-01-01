@@ -91,6 +91,7 @@ void LibraryWindow::refresh() {
 }
 
 void LibraryWindow::enable() {
+  tab_.to(own_ ? static_cast<float>(tabs_.size() - 1) : static_cast<float>(list_.shelf()));
   for (juce::TextButton *each : {&rename_, &move_, &export_, &delete_, &open_}) each->setEnabled(list_.choosable());
   if (own_) open_.setEnabled(builtIns_.chosen().has_value());
   repaint();
@@ -123,15 +124,15 @@ void LibraryWindow::paint(juce::Graphics &g) {
   const Theme &theme = themeOf(*this);
   theme.window(g, getLocalBounds().toFloat());
   theme.write(g, "Library", theme.title(21, false), Theme::kText, 22, 37, 200);
-  g.setColour(juce::Colour(Theme::kLine));
   const int top = kHead + kTabs;
-  g.fillRect(0, top, getWidth(), 1);
+  const auto rule = [&](int x, int y, int wide, int high) { theme.rule(g, juce::Rectangle<int>(x, y, wide, high).toFloat()); };
+  rule(0, top, getWidth(), 1);
   const int from = own_ ? 0 : kGroupsWide;
-  if (!own_) g.fillRect(kGroupsWide, top, 1, getHeight() - top);
-  g.fillRect(from, getHeight() - kFoot, getWidth() - from, 1);
-  g.setColour(juce::Colour(Theme::kHigh));
-  const juce::Component &tab = *(own_ ? tabs_.back() : tabs_[static_cast<size_t>(list_.shelf())]);
-  g.fillRect(tab.getX(), top - 1, tab.getWidth(), 2);
+  if (!own_) rule(kGroupsWide, top, 1, getHeight() - top);
+  rule(from, getHeight() - kFoot, getWidth() - from, 1);
+  g.setColour(theme.colour(Theme::kHigh));
+  const juce::Rectangle<float> first = tabs_[0]->getBounds().toFloat();  // they're all as wide
+  g.fillRect(first.getX() + tab_.at() * (static_cast<float>(tabs_[1]->getX()) - first.getX()), static_cast<float>(top - 1), first.getWidth(), 2.0f);
 }
 
 }  // namespace player

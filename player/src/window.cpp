@@ -13,9 +13,9 @@ namespace {
 
 using Area = juce::Rectangle<float>;
 constexpr float kGap = 14, kEdge = 28;
-constexpr float kTop = 54, kBar = 114, kBoxes = 172, kStatus = 38, kAmpWide = 556, kCabWide = 398;
+constexpr float kTop = 54, kBar = 114, kBoxes = 172, kStatus = 38, kAmpWide = 587, kCabWide = 377;
 constexpr int kComputer = 350;  // the end of the line along the bottom
-const char *const kCard = "sound card", *const kInterface = "interface dBu", *const kExact = "interface dBu, exact", *const kCores = "cores", *const kLowLatency = "low latency", *const kExpanded = "eq expanded";
+const char *const kCard = "sound card", *const kInterface = "interface dBu", *const kExact = "interface dBu, exact", *const kCores = "cores", *const kLowLatency = "low latency", *const kExpanded = "eq expanded", *const kTheme = "theme";
 
 // So the ring that shows where the keyboard is comes with Tab, not with a click.
 void leaveFocus(juce::Component &in) {
@@ -93,13 +93,12 @@ juce::String Status::getTooltip() {
 
 void Status::paint(juce::Graphics &g) {
   const Theme &theme = themeOf(*this);
-  g.setColour(juce::Colour(Theme::kLine));
-  g.fillRect(0, 0, getWidth(), 1);
+  theme.foot(g, getLocalBounds().toFloat());
   const float y = 20, wide = static_cast<float>(getWidth());
   const auto dim = [&](const juce::String &words, float x) {
     theme.write(g, words, theme.text(12), Theme::kText2, x, y, 200);
   };
-  const auto figure = [&](const juce::String &words, float x, juce::uint32 colour = Theme::kText) {
+  const auto figure = [&](const juce::String &words, float x, Theme::Tone colour = Theme::kText) {
     theme.write(g, words, theme.figures(13), colour, x, y, 80);
   };
   const auto percent = [](double share) { return juce::String(juce::roundToInt(100 * share)) + " %"; };
@@ -107,17 +106,11 @@ void Status::paint(juce::Graphics &g) {
   const double now = card_.plays ? load.now() : 0, worst = card_.plays ? load.worst() : 0;
   const juce::String warns = card_.plays ? warning() : juce::String();
   const bool red = load.tooMuch() || load.breaking() > 0;
-  const juce::uint32 colour = warns.isEmpty() ? Theme::kText : red ? Theme::kError : Theme::kWarning;
+  const Theme::Tone colour = warns.isEmpty() ? Theme::kText : red ? Theme::kError : Theme::kWarning;
   dim("Player load", 24);
   figure(percent(now), 98, colour);
   dim(percent(worst) + " at worst", 146);
-  const Area bar(248, y - 9, 60, 8);
-  g.setColour(juce::Colour(Theme::kWell));
-  g.fillRoundedRectangle(bar, 4);
-  g.setColour(juce::Colour(warns.isEmpty() ? Theme::kAccent : colour));
-  g.fillRoundedRectangle(bar.withWidth(bar.getWidth() * static_cast<float>(std::min(1.0, now))), 4);
-  g.setColour(juce::Colour(Theme::kText));
-  g.fillRect(bar.withWidth(2).translated(bar.getWidth() * static_cast<float>(std::min(1.0, worst)) - 1, 0));
+  theme.load(g, {248, y - 9, 60, 8}, static_cast<float>(std::min(1.0, now)), static_cast<float>(std::min(1.0, worst)), warns.isEmpty() ? Theme::kAccent : colour);
   const juce::String mark = juce::String::charToString(0x25b2) + " ";
   theme.write(g, (refused() ? mark : juce::String()) + cores(), theme.text(12), refused() ? Theme::kWarning : Theme::kText2, 318, y, 56);
   if (warns.isNotEmpty()) theme.write(g, mark + warns, theme.text(12), colour, 376, y, 92);
@@ -141,8 +134,9 @@ Main::Main(juce::PropertiesFile &settings, Sound &sound, juce::AudioDeviceManage
     : settings_(settings), sound_(sound), cards_(cards != nullptr ? std::make_unique<Cards>(*cards, sound) : nullptr),
       presets_(*this, sound.rig, settings, library, settings.getFile().getParentDirectory()), views_(*this, sound.rig.chain, settings), status_(sound), globalEq_(sound.rig.chain, settings, [this] { refresh(); }),
       tuner_(sound.rig.chain, settings, [this] { hush(); refresh(); }) {
-  setLookAndFeel(&theme_);
-  juce::LookAndFeel::setDefaultLookAndFeel(&theme_);  // for the menus and what's asked
+  theme_ = themeCalled(settings_.getValue(kTheme)).make();
+  setLookAndFeel(theme_.get());
+  juce::LookAndFeel::setDefaultLookAndFeel(theme_.get());  // for the menus and what's asked
   name_.getProperties().set("list", true);
   name_.setTooltip("Your presets");
   name_.onClick = [this] { presets_.toggleList(); };
@@ -193,6 +187,13 @@ Main::~Main() {
   setLookAndFeel(nullptr);
 }
 
+void Main::wear(std::unique_ptr<Theme> theme) {
+  std::swap(theme_, theme);  // the one before goes once nothing has it
+  juce::LookAndFeel::setDefaultLookAndFeel(theme_.get());
+  setLookAndFeel(theme_.get());
+  refresh();
+}
+
 void Main::resized() {
   const float scale = std::min(static_cast<float>(getWidth()) / kWide, static_cast<float>(getHeight()) / kHigh);
   if (scale <= 0) return;
@@ -208,9 +209,9 @@ void Main::place() {
   put(global_, {wide - 308, 12, 104, 30});
   put(card_, {wide - 196, 12, 90, 30});
   put(advanced_, {wide - 98, 12, 82, 30});
-  const float named = std::min(260.0f, juce::GlyphArrangement::getStringWidth(theme_.text(13), name_.getButtonText()) + 44);
+  const float named = std::min(260.0f, juce::GlyphArrangement::getStringWidth(theme_->text(13), name_.getButtonText()) + 44);
   put(name_, {263, 13, named, 28});
-  const float marked = mark_.isEmpty() ? 0 : juce::GlyphArrangement::getStringWidth(theme_.text(12), mark_) + 26;
+  const float marked = mark_.isEmpty() ? 0 : juce::GlyphArrangement::getStringWidth(theme_->text(12), mark_) + 26;
   put(save_, {263 + named + 10 + marked, 13, 56, 28});
   put(parts_, {0, 0, wide, high});
   for (juce::Component *over : overs()) put(*over, {0, 0, wide, high});
@@ -251,7 +252,7 @@ void Main::cover() {
 }
 
 void Main::drawBehind(juce::Graphics &g) {
-  g.fillAll(juce::Colour(Theme::kBack));
+  g.fillAll(theme_->colour(Theme::kBack));
   const auto draw = [&g](juce::Component &its) {
     const juce::Graphics::ScopedSaveState kept(g);
     g.setOrigin(its.getPosition());
@@ -268,24 +269,23 @@ void Main::drawBehind(juce::Graphics &g) {
   if (last == &presets_.sheets) presets_.sheets.paintCovered(g);
 }
 
-void Main::paint(juce::Graphics &g) { g.fillAll(juce::Colour(Theme::kBack)); }
+void Main::paint(juce::Graphics &g) { g.fillAll(theme_->colour(Theme::kBack)); }
 
 void Main::draw(juce::Graphics &g) {
-  theme_.logo(g, {18, 11, 32, 32});
-  const auto spaced = [&](const char *word, bool light, juce::uint32 colour, float x) {
-    theme_.write(g, word, theme_.title(15, light).withExtraKerningFactor(.25f), colour, x, 33, 140);
+  theme_->logo(g, {18, 11, 32, 32});
+  const auto spaced = [&](const char *word, bool light, Theme::Tone colour, float x) {
+    theme_->write(g, word, theme_->title(15, light).withExtraKerningFactor(.25f), colour, x, 33, 140);
   };
   spaced("SOLUM", false, Theme::kText, 60);
   spaced("PLAYER", true, Theme::kText2, 156);
-  g.setColour(juce::Colour(Theme::kLine));
-  g.fillRect(250, 12, 1, 30);
+  theme_->rule(g, {250, 12, 1, 30});
   if (mark_.isNotEmpty()) {
     const float x = static_cast<float>(name_.getRight()) + 11;
-    const juce::uint32 colour = dirty_ ? Theme::kWarning : Theme::kText2;
-    g.setColour(juce::Colour(colour));
+    const Theme::Tone colour = dirty_ ? Theme::kWarning : Theme::kText2;
+    g.setColour(theme_->colour(colour));
     if (dirty_) g.fillEllipse(x, 23, 9, 9);
     else g.drawEllipse(x + .5f, 23.5f, 8, 8, 1.2f);
-    theme_.write(g, mark_, theme_.text(12), colour, x + 14, 31, 160);
+    theme_->write(g, mark_, theme_->text(12), colour, x + 14, 31, 160);
   }
 }
 
@@ -449,6 +449,9 @@ void Main::openAdvanced() {
   }, [this](bool on) {
     change([on](Rig &rig) { rig.setLowLatency(on); });
     settings_.setValue(kLowLatency, rig().lowLatency());
+  }, themeCalled(settings_.getValue(kTheme)).name, [this](const ThemeChoice &its) {
+    settings_.setValue(kTheme, its.name);
+    wear(its.make());
   });
   sheet->hang({juce::roundToInt(kEdge), juce::roundToInt(kTop)});
   sheet->cancelled = [this] { presets_.sheets.close(advancedOpen_); };
@@ -548,7 +551,7 @@ void Main::expand(bool on) {
   if (calm()) return;
   const juce::Rectangle<int> after = panel_.getBounds();
   panel_.setBounds(before);
-  juce::Desktop::getInstance().getAnimator().animateComponent(&panel_, after, 1, juce::roundToInt(1000 * Theme::kViewSlides), false, 1, .2);
+  juce::Desktop::getInstance().getAnimator().animateComponent(&panel_, after, 1, juce::roundToInt(1000 * theme_->manner.viewSlides), false, 1, .2);
 }
 
 void Main::toggleAdd() {

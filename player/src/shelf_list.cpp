@@ -54,16 +54,13 @@ bool ItemRow::keyPressed(const juce::KeyPress &key) {
 void ItemRow::paintButton(juce::Graphics &g, bool over, bool) {
   const Theme &theme = themeOf(*this);
   const float wide = static_cast<float>(getWidth()), middle = static_cast<float>(getHeight()) / 2, y = middle + 5;
-  if (chosen_ || over) {
-    g.setColour(juce::Colour(chosen_ ? Theme::kChosen : Theme::kPanel));
-    g.fillRect(getLocalBounds());
-  }
+  if (chosen_ || over) theme.row(g, getLocalBounds().toFloat(), chosen_);
   float x = 42;
   if (pedal_) {
     const art::Look look = art::lookOf(its.types);
     const juce::Rectangle<float> box(x + 1, middle - 13, 26, 26);
-    theme.tile(g, box, art::colourOf(look), true);
-    art::icon(g, box.reduced(2), look, juce::Colour(Theme::kBack), 2.6f);
+    theme.tile(g, box, theme.colour(look), true);
+    art::icon(g, box.reduced(2), look, theme.colour(Theme::kBack), 2.6f);
     x += 36;
   }
   const float room = wide - x - (right_.isEmpty() ? 34.0f : 124.0f);
@@ -72,7 +69,7 @@ void ItemRow::paintButton(juce::Graphics &g, bool over, bool) {
   const float end = std::min(room, juce::GlyphArrangement::getStringWidth(theme.text(13), name));
   if (more.isNotEmpty() && room - end > 40) theme.write(g, more, theme.text(12), Theme::kText2, x + end + 9, y, room - end - 9);
   if (changed_) {
-    g.setColour(juce::Colour(Theme::kWarning));
+    g.setColour(theme.colour(Theme::kWarning));
     g.fillEllipse(x + end + 10, middle - 4, 8, 8);
   }
   if (right_.isNotEmpty()) theme.write(g, right_, theme.text(12), Theme::kText2, wide - 100, y, 90);
@@ -162,10 +159,7 @@ struct ShelfList::GroupRow : juce::Button {
   void paintButton(juce::Graphics &g, bool over, bool) override {
     const Theme &theme = themeOf(*this);
     const float wide = static_cast<float>(getWidth()), y = static_cast<float>(getHeight()) / 2 + 5;
-    if (chosen_ || over) {
-      g.setColour(juce::Colour(chosen_ ? Theme::kChosen : Theme::kPanel));
-      g.fillRect(getLocalBounds());
-    }
+    if (chosen_ || over) theme.row(g, getLocalBounds().toFloat(), chosen_);
     theme.write(g, getName(), theme.text(13), chosen_ ? Theme::kText : Theme::kText2, 20, y, wide - 66);
     if (count_ >= 0 && !dots_.isVisible())
       theme.write(g, juce::String(count_), theme.text(12), Theme::kText3, wide - 60, y, 40, juce::Justification::right);
@@ -275,7 +269,7 @@ void ShelfList::paint(juce::Graphics &g) {
                                : sought_.isNotEmpty() ? juce::String("Nothing called that.")
                                                       : juce::String("Nothing here."));
   words.setFont(themeOf(*this).text(13));
-  words.setColour(juce::Colour(Theme::kText2));
+  words.setColour(themeOf(*this).colour(Theme::kText2));
   words.setLineSpacing(3);
   words.draw(g, items_.getBounds().toFloat().reduced(20, 14).withHeight(120));
 }

@@ -39,33 +39,18 @@ void OutMeter::resized() {
 }
 
 void OutMeter::drawBars(juce::Graphics &g, juce::Rectangle<float> area) const {
-  const juce::uint32 colour = clips_ ? Theme::kError : muted_ ? Theme::kEdge : Theme::kOk;
-  if (!up()) {
-    g.setColour(juce::Colour(Theme::kWell));
-    g.fillRect(area);
-    g.setColour(juce::Colour(colour));
-    g.fillRect(area.withWidth(area.getWidth() * now_));
-    g.setColour(juce::Colour(Theme::kText));
-    if (highest_ > 0) g.fillRect(area.withWidth(1.5f).translated((area.getWidth() - 1.5f) * highest_, 0));
-    return;
-  }
-  const float high = area.getHeight();
-  for (const float x : {0, 11}) {
-    const juce::Rectangle<float> bar(area.getX() + x, area.getY(), 7, high);
-    g.setColour(juce::Colour(Theme::kWell));
-    g.fillRect(bar);
-    g.setColour(juce::Colour(colour));
-    g.fillRect(bar.withTrimmedTop(high * (1 - now_)));
-    g.setColour(juce::Colour(Theme::kText));
-    if (highest_ > 0) g.fillRect(bar.withHeight(1.5f).translated(0, (high - 1.5f) * (1 - highest_)));
-  }
+  const Theme &theme = themeOf(*this);
+  const Theme::Tone colour = clips_ ? Theme::kError : muted_ ? Theme::kEdge : Theme::kOk;
+  constexpr float kNoLine = 2;
+  if (!up()) return theme.level(g, area, now_, highest_, kNoLine, colour);
+  for (const float x : {0, 11}) theme.level(g, {area.getX() + x, area.getY(), 7, area.getHeight()}, now_, highest_, kNoLine, colour);
 }
 
 void OutMeter::paint(juce::Graphics &g) {
   const Theme &theme = themeOf(*this);
   const bool red = clips_ || muted_;
   const juce::Font font = red ? theme.text(12, true) : theme.figures(12);
-  const juce::uint32 colour = red ? Theme::kError : Theme::kText;
+  const Theme::Tone colour = red ? Theme::kError : Theme::kText;
   if (!up()) {
     const float y = static_cast<float>(getHeight()) / 2 + 5;
     return theme.write(g, figure_, font, colour, static_cast<float>(getWidth() - kFigure), y, kFigure, juce::Justification::right);

@@ -120,7 +120,12 @@ class Theme : public juce::LookAndFeel_V4 {
     std::vector<Pane> panes{};          // the other boxes, which aren't the one in use
     bool waves = false;                 // the box in use has the art by its name
     bool grows = false;                 // it's being made larger, or smaller again
+    std::optional<float> line{};        // the block in use has just been switched: its colour reaches down to here, whatever `lit` says
+    float full = 1;                     // and that's how much of it there is, 0 to 1
   };
+  static float ripple(float x, float line);  // a colour's edge as it runs in or out, near `line`
+  static juce::Path filled(juce::Rectangle<float> area, float line);  // what's above it
+  static constexpr float kRipple = 7;       // how far it is from `line` at most
   virtual bool clear() const { return false; }  // `ground` draws the boxes too, and what's behind one is seen through it
   // The shape of the block in use and its box as it is now, as points: where the next one sets out from.
   virtual std::vector<juce::Point<float>> outline(const Scene &) const { return {}; }

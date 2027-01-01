@@ -29,6 +29,7 @@ class Box : public juce::Component, public juce::SettableTooltipClient, public G
   Desk &desk_;
   const Kind kind_;
   bool aimed_ = false;
+  bool lit_ = false;  // it was on when last refreshed
   juce::String made_{"nothing yet"};  // what the parts were made for
   std::vector<std::unique_ptr<Turned>> turned_;  // by their control; null: `eq_`'s
   std::unique_ptr<Thrown> eq_;                   // an amp's

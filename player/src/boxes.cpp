@@ -34,6 +34,7 @@ void Box::refresh() {
   const Entry *block = its();
   Theme &window = themeOf(*getParentComponent());
   const bool used = block != nullptr && desk_.marked() == block->id;
+  lit_ = block != nullptr && block->on;
   wearIn(*this, block == nullptr ? window : block->problem.isNotEmpty() ? window.grey(used) : window.painted(art::lookOf(*block), block->on, used));
   const juce::String now = block == nullptr ? juce::String()
                                             : juce::String(block->id) + "/" + block->source.checksum + block->source.called + "/" + block->problem +
@@ -181,7 +182,7 @@ void Box::paint(juce::Graphics &g) {
     theme.write(g, kind_ == Kind::amp ? "A NAM capture (.nam)" : "An impulse response (.wav)", theme.text(12), Theme::kText2, 24, 64, 340);
     return;
   }
-  const bool lit = block->on && !wrong;
+  const bool lit = lit_ && !wrong;
   art::icon(g, Area(44, 44).withCentre({kind_ == Kind::amp ? 38.0f : 37.0f, 30}), art::lookOf(*block), theme.colour(lit ? Theme::kText2 : Theme::kEdge), 1.75f);
   const juce::Font title = theme.title(19, false), small = theme.text(12);
   const juce::String more = said(*block);

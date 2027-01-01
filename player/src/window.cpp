@@ -160,6 +160,13 @@ Main::Main(juce::PropertiesFile &settings, Sound &sound, juce::AudioDeviceManage
     over->addComponentListener(this);
   }
   presets_.sheets.changed = [this] { cover(); };
+  chain_.fills = [this](int id) -> std::optional<float> {
+    const Draining::Each *its = draining_.of(id);
+    if (its == nullptr) return {};
+    Draining::Each alone = *its;
+    if (!its->open) alone.box = nullptr;  // by itself, as its box is
+    return lineOf(alone) - static_cast<float>(chain_.getY());
+  };
   chain_.adds = [this] { return ChainBar::Adds{adding_.sheet() - chain_.getPosition().toFloat(), adding_.way()}; };
   drop_.moved = [this] {
     if (theme_->manner.flows > 0) all_.repaint(0, 0, all_.getWidth(), juce::roundToInt(kTop) + 32);
@@ -201,6 +208,7 @@ void Main::wear(std::unique_ptr<Theme> theme) {
   grown();
   passing_.stop();  // its pictures are in the one before
   flowing_.stop();
+  draining_.stop();
   drop_.stop();
   std::swap(theme_, theme);  // the one before goes once nothing has it
   juce::LookAndFeel::setDefaultLookAndFeel(theme_.get());
@@ -211,6 +219,7 @@ void Main::wear(std::unique_ptr<Theme> theme) {
 void Main::resized() {
   const float scale = std::min(static_cast<float>(getWidth()) / kWide, static_cast<float>(getHeight()) / kHigh);
   if (scale <= 0) return;
+  draining_.stop();
   all_.setTransform(juce::AffineTransform::scale(scale));
   all_.setBounds(0, 0, juce::roundToInt(std::ceil(static_cast<float>(getWidth()) / scale)),
                  juce::roundToInt(std::ceil(static_cast<float>(getHeight()) / scale)));
@@ -438,6 +447,8 @@ Theme::Scene Main::scene() const {
     out.lit = its->on && its->problem.isEmpty() && !rig().muted(open_);
   }
   const Entry *used = rig().find(marked());
+  const Draining::Each *drains = draining_.of(open_);
+  if (drains != nullptr && !draining_.begun()) out.lit = !drains->on;  // as it was
   flowing_.fill(out);
   for (const auto &[box, area] : standing()) out.panes.push_back({area, 1});
   if (flowing_.has(&views_))  // they come, or go
@@ -451,6 +462,10 @@ Theme::Scene Main::scene() const {
   out.box = seenAt(box);
   out.waves = used != nullptr && &box == &panel_ && used->kind != Kind::eq;
   out.grows = grows_;
+  if (drains != nullptr && draining_.begun() && drains->open) {
+    out.line = lineOf(*drains);
+    out.full = draining_.full(*drains);
+  }
   std::erase_if(out.panes, [&](const Theme::Scene::Pane &each) { return each.area == out.box; });
   return out;
 }
@@ -475,6 +490,7 @@ void Main::drawUnder(juce::Graphics &g) {
   const Area hole = its.hole;
   theme_->ground(g, its);
   flowing_.draw(g);
+  draining_.draw(g, [this](const Draining::Each &each) { return lineOf(each); });
   const auto raised = [this](const juce::Component *box) {
     const juce::Rectangle<int> at = box == &panel_ ? panelAt_ : box == &amp_ ? ampAt_ : box == &cab_ ? cabAt_ : box->getBounds();
     return static_cast<float>(at.getX() - box->getX());
@@ -572,6 +588,48 @@ void Main::flowed() {
     for (const Area &box : views_.boxes()) changed.subtract((box + views_.getPosition().toFloat()).toNearestInt().reduced(kRoundEnd));
   if (!theme_->clear()) changed.subtract(volume_.getBounds().reduced(kRoundEnd));
   for (const juce::Rectangle<int> &each : changed) parts_.repaint(each);
+  if (!flowing_.moves()) draining_.begin();  // one that was switched meanwhile
+}
+
+// Its tile has its part of the way, and its box the rest.
+float Main::lineOf(const Draining::Each &its) const {
+  constexpr float kOfTile = .25f;
+  const float much = draining_.full(its), bar = static_cast<float>(chain_.getY()), over = Theme::kRipple;
+  const juce::Range<float> tile = ChainBar::tileHigh() + bar;
+  const auto between = [](float from, float to, float way) { return from + (to - from) * way; };
+  if (its.box == nullptr) return between(tile.getStart() - over, tile.getEnd() + over, much);
+  if (!its.open) return between(its.area.getY() - over, its.area.getBottom() + over, much);
+  return much < kOfTile ? between(tile.getStart() - over, tile.getEnd(), much / kOfTile) : between(tile.getEnd(), its.area.getBottom() + over, (much - kOfTile) / (1 - kOfTile));
+}
+
+std::vector<Draining::Each> Main::switched() {
+  std::vector<Draining::Each> out;
+  std::map<int, bool> now;
+  for (const Entry &each : rig().blocks()) {
+    const bool lit = each.on && each.problem.isEmpty() && !rig().muted(each.id);
+    now[each.id] = lit;
+    const auto was = lit_.find(each.id);
+    if (was == lit_.end() || was->second == lit || each.on != lit) continue;
+    if (theme_->manner.flows <= 0 || calm() || grows_) continue;
+    juce::Component *box = panel_.shown() == each.id && shown_ == each.id ? &panel_ : !paired(each.kind) || rig().first(each.kind)->id != each.id ? nullptr : each.kind == Kind::amp ? static_cast<juce::Component *>(&amp_) : &cab_;
+    if (box != nullptr && !box->isVisible()) box = nullptr;
+    Draining::Each its{each.id, lit, box, box != nullptr && marked() == each.id};
+    if (box != nullptr) (lit ? its.empty : its.full) = bared(*box).image;
+    out.push_back(std::move(its));
+  }
+  lit_ = std::move(now);
+  return out;
+}
+
+void Main::drained() {
+  bool boxes = draining_.all().empty();
+  for (const Draining::Each &each : draining_.all()) {
+    if (each.box == nullptr) continue;
+    boxes = true;
+    each.box->setAlpha(draining_.has(each.box) ? 0.0f : 1.0f);
+  }
+  if (!boxes) return chain_.repaint();
+  parts_.repaint(parts_.getLocalBounds().withTrimmedTop(juce::roundToInt(kTop)).withTrimmedBottom(juce::roundToInt(kStatus)));
 }
 
 void Main::refresh() {
@@ -596,7 +654,10 @@ void Main::refresh() {
     shape = theme_->outline(now);
   }
   const bool flowsNow = flows && !calm() && !grows_ && !panelAt_.isEmpty() && !empty() && panel_.shown() != kNothing && (marked() != marks_ || panel_.shown() != shown_);
+  std::vector<Draining::Each> turned = switched();
   if (flowsNow) {
+    turned.clear();
+    draining_.stop();
     pictures = flowing_.left();
     const auto usedBy = [&](Kind kind) { const Entry *its = rig().first(kind); return its != nullptr && (its->id == marks_) != (its->id == marked()); };
     const auto inPanel = [&](int id) { const Entry *its = rig().find(id); return id == kGuitar || (its != nullptr && !paired(its->kind)); };
@@ -651,6 +712,14 @@ void Main::refresh() {
     moved();
   }
   if (flowsNow) flow(was, std::move(shape), std::move(pictures), seen);
+  for (Draining::Each &each : turned) {
+    if (each.box != nullptr) {
+      (each.on ? each.full : each.empty) = bared(*each.box).image;
+      each.area = each.box->getBounds().toFloat();
+    }
+    draining_.turn(std::move(each));
+  }
+  if (!flowing_.moves()) draining_.begin();
   settled();
   all_.repaint();
   leaveFocus(all_);
@@ -903,6 +972,7 @@ void Main::expand(bool on) {
   open_ = shown_;
   letGo_ = false;
   passing_.stop();
+  draining_.stop();
   grown();
   const juce::Rectangle<int> before = panel_.getBounds();
   grows_ = !calm();

@@ -4095,3 +4095,9 @@ The user wanted a window with nothing chosen in it, for just playing.
 - **River's lines follow the sound down the chain** (`PassedOn`): flat after a shut gate, swelling again with each of the delay's repeats, dying away with the reverb's Decay. Bypassed with *Tails* on, those two ring out there too.
 - **That's worked out from the guitar's level and what the blocks are set to,** 15 times a second in the window, not measured: a level from every block would be work for the audio thread, only to be drawn. So a pedal's own gain isn't in it.
 - **A gate counts as open until the first sound comes in,** so that a window with no sound card isn't all flat lines.
+
+**D-1076 — In River a bypassed block's colour runs out, and back in** (2027-01-01) `project` `look`
+- **Bypassed, the colour runs up out of the card into its tile and out of that,** leaving both grey; switched on, the tile fills first and then the card, 0.6 s in all. What's round the two fades over meanwhile. The sound is switched at once, as before.
+- **A block that isn't open:** its tile by itself, in 0.26 s, and the amp's or the cab's card with it. Switched again on the way, it turns round where it is. Double clicked in the chain, it begins once its block is open.
+- **It's two pictures, one above the line and one below it** (`Draining`, `River::drain`): the card and the ground are each drawn once bypassed and once on, so a step draws nothing anew. What's in the card stands still for that moment.
+- **None of it where the system asks for no motion,** nor in the other themes.

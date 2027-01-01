@@ -123,6 +123,9 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
   juce::Path shapeInUse() const;
   void flow(const Theme::Scene &before, std::vector<juce::Point<float>> from, std::vector<Flowing::Picture> pictures, std::array<bool, 4> seen);  // from how it was to how it is
   void flowed();  // a step further
+  void drained();
+  std::vector<Draining::Each> switched();  // since the last refresh, each box as it was
+  float lineOf(const Draining::Each &its) const;  // where its colour ends, in the window
   void settled();
   Flowing::Picture bared(juce::Component &box);  // photographed without its ground
   juce::Component *button() const;  // what the window that hangs from the top bar hangs from
@@ -228,6 +231,8 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
   Status status_;
   Passing passing_{[this] { moved(); }};
   Flowing flowing_{[this] { flowed(); }};
+  Draining draining_{[this] { drained(); }};
+  std::map<int, bool> lit_;  // the blocks that were heard, as all was last drawn
   Theme::Scene stood_;  // how it was when last all was in its place
   std::vector<juce::Point<float>> outline_;
   bool bare_ = false;

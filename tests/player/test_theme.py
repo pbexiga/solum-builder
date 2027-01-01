@@ -299,6 +299,49 @@ def test_river_lets_go_and_takes_up_again(me: Player) -> None:
     assert np.abs(before - back).max() <= 2
 
 
+FOOTSWITCH = "--click=682,371"
+
+
+@pytest.mark.parametrize("on", [True, False])
+def test_rivers_colour_runs_out_of_a_bypassed_block_and_into_one_switched_on(
+    me: Player, on: bool
+) -> None:
+    def seen(*options: str, now: bool = on) -> np.ndarray:
+        its = [GATE, DELAY | {"on": now}, amp()]
+        me.start("--size=1280x780", "--theme=River", "--press=Delay", "--play=.8", *options,
+                 blocks=its)  # fmt: skip
+        return pixels(me.folder / "look.png")[60:740].astype(int)
+
+    def coloured(rgb: np.ndarray) -> list[float]:
+        """Blue against red in the card, by its rows from under the title to its foot."""
+        card = rgb[150:470, 40:700]
+        return list((card[:, :, 2] - card[:, :, 0]).mean(axis=1))
+
+    before, after = seen(), seen(now=not on)
+    full, empty = (coloured(each) for each in ((before, after) if on else (after, before)))
+    for k in range(8):  # a busy computer may be too late to catch it
+        way = coloured(seen(FOOTSWITCH, f"--play={0.05 * k + 0.02}"))
+        near = [abs(w - f) < abs(w - e) for w, f, e in zip(way, full, empty, strict=True)]
+        if all(near[:40]) and not any(near[-40:]):  # its colour above, and not below
+            break
+    else:
+        pytest.fail("It jumps.")
+    # there, it's as if it had always been so; and so it is back from halfway
+    there = seen(FOOTSWITCH, "--play=1.2")
+    assert np.abs(there - after)[:, :640].max() <= 2
+    back = seen(FOOTSWITCH, FOOTSWITCH, "--play=1.2")
+    assert np.abs(back - before)[:, :640].max() <= 2
+
+
+def test_rivers_tile_runs_out_by_itself_and_after_a_move(me: Player) -> None:
+    """Double clicked, a tile opens its block, which is switched once it's there."""
+    me.start("--size=1280x780", "--theme=River", "--press=Delay", "--play=.8",
+             blocks=[GATE, DELAY | {"on": False}, amp()])  # fmt: skip
+    off = pixels(me.folder / "look.png")[60:740].astype(int)
+    there = whole(me, "River", "--double=Delay", "--play=1.6")
+    assert np.abs(there - off).max() <= 2
+
+
 def test_rivers_waves_have_a_switch_of_their_own(me: Player) -> None:
     def lever(said: dict[str, object]) -> dict[str, object]:
         parts = said["parts"]

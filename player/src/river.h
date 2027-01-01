@@ -102,7 +102,9 @@ class River : public Theme {
     float scale = 0;
     juce::Image picture;
   };
-  mutable Whole whole_;
+  const juce::Image &wholeOf(const Scene &its, float scale) const;
+  void drain(juce::Graphics &g, const Scene &its, float scale) const;
+  mutable std::array<Whole, 2> whole_;  // bypassed, and on: one runs into the other
 };
 
 }  // namespace player

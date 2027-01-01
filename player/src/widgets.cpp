@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "calm.h"
+
 namespace player {
 namespace {
 
@@ -31,6 +33,7 @@ class Lever : public Thrown {
   }
   void show(double at) override {
     Thrown::show(at);
+    way_.to(static_cast<float>(this->at()));
     press_.setToggleState(names_ == Names::across && at > 0, juce::dontSendNotification);  // said to a screen reader
   }
   void resized() override { press_.setBounds(getLocalBounds()); }
@@ -87,7 +90,7 @@ class Lever : public Thrown {
     const Area in = slot();
     const float wide = static_cast<float>(getWidth());
     const bool across = names_ == Names::across;
-    theme.lever(g, in, count(), at(), across ? at() > 0 : names_ != Names::only || at() == 0);
+    theme.lever(g, in, count(), way_.at(), across ? at() > 0 : names_ != Names::only || at() == 0);
     if (over || press_.hasKeyboardFocus(true)) theme.focus(g, in);
     if (across) {
       const float gap = small() ? 6 : 9;
@@ -108,6 +111,7 @@ class Lever : public Thrown {
 
   const Names names_;
   bool back_ = false;  // which way it goes from the middle
+  Slide way_{*this};
   Press press_;
 };
 
@@ -120,6 +124,11 @@ class Dip : public Thrown {
       levers_.push_back(std::make_unique<One>(*this, k));
       addAndMakeVisible(*levers_.back());
     }
+    Dip::show(control.at);
+  }
+  void show(double at) override {
+    Thrown::show(at);
+    for (const auto &each : levers_) each->way.to(each->on() ? 0.0f : 1.0f);
   }
   void resized() override {
     const int all = 20 * static_cast<int>(levers_.size()) - 5;
@@ -138,18 +147,19 @@ class Dip : public Thrown {
     One(Dip &its, int which) : Button(its.control_.name + " " + juce::String(which + 1)), of(its), bit(which) {
       setTooltip(its.control_.name + ", switch " + juce::String(which + 1));
     }
+    bool on() const { return (of.at() >> bit) & 1; }
     using Button::clicked;
     void clicked() override { of.put(of.at() ^ (1 << bit)); }
     void paintButton(juce::Graphics &g, bool over, bool) override {
       const Theme &theme = themeOf(*this);
-      const bool on = (of.at() >> bit) & 1;
       const Area in(0, 0, 15, 34);
-      theme.lever(g, in, 2, on ? 0 : 1, on);
+      theme.lever(g, in, 2, way.at(), on());
       if (over || hasKeyboardFocus(true)) theme.focus(g, in);
       theme.centred(g, juce::String(bit + 1), theme.figures(10), Theme::kText, 7.5f, 45, 15);
     }
     Dip &of;
     const int bit;
+    Slide way{*this};
   };
   std::vector<std::unique_ptr<One>> levers_;
 };
@@ -204,9 +214,11 @@ class Stepped : public Thrown {
     setInterceptsMouseClicks(false, true);
     addAndMakeVisible(turn_);
     addAndMakeVisible(all_);
+    way_.to(angle(at()));
   }
   void show(double at) override {
     Thrown::show(at);
+    way_.to(angle(this->at()));
     turn_.setValue(at, juce::dontSendNotification);
   }
   void resized() override {
@@ -230,7 +242,7 @@ class Stepped : public Thrown {
     void paint(juce::Graphics &g) override {
       std::vector<float> places;
       for (int k = 0; k <= of.last(); k++) places.push_back(of.angle(k));
-      themeOf(*this).stepped(g, getLocalBounds().toFloat().getCentre(), places, static_cast<size_t>(of.at()), isMouseOverOrDragging() || hasKeyboardFocus(true));
+      themeOf(*this).stepped(g, getLocalBounds().toFloat().getCentre(), places, static_cast<size_t>(of.at()), of.way_.at(), isMouseOverOrDragging() || hasKeyboardFocus(true));
     }
     Stepped &of;
   };
@@ -250,6 +262,7 @@ class Stepped : public Thrown {
   };
   Turn turn_;
   All all_;
+  Slide way_{*this};
 };
 
 }  // namespace
@@ -288,6 +301,28 @@ void lineUp(const std::vector<juce::Component *> &switches, float right, float m
     its.setBounds(Area(right - wide, middle - 10, wide + 1, 20).toNearestInt());
     right -= wide + kApart;
   }
+}
+
+void Slide::to(float place) {
+  if (begun_ && juce::exactlyEqual(place, to_)) return;
+  from_ = at_;
+  to_ = place;
+  if (std::exchange(begun_, true) && !calm()) {
+    since_ = juce::Time::getMillisecondCounterHiRes();
+    return startTimerHz(60);
+  }
+  at_ = place;
+  of_.repaint();
+}
+
+void Slide::timerCallback() {
+  const double t = std::min(1.0, (juce::Time::getMillisecondCounterHiRes() - since_) / 1000 / themeOf(of_).manner.switches);
+  at_ = from_ + (to_ - from_) * static_cast<float>(1 - std::pow(1 - t, 3));
+  if (t >= 1) {
+    at_ = to_;
+    stopTimer();
+  }
+  of_.repaint();
 }
 
 // ---- a knob ----
@@ -578,10 +613,19 @@ OneOf::OneOf(const juce::StringArray &names, bool down, std::function<void(int)>
 void OneOf::show(int which) {
   for (size_t k = 0; k < buttons_.size(); k++)
     buttons_[k]->setToggleState(static_cast<int>(k) == which, juce::dontSendNotification);
+  any_ = which >= 0 && which < static_cast<int>(buttons_.size());
+  if (any_) lit_.to(static_cast<float>(which));
+  repaint();
 }
 
 void OneOf::paint(juce::Graphics &g) {
-  if (!buttons_.empty()) themeOf(*this).several(g, getLocalBounds().toFloat(), static_cast<float>(buttons_.front()->getHeight()));
+  if (buttons_.empty()) return;
+  const size_t from = static_cast<size_t>(lit_.at()), to = std::min(from + 1, buttons_.size() - 1);
+  const Area a = buttons_[from]->getBounds().toFloat(), b = buttons_[to]->getBounds().toFloat();
+  const float way = lit_.at() - static_cast<float>(from);
+  const auto mid = [way](float one, float other) { return one + (other - one) * way; };
+  const Area lit(mid(a.getX(), b.getX()), mid(a.getY(), b.getY()), mid(a.getWidth(), b.getWidth()), mid(a.getHeight(), b.getHeight()));
+  themeOf(*this).several(g, getLocalBounds().toFloat(), a.getHeight(), any_ ? lit : Area());
 }
 
 void OneOf::resized() {

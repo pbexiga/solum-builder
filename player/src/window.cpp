@@ -13,7 +13,7 @@ namespace {
 
 using Area = juce::Rectangle<float>;
 constexpr float kGap = 14, kEdge = 28;
-constexpr float kTop = 54, kBar = 114, kBoxes = 172, kStatus = 38, kAmpWide = 556, kCabWide = 398;
+constexpr float kTop = 54, kBar = 114, kBoxes = 172, kStatus = 38, kAmpWide = 587, kCabWide = 377;
 constexpr int kComputer = 350;  // the end of the line along the bottom
 const char *const kCard = "sound card", *const kInterface = "interface dBu", *const kExact = "interface dBu, exact", *const kCores = "cores", *const kLowLatency = "low latency", *const kExpanded = "eq expanded", *const kTheme = "theme";
 

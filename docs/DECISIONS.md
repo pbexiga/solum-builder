@@ -4022,3 +4022,8 @@ The user saw a made-up theme of the tests, Classic with corners of 12 in place o
 - **Buttons of which one is chosen are one long pill,** the chosen part lit in it (`Theme::several`), lying or upright: with round corners each by itself looked like a string of beads.
 - **A tile has corners of 10 of its 52** (`tileCorner`, before 6), and a line to type in is round like a button.
 - **Classic itself changes,** it isn't a fourth theme: the two are too alike to be a choice, and Enamel and River are round too.
+
+**D-1066 — What's chosen slides to its place, and the amp's box is wider** (2027-01-01) `project` `look`
+- **The lit part of a pill, every lever, DIP and rotary switch, and the line under the *Library*'s open tab** go to their new place in 0.12 s (`Slide`, `Manner::switches`); they jumped. What they do is done at the click, not when they arrive. A rotary's pointer goes from point to point, and never rests between two.
+- **No switch of our own to turn animations off.** All of them stop when the system asks for no motion (`calm()`, D-1027), which is where a person who needs it sets it, for every program. They're too short and small to be a load worth a setting.
+- **The amp's, the cab's and Volume's knobs are as far from their levels,** and the cab's two cuts as near each other as "300 Hz" and "12.0 kHz" allow. The room this leaves is the amp's: its box is 587 wide (556), its bands 46 apart (40).

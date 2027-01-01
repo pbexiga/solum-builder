@@ -11,10 +11,11 @@ using Area = juce::Rectangle<float>;
 // Where things are in the two boxes, from their left.
 constexpr float kFoot = 44, kCabFoot = 43;  // the On switch, from the right
 constexpr float kOnWide = 88, kCabOnWide = 84;  // its part of the box
-constexpr float kLeft = 201, kCabLeft = 164;  // the line past the levels and the knobs
-constexpr float kBand = 247, kBands = 40;  // the EQ's first slider, and from one to the next
+constexpr float kLeft = 206, kCabLeft = 159;  // the line past the levels and the knobs
+constexpr float kBand = 252, kBands = 46;  // the EQ's first slider, and from one to the next
 constexpr float kBandTop = 82, kBandFoot = 136;
-constexpr float kEqMiddle = kBand + 2 * kBands, kEqSwitch = 449;
+constexpr float kEqMiddle = kBand + 2 * kBands, kEqSwitch = 478;
+constexpr float kLowCut = 197, kCuts = 58;  // the cab's two: as near as their figures allow
 constexpr float kOff = .4f;  // how much is left of the EQ's sliders when it's off
 
 Control volumeControl() {
@@ -135,9 +136,9 @@ void Box::resized() {
       fader(k, kBand + kBands * static_cast<float>(k - Amp::firstBand), kBandTop, kBandFoot, kBands);
     eq_->setBounds(Area(kEqSwitch - 20, 87, 40, 76).toNearestInt());
   } else if (!turned_.empty()) {
-    static_cast<Knob &>(*turned_[Cab::level]).centre({108, 90}, 72, 38);
-    fader(Cab::lowCut, 202, kBandTop, kBandFoot, 70);
-    fader(Cab::highCut, 276, kBandTop, kBandFoot, 70);
+    static_cast<Knob &>(*turned_[Cab::level]).centre({103, 90}, 72, 38);
+    fader(Cab::lowCut, kLowCut, kBandTop, kBandFoot, kCuts);
+    fader(Cab::highCut, kLowCut + kCuts, kBandTop, kBandFoot, kCuts);
   }
   if (on_ != nullptr) on_->centre({wide - (kind_ == Kind::amp ? kFoot : kCabFoot), 93}, 76);
   if (levels_ != nullptr) levels_->setBounds(12, 58, 46, 102);
@@ -217,7 +218,7 @@ void VolumeBox::refresh() {
 }
 
 void VolumeBox::resized() {
-  knob_.centre({122, 95}, 106, 32);
+  knob_.centre({112, 95}, 106, 32);  // as far from its meter as the amp's and the cab's from theirs
   out_.setBounds(12, 56, 52, 104);
   whose_.setBounds(getWidth() - 121, 8, 109, 25);
   mute_.setBounds(getWidth() - 62, 63, 50, 66);  // its button level with the knob

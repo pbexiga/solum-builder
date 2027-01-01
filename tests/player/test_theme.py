@@ -103,3 +103,29 @@ def test_the_themes_are_in_the_middle_of_what_the_words_leave(me: Player) -> Non
     words = edge - 880 + 24 + 125  # where "Stays on this computer." ends
     before, after = left - words, edge - right
     assert before == pytest.approx(after, abs=3)
+
+
+@pytest.mark.parametrize(
+    ("before", "pressed", "around"),
+    [
+        (("--press=Advanced",), "CPU saver", ("High fidelity", "CPU saver")),  # a pill
+        (("--press=Advanced",), "Low latency", ("Low latency",)),  # a lever
+    ],
+)
+def test_what_is_chosen_slides_to_its_place(
+    me: Player, before: tuple[str, ...], pressed: str, around: tuple[str, ...]
+) -> None:
+    def seen(*options: str) -> np.ndarray:
+        rgb, places = shown(me, *before, *options)
+        areas = [next(p[2:] for p in places if p[:2] == ("button", name)) for name in around]
+        left, top = (min(area[k] for area in areas) for k in (0, 1))  # type: ignore[type-var]
+        right, foot = (max(area[k] for area in areas) for k in (2, 3))  # type: ignore[type-var]
+        return rgb[top:foot, left:right]  # type: ignore[misc]
+
+    there, arrived = seen(), seen(f"--press={pressed}", "--play=.3")
+    assert (there != arrived).any()
+    for _ in range(5):  # a busy computer may be too late to catch it
+        way = seen(f"--glimpse={pressed}")
+        if (way != there).any() and (way != arrived).any():
+            return
+    pytest.fail("It jumps.")

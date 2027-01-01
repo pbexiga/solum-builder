@@ -12,7 +12,7 @@ using Area = juce::Rectangle<float>;
 const Theme::Manner Theme::kClassic{
     {0xff1e1e1b, 0xff262622, 0xff2f2f2b, 0xff3d4145, 0xff565a5c, 0xfff0ede8, 0xff9da8b0, 0xff868e94,
      0xff8b7d5e, 0xffb3a47e, 0xff2c3d4f, 0xff141412, 0xff30302b, 0xff7fa07a, 0xffc9a24a, 0xffcf7466},
-    12, 4, 10, .12, .10, .16, .26f};
+    12, 4, 10, .12, .10, .12, .16, .26f};
 
 Theme::Theme(const Manner &its)
     : manner(its), light_(juce::Typeface::createSystemTypefaceFor(LookData::FahkwangLight_ttf,
@@ -205,12 +205,17 @@ void Theme::chosen(juce::Graphics &g, juce::Rectangle<float> area) const {
   g.drawRoundedRectangle(area.reduced(.6f), manner.corner - 1, 1.2f);
 }
 
-void Theme::several(juce::Graphics &g, juce::Rectangle<float> area, float each) const {
+void Theme::several(juce::Graphics &g, juce::Rectangle<float> area, float each, juce::Rectangle<float> lit) const {
   const float corner = std::min(manner.corner, each / 2);
   g.setColour(colour(kBack));
   g.fillRoundedRectangle(area, corner);
   g.setColour(colour(kLine));
   g.drawRoundedRectangle(area.reduced(.5f), corner, 1);
+  if (lit.isEmpty()) return;
+  g.setColour(colour(kChosen));
+  g.fillRoundedRectangle(lit, corner);
+  g.setColour(colour(kAccent));
+  g.drawRoundedRectangle(lit.reduced(.5f), corner, 1);
 }
 
 void Theme::lamp(juce::Graphics &g, juce::Point<float> centre, bool on) const {
@@ -415,7 +420,7 @@ void Theme::power(juce::Graphics &g, juce::Point<float> centre, bool on, bool ov
   g.strokePath(sign, {1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded});
 }
 
-void Theme::lever(juce::Graphics &g, juce::Rectangle<float> slot, int places, int at,
+void Theme::lever(juce::Graphics &g, juce::Rectangle<float> slot, int places, float at,
                   bool lit) const {
   g.setColour(colour(kBack));
   g.fillRoundedRectangle(slot, manner.slotCorner);
@@ -425,14 +430,14 @@ void Theme::lever(juce::Graphics &g, juce::Rectangle<float> slot, int places, in
   if (slot.getWidth() > slot.getHeight()) {
     const juce::Rectangle<float> way = slot.reduced(3.5f, 3);
     const float step = way.getWidth() / static_cast<float>(places);
-    return g.fillRoundedRectangle(way.withWidth(step).translated(step * static_cast<float>(at), 0), 3);
+    return g.fillRoundedRectangle(way.withWidth(step).translated(step * at, 0), 3);
   }
   const juce::Rectangle<float> way = slot.reduced(slot.getWidth() * .17f, 3);
   const float step = way.getHeight() / static_cast<float>(places);
-  g.fillRoundedRectangle(way.withHeight(step).translated(0, step * static_cast<float>(at)), 3);
+  g.fillRoundedRectangle(way.withHeight(step).translated(0, step * at), 3);
 }
 
-void Theme::stepped(juce::Graphics &g, juce::Point<float> centre, const std::vector<float> &places, size_t at, bool lit) const {
+void Theme::stepped(juce::Graphics &g, juce::Point<float> centre, const std::vector<float> &places, size_t at, float angle, bool lit) const {
   for (size_t k = 0; k < places.size(); k++) {
     g.setColour(colour(k == at ? kHigh : kText3));
     g.fillEllipse(Area(4, 4).withCentre(centre.getPointOnCircumference(23, places[k])));
@@ -443,7 +448,7 @@ void Theme::stepped(juce::Graphics &g, juce::Point<float> centre, const std::vec
   g.setColour(colour(lit ? kHigh : kLine));
   g.drawEllipse(cap, 1);
   g.setColour(colour(kText));
-  g.drawLine({centre.getPointOnCircumference(7, places[at]), centre.getPointOnCircumference(14, places[at])}, 2.2f);
+  g.drawLine({centre.getPointOnCircumference(7, angle), centre.getPointOnCircumference(14, angle)}, 2.2f);
 }
 
 void Theme::pages(juce::Graphics &g, juce::Rectangle<float> area, float at, bool over, bool focused) const {
@@ -558,12 +563,12 @@ void Theme::drawLinearSlider(juce::Graphics &g, int x, int y, int width, int hei
 }
 
 // A button is dark with a thin edge; the one chosen of several is blue with a brass edge; with
-// "quiet" set it's only its words, until the mouse is on it, and so are those not chosen, in the pill
-// of `several`. With "wrong" set they're amber.
+// "quiet" set it's only its words, until the mouse is on it, and so are those in the pill of
+// `several`, which draws the one chosen. With "wrong" set they're amber.
 void Theme::drawButtonBackground(juce::Graphics &g, juce::Button &button, const juce::Colour &,
                                  bool over, bool down) {
   const auto area = button.getLocalBounds().toFloat();
-  const bool on = button.getToggleState(), plain = button.getProperties()["quiet"] || (button.getProperties()["one of several"] && !on);
+  const bool on = button.getToggleState(), plain = button.getProperties()["quiet"] || button.getProperties()["one of several"];
   if (!plain) {
     g.setColour(colour(on ? kChosen : down ? kRaised : kBack));
     g.fillRoundedRectangle(area, manner.corner);

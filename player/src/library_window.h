@@ -31,6 +31,7 @@ class LibraryWindow : public Sheet {
   ShelfList list_{desk_, true};
   BuiltInList builtIns_;
   bool own_ = false;  // those are shown, not a shelf
+  Slide tab_{*this};  // the line under the open one
   Line find_{"Find", "Find"};
   std::vector<std::unique_ptr<juce::TextButton>> tabs_;  // the shelves', and the last the built-in ones'
   juce::TextButton import_{"Import..."}, close_{"Close"}, folder_{"Show folder"}, rename_{"Rename..."},

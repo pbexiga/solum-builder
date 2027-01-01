@@ -206,11 +206,11 @@ int run(const juce::ArgumentList &args) {
   // in the order they're given
   for (const juce::ArgumentList::Argument &arg : args.arguments) {
     const juce::String what = arg.getLongOptionValue();
-    if (arg.isLongOption("press")) {
+    if (arg.isLongOption("press") || arg.isLongOption("glimpse")) {
       auto *button = named<juce::Button>(window, what);
       if (button == nullptr) throw std::runtime_error("There's no button called " + what.toStdString());
       if (button->isEnabled()) button->triggerClick();
-      wait();
+      wait(arg.isLongOption("press") ? 150 : 40);  // what slides is still on its way
     } else if (arg.isLongOption("double")) {  // a double click: its two clicks, then what they make together
       auto *button = named<juce::Button>(window, what);
       if (button == nullptr) throw std::runtime_error("There's no button called " + what.toStdString());
@@ -440,7 +440,7 @@ int main(int argc, char **argv) {
     if (args.size() < 2) throw std::runtime_error(
         "usage: solum-player-look RIG.json OUT.png [--size=WxH] [--sharp] [--home=FOLDER]\n"
         "       --inverse: in a theme with every colour turned round; --then-inverse: put on once the rest is done; --themes: two made-up ones to pick\n"
-        "       and in the order given: --press=NAME --turn=NAME:PLACE --figure=NAME:WORDS --type=LINE:WORDS --menu=NAME --double=NAME --click=X,Y --right-click=X,Y --slide=X,Y,ACROSS[,DOWN] --hold=X,Y,ACROSS[,DOWN] --save --leave\n"
+        "       and in the order given: --press=NAME --glimpse=NAME (the picture's taken before what it moves has arrived) --turn=NAME:PLACE --figure=NAME:WORDS --type=LINE:WORDS --menu=NAME --double=NAME --click=X,Y --right-click=X,Y --slide=X,Y,ACROSS[,DOWN] --hold=X,Y,ACROSS[,DOWN] --save --leave\n"
         "       --card: on a made-up sound card (with --first, as the very first time), with --any-priority on several cores all the same, then --guitar=FILE.wav, --hard=TIMES, --play=SECONDS, --use-card=NAME:BUFFER[:RATE],\n"
         "       --real-card: on this computer's own, which starts as the very first time does, silent\n"
         "       --unplug=NAME, --plug=NAME, --unplug-told=NAME as a Mac tells of it; --without=NAME: it isn't there at the start\n"

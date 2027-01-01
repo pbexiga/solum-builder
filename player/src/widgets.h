@@ -33,6 +33,22 @@ class Figure : public juce::Label {
   Theme::Tone tone_;
 };
 
+// The way of something drawn from one place to another: a lever, the lit part of a pill. The first
+// place is where it starts; where the system asks for no motion it's there at once.
+class Slide : private juce::Timer {
+ public:
+  explicit Slide(juce::Component &of) : of_(of) {}
+  void to(float place);
+  float at() const { return at_; }
+
+ private:
+  void timerCallback() override;
+  juce::Component &of_;  // drawn again as it goes
+  bool begun_ = false;
+  float from_ = 0, to_ = 0, at_ = 0;
+  double since_ = 0;
+};
+
 // What's turned or slid to a place, with its figure, which can be typed.
 class Turned : public juce::Component {
  public:
@@ -208,7 +224,8 @@ class OneOf : public juce::Component {
 
  private:
   const bool down_;
-  bool even_ = false;
+  bool even_ = false, any_ = false;  // `any_`: one is chosen
+  Slide lit_{*this};
   std::vector<std::unique_ptr<juce::TextButton>> buttons_;
 };
 

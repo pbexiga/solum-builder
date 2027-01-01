@@ -22,6 +22,7 @@ class Theme : public juce::LookAndFeel_V4 {
     std::array<juce::uint32, kTones> colours;  // by Tone
     float corner, slotCorner, tileCorner;  // of boxes and buttons, of a switch's slot, and of a tile 52 wide
     double opens, closes;  // how long the window under the + takes to come and go, and the glass behind any, in seconds
+    double switches;       // a lever, or the lit part of a pill, going to its new place, in seconds
     double viewSlides;     // a view closing or opening, and the EQ made larger, in seconds
     float stillArt;        // how strong the art is where both views are closed
   };
@@ -68,7 +69,7 @@ class Theme : public juce::LookAndFeel_V4 {
   void hung(juce::Graphics &g, juce::Rectangle<float> area, const juce::String &name, float in) const;
   void capitals(juce::Graphics &g, const juce::String &words, float size, float x, float y, float width) const;
   void picture(juce::Graphics &g, juce::Rectangle<float> area, const juce::Image &of, bool chosen, bool over) const;  // one to pick
-  void several(juce::Graphics &g, juce::Rectangle<float> area, float each) const;  // behind buttons of which one is chosen, each so high: one long pill
+  void several(juce::Graphics &g, juce::Rectangle<float> area, float each, juce::Rectangle<float> lit) const;  // behind buttons of which one is chosen, each so high: one long pill, `lit` the chosen one's part; empty: none is
   void rule(juce::Graphics &g, juce::Rectangle<float> area) const;  // a line between two parts, lying or upright
   void band(juce::Graphics &g, juce::Rectangle<float> area) const;  // behind the chain, edge to edge
   void foot(juce::Graphics &g, juce::Rectangle<float> area) const;  // behind the line along the bottom
@@ -104,9 +105,9 @@ class Theme : public juce::LookAndFeel_V4 {
   void lamp(juce::Graphics &g, juce::Point<float> centre, bool on) const;
   void footswitch(juce::Graphics &g, juce::Point<float> centre, float radius, bool over) const;
   // A switch's slot with its lever at one of `places`, from the top, or from the left when it lies down.
-  void lever(juce::Graphics &g, juce::Rectangle<float> slot, int places, int at, bool lit) const;
+  void lever(juce::Graphics &g, juce::Rectangle<float> slot, int places, float at, bool lit) const;
   // A rotary switch's knob at `angle`, with a dot at each of `places`, in radians; `at`: which it's in.
-  void stepped(juce::Graphics &g, juce::Point<float> centre, const std::vector<float> &places, size_t at, bool lit) const;
+  void stepped(juce::Graphics &g, juce::Point<float> centre, const std::vector<float> &places, size_t at, float angle, bool lit) const;
   void pages(juce::Graphics &g, juce::Rectangle<float> area, float at, bool over, bool focused) const;  // which of two is open, 0 to 1
   void tick(juce::Graphics &g, juce::Rectangle<float> area, bool on, bool over) const;  // a box to tick
   void dots(juce::Graphics &g, juce::Point<float> centre, bool over) const;  // a menu's three

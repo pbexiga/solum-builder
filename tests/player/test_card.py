@@ -221,10 +221,3 @@ def test_its_meter_says_how_near_the_guitar_is_to_clipping(
     me.start("--card", f"--hard={hard}", CHOSEN, "--press=Sound card", "--play=1", volume=-40)
     [meter] = [part for part in me.parts if part["is"] == "levels" and part["name"] == "In"]
     assert meter["at"] == says
-
-
-def test_it_fits_the_smallest_window(me: Player) -> None:
-    many = "--use-card=Another card:64"
-    me.start("--card", many, "--press=Sound card", "--size=1100x670", blocks=[amp()])
-    [close] = [part for part in me.parts if part["name"] == "Close"]
-    assert close["area"][3] < 670

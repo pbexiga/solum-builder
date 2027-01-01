@@ -2,6 +2,7 @@
 #pragma once
 #include <functional>
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "widgets.h"
@@ -90,6 +91,10 @@ class Sheet : public juce::Component {
   virtual void cancel() { if (cancelled) cancelled(); }  // Esc
   std::function<void()> cancelled;
   virtual void fit();  // its size, by what's in it
+  // Where it hangs from the top, so far from the right; none: it's in the middle.
+  void hang(juce::Point<int> corner) { corner_ = corner; }
+  std::optional<juce::Point<int>> hung() const { return corner_; }
+  virtual bool dims() const { return !corner_; }  // what's behind it
 
   void resized() override;
   void paint(juce::Graphics &g) override;
@@ -115,6 +120,7 @@ class Sheet : public juce::Component {
   std::unique_ptr<juce::TextButton> aside_;
   juce::TextButton *main_ = nullptr;
   juce::uint32 marked_ = 0;
+  std::optional<juce::Point<int>> corner_;
   Words warning_{{}, Theme::kWarning};
 };
 
@@ -137,6 +143,7 @@ class Sheets : public juce::Component {
 
   void resized() override;
   void paint(juce::Graphics &g) override;
+  void mouseDown(const juce::MouseEvent &e) override;  // beside one that hangs: it's closed
   void childBoundsChanged(juce::Component *) override { resized(); }
 
  private:

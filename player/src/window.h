@@ -111,6 +111,8 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
   void timerCallback() override;
   void remember();
   void openSoundCard();
+  void closeSoundCard();
+  void lightCard(bool open);
   void openAdvanced();
   void lookAtLoad();  // says so when it was too much, and when it no longer is
   void sayTooMuch();
@@ -141,7 +143,7 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
   double wouldTake(const Package &preset) override;
   void setGlobal(bool on) override { presets_.setGlobal(on); }
   void setMute(bool on) override;
-  bool muted() const override { return mute_ || tooMuch_ || tuner_.mutes(); }
+  bool muted() const override { return mute_ || tooMuch_ || starting_ || tuner_.mutes(); }
   void pop(juce::PopupMenu menu, juce::Component &at) override;
   void chooseFiles(const Wanted &wanted, std::function<void(const juce::Array<juce::File> &)> chosen) override;
 
@@ -152,6 +154,7 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
   int open_ = kNothing;
   int shown_ = kNothing;  // in the panel: the last pedal, built-in block or guitar opened
   juce::String muted_, mark_;
+  bool starting_ = false;  // the very first time: silent until the person has seen to the sound card
   bool mute_ = false, dirty_ = false;  // `dirty_`: the mark says something may be lost
   bool expanded_ = false;  // an EQ, whenever it's the block chosen
   bool tooMuch_ = false;  // the player has stopped the sound itself

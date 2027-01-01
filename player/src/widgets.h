@@ -39,7 +39,8 @@ class Turned : public juce::Component {
 class Knob : public Turned {
  public:
   // `small`: the names and figures a size down, for two rows.
-  enum class Words { under, small, beside };
+  // `figure`: that alone under it, as what's around it says what it is.
+  enum class Words { under, small, beside, figure };
   Knob(const Control &control, float radius, Words words, std::function<void(double)> turned);
   void resized() override;
   void paint(juce::Graphics &g) override;
@@ -189,10 +190,12 @@ class OneOf : public juce::Component {
   OneOf(const juce::StringArray &names, bool down, std::function<void(int)> chosen);
   void show(int which);
   juce::TextButton &button(int which) { return *buttons_[static_cast<size_t>(which)]; }
+  void even() { even_ = true; }  // the same width each, too
   void resized() override;  // widths by their words, across; the same height each, down
 
  private:
   const bool down_;
+  bool even_ = false;
   std::vector<std::unique_ptr<juce::TextButton>> buttons_;
 };
 

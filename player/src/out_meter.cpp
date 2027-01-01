@@ -2,7 +2,7 @@
 
 namespace player {
 namespace {
-constexpr int kWords = 180, kFigure = 64;  // lying down: its name, and its figure at the other end
+constexpr int kFigure = 64;  // lying down, at its end
 }
 
 OutMeter::OutMeter(const juce::String &name, const juce::String &tip) {
@@ -35,7 +35,7 @@ void OutMeter::show(const Meter &out, bool muted) {
 
 void OutMeter::resized() {
   if (up()) bars_.setBounds(getWidth() / 2 - 9, 0, 18, getHeight() - 20);
-  else bars_.setBounds(kWords + 6, getHeight() / 2 - 4, getWidth() - kWords - 6 - kFigure, 8);
+  else bars_.setBounds(0, getHeight() / 2 - 4, getWidth() - kFigure, 8);
 }
 
 void OutMeter::drawBars(juce::Graphics &g, juce::Rectangle<float> area) const {
@@ -68,7 +68,6 @@ void OutMeter::paint(juce::Graphics &g) {
   const juce::uint32 colour = red ? Theme::kError : Theme::kText;
   if (!up()) {
     const float y = static_cast<float>(getHeight()) / 2 + 5;
-    theme.write(g, getTitle() + ":", theme.text(13), Theme::kText, 0, y, kWords, juce::Justification::right);
     return theme.write(g, figure_, font, colour, static_cast<float>(getWidth() - kFigure), y, kFigure, juce::Justification::right);
   }
   theme.centred(g, figure_, font, colour, static_cast<float>(getWidth()) / 2, static_cast<float>(bars_.getBottom()) + 15, static_cast<float>(getWidth()));

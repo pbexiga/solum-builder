@@ -28,6 +28,9 @@ class Sound : public juce::AudioIODeviceCallback {
     const double rate = cardRate;
     return Edge::takes(rate) ? juce::roundToInt(buffer_ * kRate / rate) : 0;
   }
+  int cardBuffer() const { return buffer_; }  // the card's own samples, as it said at its start
+  // A tone at the left, then at the right, however the player is set; one output has both.
+  void test() { testing_ = true; }
   int asked() const { return asked_; }  // how often the card has asked for sound, ever: while it plays this goes up
 
   Rig rig;
@@ -41,6 +44,10 @@ class Sound : public juce::AudioIODeviceCallback {
 
  private:
   static constexpr double kUnheard = .5;  // seconds
+  void addTest(float *const *out, int outs, int n, double rate);
+  static constexpr double kTone = .4, kToneLevel = .1;  // seconds a side, of full scale
+  std::atomic<bool> testing_{false};
+  int tested_ = -1;  // samples of it so far; under 0: none plays
   std::vector<float> guitar_;
   std::atomic<int> buffer_{0}, asked_{0};
   Gain out_{1};

@@ -15,7 +15,7 @@ using Area = juce::Rectangle<float>;
 constexpr float kGap = 14, kEdge = 28;
 constexpr float kTop = 54, kBar = 114, kBoxes = 172, kStatus = 38, kAmpWide = 556, kCabWide = 398;
 constexpr int kComputer = 350;  // the end of the line along the bottom
-const char *const kCard = "sound card", *const kInterface = "interface dBu", *const kCores = "cores", *const kLowLatency = "low latency", *const kExpanded = "eq expanded";
+const char *const kCard = "sound card", *const kInterface = "interface dBu", *const kExact = "interface dBu, exact", *const kCores = "cores", *const kLowLatency = "low latency", *const kExpanded = "eq expanded";
 
 // So the ring that shows where the keyboard is comes with Tab, not with a click.
 void leaveFocus(juce::Component &in) {
@@ -170,6 +170,8 @@ Main::Main(juce::PropertiesFile &settings, Sound &sound, juce::AudioDeviceManage
 
   if (cards_ != nullptr) {
     const std::unique_ptr<juce::XmlElement> card = settings_.getXmlValue(kCard);
+    starting_ = card == nullptr;
+    hush();
     cards_->begin(card.get());
   }
   refresh();
@@ -300,6 +302,7 @@ void Main::showStatus() {
     breakUps = std::max(0, device->getXRunCount());
   }
   delay_.show(in, out);
+  if (soundCardOpen_ != nullptr) soundCardOpen_->showDelay(in, out);
   if (ticks_ % 10 == 0) use_ = computer_.look();
   status_.show(says, delay, breakUps, use_);
 }
@@ -322,6 +325,9 @@ void Main::timerCallback() {
   sound_.rig.tidy();
   showStatus();
   lookAtLoad();
+  lightCard(soundCardOpen_ != nullptr);
+  if (soundCardOpen_ != nullptr) soundCardOpen_->look();
+  else if (beats_ == 3 && cards_ != nullptr && !presets_.sheets.any() && (starting_ || !cards_->says().plays)) openSoundCard();  // at the start
   if (advancedOpen_ != nullptr) advancedOpen_->refresh();
   showMark();
   chain_.look();
@@ -357,23 +363,51 @@ void Main::showMark() {
 
 void Main::remember() {
   presets_.remember();
-  if (cards_ != nullptr)
+  if (cards_ != nullptr && !starting_)
     if (const auto card = cards_->chosen()) settings_.setValue(kCard, card.get());
 }
 
 void Main::openSoundCard() {
   if (cards_ == nullptr) return;
   cards_->renew();
-  auto sheet = std::make_unique<SoundCard>(cards_->manager(), settings_.getDoubleValue(kInterface, kInterfaceDbu), [this](double dbu) {
+  SoundCard::Does does;
+  does.levelSet = [this](double dbu) {
     sound_.rig.chain.setInterfaceLevel(dbu);
     settings_.setValue(kInterface, dbu);
-  });
-  sheet->cancelled = [this] {
-    presets_.sheets.close(soundCardOpen_);
+    if (dbu > 0) settings_.setValue(kExact, dbu);
+  };
+  does.pop = [this](juce::PopupMenu menu, juce::Component &at) { pop(std::move(menu), at); };
+  does.test = [this] { sound_.test(); };
+  if (starting_) does.start = [this] {
+    starting_ = false;
+    closeSoundCard();
+    remember();
+    hush();
+    refresh();
+  };
+  const double dbu = settings_.getDoubleValue(kInterface, kInterfaceDbu);
+  auto sheet = std::make_unique<SoundCard>(*cards_, dbu, dbu > 0 ? dbu : settings_.getDoubleValue(kExact, kInterfaceDbu), std::move(does));
+  sheet->hang({juce::roundToInt(kEdge), juce::roundToInt(kTop)});
+  if (!starting_) sheet->cancelled = [this] {
+    closeSoundCard();
     if (tooMuch_) sayTooMuch();
   };
   soundCardOpen_ = sheet.get();
   presets_.sheets.show(std::move(sheet));
+  lightCard(true);
+}
+
+void Main::closeSoundCard() {
+  presets_.sheets.close(soundCardOpen_);
+  lightCard(false);
+}
+
+// Its button, while its window hangs from it.
+void Main::lightCard(bool open) {
+  if (open == card_.getToggleState()) return;
+  card_.getProperties().set("quiet", !open);
+  card_.setToggleState(open, juce::dontSendNotification);
+  card_.repaint();
 }
 
 void Main::openAdvanced() {
@@ -546,7 +580,7 @@ double Main::wouldTake(const Package &preset) {
   return known != takes_.end() ? known->second : takes_[key] = rig().wouldTake(preset, buffer, cores);
 }
 
-void Main::hush() { sound_.rig.chain.setMute(mute_ || tuner_.mutes()); }
+void Main::hush() { sound_.rig.chain.setMute(mute_ || starting_ || tuner_.mutes()); }
 
 void Main::setMute(bool on) {
   mute_ = on;

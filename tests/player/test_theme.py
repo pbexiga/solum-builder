@@ -1,5 +1,6 @@
 """Every colour in the window is its theme's, and another can be put on at any time (D-1063).
-Backline: where its boxes are and how they move (D-1067, D-1068)."""
+Backline: where its boxes are and how they move (D-1067, D-1068). River: how it flows (D-1071), and
+its live waves (D-1072)."""
 
 import re
 import shutil
@@ -8,6 +9,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from solum.audio.render import RATE
+from solum.audio.wav import Audio, write_wav
 from tests.player.test_glass import pixels
 from tests.player.test_preset_window import Player
 from tests.player.test_window import amp
@@ -49,7 +52,11 @@ def test_nothing_keeps_classics_colours_in_another_theme(
     usual, places = shown(me, *press)
     other, same = shown(me, *press, "--inverse")
     for kind, name, left, top, right, foot in same:
-        if kind == "button" and name in ("Classic", "Backline"):  # the picker's pictures of them
+        if kind == "button" and name in (
+            "Classic",
+            "Backline",
+            "River",
+        ):  # the picker's pictures of them
             other[top:foot, left:right] = 0  # type: ignore[misc]
     tones = list(classic())
     assert len(tones) == 16
@@ -133,7 +140,10 @@ def test_what_is_chosen_slides_to_its_place(
 
 # ---- Backline ----
 
-GATE, DELAY = ({"kind": "gate"}, {"kind": "delay"})  # two cards that need no file
+# Two cards that need no file. The delay's repeats are too close for its light to flash, so that a
+# picture is the same at any moment.
+GATE = {"kind": "gate"}
+DELAY = {"kind": "delay", "controls": {"time": 0.1, "note": 0}}
 
 
 @pytest.mark.parametrize("press", [*SCREENS, ("--press=Add a block",)])
@@ -208,31 +218,187 @@ def test_the_next_card_slides_in_and_is_then_as_if_it_had_been_there(me: Player)
     assert np.abs(after - back).max() <= 2
 
 
-HANGS = ["Global EQ", "Advanced", "Tuner"]
+HANGS = [
+    (theme, name) for theme in ("Backline", "River") for name in ("Global EQ", "Advanced", "Tuner")
+]
+HANGS.append(("River", "New preset"))
 
 
-def whole(me: Player, *options: str) -> np.ndarray:
+def whole(me: Player, theme: str, *options: str) -> np.ndarray:
     """The window without its top bar, and without what it says it costs."""
-    me.start("--size=1280x780", "--theme=Backline", *options, blocks=[GATE])
+    me.start("--size=1280x780", f"--theme={theme}", *options, blocks=[GATE, DELAY, amp()])
     return pixels(me.folder / "look.png")[60:740].astype(int)
 
 
-@pytest.mark.parametrize("name", HANGS)
-def test_what_hangs_from_the_top_bar_comes_down(me: Player, name: str) -> None:
-    there = whole(me, f"--press={name}", "--play=.8")
+@pytest.mark.parametrize(("theme", "name"), HANGS)
+def test_what_hangs_from_the_top_bar_comes_down(me: Player, theme: str, name: str) -> None:
+    there = whole(me, theme, f"--press={name}", "--play=.8")
     for _ in range(5):  # a busy computer may be too late to catch it
-        way = whole(me, f"--glimpse={name}", "--play=.1")
-        foot = [(each[:, 900:1200].max(axis=2) > 70).sum() for each in (way, there)]
+        way = whole(me, theme, f"--glimpse={name}", "--play=.1")
+        across = slice(270, 600) if name == "New preset" else slice(900, 1200)
+        foot = [(each[:, across].max(axis=2) > 70).sum() for each in (way, there)]
         if np.abs(way - there).max() > 50 and foot[0] != foot[1]:
             return
     pytest.fail("It jumps.")
 
 
-@pytest.mark.parametrize("name", HANGS)
-def test_what_hung_there_leaves_nothing_behind(me: Player, name: str) -> None:
-    shut = whole(me, "--play=.6")
-    gone = whole(me, f"--press={name}", "--play=.5", "--press=Close", "--play=.8")
+@pytest.mark.parametrize(("theme", "name"), HANGS)
+def test_what_hung_there_leaves_nothing_behind(me: Player, theme: str, name: str) -> None:
+    shut = whole(me, theme, "--play=.6")
+    close = f"--press={name}" if name == "New preset" else "--press=Close"
+    gone = whole(me, theme, f"--press={name}", "--play=.5", close, "--play=.8")
     assert np.abs(shut - gone).max() <= 2
+
+
+# ---- River ----
+
+
+@pytest.mark.parametrize("press", [*SCREENS, ("--press=Add a block",)])
+def test_river_has_everything_where_classic_does(me: Player, press: tuple[str, ...]) -> None:
+    _, usual = shown(me, *press, "--play=.5")
+    _, other = shown(me, "--theme=River", *press, "--play=.5")
+    assert usual == other
+
+
+FLOWS = ["Delay", Path(amp()["file"]).stem, "Add a block"]
+
+
+@pytest.mark.parametrize("name", FLOWS)
+def test_river_flows_from_one_to_the_next(me: Player, name: str) -> None:
+    """On the way it's like neither end, and it ends as if it had always been there."""
+    before = whole(me, "River", "--play=.8")
+    after = whole(me, "River", f"--press={name}", "--play=.8")
+    for _ in range(5):  # a busy computer may be too late to catch it
+        way = whole(me, "River", "--play=.4", f"--glimpse={name}", "--play=.2")
+        if min(np.abs(way - each).max() for each in (before, after)) > 20:
+            break
+    else:
+        pytest.fail("It jumps.")
+    there = whole(me, "River", "--play=.4", f"--glimpse={name}", "--play=1")
+    assert np.abs(after - there).max() <= 2
+
+
+def test_river_chosen_again_on_the_way_ends_in_the_right_place(me: Player) -> None:
+    quick = ("--glimpse=Delay", "--play=.15", f"--glimpse={FLOWS[1]}", "--play=.15")
+    for last in ("Noise gate", "Delay"):
+        slow = (
+            "--press=Delay",
+            f"--press={FLOWS[1]}",
+            f"--press={last}",
+        )  # a click leaves its mark
+        after = whole(me, "River", *slow, "--play=1")
+        there = whole(me, "River", *quick, f"--glimpse={last}", "--play=1")
+        assert np.abs(after - there).max() <= 2
+
+
+def test_river_lets_go_and_takes_up_again(me: Player) -> None:
+    before = whole(me, "River", "--play=.8")
+    gone = whole(me, "River", "--escape", "--play=.8")
+    assert np.abs(before - gone).max() > 15
+    back = whole(me, "River", "--escape", "--play=.8", "--press=Noise gate", "--play=1")
+    assert np.abs(before - back).max() <= 2
+
+
+def test_rivers_waves_have_a_switch_of_their_own(me: Player) -> None:
+    def lever(said: dict[str, object]) -> dict[str, object]:
+        parts = said["parts"]
+        return next(p for p in parts if p["is"] == "button" and p["name"] == "Live waves")  # type: ignore[attr-defined]
+
+    its = lever(me.start("--press=Advanced"))
+    assert (its["enabled"], its.get("lit")) == (False, True)  # for River only
+    its = lever(me.start("--press=Advanced", "--press=River"))
+    assert (its["enabled"], its.get("lit")) == (True, True)
+    me.start("--press=Advanced", "--press=Live waves")
+    assert lever(me.start("--press=Advanced")).get("lit") is None  # kept on this computer
+
+
+def test_rivers_waves_are_wilder_the_harder_its_played_and_stand_still_switched_off(
+    me: Player, tmp_path: Path
+) -> None:
+    t = np.arange(4 * RATE) / RATE
+
+    def line(loud: float, *options: str, play: float = 3) -> np.ndarray:
+        source = tmp_path / f"{loud}.wav"
+        source.write_bytes(write_wav(Audio(RATE, loud * np.sin(2 * np.pi * 110 * t))))
+        me.start("--size=1280x780", "--theme=River", "--card", f"--guitar={source}",
+                 "--use-card=One card:64", *options, f"--play={play}",
+                 blocks=[{"kind": "gate", "on": False}])  # fmt: skip
+        return pixels(me.folder / "look.png")[80:118, 200:1170].astype(int)  # after the gate
+
+    quiet, loud = line(0), line(0.5)
+    tall = [(np.abs(each - each[0]).max(axis=2) > 40).any(axis=1).sum() for each in (quiet, loud)]
+    assert tall[1] > 1.5 * tall[0]  # wilder the harder it's played
+    line(0, "--press=Advanced", "--press=River", "--press=Live waves", "--press=Close")
+    assert np.abs(line(0) - line(0.5)).max() <= 2
+
+
+def test_rivers_waves_do_what_each_block_does(me: Player, tmp_path: Path) -> None:
+    """One short note, a second before: the gate has shut, and the delay's first repeat is heard."""
+    t = np.arange(6 * RATE) / RATE
+    source = tmp_path / "note.wav"
+    source.write_bytes(
+        write_wav(Audio(RATE, 0.6 * np.sin(2 * np.pi * 110 * t) * np.exp(-9 * t) * (t < 1)))
+    )
+    delay = {"kind": "delay", "controls": {"time": 1, "note": 0, "repeats": 1, "mix": 50}}
+    reverb = {"kind": "reverb", "controls": {"mix": 50, "plate decay": 10}}
+
+    def high(play: float, *blocks: dict[str, object]) -> list[int]:
+        """How many rows each block's wave takes: a tile every 132, its middle first at 166."""
+        me.start("--size=1280x780", "--theme=River", "--card", f"--guitar={source}",
+                 "--use-card=One card:128", f"--play={play}", blocks=list(blocks))  # fmt: skip
+        rgb = pixels(me.folder / "look.png")[80:118].astype(int)
+        far = [rgb[:, 166 + 132 * k + 36 : 166 + 132 * k + 96] for k in range(len(blocks) - 1)]
+        return [int((np.ptp(each, axis=2).max(axis=1) > 25).sum()) for each in far]
+
+    last = {"kind": "eq"}
+    for _ in range(5):  # a busy computer may look too late
+        shut, repeat, _ = high(1.2, GATE, delay, last, last)
+        if repeat > 2 * shut:
+            break
+    else:
+        pytest.fail("The repeat isn't seen.")
+    assert shut <= 4  # flat
+    after = high(3, GATE, delay, last, last)
+    assert max(after) <= 4  # it has gone by
+    assert high(3, GATE, reverb, last)[1] > max(after)  # and this still rings
+
+
+def test_rivers_boxes_are_seen_through(me: Player) -> None:
+    """What's behind an empty part of a card is another block's art, in its colour."""
+    seen = [whole(me, "River", f"--press={name}", "--play=.8") for name in ("Delay", "Noise gate")]
+    amps = [each[510:670, 30:600] for each in seen]  # the same card, and another block in use
+    assert 3 < np.abs(amps[0] - amps[1]).max() < 60
+
+
+def test_rivers_ink_is_the_open_blocks(me: Player) -> None:
+    """What's chosen in the scope has its colour, and *Preset* beside the amp's volume doesn't."""
+    for name, high in (("Delay", 2), ("Noise gate", 1)):  # blue, and green
+        seen = whole(me, "River", f"--press={name}", "--play=.8")
+        scope, preset = seen[142, 870], seen[517, 1138]
+        assert scope.argmax() == high and np.ptp(scope) > 15
+        assert np.ptp(preset) < 12
+
+
+def test_rivers_waveform_goes_on_where_its_card_does(me: Player) -> None:
+    """With its tile past the card's right end, the lines run on between the card and the scope."""
+    far = [GATE, *[{"kind": "eq"}] * 6, DELAY, amp()]
+    me.start("--size=1280x780", "--theme=River", "--press=Delay", "--play=.8", blocks=far)
+    row = pixels(me.folder / "look.png")[208:246].astype(int)
+    for x in (728, 742):  # in the card, and past it
+        assert np.ptp(row[:, x, 2]) > 40
+
+
+@pytest.mark.parametrize("theme", ["Classic", "Backline", "River"])
+def test_a_long_name_keeps_inside_its_mark(me: Player, theme: str) -> None:
+    long = {**amp(), "file": str(me.folder / "An amp with a name that goes on and on.nam")}
+    shutil.copy(amp()["file"], long["file"])
+    chosen = f"--press={Path(long['file']).stem}"
+    me.start("--size=1280x780", f"--theme={theme}", chosen, "--play=.8", blocks=[long])
+    row = pixels(me.folder / "look.png")[130:146].astype(int)  # the tile's middle is at 166
+    wide = 58 if theme == "River" else 66
+    for edge in (166 - wide, 166 + wide):
+        near = row[:, edge - 4 : edge + 4].max(axis=2)
+        assert near.max() < 200  # its letters are brighter
 
 
 # ---- Esc ----
@@ -244,7 +410,7 @@ def tiles(said: dict[str, object]) -> list[str]:
     return [p["name"] for p in parts if p.get("lit") and p["area"][1] == 54]  # type: ignore[attr-defined]
 
 
-@pytest.mark.parametrize("theme", ["Classic", "Backline"])
+@pytest.mark.parametrize("theme", ["Classic", "Backline", "River"])
 def test_esc_lets_go_of_the_block(me: Player, theme: str) -> None:
     def seen(*options: str) -> dict[str, object]:
         its = ("--size=1280x780", f"--theme={theme}", *options, "--play=.6")

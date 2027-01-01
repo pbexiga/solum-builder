@@ -12,6 +12,7 @@ from solum.simulate import Simulator
 from tests.player.playing import clip, played
 from tests.player.test_chain import amp, held, pedal, rig, steps
 from tests.player.test_gate import SIZES, kept, loud, words
+from tests.player.test_glass import pixels
 from tests.player.test_pick import Stocked, files, last, me, shelf, ts  # noqa: F401
 from tests.player.test_window import Json, assert_in_place, look
 
@@ -349,6 +350,22 @@ def test_the_card_says_what_its_set_to(tmp_path: Path) -> None:
     assert now["blocks"][0]["controls"]["tails"] == 0
     said = words(parts)
     assert "stops at once" in said and "150 BPM" in said and "300 ms apart" in said
+
+
+@pytest.mark.parametrize("theme", ["Classic", "Backline", "River"])
+def test_a_light_flashes_with_the_repeats(theme: str, tmp_path: Path) -> None:
+    x = 64 if theme == "Backline" else 70
+
+    def lit(play: float, seconds: float, on: bool = True) -> bool:
+        its = delay(time=seconds, note=0) | {"on": on}
+        look(tmp_path, [its, amp()], CARD, "--size=1280x780", f"--theme={theme}", f"--play={play}")
+        rgb = pixels(tmp_path / "look.png")[421:427].astype(int)
+        return bool(rgb[:, x - 3 : x + 3].max(axis=2).mean() > 150)
+
+    assert lit(0.3, 0.1)  # too close to flash: it stays lit
+    assert not lit(0.3, 0.1, on=False)
+    seen = {lit(0.3 + 0.07 * k, 0.5) for k in range(8)}
+    assert seen == {False, True}
 
 
 def test_listen_on_the_card(tmp_path: Path) -> None:

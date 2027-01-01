@@ -120,7 +120,7 @@ class ChainBar::Tile : public juce::Button {
   // One the wire goes round stands inside it.
   static float inside(const Entry &its) { return its.problem.isNotEmpty() ? kRoom + kInside : 0; }
   void paintMark(juce::Graphics &g) {
-    if (!open() || bar_.gone_ < 1) return;
+    if (!open() || bar_.gone_ < 1 || themeOf(*this).manner.flows > 0) return;
     const Mark its = mark();
     themeOf(*this).chosen(g, its.area, its.colour);
   }
@@ -181,7 +181,7 @@ class ChainBar::Tile : public juce::Button {
              Theme::Tone dim, float less = 0, const juce::String &note = {}) {
     if (!open() && id != kGuitar && bar_.pitch_ < kNamed) return;
     const Theme &theme = themeOf(*this);
-    const float width = static_cast<float>(getWidth()) - 4 - less;
+    const float whole = static_cast<float>(getWidth()), width = (open() ? std::min(whole, theme.manner.tab) - 12 : whole - 4) - less;  // in its mark
     theme.centred(g, name, theme.text(13, open()), open() ? Theme::kText : colour, x(), kWire + 42, width);
     if (note.isEmpty()) return theme.centred(g, under, theme.text(12), dim, x(), kWire + 60, width);
     const float words = juce::GlyphArrangement::getStringWidth(theme.text(12), under) + 5, from = x() - (words + art::note(nullptr, {}, note, {})) / 2;
@@ -256,9 +256,11 @@ void ChainBar::follow() {
     set_ = juce::Time::getMillisecondCounterHiRes();
     if (gone_ < 1) startTimerHz(60);
   }
-  if (its == nullptr) return;
-  mark_ = its->mark();
-  mark_.area += its->getPosition().toFloat();
+  if (its != nullptr) {
+    mark_ = its->mark();
+    mark_.area += its->getPosition().toFloat();
+  }
+  if (marks) marks();
 }
 
 ChainBar::Mark ChainBar::mark() const {
@@ -284,6 +286,19 @@ void ChainBar::showClips(bool clips) {
   clips_ = clips;
   guitar_->setDescription(clips ? "Input clips" : "");
   guitar_->repaint();
+}
+
+void ChainBar::live(bool on) {
+  if (on == std::exchange(live_, on)) return;
+  passes_ = {};
+  repaint();
+}
+
+// With nothing played they stand still, which takes nothing.
+void ChainBar::hear(double guitar, double passed) {
+  if (!live_ || !themeOf(*this).manner.live) return;
+  if (!passes_.hear(desk_.rig(), guitar, passed)) return;
+  repaint(juce::Rectangle<float>(80, kWire - 25, static_cast<float>(getWidth()) - 160, 50).toNearestInt());  // in one go: gap by gap takes more
 }
 
 void ChainBar::look() {
@@ -368,8 +383,18 @@ void ChainBar::paint(juce::Graphics &g) {
   const Theme &theme = themeOf(*this);
   theme.band(g, getLocalBounds().toFloat());
 
-  juce::Path path;
-  path.startNewSubPath(86, kWire);
+  std::vector<Theme::Wire> wires;
+  const Entry *heard = nullptr;  // the last one so far
+  const auto begin = [&](float x, int after = kGuitar) {
+    wires.push_back({{}, x, x, kWire, heard != nullptr ? art::lookOf(*heard) : art::Look::other, heard == nullptr, live_ ? std::optional<Theme::Live>(passes_.after(after)) : std::nullopt});
+    wires.back().path.startNewSubPath(x, kWire);
+  };
+  const auto end = [&](float x, bool straight = true) {
+    wires.back().path.lineTo(x, kWire);
+    if (straight) wires.back().to = x;
+  };
+  bool bent = false;
+  begin(86);
   const auto passed = [&](size_t at) {
     const Entry *its = at < tiles_.size() ? desk_.rig().find(tiles_[at]->id) : nullptr;
     return its != nullptr && its->problem.isNotEmpty();
@@ -378,6 +403,8 @@ void ChainBar::paint(juce::Graphics &g) {
   for (size_t k = 0; k < tiles_.size() && dragged_ == nullptr; k++) {
     const float x = tiles_[k]->getBounds().toFloat().getCentreX();
     if (passed(k)) {  // round it, and in one go round several
+      juce::Path &path = wires.back().path;
+      bent = true;
       const float a = x - pitch_ / 2 + kRoom, b = x + pitch_ / 2 - kRoom, top = kOver, r = std::min(kRound, pitch_ / 6);
       if (!over) {
         path.lineTo(a - r, kWire);
@@ -394,20 +421,22 @@ void ChainBar::paint(juce::Graphics &g) {
       continue;
     }
     const float half = std::min(33.0f, pitch_ / 2 - 3);
-    path.lineTo(x - half, kWire);
-    path.startNewSubPath(x + half, kWire);
+    end(x - half, !std::exchange(bent, false));
+    if (const Entry *its = desk_.rig().find(tiles_[k]->id); its != nullptr && its->on && !desk_.rig().muted(its->id)) heard = its;
+    begin(x + half, tiles_[k]->id);
   }
-  const float end = static_cast<float>(getWidth());
-  path.lineTo(plus().x - 22, kWire);
-  path.startNewSubPath(plus().x + 22, kWire);
-  path.lineTo(end - 42, kWire);
-  theme.wire(g, path);
-  if (gone_ < 1) {
+  const float wide = static_cast<float>(getWidth());
+  end(plus().x - 22, !bent);
+  begin(plus().x + 22);
+  end(wide - 42);
+  if (adds) theme.hangs(g, plusBox(), adds().area, adds().way);
+  theme.wires(g, wires);
+  if (gone_ < 1 && theme.manner.flows <= 0) {
     const Mark its = mark();
     theme.chosen(g, its.area, its.colour);
   }
   juce::Path out;
-  out.addTriangle(end - 43, kWire - 6, end - 32, kWire, end - 43, kWire + 6);
+  out.addTriangle(wide - 43, kWire - 6, wide - 32, kWire, wide - 43, kWire + 6);
   g.setColour(theme.colour(Theme::kText2));
   g.fillPath(out);
 }

@@ -24,6 +24,7 @@ class Desk {
   virtual int open() const = 0;  // the block chosen last, which the views follow: its id, kGuitar or kNothing
   virtual int marked() const = 0;  // the same, or kNothing when it was let go
   virtual void open(int id) = 0;
+  virtual bool bare() const = 0;  // a box is photographed without its ground
   virtual float inUse(int id) const = 0;  // whether it's the one chosen, 0 to 1 on the way from one to another
   // A card's block or the guitar, clicked beside its chain: shown there for a moment, unless it's the one
   // chosen. It isn't chosen by it, unless nothing is.

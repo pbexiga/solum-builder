@@ -29,6 +29,7 @@ class PresetList : public juce::Component {
   void open(bool open);
   bool isOpen() const { return isVisible(); }
   void refresh();
+  juce::Rectangle<int> box() const { return sheet_; }
   void resized() override;
   void paint(juce::Graphics &g) override;
   void mouseDown(const juce::MouseEvent &) override { open(false); }

@@ -20,7 +20,10 @@ juce::String wordOf(const Entry &entry);
 juce::String wordOf(const juce::StringArray &types);
 
 // The engraving in a pedal's title: what the type does to a note, turned up line by line.
-void engrave(juce::Graphics &g, juce::Rectangle<float> area, Look look, juce::Colour colour);
+// `fades`: over how much of its left end the lines come out of nothing, in pixels.
+void engrave(juce::Graphics &g, juce::Rectangle<float> area, Look look, juce::Colour colour, float fades = 0);
+// For a whole window's ground: the same, as large as that; an amp's is a note that swells and rounds off, a cab's the rings from its cone.
+void behind(juce::Graphics &g, juce::Rectangle<float> area, Look look, juce::Colour colour);
 // The icon, in a square of 48 by 48 scaled into `area`; `line`: its width in that square.
 void icon(juce::Graphics &g, juce::Rectangle<float> area, Look look,
           const juce::FillType &colour, float line = 2.8f);

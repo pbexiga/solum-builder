@@ -188,6 +188,24 @@ void Theme::wire(juce::Graphics &g, const juce::Path &path) const {
   g.strokePath(path, juce::PathStrokeType(1.2f));
 }
 
+float Theme::eased(double t) {
+  t = std::clamp(t, 0.0, 1.0);
+  return static_cast<float>(t < .5 ? 4 * t * t * t : 1 - std::pow(2 - 2 * t, 3) / 2);
+}
+
+void Theme::hangs(juce::Graphics &g, juce::Rectangle<float> button, juce::Rectangle<float> window, float way) const {
+  const juce::Path shape = hanging(button, window, way);
+  if (shape.isEmpty()) return;
+  g.setColour(windowColour());
+  g.fillPath(shape);
+}
+
+void Theme::wires(juce::Graphics &g, const std::vector<Wire> &all) const {
+  juce::Path path;
+  for (const Wire &each : all) path.addPath(each.path);
+  wire(g, path);
+}
+
 void Theme::tile(juce::Graphics &g, juce::Rectangle<float> area, juce::Colour its, bool on, bool framed) const {
   const float part = area.getWidth() / 52;
   float corner = manner.tileCorner * part;
@@ -209,7 +227,7 @@ void Theme::chosen(juce::Graphics &g, juce::Rectangle<float> area, juce::Colour)
   g.drawRoundedRectangle(area.reduced(.6f), manner.small - 1, 1.2f);
 }
 
-void Theme::several(juce::Graphics &g, juce::Rectangle<float> area, float each, juce::Rectangle<float> lit) const {
+void Theme::several(juce::Graphics &g, juce::Rectangle<float> area, float each, juce::Rectangle<float> lit, bool) const {
   const float corner = std::min(manner.small, each / 2);
   g.setColour(colour(kBack));
   g.fillRoundedRectangle(area, corner);
@@ -222,9 +240,9 @@ void Theme::several(juce::Graphics &g, juce::Rectangle<float> area, float each, 
   g.drawRoundedRectangle(lit.reduced(.5f), corner, 1);
 }
 
-void Theme::lamp(juce::Graphics &g, juce::Point<float> centre, bool on) const {
+void Theme::lamp(juce::Graphics &g, juce::Point<float> centre, bool on, std::optional<juce::Colour> its) const {
   const auto dot = juce::Rectangle<float>(10, 10).withCentre(centre);
-  g.setColour(colour(on ? kOk : kText3));
+  g.setColour(on ? its.value_or(colour(kOk)) : colour(kText3));
   if (on) g.fillEllipse(dot);
   else g.drawEllipse(dot.reduced(.6f), 1.2f);
 }
@@ -300,6 +318,11 @@ void Theme::mute(juce::Graphics &g, juce::Point<float> centre, bool on, bool ove
   g.setColour(on ? colour(kError).darker(.6f) : colour(kLine));
   g.drawEllipse(ring(7.5f), 1);
   centred(g, on ? "Muted" : "Mute", text(12, on), on ? kError : kText2, centre.x, centre.y + 31, 60);
+}
+
+void Theme::stomp(juce::Graphics &g, juce::Point<float> centre, float radius, bool lit, bool over, float down) const {
+  lamp(g, centre.translated(0, -radius - 17), lit);
+  footswitch(g, centre, radius, over, down);
 }
 
 void Theme::footswitch(juce::Graphics &g, juce::Point<float> centre, float radius,
@@ -493,11 +516,25 @@ void Theme::pages(juce::Graphics &g, juce::Rectangle<float> area, float at, bool
   g.setColour(colour(over ? kText3 : kEdge));
   g.drawRoundedRectangle(area, round, 1);
   g.setColour(colour(kHigh));
-  g.fillRoundedRectangle(area.withWidth(each).translated(each * at, 0).reduced(2.5f), round - 2.5f);
-  for (int k = 0; k < 2; k++)
-    centred(g, juce::String(k + 1), figures(11), k == juce::roundToInt(at) ? kBack : kText2, area.getX() + each * (static_cast<float>(k) + .5f), area.getCentreY() + 4, each);
+  const juce::Rectangle<float> lit = area.withWidth(each).translated(each * at, 0).reduced(2.5f);
+  g.fillRoundedRectangle(lit, round - 2.5f);
+  pageNumbers(g, area, lit, kText2);
   g.setColour(colour(kHigh));
   if (focused) g.drawRoundedRectangle(area, round, 1.5f);
+}
+
+void Theme::pageNumbers(juce::Graphics &g, juce::Rectangle<float> area, juce::Rectangle<float> lit, Tone off) const {
+  juce::Path in, out;
+  in.addRoundedRectangle(lit, lit.getHeight() / 2);
+  out.addRectangle(area);
+  out.addPath(in);
+  out.setUsingNonZeroWinding(false);
+  for (const bool under : {false, true}) {
+    const juce::Graphics::ScopedSaveState whole(g);
+    g.reduceClipRegion(under ? in : out);
+    for (int k = 0; k < 2; k++)
+      centred(g, juce::String(k + 1), figures(11), under ? kBack : off, area.getX() + area.getWidth() * (static_cast<float>(k) + .5f) / 2, area.getCentreY() + 4, area.getWidth() / 2);
+  }
 }
 
 void Theme::tick(juce::Graphics &g, juce::Rectangle<float> area, bool on, bool over) const {

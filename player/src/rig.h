@@ -48,6 +48,8 @@ struct Entry {
   // past it until it's replaced, and how it was set is kept.
   juce::String problem;
   bool missing = false;  // `problem` is that its file isn't there
+  // What's said of a missing one: by its name, as where it was may be on somebody else's computer.
+  juce::String needs() const { return (source.called.isEmpty() ? juce::String() : "It needs " + source.called + ". ") + "The sound goes past it."; }
 
   // A pedal that cuts out in CPU saver: it always plays in high fidelity, whatever `quality` says.
   bool onlyHigh() const { return file != nullptr && !file->saver; }

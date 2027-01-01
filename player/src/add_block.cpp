@@ -42,7 +42,7 @@ class AddBlock::Card : public juce::Button {
     first_ = old != nullptr ? "Replaces" : offer.first;
     second_ = old != nullptr ? old->name : juce::String(offer.second);
     Theme &window = themeOf(of_);
-    wearIn(*this, offer.look == art::Look::builtIn ? window.grey() : window.painted(offer.look, true));
+    wearIn(*this, offer.look == art::Look::builtIn ? window.grey(false) : window.painted(offer.look, true, false));
     setTitle(getName() + ": " + first_ + " " + second_);
     setTooltip(old != nullptr ? "Replaces " + second_ : juce::String());
     repaint();
@@ -125,8 +125,8 @@ void AddBlock::go(size_t from, const juce::KeyPress &key) {
 
 // ---- the window ----
 
-AddWindow::AddWindow(Desk &desk, std::function<void()> changed)
-    : changed_(std::move(changed)), boxes_(desk, AddBlock::Boxes::all, [this] { open(false); }) {
+AddWindow::AddWindow(Desk &desk, std::function<void()> changed, std::function<void()> moved)
+    : changed_(std::move(changed)), moved_(std::move(moved)), boxes_(desk, AddBlock::Boxes::all, [this] { open(false); }) {
   setTitle("Add a block");
   setFocusContainerType(FocusContainerType::keyboardFocusContainer);  // Tab goes round in it
   sheet_.addAndMakeVisible(boxes_);
@@ -170,19 +170,35 @@ void AddWindow::timerCallback() {
 void AddWindow::show() {
   if (open_ ? way_ >= 1 : way_ <= 0) stopTimer();
   if (!open_ && way_ <= 0) setVisible(false);
+  if (themeOf(*this).manner.flows > 0) {  // the shape comes out of the +, and then what's in it
+    under_.setAlpha(1);
+    sheet_.setTransform({});
+    sheet_.setAlpha(Theme::body(way_));
+    under_.repaint();
+    return moved_();
+  }
   const auto out = static_cast<float>(std::pow(1 - way_, 3));
+  sheet_.setAlpha(1);
   const bool slides = themeOf(*this).manner.drops > 0;
-  sheet_.setAlpha(slides ? 1 : 1 - out);
+  under_.setAlpha(slides ? 1 : 1 - out);
   sheet_.setTransform(juce::AffineTransform::translation(0, slides ? -out * static_cast<float>(sheet_.getBottom()) : 0));
 }
 
-void AddWindow::hang(float x, int top) {
+void AddWindow::hang(juce::Rectangle<float> plus, int top) {
+  plus_ = plus;
   const float wide = static_cast<float>(sheet_.getWidth()), edge = 28;
-  sheet_.setTopLeftPosition(juce::roundToInt(juce::jlimit(edge, static_cast<float>(getWidth()) - edge - wide, x - wide / 2)), 8);
+  sheet_.setTopLeftPosition(juce::roundToInt(juce::jlimit(edge, static_cast<float>(getWidth()) - edge - wide, plus.getCentreX() - wide / 2)), 8);
   under_.setBounds(getLocalBounds().withTrimmedTop(top));
 }
 
-void AddWindow::Sheet::paint(juce::Graphics &g) { themeOf(*this).sheet(g, getLocalBounds().toFloat()); }
+void AddWindow::Under::paint(juce::Graphics &g) {  // as far up as the chain's foot: the rest of it is the chain's
+  const juce::Point<float> at = getPosition().toFloat();
+  themeOf(*this).hangs(g, of.plus_ - at, of.sheet() - at, of.way());
+}
+
+void AddWindow::Sheet::paint(juce::Graphics &g) {
+  if (themeOf(*this).manner.flows <= 0) themeOf(*this).sheet(g, getLocalBounds().toFloat());  // it's `under_`'s there
+}
 
 bool AddWindow::keyPressed(const juce::KeyPress &key) {
   if (!key.isKeyCode(juce::KeyPress::escapeKey)) return false;

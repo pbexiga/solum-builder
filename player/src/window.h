@@ -107,13 +107,25 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
     explicit Drawn(Main &its) : of(its) {}
     void resized() override { of.place(); }
     void paint(juce::Graphics &g) override { of.draw(g); }
+    void paintOverChildren(juce::Graphics &g) override;
     Main &of;
   };
 
   bool empty() const { return rig().blocks().empty() && shown_ == kNothing; }  // only what to add
   void place();
   void draw(juce::Graphics &g);
+  void drawTab(juce::Graphics &g);  // round the button of what hangs from the top bar
+  Theme::Scene scene() const;
   void drawUnder(juce::Graphics &g);  // what the boxes stand in, and their sides
+  std::vector<std::pair<const juce::Component *, juce::Rectangle<float>>> standing() const;  // the boxes that aren't moving, as they're seen
+  void lookAtLevels(double passed);
+  void showLive();
+  juce::Path shapeInUse() const;
+  void flow(const Theme::Scene &before, std::vector<juce::Point<float>> from, std::vector<Flowing::Picture> pictures, std::array<bool, 4> seen);  // from how it was to how it is
+  void flowed();  // a step further
+  void settled();
+  Flowing::Picture bared(juce::Component &box);  // photographed without its ground
+  juce::Component *button() const;  // what the window that hangs from the top bar hangs from
   void stand();  // the boxes, the one in use higher
   void moved();  // that one, or the cards, a step further
   Passing::Cards cards(bool views);  // what's under the chain as it's now, without what marks the one in use; `views`: as one with the scope and the spectrum
@@ -149,6 +161,7 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
   int open() const override { return open_; }
   int marked() const override { return letGo_ ? kNothing : open_; }
   void open(int id) override;
+  bool bare() const override { return bare_; }
   float inUse(int id) const override { return plain_ ? 0 : passing_.inUse(id); }
   void pointOut(int id) override;
   void add(Kind kind) override;
@@ -180,7 +193,7 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
   bool expanded_ = false;  // an EQ, whenever it's the block chosen
   bool tooMuch_ = false;  // the player has stopped the sound itself
   int ticks_ = 0, beats_ = 0;
-  double looked_ = 0;  // at the meters, ms
+  double looked_ = 0, metersWait_ = 0;  // when the timer last was, ms; and how long it is since the meters were looked at, in seconds
   Meters meters_;
   Computer computer_;
   Computer::Use use_;
@@ -198,6 +211,12 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
     void childBoundsChanged(juce::Component *its) override;
     Main &of;
   } parts_{*this};  // everything under the top bar
+  // The ground under the EQ while it grows over the views, where a box is seen through.
+  struct Under : juce::Component {
+    explicit Under(Main &its) : of(its) { setInterceptsMouseClicks(false, false); setAccessible(false); }
+    void paint(juce::Graphics &g) override;
+    Main &of;
+  } under_{*this};
   Glass glass_{[this](juce::Graphics &g) { drawBehind(g); }};
   juce::TextButton name_, save_{"Save"}, tune_{"Tuner"}, card_{"Sound card"}, advanced_{"Advanced"};
   ChainBar chain_{*this};
@@ -208,6 +227,11 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
   VolumeBox volume_{*this};
   Status status_;
   Passing passing_{[this] { moved(); }};
+  Flowing flowing_{[this] { flowed(); }};
+  Theme::Scene stood_;  // how it was when last all was in its place
+  std::vector<juce::Point<float>> outline_;
+  bool bare_ = false;
+  int marks_ = kNothing;  // the one in use, as last seen
   bool hides_ = false;  // the views slide with the cards
   juce::Range<int> growth_;  // from the narrower of its two widths to the wider
   bool grows_ = false;  // the EQ is on its way to larger or smaller, over the views
@@ -219,7 +243,7 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
   DelayWindow delay_{*this};
   GlobalEq globalEq_;
   Tuner tuner_;
-  AddWindow adding_{*this, [this] { chain_.repaint(); cover(); }};
+  AddWindow adding_{*this, [this] { chain_.repaint(); cover(); }, [this] { chain_.repaint(chain_.plusBox().expanded(24, 200).getSmallestIntegerContainer()); }};
   std::unique_ptr<juce::FileChooser> chooser_;
   juce::TooltipWindow tips_{this, 600};
 };

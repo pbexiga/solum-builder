@@ -13,11 +13,6 @@ constexpr float kLow = 4, kDim = .16f;  // how far down a card is while it moves
 
 double now() { return juce::Time::getMillisecondCounterHiRes() / 1000; }
 
-float eased(double t) {  // slow, fast, slow
-  t = std::clamp(t, 0.0, 1.0);
-  return static_cast<float>(t < .5 ? 4 * t * t * t : 1 - std::pow(2 - 2 * t, 3) / 2);
-}
-
 }  // namespace
 
 juce::Image photographed(juce::Component &what, juce::Rectangle<int> in, const juce::Component &like) {
@@ -76,10 +71,10 @@ float Passing::inUse(int id) const {
   if (way_ >= 1) return id == to_ ? 1.0f : 0.0f;
   const auto found = from_.find(id);
   const float from = found == from_.end() ? 0 : found->second;
-  return id == to_ ? from + (1 - from) * eased((way_ - .3) / .7) : from * (1 - eased(way_ / .7));
+  return id == to_ ? from + (1 - from) * Theme::eased((way_ - .3) / .7) : from * (1 - Theme::eased(way_ / .7));
 }
 
-float Passing::off() const { return slid_ >= 1 ? 0 : began_ * (1 - eased(slid_)); }
+float Passing::off() const { return slid_ >= 1 ? 0 : began_ * (1 - Theme::eased(slid_)); }
 
 void Passing::draw(juce::Graphics &g) const {
   const auto down = static_cast<float>(std::min(1.0, std::min(slid_, 1 - slid_) / .18));
@@ -93,6 +88,77 @@ void Passing::draw(juce::Graphics &g) const {
     g.drawImage(card.picture, card.area);
     for (const Area &box : card.boxes) theme.shade(g, box, kDim * down);
   }
+}
+
+// ---- one shape ----
+
+void Flowing::go(const Theme::Scene &before, std::vector<juce::Point<float>> from, std::vector<Picture> pictures, std::vector<Box> boxes, double lasts) {
+  before_ = before;
+  from_ = std::move(from);
+  pictures_ = std::move(pictures);
+  boxes_ = std::move(boxes);
+  lasts_ = lasts;
+  since_ = 0;
+  way_ = 0;
+  startTimerHz(60);
+  moved_();
+}
+
+void Flowing::stop() {
+  stopTimer();
+  if (!moves()) return;
+  way_ = 1;
+  pictures_.clear();
+  moved_();
+  boxes_.clear();
+}
+
+bool Flowing::has(const juce::Component *box) const {
+  return moves() && std::any_of(boxes_.begin(), boxes_.end(), [box](const Box &each) { return each.box == box; });
+}
+
+// Two of the same are both wholly seen halfway, so that their words don't grow faint.
+float Flowing::seen(const Picture &its) const {
+  if (its.comes) return its.stays ? Theme::eased(way_ / .6) : Theme::comes(way_);
+  return its.from * (its.stays ? 1 - Theme::eased((way_ - .4) / .6) : Theme::goes(way_));
+}
+
+std::vector<Flowing::Picture> Flowing::left() const {
+  std::vector<Picture> out;
+  for (Picture each : pictures_) {
+    each.from = seen(each);
+    each.comes = false;
+    if (each.from > .02f) out.push_back(std::move(each));
+  }
+  return out;
+}
+
+void Flowing::fill(Theme::Scene &its) const {
+  if (!moves()) return;
+  its.way = static_cast<float>(way_);
+  its.from = from_;
+  its.oldLook = before_.look;
+  its.oldLit = before_.lit;
+  its.oldMuch = before_.oldMuch;
+}
+
+void Flowing::draw(juce::Graphics &g) const {
+  for (const Picture &each : pictures_) {
+    const float much = seen(each);
+    if (much <= 0) continue;
+    g.setOpacity(much);
+    g.drawImage(each.image, each.area);
+  }
+  g.setOpacity(1);
+}
+
+void Flowing::timerCallback() {
+  const double at = now();
+  if (since_ <= 0) since_ = at;  // what it took to get ready isn't its time
+  const double way = (at - since_) / lasts_;
+  if (way >= 1) return stop();
+  way_ = way;
+  moved_();
 }
 
 // ---- from under the top bar ----
@@ -140,7 +206,10 @@ void Drop::stop() {
   picture_ = {};
   way_ = 1;
   setVisible(false);
+  if (moved) moved();
 }
+
+float Drop::out() const { return static_cast<float>(comes_ != nullptr ? way_ : 1 - way_); }
 
 void Drop::timerCallback() {
   if (where_ != nullptr) {  // only now is all of it in its place
@@ -153,12 +222,27 @@ void Drop::timerCallback() {
   const Theme::Manner &manner = themeOf(*this).manner;
   way_ = (now() - since_) / (comes_ != nullptr ? manner.drops : manner.lifts);
   if (way_ >= 1) return stop();
+  if (moved) moved();
   repaint();
 }
 
 void Drop::paint(juce::Graphics &g) {
   if (picture_.isNull()) return;
-  const float out = comes_ != nullptr ? 1 - eased(way_) : eased(way_);
+  const Theme &theme = themeOf(*this);
+  if (theme.manner.flows > 0) {
+    const juce::Point<float> at = getPosition().toFloat();
+    const float much = Theme::body(out());
+    const juce::Graphics::ScopedSaveState below(g);  // the button is over it, and what's beside that is the window's to draw
+    g.reduceClipRegion(getLocalBounds().withTop(button.getBottom() - getY()));
+    const juce::Path shape = theme.hanging(button.toFloat() - at, area_.toFloat() - at, out());
+    theme.hangs(g, button.toFloat() - at, area_.toFloat() - at, out());
+    if (much <= 0 || shape.isEmpty()) return;
+    const juce::Graphics::ScopedSaveState whole(g);
+    g.reduceClipRegion(shape);
+    g.setOpacity(much);
+    return g.drawImage(picture_, area_.toFloat() - at);
+  }
+  const float out = comes_ != nullptr ? 1 - Theme::eased(way_) : Theme::eased(way_);
   g.drawImage(picture_, area_.toFloat().translated(0, -out * static_cast<float>(area_.getHeight())) - getPosition().toFloat());
 }
 

@@ -204,13 +204,13 @@ juce::String wordOf(const juce::StringArray &types) {
   return types[0].substring(0, 1).toUpperCase() + types[0].substring(1);
 }
 
-void engrave(juce::Graphics &g, juce::Rectangle<float> area, Look look, juce::Colour colour) {
+static void lay(juce::Graphics &g, juce::Rectangle<float> area, Look look, juce::Colour colour, int more, float fades) {
   // fewer where the shape is busy enough
   const int lines = look == Look::compressor || look == Look::delay || look == Look::filter || look == Look::gate ? 12
                     : look == Look::fuzz                                                                          ? 13
                     : look == Look::reverb                                                                        ? 14
                     : look == Look::eq                                                                            ? 16
-                                                                                                                  : 20;
+                                                                                                                  : 20 + more;
   const bool fine = look == Look::fuzz || look == Look::compressor || look == Look::delay || look == Look::gate || look == Look::reverb;
   const juce::Rectangle<double> in = area.toDouble();
   for (int i = 0; i < lines; i++) {
@@ -218,9 +218,37 @@ void engrave(juce::Graphics &g, juce::Rectangle<float> area, Look look, juce::Co
     const double much = std::sin(juce::MathConstants<double>::pi * (i + .6) / (lines + .2));
     const Sheet how = sheet(look, k, much);
     const double y = in.getY() + in.getHeight() * (.5 + how.spread * (k - .5) * 1.35);
-    g.setColour(colour.withMultipliedAlpha(static_cast<float>(.35 + .6 * much)));
+    const juce::Colour its = colour.withMultipliedAlpha(static_cast<float>(.35 + .6 * much));
+    if (fades > 0) g.setGradientFill({its.withAlpha(0.0f), area.getX(), 0, its, area.getX() + fades, 0, false});
+    else g.setColour(its);
     g.strokePath(drawn([&](double u) { return wave(look, u, how.k); }, in.getX(), y, in.getWidth(),
                        in.getHeight() * how.tall, fine ? 420 : 200),
+                 juce::PathStrokeType(1, juce::PathStrokeType::curved));
+  }
+}
+
+void engrave(juce::Graphics &g, juce::Rectangle<float> area, Look look, juce::Colour colour, float fades) { lay(g, area, look, colour, 0, fades); }
+
+void behind(juce::Graphics &g, juce::Rectangle<float> area, Look look, juce::Colour colour) {
+  constexpr int kRings = 34, kLines = 26;
+  const double wide = area.getWidth(), high = area.getHeight();
+  if (look == Look::cab) {
+    const juce::Point<float> cone = area.getRelativePoint(.62f, .5f);
+    for (int i = 1; i <= kRings; i++) {
+      const float k = static_cast<float>(i) / kRings, r = .67f * area.getWidth() * std::pow(k, 1.15f);
+      g.setColour(colour.withMultipliedAlpha(.95f - .6f * k));
+      g.drawEllipse(juce::Rectangle<float>(2 * r, 2 * r).withCentre(cone), 1);
+    }
+    return;
+  }
+  if (look != Look::amp) return lay(g, area, look, colour, 6, 0);
+  for (int i = 0; i < kLines; i++) {
+    const double k = 2.0 * i / (kLines - 1) - 1;
+    g.setColour(colour.withMultipliedAlpha(static_cast<float>(.95 - .55 * std::abs(k))));
+    g.strokePath(drawn([k](double u) {
+                         const double swell = .1 + .9 * std::pow(u, 1.5);
+                         return -(k * .4 * (.18 + .82 * std::pow(u, 1.2)) + .3 * (1 - .75 * std::abs(k)) * swell * std::tanh((.8 + 1.8 * u) * turn(3 * u + .1 * k)));
+                       }, area.getX(), area.getY() + high / 2, wide, .95 * high, 240),
                  juce::PathStrokeType(1, juce::PathStrokeType::curved));
   }
 }

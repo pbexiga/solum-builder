@@ -4055,3 +4055,43 @@ The user wanted a window with nothing chosen in it, for just playing.
 - **The large card, the scope and the spectrum stay with the last block** (`Desk::open`; what's marked is `Desk::marked`): the user may be watching them.
 - **A click on a tile or on a card chooses again.** With a block chosen, a click on another's card still only points at its tile.
 *Alternatives:* the scope and the spectrum going to the main output (offered, not wanted).
+
+**D-1070 — River, the third theme: the signal runs through it, stamped on paper** (2027-01-01) `project` `look`
+- **The block in use is one shape from its tile into its box** (`flow`): straight down, a long way to the left along the box's top, or down behind what's between to the amp's or the cab's. Where it runs off to a tile past the box it's one long rise that stays under the tiles' names. Nothing marks where it joins the box (faint dots did at first).
+- **The window is one canvas, with the open block's art on it,** up to just below the tiles' names. There's no bar behind the chain, and the tab is flat ink, a little stronger at its rim, with no shadow.
+- **The boxes are pressed softly into the canvas.** The art goes on through them, fainter: its lines bend at the edge, almost clear there, and are a hair out of focus further in. What opens over the rest stays solid, to be read, with an inked edge.
+- **The block in use has its colour in it,** strongest at its tile, 34 % there and fading down the box. Its name keeps inside the tab, and inside the mark in the other themes.
+- **Its waveform, by the name, goes on to the flow's edge** where the flow does.
+- **The art in each box is kept as a picture** (`River::kept`), as it takes too long to work out at every step of a move. On the way the next block's are made a few at a time (`ahead`), and a box whose own isn't ready shows the plain soft art: no step waits for one.
+- **Same places and words as Classic** (tested), and Classic and Backline are the same to the pixel in what River adds.
+*Alternatives* (drawn for the user): frosted glass with one light on its edges (built first), clear glass, boxes sunk in with walls, a shadow or a bar at the top, ink only with nothing pressed in, half as much colour, lines running down the flow from the tile, a ground that gets brighter as you play, or whose lines move (22 and 63 % of a core).
+
+**D-1071 — River's motion: it flows** (2027-01-01) `project` `look`
+- **From one block to the next the shape itself changes,** 0.52 s, the tab leading and the box's far side last (`outline`, `Flowing`); chosen again on the way, it goes on from where it is. What a box has on it fades over.
+- **A window flows out of its button and back into it,** the preset list too, and the + window out of the +.
+- **While the EQ grows, the flow is in front of the views** and its shadow goes round the whole shape.
+- **A pedal's pages:** Classic as it was, Backline's knobs go sideways, River's across.
+- **None of it where the system asks for no motion.**
+
+**D-1072 — River's waves move as you play, with a switch; the level meters 15 times a second** (2027-01-01) `project` `look`
+- **The chain's waves move with the guitar,** wilder the harder it's played, each in the colour and the clipping of the block before it, and as loud as it is there (D-1075). They slow down as the sound dies and stand still without one, which costs nothing.
+- ***Live waves* is on River's own line in the picker,** grey until River is the theme, on at first, kept on the computer. River's picture there shows it. Not in the main window: it's set once.
+- **Cost:** about 1.5 % of a core, on a window that takes 2 to 2.6 (one core of the user's PC, a virtual screen). What brought it down from 5: 15 pictures a second, not 30, and fewer points to a wave. Asking only for the gaps between the tiles takes more, not less: the painter is slower in many small parts than in one strip.
+- **The level meters are drawn 15 times a second too,** in every theme, as the scope and the spectrum are (D-1053); they're one loop (`Main::lookAtLevels`). A peak between two looks is still caught, as the sound's thread keeps the highest.
+- **The theme in use has a tick after its name,** in place of *In use*: the switch needs the room, and the edge says it already.
+
+**D-1073 — A missing file is said by its name, never its folder** (2027-01-01) `project` `look`
+*It needs X.nam. The sound goes past it.* (`Entry::needs`, the one owner.) The folder is the one on the computer that made the preset, which tells another person nothing and may have a name in it. *Locate*, *Swap* and the rest stay.
+
+**D-1074 — River's buttons are ink on paper, its knobs ripples** (2027-01-01) `project` `look`
+- **On is inked, off is an outline.** There's no blue: what's chosen in the scope and the spectrum has the open block's colour, and *Preset | Global* the amp's grey, as it isn't the open block's (`OneOf::still`).
+- **A knob is rings that bend towards where it points,** faint, on a dark fill with the block's colour gathered there, so that a pedal with many knobs isn't busy. A thin dark border parts it from its line.
+- **The footswitch is two rings,** its middle full when it's on and empty when it's bypassed.
+- **The keyboard's place is a pale line round the part,** so it can't be taken for on.
+*Alternatives* (drawn for the user): solid moulded knobs, ripples with no fill or with an even one, a lighter base.
+
+**D-1075 — A light for the delay's repeats, and River's waves do what each block does** (2027-01-01) `project` `look`
+- **A small light by *Time*, in the delay's colour, in every theme:** on for 90 ms once for each repeat, so at Time with its Note, not at the beat. Dark when the delay is bypassed. It stays lit where repeats are closer than 150 ms, as it would only flicker, and where the system asks for no motion. It isn't in step with the playing: it shows how fast, not when.
+- **River's lines follow the sound down the chain** (`PassedOn`): flat after a shut gate, swelling again with each of the delay's repeats, dying away with the reverb's Decay. Bypassed with *Tails* on, those two ring out there too.
+- **That's worked out from the guitar's level and what the blocks are set to,** 15 times a second in the window, not measured: a level from every block would be work for the audio thread, only to be drawn. So a pedal's own gain isn't in it.
+- **A gate counts as open until the first sound comes in,** so that a window with no sound card isn't all flat lines.

@@ -17,6 +17,7 @@ class Echo : public Adds, public Listener {
   static std::vector<Control> controls();
   // Seconds between two repeats with these: Time is a beat, and Note how much of it that is.
   static double between(const std::vector<Control> &controls);
+  static double again(const std::vector<Control> &controls);  // how much of a repeat is in the next
 
   explicit Echo(const std::vector<Control> &controls);
 

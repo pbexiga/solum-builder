@@ -407,14 +407,16 @@ Area Views::rest() const {
 
 std::vector<Area> Views::boxes() const {
   std::vector<Area> out{scope_.getBounds().toFloat(), spectrum_.getBounds().toFloat()};
-  if (way_[0] <= 0 && way_[1] <= 0 && rest().getHeight() >= 20) out.push_back(rest());
+  if (themeOf(*this).manner.stillArt > 0 && !free().isEmpty()) out.push_back(free());
   return out;
 }
 
+Area Views::free() const { return way_[0] <= 0 && way_[1] <= 0 ? below() : Area(); }
+
 void Views::paint(juce::Graphics &g) {
-  const float closed = (1 - way_[0]) * (1 - way_[1]);
+  const float closed = this->closed();
   const Area left = rest();
-  if (closed <= 0 || left.getHeight() < 20) return;
+  if (closed <= 0 || left.getHeight() < 20 || themeOf(*this).manner.stillArt <= 0) return;
   g.beginTransparencyLayer(closed);
   const Theme &theme = themeOf(*this);
   theme.panel(g, left);

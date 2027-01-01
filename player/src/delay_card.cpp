@@ -1,12 +1,15 @@
 #include "delay_card.h"
 
+#include "calm.h"
 #include "echo.h"
 
 namespace player {
 namespace {
+constexpr double kFlash = .09, kSteady = .15;  // seconds it's lit; and repeats closer than this would only flicker
 constexpr int kMiddle = 62, kColumn = 126, kColumnWide = 112;  // Time's, and where the rest stands
 
 const Control &controlOf(Desk &desk, int id, size_t which) { return desk.rig().find(id)->controls.at(which); }
+const juce::Rectangle<int> kLight = juce::Rectangle<int>(10, 10).withCentre({kMiddle - 32, 135});  // before the word Time
 void say(Words &its, const juce::String &words) { if (words != its.said()) its.say(words); }
 }  // namespace
 
@@ -24,6 +27,7 @@ void DelayCard::refresh() {
   const Entry *its = desk_.rig().find(id_);
   if (its == nullptr) return;
   listen_.refresh();
+  flash();
   const double beat = its->controls.at(Echo::time).at;
   time_.show(beat);
   notes_->show(its->controls.at(Echo::note).at);
@@ -33,6 +37,19 @@ void DelayCard::refresh() {
   say(note_, !listen_.listening() ? juce::String("Strike muted strings.")
              : struck < 1         ? juce::String("Strike them in time.")
                                   : "Keep the beat: " + juce::String(struck) + " of " + juce::String(Echo::kStrikes));
+}
+
+void DelayCard::flash() {
+  const Entry &its = *desk_.rig().find(id_);
+  const double now = juce::Time::getMillisecondCounterHiRes() / 1000, apart = Echo::between(its.controls);
+  if (since_ > 0) way_ = std::fmod(way_ + (now - since_) / apart, 1);
+  since_ = now;
+  const bool lit = its.heard() && (calm() || apart < kSteady || way_ * apart < kFlash);
+  if (lit != std::exchange(lit_, lit)) repaint(kLight.expanded(14));
+}
+
+void DelayCard::paint(juce::Graphics &g) {
+  themeOf(*this).lamp(g, kLight.getCentre().toFloat(), lit_, art::colourOf(art::Look::delay));
 }
 
 void DelayCard::resized() {

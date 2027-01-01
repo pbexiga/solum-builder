@@ -35,6 +35,7 @@ class SoundCard : public Sheet, private juce::ChangeListener {
   std::unique_ptr<List> list(const juce::String &title, std::function<CardChoices::Choices()> all);
 
   Cards &cards_;
+  juce::AudioDeviceManager &manager_;  // there for longer than `cards_`, when the player closes with this open
   CardChoices choices_{cards_};
   const Does does_;
   OutMeter *in_;

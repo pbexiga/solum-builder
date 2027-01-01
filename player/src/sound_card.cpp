@@ -203,7 +203,7 @@ std::unique_ptr<SoundCard::List> SoundCard::list(const juce::String &title, std:
 }
 
 SoundCard::SoundCard(Cards &cards, double dbu, Does does)
-    : Sheet(does.start ? "Plug in your guitar" : "Sound card", 660), cards_(cards), does_(std::move(does)) {
+    : Sheet(does.start ? "Plug in your guitar" : "Sound card", 660), cards_(cards), manager_(cards.manager()), does_(std::move(does)) {
   if (does_.start) say("Nothing is heard until you press Start playing. Sound card, at the top, has all this again.");
   warning_ = &row(std::make_unique<Warning>(), 34);
   auto guitar = std::make_unique<Fields>(), speakers = std::make_unique<Fields>(), how = std::make_unique<Fields>(), level = std::make_unique<Fields>();
@@ -231,11 +231,11 @@ SoundCard::SoundCard(Cards &cards, double dbu, Does does)
   test.getProperties().remove("quiet");
   if (does_.start) answer("Start playing", true, does_.start);
   else answer("Close", true, [this] { cancel(); });
-  cards_.manager().addChangeListener(this);
+  manager_.addChangeListener(this);
   refresh();
 }
 
-SoundCard::~SoundCard() { cards_.manager().removeChangeListener(this); }
+SoundCard::~SoundCard() { manager_.removeChangeListener(this); }
 
 void SoundCard::refresh() {
   const bool there = cards_.device() != nullptr;

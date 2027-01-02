@@ -499,9 +499,10 @@ void Main::drawUnder(juce::Graphics &g) {
   };
   if (slides) {
     juce::Path in;
-    in.addRoundedRectangle(hole.reduced(.5f), kHoleRound);
+    in.addRoundedRectangle(hole.reduced(1), kHoleRound - 1);  // within its edge
     const juce::Graphics::ScopedSaveState whole(g);
     g.reduceClipRegion(in);
+    g.reduceClipRegion(panelAt_.expanded(0, juce::roundToInt(kGap)).withX(0).withWidth(parts_.getWidth()));  // as much as `moved` draws again at the end
     passing_.draw(g);
     if (!hides_) theme_->under(g, hole.withLeft(static_cast<float>(panelAt_.getRight())));
   }

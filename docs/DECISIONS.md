@@ -4110,3 +4110,10 @@ The user wanted a window with nothing chosen in it, for just playing.
 - **What the next block needs is made on a thread while the flow is on its way** (`River::ahead`): its art on paper, the prints and the edge. The steps wait for none of it until it's seen. It's given its own copies and touches nothing of the window's.
 - **Now:** Backline 2.8 to 3.7 % and 4 to 5.5 at twice the size, River with its waves 2.9 and 4.1; a step of a move 10 ms, and 29 at twice the size, the slowest 42. Measured on Linux; a Mac draws by other means.
 - *Alternatives:* JUCE's own pictures of parts (`setBufferedToImage`): a tile changes with its bar, which doesn't tell them. Moves drawn at half the size on a large screen: everything would go sharp with a jerk at the end. The getting ready cut into small pieces: the steps would still have had all of it to do.
+
+**D-1078 — solum-player's icon is the Solum mark as a knob** (2027-01-02) `project` `look`
+- **What it is:** the brand's favicon, as it is, as the cap of a knob, on a slate tile, with an ochre arc up to its pointer. The user's choice from drawings. It's kin to the builder's icon, which is the favicon alone (D-321), and can't be taken for it.
+- **The arc is ochre** (`--warning`), which isn't in the brand's palette but has brass's hue: brass itself fades on slate (2.5 to 1, ochre 4.3). On an icon nobody reads it as a warning.
+- **At 32 pixels and under the mark is left out** and the arc and the pointer are thicker: its lines can't be read there. The mark is never redrawn.
+- **`scripts/player_icon.py` makes the files and they're kept in the repo,** so building the player needs nothing more. The Mac's file is made there too: JUCE's own takes two pictures at most, so the small sizes would be the large one shrunk. On Linux the window hands its picture to the desktop; an icon in the menus comes with the packages.
+- *Alternatives* (drawn for the user): the mark on a pedal (a face when small), the mark over a wave, a footswitch with nothing of Solum in it; the arc as a wave (a cog); tiles in ink, ocean, cloud and silver; arcs in brass, amber, copper, cloud, ocean and bone.

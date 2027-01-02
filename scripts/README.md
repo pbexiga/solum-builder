@@ -17,6 +17,7 @@ of a starter drawn by script is in `.claude/skills/draw-circuit/`.
 | `mac_sign.sh` | Signs the app inside out with the hardened runtime, signs the `.dmg`, notarises and staples; run by `mac_app.sh` only when `MAC_SIGN_IDENTITY` is set (D-330). | Mac |
 | `mac_smoke.py` | The built app's smoke test, run by `mac_app.sh`. | Mac |
 | `mac_icon.py` | The app's icon set from the brand's outlined favicon, run by `mac_app.sh`. | Mac |
+| `player_icon.py` | solum-player's icon, from the brand's outlined favicon and the theme's colours: writes `player/data/icon/` (D-1078). Run it when either changes; a unit test fails until you do. | dev image |
 | `pre-commit` | The git hook: ruff, the browser code's check and the unit tests before each commit. `make hooks` installs it (once per clone). | host |
 | `jscheck.sh`, `jscheck.js` | The browser code's static check (`make jslint`): names never declared or imported, unused imports, imports that don't exist. | dev image |
 | `models_index.py` | Rewrites the Shipped table of `data/spec-sheets/README.md` from the model records, with each model's licence review. A unit test fails when the table is out of date. | host (plain Python) |

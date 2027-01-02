@@ -187,6 +187,8 @@ Between blocks it's volts. Levels are those of Solum Builder's renders (`solum/a
 
 `make player-test` plays the same clip through `solum-player-render` and through Python, and fails when the difference is louder than 80 dB under the sound. It also opens the window without a screen, with every starter and with awkward numbers of controls, and presses things. It runs on Linux, after `make player`; `make check` never builds or tests the player.
 
+**[Maintaining solum-player](docs/README.md)** has the rest: how the layers and threads fit together, adding a block, a window or a theme, the formats, the tests, and why things are as they are.
+
 It uses `engine/` only through its C interface, and takes its fonts and logo from `web/`. Nothing outside `player/` depends on it.
 
 *Solum* and the logo aren't licensed with the code: see [TRADEMARKS.md](../TRADEMARKS.md).

@@ -3716,7 +3716,7 @@ Version 1 of the file, described in `docs/maintainer/solum-player/solum-file.md`
 **D-1030 — A global amp and cab beside the preset's own** (2026-12-29) `project` `audio`
 - **What** (the user): *Amp and cab*, over Volume, switches every preset between its own and one pair that's the player's: for a real amp, or one favourite with every pedalboard. The switch and the pair are remembered on the computer, never in a preset, so neither marks a preset *changed*.
 - **Where the global ones stand:** in the places of the preset's own; else where the person has put them in that preset, saved as a block that's only a place (it was else put at the end of the pedals: changed by D-1085). Moving, *Take out* and *On* belong to the preset; the file and its knobs belong to the pair.
-- **On Global,** adding, replacing or removing an amp or cab is done to the pair. *Use in this preset* copies one or both into the preset. Save offers it when the preset has neither, so nobody saves a preset that's silent of its amp without knowing.
+- **On Global,** adding or replacing an amp or cab is done to the pair (removing was too, until D-1085). *Use in this preset* copies one or both into the preset. Save offers it when the preset has neither, so nobody saves a preset that's silent of its amp without knowing.
 - **Mute** is beside it: not saved, and off at every start. While it's on the top bar says *Muted* in red.
 *Alternatives:* a mark on each block to make it global (two switches to understand); the pair saved in each preset (then it isn't one).
 
@@ -4174,9 +4174,11 @@ The user wanted a window with nothing chosen in it, for just playing.
 **D-1085 — The global amp and cab replace the preset's own, and never add to the chain** (2027-01-02) `project` `audio`
 - **What** (the user): on *Global* the pair plays in the places of the preset's own amp and cab, and off it the preset's come back. A preset without an amp doesn't hear the global one. This changes D-1030, where the pair was given a place by itself.
 - **Sixteen blocks is the limit, always:** a place counts, whether *Global* is on or off. Places made by themselves didn't, and moving one in a full chain saved a preset of 17, which was then refused.
-- **Asked once:** switching to *Global* on a preset without one offers to add it. The next presets say so in the card, with *Add*. It changes the preset, so it's the person who does it; *Take out of this preset* undoes it.
+- **Asked once:** switching to *Global* on a preset without one offers to add it. The next presets say so in the card, with *Add*. It changes the preset, so it's the person who does it.
+- **Remove is the same for every block** (the user): on *Global* too it takes the block out of the open preset, the preset's own amp behind it with it, and leaves the pair alone. Until now it emptied the pair.
+- **The pair is emptied in *Advanced*,** which names both and has *Clear* for each. An amp added to the empty card on *Global* is the global one, and *Replace...* changes it for every preset.
 - **Only what the pair holds is offered.** A capture with the cab in it needs no global cab; the empty one then keeps the preset's cab silent, which such a capture wants.
-*Alternatives:* leaving the limit loose for the pair (a full chain would be 18); adding the places without asking (every preset opened would be changed).
+*Alternatives:* leaving the limit loose for the pair (a full chain would be 18); adding the places without asking (every preset opened would be changed); *Take out of this preset* beside a *Remove* that emptied the pair (two ways out, easily taken for each other); *None* in the *Replace...* window.
 
 **D-1086 — No dragging files into the player's window** (2027-01-02) `project` `look`
 - **What** (the user): it's gone, presets too. **+**, the cards, *Replace...*, *Open file* and *Import...* do all it did. This changes D-1031.

@@ -1322,9 +1322,6 @@ void Main::menu(int id, juce::Component &at) {
                    letGo_ = false;
                  }));
   menu.addSeparator();
-  if (its->global && !rig().hasOwn(its->kind))
-    menu.addItem("Take out of this preset",
-                 does([kind = its->kind](Rig &rig) { rig.removePlace(kind); }));
   menu.addItem("Remove", does([id](Rig &rig) { rig.remove(id); }));
   pop(std::move(menu), at);
 }

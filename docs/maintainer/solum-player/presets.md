@@ -45,6 +45,7 @@ One pair of the computer's own, in place of every preset's, with one switch (D-1
 - **Where they stand, and whether they're on, is the preset's;** the files and knobs are the pair's. `Rig::place` and `Rig::entry` are the two sides of that.
 - **`state` is as with the pair off,** always, so the switch never marks a preset changed.
 - **A preset without an amp doesn't hear the global one** (D-1085). `Rig::waiting` says which of the pair that is, and `makePlace` puts in a *place* for it: a block of kind `amp` with no `file`. That changes the preset.
+- **`remove` takes the place out of the preset,** with the preset's own in it. Only `clearGlobal`, *Clear* in *Advanced*, empties the pair's.
 - **Places count towards the 16 blocks,** heard or not, so that what's saved always opens.
 
 ## Changing the format

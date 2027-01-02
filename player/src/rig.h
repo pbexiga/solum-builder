@@ -205,7 +205,8 @@ class Rig {
   // The global one that isn't heard, as the preset has no place for it; null: there's none such.
   const Entry *waiting(Kind kind) const;
   void makePlace(Kind kind);  // in the preset, for the one that waits
-  void removePlace(Kind kind);  // one with nothing of the preset's own in it
+  const Entry *globalOne(Kind kind) const;  // heard or not; null: there's none
+  void clearGlobal(Kind kind);
   void useInPreset(Kind kind);  // the global one becomes the preset's own too
   bool hasOwn(Kind kind) const;  // the preset does, heard or not
 

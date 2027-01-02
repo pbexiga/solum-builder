@@ -298,17 +298,12 @@ int Rig::duplicate(int id) {
   return nextId_ - 1;
 }
 
+// Out of the preset, whose own goes with the global one that stands there; the pair keeps its.
 void Rig::remove(int id) {
   if (find(id) == nullptr) return;
   change([&] {
-    if (Entry &its = entry(id); its.global) {
-      its.bare = true;
-      its.source = {};
-      its.block = nullptr;
-      its.slot = nullptr;
-    } else {
-      all_.erase(all_.begin() + (&place(id) - all_.data()));
-    }
+    entry(id).slot = nullptr;
+    all_.erase(all_.begin() + (&place(id) - all_.data()));
   });
 }
 
@@ -405,9 +400,13 @@ bool Rig::hasPlace(Kind kind) const {
                      [&](const Entry &each) { return each.kind == kind; });
 }
 
-const Entry *Rig::waiting(Kind kind) const {
+const Entry *Rig::globalOne(Kind kind) const {
   const Entry &its = pair_[inPair(kind)];
-  return global_ && !its.bare && !hasPlace(kind) ? &its : nullptr;
+  return its.bare ? nullptr : &its;
+}
+
+const Entry *Rig::waiting(Kind kind) const {
+  return global_ && !hasPlace(kind) ? globalOne(kind) : nullptr;
 }
 
 void Rig::putPlace(Kind kind, size_t place) {
@@ -429,9 +428,12 @@ void Rig::makePlace(Kind kind) {
   });
 }
 
-void Rig::removePlace(Kind kind) {
+void Rig::clearGlobal(Kind kind) {
   change([&] {
-    std::erase_if(all_, [&](const Entry &each) { return each.kind == kind && each.bare; });
+    Entry &its = pair_[inPair(kind)];
+    its = Entry{};
+    its.kind = kind;
+    its.bare = its.global = true;
   });
 }
 

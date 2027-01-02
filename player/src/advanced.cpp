@@ -7,8 +7,10 @@ namespace {
 
 constexpr int kAdvancedWide = 880, kAdvancedHigh = 528;
 constexpr int kLeft = 24, kLeftWide = 450, kRight = 512, kRightWide = 344, kTop = 58;
-// six and a half: that there are more is seen
-constexpr int kRowHigh = 34, kRowsHigh = 13 * kRowHigh / 2;
+// four and a half: that there are more is seen
+constexpr int kRowHigh = 34, kRowsHigh = 9 * kRowHigh / 2;
+constexpr int kGlobal = kTop + 360;
+constexpr Kind kPair[] = {Kind::amp, Kind::cab};
 
 // Automatic, and as many as there are cores for.
 juce::StringArray choices() {
@@ -84,6 +86,14 @@ Advanced::Advanced(Desk &desk, Presets &presets, Sound &sound, std::function<voi
         refresh();
       }) {
   which_.even();
+  for (size_t k = 0; k < 2; k++) {
+    clear_[k].setButtonText("Clear");
+    clear_[k].setTitle(k == 0 ? "Clear the global amp" : "Clear the global cab");
+    clear_[k].onClick = [this, k] { desk_.change([k](Rig &rig) { rig.clearGlobal(kPair[k]); }); };
+    globals_[k].keepToOneLine();
+    addAndMakeVisible(globals_[k]);
+    addAndMakeVisible(clear_[k]);
+  }
   back_.onClick = [this] { desk_.change([](Rig &rig) { rig.setAll(rig.quality()); }); };
   seamless_ = onOff("Seamless preset changes", "", presets.how() == Chain::How::seamless,
                     [&presets](bool on) { presets.setSeamless(on); });
@@ -116,6 +126,13 @@ void Advanced::refresh() {
                                  "get more false tones."));
   low_->show(rig.lowLatency() ? 1 : 0);
   list();
+  for (size_t k = 0; k < 2; k++) {
+    const Entry *its = rig.globalOne(kPair[k]);
+    globals_[k].say((k == 0 ? "Amp: " : "Cab: ") +
+                    (its == nullptr ? juce::String("None") : its->name));
+    globals_[k].tint(its == nullptr ? Theme::kText2 : Theme::kText);
+    clear_[k].setEnabled(its != nullptr);
+  }
 
   const int now = sound_.cores.now(), wanted = sound_.cores.choice;
   cores_.show(std::min(wanted, 1 + Team::most()));
@@ -167,6 +184,11 @@ void Advanced::resized() {
   back_.setBounds(kLeft + kLeftWide - 140, kTop + 154, 140, 28);
   own_.setBounds(kLeft, kTop + 160, kLeftWide - 156, 20);
   rows_.setBounds(kLeft, kTop + 192, kLeftWide, kRowsHigh);
+  for (int k = 0; k < 2; k++) {
+    const int y = kGlobal + 28 + k * kRowHigh;
+    globals_[k].setBounds(kLeft, y + 4, kLeftWide - 90, 20);
+    clear_[k].setBounds(kLeft + kLeftWide - 74, y, 74, 26);
+  }
   cores_.setBounds(kRight, kTop + 66, 75 * static_cast<int>(choices().size()), 28);
   now_.setBounds(kRight, kTop + 104, kRightWide, 50);
   low_->setBounds(kRight, kTop + 178, kRightWide, 20);
@@ -179,13 +201,17 @@ void Advanced::resized() {
 void Advanced::paint(juce::Graphics &g) {
   const Theme &theme = themeOf(*this);
   theme.hung(g, getLocalBounds().toFloat(), getTitle(), kLeft);
+  const juce::Font heading = theme.title(12, false).withExtraKerningFactor(.14f);
   const auto part = [&](const char *name, const char *more, float x) {
-    theme.write(g, name, theme.title(12, false).withExtraKerningFactor(.14f), Theme::kText, x,
-                kTop + 16, 300);
+    theme.write(g, name, heading, Theme::kText, x, kTop + 16, 300);
     theme.write(g, more, theme.text(12), Theme::kText2, x, kTop + 38, 340);
   };
   part("QUALITY", "Saved with the preset", kLeft);
   part("THIS COMPUTER", "Processor cores that work the sound out", kRight);
+  theme.rule(g, {kLeft, kGlobal, kLeftWide, 1});
+  theme.write(g, "GLOBAL AMP AND CAB", heading, Theme::kText, kLeft, kGlobal + 18, 250);
+  theme.write(g, "Kept on this computer", theme.text(12), Theme::kText2, kLeft + 200, kGlobal + 18,
+              240);
   theme.rule(g, {kRight - 20, kTop + 4, 1, kAdvancedHigh - kTop - 24});
   for (const float y : {164.0f, 305.0f}) theme.rule(g, {kRight, kTop + y, kRightWide, 1});
 }

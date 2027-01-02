@@ -474,10 +474,27 @@ def test_on_global_a_preset_without_an_amp_is_asked_about_once(
     assert "Add it" not in me.buttons() and "Add" in me.buttons()  # the card's
     said = me.start("--press=Add the global amp")
     assert said["heard"] == ["Ibanez TS808 Tube Screamer", "global Tweed"]
-    out = ["--pick=Take out of this preset", "--menu=Tweed"]
+    out = ["--pick=Remove", "--menu=Tweed"]
     said = me.start("--press=Add the global amp", *out)
     assert said["heard"] == ["Ibanez TS808 Tube Screamer"] and kinds(said) == ["pedal"]
     said = me.start("--press=Add the global amp")  # it's still the global one
+    assert said["heard"] == ["Ibanez TS808 Tube Screamer", "global Tweed"]
+
+
+def test_the_global_ones_are_named_and_cleared_in_advanced(
+    me: Player, chain: list[Json], other: Path
+) -> None:
+    me.start("--press=Global", *from_file(other), blocks=chain)
+    me.start("--press=Preset", "--press=Advanced", blocks=chain)  # on Preset too
+    assert {"Amp: Tweed", "Cab: None"} <= set(names(me.parts, "text"))
+    clear = ["--press=Advanced", "--press=Clear the global amp"]
+    said = me.start("--press=Preset", *clear, blocks=chain)
+    assert "Amp: None" in names(me.parts, "text")
+    assert said["heard"] == ["Ibanez TS808 Tube Screamer", "Plexi", "V30"]
+    said = me.start("--press=Global", blocks=chain)  # for good: and the preset's own is silent
+    assert said["heard"] == ["Ibanez TS808 Tube Screamer"]
+    # what's added to the empty card is the global one again
+    said = me.start(*from_file(other), blocks=chain)
     assert said["heard"] == ["Ibanez TS808 Tube Screamer", "global Tweed"]
 
 

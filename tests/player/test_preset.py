@@ -520,20 +520,36 @@ def test_use_in_this_preset(globals_: dict[str, Json], which: str, tmp_path: Pat
     assert np.array_equal(ours, played(tmp_path, clip(), rig(tmp_path, EQ_LOW, globals_[which])))
 
 
-def test_on_global_an_amp_added_or_removed_is_the_pairs(
+def test_removed_on_global_the_block_leaves_the_preset_and_not_the_pair(
     globals_: dict[str, Json], tmp_path: Path
 ) -> None:
+    """As any block does, the preset's own amp behind the global one too."""
+    path = tmp_path / "x.solumpreset"
+    gone = [*on(), *ids({"do": "remove", "block": 1})]
+    chain = [amp(input=2), EQ_LOW]
+    ours = played(tmp_path, clip(), rig(tmp_path, *chain, events=gone), f"--save={path}")
+    flat = played(tmp_path, clip(), rig(tmp_path, EQ_LOW))
+    assert np.abs(ours[RATE // 4 :] - flat[RATE // 4 :]).max() < 0.02 * np.abs(flat).max()
+    assert ([b["kind"] for b in unpacked(path)[0]["blocks"]], unpacked(path)[1]) == (["eq"], [])
+    back = [*gone, *ids({"do": "place", "to": "amp"})]
+    ours = played(tmp_path, clip(), rig(tmp_path, *chain, events=back))
+    theirs = played(tmp_path, clip(), rig(tmp_path, globals_["amp"], EQ_LOW))
+    assert np.abs(ours[RATE // 4 :] - theirs[RATE // 4 :]).max() < 0.02 * np.abs(theirs).max()
+
+
+def test_cleared_or_added_on_global_it_is_the_pairs(
+    globals_: dict[str, Json], tmp_path: Path
+) -> None:
+    """The preset keeps its own, which comes back with Global off."""
     path = tmp_path / "x.solumpreset"
     mine = amp(input=2)
-    events = [*on("amp alone"), *ids({"do": "remove", "block": 1})]
-    ours = played(tmp_path, clip(), rig(tmp_path, mine, EQ_LOW, events=events), f"--save={path}")
+    clear = [*on("amp alone"), *ids({"do": "clear global", "to": "amp"})]
+    ours = played(tmp_path, clip(), rig(tmp_path, mine, EQ_LOW, events=clear), f"--save={path}")
     flat = played(tmp_path, clip(), rig(tmp_path, EQ_LOW))
-    # the amp's place is where the preset's own is, which Global has put away
     assert np.abs(ours[RATE // 4 :] - flat[RATE // 4 :]).max() < 0.02 * np.abs(flat).max()
-    assert [b["kind"] for b in unpacked(path)[0]["blocks"]] == ["amp", "eq"]
     assert unpacked(path)[1] == [CAPTURE.read_bytes()]
-    back = [*events, *ids({"do": "add cab", "file": globals_["cab"]["file"], "to": 9},
-                          {"do": "global", "to": False})]  # fmt: skip
+    back = [*clear, *ids({"do": "add cab", "file": globals_["cab"]["file"], "to": 9},
+                         {"do": "global", "to": False})]  # fmt: skip
     ours = played(tmp_path, clip(), rig(tmp_path, mine, EQ_LOW, events=back), f"--save={path}")
     theirs = played(tmp_path, clip(), rig(tmp_path, mine, EQ_LOW))
     assert np.abs(ours[RATE // 4 :] - theirs[RATE // 4 :]).max() < 0.02 * np.abs(theirs).max()

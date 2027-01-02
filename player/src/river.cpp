@@ -1,6 +1,7 @@
 #include "river.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 
 #include "glass.h"
@@ -13,7 +14,8 @@ using Point = juce::Point<float>;
 const juce::Colour kSheet(0xff383832), kStrip(0xff262622), kDark(0xff262622), kWindowPanel(0xff282824), kGrey(0xffb0b8bd);
 constexpr float kTabRound = 18;
 constexpr float kArt = .38f, kDull = .22f, kMore = .22f;  // how strong the ground's art is; of a block that isn't heard; and added where there's room for it
-constexpr float kFrost = 9, kSmall = 4;  // how blurred what's behind a box is, in pixels; and how much smaller it's drawn for that
+constexpr int kSmall = 4;
+constexpr float kFrost = 9;  // how blurred what's behind a box is, in pixels; it's drawn kSmall times smaller for that
 constexpr float kSoft = 1.2f, kBends = 7, kClears = 21;  // the art in a box: how blurred it is in the middle; and how far in from the edge its lines bend, and are clear
 constexpr float kGoesOn = 24;  // how far past its card the art by a pedal's name goes, where the flow does
 
@@ -323,6 +325,19 @@ juce::ColourGradient light(const Theme::Scene &its, float wide, float much) {
   return band;
 }
 
+// Where that band is, row by row: there's nothing of it anywhere else, and working that out takes long.
+juce::RectangleList<int> bandOf(const Theme::Scene &its, float wide) {
+  constexpr int kRow = 24;
+  juce::RectangleList<int> out;
+  const juce::Rectangle<int> all = its.all.getSmallestIntegerContainer();
+  for (int y = all.getY(); y < all.getBottom(); y += kRow) {
+    const float down = static_cast<float>(y) - its.all.getY(), middle = .75f * its.all.getWidth(), half = wide / 2 + 2;
+    const float from = middle + (-half - .34f * (down + kRow)) / .94f, to = middle + (half - .34f * down) / .94f;
+    out.addWithoutMerging(Area::leftTopRightBottom(from, static_cast<float>(y), to, static_cast<float>(y + kRow)).getSmallestIntegerContainer());
+  }
+  return out;
+}
+
 juce::Path rounded(Area area) {
   juce::Path out;
   out.addRoundedRectangle(area.reduced(.5f), kWindow.corner);
@@ -353,6 +368,10 @@ const River::Kept &River::kept(const Key &key, Make &&make) const {
     std::rotate(kept_.begin(), found, found + 1);
     return kept_.front();
   }
+  if (coming_.has(key)) {
+    take(true);
+    return kept(key, make);
+  }
   Kept its = make();
   its.key = key;
   kept_.insert(kept_.begin(), std::move(its));
@@ -362,18 +381,30 @@ const River::Kept &River::kept(const Key &key, Make &&make) const {
 
 // The open block's art on its paper, as it's seen in the boxes: clear, and a little out of focus.
 const River::Canvas &River::canvasOf(art::Look look, bool lit, const Scene &its, float scale) const {
+  const Canvas of{look, lit, its.all, its.hole.getY(), scale, {}, {}};
   for (const Canvas &each : canvases_)
-    if (each.look == look && each.lit == lit && each.all == its.all && juce::exactlyEqual(each.hole, its.hole.getY()) && juce::exactlyEqual(each.scale, scale)) return each;
+    if (of.same(each)) return each;
+  if (coming_.canvas.valid() && of.same(coming_.of)) {
+    take(true);
+    return canvases_.front();
+  }
+  return keep(canvas(artOf(look, lit, its.all, scale), colour(kBack), look, lit, its, scale));
+}
+
+const River::Canvas &River::keep(Canvas its) const {
   std::rotate(canvases_.begin(), canvases_.end() - 1, canvases_.end());
-  Canvas &out = canvases_.front();
-  out = {look, lit, its.all, its.hole.getY(), scale, juce::Image(juce::Image::RGB, std::max(1, juce::roundToInt(std::ceil(its.all.getWidth() * scale))), std::max(1, juce::roundToInt(std::ceil(its.all.getHeight() * scale))), false, juce::SoftwareImageType()), {}};
+  return canvases_.front() = std::move(its);
+}
+
+River::Canvas River::canvas(const juce::Image &drawn, juce::Colour paper, art::Look look, bool lit, const Scene &its, float scale) {
+  Canvas out{look, lit, its.all, its.hole.getY(), scale, juce::Image(juce::Image::RGB, std::max(1, juce::roundToInt(std::ceil(its.all.getWidth() * scale))), std::max(1, juce::roundToInt(std::ceil(its.all.getHeight() * scale))), false, juce::SoftwareImageType()), {}};
   {
     juce::Graphics g(out.clear);
-    g.fillAll(colour(kBack));
+    g.fillAll(paper);
     g.addTransform(juce::AffineTransform::translation(-its.all.getPosition()).scaled(scale));
     g.setOpacity(1.35f * (lit ? kArt : kDull));
-    g.drawImageTransformed(artOf(look, lit, its.all, scale), juce::AffineTransform::scale(1 / scale).translated(its.all.getPosition()));
-    clearNames(g, its, colour(kBack));
+    g.drawImageTransformed(drawn, juce::AffineTransform::scale(1 / scale).translated(its.all.getPosition()));
+    clearNames(g, its, paper);
   }
   out.soft = out.clear.createCopy();
   blur(out.soft, kSoft * scale);
@@ -394,93 +425,142 @@ River::Key River::keyOf(const Canvas &art, Area tab, Area box) { return {tab, bo
 
 // The art in one box: its lines bend where the edge dips, clear there, and out of focus further in.
 const River::Kept &River::printOf(const Canvas &art, const juce::Path &shape, Area tab, Area box, const Scene &its) const {
+  return kept(keyOf(art, tab, box), [&] { return print(art, shape, its); });
+}
+
+River::Kept River::print(const Canvas &art, const juce::Path &shape, const Scene &its) {
   const float scale = art.scale;
-  return kept(keyOf(art, tab, box), [&] {
-    const juce::Rectangle<int> area = pixelsOf(shape, its, scale).getIntersection(art.clear.getBounds());
-    Kept out{{}, area.getPosition(), juce::Image(juce::Image::ARGB, std::max(1, area.getWidth()), std::max(1, area.getHeight()), true, juce::SoftwareImageType())};
-    const Inside near(shape, shape.getBounds(), kBends), deep(shape, shape.getBounds(), kClears);
-    const juce::Image::BitmapData clear(art.clear, juce::Image::BitmapData::readOnly), soft(art.soft, juce::Image::BitmapData::readOnly);
-    juce::Image::BitmapData to(out.picture, juce::Image::BitmapData::writeOnly);
-    const auto set = [&](int x, int y, float red, float green, float blue, float much) {
-      const auto byte = [much](float v) { return static_cast<juce::uint8>(v * much + .5f); };
-      *reinterpret_cast<juce::PixelARGB *>(to.getPixelPointer(x, y)) = juce::PixelARGB(byte(255), byte(red), byte(green), byte(blue));
-    };
-    const auto pixel = [](const juce::Image::BitmapData &of, int x, int y) { return *reinterpret_cast<const juce::PixelRGB *>(of.getPixelPointer(x, y)); };
-    const float right = static_cast<float>(clear.width) - 1.01f, foot = static_cast<float>(clear.height) - 1.01f;
-    const auto placeOf = [&](int px, int py) { return its.all.getPosition() + Point(static_cast<float>(px) + .5f, static_cast<float>(py) + .5f) / scale; };
-    constexpr int kRun = 16;  // most of a box is deep in it, which is found out for so many at a time
-    bool all = false;
-    for (int y = 0; y < area.getHeight(); y++)
-      for (int x = 0; x < area.getWidth(); x++) {
-        const int px = area.getX() + x, py = area.getY() + y;
-        const Point at = placeOf(px, py);
-        if (x % kRun == 0) {
-          const Point end = placeOf(px + kRun - 1, py);
-          all = deep.at(at.x, at.y) > .992f && deep.at(end.x, end.y) > .992f;
-        }
-        const float in = all ? 1 : deep.at(at.x, at.y);
-        if (in > .989f) {
-          const juce::PixelRGB its_ = pixel(soft, px, py);
-          set(x, y, its_.getRed(), its_.getGreen(), its_.getBlue(), kSeen);
-          continue;
-        }
-        Point from(static_cast<float>(px), static_cast<float>(py));
-        const float edge = std::clamp(2 * (1 - near.at(at.x, at.y)), 0.0f, 1.0f);
-        if (edge > .01f) {
-          const Point way(near.at(at.x + 2, at.y) - near.at(at.x - 2, at.y), near.at(at.x, at.y + 2) - near.at(at.x, at.y - 2));
-          const float length = way.getDistanceFromOrigin();
-          if (length > .004f) from += way * (8 * scale * std::sin(juce::MathConstants<float>::pi * edge) / length);  // none at the very edge, nor further in
-        }
-        from = {std::clamp(from.x, 0.0f, right), std::clamp(from.y, 0.0f, foot)};
-        const int ix = static_cast<int>(from.x), iy = static_cast<int>(from.y);
-        const float fx = from.x - static_cast<float>(ix), fy = from.y - static_cast<float>(iy), blurred = smooth((in - .68f) / .31f);
-        std::array<float, 3> sum{};
-        for (const auto &[dx, dy, share] : {std::tuple{0, 0, (1 - fx) * (1 - fy)}, {1, 0, fx * (1 - fy)}, {0, 1, (1 - fx) * fy}, {1, 1, fx * fy}})
-          for (const auto &[of, part] : {std::pair{&clear, 1 - blurred}, {&soft, blurred}}) {
-            const juce::PixelRGB its_ = pixel(*of, ix + dx, iy + dy);
-            sum[0] += share * part * its_.getRed(), sum[1] += share * part * its_.getGreen(), sum[2] += share * part * its_.getBlue();
-          }
-        set(x, y, sum[0], sum[1], sum[2], 1 - (1 - kSeen) * (1 - .38f * std::clamp((.88f - in) / .31f, 0.0f, 1.0f)));
+  const juce::Rectangle<int> area = pixelsOf(shape, its, scale).getIntersection(art.clear.getBounds());
+  Kept out{{}, area.getPosition(), juce::Image(juce::Image::ARGB, std::max(1, area.getWidth()), std::max(1, area.getHeight()), true, juce::SoftwareImageType())};
+  const Inside near(shape, shape.getBounds(), kBends), deep(shape, shape.getBounds(), kClears);
+  const juce::Image::BitmapData clear(art.clear, juce::Image::BitmapData::readOnly), soft(art.soft, juce::Image::BitmapData::readOnly);
+  juce::Image::BitmapData to(out.picture, juce::Image::BitmapData::writeOnly);
+  const auto set = [&](int x, int y, float red, float green, float blue, float much) {
+    const auto byte = [much](float v) { return static_cast<juce::uint8>(v * much + .5f); };
+    *reinterpret_cast<juce::PixelARGB *>(to.getPixelPointer(x, y)) = juce::PixelARGB(byte(255), byte(red), byte(green), byte(blue));
+  };
+  const auto pixel = [](const juce::Image::BitmapData &of, int x, int y) { return *reinterpret_cast<const juce::PixelRGB *>(of.getPixelPointer(x, y)); };
+  const float right = static_cast<float>(clear.width) - 1.01f, foot = static_cast<float>(clear.height) - 1.01f;
+  const auto placeOf = [&](int px, int py) { return its.all.getPosition() + Point(static_cast<float>(px) + .5f, static_cast<float>(py) + .5f) / scale; };
+  const auto strong = [](float in) { return 1 - (1 - kSeen) * (1 - .38f * std::clamp((.88f - in) / .31f, 0.0f, 1.0f)); };
+  constexpr int kRun = 16;  // most of a box is deep in it, which is found out for so many at a time
+  bool all = false;
+  for (int y = 0; y < area.getHeight(); y++)
+    for (int x = 0; x < area.getWidth(); x++) {
+      const int px = area.getX() + x, py = area.getY() + y;
+      const Point at = placeOf(px, py);
+      if (x % kRun == 0) {
+        const Point end = placeOf(px + kRun - 1, py);
+        all = deep.at(at.x, at.y) > .992f && deep.at(end.x, end.y) > .992f;
       }
-    return out;
-  });
+      const float in = all ? 1 : deep.at(at.x, at.y);
+      if (in > .989f) {
+        const juce::PixelRGB its_ = pixel(soft, px, py);
+        set(x, y, its_.getRed(), its_.getGreen(), its_.getBlue(), kSeen);
+        continue;
+      }
+      Point from(static_cast<float>(px), static_cast<float>(py));
+      const float edge = std::clamp(2 * (1 - near.at(at.x, at.y)), 0.0f, 1.0f);
+      if (edge > .01f) {
+        const Point way(near.at(at.x + 2, at.y) - near.at(at.x - 2, at.y), near.at(at.x, at.y + 2) - near.at(at.x, at.y - 2));
+        const float length = way.getDistanceFromOrigin();
+        if (length > .004f) from += way * (8 * scale * std::sin(juce::MathConstants<float>::pi * edge) / length);  // none at the very edge, nor further in
+      }
+      else {  // none of its lines bend there
+        const juce::PixelRGB one = pixel(clear, px, py), other = pixel(soft, px, py);
+        const float blurred = smooth((in - .68f) / .31f);
+        const auto mix = [blurred](juce::uint8 a, juce::uint8 b) { return (1 - blurred) * a + blurred * b; };
+        set(x, y, mix(one.getRed(), other.getRed()), mix(one.getGreen(), other.getGreen()), mix(one.getBlue(), other.getBlue()), strong(in));
+        continue;
+      }
+      from = {std::clamp(from.x, 0.0f, right), std::clamp(from.y, 0.0f, foot)};
+      const int ix = static_cast<int>(from.x), iy = static_cast<int>(from.y);
+      const float fx = from.x - static_cast<float>(ix), fy = from.y - static_cast<float>(iy), blurred = smooth((in - .68f) / .31f);
+      std::array<float, 3> sum{};
+      for (const auto &[dx, dy, share] : {std::tuple{0, 0, (1 - fx) * (1 - fy)}, {1, 0, fx * (1 - fy)}, {0, 1, (1 - fx) * fy}, {1, 1, fx * fy}})
+        for (const auto &[of, part] : {std::pair{&clear, 1 - blurred}, {&soft, blurred}}) {
+          const juce::PixelRGB its_ = pixel(*of, ix + dx, iy + dy);
+          sum[0] += share * part * its_.getRed(), sum[1] += share * part * its_.getGreen(), sum[2] += share * part * its_.getBlue();
+        }
+      set(x, y, sum[0], sum[1], sum[2], strong(in));
+    }
+  return out;
 }
 
 // A box's edge, as if it were pressed into the paper: away from the light it falls off, and towards it it's lit.
 // `flows`: it's the block in use, whose tab is flat ink.
 const River::Kept &River::edgeOf(const juce::Path &shape, Area tab, Area box, const Scene &its, float scale) const {
-  return kept({tab, box, its.all, scale, -1, false}, [&] {
-    const bool flows = !tab.isEmpty();
-    const juce::Rectangle<int> area = pixelsOf(shape, its, scale);
-    Kept out{{}, area.getPosition(), juce::Image(juce::Image::ARGB, std::max(1, area.getWidth()), std::max(1, area.getHeight()), true, juce::SoftwareImageType())};
-    juce::Graphics g(out.picture);
-    g.addTransform(juce::AffineTransform::translation(-its.all.getPosition()).scaled(scale).translated(-area.getPosition().toFloat()));
-    const float top = its.hole.getY() + 10;
-    const auto strip = [&](float dx, float dy, juce::Colour with) {  // of the shape, what's left uncovered when it's moved
-      if (flows) g.setGradientFill({with.withAlpha(0.0f), 0, top, with, 0, top + 90, false});
-      else g.setColour(with);
-      juce::Path moved(shape);
-      moved.applyTransform(juce::AffineTransform::translation(dx, dy));
-      g.fillPath(outside(moved, its.all));
-    };
-    {
-      const juce::Graphics::ScopedSaveState whole(g);
-      g.reduceClipRegion(shape);
-      constexpr int kSteps = 12;
-      for (int k = 1; k <= kSteps; k++) {
-        const float way = static_cast<float>(k) / kSteps, far = 9 * std::pow(way, 1.4f), share = (1 - .7f * way) * 1.5f / kSteps;
-        strip(-.62f * far, far, juce::Colours::black.withAlpha(.36f * share));
-        strip(.62f * far, -far, juce::Colour(0xfffff6e6).withAlpha(.085f * share));
-      }
-    }
-    if (flows) return out;
-    g.setGradientFill(light(its, 700, .30f));
-    g.strokePath(shape, juce::PathStrokeType(1));
-    return out;
-  });
+  return kept({tab, box, its.all, scale, -1, false}, [&] { return edge(shape, !tab.isEmpty(), its, scale); });
 }
 
-// What's seen through the boxes, a quarter as large, as it's blurred anyway; `flow`: with that one behind them.
+River::Kept River::edge(const juce::Path &shape, bool flows, const Scene &its, float scale) {
+  const juce::Rectangle<int> area = pixelsOf(shape, its, scale);
+  Kept out{{}, area.getPosition(), juce::Image(juce::Image::ARGB, std::max(1, area.getWidth()), std::max(1, area.getHeight()), true, juce::SoftwareImageType())};
+  juce::Graphics g(out.picture);
+  g.addTransform(juce::AffineTransform::translation(-its.all.getPosition()).scaled(scale).translated(-area.getPosition().toFloat()));
+  const float top = its.hole.getY() + 10;
+  const auto strip = [&](float dx, float dy, juce::Colour with) {  // of the shape, what's left uncovered when it's moved
+    if (flows) g.setGradientFill({with.withAlpha(0.0f), 0, top, with, 0, top + 90, false});
+    else g.setColour(with);
+    juce::Path moved(shape);
+    moved.applyTransform(juce::AffineTransform::translation(dx, dy));
+    g.fillPath(outside(moved, its.all));
+  };
+  {
+    const juce::Graphics::ScopedSaveState whole(g);
+    g.reduceClipRegion(shape);
+    constexpr int kSteps = 12;
+    for (int k = 1; k <= kSteps; k++) {
+      const float way = static_cast<float>(k) / kSteps, far = 9 * std::pow(way, 1.4f), share = (1 - .7f * way) * 1.5f / kSteps;
+      strip(-.62f * far, far, juce::Colours::black.withAlpha(.36f * share));
+      strip(.62f * far, -far, juce::Colour(0xfffff6e6).withAlpha(.085f * share));
+    }
+  }
+  if (flows) return out;
+  g.setGradientFill(light(its, 700, .30f));
+  g.strokePath(shape, juce::PathStrokeType(1));
+  return out;
+}
+
+namespace {
+
+// `small`, kSmall times as large, from each of its pixels straight to the next. To draw it that much larger does the
+// same, and takes several times as long. First each of its rows is made longer, then those between two are mixed.
+juce::Image enlarged(const juce::Image &small, int wide, int high) {
+  constexpr int kOne = 2 * kSmall;  // a pixel of `small`, in halves of ours
+  using Row = std::vector<std::uint16_t>;
+  juce::Image out(juce::Image::RGB, std::max(1, wide), std::max(1, high), false, juce::SoftwareImageType());
+  const juce::Image::BitmapData from(small, juce::Image::BitmapData::readOnly);
+  juce::Image::BitmapData to(out, juce::Image::BitmapData::writeOnly);
+  const size_t length = static_cast<size_t>(to.width) * 3;
+  const auto longer = [&](int y, Row &row) {
+    const juce::uint8 *its = from.getLinePointer(std::min(y, from.height - 1));
+    for (int x = 0; x < to.width; x++) {
+      const int halves = std::max(0, 2 * x + 1 - kSmall), nearer = halves % kOne, left = std::min(halves / kOne, from.width - 1), right = std::min(left + 1, from.width - 1);
+      for (int c = 0; c < 3; c++) row[static_cast<size_t>(3 * x + c)] = static_cast<std::uint16_t>(its[left * from.pixelStride + c] * (kOne - nearer) + its[right * from.pixelStride + c] * nearer);
+    }
+  };
+  Row above(length), below(length);
+  int at = -1;
+  for (int y = 0; y < to.height; y++) {
+    const int halves = std::max(0, 2 * y + 1 - kSmall), nearer = halves % kOne, upper = halves / kOne;
+    if (upper != at) {
+      if (at < 0) longer(upper, above);
+      else std::swap(above, below);
+      longer(upper + 1, below);
+      at = upper;
+    }
+    const auto a = static_cast<std::uint16_t>(kOne - nearer), b = static_cast<std::uint16_t>(nearer);
+    const std::uint16_t *one = above.data(), *other = below.data();
+    juce::uint8 *line = to.getLinePointer(y);
+    for (size_t k = 0; k < length; k++) line[k] = static_cast<juce::uint8>(static_cast<std::uint16_t>(one[k] * a + other[k] * b + kOne * kOne / 2) / (kOne * kOne));
+  }
+  return out;
+}
+
+}  // namespace
+
+// What's seen through the boxes, drawn a quarter as large, as it's blurred anyway; `flow`: with that one behind them.
 juce::Image River::through(const Scene &its, const juce::Path &flow, juce::Colour colour_, float scale) const {
   const float small = scale / kSmall;
   juce::Image out(juce::Image::RGB, std::max(1, juce::roundToInt(std::ceil(its.all.getWidth() * small))), std::max(1, juce::roundToInt(std::ceil(its.all.getHeight() * small))), false, juce::SoftwareImageType());
@@ -501,7 +581,7 @@ juce::Image River::through(const Scene &its, const juce::Path &flow, juce::Colou
     if (!flow.isEmpty()) g.fillPath(flow);
   }
   blur(out, kFrost * small);
-  return out;
+  return enlarged(out, juce::roundToInt(std::ceil(its.all.getWidth() * scale)), juce::roundToInt(std::ceil(its.all.getHeight() * scale)));
 }
 
 void River::compose(juce::Graphics &g, const Scene &its, float scale) const {
@@ -538,10 +618,16 @@ void River::compose(juce::Graphics &g, const Scene &its, float scale) const {
     const juce::Graphics::ScopedSaveState whole(g);
     g.reduceClipRegion(shape);
     g.setOpacity(much);
-    g.drawImageTransformed(seen, juce::AffineTransform::scale(kSmall / scale).translated(its.all.getPosition()));
+    g.drawImageTransformed(seen, juce::AffineTransform::scale(1 / scale).translated(its.all.getPosition()));
     both(art);
     g.setColour(with.withMultipliedAlpha(much));
     g.fillRect(shape.getBounds());
+  };
+  const auto shine = [&, band = bandOf(its, 420)](const juce::Path &shape, float much) {
+    const juce::Graphics::ScopedSaveState whole(g);
+    if (!g.reduceClipRegion(band)) return;
+    g.setGradientFill(light(its, 420, .04f * much));
+    g.fillPath(shape);
   };
   const auto rim = [&](const juce::Path &shape, float much) {
     const Area at = shape.getBounds();
@@ -564,8 +650,7 @@ void River::compose(juce::Graphics &g, const Scene &its, float scale) const {
       if (moves && !isKept(keyOf(art, {}, area))) return soft(art, much * share);  // `ahead` comes to it: a step waits for none
       printOf(art, shape, {}, area, its).draw(g, its, scale, much * share);
     });
-    g.setGradientFill(light(its, 420, .04f * much));
-    g.fillPath(shape);
+    shine(shape, much);
     rim(shape, much);
     edgeOf(shape, {}, area, its, scale).draw(g, its, scale, much);
   };
@@ -585,8 +670,7 @@ void River::compose(juce::Graphics &g, const Scene &its, float scale) const {
     down.addColour(.45, tint.withAlpha(.1f));
     g.setGradientFill(down);
     g.fillRect(flowing.getBounds());
-    g.setGradientFill(light(its, 420, .04f));
-    g.fillRect(flowing.getBounds());
+    shine(flowing, 1);
     rim(flowing, 1);
     for (const auto &[wide, much] : {std::pair{9.0f, .035f}, {5.5f, .05f}, {3.0f, .08f}, {1.6f, .20f}}) {  // ink gathers at the edge, the same all round
       g.setColour(tint.withAlpha(much));
@@ -610,24 +694,62 @@ void River::compose(juce::Graphics &g, const Scene &its, float scale) const {
   if (moves) ahead(its, there, tab, scale);
 }
 
-// What the one it's on the way to will need, a little at each step, so that none of them takes long.
+// What the one it's on the way to will need is made beside the steps, which wait for none of it until it's seen.
 void River::ahead(const Scene &its, const juce::Path &flow, Area tab, float scale) const {
-  const double since = juce::Time::getMillisecondCounterHiRes();
-  const auto late = [since] { return juce::Time::getMillisecondCounterHiRes() - since > 4; };
-  artOf(its.look, its.lit, its.all, scale);
-  if (late()) return;
-  const Canvas &art = canvasOf(its.look, its.lit, its, scale);
-  for (const Scene::Pane &each : its.panes) {
-    if (late()) return;
-    printOf(art, rounded(each.area), {}, each.area, its);
+  take(false);
+  if (coming_.canvas.valid() || coming_.rest.valid()) return;
+  const auto isKept = [&](const Key &key) { return std::any_of(kept_.begin(), kept_.end(), [&](const Kept &each) { return each.key == key; }); };
+  struct Shape {
+    juce::Path path;
+    Area tab, box;
+  };
+  std::vector<Shape> prints;
+  const Canvas of{its.look, its.lit, its.all, its.hole.getY(), scale, {}, {}};
+  const auto want = [&](juce::Path path, Area with, Area box) { if (!isKept(keyOf(of, with, box))) prints.push_back({std::move(path), with, box}); };
+  for (const Scene::Pane &each : its.panes) want(rounded(each.area), {}, each.area);
+  for (const Scene::Box &each : its.boxes)
+    if (!each.comes) want(rounded(each.area), {}, each.area);
+  if (!flow.isEmpty()) want(flow, tab, its.box);
+  const bool edged = flow.isEmpty() || isKept({tab, its.box, its.all, scale, -1, false});
+  const auto made = std::find_if(canvases_.begin(), canvases_.end(), [&](const Canvas &each) { return of.same(each); });
+  const bool there = made != canvases_.end();
+  if (there && prints.empty() && edged) return;
+  coming_.of = of;
+  coming_.keys.clear();
+  for (const Shape &each : prints) coming_.keys.push_back(keyOf(of, each.tab, each.box));
+  if (!edged) coming_.keys.push_back({tab, its.box, its.all, scale, -1, false});
+  std::promise<Canvas> first;
+  const std::shared_future<Canvas> canvas = first.get_future().share();
+  if (there) first.set_value(*made);
+  else coming_.canvas = canvas;
+  coming_.rest = std::async(std::launch::async, [its, scale, flow, tab, edged, there, canvas, first = std::move(first), drawn = there ? juce::Image() : artOf(its.look, its.lit, its.all, scale), paper = colour(kBack), prints = std::move(prints)]() mutable {
+    if (!there) first.set_value(River::canvas(drawn, paper, its.look, its.lit, its, scale));
+    std::vector<Kept> out;
+    for (const Shape &each : prints) {
+      out.push_back(print(canvas.get(), each.path, its));
+      out.back().key = keyOf(canvas.get(), each.tab, each.box);
+    }
+    if (!edged) {
+      out.push_back(edge(flow, true, its, scale));
+      out.back().key = {tab, its.box, its.all, scale, -1, false};
+    }
+    return out;
+  });
+}
+
+bool River::Coming::has(const Key &key) const { return rest.valid() && std::find(keys.begin(), keys.end(), key) != keys.end(); }
+
+// Keeps what has been made; `wait`: and what hasn't yet.
+void River::take(bool wait) const {
+  const auto ready = [](const auto &its) { return its.valid() && its.wait_for(std::chrono::seconds(0)) == std::future_status::ready; };
+  if (coming_.canvas.valid() && (wait || ready(coming_.canvas))) {
+    keep(coming_.canvas.get());
+    coming_.canvas = {};
+    if (wait) return;  // the rest may not be needed yet
   }
-  for (const Scene::Box &each : its.boxes) {
-    if (late()) return;
-    if (!each.comes) printOf(art, rounded(each.area), {}, each.area, its);
-  }
-  if (flow.isEmpty() || late()) return;
-  printOf(art, flow, tab, its.box, its);
-  if (!late()) edgeOf(flow, tab, its.box, its, scale);
+  if (!coming_.rest.valid() || !(wait || ready(coming_.rest))) return;
+  for (Kept &each : coming_.rest.get()) kept_.insert(kept_.begin(), std::move(each));
+  if (kept_.size() > kMostKept) kept_.resize(kMostKept);
 }
 
 // What moves with the sound draws it again behind itself: that takes only a picture of it.
@@ -827,7 +949,7 @@ void River::waves(juce::Graphics &g, const std::vector<Wire> &all) {
         else wave.lineTo(at);
       }
       g.setColour(its.withAlpha(.95f - .2f * static_cast<float>(k)));
-      g.strokePath(wave, {k == 0 ? 1.7f : .9f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded});
+      g.strokePath(wave, {k == 0 ? 1.7f : .9f, live ? juce::PathStrokeType::mitered : juce::PathStrokeType::curved, juce::PathStrokeType::rounded});
     }
   }
 }

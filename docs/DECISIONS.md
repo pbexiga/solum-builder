@@ -4101,3 +4101,12 @@ The user wanted a window with nothing chosen in it, for just playing.
 - **A block that isn't open:** its tile by itself, in 0.26 s, and the amp's or the cab's card with it. Switched again on the way, it turns round where it is. Double clicked in the chain, it begins once its block is open.
 - **It's two pictures, one above the line and one below it** (`Draining`, `River::drain`): the card and the ground are each drawn once bypassed and once on, so a step draws nothing anew. What's in the card stands still for that moment.
 - **None of it where the system asks for no motion,** nor in the other themes.
+
+**D-1077 — What stands still in the window is drawn once, and River gets ready on a thread of its own** (2027-01-02) `project` `look`
+- **Why:** with a guitar playing, Backline took 8 % of a core for its window where Classic took 2, and at twice the size 14; a step of River's moves took 57 ms there, and some of them 170.
+- **Behind a meter or a curve there's a picture of its box** (`Still`), in the screen's own pixels. Another is taken whenever the box itself is drawn (`Ground::paintGround`), as whatever changes a box draws it again: so nothing has to say what changed. River's tiles are pictures too while only the waves move.
+- **Nothing is drawn under a box that covers it,** however many places are drawn again at once; before, only for one.
+- **River: what's seen through the boxes is enlarged once for all of them,** by a loop that knows it's four times; its band of light is worked out only where the band is; its moving waves have plain joints.
+- **What the next block needs is made on a thread while the flow is on its way** (`River::ahead`): its art on paper, the prints and the edge. The steps wait for none of it until it's seen. It's given its own copies and touches nothing of the window's.
+- **Now:** Backline 2.8 to 3.7 % and 4 to 5.5 at twice the size, River with its waves 2.9 and 4.1; a step of a move 10 ms, and 29 at twice the size, the slowest 42. Measured on Linux; a Mac draws by other means.
+- *Alternatives:* JUCE's own pictures of parts (`setBufferedToImage`): a tile changes with its bar, which doesn't tell them. Moves drawn at half the size on a large screen: everything would go sharp with a jerk at the end. The getting ready cut into small pieces: the steps would still have had all of it to do.

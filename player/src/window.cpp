@@ -481,11 +481,13 @@ std::vector<std::pair<const juce::Component *, Area>> Main::standing() const {
 }
 
 void Main::drawUnder(juce::Graphics &g) {
-  const Area clip = g.getClipBounds().toFloat();
   const auto boxes = standing();
   const bool slides = passing_.slides();
-  for (const auto &[box, area] : boxes)
-    if (!theme_->clear() && area.reduced(8).contains(clip)) return;  // nothing of it is seen there: a knob is turned, say
+  const juce::Graphics::ScopedSaveState kept(g);
+  if (!theme_->clear()) {  // nothing of it is seen in a box: two meters that moved, say, leave nothing to draw
+    for (const auto &[box, area] : boxes) g.excludeClipRegion(area.reduced(8).getLargestIntegerWithin());
+    if (g.isClipEmpty()) return;
+  }
   const Theme::Scene its = scene();
   const Area hole = its.hole;
   theme_->ground(g, its);
@@ -497,13 +499,15 @@ void Main::drawUnder(juce::Graphics &g) {
   };
   if (slides) {
     juce::Path in;
-    in.addRoundedRectangle(hole.reduced(.5f), kHoleRound);
+    in.addRoundedRectangle(hole.reduced(1), kHoleRound - 1);  // within its edge
     const juce::Graphics::ScopedSaveState whole(g);
     g.reduceClipRegion(in);
+    g.reduceClipRegion(panelAt_.expanded(0, juce::roundToInt(kGap)).withX(0).withWidth(parts_.getWidth()));  // as much as `moved` draws again at the end
     passing_.draw(g);
     if (!hides_) theme_->under(g, hole.withLeft(static_cast<float>(panelAt_.getRight())));
   }
-  for (const auto &[box, area] : boxes) themeOf(*box).sides(g, area, raised(box));
+  for (const auto &[box, area] : boxes)
+    if (g.clipRegionIntersects(area.expanded(kGap + theme_->manner.swells).getSmallestIntegerContainer())) themeOf(*box).sides(g, area, raised(box));
 }
 
 void Main::paint(juce::Graphics &g) { g.fillAll(theme_->colour(Theme::kBack)); }

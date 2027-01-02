@@ -615,6 +615,11 @@ Moving::Moving(std::function<void(juce::Graphics &, juce::Rectangle<float>)> dra
   setInterceptsMouseClicks(false, false);
 }
 
+float screenScale(const juce::Component &its) {
+  const juce::ComponentPeer *peer = its.getPeer();
+  return static_cast<float>(peer == nullptr ? 1 : peer->getPlatformScaleFactor());
+}
+
 juce::Rectangle<float> lightOver(const juce::Component &its) {
   for (const juce::Component *box = its.getParentComponent(); box != nullptr; box = box->getParentComponent())
     if (const auto *ground = dynamic_cast<const Ground *>(box)) {
@@ -634,13 +639,35 @@ void Moving::paint(juce::Graphics &g) {
   if (!themeOf(*this).plain())
     for (juce::Component *box = getParentComponent(); box != nullptr; box = box->getParentComponent())
       if (auto *ground = dynamic_cast<Ground *>(box)) {
-        const juce::Graphics::ScopedSaveState whole(g);
-        g.setOrigin(-box->getLocalPoint(this, juce::Point<int>()));
-        ground->drawGround(g);
+        const juce::Point<int> at = box->getLocalPoint(this, juce::Point<int>());
+        const std::tuple now{static_cast<const Ground *>(ground), ground->times(), at};
+        behind_.draw(g, *this, std::exchange(of_, now) != now, true, [&](juce::Graphics &to) {
+          to.setOrigin(-at);
+          ground->drawGround(to);
+        });
         break;
       }
   g.setOrigin(-getPosition());
   draw_(g, getBounds().toFloat());
+}
+
+void Still::draw(juce::Graphics &g, const juce::Component &its, bool changed, bool opaque, const std::function<void(juce::Graphics &)> &paint) {
+  const float scale = g.getInternalContext().getPhysicalPixelScaleFactor();
+  const juce::Point<float> corner = its.getTopLevelComponent()->getLocalPoint(&its, juce::Point<float>()) * screenScale(its);
+  const juce::Point<float> off(corner.x - std::floor(corner.x), corner.y - std::floor(corner.y));
+  const std::tuple now{its.getWidth(), its.getHeight(), scale, off};
+  if (changed || picture_.isNull() || now != of_) {
+    of_ = now;
+    const auto pixels = [scale](int size) { return juce::roundToInt(std::ceil(static_cast<float>(size) * scale)) + 1; };
+    picture_ = juce::Image(opaque ? juce::Image::RGB : juce::Image::ARGB, pixels(its.getWidth()), pixels(its.getHeight()), true);
+    juce::Graphics to(picture_);
+    to.addTransform(juce::AffineTransform::scale(scale).translated(off));
+    paint(to);
+  }
+  const juce::Graphics::ScopedSaveState whole(g);
+  constexpr float kJust = .02f;  // of a pixel: or rounding takes it for the pixel before, and blurs it
+  g.setOpacity(1);
+  g.drawImageTransformed(picture_, juce::AffineTransform::translation(juce::Point<float>(kJust, kJust) - off).scaled(1 / scale));
 }
 
 Area between(const juce::Component &one, const juce::Component &other, float way) {

@@ -1,6 +1,7 @@
 // River: the signal runs through the window. The wire is the sound, the open block's art is the ground,
 // the boxes are pressed into it as into paper, and the block in use is one shape of ink from its tile into its box.
 #pragma once
+#include <future>
 #include <array>
 #include <map>
 #include <memory>
@@ -75,8 +76,11 @@ class River : public Theme {
     juce::Rectangle<float> all;
     float hole = 0, scale = 0;
     juce::Image clear, soft;
+    bool same(const Canvas &other) const { return look == other.look && lit == other.lit && all == other.all && juce::exactlyEqual(hole, other.hole) && juce::exactlyEqual(scale, other.scale); }  // but for the pictures
   };
   const Canvas &canvasOf(art::Look look, bool lit, const Scene &its, float scale) const;
+  const Canvas &keep(Canvas its) const;
+  static Canvas canvas(const juce::Image &drawn, juce::Colour paper, art::Look look, bool lit, const Scene &its, float scale);  // `drawn`: its art
   mutable std::array<Canvas, 2> canvases_;  // the one before too
   // What takes long to draw for one shape, and stays the same while the shape does.
   using Key = std::tuple<juce::Rectangle<float>, juce::Rectangle<float>, juce::Rectangle<float>, float, int, bool>;  // its tab, if any, and its box; all there is; how large; and the art's look, or -1
@@ -92,7 +96,19 @@ class River : public Theme {
   static Key keyOf(const Canvas &art, juce::Rectangle<float> tab, juce::Rectangle<float> box);
   const Kept &printOf(const Canvas &art, const juce::Path &shape, juce::Rectangle<float> tab, juce::Rectangle<float> box, const Scene &its) const;
   const Kept &edgeOf(const juce::Path &shape, juce::Rectangle<float> tab, juce::Rectangle<float> box, const Scene &its, float scale) const;
+  static Kept print(const Canvas &art, const juce::Path &shape, const Scene &its);
+  static Kept edge(const juce::Path &shape, bool flows, const Scene &its, float scale);
   mutable std::vector<Kept> kept_;  // the newest first
+  // Those being made on a thread of their own for where the flow goes: its art on its paper first, then the rest.
+  struct Coming {
+    Canvas of;  // without its pictures
+    std::vector<Key> keys{};
+    std::shared_future<Canvas> canvas{};
+    std::future<std::vector<Kept>> rest{};
+    bool has(const Key &key) const;
+  };
+  mutable Coming coming_;
+  void take(bool wait) const;
   void ahead(const Scene &its, const juce::Path &flow, juce::Rectangle<float> tab, float scale) const;
   void compose(juce::Graphics &g, const Scene &its, float scale) const;
   juce::Image through(const Scene &its, const juce::Path &flow, juce::Colour colour, float scale) const;

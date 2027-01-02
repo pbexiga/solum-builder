@@ -5,6 +5,7 @@
 
 #include <functional>
 #include <memory>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -50,10 +51,28 @@ class Ground {
  public:
   virtual ~Ground() = default;
   virtual void drawGround(juce::Graphics &g) = 0;
+  // For its own `paint`: whatever changes the ground has the box drawn again, so what has a picture of it takes another.
+  void paintGround(juce::Graphics &g) { times_++; drawGround(g); }
+  int times() const { return times_; }
   virtual juce::Rectangle<float> light() const { return {}; }  // where `Theme::beam` goes over it and others
+
+ private:
+  int times_ = 0;
 };
+float screenScale(const juce::Component &its);  // pixels of the screen it's on for each of the window's
 // That of the box `its` is in, from where `its` is.
 juce::Rectangle<float> lightOver(const juce::Component &its);
+
+// A picture of what takes long to draw and seldom changes, the size of the part `its` and in the screen's own
+// pixels, so that it can't be told from the drawing. `paint` draws it again when it `changed`, or the part did.
+class Still {
+ public:
+  void draw(juce::Graphics &g, const juce::Component &its, bool changed, bool opaque, const std::function<void(juce::Graphics &)> &paint);
+
+ private:
+  juce::Image picture_;
+  std::tuple<int, int, float, juce::Point<float>> of_;  // the part's size, how large it's drawn, and how far between two pixels
+};
 
 // The way of something drawn from one place to another: a lever, the lit part of a pill. The first
 // place is where it starts; where the system asks for no motion it's there at once.
@@ -237,6 +256,8 @@ class Moving : public juce::Component {
 
  private:
   std::function<void(juce::Graphics &, juce::Rectangle<float>)> draw_;
+  Still behind_;  // the box's ground
+  std::tuple<const Ground *, int, juce::Point<int>> of_;  // whose, its `times`, and where in it
 };
 
 // The lit part of a pill on its way from one button to another, `way` from 0 to 1.

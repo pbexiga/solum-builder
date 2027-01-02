@@ -17,6 +17,7 @@ constexpr float kRoom = 5;      // between a wire that goes round a block and th
 constexpr float kInside = 5;    // between that wire and the box in it, at the top and the sides
 constexpr float kOver = 4;      // how high the wire goes
 constexpr double kArrives = .8;  // of the time the cards take, the mark's
+constexpr juce::Range<int> kStrip(20, 70);  // where the wires move, over and under kWire
 constexpr float kAfter = 114;  // for + and the way out
 }  // namespace
 
@@ -98,7 +99,15 @@ class ChainBar::Tile : public juce::Button {
     const int share = juce::roundToInt(100 * bar_.desk_.rig().share(id));
     return Button::getTooltip() + (share > 0 ? ". It takes " + juce::String(share) + " % of the time there is" : juce::String());
   }
+  // When only the waves have moved on it's as it was. All else that changes a tile draws more of it again.
   void paintButton(juce::Graphics &g, bool over, bool) override {
+    if (!bar_.moves() || !kStrip.expanded(1).contains(g.getClipBounds().getVerticalRange())) {
+      changed_ = true;
+      return paintAll(g, over);
+    }
+    still_.draw(g, *this, std::exchange(changed_, false), false, [&](juce::Graphics &to) { paintAll(to, over); });
+  }
+  void paintAll(juce::Graphics &g, bool over) {
     if (id == kNothing) paintAdd(g, over);
     else if (id == kGuitar) paintGuitar(g, over);
     else if (const Entry *its = bar_.desk_.rig().find(id)) paintBlock(g, *its, over);
@@ -202,7 +211,8 @@ class ChainBar::Tile : public juce::Button {
   }
 
   ChainBar &bar_;
-  bool moved_ = false;
+  bool moved_ = false, changed_ = true;
+  Still still_;
 };
 
 ChainBar::ChainBar(Desk &desk)
@@ -306,11 +316,13 @@ void ChainBar::live(bool on) {
   repaint();
 }
 
+bool ChainBar::moves() const { return live_ && themeOf(*this).manner.live; }
+
 // With nothing played they stand still, which takes nothing.
 void ChainBar::hear(double guitar, double passed) {
-  if (!live_ || !themeOf(*this).manner.live) return;
+  if (!moves()) return;
   if (!passes_.hear(desk_.rig(), guitar, passed)) return;
-  repaint(juce::Rectangle<float>(80, kWire - 25, static_cast<float>(getWidth()) - 160, 50).toNearestInt());  // in one go: gap by gap takes more
+  repaint(80, kStrip.getStart(), getWidth() - 160, kStrip.getLength());  // in one go: gap by gap takes more
 }
 
 void ChainBar::look() {

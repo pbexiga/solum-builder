@@ -43,7 +43,9 @@ The sound card, the global amp and cab, the Global EQ, the tuner and the theme a
 **Use Export...**, in the Library, and send the file it makes.
 
 - **The pedals always go with it.**
-- **The amp's capture and the cab's impulse response go only if you tick the box.** Many come with terms that don't let you pass them on, and that's yours to check. Without them, their names go, so that the other person knows what to look for.
+- **The amp's capture and the cab's impulse response go only if you tick the box.** Without them, their names go, so that the other person knows what to look for.
+
+**Sharing and terms.** Captures and impulse responses often have terms of their own, and some don't let you pass them on. Checking them is up to you. The player mentions it when you add an amp or a cab, and again when you export a preset.
 
 **Don't send the file from the `Presets` folder:** it has the capture and the impulse response inside. Neither has the names of your computer's folders, if they'd show who you are.
 

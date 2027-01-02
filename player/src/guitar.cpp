@@ -9,8 +9,8 @@ namespace player {
 namespace {
 
 GuitarParts read() {
-  const juce::var from =
-      juce::JSON::parse(juce::String::fromUTF8(BinaryData::guitar_json, BinaryData::guitar_jsonSize));
+  const juce::var from = juce::JSON::parse(
+      juce::String::fromUTF8(BinaryData::guitar_json, BinaryData::guitar_jsonSize));
   jassert(static_cast<double>(from["rate"]) == kRate);
   GuitarParts out;
   for (const juce::var &each : json::list(from, "pots")) out.pots.push_back(readKnob(each, 1));
@@ -18,7 +18,8 @@ GuitarParts read() {
     Pickup pickup;
     pickup.name = json::text(each, "name");
     pickup.elements = json::text(each, "elements");
-    for (const juce::var &taps : json::list(each, "taps")) pickup.taps.push_back(json::numbers(taps));
+    for (const juce::var &taps : json::list(each, "taps"))
+      pickup.taps.push_back(json::numbers(taps));
     const juce::String usual = json::text(each, "pot");
     while (out.pots.at(pickup.usualPot).name != usual) pickup.usualPot++;
     out.pickups.push_back(std::move(pickup));

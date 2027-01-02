@@ -12,12 +12,16 @@ namespace {
 
 using Area = juce::Rectangle<float>;
 constexpr float kGap = 14, kSide = 20;  // between the two; from a box's side to its picture
-constexpr float kNameWide = 76;         // of the chosen block, on the toggle, in a window as wide as it's drawn
-constexpr float kDbWide = 16;           // the dB before the spectrum's picture, with the box's own margin
+// of the chosen block, on the toggle, in a window as wide as it's drawn
+constexpr float kNameWide = 76;
+// the dB before the spectrum's picture, with the box's own margin
+constexpr float kDbWide = 16;
 constexpr float kDrawnWide = 502;
 
 juce::String cut(juce::String words, const juce::Font &font, float width) {
-  const auto fits = [&](const juce::String &what) { return juce::GlyphArrangement::getStringWidth(font, what) <= width; };
+  const auto fits = [&](const juce::String &what) {
+    return juce::GlyphArrangement::getStringWidth(font, what) <= width;
+  };
   if (fits(words)) return words;
   while (words.isNotEmpty() && !fits(words.trimEnd() + "...")) words = words.dropLastCharacters(1);
   return words.trimEnd() + "...";
@@ -28,7 +32,9 @@ juce::String cut(juce::String words, const juce::Font &font, float width) {
 // ---- what both are ----
 
 View::View(const juce::String &name, juce::PropertiesFile &settings, std::function<void()> changed)
-    : settings_(settings), changed_(std::move(changed)), power_(name),
+    : settings_(settings),
+      changed_(std::move(changed)),
+      power_(name),
       which_({"Block", "Main out"}, false, [this, name](int which) {
         main_ = which == 1;
         settings_.setValue(key("main out"), main_);
@@ -39,8 +45,13 @@ View::View(const juce::String &name, juce::PropertiesFile &settings, std::functi
   main_ = settings.getBoolValue(key("main out"), false);
   which_.show(main_ ? 1 : 0);
   which_.button(1).setTitle(name + ": Main out");
-  which_.button(0).setTooltip(name == "Spectrum" ? "What comes out of the block chosen in the chain. 0 dB is 4.4 V at its peak" : "The block chosen in the chain: what goes in, thin, and what comes out");
-  which_.button(1).setTooltip(name == "Spectrum" ? "What the sound card gets. 0 dB is the most it takes" : "What the sound card gets, in % of the most it takes");
+  which_.button(0).setTooltip(
+      name == "Spectrum"
+          ? "What comes out of the block chosen in the chain. 0 dB is 4.4 V at its peak"
+          : "The block chosen in the chain: what goes in, thin, and what comes out");
+  which_.button(1).setTooltip(name == "Spectrum"
+                                  ? "What the sound card gets. 0 dB is the most it takes"
+                                  : "What the sound card gets, in % of the most it takes");
   power_.onClick = [this] { turn(!open_); };
   addAndMakeVisible(plot_);
   addAndMakeVisible(which_);
@@ -91,15 +102,19 @@ void View::look(double passed, bool heard) {
 }
 
 Area View::area() const {
-  return {kSide, 42, static_cast<float>(getWidth()) - 2 * kSide, static_cast<float>(getHeight()) - 42 - 9};
+  return {kSide, 42, static_cast<float>(getWidth()) - 2 * kSide,
+          static_cast<float>(getHeight()) - 42 - 9};
 }
 
 void View::resized() {
   const auto wide = static_cast<float>(getWidth());
   power_.setBounds(Area(wide - 38, 6, 28, 28).toNearestInt());
-  which_.button(0).setButtonText(cut(block_, themeOf(*this).text(12), kNameWide + std::max(0.0f, wide - kDrawnWide)));
+  which_.button(0).setButtonText(
+      cut(block_, themeOf(*this).text(12), kNameWide + std::max(0.0f, wide - kDrawnWide)));
   float words = 0;
-  for (int k = 0; k < 2; k++) words += 18 + juce::GlyphArrangement::getStringWidth(themeOf(*this).text(12), which_.button(k).getButtonText());
+  for (int k = 0; k < 2; k++)
+    words += 18 + juce::GlyphArrangement::getStringWidth(themeOf(*this).text(12),
+                                                         which_.button(k).getButtonText());
   which_.setBounds(114, 8, juce::roundToInt(std::ceil(words)), 24);
   placeMore(wide - 40);
   plot_.setBounds(picture().toNearestInt());
@@ -109,16 +124,22 @@ void View::drawGround(juce::Graphics &g) {
   const Theme &theme = themeOf(*this);
   const Area all = getLocalBounds().toFloat();
   theme.panel(g, all);
-  theme.worn(g, all, {static_cast<juce::uint64>(getName().hashCode64()), lightOver(*this), {}, way_ > 0 ? area() : Area()});
+  theme.worn(g, all,
+             {static_cast<juce::uint64>(getName().hashCode64()),
+              lightOver(*this),
+              {},
+              way_ > 0 ? area() : Area()});
 }
 
 void View::paint(juce::Graphics &g) {
   const Theme &theme = themeOf(*this);
   paintGround(g);
-  theme.write(g, getName().toUpperCase(), theme.title(13, false).withExtraKerningFactor(.08f), open_ ? Theme::kText : Theme::kText2, kSide, 26, 100);
+  theme.write(g, getName().toUpperCase(), theme.title(13, false).withExtraKerningFactor(.08f),
+              open_ ? Theme::kText : Theme::kText2, kSide, 26, 100);
   if (way_ <= 0 || area().getHeight() < 20) return;
   if (seen_.says.isNotEmpty())
-    return theme.centred(g, seen_.says, theme.text(12), Theme::kText3, area().getCentreX(), area().getCentreY() + 4, area().getWidth());
+    return theme.centred(g, seen_.says, theme.text(12), Theme::kText3, area().getCentreX(),
+                         area().getCentreY() + 4, area().getWidth());
   if (way_ >= 1) drawAround(g, plot_.getBounds().toFloat());
 }
 
@@ -148,7 +169,8 @@ void Scope::trace(double passed, bool heard) {
   if (heard) {
     const int times = seen_.after->times(), all = kSamples * times, search = kSearch * times;
     std::uint64_t end = seen_.after->count();
-    if (seen_.in != nullptr) end = std::min(end, seen_.in->count());  // what comes out is written a moment later
+    // what comes out is written a moment later
+    if (seen_.in != nullptr) end = std::min(end, seen_.in->count());
     const auto size = static_cast<size_t>(all + search);
     const auto read = [&](const Tape &tape, std::vector<float> &x) {
       x.resize(size);
@@ -167,7 +189,8 @@ void Scope::trace(double passed, bool heard) {
     float best = 0;
     for (size_t j = 1; j < static_cast<size_t>(search); j++) {
       if (by[j - 1] >= 0 || by[j] < 0) continue;
-      const float high = *std::max_element(by.begin() + static_cast<long>(j), by.begin() + static_cast<long>(j) + 60 * times);
+      const float high = *std::max_element(by.begin() + static_cast<long>(j),
+                                           by.begin() + static_cast<long>(j) + 60 * times);
       if (high <= 1.02f * best) continue;  // of two alike the first
       best = high;
       begins = j;
@@ -176,7 +199,10 @@ void Scope::trace(double passed, bool heard) {
     const size_t steps = static_cast<size_t>(std::max(1.0f, picture().getWidth()));
     const auto points = [&](const std::vector<float> &x, std::vector<float> &out) {
       for (size_t k = 0; k < steps; k++) {
-        const auto from = x.begin() + static_cast<long>(begins + k * static_cast<size_t>(all) / steps), to = x.begin() + static_cast<long>(begins + (k + 1) * static_cast<size_t>(all) / steps);
+        const auto from =
+                       x.begin() + static_cast<long>(begins + k * static_cast<size_t>(all) / steps),
+                   to = x.begin() +
+                        static_cast<long>(begins + (k + 1) * static_cast<size_t>(all) / steps);
         const auto [low, high] = std::minmax_element(from, to);
         out.push_back(low < high ? *low : *high);
         out.push_back(low < high ? *high : *low);
@@ -193,7 +219,8 @@ void Scope::trace(double passed, bool heard) {
 int Scope::down() const { return 2 * std::max(1, juce::roundToInt(area().getHeight() / 62)); }
 
 void Scope::fit() {
-  const double wanted = most_ / (down() / 2), ten = std::pow(10, std::floor(std::log10(wanted) + 1e-9));
+  const double wanted = most_ / (down() / 2),
+               ten = std::pow(10, std::floor(std::log10(wanted) + 1e-9));
   double each = 10 * ten;
   for (const double step : {5.0, 2.0, 1.0})
     if (wanted <= step * ten * 1.0001) each = step * ten;
@@ -204,19 +231,25 @@ void Scope::fit() {
 
 juce::String Scope::say(double each, bool main) {
   if (main) return juce::String(juce::roundToInt(100 * each)) + " %/div";
-  return (each < .0999 ? juce::String(juce::roundToInt(1000 * each)) + " mV" : juce::String(juce::roundToInt(10 * each) / 10.0) + " V") + "/div";
+  return (each < .0999 ? juce::String(juce::roundToInt(1000 * each)) + " mV"
+                       : juce::String(juce::roundToInt(10 * each) / 10.0) + " V") +
+         "/div";
 }
 
 void Scope::drawAround(juce::Graphics &g, Area) {
-  themeOf(*this).write(g, say(each_, seen_.main) + "   " + juce::String(kTime) + " ms/div", themeOf(*this).figures(11), Theme::kText3, right_ - 180, 25, 176, juce::Justification::right);
+  themeOf(*this).write(g, say(each_, seen_.main) + "   " + juce::String(kTime) + " ms/div",
+                       themeOf(*this).figures(11), Theme::kText3, right_ - 180, 25, 176,
+                       juce::Justification::right);
 }
 
 void Scope::draw(juce::Graphics &g, Area area) {
   const Theme &theme = themeOf(*this);
   const int rows = down();
-  const float middle = area.getCentreY(), row = area.getHeight() / static_cast<float>(rows), tall = row / static_cast<float>(each_);
+  const float middle = area.getCentreY(), row = area.getHeight() / static_cast<float>(rows),
+              tall = row / static_cast<float>(each_);
   std::vector<float> upright, level;
-  for (int k = 0; k <= kAcross; k++) upright.push_back(area.getWidth() * static_cast<float>(k) / kAcross);
+  for (int k = 0; k <= kAcross; k++)
+    upright.push_back(area.getWidth() * static_cast<float>(k) / kAcross);
   for (int k = 0; k <= rows; k++) level.push_back(row * static_cast<float>(k));
   theme.grid(g, area, upright, level);
   theme.rule(g, area.withHeight(1).withY(middle));
@@ -226,7 +259,8 @@ void Scope::draw(juce::Graphics &g, Area area) {
   };
   const juce::Colour colour = theme.colour(seen_.look, seen_.lit);
   // what goes in is dimmer beside an amp's grey
-  line(in_, theme.colour(colour == theme.colour(art::Look::other) ? Theme::kText3 : Theme::kText2), false);
+  line(in_, theme.colour(colour == theme.colour(art::Look::other) ? Theme::kText3 : Theme::kText2),
+       false);
   line(after_, colour, true);
 }
 
@@ -234,17 +268,22 @@ void Scope::draw(juce::Graphics &g, Area area) {
 
 SpectrumView::SpectrumView(juce::PropertiesFile &settings, std::function<void()> changed)
     : View("Spectrum", settings, std::move(changed)),
-      peaks_(settings.getBoolValue("peaks", true)), wide_(settings.getBoolValue("full range", false)) {
-  more_.push_back(onOff("Peaks", "The highest each frequency has just been: it stands a second, then sinks", peaks_, [this](bool on) {
-    peaks_ = on;
-    settings_.setValue("peaks", on);
-    redraw();
-  }));
-  more_.push_back(onOff("Full range", "20 Hz to 20 kHz, for hum and fizz. Off: 50 Hz to 10 kHz, where a guitar is", wide_, [this](bool on) {
-    wide_ = on;
-    settings_.setValue("full range", on);
-    repaint();
-  }));
+      peaks_(settings.getBoolValue("peaks", true)),
+      wide_(settings.getBoolValue("full range", false)) {
+  more_.push_back(onOff("Peaks",
+                        "The highest each frequency has just been: it stands a second, then sinks",
+                        peaks_, [this](bool on) {
+                          peaks_ = on;
+                          settings_.setValue("peaks", on);
+                          redraw();
+                        }));
+  more_.push_back(onOff(
+      "Full range", "20 Hz to 20 kHz, for hum and fizz. Off: 50 Hz to 10 kHz, where a guitar is",
+      wide_, [this](bool on) {
+        wide_ = on;
+        settings_.setValue("full range", on);
+        repaint();
+      }));
   for (const auto &each : more_) addAndMakeVisible(*each);
 }
 
@@ -254,22 +293,31 @@ void SpectrumView::forget() { after_.clear(); }
 
 void SpectrumView::trace(double passed, bool heard) {
   const bool still = after_.empty();
-  if (heard) after_.look(*seen_.after, seen_.after->count(), passed, seen_.full);
-  else after_.quiet(passed);
+  if (heard)
+    after_.look(*seen_.after, seen_.after->count(), passed, seen_.full);
+  else
+    after_.quiet(passed);
   if (!still || !after_.empty()) redraw();
 }
 
 Area SpectrumView::picture() const { return area().withTrimmedLeft(kDbWide).withTrimmedBottom(13); }
 
 namespace {
-float downTo(int db, Area area) { return area.getHeight() * static_cast<float>((Spectrum::kTop - db) / (Spectrum::kTop - Spectrum::kFloor)); }
+float downTo(int db, Area area) {
+  return area.getHeight() *
+         static_cast<float>((Spectrum::kTop - db) / (Spectrum::kTop - Spectrum::kFloor));
+}
 }  // namespace
 
 void SpectrumView::drawAround(juce::Graphics &g, Area area) {
   const Theme &theme = themeOf(*this);
   for (int db = -20; db > Spectrum::kFloor; db -= 20)
-    theme.write(g, juce::String(db), theme.figures(10), Theme::kText3, area.getX() - 28, area.getY() + downTo(db, area) + 3.5f, 24, juce::Justification::right);
-  across().marks([&](float at, const char *word) { theme.centred(g, word, theme.figures(11), Theme::kText3, area.getX() + area.getWidth() * at, area.getBottom() + 15, 40); });
+    theme.write(g, juce::String(db), theme.figures(10), Theme::kText3, area.getX() - 28,
+                area.getY() + downTo(db, area) + 3.5f, 24, juce::Justification::right);
+  across().marks([&](float at, const char *word) {
+    theme.centred(g, word, theme.figures(11), Theme::kText3, area.getX() + area.getWidth() * at,
+                  area.getBottom() + 15, 40);
+  });
 }
 
 void SpectrumView::draw(juce::Graphics &g, Area area) {
@@ -282,13 +330,18 @@ void SpectrumView::draw(juce::Graphics &g, Area area) {
   const juce::Colour colour = theme.colour(seen_.look, seen_.lit);
   theme.fill(g, area, after, colour);
   theme.trace(g, area, after, colour, true);
-  if (peaks_) theme.trace(g, area, across().heights(after_.held(), area), theme.colour(Theme::kText).withAlpha(.5f), false);
+  if (peaks_)
+    theme.trace(g, area, across().heights(after_.held(), area),
+                theme.colour(Theme::kText).withAlpha(.5f), false);
 }
 
 // ---- both ----
 
 Views::Views(Desk &desk, Chain &chain, juce::PropertiesFile &settings)
-    : desk_(desk), chain_(chain), scope_(settings, [this] { changed(); }), spectrum_(settings, [this] { changed(); }) {
+    : desk_(desk),
+      chain_(chain),
+      scope_(settings, [this] { changed(); }),
+      spectrum_(settings, [this] { changed(); }) {
   addAndMakeVisible(scope_);
   addAndMakeVisible(spectrum_);
   way_ = from_ = {scope_.isOpen() ? 1.0f : 0.0f, spectrum_.isOpen() ? 1.0f : 0.0f};
@@ -307,8 +360,10 @@ Seen Views::seen(bool main) {
     return out;
   }
   const Entry *its = desk_.rig().find(open_);
-  if (its == nullptr) out.says = "Choose a block in the chain.";
-  else if (its->problem.isNotEmpty()) out.says = "It can't be played: the sound goes past it.";
+  if (its == nullptr)
+    out.says = "Choose a block in the chain.";
+  else if (its->problem.isNotEmpty())
+    out.says = "It can't be played: the sound goes past it.";
   if (out.says.isNotEmpty()) return out;
   for (size_t k = 0; k < Chain::kWatched; k++) {
     if (desk_.rig().watched(k) != open_) continue;
@@ -327,20 +382,27 @@ void Views::refresh(int shown) {
   shown_ = shown;
   open_ = desk_.open();
   const Entry *its = desk_.rig().find(open_);
-  const juce::String name = open_ == kGuitar ? juce::String("Guitar") : its != nullptr ? shortName(its->name) : juce::String("Block");
+  const juce::String name = open_ == kGuitar ? juce::String("Guitar")
+                            : its != nullptr ? shortName(its->name)
+                                             : juce::String("Block");
   Seen a = seen(scope_.showsMain()), b = seen(spectrum_.showsMain());
   b.in = nullptr;  // it's what the block before gives
   // written only when it's looked at; begun again, it's from now on
-  const auto want = [&](std::atomic<bool> &on, std::initializer_list<Tape *> tapes, const Tape *which) {
-    const bool wanted = (isVisible() && ((scope_.isOpen() && a.after == which) || (spectrum_.isOpen() && b.after == which))) ||
-                        (cardToo_ && which == &chain_.heard.blocks[Meters::card].after.tape) || (outToo_ && which == &chain_.heard.outTape) || (guitarToo_ && which == &chain_.heard.guitarTape);
+  const auto want = [&](std::atomic<bool> &on, std::initializer_list<Tape *> tapes,
+                        const Tape *which) {
+    const bool wanted = (isVisible() && ((scope_.isOpen() && a.after == which) ||
+                                         (spectrum_.isOpen() && b.after == which))) ||
+                        (cardToo_ && which == &chain_.heard.blocks[Meters::card].after.tape) ||
+                        (outToo_ && which == &chain_.heard.outTape) ||
+                        (guitarToo_ && which == &chain_.heard.guitarTape);
     if (wanted && !on)
       for (Tape *each : tapes) each->forget();
     on = wanted;
   };
   want(chain_.heard.outTaped, {&chain_.heard.outTape}, &chain_.heard.outTape);
   want(chain_.heard.guitarTaped, {&chain_.heard.guitarTape}, &chain_.heard.guitarTape);
-  for (Chain::Watched &each : chain_.heard.blocks) want(each.taped, {&each.in.tape, &each.after.tape}, &each.after.tape);
+  for (Chain::Watched &each : chain_.heard.blocks)
+    want(each.taped, {&each.in.tape, &each.after.tape}, &each.after.tape);
   for (View *view : std::initializer_list<View *>{&scope_, &spectrum_}) {
     view->call(name);
     view->see(view == &scope_ ? a : b);
@@ -360,8 +422,10 @@ void Views::look(double passed) {
   scopeWaits_ += passed;
   spectrumWaits_ += passed;
   scopesTurn_ = !scopesTurn_;
-  if (scopesTurn_) scope_.look(std::exchange(scopeWaits_, 0), heard);
-  else spectrum_.look(std::exchange(spectrumWaits_, 0), heard);
+  if (scopesTurn_)
+    scope_.look(std::exchange(scopeWaits_, 0), heard);
+  else
+    spectrum_.look(std::exchange(spectrumWaits_, 0), heard);
 }
 
 void Views::changed() {
@@ -374,7 +438,8 @@ void Views::changed() {
 }
 
 void Views::timerCallback() {
-  const double t = std::min(1.0, (juce::Time::getMillisecondCounterHiRes() - since_) / 1000 / themeOf(*this).manner.viewSlides);
+  const double t = std::min(1.0, (juce::Time::getMillisecondCounterHiRes() - since_) / 1000 /
+                                     themeOf(*this).manner.viewSlides);
   const auto eased = static_cast<float>(1 - std::pow(1 - t, 3));
   const std::array<bool, 2> open{scope_.isOpen(), spectrum_.isOpen()};
   for (size_t k = 0; k < 2; k++) way_[k] = from_[k] + ((open[k] ? 1.0f : 0.0f) - from_[k]) * eased;
@@ -387,8 +452,11 @@ void Views::resized() { place(); }
 // The one that's open takes what the other leaves.
 void Views::place() {
   if (getWidth() <= 0) return;
-  const float high = static_cast<float>(getHeight()), bar = View::kBar, half = (high - kGap) / 2, all = high - kGap - bar;
-  const auto tall = [&](float its, float other) { return bar + its * ((half - bar) + (1 - other) * (all - half)); };
+  const float high = static_cast<float>(getHeight()), bar = View::kBar, half = (high - kGap) / 2,
+              all = high - kGap - bar;
+  const auto tall = [&](float its, float other) {
+    return bar + its * ((half - bar) + (1 - other) * (all - half));
+  };
   const float first = tall(way_[0], way_[1]), second = tall(way_[1], way_[0]);
   const auto put = [&](View &view, float y, float h, float way) {
     view.setBounds(Area(0, y, static_cast<float>(getWidth()), h).toNearestInt());
@@ -396,7 +464,8 @@ void Views::place() {
   };
   put(scope_, 0, first, way_[0]);
   put(spectrum_, first + kGap, second, way_[1]);
-  repaint(Area(0, first + second + kGap, static_cast<float>(getWidth()), high).getSmallestIntegerContainer());
+  repaint(Area(0, first + second + kGap, static_cast<float>(getWidth()), high)
+              .getSmallestIntegerContainer());
   if (placed) placed();
 }
 
@@ -424,8 +493,10 @@ void Views::paint(juce::Graphics &g) {
   const Entry *its = desk_.rig().find(shown_);
   const art::Look look = its == nullptr ? art::Look::other : art::lookOf(*its);
   g.reduceClipRegion(left.reduced(1).getSmallestIntegerContainer());
-  const Area drawn = left.expanded(0, .19f * left.getHeight());  // about one wave of it, as high as the box
-  art::engrave(g, drawn.withWidth(drawn.getWidth() * 2), look, theme.colour(look).withAlpha(theme.manner.stillArt));
+  // about one wave of it, as high as the box
+  const Area drawn = left.expanded(0, .19f * left.getHeight());
+  art::engrave(g, drawn.withWidth(drawn.getWidth() * 2), look,
+               theme.colour(look).withAlpha(theme.manner.stillArt));
   theme.inner(g, left);
   g.endTransparencyLayer();
 }

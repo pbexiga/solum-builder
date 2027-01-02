@@ -21,6 +21,15 @@ It goes in `CMakeLists.txt`, in one of two lists: **the window's** (the app and 
 
 Then its row in `player/README.md`'s table.
 
+## How the code is laid out
+
+`make player-format` lays it all out, by `player/.clang-format` (D-1084); `make player-lint` only says what isn't, and the commit hook runs it. The tool is in the build's container, where its version is pinned: run `make player` once first. On a Mac both need podman or docker.
+
+- **A long comment goes above its line.** Beside it, past 100 columns, the tool breaks the code instead.
+- **A table laid out by hand** goes between `// clang-format off` and `// clang-format on`.
+- **Includes stay in the order they're written.**
+- **To see past the commit that laid it all out:** `git config blame.ignoreRevsFile .git-blame-ignore-revs`. GitHub does so by itself.
+
 ## Moving a library to a newer version
 
 1. Its version and checksum in `build.sh`, one library at a time.

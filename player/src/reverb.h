@@ -10,7 +10,8 @@
 namespace player {
 
 // The built-in reverb (D-1051): one of six kinds, each with a Decay, Tone and Pre-delay of its own.
-// Tone is where the treble dies in half of Decay; the wash's instead lifts or lowers its upper mids.
+// Tone is where the treble dies in half of Decay; the wash's instead lifts or lowers its upper
+// mids.
 class Reverb : public Adds {
  public:
   // `wash` comes up slowly behind the note, and drifts: Swell and Motion are its own. `springs` and
@@ -20,7 +21,9 @@ class Reverb : public Adds {
   enum { type, mix, tails, swell, motion, springs, dwell, kShared };
   enum Own { decay, tone, preDelay, kOwn };
   static constexpr size_t kControls = size_t{kShared} + size_t{kTypes} * size_t{kOwn};
-  static constexpr size_t own(size_t type, Own which) { return size_t{kShared} + type * size_t{kOwn} + size_t{which}; }
+  static constexpr size_t own(size_t type, Own which) {
+    return size_t{kShared} + type * size_t{kOwn} + size_t{which};
+  }
   static std::vector<Control> controls();
 
   explicit Reverb(const std::vector<Control> &controls);
@@ -34,7 +37,8 @@ class Reverb : public Adds {
     std::unique_ptr<Tank> tank;
     int share = 0;  // of kOver samples, how much of it is heard
   };
-  // A tank for each type, and two more for the other numbers of springs: one fades into another alike.
+  // A tank for each type, and two more for the other numbers of springs: one fades into another
+  // alike.
   static constexpr size_t kTanks = kTypes + 2;
   size_t type_ = plate, springs_ = 0;  // for whoever sets them
   std::atomic<size_t> wanted_{plate};

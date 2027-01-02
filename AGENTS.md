@@ -49,6 +49,7 @@ Never use sudo or install anything system-wide (no dnf, no pip outside a venv). 
 
 ### Code style
 - Python: type hints everywhere. `ruff` (lint + format) must pass on `solum/`, `tests/`, `scripts/` and `.claude/skills/` (the fit skill's `worked/` excepted, D-307), and `mypy --strict` on `solum/`. Small functions; pure functions where possible; I/O at the edges.
+- C++ in `player/`: laid out by clang-format (`make player-format`, D-1084), 100 columns; a comment that doesn't fit beside its code goes above it.
 - JS: ES modules, JSDoc types on exported functions, no globals except the app root. Keep DOM code apart from logic so logic is testable.
 - `web/app.js` is the root only (state, open/show, edit/undo, select, run/render). New dialogs, menu items, tiles, panes and form behaviour go in their own modules, each given a small set of callbacks by the root: see "Where browser code goes" in `docs/ARCHITECTURE.md` before adding browser code (D-284).
 - Names follow the domain: `net`, `node`, `part`, `ref` (designator), `port`, `block`, `rail`. Don't invent synonyms.
@@ -85,8 +86,9 @@ Tests are written **with** the code, not after. A function isn't done until its 
 - `make layout`: the full layouts' rules on every starter (minutes): run it by hand before merging a change to the layout code, a footprint or a starter, and at every release (D-405, D-1016)
 - `make full`: `check`, `accept` and `layout` in turn: the final check before a release, so the layout tests are never left out (D-1016)
 - `make player`, `make player-test`: build solum-player and hold its sound to Python's. By hand, after a change to `player/`, `engine/`, `solum/realtime/pedal.py` or a render's levels (never in `check`, D-1019)
+- `make player-format`, `make player-lint`: lay the player's code out, or say what isn't (D-1084)
 - `make perf`: the timing tests, one at a time, on an idle machine (never in `check` or `accept`, D-405)
-A pre-commit hook runs ruff, `make jslint` and `make test`, except on commits that only change Markdown notes in `docs/` or the top folder (D-194).
+A pre-commit hook runs ruff, `make jslint` and `make test`, and `make player-lint` when `player/src` is in the commit, except on commits that only change Markdown notes in `docs/` or the top folder (D-194).
 
 ### Data and files
 - Circuit/block files carry `"schema": N`. Any format change bumps N and adds a migration in the one migrations module, with a test that loads an old-version fixture.

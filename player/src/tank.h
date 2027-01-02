@@ -24,7 +24,8 @@ class Past {
  private:
   float at(int k) const { return at_[static_cast<size_t>((now_ + k) & mask_)]; }
   std::vector<float> at_;
-  int mask_ = 0, now_ = 0, filled_ = 0;  // `filled_`: samples since it was cleared, as far as they matter
+  // `filled_`: samples since it was cleared, as far as they matter
+  int mask_ = 0, now_ = 0, filled_ = 0;
 };
 
 // What makes one kind of reverb (D-1051): how it sounds is all in here.
@@ -32,14 +33,15 @@ struct TankIs {
   struct Tap {
     double ms, gain;
   };
-  std::vector<Tap> early;    // the first echoes, one by one
+  std::vector<Tap> early;  // the first echoes, one by one
   std::vector<double> blur;  // ms, all-passes one after another: every echo becomes many
-  double blurred = 0;        // their gain, under 1
+  double blurred = 0;  // their gain, under 1
   double shortest = 0, longest = 0;  // ms, the lines the sound goes round in
-  double moves = 0, hertz = 0;       // samples each way they move, and how fast: against a metallic ring
+  // samples each way they move, and how fast: against a metallic ring
+  double moves = 0, hertz = 0;
   double through = 0;  // how much of the blurred sound is heard before it has been round
   bool swells = false;
-  double trim = 0;     // dB, by ear and measure: all are equally loud
+  double trim = 0;  // dB, by ear and measure: all are equally loud
 };
 
 // Where the sound goes round and dies away. `run` is for the audio thread; the rest is for any.
@@ -51,21 +53,23 @@ class Tank {
   void setTone(double hertz) { tone_ = hertz; }
   void setPreDelay(double seconds) { pre_ = seconds; }
   void setSwell(double seconds) { swell_ = seconds; }  // until it's loudest, for one that swells
-  void setAmount(double share) { amount_ = share; }    // Motion for that one, Dwell for the springs: 0 to 1
+  // Motion for that one, Dwell for the springs: 0 to 1
+  void setAmount(double share) { amount_ = share; }
 
   void run(const float *x, float *out, int n);
   void clear();
   bool silent() const { return still_ > reach_; }  // nothing it holds can be heard
 
-  static constexpr double kNoTone = 20000;                  // Hz
-  static constexpr double kMostPre = .2, kMostSwell = 2;    // seconds
+  static constexpr double kNoTone = 20000;  // Hz
+  static constexpr double kMostPre = .2, kMostSwell = 2;  // seconds
 
  protected:
-  static constexpr int kStep = 16;  // samples between two looks at the controls: always the same ones,
-                                    // so that it sounds the same in however many pieces it's worked out
+  // samples between two looks at the controls: always the same ones,
+  // so that it sounds the same in however many pieces it's worked out
+  static constexpr int kStep = 16;
   explicit Tank(const TankIs &is);
-  // Going round something this long: how much is left, and the share of what's new in the filter that
-  // takes off the treble.
+  // Going round something this long: how much is left, and the share of what's new in the filter
+  // that takes off the treble.
   struct Loss {
     float left, opens;
   };
@@ -78,9 +82,9 @@ class Tank {
 
   const TankIs is_;
   std::atomic<double> amount_{0};
-  double reach_ = 0;     // samples: the longest anything can be on its way and unheard
-  double seconds_ = 1;   // Decay and Tone, gliding
-  double octave_ = 12;   // log2 of Tone's hertz
+  double reach_ = 0;  // samples: the longest anything can be on its way and unheard
+  double seconds_ = 1;  // Decay and Tone, gliding
+  double octave_ = 12;  // log2 of Tone's hertz
   bool started_ = false;
 
  private:
@@ -100,8 +104,8 @@ class Tank {
   Past line_;
   std::array<Feed, 2> feeds_;
   size_t fed_ = 0;
-  int goes_ = 0;       // samples until it's gone over from the other one
-  int at_ = 0;         // in this kStep
+  int goes_ = 0;  // samples until it's gone over from the other one
+  int at_ = 0;  // in this kStep
   int still_ = 0;
 };
 
@@ -128,7 +132,8 @@ class Net : public Tank {
   std::vector<Blur> blurs_;
   std::array<Past, kLines> lines_;
   std::array<double, kLines> length_{}, phase_{}, turns_{};
-  Each left_{}, opens_{}, leftBy_{}, opensBy_{}, leftTo_{}, opensTo_{};  // now, for each sample, and at the step's end
+  // now, for each sample, and at the step's end
+  Each left_{}, opens_{}, leftBy_{}, opensBy_{}, leftTo_{}, opensTo_{};
   Each from_{}, fromBy_{}, fromTo_{};  // how long ago each is read
   Each dark_{};
   float loud_ = 0, loudBy_ = 0, loudTo_ = 0;

@@ -28,7 +28,8 @@ const char *const kUsage =
     "  --pot=NAME            its volume pot: 250k, 500k or 1M (the pickup's usual one)\n"
     "  --guitar-volume=PERCENT, --turn-guitar=PERCENT  the pot's place, and halfway through\n"
     "  --light               the engine's light mode\n"
-    "  --low-latency         the engine's prompt filters, as the player has them unless told otherwise\n"
+    "  --low-latency         the engine's prompt filters, as the player has them unless told "
+    "otherwise\n"
     "  --interface=DBU       the interface's input level (12)\n"
     "  --input=DB            the amp's Input (0)\n"
     "  --volume=DB           (0)\n"
@@ -38,9 +39,12 @@ const char *const kUsage =
     "  --save=FILE           the rig as it is at the end, as a preset\n"
     "  --buffer=SAMPLES      what the sound card would ask for at a time (64)\n"
     "  --cores=N             threads that work it out (1), at whatever priority they get\n"
-    "  --live                a buffer at a time as a sound card asks for them, not as fast as can be\n"
-    "  --would-take          only says what a preset or --rig would take, timed as before it's opened\n"
-    "  --tune=A              only says what the tuner hears of IN.wav, 15 times a second, its A so many hertz\n"
+    "  --live                a buffer at a time as a sound card asks for them, not as fast as can "
+    "be\n"
+    "  --would-take          only says what a preset or --rig would take, timed as before it's "
+    "opened\n"
+    "  --tune=A              only says what the tuner hears of IN.wav, 15 times a second, its A so "
+    "many hertz\n"
     "IN.wav is what the interface gives, at its own rate, 44.1 kHz or more.\n";
 
 juce::File file(const juce::String &path) {
@@ -63,7 +67,8 @@ void turn(player::Rig &rig, int pedal, const char *option, const juce::ArgumentL
     size_t k = 0;
     while (k < controls.size() && controls[k].name != name) k++;
     if (k == controls.size())
-      throw std::runtime_error("The pedal has no knob or switch called " + name.toStdString() + ".");
+      throw std::runtime_error("The pedal has no knob or switch called " + name.toStdString() +
+                               ".");
     if (!controls[k].isSwitch()) {
       rig.turn(pedal, k, place.getDoubleValue() / 100);
     } else if (controls[k].positions.contains(place)) {
@@ -99,7 +104,8 @@ void build(player::Rig &rig, const juce::ArgumentList &args) {
 player::Package opened(const juce::File &from) {
   player::Preset preset = player::readPreset(from);
   const juce::File beside = from.getParentDirectory();
-  for (const player::Lost &each : player::findFiles(preset.holds, beside, beside.getChildFile("library")))
+  for (const player::Lost &each :
+       player::findFiles(preset.holds, beside, beside.getChildFile("library")))
     std::cout << "lost: " << each.kind << " " << preset.holds.files[each.which].called
               << (each.other.data != nullptr ? " (another has its name)" : "") << "\n";
   return preset.holds;
@@ -127,43 +133,68 @@ void happen(player::Rig &rig, const juce::var &event, const juce::File &folder) 
            : to.toString() == "high fidelity" ? player::Quality::high
                                               : player::Quality::usual;
   };
-  if (what == "on") rig.switchOn(id, to);
-  else if (what == "buffered") rig.setBuffered(id, to);
-  else if (what == "move") rig.move(id, static_cast<size_t>(static_cast<int>(to)));
-  else if (what == "remove") rig.remove(id);
-  else if (what == "duplicate") rig.duplicate(id);
-  else if (what == "replace") rig.replace(id, folder.getChildFile(to.toString()));
+  if (what == "on")
+    rig.switchOn(id, to);
+  else if (what == "buffered")
+    rig.setBuffered(id, to);
+  else if (what == "move")
+    rig.move(id, static_cast<size_t>(static_cast<int>(to)));
+  else if (what == "remove")
+    rig.remove(id);
+  else if (what == "duplicate")
+    rig.duplicate(id);
+  else if (what == "replace")
+    rig.replace(id, folder.getChildFile(to.toString()));
   else if (what == "add pedal")
     rig.add(player::Kind::pedal, folder.getChildFile(event["file"].toString()),
             static_cast<size_t>(static_cast<int>(to)));
   else if (what == "try" && ownKind(to.toString()))
-    rig.tryOut(*ownKind(to.toString()), 0, {}, static_cast<size_t>(static_cast<int>(event["place"])));
+    rig.tryOut(*ownKind(to.toString()), 0, {},
+               static_cast<size_t>(static_cast<int>(event["place"])));
   else if (what == "try")  // "block" 0 or none: a new one
-    rig.tryOut(to.toString() == "amp" ? player::Kind::amp : to.toString() == "cab" ? player::Kind::cab : player::Kind::pedal, id,
-               player::readSource(folder.getChildFile(event["file"].toString())), static_cast<size_t>(static_cast<int>(event["place"])));
-  else if (what == "keep") rig.keepTried();
-  else if (what == "give up") rig.giveUp();
+    rig.tryOut(to.toString() == "amp"   ? player::Kind::amp
+               : to.toString() == "cab" ? player::Kind::cab
+                                        : player::Kind::pedal,
+               id, player::readSource(folder.getChildFile(event["file"].toString())),
+               static_cast<size_t>(static_cast<int>(event["place"])));
+  else if (what == "keep")
+    rig.keepTried();
+  else if (what == "give up")
+    rig.giveUp();
   else if (what.startsWith("add ") && ownKind(what.substring(4)))
-    rig.add(*ownKind(what.substring(4)), player::Source{}, static_cast<size_t>(static_cast<int>(to)));
-  else if (what == "learn") rig.learn(id, to);
-  else if (what == "turn") rig.turn(id, static_cast<size_t>(static_cast<int>(event["control"])), to);
-  else if (what == "quality") id > 0 ? rig.setQuality(id, quality()) : rig.setQuality(quality());
-  else if (what == "low latency") rig.setLowLatency(to);
+    rig.add(*ownKind(what.substring(4)), player::Source{},
+            static_cast<size_t>(static_cast<int>(to)));
+  else if (what == "learn")
+    rig.learn(id, to);
+  else if (what == "turn")
+    rig.turn(id, static_cast<size_t>(static_cast<int>(event["control"])), to);
+  else if (what == "quality")
+    id > 0 ? rig.setQuality(id, quality()) : rig.setQuality(quality());
+  else if (what == "low latency")
+    rig.setLowLatency(to);
   else if (what == "open")
     rig.load(opened(folder.getChildFile(to.toString())), fade(event));
-  else if (what == "new") rig.clear(fade(event));
-  else if (what == "global") rig.setGlobal(to, fade(event));
-  else if (what == "pair") rig.setPair(player::readPreset(folder.getChildFile(to.toString())).holds);
-  else if (what == "use") rig.useInPreset(to.toString() == "amp" ? player::Kind::amp : player::Kind::cab);
+  else if (what == "new")
+    rig.clear(fade(event));
+  else if (what == "global")
+    rig.setGlobal(to, fade(event));
+  else if (what == "pair")
+    rig.setPair(player::readPreset(folder.getChildFile(to.toString())).holds);
+  else if (what == "use")
+    rig.useInPreset(to.toString() == "amp" ? player::Kind::amp : player::Kind::cab);
   else if (what == "add amp" || what == "add cab")
     rig.add(what == "add amp" ? player::Kind::amp : player::Kind::cab,
-            folder.getChildFile(event["file"].toString()), static_cast<size_t>(static_cast<int>(to)));
-  else if (what == "volume") rig.setVolume(to);
-  else if (what == "mute") rig.chain.setMute(to);
+            folder.getChildFile(event["file"].toString()),
+            static_cast<size_t>(static_cast<int>(to)));
+  else if (what == "volume")
+    rig.setVolume(to);
+  else if (what == "mute")
+    rig.chain.setMute(to);
   else if (what == "guitar")
     rig.setGuitar(player::guitarCalled(to["pickup"].toString(), to["pot"].toString(),
                                        to.getProperty("volume", 1)));
-  else throw std::runtime_error("There's nothing to do called " + what.toStdString() + ".");
+  else
+    throw std::runtime_error("There's nothing to do called " + what.toStdString() + ".");
 }
 
 void write(const juce::File &to, const std::vector<float> &samples, int rate) {
@@ -195,9 +226,13 @@ void tune(const std::vector<double> &guitar, double dbu, double a) {
     tape->write(volts.data() + j, each, 1);
     const player::Ear::Heard heard = ear.hear(*tape, tape->count());
     shown.hear(heard, a, each / player::kRate);
-    std::cout << static_cast<double>(j + each) / player::kRate << "\t" << juce::String(heard.hertz, 4) << "\t";
-    if (shown.any()) std::cout << shown.name() << shown.octave() << "\t" << juce::String(shown.cents(), 3) << "\t" << shown.says() << "\n";
-    else std::cout << "-\t0\t-\n";
+    std::cout << static_cast<double>(j + each) / player::kRate << "\t"
+              << juce::String(heard.hertz, 4) << "\t";
+    if (shown.any())
+      std::cout << shown.name() << shown.octave() << "\t" << juce::String(shown.cents(), 3) << "\t"
+                << shown.says() << "\n";
+    else
+      std::cout << "-\t0\t-\n";
   }
 }
 
@@ -206,9 +241,11 @@ void render(const juce::ArgumentList &args) {
   const double rate = clip.rate;
   const bool tunes = args.containsOption("--tune");
   if (!player::Edge::takes(rate) || (tunes && clip.rate != static_cast<int>(player::kRate)))
-    throw std::runtime_error(tunes ? "The input has to be at 48 kHz." : "The input has to be at 44.1 kHz or more.");
+    throw std::runtime_error(tunes ? "The input has to be at 48 kHz."
+                                   : "The input has to be at 44.1 kHz or more.");
   if (tunes)
-    return tune(clip.samples, number(args, "--interface", player::kDefaultDbu), number(args, "--tune", 440));
+    return tune(clip.samples, number(args, "--interface", player::kDefaultDbu),
+                number(args, "--tune", 440));
 
   player::Rig rig;
   rig.setLowLatency(args.containsOption("--low-latency"));
@@ -218,8 +255,10 @@ void render(const juce::ArgumentList &args) {
   if (const juce::String path = args.getValueForOption("--rig"); path.isNotEmpty()) {
     const juce::var from = juce::JSON::parse(file(path));
     folder = file(path).getParentDirectory();
-    if (file(path).hasFileExtension(player::kPresetEnding)) rig.load(opened(file(path)));
-    else rig.load(from, folder);
+    if (file(path).hasFileExtension(player::kPresetEnding))
+      rig.load(opened(file(path)));
+    else
+      rig.load(from, folder);
     if (from["events"].isArray()) events = *from["events"].getArray();
   } else {
     build(rig, args);
@@ -227,9 +266,11 @@ void render(const juce::ArgumentList &args) {
 
   if (args.containsOption("--would-take")) {
     const auto started = std::chrono::steady_clock::now();
-    const double takes = rig.wouldTake(rig.state(), static_cast<int>(number(args, "--buffer", 64)), static_cast<int>(number(args, "--cores", 1)));
+    const double takes = rig.wouldTake(rig.state(), static_cast<int>(number(args, "--buffer", 64)),
+                                       static_cast<int>(number(args, "--cores", 1)));
     const std::chrono::duration<double> took = std::chrono::steady_clock::now() - started;
-    std::cout << "It would take " << juce::roundToInt(100 * takes) << " % at worst, found in " << juce::roundToInt(1000 * took.count()) << " ms\n";
+    std::cout << "It would take " << juce::roundToInt(100 * takes) << " % at worst, found in "
+              << juce::roundToInt(1000 * took.count()) << " ms\n";
     return;
   }
 
@@ -274,7 +315,8 @@ void render(const juce::ArgumentList &args) {
     const int n = juce::jmin(buffer, length - j);
     if (live) {
       std::this_thread::sleep_until(due);
-      due = std::max(due, Clock::now() - std::chrono::milliseconds(1)) + std::chrono::nanoseconds(static_cast<juce::int64>(1e9 * n / rate));
+      due = std::max(due, Clock::now() - std::chrono::milliseconds(1)) +
+            std::chrono::nanoseconds(static_cast<juce::int64>(1e9 * n / rate));
     }
     const auto block = Clock::now();
     edge.process(in.data() + j, out.data() + j, n, &team, cores);
@@ -287,8 +329,8 @@ void render(const juce::ArgumentList &args) {
   write(file(args[1].text), out, clip.rate);
   if (const juce::String to = args.getValueForOption("--save"); to.isNotEmpty())
     player::writePreset(file(to), "Saved", rig.state());
-  std::cout << "CPU " << juce::roundToInt(100 * took.count() * rate / length)
-            << " % of a core, " << juce::roundToInt(100 * load.worst()) << " % at worst, " << late
+  std::cout << "CPU " << juce::roundToInt(100 * took.count() * rate / length) << " % of a core, "
+            << juce::roundToInt(100 * load.worst()) << " % at worst, " << late
             << " blocks late, delay " << rig.delay() << " samples\n";
   if (load.tooMuch()) std::cout << "It would have been muted\n";
   for (const player::Entry &each : rig.blocks())

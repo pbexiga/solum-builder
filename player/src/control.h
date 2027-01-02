@@ -6,8 +6,10 @@
 
 namespace player {
 
-inline constexpr size_t kPage = 10;         // the most knobs and switches at a time on a pedal's card
-inline constexpr size_t kMostControls = 2 * kPage;  // and in all, but for footswitches: `MOST_CONTROLS` in solum/realtime/pedal.py
+// the most knobs and switches at a time on a pedal's card
+inline constexpr size_t kPage = 10;
+// and in all, but for footswitches: `MOST_CONTROLS` in solum/realtime/pedal.py
+inline constexpr size_t kMostControls = 2 * kPage;
 
 struct Resistor {
   std::string name;  // in the element list
@@ -19,14 +21,15 @@ struct Resistor {
 struct Control {
   // `ref` is its address in its block, which a preset keeps: a pedal's part (VR1, SW1), or a word
   juce::String ref, name;  // `name`: what's written by it
-  double at = 0;           // where it is: along its range, or the position's place in `positions`
-  double low = 0, high = 1;          // a knob's range: a pedal's is its turn
-  juce::String unit;                 // dB, Hz; empty: a pedal's knob
-  double usual = 0;                  // where a double click puts it
-  std::vector<Resistor> resistors;   // a pedal's
+  double at = 0;  // where it is: along its range, or the position's place in `positions`
+  double low = 0, high = 1;  // a knob's range: a pedal's is its turn
+  juce::String unit;  // dB, Hz; empty: a pedal's knob
+  double usual = 0;  // where a double click puts it
+  std::vector<Resistor> resistors;  // a pedal's
   juce::StringArray positions;  // a switch's names; empty: a knob
-  bool centred = false;         // a knob that changes nothing in its middle, and is drawn from there
-  juce::String kind;            // a switch's: toggle, selector, dip or footswitch
+  // a knob that changes nothing in its middle, and is drawn from there
+  bool centred = false;
+  juce::String kind;  // a switch's: toggle, selector, dip or footswitch
 
   bool isSwitch() const { return !positions.isEmpty(); }
   // The nearest place it can be at.

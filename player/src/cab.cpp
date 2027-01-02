@@ -10,7 +10,7 @@ namespace player {
 namespace {
 
 constexpr double kMostSeconds = 2;  // a cab's is a few hundred milliseconds
-constexpr double kCutRings = 0.2;   // seconds, the low cut at its lowest
+constexpr double kCutRings = 0.2;  // seconds, the low cut at its lowest
 
 }  // namespace
 

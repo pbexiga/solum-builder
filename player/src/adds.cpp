@@ -13,7 +13,8 @@ void Glide::run(int n) {
 void Glide::apply(double *x, int n, int times) const {
   for (int j = 0; j < n; j++) {
     const double from = at[static_cast<size_t>(j)], to = at[static_cast<size_t>(j) + 1];
-    for (int k = 1; k <= times; k++) x[j * times + k - 1] *= k < times ? from + (to - from) * k / times : to;
+    for (int k = 1; k <= times; k++)
+      x[j * times + k - 1] *= k < times ? from + (to - from) * k / times : to;
   }
 }
 

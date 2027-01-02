@@ -4,18 +4,27 @@ namespace player {
 namespace {
 
 juce::String count(size_t many) {
-  const char *const words[] = {"No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"};
+  const char *const words[] = {"No",  "One",   "Two",   "Three", "Four", "Five",
+                               "Six", "Seven", "Eight", "Nine",  "Ten"};
   return many < std::size(words) ? juce::String(words[many]) : juce::String(static_cast<int>(many));
 }
 
-const char *wordOf(Kind kind) { return kind == Kind::amp ? "Amp" : kind == Kind::cab ? "Cab" : "Pedal"; }
+const char *wordOf(Kind kind) {
+  return kind == Kind::amp ? "Amp" : kind == Kind::cab ? "Cab" : "Pedal";
+}
 
 }  // namespace
 
 // One file: what it is, what's known of it, and what can be done.
 class LostFiles::Card : public juce::Component {
  public:
-  Card(LostFiles &window, size_t which) : window_(window), which_(which), locate_("Find it..."), swap_("Replace..."), leave_("Leave out"), anyway_("Use it anyway") {
+  Card(LostFiles &window, size_t which)
+      : window_(window),
+        which_(which),
+        locate_("Find it..."),
+        swap_("Replace..."),
+        leave_("Leave out"),
+        anyway_("Use it anyway") {
     const juce::String name = file().called;
     locate_.setTooltip("Where " + name + " is now");
     swap_.setTooltip("Another in its place, with the knobs as they are");
@@ -45,7 +54,8 @@ class LostFiles::Card : public juce::Component {
   void resized() override {
     said_.setBounds(14, 36, getWidth() - 28, 20);
     int x = 14;
-    for (const auto &[button, width] : {std::pair{&locate_, 84}, {&swap_, 84}, {&leave_, 92}, {&anyway_, 120}}) {
+    for (const auto &[button, width] :
+         {std::pair{&locate_, 84}, {&swap_, 84}, {&leave_, 92}, {&anyway_, 120}}) {
       button->setBounds(x, 61, width, 30);
       x += width + 8;
     }
@@ -54,11 +64,15 @@ class LostFiles::Card : public juce::Component {
     const Theme &theme = themeOf(*this);
     const bool done = its().answer != Answer::none;
     theme.panel(g, getLocalBounds().toFloat());
-    if (done) theme.lamp(g, {19, 21}, true);
-    else theme.write(g, juce::String::charToString(0x25b2), theme.text(13), Theme::kWarning, 14, 26, 20);
+    if (done)
+      theme.lamp(g, {19, 21}, true);
+    else
+      theme.write(g, juce::String::charToString(0x25b2), theme.text(13), Theme::kWarning, 14, 26,
+                  20);
     const float room = static_cast<float>(getWidth()) - 100;
     theme.write(g, file().called, theme.text(13), Theme::kText, 34, 26, room);
-    const float end = std::min(room, juce::GlyphArrangement::getStringWidth(theme.text(13), file().called));
+    const float end =
+        std::min(room, juce::GlyphArrangement::getStringWidth(theme.text(13), file().called));
     theme.write(g, wordOf(its().kind), theme.text(12), Theme::kText3, 43 + end, 26, 60);
   }
   static constexpr int kHigh = 105;
@@ -68,15 +82,22 @@ class LostFiles::Card : public juce::Component {
   const Source &file() const { return window_.preset_.holds.files[its().lost.which]; }
   juce::String words() const {
     switch (its().answer) {
-      case Answer::found: return "Found.";
-      case Answer::swapped: return "Replaced by " + its().source.called + ".";
-      case Answer::anyway: return "Using " + its().source.called + ", though it isn't the same one.";
-      case Answer::leftOut: return "Left out: the sound goes past it.";
-      case Answer::kept: return "Keeping " + its().source.name() + ", as it's set now.";
-      case Answer::none: break;
+      case Answer::found:
+        return "Found.";
+      case Answer::swapped:
+        return "Replaced by " + its().source.called + ".";
+      case Answer::anyway:
+        return "Using " + its().source.called + ", though it isn't the same one.";
+      case Answer::leftOut:
+        return "Left out: the sound goes past it.";
+      case Answer::kept:
+        return "Keeping " + its().source.name() + ", as it's set now.";
+      case Answer::none:
+        break;
     }
     if (its().said.isNotEmpty()) return its().said;
-    if (its().lost.other.data != nullptr) return "A file with this name was found, but it isn't the same one.";
+    if (its().lost.other.data != nullptr)
+      return "A file with this name was found, but it isn't the same one.";
     return "It isn't where it was, nor beside the preset.";
   }
 
@@ -86,9 +107,13 @@ class LostFiles::Card : public juce::Component {
   Words said_{{}, Theme::kText2, 12};
 };
 
-LostFiles::LostFiles(Desk &desk, Preset preset, std::vector<Lost> lost, std::function<void(const Preset &)> open)
-    : Sheet(count(lost.size()) + (lost.size() == 1 ? " file isn't" : " files aren't") + " in this preset", 560),
-      desk_(desk), preset_(std::move(preset)) {
+LostFiles::LostFiles(Desk &desk, Preset preset, std::vector<Lost> lost,
+                     std::function<void(const Preset &)> open)
+    : Sheet(count(lost.size()) + (lost.size() == 1 ? " file isn't" : " files aren't") +
+                " in this preset",
+            560),
+      desk_(desk),
+      preset_(std::move(preset)) {
   bool sent = true;  // exported: only pedals always go with it
   for (Lost &each : lost) {
     File file;
@@ -97,7 +122,8 @@ LostFiles::LostFiles(Desk &desk, Preset preset, std::vector<Lost> lost, std::fun
     file.lost = std::move(each);
     files_.push_back(std::move(file));
   }
-  juce::String words = preset_.name + (sent ? " was exported" : " was saved") + " without " + (files_.size() == 1 ? "it." : "them.");
+  juce::String words = preset_.name + (sent ? " was exported" : " was saved") + " without " +
+                       (files_.size() == 1 ? "it." : "them.");
   if (!desk.rig().blocks().empty()) words << " Your current preset plays on until you choose.";
   say(words);
   // more than three scroll
@@ -126,7 +152,13 @@ LostFiles::LostFiles(Desk &desk, Preset preset, std::vector<Lost> lost, std::fun
     amp = amp || (file.kind == Kind::amp && canKeep(file));
     cab = cab || (file.kind == Kind::cab && canKeep(file));
   }
-  if (amp || cab) aside(juce::String("Keep the ") + (amp && cab ? "amp and cab" : amp ? "amp" : "cab") + " I have now", [this] { keepMine(); });
+  if (amp || cab)
+    aside(juce::String("Keep the ") +
+              (amp && cab ? "amp and cab"
+               : amp      ? "amp"
+                          : "cab") +
+              " I have now",
+          [this] { keepMine(); });
   refresh();
 }
 
@@ -205,12 +237,15 @@ Preset LostFiles::answered() const {
   out.holds.state = preset_.holds.state.clone();
   for (const File &file : files_) {
     Source &its = out.holds.files[file.lost.which];
-    if (file.answer == Answer::leftOut) its.leftOut = true;
-    else its = file.source;
+    if (file.answer == Answer::leftOut)
+      its.leftOut = true;
+    else
+      its = file.source;
     if (file.answer != Answer::kept) continue;
     if (const juce::Array<juce::var> *blocks = out.holds.state["blocks"].getArray())
       for (const juce::var &block : *blocks)
-        if (block.hasProperty("file") && static_cast<int>(block["file"]) == static_cast<int>(file.lost.which))
+        if (block.hasProperty("file") &&
+            static_cast<int>(block["file"]) == static_cast<int>(file.lost.which))
           block.getDynamicObject()->setProperty("controls", file.controls);
   }
   return out;

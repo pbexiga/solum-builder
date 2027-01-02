@@ -1,5 +1,5 @@
-// The player's own blocks as a list to choose from (D-1048). They come from no file, so there are no
-// groups, stars nor names to change.
+// The player's own blocks as a list to choose from (D-1048). They come from no file, so there are
+// no groups, stars nor names to change.
 #pragma once
 #include <functional>
 
@@ -24,7 +24,8 @@ class BuiltInList : public Rows {
  public:
   BuiltInList();
   void choose(std::optional<Kind> kind);
-  void refresh(bool reverb);  // whether there's one in the chain: it's the most there can be, and its row says so
+  // whether there's one in the chain: it's the most there can be, and its row says so
+  void refresh(bool reverb);
   const std::optional<Kind> &chosen() const { return chosen_; }
   std::function<void(Kind)> picked, twice;  // clicked or come to by the arrows; and clicked again
 

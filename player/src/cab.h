@@ -8,8 +8,8 @@
 
 namespace player {
 
-// A cab's impulse response, scaled to unit energy as in Solum Builder (solum/audio/ir.py), and a low and
-// a high cut.
+// A cab's impulse response, scaled to unit energy as in Solum Builder (solum/audio/ir.py), and a
+// low and a high cut.
 class Cab : public Block {
  public:
   // What a new one has, in this order: Level, in dB, and the cuts, off.

@@ -11,11 +11,13 @@ namespace {
 
 using Complex = std::complex<double>;
 
-// The filter: an elliptic one of the 11th order, 0.01 dB of ripple, 96 dB down, its edge at 1 rad/s,
-// as a sum of responses that die away. Each pole and its weight, from SciPy:
+// The filter: an elliptic one of the 11th order, 0.01 dB of ripple, 96 dB down, its edge at 1
+// rad/s, as a sum of responses that die away. Each pole and its weight, from SciPy:
 //   z, p, k = scipy.signal.ellipap(11, 0.01, 96)
 //   weight of q in p = k * prod(q - z) / prod(q - o for the other o in p)
-struct Pole { Complex at, weight; };
+struct Pole {
+  Complex at, weight;
+};
 constexpr double kEdgeHertz = 20000;
 const Pole kPole[] = {
     {{-0.447357311302047, 0}, {1.02751516331124, 0}},
@@ -31,14 +33,17 @@ double mirrored(const Pole &its) { return its.at.imag() > 0 ? 2 : 1; }  // it st
 
 }  // namespace
 
-Converter::Converter(int from, int to) : in_(to / std::gcd(from, to)), out_(from / std::gcd(from, to)), since_(in_) {
+Converter::Converter(int from, int to)
+    : in_(to / std::gcd(from, to)), out_(from / std::gcd(from, to)), since_(in_) {
   static_assert(std::size(kPole) == kPoles);
   weights_.resize(static_cast<size_t>(in_));
   for (size_t k = 0; k < kPoles; k++) {
-    const Complex at = kTurn * kPole[k].at, weight = mirrored(kPole[k]) * kTurn / from * kPole[k].weight;
+    const Complex at = kTurn * kPole[k].at,
+                  weight = mirrored(kPole[k]) * kTurn / from * kPole[k].weight;
     falls_[k] = std::exp(at / static_cast<double>(from));
     for (size_t step = 0; step < weights_.size(); step++)
-      weights_[step][k] = weight * std::exp(at * (static_cast<double>(step) / (static_cast<double>(from) * in_)));
+      weights_[step][k] =
+          weight * std::exp(at * (static_cast<double>(step) / (static_cast<double>(from) * in_)));
     half_ += weight.real() / 2;
   }
 }
@@ -46,7 +51,8 @@ Converter::Converter(int from, int to) : in_(to / std::gcd(from, to)), out_(from
 double Converter::delay() {
   static const double seconds = [] {
     double sum = 0;
-    for (const Pole &each : kPole) sum += mirrored(each) * (each.weight / (each.at * each.at)).real();
+    for (const Pole &each : kPole)
+      sum += mirrored(each) * (each.weight / (each.at * each.at)).real();
     return sum / kTurn;
   }();
   return seconds;
@@ -60,8 +66,10 @@ void Converter::put(double x) {
 
 double Converter::take() {
   const Row &weights = weights_[static_cast<size_t>(since_)];
-  double y = since_ == 0 ? -half_ * last_ : 0;  // the filter jumps up at that moment, and half of a jump counts
-  for (size_t k = 0; k < kPoles; k++) y += weights[k].real() * state_[k].real() - weights[k].imag() * state_[k].imag();
+  // the filter jumps up at that moment, and half of a jump counts
+  double y = since_ == 0 ? -half_ * last_ : 0;
+  for (size_t k = 0; k < kPoles; k++)
+    y += weights[k].real() * state_[k].real() - weights[k].imag() * state_[k].imag();
   since_ += out_;
   return y;
 }
@@ -84,14 +92,16 @@ int Edge::process(const float *in, float *out, int n, Team *team, int threads) {
   }
   const juce::ScopedNoDenormals fast;
   Converter &way = ins_.front(), &back = outs_.front();
-  // what's of a moment up to the last sample's, and no more: then all of it is used up on the way back
+  // what's of a moment up to the last sample's, and no more: then all of it is used up on the way
+  // back
   size_t made = 0;
   for (int j = 0; j < n; j++) {
     while (!way.wants()) guitar_[made++] = static_cast<float>(way.take());
     way.put(in[j]);
     if (way.exact()) guitar_[made++] = static_cast<float>(way.take());
   }
-  if (made > 0) chain_.process(guitar_.data(), sound_.data(), static_cast<int>(made), team, threads);
+  if (made > 0)
+    chain_.process(guitar_.data(), sound_.data(), static_cast<int>(made), team, threads);
   size_t used = 0;
   for (int j = 0; j < n; j++) {
     while (back.wants() && used < made) back.put(sound_[used++]);

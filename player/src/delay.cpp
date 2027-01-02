@@ -6,11 +6,13 @@ namespace player {
 namespace {
 
 constexpr int kWideBox = 288, kRound = 16, kFigure = 80, kRowHigh = 22;
-constexpr int kSums = 4;        // the card's in and out, the chain and the total: before the details in `lines`
-constexpr int kGap = 10;        // under the card's
-constexpr int kOneColumn = 6;   // details, at most
-constexpr int kBetween = 28;    // columns
-constexpr int kOverLine = 1, kUnderLine = 7, kOverTotal = 12;  // room at a line across: a row has some of its own under its words
+// the card's in and out, the chain and the total: before the details in `lines`
+constexpr int kSums = 4;
+constexpr int kGap = 10;  // under the card's
+constexpr int kOneColumn = 6;  // details, at most
+constexpr int kBetween = 28;  // columns
+// room at a line across: a row has some of its own under its words
+constexpr int kOverLine = 1, kUnderLine = 7, kOverTotal = 12;
 
 juce::String milliseconds(double seconds) { return juce::String(1000 * seconds, 2) + " ms"; }
 
@@ -19,7 +21,9 @@ juce::String milliseconds(double seconds) { return juce::String(1000 * seconds, 
 // A name, and its figure at the right.
 class DelayWindow::Row : public juce::Component {
  public:
-  explicit Row(const Line &line) : name_(line.name, line.strong ? Theme::kText : Theme::kText2), figure_(line.figure, Theme::kText) {
+  explicit Row(const Line &line)
+      : name_(line.name, line.strong ? Theme::kText : Theme::kText2),
+        figure_(line.figure, Theme::kText) {
     for (Words *each : {&name_, &figure_}) {
       each->keepToOneLine();
       addAndMakeVisible(each);
@@ -77,20 +81,21 @@ void DelayWindow::hang(juce::Point<int> corner) {
 std::vector<DelayWindow::Line> DelayWindow::lines() const {
   const Rig &rig = desk_.rig();
   const bool plays = in_ >= 0;
-  std::vector<Line> out{{"Sound card, in", plays ? milliseconds(in_) : "-"},
-                        {"Sound card, out", plays ? milliseconds(out_) : "-"},
-                        {"Pedal chain", milliseconds(rig.delay() / kRate)},
-                        {"Total", milliseconds(std::max(0.0, in_) + std::max(0.0, out_) + rig.delay() / kRate), true}};
+  std::vector<Line> out{
+      {"Sound card, in", plays ? milliseconds(in_) : "-"},
+      {"Sound card, out", plays ? milliseconds(out_) : "-"},
+      {"Pedal chain", milliseconds(rig.delay() / kRate)},
+      {"Total", milliseconds(std::max(0.0, in_) + std::max(0.0, out_) + rig.delay() / kRate),
+       true}};
   if (all_)
     for (const Entry &each : rig.blocks()) {
       const Rig::Delay its = rig.delay(each.id);
-      out.push_back({rig.nameOf(each),
-                     each.missing                 ? juce::String("Not found")
-                     : each.problem.isNotEmpty()  ? juce::String("Can't play")
-                     : !each.heard()              ? juce::String("Bypassed")
-                     : its.shared                 ? juce::String("Shared")
-                     : its.samples > 0            ? milliseconds(its.samples / kRate)
-                                                  : juce::String("0 ms")});
+      out.push_back({rig.nameOf(each), each.missing                ? juce::String("Not found")
+                                       : each.problem.isNotEmpty() ? juce::String("Can't play")
+                                       : !each.heard()             ? juce::String("Bypassed")
+                                       : its.shared                ? juce::String("Shared")
+                                       : its.samples > 0 ? milliseconds(its.samples / kRate)
+                                                         : juce::String("0 ms")});
     }
   return out;
 }
@@ -98,11 +103,13 @@ std::vector<DelayWindow::Line> DelayWindow::lines() const {
 void DelayWindow::refresh() {
   shown_ = lines();
   rows_.clear();
-  for (const Line &each : shown_) addAndMakeVisible(*rows_.emplace_back(std::make_unique<Row>(each)));
+  for (const Line &each : shown_)
+    addAndMakeVisible(*rows_.emplace_back(std::make_unique<Row>(each)));
   details_.setButtonText(all_ ? "Less" : "Details");
   const Rig &rig = desk_.rig();
-  words_.say(rig.delay() > 0 && !rig.lowLatency() ? "Pedals in a row share one delay. Low latency, in Advanced, makes it a tenth."
-                                                  : "Pedals in a row share one delay. A smaller buffer shortens the sound card's.");
+  words_.say(rig.delay() > 0 && !rig.lowLatency()
+                 ? "Pedals in a row share one delay. Low latency, in Advanced, makes it a tenth."
+                 : "Pedals in a row share one delay. A smaller buffer shortens the sound card's.");
   words_.setVisible(all_);
   lay();
 }
@@ -110,8 +117,10 @@ void DelayWindow::refresh() {
 // The card's, side by side when there are two columns; the chain's, with the details between two
 // lines; the total.
 void DelayWindow::lay() {
-  const int details = static_cast<int>(rows_.size()) - kSums, columns = details > kOneColumn ? 2 : 1, column = kWideBox - 2 * kRound;
-  const int down = (details + columns - 1) / columns, wide = columns * column + (columns - 1) * kBetween;
+  const int details = static_cast<int>(rows_.size()) - kSums,
+            columns = details > kOneColumn ? 2 : 1, column = kWideBox - 2 * kRound;
+  const int down = (details + columns - 1) / columns,
+            wide = columns * column + (columns - 1) * kBetween;
   const int left = corner_.x + kRound;
   int y = 12;  // from the top of the box, whose height comes last
   lines_.clear();
@@ -127,7 +136,9 @@ void DelayWindow::lay() {
   at[2] = {left, y};
   y += kRowHigh - 3;  // close to its line
   line(kOverLine, details > 0 ? kUnderLine : kOverTotal);
-  for (int k = 0; k < details; k++) at[static_cast<size_t>(kSums + k)] = {left + k / down * (column + kBetween), y + k % down * kRowHigh};
+  for (int k = 0; k < details; k++)
+    at[static_cast<size_t>(kSums + k)] = {left + k / down * (column + kBetween),
+                                          y + k % down * kRowHigh};
   y += down * kRowHigh;
   if (details > 0) line(kOverLine, kOverTotal);
   at[3] = {left, y};
@@ -136,7 +147,8 @@ void DelayWindow::lay() {
   if (all_) y = wordsAt + words;
   y += 38;
   box_ = {corner_.x, corner_.y - y, wide + 2 * kRound, y};
-  for (size_t k = 0; k < rows_.size(); k++) rows_[k]->setBounds(at[k].x, box_.getY() + at[k].y, column, kRowHigh);
+  for (size_t k = 0; k < rows_.size(); k++)
+    rows_[k]->setBounds(at[k].x, box_.getY() + at[k].y, column, kRowHigh);
   words_.setBounds(left, box_.getY() + wordsAt, wide, words);
   details_.setBounds(box_.getRight() - 72, box_.getBottom() - 34, 64, 28);
   repaint();
@@ -145,7 +157,8 @@ void DelayWindow::lay() {
 void DelayWindow::paint(juce::Graphics &g) {
   const Theme &theme = themeOf(*this);
   theme.sheet(g, box_.toFloat());
-  for (const int y : lines_) theme.rule(g, box_.reduced(kRound, 0).withY(box_.getY() + y).withHeight(1).toFloat());
+  for (const int y : lines_)
+    theme.rule(g, box_.reduced(kRound, 0).withY(box_.getY() + y).withHeight(1).toFloat());
 }
 
 void DelayWindow::mouseDown(const juce::MouseEvent &e) {

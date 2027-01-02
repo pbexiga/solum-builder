@@ -1,5 +1,5 @@
-// What's in the library as lists: a row, rows that scroll, and a shelf with its groups beside it, for
-// the Library window and for choosing a block (D-1031, D-1033).
+// What's in the library as lists: a row, rows that scroll, and a shelf with its groups beside it,
+// for the Library window and for choosing a block (D-1031, D-1033).
 #pragma once
 #include <memory>
 #include <vector>
@@ -29,12 +29,15 @@ class LibraryDesk {
 // One of them: its star, a pedal's icon, its name, a dot when it isn't as it was saved.
 class ItemRow : public juce::Button {
  public:
-  ItemRow(LibraryDesk &desk, const Library::Item &its, const juce::String &right, bool chosen, bool changed = false);
+  ItemRow(LibraryDesk &desk, const Library::Item &its, const juce::String &right, bool chosen,
+          bool changed = false);
   static int high(Shelf shelf) { return shelf == Shelf::pedals ? 40 : 32; }
   void resized() override { star_.setBounds(12, 0, 28, getHeight()); }
   void paintButton(juce::Graphics &g, bool over, bool down) override;
   void mouseDown(const juce::MouseEvent &e) override;
-  void mouseDoubleClick(const juce::MouseEvent &) override { if (twice) twice(); }
+  void mouseDoubleClick(const juce::MouseEvent &) override {
+    if (twice) twice();
+  }
   bool keyPressed(const juce::KeyPress &key) override;
   std::function<void()> twice;  // Enter's too
   const Library::Item its;
@@ -92,7 +95,7 @@ class ShelfList : public juce::Component {
   void reveal();  // scrolls to the one chosen
 
   std::function<void(const juce::File &)> picked, walked, twice;  // clicked, come to by the arrows
-  std::function<bool(const Library::Item &)> changed;             // whether it has a dot
+  std::function<bool(const Library::Item &)> changed;  // whether it has a dot
   juce::String empty;  // said when there's nothing on the shelf
 
   void paint(juce::Graphics &g) override;

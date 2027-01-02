@@ -1,0 +1,15 @@
+# How the player's code is laid out (D-1084): `make player-format`, which has the version it's for.
+BasedOnStyle: Google
+ColumnLimit: 100
+DerivePointerAlignment: false
+PointerAlignment: Right
+SortIncludes: Never
+IncludeBlocks: Preserve
+AllowShortFunctionsOnASingleLine: All
+AllowShortIfStatementsOnASingleLine: WithoutElse
+AllowShortLoopsOnASingleLine: true
+AllowShortLambdasOnASingleLine: All
+AccessModifierOffset: -1
+AlignTrailingComments:
+  Kind: Never
+ReflowComments: true

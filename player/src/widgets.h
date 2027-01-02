@@ -14,10 +14,14 @@
 
 namespace player {
 
-inline Theme &themeOf(const juce::Component &of) { return dynamic_cast<Theme &>(of.getLookAndFeel()); }
+inline Theme &themeOf(const juce::Component &of) {
+  return dynamic_cast<Theme &>(of.getLookAndFeel());
+}
 
 // A box in a theme of its own, or in the window's again.
-inline void wearIn(juce::Component &box, Theme &theme) { if (&box.getLookAndFeel() != &theme) box.setLookAndFeel(&theme); }
+inline void wearIn(juce::Component &box, Theme &theme) {
+  if (&box.getLookAndFeel() != &theme) box.setLookAndFeel(&theme);
+}
 
 // Where a knob is, as it's written under it: a pedal's from 0 to 10, or in its unit.
 juce::String sayPlace(const Control &control);
@@ -37,7 +41,8 @@ class Figure : public juce::Label {
   Theme::Tone tone_;
 };
 
-// What stands on its box and has a shadow there, which the box draws: it reaches past the part's own room.
+// What stands on its box and has a shadow there, which the box draws: it reaches past the part's
+// own room.
 class Stands {
  public:
   virtual ~Stands() = default;
@@ -51,14 +56,19 @@ class Ground {
  public:
   virtual ~Ground() = default;
   virtual void drawGround(juce::Graphics &g) = 0;
-  // For its own `paint`: whatever changes the ground has the box drawn again, so what has a picture of it takes another.
-  void paintGround(juce::Graphics &g) { times_++; drawGround(g); }
+  // For its own `paint`: whatever changes the ground has the box drawn again, so what has a picture
+  // of it takes another.
+  void paintGround(juce::Graphics &g) {
+    times_++;
+    drawGround(g);
+  }
   int times() const { return times_; }
 
  private:
   int times_ = 0;
 };
-float screenScale(const juce::Component &its);  // pixels of the screen it's on for each of the window's
+// pixels of the screen it's on for each of the window's
+float screenScale(const juce::Component &its);
 // What the light comes from: the window. All in it have the one light, each what falls there.
 class Lit {
  public:
@@ -67,15 +77,18 @@ class Lit {
 };
 Light lightOver(const juce::Component &its);  // from where `its` is; none outside a window
 
-// A picture of what takes long to draw and seldom changes, the size of the part `its` and in the screen's own
-// pixels, so that it can't be told from the drawing. `paint` draws it again when it `changed`, or the part did.
+// A picture of what takes long to draw and seldom changes, the size of the part `its` and in the
+// screen's own pixels, so that it can't be told from the drawing. `paint` draws it again when it
+// `changed`, or the part did.
 class Still {
  public:
-  void draw(juce::Graphics &g, const juce::Component &its, bool changed, bool opaque, const std::function<void(juce::Graphics &)> &paint);
+  void draw(juce::Graphics &g, const juce::Component &its, bool changed, bool opaque,
+            const std::function<void(juce::Graphics &)> &paint);
 
  private:
   juce::Image picture_;
-  std::tuple<int, int, float, juce::Point<float>> of_;  // the part's size, how large it's drawn, and how far between two pixels
+  // the part's size, how large it's drawn, and how far between two pixels
+  std::tuple<int, int, float, juce::Point<float>> of_;
 };
 
 // The way of something drawn from one place to another: a lever, the lit part of a pill. The first
@@ -95,13 +108,14 @@ class Slide : private juce::Timer {
 };
 
 // What's turned or slid to a place, with its figure, which can be typed.
-// What a knob or a fader is turned by. Reached with Tab, up and down turn it: left and right are the
-// chain's wherever the keyboard is (D-1081).
+// What a knob or a fader is turned by. Reached with Tab, up and down turn it: left and right are
+// the chain's wherever the keyboard is (D-1081).
 class Turner : public juce::Slider {
  public:
   using Slider::Slider;
   bool keyPressed(const juce::KeyPress &key) override {
-    return !key.isKeyCode(juce::KeyPress::leftKey) && !key.isKeyCode(juce::KeyPress::rightKey) && Slider::keyPressed(key);
+    return !key.isKeyCode(juce::KeyPress::leftKey) && !key.isKeyCode(juce::KeyPress::rightKey) &&
+           Slider::keyPressed(key);
   }
 };
 
@@ -156,8 +170,12 @@ class Fader : public Turned {
 // A drawn switch.
 class Thrown : public juce::Component {
  public:
-  Thrown(const Control &control, std::function<void(double)> put) : control_(control), put_(std::move(put)) {}
-  virtual void show(double at) { if (!juce::exactlyEqual(std::exchange(control_.at, at), at)) repaint(); }  // told often what it's at already
+  Thrown(const Control &control, std::function<void(double)> put)
+      : control_(control), put_(std::move(put)) {}
+  // told often what it's at already
+  virtual void show(double at) {
+    if (!juce::exactlyEqual(std::exchange(control_.at, at), at)) repaint();
+  }
 
  protected:
   void put(int place) {
@@ -173,15 +191,17 @@ class Thrown : public juce::Component {
 };
 
 // How much is written by a switch: every position beside it, or only the one it's in, under it;
-// `only`: that and not its name; `across`: a switch of two lying down, its name beside it, a size down where it's less than 22 high;
-// `over`: a list's, its name over it.
+// `only`: that and not its name; `across`: a switch of two lying down, its name beside it, a size
+// down where it's less than 22 high; `over`: a list's, its name over it.
 enum class Names { beside, under, only, across, over };
-std::unique_ptr<Thrown> makeSwitch(const Control &control, Names names, std::function<void(double)> put);
+std::unique_ptr<Thrown> makeSwitch(const Control &control, Names names,
+                                   std::function<void(double)> put);
 int dipLevers(const Control &control);  // 0: it isn't one
 
 // A switch that's off or on, lying down with its name beside it; and several in a line that ends at
 // `right`, `middle` down.
-std::unique_ptr<Thrown> onOff(const juce::String &name, const juce::String &tip, bool on, std::function<void(bool)> put);
+std::unique_ptr<Thrown> onOff(const juce::String &name, const juce::String &tip, bool on,
+                              std::function<void(bool)> put);
 void lineUp(const std::vector<juce::Component *> &switches, float right, float middle);
 
 // A footswitch, its lamp over it and up to three lines under it.
@@ -217,12 +237,18 @@ class Pill : public juce::Button {
   std::function<void(int)> chosen_;
 };
 
-// A button that does one thing pressed and another held for a moment, while it fills and says `held`.
+// A button that does one thing pressed and another held for a moment, while it fills and says
+// `held`.
 class HoldButton : public juce::TextButton, private juce::Timer {
  public:
-  static constexpr double kHeld = 1, kShows = .25;  // seconds: until it's done, and until it begins to show
-  HoldButton(const juce::String &words, juce::String held, std::function<void()> pressed, std::function<void()> heldDown)
-      : TextButton(words), held_(std::move(held)), pressed_(std::move(pressed)), heldDown_(std::move(heldDown)) {}
+  // seconds: until it's done, and until it begins to show
+  static constexpr double kHeld = 1, kShows = .25;
+  HoldButton(const juce::String &words, juce::String held, std::function<void()> pressed,
+             std::function<void()> heldDown)
+      : TextButton(words),
+        held_(std::move(held)),
+        pressed_(std::move(pressed)),
+        heldDown_(std::move(heldDown)) {}
   void mouseDown(const juce::MouseEvent &e) override;
   void mouseDrag(const juce::MouseEvent &e) override;
   void mouseUp(const juce::MouseEvent &e) override;
@@ -236,7 +262,7 @@ class HoldButton : public juce::TextButton, private juce::Timer {
   const juce::String held_;
   const std::function<void()> pressed_, heldDown_;
   double since_ = 0;
-  float way_ = 0;      // how far it's filled
+  float way_ = 0;  // how far it's filled
   bool done_ = false;  // held long enough: letting go isn't a press
 };
 
@@ -244,7 +270,9 @@ class HoldButton : public juce::TextButton, private juce::Timer {
 class LampButton : public juce::TextButton {
  public:
   using TextButton::TextButton;
-  void light(bool on) { if (on != std::exchange(lit_, on)) repaint(); }
+  void light(bool on) {
+    if (on != std::exchange(lit_, on)) repaint();
+  }
   bool lit() const { return lit_; }
   void paintButton(juce::Graphics &g, bool over, bool down) override;
 
@@ -260,7 +288,8 @@ class Dots : public juce::Button {
 };
 
 // The part of a panel that moves with the sound. Nothing shows through it, so that drawing it again
-// draws nothing round it (D-1053), but where the theme's boxes are seen through. `draw` is given where it is in its parent, and draws there.
+// draws nothing round it (D-1053), but where the theme's boxes are seen through. `draw` is given
+// where it is in its parent, and draws there.
 class Moving : public juce::Component {
  public:
   explicit Moving(std::function<void(juce::Graphics &, juce::Rectangle<float>)> draw);

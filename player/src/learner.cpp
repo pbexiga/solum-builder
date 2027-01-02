@@ -4,7 +4,8 @@
 
 namespace player {
 
-Learner::Learner(Desk &desk, int id, const juce::String &name, const juce::String &tooltip) : TextButton(name), desk_(desk), id_(id), name_(name) {
+Learner::Learner(Desk &desk, int id, const juce::String &name, const juce::String &tooltip)
+    : TextButton(name), desk_(desk), id_(id), name_(name) {
   setTooltip(tooltip);
   onClick = [this] {
     still_ = 0;
@@ -35,7 +36,12 @@ bool Learner::refresh() {
 void Learner::paintOverChildren(juce::Graphics &g) {
   if (way_ < 0) return;
   g.setColour(themeOf(*this).colour(Theme::kHigh));
-  g.fillRect(getLocalBounds().toFloat().reduced(1, 0).removeFromBottom(3.5f).withTrimmedBottom(1).withWidth(static_cast<float>(way_) * static_cast<float>(getWidth() - 2)));
+  g.fillRect(getLocalBounds()
+                 .toFloat()
+                 .reduced(1, 0)
+                 .removeFromBottom(3.5f)
+                 .withTrimmedBottom(1)
+                 .withWidth(static_cast<float>(way_) * static_cast<float>(getWidth() - 2)));
 }
 
 }  // namespace player

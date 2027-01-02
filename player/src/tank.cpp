@@ -9,20 +9,23 @@ namespace player {
 namespace {
 
 constexpr double kPi = std::numbers::pi;
-constexpr int kOver = static_cast<int>(.03 * kRate);  // samples from one Pre-delay or Swell to another
-constexpr double kTurns = .02;     // seconds, the time constant Decay, Tone and Motion glide with
-constexpr float kSilent = 1e-6f;   // volts, 133 dB under full scale
-constexpr double kNoSwell = .02;   // seconds: under this it begins at once
-constexpr double kMotion = 60;     // samples each way, at most
+// samples from one Pre-delay or Swell to another
+constexpr int kOver = static_cast<int>(.03 * kRate);
+constexpr double kTurns = .02;  // seconds, the time constant Decay, Tone and Motion glide with
+constexpr float kSilent = 1e-6f;  // volts, 133 dB under full scale
+constexpr double kNoSwell = .02;  // seconds: under this it begins at once
+constexpr double kMotion = 60;  // samples each way, at most
 constexpr float kMostVolts = 1e4f;
 
 int samplesIn(double seconds) { return static_cast<int>(std::lround(seconds * kRate)); }
 
 // Keeps the energy, and each goes to all (Hadamard's matrix).
-template <size_t N> void spread(std::array<float, N> &v) {
+template <size_t N>
+void spread(std::array<float, N> &v) {
   for (size_t half = 1; half < N; half *= 2) {
     std::array<float, N> to;
-    for (size_t k = 0; k < N; k++) to[k] = (k & half) != 0 ? v[k ^ half] - v[k] : v[k] + v[k ^ half];
+    for (size_t k = 0; k < N; k++)
+      to[k] = (k & half) != 0 ? v[k ^ half] - v[k] : v[k] + v[k ^ half];
     v = to;
   }
   const float same = 1 / std::sqrt(static_cast<float>(N));
@@ -64,7 +67,8 @@ void Past::slide(float *out, int apart, float from, float by, int n) const {
     const float f = ago - static_cast<float>(whole), less = f - 1, lesser = f - 2, more = f + 1;
     const int k = j - whole;
     const auto one = [&](int which) { return full || which + filled_ >= 0 ? at(which) : 0.f; };
-    out[j * apart] = -f * less * lesser / 6 * one(k + 1) + more * less * lesser / 2 * one(k) - more * f * lesser / 2 * one(k - 1) + more * f * less / 6 * one(k - 2);
+    out[j * apart] = -f * less * lesser / 6 * one(k + 1) + more * less * lesser / 2 * one(k) -
+                     more * f * lesser / 2 * one(k - 1) + more * f * less / 6 * one(k - 2);
   }
 }
 
@@ -80,7 +84,8 @@ Tank::Loss Tank::lossOver(double samples) const {
   const double left = std::pow(10, -3 * samples / (kRate * seconds_));
   if (octave_ >= std::log2(kNoTone)) return {static_cast<float>(left), 1};
   // one pole that takes off, at Tone, as much again as the rest loses
-  const double energy = left * left, b = (1 - energy * std::cos(2 * kPi * std::exp2(octave_) / kRate)) / (1 - energy);
+  const double energy = left * left,
+               b = (1 - energy * std::cos(2 * kPi * std::exp2(octave_) / kRate)) / (1 - energy);
   return {static_cast<float>(left), static_cast<float>(1 - (b - std::sqrt(b * b - 1)))};
 }
 
@@ -89,7 +94,8 @@ void Tank::aim(Feed &feed, double pre, double swell) const {
   feed.pre = pre;
   feed.swell = swell;
   const int first = samplesIn(pre);
-  for (size_t k = 0; k < is_.early.size(); k++) feed.early[k] = first + samplesIn(is_.early[k].ms / 1000);
+  for (size_t k = 0; k < is_.early.size(); k++)
+    feed.early[k] = first + samplesIn(is_.early[k].ms / 1000);
   feed.lates = 1;
   feed.late[0] = first;
   feed.gain[0] = 1;
@@ -114,8 +120,10 @@ void Tank::feed(const Feed &from, float *late, float *early, int n) const {
   std::fill_n(late, n, 0.f);
   std::fill_n(early, n, 0.f);
   // the run has been written already, so as to be read with no delay
-  for (size_t k = 0; k < static_cast<size_t>(from.lates); k++) line_.add(late, from.late[k] + n, from.gain[k], n);
-  for (size_t k = 0; k < is_.early.size(); k++) line_.add(early, from.early[k] + n, static_cast<float>(is_.early[k].gain), n);
+  for (size_t k = 0; k < static_cast<size_t>(from.lates); k++)
+    line_.add(late, from.late[k] + n, from.gain[k], n);
+  for (size_t k = 0; k < is_.early.size(); k++)
+    line_.add(early, from.early[k] + n, static_cast<float>(is_.early[k].gain), n);
 }
 
 void Tank::heard(const float *x, int n) {
@@ -137,7 +145,8 @@ void Tank::run(const float *x, float *out, int n) {
       const bool decay = towards(seconds_, decay_), tone = towards(octave_, std::log2(tone_));
       if (const double pre = pre_, swell = swell_; !started_) {
         aim(feeds_[fed_], pre, swell);
-      } else if (goes_ == 0 && (std::abs(pre - feeds_[fed_].pre) > 1e-9 || std::abs(swell - feeds_[fed_].swell) > 1e-9)) {
+      } else if (goes_ == 0 && (std::abs(pre - feeds_[fed_].pre) > 1e-9 ||
+                                std::abs(swell - feeds_[fed_].swell) > 1e-9)) {
         fed_ = 1 - fed_;
         aim(feeds_[fed_], pre, swell);
         goes_ = kOver;
@@ -194,7 +203,8 @@ Net::Net(const TankIs &is) : Tank(is) {
     const double which = static_cast<double>(k);
     // evenly in octaves, each a little off so that none is a multiple of another
     const double off = 1 + .021 * std::sin(12.9898 * (which + 1));
-    length_[k] = std::round(is.shortest * std::pow(is.longest / is.shortest, which / (kLines - 1)) * off * kRate / 1000);
+    length_[k] = std::round(is.shortest * std::pow(is.longest / is.shortest, which / (kLines - 1)) *
+                            off * kRate / 1000);
     lines_[k].size(static_cast<int>(length_[k] + moves) + 4);
     phase_[k] = std::fmod(which * .381966, 1);
     turns_[k] = is.hertz * (1 + .13 * std::sin(7.7 * which)) * kStep / kRate;
@@ -202,7 +212,9 @@ Net::Net(const TankIs &is) : Tank(is) {
   reach_ = (kMostPre + (is.swells ? kMostSwell : 0) + .1) * kRate + blurs + length_.back() + moves;
 }
 
-double Net::depth() const { return is_.swells ? is_.moves + amount_ * (kMotion - is_.moves) : is_.moves; }
+double Net::depth() const {
+  return is_.swells ? is_.moves + amount_ * (kMotion - is_.moves) : is_.moves;
+}
 
 void Net::plan(bool moved) {
   static const double share = 1 - std::exp(-kStep / (kTurns * kRate));
@@ -218,18 +230,22 @@ void Net::plan(bool moved) {
       energy += its.left * its.left / kLines;
     }
     // each blur dies in half of Decay at most, or a short one would never be heard
-    for (Blur &each : blurs_) each.gain = static_cast<float>(std::min(is_.blurred, std::pow(10, -3 * each.ms / (500 * seconds_))));
+    for (Blur &each : blurs_)
+      each.gain =
+          static_cast<float>(std::min(is_.blurred, std::pow(10, -3 * each.ms / (500 * seconds_))));
     double early = 0;
     for (const TankIs::Tap &each : is_.early) early += each.gain * each.gain;
     // what a click gives in all, so that every type and Decay is as loud
-    loudTo_ = static_cast<float>(fromDb(is_.trim) / std::sqrt(early + is_.through * is_.through + energy / (1 - energy) / kLines));
+    loudTo_ = static_cast<float>(fromDb(is_.trim) / std::sqrt(early + is_.through * is_.through +
+                                                              energy / (1 - energy) / kLines));
   }
   if (!started_) {
     left_ = leftTo_;
     opens_ = opensTo_;
     loud_ = loudTo_;
     depth_ = depth();
-    for (size_t k = 0; k < kLines; k++) fromTo_[k] = static_cast<float>(length_[k] + depth_ * std::sin(2 * kPi * phase_[k]));
+    for (size_t k = 0; k < kLines; k++)
+      fromTo_[k] = static_cast<float>(length_[k] + depth_ * std::sin(2 * kPi * phase_[k]));
   }
   depth_ += (depth() - depth_) * share;
   from_ = fromTo_;

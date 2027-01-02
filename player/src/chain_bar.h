@@ -23,23 +23,29 @@ class ChainBar : public juce::Component, private juce::Timer {
   void live(bool on);  // its lines move with the sound, where the theme has such
   void hear(double guitar, double passed);  // how loud it is, of the card's full scale
   juce::Point<float> plus() const;  // the middle of the +
-  juce::Rectangle<float> tab() const { return marked_ == kNothing ? juce::Rectangle<float>() : mark_.area; }  // round the chosen one; empty: none is
-  juce::Rectangle<float> plusBox() const { return juce::Rectangle<float>(44, 44).withCentre(plus()); }
+  // round the chosen one; empty: none is
+  juce::Rectangle<float> tab() const {
+    return marked_ == kNothing ? juce::Rectangle<float>() : mark_.area;
+  }
+  juce::Rectangle<float> plusBox() const {
+    return juce::Rectangle<float>(44, 44).withCentre(plus());
+  }
   struct Adds {
     juce::Rectangle<float> area;  // in the bar
     float way;  // how far open
   };
   std::function<Adds()> adds;  // the window that hangs from the +
-  std::function<std::optional<float>(int id)> fills;  // while a tile's colour runs in or out: how far down it reaches, in the bar
-  std::function<void()> marks;       // that has moved
-  std::function<void()> rests;       // every tile is in its place again, after one was dragged
-  bool tabMoves() const;             // the chosen one is being dragged, or gives way to one that is
+  // while a tile's colour runs in or out: how far down it reaches, in the bar
+  std::function<std::optional<float>(int id)> fills;
+  std::function<void()> marks;  // that has moved
+  std::function<void()> rests;  // every tile is in its place again, after one was dragged
+  bool tabMoves() const;  // the chosen one is being dragged, or gives way to one that is
   // Where something dragged over the bar would go: between two blocks, or over one; or the whole
   // chain gives way to it.
   struct Aim {
     enum What { nowhere, whole, between, over } what = nowhere;
     size_t place = 0;  // `between`: before this one
-    int id = 0;        // `over`
+    int id = 0;  // `over`
   };
   Aim aimAt(float x) const;
   static juce::Range<float> tileHigh();  // from its top to its foot, at its largest
@@ -60,11 +66,13 @@ class ChainBar : public juce::Component, private juce::Timer {
   Mark mark() const;  // as far as it is
   void swell();  // as far as it is
   float swelling(int id) const;  // how much larger than it is, 0 to Theme::kSwell
-  void place();                     // where the tiles go: at once, or while one is dragged and just after, they slide there
-  void lay();                       // the tiles where they are, one being dragged where the mouse is
-  bool slide();                     // a step further; false: all of them are there
+  // where the tiles go: at once, or while one is dragged and just after, they slide there
+  void place();
+  // the tiles where they are, one being dragged where the mouse is
+  void lay();
+  bool slide();  // a step further; false: all of them are there
   std::vector<Tile *> order() const;  // from the guitar on, the one dragged where it would go
-  void drag(Tile &tile, float x);   // its middle, across the bar
+  void drag(Tile &tile, float x);  // its middle, across the bar
   void drop(Tile &tile);
   float middle(size_t at) const { return kFirst + pitch_ * (static_cast<float>(at) + .5f); }
 
@@ -86,7 +94,7 @@ class ChainBar : public juce::Component, private juce::Timer {
   bool live_ = false;
   PassedOn passes_;  // how loud it is between two tiles
   int marked_ = kNothing;  // the one the mark is at, or on its way to (D-1068)
-  Mark mark_, left_;       // there, and where it set out from
+  Mark mark_, left_;  // there, and where it set out from
   double set_ = 0, gone_ = 1;  // when it set out, and how far it is, 0 to 1
 };
 

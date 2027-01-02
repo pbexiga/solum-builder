@@ -34,9 +34,11 @@ class CardChoices {
   juce::String driver() const;
   const juce::String &wrong() const { return wrong_; }  // with the last choice; empty: nothing
 
-  static juce::String nameOf(const juce::StringArray &channels, int which);  // an input's, in plain words
+  // an input's, in plain words
+  static juce::String nameOf(const juce::StringArray &channels, int which);
   static juce::String nameOf(const juce::BigInteger &outputs);
-  static juce::String alike(const juce::StringArray &cards, const juce::String &card);  // the same card's other half, or nothing
+  // the same card's other half, or nothing
+  static juce::String alike(const juce::StringArray &cards, const juce::String &card);
 
  private:
   void use(const juce::AudioDeviceManager::AudioDeviceSetup &setup);

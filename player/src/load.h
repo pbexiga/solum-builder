@@ -36,7 +36,8 @@ class Load {
     recent_ = std::max({second.worst, seconds_[1].worst, seconds_[2].worst});
     breaking_ = second.late + seconds_[1].late + seconds_[2].late;
     // breaking up without a pause, which also holds a core for longer than Linux lets it be held
-    if (second.late + seconds_[1].late >= kFew && second.lateFor + seconds_[1].lateFor >= kLost) over_ = true;
+    if (second.late + seconds_[1].late >= kFew && second.lateFor + seconds_[1].lateFor >= kLost)
+      over_ = true;
     samples_ += n;
     if (samples_ < static_cast<int>(kRate)) return;
     // crackling on: not one hiccup of the computer's, but second after second
@@ -48,8 +49,8 @@ class Load {
 
   // any thread
   double now() const { return now_; }
-  double worst() const { return worst_; }    // since startAgain
-  int late() const { return late_; }         // buffers that took longer than they last, since then
+  double worst() const { return worst_; }  // since startAgain
+  int late() const { return late_; }  // buffers that took longer than they last, since then
   double recent() const { return recent_; }  // the busiest of the last two or three seconds
   int breaking() const { return breaking_; }  // how many were late in them
   bool tooMuch() const { return over_ && !again_; }  // the sound is to stop, until startAgain
@@ -57,8 +58,8 @@ class Load {
 
  private:
   static constexpr double kSettle = 0.3;  // seconds `now` is an average of
-  static constexpr int kFew = 5;          // late buffers, and
-  static constexpr double kLost = 0.1;    // seconds they took together, in two seconds at most
+  static constexpr int kFew = 5;  // late buffers, and
+  static constexpr double kLost = 0.1;  // seconds they took together, in two seconds at most
   static constexpr int kCrackles = 3, kSeconds = 3;  // late ones a second, for so many in a row
 
   struct Second {

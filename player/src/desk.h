@@ -19,16 +19,19 @@ class Desk {
   virtual void turn(int id, size_t control, double place) = 0;
   // Anything else: `how`, then every part shows what became of it; or why it couldn't be.
   virtual void change(const std::function<void(Rig &)> &how) = 0;
-  virtual void switchOver(int id) = 0;  // its footswitch: bypassed, or on again; nothing for what can't be played
+  // its footswitch: bypassed, or on again; nothing for what can't be played
+  virtual void switchOver(int id) = 0;
   // The same as `change`, but what's wrong is thrown.
   virtual void attempt(const std::function<void(Rig &)> &how) = 0;
-  virtual int open() const = 0;  // the block chosen last, which the views follow: its id, kGuitar or kNothing
+  // the block chosen last, which the views follow: its id, kGuitar or kNothing
+  virtual int open() const = 0;
   virtual int marked() const = 0;  // the same, or kNothing when it was let go
   virtual void open(int id) = 0;
   virtual bool bare() const = 0;  // a box is photographed without its ground
-  virtual float inUse(int id) const = 0;  // whether it's the one chosen, 0 to 1 on the way from one to another
-  // A card's block or the guitar, clicked beside its chain: shown there for a moment, unless it's the one
-  // chosen. It isn't chosen by it, unless nothing is.
+  // whether it's the one chosen, 0 to 1 on the way from one to another
+  virtual float inUse(int id) const = 0;
+  // A card's block or the guitar, clicked beside its chain: shown there for a moment, unless it's
+  // the one chosen. It isn't chosen by it, unless nothing is.
   virtual void pointOut(int id) = 0;
   // A new block where its kind nearly always belongs, or, when the chain has its one amp or cab,
   // another in its place. Asks which; for a built-in one, whichever it is, all of those.
@@ -51,16 +54,21 @@ class Desk {
   virtual void pop(juce::PopupMenu menu, juce::Component &at) = 0;
   struct Wanted {
     juce::String title, pattern, folder;
-    juce::File first;        // the folder, or to save the file, to begin with; none: the last one's
+    juce::File first;  // the folder, or to save the file, to begin with; none: the last one's
     bool save = false, many = false;
   };
-  virtual void chooseFiles(const Wanted &wanted, std::function<void(const juce::Array<juce::File> &)> chosen) = 0;  // one or more
+  // one or more
+  virtual void chooseFiles(const Wanted &wanted,
+                           std::function<void(const juce::Array<juce::File> &)> chosen) = 0;
   void choose(const Wanted &wanted, std::function<void(const juce::File &)> chosen) {
-    chooseFiles(wanted, [chosen = std::move(chosen)](const juce::Array<juce::File> &files) { chosen(files[0]); });
+    chooseFiles(wanted, [chosen = std::move(chosen)](const juce::Array<juce::File> &files) {
+      chosen(files[0]);
+    });
   }
 };
 
-// What's always the same for a block, and another's is not: by its name, and how many of that name come before it.
+// What's always the same for a block, and another's is not: by its name, and how many of that name
+// come before it.
 inline juce::uint64 ownMark(const Rig &rig, const Entry &block) {
   juce::uint64 before = 0;
   for (const Entry &each : rig.blocks()) {

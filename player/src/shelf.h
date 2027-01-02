@@ -15,12 +15,14 @@ struct ShelfIs {
 
   juce::String many() const { return juce::String(folder).toLowerCase(); }
   juce::String pattern() const { return juce::String("*") + ending; }
-  juce::String lastFolder() const { return juce::String(one) + " folder"; }  // what the last one opened from is remembered by
+  // what the last one opened from is remembered by
+  juce::String lastFolder() const { return juce::String(one) + " folder"; }
 };
-inline constexpr ShelfIs kShelves[] = {{Shelf::presets, "Presets", ".solumpreset", "preset", "a preset"},
-                                       {Shelf::pedals, "Pedals", ".solum", "pedal", "a pedal"},
-                                       {Shelf::amps, "Amps", ".nam", "amp", "an amp"},
-                                       {Shelf::cabs, "Cabs", ".wav", "cab", "a cab"}};
+inline constexpr ShelfIs kShelves[] = {
+    {Shelf::presets, "Presets", ".solumpreset", "preset", "a preset"},
+    {Shelf::pedals, "Pedals", ".solum", "pedal", "a pedal"},
+    {Shelf::amps, "Amps", ".nam", "amp", "an amp"},
+    {Shelf::cabs, "Cabs", ".wav", "cab", "a cab"}};
 
 inline constexpr const ShelfIs &about(Shelf shelf) { return kShelves[static_cast<size_t>(shelf)]; }
 

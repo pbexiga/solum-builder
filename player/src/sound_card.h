@@ -43,7 +43,8 @@ class SoundCard : public Sheet, private juce::ChangeListener {
   int levelAt() const;  // where the guitar's level begins
 
   Cards &cards_;
-  juce::AudioDeviceManager &manager_;  // there for longer than `cards_`, when the player closes with this open
+  // there for longer than `cards_`, when the player closes with this open
+  juce::AudioDeviceManager &manager_;
   CardChoices choices_{cards_};
   const Does does_;
   double exact_;
@@ -53,7 +54,9 @@ class SoundCard : public Sheet, private juce::ChangeListener {
   std::unique_ptr<Several> buffer_, rate_;
   OneOf ways_;
   Knob level_;
-  OutMeter in_{"In", "Your guitar, as the sound card gives it. When it clips, turn the interface's gain down"};
+  OutMeter in_{
+      "In",
+      "Your guitar, as the sound card gives it. When it clips, turn the interface's gain down"};
   Words how_{{}, Theme::kText2, 12};
   juce::TextButton *close_, *test_;
 };

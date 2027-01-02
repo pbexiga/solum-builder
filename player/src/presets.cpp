@@ -5,22 +5,26 @@
 namespace player {
 namespace {
 
-const char *const kLast = "preset", *const kGlobal = "global amp and cab", *const kSeamless = "seamless",
-                  *const kFolder = "preset folder";
+const char *const kLast = "preset", *const kGlobal = "global amp and cab",
+                  *const kSeamless = "seamless", *const kFolder = "preset folder";
 
-juce::String quoted(const juce::String &name) { return name.isEmpty() ? juce::String("the new preset") : name; }
+juce::String quoted(const juce::String &name) {
+  return name.isEmpty() ? juce::String("the new preset") : name;
+}
 
 // The names of the amp and cab files in it.
 juce::String namesIn(const Package &holds) {
   juce::StringArray out;
   for (size_t k = 0; k < holds.files.size(); k++)
-    if (kindOf(holds, k) != "pedal" && holds.files[k].data != nullptr) out.add(holds.files[k].name());
+    if (kindOf(holds, k) != "pedal" && holds.files[k].data != nullptr)
+      out.add(holds.files[k].name());
   return out.joinIntoString(" and ");
 }
 
 // One shelf, whose folder is made the first time only.
 Library opened(juce::PropertiesFile &settings, const juce::File &folder, Shelf shelf) {
-  const juce::String made = shelf == Shelf::presets ? juce::String("library made") : about(shelf).many() + " made";
+  const juce::String made =
+      shelf == Shelf::presets ? juce::String("library made") : about(shelf).many() + " made";
   Library out(folder, shelf, settings.getValue(made) != folder.getFullPathName());
   if (!out.gone()) settings.setValue(made, folder.getFullPathName());
   return out;
@@ -28,10 +32,14 @@ Library opened(juce::PropertiesFile &settings, const juce::File &folder, Shelf s
 
 }  // namespace
 
-Presets::Presets(Desk &desk, Rig &rig, juce::PropertiesFile &settings, const juce::File &folder, const juce::File &own)
-    : desk_(desk), rig_(rig), settings_(settings), own_(own),
-      shelves_{opened(settings, folder, Shelf::presets), opened(settings, folder, Shelf::pedals), opened(settings, folder, Shelf::amps),
-               opened(settings, folder, Shelf::cabs)},
+Presets::Presets(Desk &desk, Rig &rig, juce::PropertiesFile &settings, const juce::File &folder,
+                 const juce::File &own)
+    : desk_(desk),
+      rig_(rig),
+      settings_(settings),
+      own_(own),
+      shelves_{opened(settings, folder, Shelf::presets), opened(settings, folder, Shelf::pedals),
+               opened(settings, folder, Shelf::amps), opened(settings, folder, Shelf::cabs)},
       session_(rig, library_) {}
 
 void Presets::begin() {
@@ -82,8 +90,10 @@ void Presets::remember() {
   if (now == pair_) return;
   pair_ = now;
   try {
-    if (pair.files.empty()) pairFile().deleteFile();
-    else writePreset(pairFile(), "Global", pair);
+    if (pair.files.empty())
+      pairFile().deleteFile();
+    else
+      writePreset(pairFile(), "Global", pair);
   } catch (const std::runtime_error &why) {
     sheets.tell("The global amp and cab weren't kept", why.what());
   }
@@ -94,7 +104,8 @@ void Presets::remember() {
 void Presets::leave(std::function<void()> then) {
   if (picking_ != nullptr) picking_->cancel();
   if (!session_.wouldLose()) return then();
-  if (asking_ != nullptr && asking_->getParentComponent() != nullptr) return;  // the window's closed twice
+  // the window's closed twice
+  if (asking_ != nullptr && asking_->getParentComponent() != nullptr) return;
   auto sheet = std::make_unique<Sheet>("Save the changes?", 420);
   asking_ = sheet.get();
   sheet->say("Something in " + quoted(session_.name()) + " isn't saved.");
@@ -137,7 +148,9 @@ void Presets::read(const juce::File &file) {
     return refresh();
   }
   if (lost.empty()) return play(preset, file, false);
-  auto sheet = std::make_unique<LostFiles>(desk_, preset, std::move(lost), [this, file](const Preset &answered) { play(answered, file, true); });
+  auto sheet = std::make_unique<LostFiles>(
+      desk_, preset, std::move(lost),
+      [this, file](const Preset &answered) { play(answered, file, true); });
   sheet->cancelled = [this] { sheets.closeLast(); };
   sheets.show(std::move(sheet));
 }
@@ -149,16 +162,22 @@ void Presets::play(const Preset &preset, const juce::File &from, bool answered) 
   } catch (const std::runtime_error &) {  // it can't be opened, which is said when it's tried
   }
   if (takes < 1) return start(preset, from, answered);
-  const auto percent = [](double share) { return juce::String(juce::roundToInt(100 * share)) + " %"; };
+  const auto percent = [](double share) {
+    return juce::String(juce::roundToInt(100 * share)) + " %";
+  };
   const Preset saver{preset.name, Rig::inSaver(preset.holds)};
   const bool helps = print(saver.holds) != print(preset.holds);
   auto sheet = std::make_unique<Sheet>("This preset won't keep up here", 440);
   sheet->mark(Theme::kWarning);
-  sheet->say("It would take " + percent(takes) + " of the time there is at worst, and the sound would break up." +
-             (helps ? " In CPU saver, about " + percent(desk_.wouldTake(saver.holds)) + "." : juce::String()) +
+  sheet->say("It would take " + percent(takes) +
+             " of the time there is at worst, and the sound would break up." +
+             (helps ? " In CPU saver, about " + percent(desk_.wouldTake(saver.holds)) + "."
+                    : juce::String()) +
              " The one you were playing is still on.");
-  if (helps) sheet->answer("Load in CPU saver", true, [this, saver, from] { start(saver, from, true); });
-  sheet->answer("Load anyway", false, [this, preset, from, answered] { start(preset, from, answered); });
+  if (helps)
+    sheet->answer("Load in CPU saver", true, [this, saver, from] { start(saver, from, true); });
+  sheet->answer("Load anyway", false,
+                [this, preset, from, answered] { start(preset, from, answered); });
   sheet->answer("Cancel", !helps, [this] { sheets.closeLast(); });
   sheet->cancelled = [this] { sheets.closeLast(); };
   sheets.show(std::move(sheet));
@@ -176,7 +195,8 @@ void Presets::start(const Preset &preset, const juce::File &from, bool answered)
   refresh();
 }
 
-// As they're listed under the favourites, which are in there too. None of them playing: the first or the last.
+// As they're listed under the favourites, which are in there too. None of them playing: the first
+// or the last.
 void Presets::step(int way) {
   std::vector<juce::File> all;
   const auto add = [&](const juce::String &group) {
@@ -187,8 +207,11 @@ void Presets::step(int way) {
   for (const juce::String &group : library_.groups()) add(group);
   if (all.empty()) return;
   const auto at = std::find(all.begin(), all.end(), session_.file());
-  const auto many = static_cast<int>(all.size()), now = at == all.end() ? (way > 0 ? -1 : 0) : static_cast<int>(at - all.begin());
-  if (const juce::File &next = all[static_cast<size_t>((now + way + many) % many)]; next != session_.file()) openPreset(next);
+  const auto many = static_cast<int>(all.size()),
+             now = at == all.end() ? (way > 0 ? -1 : 0) : static_cast<int>(at - all.begin());
+  if (const juce::File &next = all[static_cast<size_t>((now + way + many) % many)];
+      next != session_.file())
+    openPreset(next);
 }
 
 void Presets::newPreset() {
@@ -200,7 +223,8 @@ void Presets::newPreset() {
 }
 
 void Presets::openFile() {
-  desk_.choose({"Open a preset", juce::String("*") + kPresetEnding, kFolder, {}, false}, [this](const juce::File &file) { openPreset(file); });
+  desk_.choose({"Open a preset", juce::String("*") + kPresetEnding, kFolder, {}, false},
+               [this](const juce::File &file) { openPreset(file); });
 }
 
 void Presets::toggleList() {
@@ -226,10 +250,11 @@ void Presets::pick(Kind kind, int id) {
       return sheets.tell("There's no room", why.what());
     }
   for (Library &each : shelves_) each.refresh();
-  auto window = std::make_unique<PickBlock>(desk_, *this, kind, id, rig_.usualPlace(kind), [this](int kept) {
-    sheets.close(picking_);
-    desk_.open(kept);
-  });
+  auto window =
+      std::make_unique<PickBlock>(desk_, *this, kind, id, rig_.usualPlace(kind), [this](int kept) {
+        sheets.close(picking_);
+        desk_.open(kept);
+      });
   window->cancelled = [this] { sheets.close(picking_); };
   picking_ = window.get();
   sheets.show(std::move(window));
@@ -266,8 +291,10 @@ void Presets::use(Kind builtIn) {
 }
 
 void Presets::keepMenu(juce::PopupMenu &menu, Kind kind, const Source &source) {
-  if (library(shelfOf(kind)).holding(source) != nullptr) return menu.addItem("In your library", false, false, nullptr);
-  menu.addItem("Add to library", [this, kind, source] { attempt([&] { shelf(shelfOf(kind)).keep(source, {}); }); });
+  if (library(shelfOf(kind)).holding(source) != nullptr)
+    return menu.addItem("In your library", false, false, nullptr);
+  menu.addItem("Add to library",
+               [this, kind, source] { attempt([&] { shelf(shelfOf(kind)).keep(source, {}); }); });
 }
 
 // ---- saving ----
@@ -285,7 +312,9 @@ void Presets::saveThen(std::function<void()> then) {
   name.setInputRestrictions(kLongestName);
   name.setText(session_.name(), false);
   its.label("Group");
-  auto &group = its.row(std::make_unique<juce::TextButton>(session_.group().isEmpty() ? "No group" : session_.group()), 32);
+  auto &group = its.row(std::make_unique<juce::TextButton>(
+                            session_.group().isEmpty() ? "No group" : session_.group()),
+                        32);
   group.setTitle("Group");
   group.getProperties().set("list", true);
   const auto chosen = std::make_shared<juce::String>(session_.group());
@@ -303,7 +332,8 @@ void Presets::saveThen(std::function<void()> then) {
   const auto check = [this, &its, &name, &there, &yes, chosen] {
     const Library::Item *old = library_.called(name.getText(), *chosen);
     const bool other = old != nullptr && old->file != session_.file();
-    there.say(other ? "There's a preset called " + old->name + " here already. Saving replaces it." : juce::String());
+    there.say(other ? "There's a preset called " + old->name + " here already. Saving replaces it."
+                    : juce::String());
     yes.setButtonText(other ? "Replace" : "Save");
     yes.setEnabled(nameFrom(name.getText()).isNotEmpty());
     its.fit();
@@ -317,18 +347,32 @@ void Presets::saveThen(std::function<void()> then) {
   group.onClick = [this, &its, &group, chosen, put] {
     juce::PopupMenu menu;
     const juce::Component::SafePointer<Sheet> safe(&its);
-    const auto pick = [safe, put](const juce::String &to) { return [safe, put, to] { if (safe != nullptr) put(to); }; };
+    const auto pick = [safe, put](const juce::String &to) {
+      return [safe, put, to] {
+        if (safe != nullptr) put(to);
+      };
+    };
     menu.addItem("No group", true, chosen->isEmpty(), pick({}));
-    for (const juce::String &each : library_.groups()) menu.addItem(each, true, each == *chosen, pick(each));
+    for (const juce::String &each : library_.groups())
+      menu.addItem(each, true, each == *chosen, pick(each));
     menu.addSeparator();
-    menu.addItem("New group...", [this, safe, put] { newGroup(Shelf::presets, [safe, put](const juce::String &made) { if (safe != nullptr) put(made); }); });
+    menu.addItem("New group...", [this, safe, put] {
+      newGroup(Shelf::presets, [safe, put](const juce::String &made) {
+        if (safe != nullptr) put(made);
+      });
+    });
     desk_.pop(menu, group);
   };
 
-  if (rig_.global() && !rig_.blocks().empty() && !rig_.hasOwn(Kind::amp) && !rig_.hasOwn(Kind::cab) &&
+  if (rig_.global() && !rig_.blocks().empty() && !rig_.hasOwn(Kind::amp) &&
+      !rig_.hasOwn(Kind::cab) &&
       (rig_.first(Kind::amp) != nullptr || rig_.first(Kind::cab) != nullptr)) {
     juce::TextButton &use =
-        its.row(std::make_unique<Note>("You're hearing your global amp and cab. They aren't in this preset.", "Use in this preset"), 78).button;
+        its.row(std::make_unique<Note>(
+                    "You're hearing your global amp and cab. They aren't in this preset.",
+                    "Use in this preset"),
+                78)
+            .button;
     use.onClick = [this, &use] {
       juce::PopupMenu menu;
       useMenu(menu);
@@ -346,11 +390,13 @@ void Presets::exportFile(const juce::File &file) {
   if (its == nullptr) return;
   const ShelfIs &is = shelf(file).is();
   if (is.shelf == Shelf::presets) return sendPreset(file);
-  desk_.choose({"Export " + its->name, is.pattern(), "export folder", juce::File::getCurrentWorkingDirectory().getChildFile(file.getFileName()), true},
+  desk_.choose({"Export " + its->name, is.pattern(), "export folder",
+                juce::File::getCurrentWorkingDirectory().getChildFile(file.getFileName()), true},
                [this, file, ending = is.ending](const juce::File &to) {
                  attempt([&] {
                    const Source source = readSource(file);
-                   if (!withEnding(to, ending).replaceWithData(source.data->getData(), source.data->getSize()))
+                   if (!withEnding(to, ending)
+                            .replaceWithData(source.data->getData(), source.data->getSize()))
                      throw std::runtime_error("It couldn't be written there.");
                  });
                });
@@ -365,13 +411,15 @@ void Presets::sendPreset(const juce::File &file) {
     if (names.isEmpty()) {
       sheet->say("A copy of " + preset.name + ", with its pedals in it.");
     } else {
-      with = &sheet->tick("Include the amp and cab files", names + ". I'm responsible for their terms if I share them.");
+      with = &sheet->tick("Include the amp and cab files",
+                          names + ". I'm responsible for their terms if I share them.");
     }
     sheet->answer("Export...", true, [this, preset, with] {
       const bool files = with != nullptr && with->getToggleState();
       sheets.closeLast();
       const juce::String name = legalName(preset.name) + kPresetEnding;
-      desk_.choose({"Export " + preset.name, juce::String("*") + kPresetEnding, "export folder", juce::File::getCurrentWorkingDirectory().getChildFile(name), true},
+      desk_.choose({"Export " + preset.name, juce::String("*") + kPresetEnding, "export folder",
+                    juce::File::getCurrentWorkingDirectory().getChildFile(name), true},
                    [this, preset, files](const juce::File &to) {
                      attempt([&] {
                        Package holds = preset.holds;
@@ -396,10 +444,11 @@ void Presets::star(const juce::File &file, bool on) {
 void Presets::rename(const juce::File &file) {
   const Library::Item *its = shelf(file).find(file);
   if (its == nullptr) return;
-  sheets.name(juce::String("Rename ") + shelf(file).is().one, "Name", its->name, "Rename", [this, file](const juce::String &name) {
-    session_.moved(file, shelf(file).rename(file, name));
-    refresh();
-  });
+  sheets.name(juce::String("Rename ") + shelf(file).is().one, "Name", its->name, "Rename",
+              [this, file](const juce::String &name) {
+                session_.moved(file, shelf(file).rename(file, name));
+                refresh();
+              });
 }
 
 void Presets::doMove(const juce::File &file, const juce::String &group) {
@@ -411,9 +460,13 @@ void Presets::moveTo(const juce::File &file, juce::Component &at) {
   if (its == nullptr) return;
   juce::PopupMenu menu;
   menu.addItem("No group", true, its->group.isEmpty(), [this, file] { doMove(file, {}); });
-  for (const juce::String &each : shelf(file).groups()) menu.addItem(each, true, each == its->group, [this, file, each] { doMove(file, each); });
+  for (const juce::String &each : shelf(file).groups())
+    menu.addItem(each, true, each == its->group, [this, file, each] { doMove(file, each); });
   menu.addSeparator();
-  menu.addItem("New group...", [this, file] { newGroup(shelf(file).is().shelf, [this, file](const juce::String &made) { doMove(file, made); }); });
+  menu.addItem("New group...", [this, file] {
+    newGroup(shelf(file).is().shelf,
+             [this, file](const juce::String &made) { doMove(file, made); });
+  });
   desk_.pop(menu, at);
 }
 
@@ -421,69 +474,84 @@ void Presets::remove(const juce::File &file) {
   const Library::Item *its = shelf(file).find(file);
   if (its == nullptr) return;
   const bool playing = file == session_.file();
-  sheets.ask("Delete " + its->name + "?", juce::String("It goes to the trash.") + (playing ? " It plays on until you open another." : shelf(file).is().shelf == Shelf::presets ? "" : " Presets saved with it have their own copy."), "Delete",
-             [this, file] {
-               attempt([&] {
-                 shelf(file).remove(file);
-                 session_.follow();
-               });
-             });
+  sheets.ask(
+      "Delete " + its->name + "?",
+      juce::String("It goes to the trash.") + (playing ? " It plays on until you open another."
+                                               : shelf(file).is().shelf == Shelf::presets
+                                                   ? ""
+                                                   : " Presets saved with it have their own copy."),
+      "Delete", [this, file] {
+        attempt([&] {
+          shelf(file).remove(file);
+          session_.follow();
+        });
+      });
 }
 
 void Presets::import(Shelf on, const juce::String &group) {
   const ShelfIs &is = about(on);
-  desk_.chooseFiles({juce::String("Import ") + is.a, is.pattern(), is.shelf == Shelf::presets ? juce::String(kFolder) : is.lastFolder(), {}, false, true},
-                    [this, on, group](const juce::Array<juce::File> &files) {
-    juce::StringArray wrong;
-    juce::File last;
-    for (const juce::File &file : files) try {
-        if (on != Shelf::presets) Rig::check(kindOn(on), readSource(file));
-        last = shelf(on).import(file, group);
-      } catch (const std::runtime_error &why) {
-        wrong.add((files.size() > 1 ? file.getFileName() + ": " : juce::String()) + why.what());
-      }
-    refresh();
-    if (window_ != nullptr && last != juce::File()) {
-      window_->choose(last);
-      window_->reveal();
-    }
-    if (wrong.isEmpty()) return;
-    constexpr int kSaid = 8;
-    const int more = wrong.size() - kSaid;
-    if (more > 0) {
-      wrong.removeRange(kSaid, more);
-      wrong.add("And " + juce::String(more) + " more.");
-    }
-    sheets.tell(files.size() == 1 ? "It isn't imported" : "Some weren't imported", wrong.joinIntoString("\n"));
-  });
+  desk_.chooseFiles(
+      {juce::String("Import ") + is.a,
+       is.pattern(),
+       is.shelf == Shelf::presets ? juce::String(kFolder) : is.lastFolder(),
+       {},
+       false,
+       true},
+      [this, on, group](const juce::Array<juce::File> &files) {
+        juce::StringArray wrong;
+        juce::File last;
+        for (const juce::File &file : files) try {
+            if (on != Shelf::presets) Rig::check(kindOn(on), readSource(file));
+            last = shelf(on).import(file, group);
+          } catch (const std::runtime_error &why) {
+            wrong.add((files.size() > 1 ? file.getFileName() + ": " : juce::String()) + why.what());
+          }
+        refresh();
+        if (window_ != nullptr && last != juce::File()) {
+          window_->choose(last);
+          window_->reveal();
+        }
+        if (wrong.isEmpty()) return;
+        constexpr int kSaid = 8;
+        const int more = wrong.size() - kSaid;
+        if (more > 0) {
+          wrong.removeRange(kSaid, more);
+          wrong.add("And " + juce::String(more) + " more.");
+        }
+        sheets.tell(files.size() == 1 ? "It isn't imported" : "Some weren't imported",
+                    wrong.joinIntoString("\n"));
+      });
 }
 
 void Presets::newGroup(Shelf on, std::function<void(const juce::String &)> made) {
-  sheets.name("New group", "Name", {}, "Make it", [this, on, made = std::move(made)](const juce::String &name) {
-    const juce::StringArray before = shelf(on).groups();
-    shelf(on).addGroup(name);
-    for (const juce::String &each : shelf(on).groups())
-      if (!before.contains(each)) made(each);
-    refresh();
-  });
+  sheets.name("New group", "Name", {}, "Make it",
+              [this, on, made = std::move(made)](const juce::String &name) {
+                const juce::StringArray before = shelf(on).groups();
+                shelf(on).addGroup(name);
+                for (const juce::String &each : shelf(on).groups())
+                  if (!before.contains(each)) made(each);
+                refresh();
+              });
 }
 
 void Presets::groupMenu(Shelf on, const juce::String &group, juce::Component &at) {
   juce::PopupMenu menu;
   // the one that's playing may be in it
   menu.addItem("Rename group...", [this, on, group] {
-    sheets.name("Rename group", "Name", group.fromLastOccurrenceOf("/", false, false), "Rename", [this, on, group](const juce::String &name) {
-      shelf(on).renameGroup(group, name);
-      session_.follow();
-      refresh();
-    });
+    sheets.name("Rename group", "Name", group.fromLastOccurrenceOf("/", false, false), "Rename",
+                [this, on, group](const juce::String &name) {
+                  shelf(on).renameGroup(group, name);
+                  session_.follow();
+                  refresh();
+                });
   });
   menu.addItem("Delete group", [this, on, group] {
-    sheets.ask("Delete the group " + group + "?", "Its " + about(on).many() + " stay, out of any group.", "Delete", [this, on, group] {
-      attempt([&] { shelf(on).removeGroup(group); });
-      session_.follow();  // even when it failed: some may have moved
-      refresh();
-    });
+    sheets.ask("Delete the group " + group + "?",
+               "Its " + about(on).many() + " stay, out of any group.", "Delete", [this, on, group] {
+                 attempt([&] { shelf(on).removeGroup(group); });
+                 session_.follow();  // even when it failed: some may have moved
+                 refresh();
+               });
   });
   desk_.pop(menu, at);
 }

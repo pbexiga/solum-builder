@@ -17,7 +17,9 @@ class Gate : public Block, public Listener {
   enum { classic, threshold, decay, classicThreshold, classicDecay, kControls };
   static std::vector<Control> controls();
   // Which of its thresholds or decays (`threshold`, `decay`) is heard, by where its controls are.
-  static size_t heard(const std::vector<Control> &controls, size_t which) { return controls.at(classic).at > .5 ? which + 2 : which; }
+  static size_t heard(const std::vector<Control> &controls, size_t which) {
+    return controls.at(classic).at > .5 ? which + 2 : which;
+  }
 
   explicit Gate(const std::vector<Control> &controls);
 
@@ -30,8 +32,8 @@ class Gate : public Block, public Listener {
 
   bool open() const { return shown_; }  // any thread
 
-  // Listen: it listens for about two seconds, and then has a threshold a little above the loudest it
-  // heard.
+  // Listen: it listens for about two seconds, and then has a threshold a little above the loudest
+  // it heard.
   void learn() override { listened_ = 0; }
   void forget() override { listened_ = -1; }
   double learning() const override;
@@ -41,7 +43,7 @@ class Gate : public Block, public Listener {
  private:
   struct Way {
     std::atomic<double> closes{0};  // volts
-    std::atomic<double> falls{0};   // what it's multiplied by each sample, closing
+    std::atomic<double> falls{0};  // what it's multiplied by each sample, closing
   };
   double loudest(const double *x, int n);  // of these, without what's too low to be heard
   void listen();
@@ -50,14 +52,14 @@ class Gate : public Block, public Listener {
   std::array<Way, 2> ways_;
   std::atomic<bool> classic_{false}, shown_{false};
   std::atomic<int> listened_{-1};  // samples; under 0: it isn't learning
-  std::atomic<double> most_{0};    // volts, the loudest of them
+  std::atomic<double> most_{0};  // volts, the loudest of them
   // the audio thread's
-  double slow_ = 0;               // what's too low to be heard, a card's offset too
-  double level_ = 0;              // volts: the last peak, held and then falling
-  int held_ = 0;                  // samples it's still held for
+  double slow_ = 0;  // what's too low to be heard, a card's offset too
+  double level_ = 0;  // volts: the last peak, held and then falling
+  int held_ = 0;  // samples it's still held for
   bool open_ = false;
-  double gain_ = 0, from_ = 0;    // `from_`: where it began to open
-  double rise_ = 0;               // how far it has opened, 0 to 1
+  double gain_ = 0, from_ = 0;  // `from_`: where it began to open
+  double rise_ = 0;  // how far it has opened, 0 to 1
   std::array<double, kBlock + 1> gains_{};  // the last run's, after the one before it
 };
 

@@ -7,8 +7,8 @@
 namespace player {
 
 // How loud it is going into a block and coming out of it, on its card, to match one with the other:
-// two bars, each with a mark at its peaks, and a line at the most to go by (`Rig::most`), amber once
-// a peak passes it. No figures: volts say little of a digital block (D-1052).
+// two bars, each with a mark at its peaks, and a line at the most to go by (`Rig::most`), amber
+// once a peak passes it. No figures: volts say little of a digital block (D-1052).
 class InOut : public juce::Component, public juce::SettableTooltipClient {
  public:
   explicit InOut(const juce::String &line);  // what the line is
@@ -25,7 +25,9 @@ class InOut : public juce::Component, public juce::SettableTooltipClient {
     float loud = 0, peak = 0, line = 0;
   };
   struct Bar {
-    Moving part{[this](juce::Graphics &g, juce::Rectangle<float>) { themeOf(part).level(g, area, at.loud, at.peak, at.line); }};
+    Moving part{[this](juce::Graphics &g, juce::Rectangle<float>) {
+      themeOf(part).level(g, area, at.loud, at.peak, at.line);
+    }};
     One at;
     juce::Rectangle<float> area;  // its line is a little longer
     void place(juce::Rectangle<float> where);

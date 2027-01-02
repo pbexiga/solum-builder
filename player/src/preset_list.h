@@ -13,7 +13,8 @@ class PresetDesk : public LibraryDesk {
  public:
   virtual const Session &session() const = 0;
   virtual void openPreset(const juce::File &file) = 0;
-  virtual void use(const juce::File &file) = 0;  // a preset is opened; anything else goes in the chain
+  // a preset is opened; anything else goes in the chain
+  virtual void use(const juce::File &file) = 0;
   virtual void use(Kind builtIn) = 0;  // in the chain
   virtual bool hasReverb() const = 0;  // the chain, already
   virtual void newPreset() = 0;
@@ -22,7 +23,8 @@ class PresetDesk : public LibraryDesk {
   virtual void openLibrary() = 0;
 };
 
-// Under the preset's name. It lies over everything, so a click anywhere else closes it; so does Esc.
+// Under the preset's name. It lies over everything, so a click anywhere else closes it; so does
+// Esc.
 class PresetList : public juce::Component {
  public:
   explicit PresetList(PresetDesk &desk);
@@ -39,7 +41,8 @@ class PresetList : public juce::Component {
   PresetDesk &desk_;
   Line find_{"Find a preset", "Find a preset"};
   Rows rows_;
-  juce::TextButton new_{"New"}, saveAs_{"Save as..."}, file_{"Open file..."}, library_{"Library..."};
+  juce::TextButton new_{"New"}, saveAs_{"Save as..."}, file_{"Open file..."},
+      library_{"Library..."};
   juce::Rectangle<int> sheet_;
 };
 

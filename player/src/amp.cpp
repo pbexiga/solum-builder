@@ -66,8 +66,10 @@ std::vector<Control> Amp::controls() {
   on.kind = "toggle";
   on.positions = {"On", "Off"};
   // -40 to 20: the builder's own (TRIM_DB)
-  std::vector<Control> out = {level("input", "Input", -40, 20), level("output", "Output", -40, 20), on};
-  for (const Slider &each : kSliders) out.push_back(level(each.ref, each.name, -kSliderDb, kSliderDb));
+  std::vector<Control> out = {level("input", "Input", -40, 20), level("output", "Output", -40, 20),
+                              on};
+  for (const Slider &each : kSliders)
+    out.push_back(level(each.ref, each.name, -kSliderDb, kSliderDb));
   return out;
 }
 
@@ -83,10 +85,14 @@ Amp::Amp(const juce::MemoryBlock &capture, const std::vector<Control> &controls)
 Amp::~Amp() = default;
 
 void Amp::set(size_t control, double place) {
-  if (control == input) in_.set(fromDb(place) / fullScaleVolts(dbu_));
-  else if (control == output) out_.set(fromDb(place) * fullScaleVolts(kDefaultDbu));
-  else if (control == eqSwitch) eq_.setFlat(place > 0.5);
-  else eq_.setDb(control - firstBand, place);
+  if (control == input)
+    in_.set(fromDb(place) / fullScaleVolts(dbu_));
+  else if (control == output)
+    out_.set(fromDb(place) * fullScaleVolts(kDefaultDbu));
+  else if (control == eqSwitch)
+    eq_.setFlat(place > 0.5);
+  else
+    eq_.setDb(control - firstBand, place);
 }
 
 void Amp::process(double *x, int n) {

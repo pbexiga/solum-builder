@@ -1,5 +1,5 @@
-// The middle of a noise gate's card: whether it's open, and Listen (D-1048). It looks by itself, many
-// times a second, as the lamp goes with the playing.
+// The middle of a noise gate's card: whether it's open, and Listen (D-1048). It looks by itself,
+// many times a second, as the lamp goes with the playing.
 #pragma once
 #include "learner.h"
 #include "sheets.h"

@@ -19,8 +19,8 @@ namespace player {
 // The sound where a block takes it and leaves it.
 struct Lead {
   double *x;
-  int times;    // samples for each one at the player's rate: 1, or 2 where the chain is doubled
-  int way;      // which of the chain's two ways this is
+  int times;  // samples for each one at the player's rate: 1, or 2 where the chain is doubled
+  int way;  // which of the chain's two ways this is
   bool prompt;  // its filters
   const double *guitar;  // as it came into the chain, at the player's rate
 };
@@ -29,7 +29,10 @@ struct Lead {
 class Slot {
  public:
   Slot(std::shared_ptr<Block> what, bool heard, std::shared_ptr<Slot> before = nullptr)
-      : block(std::move(what)), heard_(heard), from_(std::move(before)), steps_(block->turnsOnly() || (block->doubled() && !block->plugged()) ? 0 : 2) {}
+      : block(std::move(what)),
+        heard_(heard),
+        from_(std::move(before)),
+        steps_(block->turnsOnly() || (block->doubled() && !block->plugged()) ? 0 : 2) {}
 
   const std::shared_ptr<Block> block;
 
@@ -38,13 +41,16 @@ class Slot {
   bool heard() const { return heard_; }
   // Whether that's a block it's still taking over from.
   bool leaving(const Block *what) const {
-    for (const Slot *each = this; !each->across_ && each->from_ != nullptr; each = each->from_.get())
+    for (const Slot *each = this; !each->across_ && each->from_ != nullptr;
+         each = each->from_.get())
       if (each->from_->block.get() == what) return true;
     return false;
   }
-  void tidy() { if (across_) from_.reset(); }  // lets go of the one it has taken over from
+  void tidy() {
+    if (across_) from_.reset();
+  }  // lets go of the one it has taken over from
   double share() const { return share_; }  // of the time there is, that it takes; any thread
-  double took() const { return took_; }    // seconds, the last time; for whoever plays it
+  double took() const { return took_; }  // seconds, the last time; for whoever plays it
 
  private:
   friend class Chain;
@@ -58,14 +64,17 @@ class Slot {
   void fade(const Lead *leads, int count, const double *news, int n);
   void play(const Lead &lead, int n, bool may);
   void feed(const Lead &lead, int n);  // its block
-  // What its block takes from there, at the block's own rate. `guitar`: what it `hear`s, if plugged.
+  // What its block takes from there, at the block's own rate. `guitar`: what it `hear`s, if
+  // plugged.
   void take(const Lead &lead, const double *guitar, double *out, int n);
   void give(const Lead &lead, const double *x, int n);
   void add(const Lead &lead, const double *x, int n);  // by a block that `adds`
   bool rests();  // that block is idle; when it no longer is, what the steps held is from long ago
   void playBoth(const Lead *leads, const double *news, int n);
   bool doubled() const;  // whether what it plays, or is to, needs the chain to be
-  void clearSteps(int way) { if (!steps_.empty()) steps_[static_cast<size_t>(way)].clear(); }
+  void clearSteps(int way) {
+    if (!steps_.empty()) steps_[static_cast<size_t>(way)].clear();
+  }
   void settle();  // to how it'll be once every fade is over
   bool silent() const { return mix_ <= 0; }
   bool replaces(const Slot *other) const;
@@ -78,13 +87,14 @@ class Slot {
   // plugged in; one for each way.
   std::vector<Doubler> steps_;
   bool leaving_ = false, begun_ = false, may_ = false;
-  // What a run does is settled as it begins, so it's the same in however many pieces it's worked out.
+  // What a run does is settled as it begins, so it's the same in however many pieces it's worked
+  // out.
   bool quiet_ = false;  // nobody hears it
   bool rested_ = false;
   bool comes_ = false;  // its share grows, or stays whole; else it falls
-  int mix_ = 0;       // its share, against what goes past it: of kFadeSamples, so that it's exact
+  int mix_ = 0;  // its share, against what goes past it: of kFadeSamples, so that it's exact
   double cross_ = 0;  // of the block, against the one it takes over from
-  int silence_ = 0;   // samples of it still to be played after it went quiet
+  int silence_ = 0;  // samples of it still to be played after it went quiet
   double took_ = 0;
   std::atomic<double> share_{0};
 };
@@ -97,7 +107,8 @@ struct Stretch {
   bool any() const { return last >= first; }
   bool holds(int slot) const { return slot >= first && slot <= last; }
   bool operator==(const Stretch &other) const {
-    return any() ? first == other.first && last == other.last && prompt == other.prompt : !other.any();
+    return any() ? first == other.first && last == other.last && prompt == other.prompt
+                 : !other.any();
   }
 };
 
@@ -113,8 +124,9 @@ class Chain {
   // then one that's only in this one fades in; to move a block, give it a new slot.
   void setSlots(Slots slots);
   // Everything at once, for another preset. `dip`: the old one fades out and then the new one in,
-  // so a slot may be in both. `seamless`: they play together for kWarm + kFade, at the cost of both,
-  // with no gap; no slot may be in both. A preset asked for while one is coming takes its place.
+  // so a slot may be in both. `seamless`: they play together for kWarm + kFade, at the cost of
+  // both, with no gap; no slot may be in both. A preset asked for while one is coming takes its
+  // place.
   enum class How { dip, seamless };
   void setAll(Slots slots, double guitar, double volumeDb, How how);
   void tidy();  // frees what's no longer played; call it now and then
@@ -126,17 +138,18 @@ class Chain {
   void setGuitarLevel(double gain) { levels_->guitar.set(gain); }  // its volume, loading nothing
   void setVolume(double db) { levels_->volume.set(fromDb(db) / fullScaleVolts(kDefaultDbu)); }
 
-  // The filters where it's doubled: `prompt`, or every frequency in step. Any thread; it fades over.
+  // The filters where it's doubled: `prompt`, or every frequency in step. Any thread; it fades
+  // over.
   void setPrompt(bool on) { prompt_ = on; }
   int latency() const { return wirings_[0].latency(prompt_); }  // samples, once up and back
 
-  // The global EQ, after every preset and its volume (D-1054). Any thread turns it by its `set`; as it
-  // is here it changes nothing.
+  // The global EQ, after every preset and its volume (D-1054). Any thread turns it by its `set`; as
+  // it is here it changes nothing.
   Eq output{Eq::controls()};
 
-  // How loud it has been, for the window: the guitar as the sound card gives it and what the card is
-  // to be given, both of its full scale (`out` can pass 1, where it's cut); and what goes into each
-  // block that's watched and comes out of it, in volts.
+  // How loud it has been, for the window: the guitar as the sound card gives it and what the card
+  // is to be given, both of its full scale (`out` can pass 1, where it's cut); and what goes into
+  // each block that's watched and comes out of it, in volts.
   struct Side {
     Peak peak;
     Loudness loudness;
@@ -182,11 +195,15 @@ class Chain {
     void settle(const Slots &slots, bool prompt);
     void look(const Slots &slots, bool prompt);  // before each run: is another way wanted?
     bool changing() const { return changed_ >= 0; }
-    bool ends(int slot) const { const Stretch &its = ways_[now_].stretch; return its.any() && (slot == its.first || slot == its.last); }
+    bool ends(int slot) const {
+      const Stretch &its = ways_[now_].stretch;
+      return its.any() && (slot == its.first || slot == its.last);
+    }
     bool readyFor(int slot) const { return !changing() && ways_[now_].stretch.holds(slot); }
     void follow(const Slots &from, const Slots &to);  // the same way through another list
     void begin(const double *x, int n);
-    void stage(const Slots &slots, int slot, int at, int n, Watched *watched);  // `watched`: null when it isn't
+    // `watched`: null when it isn't
+    void stage(const Slots &slots, int slot, int at, int n, Watched *watched);
     void end(double *x, int n);
     int latency(bool prompt) const { return ways_[0].ends.latency(prompt); }
 
@@ -210,7 +227,8 @@ class Chain {
   void cross(double *x, int n);
   void arrive();  // `line_` is what plays now
 
-  static constexpr int kWarm = static_cast<int>(kRate * .04);  // what a new line hears before it's heard
+  // what a new line hears before it's heard
+  static constexpr int kWarm = static_cast<int>(kRate * .04);
 
   std::atomic<bool> prompt_{true};
   Gain volts_{fullScaleVolts(kDefaultDbu)}, mute_{1};
@@ -219,11 +237,11 @@ class Chain {
   std::shared_ptr<Levels> heard_ = levels_;
   std::array<Wiring, 2> wirings_;
   size_t wired_ = 0;  // the one of what plays; the other is for what takes over
-  Line line_;      // taking over; once it has, what it took over from, to give back
+  Line line_;  // taking over; once it has, what it took over from, to give back
   bool crossing_ = false;
   int crossed_ = 0;  // samples since it began
   Slots playing_, coming_;  // `coming_`: once taken over, what was played, to give back
-  bool waiting_ = false;    // `coming_` waits for a slot of `playing_` to fade out
+  bool waiting_ = false;  // `coming_` waits for a slot of `playing_` to fade out
   bool started_ = false;
   Team *team_ = nullptr;
   int threads_ = 1, piece_ = kBlock;

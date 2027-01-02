@@ -1,6 +1,6 @@
-// The window to choose a block by ear: a pedal, an amp or a cab, the library's or a file from anywhere,
-// or one of the built-in ones, which come from no file. What's
-// clicked plays at once in the chain, and Cancel brings back what was there (D-1034).
+// The window to choose a block by ear: a pedal, an amp or a cab, the library's or a file from
+// anywhere, or one of the built-in ones, which come from no file. What's clicked plays at once in
+// the chain, and Cancel brings back what was there (D-1034).
 #pragma once
 #include "built_in.h"
 #include "desk.h"
@@ -11,8 +11,10 @@ namespace player {
 
 class PickBlock : public Sheet, private juce::Timer {
  public:
-  // For block `id`, or with 0 a new one at `place`. With a built-in `kind`, any of those. `kept`: told its id, once it stays.
-  PickBlock(Desk &desk, LibraryDesk &library, Kind kind, int id, size_t place, std::function<void(int)> kept);
+  // For block `id`, or with 0 a new one at `place`. With a built-in `kind`, any of those. `kept`:
+  // told its id, once it stays.
+  PickBlock(Desk &desk, LibraryDesk &library, Kind kind, int id, size_t place,
+            std::function<void(int)> kept);
   void refresh() { list_.refresh(); }
 
   void cancel() override;
@@ -20,7 +22,10 @@ class PickBlock : public Sheet, private juce::Timer {
   void begin() override;
   void resized() override;
   void paint(juce::Graphics &g) override;
-  bool keyPressed(const juce::KeyPress &key) override { return (builtIn(kind_) ? builtIns_.keyPressed(key) : list_.keyPressed(key)) || Sheet::keyPressed(key); }
+  bool keyPressed(const juce::KeyPress &key) override {
+    return (builtIn(kind_) ? builtIns_.keyPressed(key) : list_.keyPressed(key)) ||
+           Sheet::keyPressed(key);
+  }
 
  private:
   void hear(const juce::File &file);

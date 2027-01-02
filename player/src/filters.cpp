@@ -8,8 +8,8 @@
 namespace player {
 namespace {
 
-constexpr int kTurnEvery = 4;     // samples between a gliding band's steps
-constexpr double kThere = 1e-4;   // of a decibel, or of an octave
+constexpr int kTurnEvery = 4;  // samples between a gliding band's steps
+constexpr double kThere = 1e-4;  // of a decibel, or of an octave
 
 Control cut(const char *ref, const char *name, double low, double high, double off) {
   Control out;
@@ -22,7 +22,8 @@ Control cut(const char *ref, const char *name, double low, double high, double o
   return out;
 }
 
-double offOf(Band::Shape cut) { return std::log2(cut == Band::lowCut ? kLowCutOff : kHighCutOff); }  // in octaves
+// in octaves
+double offOf(Band::Shape cut) { return std::log2(cut == Band::lowCut ? kLowCutOff : kHighCutOff); }
 
 }  // namespace
 
@@ -37,7 +38,8 @@ Filters::Filters(const std::vector<Band> &bands) : bands_(bands.begin(), bands.e
 void Filters::setHertz(size_t band, double hertz) { bands_.at(band).toOctave = std::log2(hertz); }
 void Filters::setDb(size_t band, double db) { bands_.at(band).toDb = db; }
 
-void Filters::Section::shape(Band::Shape shape, double octave, double db, double width, double now) {
+void Filters::Section::shape(Band::Shape shape, double octave, double db, double width,
+                             double now) {
   constexpr double kCut = std::numbers::sqrt2;  // Butterworth's, 1 / Q
   // a cut comes in over its first tenth of an octave, so it has no step where it's switched off
   constexpr double kIn = 0.1;
@@ -93,8 +95,11 @@ void Filters::glide(Each &each, double now, int samples) {
     if (!started_ || std::abs(at - to) < kThere) at = to;
     return true;
   };
-  const bool hertz = towards(each.octave, flat_ && each.shape != Band::bell ? offOf(each.shape) : each.toOctave.load()), db = towards(each.db, flat_ ? 0.0 : each.toDb.load());
-  if (hertz || db || !started_) each.section.shape(each.shape, each.octave, each.db, each.width, now);
+  const bool hertz = towards(each.octave, flat_ && each.shape != Band::bell ? offOf(each.shape)
+                                                                            : each.toOctave.load()),
+             db = towards(each.db, flat_ ? 0.0 : each.toDb.load());
+  if (hertz || db || !started_)
+    each.section.shape(each.shape, each.octave, each.db, each.width, now);
 }
 
 void Filters::clear() {
@@ -105,7 +110,8 @@ void Filters::clear() {
 bool Filters::moves(const Each &each) const {
   const bool flat = flat_;
   const double octave = flat && each.shape != Band::bell ? offOf(each.shape) : each.toOctave.load();
-  return !juce::exactlyEqual(each.octave, octave) || !juce::exactlyEqual(each.db, flat ? 0.0 : each.toDb.load());
+  return !juce::exactlyEqual(each.octave, octave) ||
+         !juce::exactlyEqual(each.db, flat ? 0.0 : each.toDb.load());
 }
 
 void Filters::process(double *x, int n) {

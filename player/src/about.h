@@ -1,4 +1,5 @@
-// The window behind About, in Advanced: what this is, its version, its keys and whose work is in it (D-1081).
+// The window behind About, in Advanced: what this is, its version, its keys and whose work is in it
+// (D-1081).
 #pragma once
 #include <memory>
 #include <vector>

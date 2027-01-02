@@ -14,8 +14,8 @@ struct EqView {
   static EqView read(const juce::var &from, EqView otherwise);
 };
 
-// The built-in EQ: a low cut, three bands and a high cut, and a level after them (D-1049). The global
-// EQ, after every preset, is another one of these.
+// The built-in EQ: a low cut, three bands and a high cut, and a level after them (D-1049). The
+// global EQ, after every preset, is another one of these.
 class Eq : public Block {
  public:
   // What a new one has, in this order: it changes nothing.
@@ -29,9 +29,16 @@ class Eq : public Block {
     size_t db;  // kControls: none
     bool cuts() const { return db == kControls; }
   };
-  static constexpr std::array<Handle, 5> kBands{{{"Low cut", lowCut, kControls}, {"Low", lowHz, lowDb}, {"Mid", midHz, midDb}, {"High", highHz, highDb}, {"High cut", highCut, kControls}}};
+  static constexpr std::array<Handle, 5> kBands{{{"Low cut", lowCut, kControls},
+                                                 {"Low", lowHz, lowDb},
+                                                 {"Mid", midHz, midDb},
+                                                 {"High", highHz, highDb},
+                                                 {"High cut", highCut, kControls}}};
 
-  explicit Eq(const std::vector<Control> &controls) : filters_(bands(controls)), level_(fromDb(controls.at(level).at)) { filters_.setFlat(controls.at(flat).at > .5); }
+  explicit Eq(const std::vector<Control> &controls)
+      : filters_(bands(controls)), level_(fromDb(controls.at(level).at)) {
+    filters_.setFlat(controls.at(flat).at > .5);
+  }
 
   void process(double *x, int n) override {
     filters_.process(x, n);

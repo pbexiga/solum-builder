@@ -35,7 +35,7 @@ class Computer {
  public:
   struct Use {
     bool known = false;
-    double cpu = 0;            // of all its cores, since the last look
+    double cpu = 0;  // of all its cores, since the last look
     double used = 0, all = 0;  // memory, in GB
   };
   Use look();

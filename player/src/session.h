@@ -9,16 +9,19 @@ namespace player {
 
 class Session {
  public:
-  enum class Mark { none, changed, neverSaved, elsewhere };  // `elsewhere`: played, but not in the library
+  // `elsewhere`: played, but not in the library
+  enum class Mark { none, changed, neverSaved, elsewhere };
 
   Session(Rig &rig, Library &library) : rig_(rig), library_(library) { settle(); }
 
   const juce::String &name() const { return name_; }  // empty: a new one
-  const juce::File &file() const { return file_; }    // none: never saved
+  const juce::File &file() const { return file_; }  // none: never saved
   juce::String group() const;
-  bool saveable() const { return file_ != juce::File() && library_.holds(file_); }  // without asking for a name
+  // without asking for a name
+  bool saveable() const { return file_ != juce::File() && library_.holds(file_); }
   Mark mark() const;
-  bool changed(const juce::File &file) const { return file == file_ && mark() == Mark::changed; }  // the one that's playing
+  // the one that's playing
+  bool changed(const juce::File &file) const { return file == file_ && mark() == Mark::changed; }
   bool wouldLose() const;  // something, if another took its place
 
   // They throw std::runtime_error with a message to show, having changed nothing.

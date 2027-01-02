@@ -14,9 +14,14 @@ namespace player {
 class Words : public juce::Component {
  public:
   explicit Words(const juce::String &words, Theme::Tone colour = Theme::kText2, float size = 13)
-      : colour_(colour), size_(size) { say(words); }
+      : colour_(colour), size_(size) {
+    say(words);
+  }
   void say(const juce::String &words);
-  void tint(Theme::Tone colour) { colour_ = colour; repaint(); }
+  void tint(Theme::Tone colour) {
+    colour_ = colour;
+    repaint();
+  }
   juce::String said() const { return words_; }
   void centre() { centred_ = true; }
   void keepToOneLine() { oneLine_ = true; }  // cut short with dots when there's no room
@@ -57,7 +62,8 @@ class Line : public juce::TextEditor {
   void resized() override;
   void lookAndFeelChanged() override;
   bool keyPressed(const juce::KeyPress &key) override {  // up and down are the list's under it
-    return !key.isKeyCode(juce::KeyPress::upKey) && !key.isKeyCode(juce::KeyPress::downKey) && TextEditor::keyPressed(key);
+    return !key.isKeyCode(juce::KeyPress::upKey) && !key.isKeyCode(juce::KeyPress::downKey) &&
+           TextEditor::keyPressed(key);
   }
 
  private:
@@ -70,7 +76,8 @@ class Sheet : public juce::Component {
   Sheet(const juce::String &title, int width);
 
   // Rows, from the top. `high` 0: as high as its words need.
-  template <class Part> Part &row(std::unique_ptr<Part> part, int high = 0, int under = kBetween, int in = 0) {
+  template <class Part>
+  Part &row(std::unique_ptr<Part> part, int high = 0, int under = kBetween, int in = 0) {
     Part &out = *part;
     addRow(std::move(part), high, under, in);
     return out;
@@ -81,7 +88,10 @@ class Sheet : public juce::Component {
     row(std::make_unique<Words>(more, Theme::kText2, 12), 0, kBetween, 27);
     return out;
   }
-  Words &label(const juce::String &words) { return row(std::make_unique<Words>(words, Theme::kText2, 12), 0, 5); }  // of the row under it
+  // of the row under it
+  Words &label(const juce::String &words) {
+    return row(std::make_unique<Words>(words, Theme::kText2, 12), 0, 5);
+  }
   // At the bottom, the first the furthest right; the `main` one is Enter's.
   juce::TextButton &answer(const juce::String &words, bool main, std::function<void()> pressed);
   juce::TextButton &aside(const juce::String &words, std::function<void()> pressed);  // at the left
@@ -92,7 +102,9 @@ class Sheet : public juce::Component {
   void attempt(const std::function<void()> &how);
 
   virtual void begin();  // the keyboard to where it's wanted
-  virtual void cancel() { if (cancelled) cancelled(); }  // Esc
+  virtual void cancel() {
+    if (cancelled) cancelled();
+  }  // Esc
   std::function<void()> cancelled;
   virtual void fit();  // its size, by what's in it
   // Where it hangs from the top, so far from the right; none: it's in the middle.
@@ -135,26 +147,36 @@ class Sheets : public juce::Component {
   void close(const juce::Component *sheet);  // it, and those over it
   void closeLast();
   bool any() const { return !sheets_.empty(); }
-  bool has(const juce::Component *sheet) const { return std::any_of(sheets_.begin(), sheets_.end(), [&](const auto &each) { return each.get() == sheet; }); }
+  bool has(const juce::Component *sheet) const {
+    return std::any_of(sheets_.begin(), sheets_.end(),
+                       [&](const auto &each) { return each.get() == sheet; });
+  }
   std::function<void()> changed;  // one came or went
-  Sheet *hanging() const { return sheets_.size() == 1 && sheets_[0]->hung() ? sheets_[0].get() : nullptr; }  // the only one, if it does
-  Sheet *last() const { return sheets_.empty() ? nullptr : sheets_.back().get(); }  // the one in front
-  void paintCovered(juce::Graphics &g);  // those under the last, which aren't shown while it's there
+  // the only one, if it does
+  Sheet *hanging() const {
+    return sheets_.size() == 1 && sheets_[0]->hung() ? sheets_[0].get() : nullptr;
+  }
+  // the one in front
+  Sheet *last() const { return sheets_.empty() ? nullptr : sheets_.back().get(); }
+  // those under the last, which aren't shown while it's there
+  void paintCovered(juce::Graphics &g);
 
   // What went wrong, with nothing to choose.
   void tell(const juce::String &title, const juce::String &words);
   // A question with an answer beside Cancel.
-  void ask(const juce::String &title, const juce::String &words, const juce::String &yes, std::function<void()> then);
+  void ask(const juce::String &title, const juce::String &words, const juce::String &yes,
+           std::function<void()> then);
   // Asks for a name. `done` may refuse it, with words to show.
-  void name(const juce::String &title, const juce::String &label, const juce::String &now, const juce::String &yes,
-            std::function<void(const juce::String &)> done);
+  void name(const juce::String &title, const juce::String &label, const juce::String &now,
+            const juce::String &yes, std::function<void(const juce::String &)> done);
 
   void resized() override;
   void mouseDown(const juce::MouseEvent &e) override;  // beside one that hangs: it's closed
   void childBoundsChanged(juce::Component *) override { resized(); }
 
  private:
-  std::vector<std::unique_ptr<Sheet>> sheets_, closed_;  // `closed_`: not freed at once, as it may be asking
+  // `closed_`: not freed at once, as it may be asking
+  std::vector<std::unique_ptr<Sheet>> sheets_, closed_;
   juce::Component::SafePointer<juce::Component> before_;  // had the keyboard
 };
 

@@ -288,8 +288,6 @@ class Theme : public juce::LookAndFeel_V4 {
   // the chain's first
   void guitar(juce::Graphics &g, juce::Point<float> centre, float swelling, bool clips,
               bool over) const;
-  // round the block a file would take the place of
-  void aimed(juce::Graphics &g, juce::Rectangle<float> area) const;
   void star(juce::Graphics &g, juce::Rectangle<float> area, bool on) const;
   // its button, lamp and word
   virtual void mute(juce::Graphics &g, juce::Point<float> centre, bool on, bool over,

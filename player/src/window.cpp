@@ -30,13 +30,6 @@ void leaveFocus(juce::Component &in) {
   }
 }
 
-// What a file dragged in is; none of them: null.
-std::optional<Kind> kindOf(const juce::File &file) {
-  const std::optional<Shelf> shelf = shelfOf(file);
-  if (!shelf || *shelf == Shelf::presets) return {};
-  return kindOn(*shelf);
-}
-
 }  // namespace
 
 // ---- the line along the bottom ----
@@ -1185,7 +1178,7 @@ void Main::change(const std::function<void(Rig &)> &how) {
   try {
     attempt(how);
   } catch (const std::runtime_error &why) {
-    presets_.sheets.tell("That didn't work", why.what());
+    presets_.sheets.refused("That didn't work", why);
   }
 }
 
@@ -1220,15 +1213,9 @@ void Main::pointOut(int id) {
     chain_.pointOut(id);
 }
 
-void Main::put(Kind kind, const juce::File &file, size_t place) {
-  change([&](Rig &rig) {
-    letGo_ = false;
-    open_ = rig.add(kind, file, place);
-    if (kind == Kind::pedal) shown_ = open_;
-  });
-}
-
 void Main::add(Kind kind) {
+  if (paired(kind) && rig().waiting(kind) != nullptr)
+    return change([kind](Rig &rig) { rig.makePlace(kind); });
   if (const Entry *old = rig().first(kind); old != nullptr && paired(kind)) return replace(old->id);
   presets_.pick(kind, 0);
 }
@@ -1326,13 +1313,7 @@ void Main::menu(int id, juce::Component &at) {
     presets_.keepMenu(menu, its->kind, its->source);
   if (its->kind == Kind::pedal && its->source.data != nullptr)
     menu.addItem("Export pedal...", [this, source = its->source] {
-      choose({"Save " + source.name(), about(Shelf::pedals).pattern(),
-              about(Shelf::pedals).lastFolder(),
-              juce::File::getCurrentWorkingDirectory().getChildFile(source.called), true},
-             [this, source](const juce::File &file) {
-               if (!file.replaceWithData(source.data->getData(), source.data->getSize()))
-                 presets_.sheets.tell("That didn't work", "The pedal couldn't be saved there.");
-             });
+      presets_.exportSource(source, source.name(), about(Shelf::pedals));
     });
   if (!builtIn(its->kind)) menu.addItem("Replace...", [this, id] { replace(id); });
   if (!paired(its->kind) && its->kind != Kind::reverb && its->problem.isEmpty())
@@ -1493,68 +1474,6 @@ void Main::walk(int way) {
   if (at == all.end()) return open(kGuitar);
   const auto many = static_cast<int>(all.size());
   open(all[static_cast<size_t>((static_cast<int>(at - all.begin()) + way + many) % many)]);
-}
-
-// ---- files dragged in ----
-
-bool Main::isInterestedInFileDrag(const juce::StringArray &files) {
-  const juce::File file(files[0]);
-  return !presets_.sheets.any() &&
-         (file.hasFileExtension(kPresetEnding) || kindOf(file).has_value());
-}
-
-ChainBar::Aim Main::aimAt(const juce::File &file, juce::Point<int> at) const {
-  using Aim = ChainBar::Aim;
-  const std::optional<Kind> kind = kindOf(file);
-  if (!kind) return {Aim::whole, 0, 0};
-  if (*kind != Kind::pedal) {
-    const Entry *old = rig().first(*kind);
-    return old != nullptr ? Aim{Aim::over, 0, old->id}
-                          : Aim{Aim::between, rig().usualPlace(*kind), 0};
-  }
-  const juce::Point<int> in = chain_.getLocalPoint(this, at);
-  if (!chain_.getLocalBounds().contains(in)) {
-    if (file != aimed_) {  // it's read once, not at each move of the mouse
-      aimed_ = file;
-      aimedTypes_ = {};
-      try {
-        aimedTypes_ = readPedal(readSource(file).data->toString()).types;
-      } catch (const std::runtime_error &) {  // said when it's dropped
-      }
-    }
-    return {Aim::between, rig().usualPlace(Kind::pedal, aimedTypes_), 0};
-  }
-  const Aim aim = chain_.aimAt(static_cast<float>(in.x));
-  const Entry *over = rig().find(aim.id);
-  if (aim.what != Aim::over || (over != nullptr && over->kind == Kind::pedal)) return aim;
-  // only a pedal gives way to a pedal
-  return {Aim::between, static_cast<size_t>(over - rig().blocks().data()), 0};
-}
-
-void Main::aim(const ChainBar::Aim &at, const juce::File &file) {
-  const std::optional<Kind> kind = at.what == ChainBar::Aim::nowhere ? std::nullopt : kindOf(file);
-  chain_.show(at);
-  amp_.aim(kind == Kind::amp);
-  cab_.aim(kind == Kind::cab);
-}
-
-void Main::fileDragMove(const juce::StringArray &files, int x, int y) {
-  aim(aimAt(juce::File(files[0]), {x, y}), juce::File(files[0]));
-}
-
-void Main::filesDropped(const juce::StringArray &files, int x, int y) {
-  const juce::File file(files[0]);
-  const ChainBar::Aim at = aimAt(file, {x, y});
-  aim({}, {});
-  adding_.open(false);
-  presets_.list.open(false);
-  const std::optional<Kind> kind = kindOf(file);
-  if (!kind) return presets_.openPreset(file);
-  if (at.what != ChainBar::Aim::over) return put(*kind, file, at.place);
-  presets_.sheets.ask(
-      "Replace " + rig().find(at.id)->name + "?",
-      file.getFileNameWithoutExtension() + " takes its place.", "Replace",
-      [this, id = at.id, file] { change([&](Rig &rig) { rig.replace(id, file); }); });
 }
 
 }  // namespace player

@@ -4,10 +4,10 @@ namespace player {
 namespace {
 
 // What the one called that is plugged into now, by PipeWire or PulseAudio: "analog-output-speaker",
-// "[In] Mic1".
+// "[In] Mic1". It's given a second: the window waits for it, and a sound server can hang.
 juce::String portOf(const char *kind, const juce::String &name) {
   juce::ChildProcess ask;
-  if (!ask.start(juce::StringArray{"pactl", "--format=json", "list", kind},
+  if (!ask.start(juce::StringArray{"timeout", "1", "pactl", "--format=json", "list", kind},
                  juce::ChildProcess::wantStdOut))
     return {};
   const juce::String said = ask.readAllProcessOutput();

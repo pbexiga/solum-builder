@@ -231,6 +231,17 @@ def test_one_that_cant_take_cpu_saver_plays_in_high_fidelity(
     assert np.array_equal(played(tmp_path, clip(), own), usual)
 
 
+def test_the_chains_quality_leaves_one_that_cant_take_it_playing(
+    sim: Simulator, tmp_path: Path
+) -> None:
+    """It isn't made again, which would start it from rest in the middle of a note."""
+    ts = pedal(sim, "ts808", tmp_path)
+    file = changed_file(ts["file"], tmp_path / "high.solum", cpu_saver=False)
+    events = [{"at": 0.5, "do": "quality", "block": 0, "to": "cpu saver"}]
+    ours = played(tmp_path, held(), rig(tmp_path, file, events=events))
+    assert np.array_equal(ours, played(tmp_path, held(), rig(tmp_path, file)))
+
+
 def test_quality_is_the_chains_or_the_pedals_own(sim: Simulator, tmp_path: Path) -> None:
     volts = through_pedal(sim, "ts808", guitar(), LIGHT)
     volts = through_pedal(sim, "proco-rat", volts)

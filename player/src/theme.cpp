@@ -178,11 +178,6 @@ void Theme::guitar(juce::Graphics &g, juce::Point<float> centre, float swelling,
   ring(6.5f, kText);
 }
 
-void Theme::aimed(juce::Graphics &g, juce::Rectangle<float> area) const {
-  g.setColour(colour(kHigh));
-  g.drawRoundedRectangle(area.reduced(1), manner.small - 1, 2);
-}
-
 void Theme::star(juce::Graphics &g, juce::Rectangle<float> area, bool on) const {
   juce::Path star;
   star.addStar(area.getCentre().translated(0, .5f), 5, area.getWidth() * .21f, area.getWidth() / 2);

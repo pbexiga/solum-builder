@@ -11,7 +11,7 @@ A whole chain, as solum-player plays it: its blocks and how they're set, the gui
 
 Unpacked, the stream is: 4 bytes, the length of `preset.json`; it, UTF-8, 1 MB at most; then the files that are inside, one straight after the other in `files`' order. All the files together are 128 MB at most.
 
-A preset whose checksum doesn't match, or that isn't exactly so inside, is refused as damaged. One with a higher format number is refused as newer. The checksum isn't a lock: it finds a file that broke on its way.
+A preset whose checksum doesn't match, or that isn't exactly so inside, is refused as damaged. One with a higher format number, a kind of block the player doesn't know or a pedal that's too new for it is refused whole, as made with a newer version (D-1087). The checksum isn't a lock: it finds a file that broke on its way.
 
 ## `preset.json`
 
@@ -24,7 +24,7 @@ A preset whose checksum doesn't match, or that isn't exactly so inside, is refus
 | `blocks` | in order, 16 at most: below |
 | `files` | below |
 
-**A block** has its `kind` (`pedal`, `amp`, `cab`, `eq`, `gate`, `delay` or `reverb`), `on`, `controls` (each knob's and switch's place by its `ref`) and `file`: its place in `files`, 0 the first. The same file used twice is there once. A pedal also has `bypass` (`true` or `buffered`) and `quality` (`default`, `high fidelity` or `cpu saver`). An EQ, a gate, a delay and a reverb have no file. **An amp or a cab without `file`** is only a place: where the global one stands with this preset (D-1030).
+**A block** has its `kind` (`pedal`, `amp`, `cab`, `eq`, `gate`, `delay` or `reverb`), `on`, `controls` (each knob's and switch's place by its `ref`) and `file`: its place in `files`, 0 the first. The same file used twice is there once. A pedal also has `bypass` (`true` or `buffered`) and `quality` (`default`, `high fidelity` or `cpu saver`). An EQ, a gate, a delay and a reverb have no file. **An amp or a cab without `file`** is only a place: where the global one stands with this preset (D-1030, D-1085). It counts as one of the 16.
 
 **An amp's `controls`:** `input` and `output` in dB, `eq` (its switch: 0 on, 1 off) and its sliders in dB, `eq 80`, `eq 240`, `eq 750`, `eq 2200` and `eq 6600`. **A cab's:** `level` in dB, `low cut` and `high cut` in hertz, off at 20 and 20000. One that isn't there is as it starts: flat, off (D-1032).
 
@@ -44,4 +44,4 @@ A preset whose checksum doesn't match, or that isn't exactly so inside, is refus
 
 **A file that isn't inside** is looked for at its `place`, then in the preset's own folder, then in the library's (`Pedals`, `Amps`, `Cabs`), by its size and checksum. One with its name and other contents isn't taken for it: the person chooses.
 
-What a player doesn't know in `preset.json` it passes over, and drops when the preset is saved again.
+Any change to this format takes a new number ([presets.md](presets.md#changing-the-format)).

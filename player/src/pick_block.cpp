@@ -1,6 +1,7 @@
 #include "pick_block.h"
 
 #include "art.h"
+#include "newer.h"
 #include "wav.h"
 
 namespace player {
@@ -46,6 +47,8 @@ PickBlock::PickBlock(Desk &desk, LibraryDesk &library, Kind kind, int id, size_t
   else
     foot_ = "Goes in where it does best. Drag it along the chain afterwards.";
   setTitle(title_);
+  opensLatest(latest_);
+  addChildComponent(latest_);
 
   find_.onTextChange = [this] { list_.find(find_.getText()); };
   list_.empty = "No " + shelf.many() +
@@ -105,6 +108,7 @@ void PickBlock::back() {
 void PickBlock::hear(const juce::File &file) {
   stopTimer();
   wrong_ = {};
+  bool newer = false;
   try {
     Source source = readSource(file);
     if (was_.isNotEmpty() && source.checksum == was_)
@@ -116,9 +120,11 @@ void PickBlock::hear(const juce::File &file) {
       });
   } catch (const std::runtime_error &why) {
     wrong_ = why.what();
+    newer = dynamic_cast<const Newer *>(&why) != nullptr;
     name_ = file.getFileNameWithoutExtension();
     back();
   }
+  latest_.setVisible(newer);
   list_.choose(file);
   show();
 }
@@ -218,6 +224,7 @@ void PickBlock::resized() {
   const int foot = high - kFoot, right = wide - 18, adds = old_ == 0 ? 58 : 82;
   add_->setBounds(right - adds, foot + 15, adds, 30);
   cancel_->setBounds(right - adds - 8 - 74, foot + 15, 74, 30);
+  latest_.setBounds(side + 20, foot - 46, kSideWide - 40, 30);
   builtIns_.setBounds(1, kHead + 10, side - 1, foot - kHead - 10);
   list_.setBounds(0, kHead + 10, side, foot - kHead - 10);
   list_.place({1, 0, kGroupsWide - 1, list_.getHeight()},

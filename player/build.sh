@@ -26,7 +26,11 @@ fetch() {  # fetch URL FOLDER SHA256: the release unpacked in $WORK/FOLDER, unle
     echo "$2 isn't the file expected (checksum); nothing was built. Run it again." >&2
     exit 1
   }
-  tar -xzf "$WORK/$2.tar.gz" -C "$WORK"
+  # beside it first: one that's interrupted isn't taken for whole the next time
+  rm -rf "$WORK/unpacking"
+  mkdir "$WORK/unpacking"
+  tar -xzf "$WORK/$2.tar.gz" -C "$WORK/unpacking"
+  mv "$WORK/unpacking/$2" "$WORK/$2"
 }
 fetch "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.tar.gz" \
   "JUCE-$JUCE_VERSION" "$JUCE_SHA256"

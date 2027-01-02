@@ -4,6 +4,8 @@
 #include <stdexcept>
 
 #include "json.h"
+#include "newer.h"
+#include "solum_engine.h"
 
 namespace player {
 namespace {
@@ -34,11 +36,6 @@ PedalFile read(const juce::var &from) {
   out.name = json::text(from, "name");
   for (const juce::var &type : json::list(from, "type")) out.types.add(type.toString());
   out.circuit = from["circuit"]["id"].toString();
-  const juce::StringArray engine =
-      juce::StringArray::fromTokens(from["engine"].toString(), ".", "");
-  if (engine.size() != 2) throw json::Damaged();
-  out.major = engine[0].getIntValue();
-  out.minor = engine[1].getIntValue();
   out.elements = json::text(from, "elements");
   if (from["input"].isString()) out.input = json::text(from, "input");
   out.output = json::text(from, "output");
@@ -54,12 +51,6 @@ PedalFile read(const juce::var &from) {
 }
 
 }  // namespace
-
-size_t PedalFile::controlCalled(const juce::String &wanted) const {
-  size_t k = 0;
-  while (k < controls.size() && controls[k].name != wanted) k++;
-  return k;
-}
 
 // By hand: written again as a whole, its ohms could come out rounded.
 std::string renamedPedal(const juce::String &json, const juce::String &name) {
@@ -94,6 +85,18 @@ static void checkCount(const PedalFile &pedal) {
         " at most. In Solum Builder, put fixed resistors in place of some, and write it again.");
 }
 
+// By the engine's own rule (engine/README.md, The version): one of the same first number plays what
+// was written for it or for one before. Looked at first, as a newer list may look damaged here.
+static void checkEngine(const juce::String &version) {
+  const juce::StringArray its = juce::StringArray::fromTokens(version, ".", "");
+  const int major = its[0].getIntValue(), minor = its[1].getIntValue();
+  if (major > SOLUM_ENGINE_MAJOR || (major == SOLUM_ENGINE_MAJOR && minor > SOLUM_ENGINE_MINOR))
+    throw Newer("This pedal");
+  if (its.size() != 2 || major < SOLUM_ENGINE_MAJOR)
+    throw std::runtime_error(
+        "This pedal was written for an older engine. Write it again from Solum Builder.");
+}
+
 PedalFile readPedal(const juce::String &json) {
   const juce::var from = juce::JSON::parse(json);
   const juce::String format = from["format"].toString();
@@ -105,8 +108,8 @@ PedalFile readPedal(const juce::String &json) {
     throw std::runtime_error(
         "This isn't a pedal for solum-player. Write one with: "
         "solum live circuit.json --player pedal.solum");
-  if (static_cast<int>(from["version"]) > kVersion)
-    throw std::runtime_error("This pedal file is for a newer solum-player. Update the player.");
+  if (static_cast<int>(from["version"]) > kVersion) throw Newer("This pedal");
+  checkEngine(from["engine"].toString());
   PedalFile out;
   try {
     out = read(from);

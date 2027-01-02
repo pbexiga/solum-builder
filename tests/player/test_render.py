@@ -246,7 +246,14 @@ def test_files_it_cant_play_are_refused_in_plain_english(sim: Simulator, tmp_pat
     odd.write_text(json.dumps(pedal | {"switches": None}))
     assert "is damaged" in refused(tmp_path, f"--pedal={odd}")
     odd.write_text(json.dumps(pedal | {"version": 2}))
-    assert "for a newer solum-player" in refused(tmp_path, f"--pedal={odd}")
+    assert "made with a newer version" in refused(tmp_path, f"--pedal={odd}")
+    major, minor = (int(each) for each in pedal["engine"].split("."))
+    # a newer engine's list may hold what this one would take for damage
+    for engine in (f"{major}.{minor + 1}", f"{major + 1}.0"):
+        odd.write_text(json.dumps(pedal | {"engine": engine, "elements": "?"}))
+        assert "made with a newer version" in refused(tmp_path, f"--pedal={odd}")
+    odd.write_text(json.dumps(pedal | {"engine": f"{major - 1}.9"}))
+    assert "written for an older engine" in refused(tmp_path, f"--pedal={odd}")
     odd.write_text(json.dumps(pedal | {"format": "solum-player pedal"}))
     assert "Write it again from its circuit" in refused(tmp_path, f"--pedal={odd}")
     pedal["elements"] += "Z Z1 in 0 1\n"

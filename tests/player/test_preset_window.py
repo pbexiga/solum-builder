@@ -456,12 +456,69 @@ def test_the_global_pair_is_kept_and_no_preset_is_changed(
     assert not me.enabled("Save")
 
 
+def test_on_global_a_preset_without_an_amp_is_asked_about_once(
+    me: Player, chain: list[Json], other: Path
+) -> None:
+    """When it's switched on; the next ones say so in the card. A cab is never asked for when the
+    pair has none: the capture may have one in it."""
+    me.start("--press=Global", *from_file(other), blocks=chain)
+    me.start("--press=Preset", *save_as("Lead"), blocks=chain[:1])
+    said = me.start("--press=Global")
+    assert "Your global amp plays in the place of the preset's own" in me.words()
+    assert {"Add it", "Not now"} <= set(me.buttons())
+    assert said["heard"] == ["Ibanez TS808 Tube Screamer"] and not me.enabled("Save")
+    said = me.start("--press=Preset", "--press=Global", "--press=Add it")
+    assert said["heard"] == ["Ibanez TS808 Tube Screamer", "global Tweed"]
+    assert me.enabled("Save") and kinds(said) == ["pedal", "amp"]
+    me.start()
+    assert "Add it" not in me.buttons() and "Add" in me.buttons()  # the card's
+    said = me.start("--press=Add the global amp")
+    assert said["heard"] == ["Ibanez TS808 Tube Screamer", "global Tweed"]
+    out = ["--pick=Remove", "--menu=Tweed"]
+    said = me.start("--press=Add the global amp", *out)
+    assert said["heard"] == ["Ibanez TS808 Tube Screamer"] and kinds(said) == ["pedal"]
+    said = me.start("--press=Add the global amp")  # it's still the global one
+    assert said["heard"] == ["Ibanez TS808 Tube Screamer", "global Tweed"]
+
+
+def test_the_global_ones_are_named_and_cleared_in_advanced(
+    me: Player, chain: list[Json], other: Path
+) -> None:
+    me.start("--press=Global", *from_file(other), blocks=chain)
+    me.start("--press=Preset", "--press=Advanced", blocks=chain)  # on Preset too
+    assert {"Amp: Tweed", "Cab: None"} <= set(names(me.parts, "text"))
+    clear = ["--press=Advanced", "--press=Clear the global amp"]
+    said = me.start("--press=Preset", *clear, blocks=chain)
+    assert "Amp: None" in names(me.parts, "text")
+    assert said["heard"] == ["Ibanez TS808 Tube Screamer", "Plexi", "V30"]
+    said = me.start("--press=Global", blocks=chain)  # for good: and the preset's own is silent
+    assert said["heard"] == ["Ibanez TS808 Tube Screamer"]
+    # what's added to the empty card is the global one again
+    said = me.start(*from_file(other), blocks=chain)
+    assert said["heard"] == ["Ibanez TS808 Tube Screamer", "global Tweed"]
+
+
+def test_a_pedal_thats_too_new_says_where_to_get_the_latest(
+    stocked: Player, files: dict[str, Path], tmp_path: Path
+) -> None:
+    newer = tmp_path / "newer.solum"
+    newer.write_text(json.dumps(json.loads(files["pedal"].read_text()) | {"engine": "99.0"}))
+    stocked.start(f"--file={newer}", *LIBRARY, "--press=Pedals", "--press=Import...")
+    assert "made with a newer version. Update Solum Player" in stocked.words()
+    assert "Get the latest version" in stocked.buttons()
+    pick = ["--press=Add a block", "--press=Pedal: A .solum file from Solum Builder"]
+    stocked.start(f"--file={newer}", *pick, "--press=From a file...")
+    assert "Get the latest version" in stocked.buttons() and not stocked.enabled("Add")
+
+
 def test_use_in_this_preset_offered_when_saving(me: Player, other: Path, chain: list[Json]) -> None:
     me.start("--press=Global", *from_file(other), blocks=chain[:1])
+    place = "--press=Add the global amp"
     note = "You're hearing your global amp and cab. They aren't in this preset."
-    me.start("--save", blocks=chain[:1])
+    me.start(place, "--save", blocks=chain[:1])
     assert note in me.words()
-    said = me.start("--save", "--pick=This amp", "--press=Use in this preset", blocks=chain[:1])
+    said = me.start(place, "--save", "--pick=This amp", "--press=Use in this preset",
+                    blocks=chain[:1])  # fmt: skip
     assert said["menus"] == ["This amp|-This cab|-Both"]
     assert kinds(said) == ["pedal", "amp"]
     me.start("--save", blocks=chain)  # it has its own
@@ -489,31 +546,15 @@ def test_seamless_is_remembered(me: Player) -> None:
     assert ticked()
 
 
-def test_dragged_in(stocked: Player, chain: list[Json], files: dict[str, Path]) -> None:
-    """A preset opens; a pedal goes where it's let go, or takes the place of the one under it."""
-    out = stocked.presets / "Rhythm.solumpreset"
-    stocked.start(f"--drop={out}:600,400")
-    assert "Rhythm" in stocked.buttons()
-    fuzz, over, after = files["fuzz"], "166,100", "231,100"
-    said = stocked.start(f"--drop={fuzz}:{after}")
-    assert said["heard"] == ["Ibanez TS808 Tube Screamer", "Fuzz Face (AC128)"]
-    said = stocked.start(f"--drop={fuzz}:101,100")
-    assert said["heard"] == ["Fuzz Face (AC128)", "Ibanez TS808 Tube Screamer"]
-    said = stocked.start(f"--drop={fuzz}:{over}")
-    assert said["heard"] == ["Ibanez TS808 Tube Screamer"]
-    assert "Replace" in stocked.buttons()
-    said = stocked.start(f"--drop={fuzz}:{over}", "--press=Replace")
-    assert said["heard"] == ["Fuzz Face (AC128)"]
-    said = stocked.start(f"--drop={files['cab']}:600,400", f"--drop={files['amp']}:600,400")
-    assert said["heard"] == ["Ibanez TS808 Tube Screamer", "Plexi", "V30"]
-
-
 def test_a_pedal_saved_out_of_a_preset_is_the_same_file(
     stocked: Player, files: dict[str, Path], tmp_path: Path
 ) -> None:
     out = tmp_path / "out.solum"
     stocked.start(f"--file={out}", "--pick=Export pedal...", "--press=More")
     assert out.read_bytes() == files["pedal"].read_bytes()
+    # typed without its ending, as the other exports are
+    stocked.start(f"--file={tmp_path / 'plain'}", "--pick=Export pedal...", "--press=More")
+    assert (tmp_path / "plain.solum").read_bytes() == files["pedal"].read_bytes()
 
 
 @pytest.mark.parametrize("size", [(1100, 670), (1920, 1080)])

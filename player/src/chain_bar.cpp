@@ -518,32 +518,6 @@ void ChainBar::drop(Tile &tile) {
 
 juce::Range<float> ChainBar::tileHigh() { return {kWire - kTile / 2, kWire + kTile / 2}; }
 
-ChainBar::Aim ChainBar::aimAt(float x) const {
-  const float along = (x - kFirst) / pitch_, count = static_cast<float>(tiles_.size());
-  const float at = std::floor(juce::jlimit(0.0f, count, along)), in = along - at;
-  if (along >= 0 && at < count && in > .25f && in < .75f)
-    return {Aim::over, 0, tiles_[static_cast<size_t>(at)]->id};
-  return {Aim::between, static_cast<size_t>(juce::jlimit(0.0f, count, std::round(along))), 0};
-}
-
-void ChainBar::show(const Aim &aim) {
-  aim_ = aim;
-  repaint();
-}
-
-void ChainBar::paintOverChildren(juce::Graphics &g) {
-  if (aim_.what == Aim::nowhere) return;
-  const Theme &theme = themeOf(*this);
-  g.setColour(theme.colour(Theme::kHigh));
-  if (aim_.what == Aim::whole) g.drawRect(getLocalBounds().toFloat().reduced(1), 2);
-  if (aim_.what == Aim::between)
-    g.fillRoundedRectangle(kFirst + pitch_ * static_cast<float>(aim_.place) - 1.5f, 12, 3, 66,
-                           1.5f);
-  for (const auto &tile : tiles_)
-    if (aim_.what == Aim::over && tile->id == aim_.id)
-      theme.aimed(g, tile->getBounds().toFloat().withTrimmedTop(9).withTrimmedBottom(3));
-}
-
 void ChainBar::paint(juce::Graphics &g) {
   const Theme &theme = themeOf(*this);
   theme.band(g, getLocalBounds().toFloat());

@@ -2,7 +2,7 @@
 
 ## Advanced
 
-![Advanced: quality, cores, Low latency, Seamless preset changes and the themes](img/advanced.png)
+![Advanced: quality, the global amp and cab, cores, Low latency, Seamless preset changes and the themes](img/advanced.png)
 
 **Saved with the preset:**
 
@@ -10,6 +10,7 @@
 
 **Kept on this computer:**
 
+- **Global amp and cab**: which they are, and **Clear** for none. See [One amp and cab for every preset](amps-and-cabs.md#one-amp-and-cab-for-every-preset).
 - **Processor cores**: leave it at **Automatic**. See [Cores](load-and-delay.md#cores).
 - **Low latency**, on at first: pedals in high fidelity add 0.06 ms of delay instead of 0.65. The very highest treble, above 10 kHz, arrives a touch later than the rest. Turn it off if you're recording and will blend the sound with a clean track of the same guitar: every frequency is then delayed exactly the same.
 - **Seamless preset changes**, off at first: two presets cross over with no gap. For that moment both are worked out, so a heavy chain may crackle.

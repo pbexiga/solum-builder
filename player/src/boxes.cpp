@@ -40,7 +40,7 @@ void Box::refresh() {
                     ? window.grey(used)
                     : window.painted(art::lookOf(*block), block->on, used));
   const juce::String now = block == nullptr
-                               ? juce::String()
+                               ? juce::String(waits() != nullptr ? "waits" : "")
                                : juce::String(block->id) + "/" + block->source.checksum +
                                      block->source.called + "/" + block->problem +
                                      (block->global ? "/global" : "");
@@ -49,9 +49,6 @@ void Box::refresh() {
     build(block);
     resized();
   }
-  setTooltip(block == nullptr || block->instead.isEmpty()
-                 ? juce::String()
-                 : block->name + ", instead of " + block->instead);
   if (block != nullptr) {
     for (size_t k = 0; k < turned_.size(); k++)
       if (turned_[k] != nullptr) turned_[k]->show(block->controls[k].at);
@@ -66,19 +63,6 @@ void Box::refresh() {
   repaint();
 }
 
-juce::String Box::said(const Entry &block) const {
-  if (!block.global) return {};
-  // what it's instead of only where there's room for it: it's in the tooltip too
-  const juce::String instead = "Global, instead of " + block.instead;
-  const auto wide = [&](const juce::String &words, const juce::Font &font) {
-    return juce::GlyphArrangement::getStringWidth(font, words);
-  };
-  const Theme &theme = themeOf(*this);
-  const bool room = wide(block.name, theme.title(19, false)) + wide(instead, theme.text(12)) + 140 <
-                    static_cast<float>(getWidth());
-  return block.instead.isNotEmpty() && room ? instead : juce::String("Global");
-}
-
 void Box::build(const Entry *block) {
   turned_.clear();
   eq_.reset();
@@ -88,7 +72,12 @@ void Box::build(const Entry *block) {
   first_.reset();
   second_.reset();
   if (block == nullptr) {
-    first_ = std::make_unique<juce::TextButton>(kind_ == Kind::amp ? "Amp..." : "Cab...");
+    first_ = std::make_unique<juce::TextButton>(waits() != nullptr   ? "Add"
+                                                : kind_ == Kind::amp ? "Amp..."
+                                                                     : "Cab...");
+    first_->setTitle(first_->getButtonText() + (waits() == nullptr   ? ""
+                                                : kind_ == Kind::amp ? " the global amp"
+                                                                     : " the global cab"));
     first_->onClick = [this] { desk_.add(kind_); };
     addAndMakeVisible(*first_);
     return;
@@ -162,7 +151,7 @@ void Box::resized() {
   }
   if (on_ != nullptr) on_->centre({wide - (kind_ == Kind::amp ? kFoot : kCabFoot), 93}, 76);
   if (levels_ != nullptr) levels_->setBounds(12, 58, 46, 102);
-  if (dots_ != nullptr) dots_->setBounds(getWidth() - 46, 18, 28, 26);
+  if (dots_ != nullptr) dots_->setBounds(getWidth() - 38, 6, 28, 26);
   if (first_ != nullptr) first_->setBounds(24, 116, 90, 30);
   if (second_ != nullptr) second_->setBounds(122, 116, 80, 30);
 }
@@ -189,8 +178,7 @@ void Box::drawGround(juce::Graphics &g) {
   const Area all = getLocalBounds().toFloat();
   const bool wrong = block != nullptr && block->problem.isNotEmpty();
   theme.panel(g, all,
-              aimed_  ? Theme::kHigh
-              : wrong ? Theme::kWarning
+              wrong ? Theme::kWarning
               : block != nullptr && theme.manner.rises == 0 && desk_.marked() == block->id
                   ? Theme::kAccent
                   : Theme::kLine);
@@ -212,22 +200,30 @@ void Box::paint(juce::Graphics &g) {
   const bool wrong = block != nullptr && block->problem.isNotEmpty();
   paintGround(g);
   if (block == nullptr) {
-    theme.write(g, (desk_.rig().global() ? "No global " : "No ") + word.toLowerCase(),
+    const Entry *waits = this->waits();
+    theme.write(g,
+                (waits != nullptr       ? "This preset has no "
+                 : desk_.rig().global() ? "No global "
+                                        : "No ") +
+                    word.toLowerCase(),
                 theme.title(19, false), Theme::kText2, 24, 36, 300);
-    theme.write(g, kind_ == Kind::amp ? "A NAM capture (.nam)" : "An impulse response (.wav)",
-                theme.text(12), Theme::kText2, 24, 64, 340);
+    theme.write(g,
+                waits != nullptr     ? "Add your global one: " + waits->name
+                : kind_ == Kind::amp ? juce::String("A NAM capture (.nam)")
+                                     : juce::String("An impulse response (.wav)"),
+                theme.text(12), Theme::kText2, 24, 64, all.getWidth() - 48);
     return;
   }
   const bool lit = lit_ && !wrong;
   art::icon(g, Area(44, 44).withCentre({kind_ == Kind::amp ? 38.0f : 37.0f, 30}),
             art::lookOf(*block), theme.colour(lit ? Theme::kText2 : Theme::kEdge), 1.75f);
   const juce::Font title = theme.title(19, false), small = theme.text(12);
-  const juce::String more = said(*block);
-  const float room = all.getWidth() - 62 - 54,
+  const juce::String more = block->global ? "Global" : "";
+  const float room = all.getWidth() - 62 - 46,
               wants = more.isEmpty() ? 0 : juce::GlyphArrangement::getStringWidth(small, more) + 14;
   theme.write(g, block->name, title, Theme::kText, 62, 36, room - wants);
   if (wants > 0)
-    theme.write(g, more, small, Theme::kText2, 62 + room - wants, 35, wants,
+    theme.write(g, more, small, Theme::kText2, 62 + room - wants, 23, wants,
                 juce::Justification::right);
   if (wrong) {
     theme.write(g,

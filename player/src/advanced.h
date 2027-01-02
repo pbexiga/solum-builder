@@ -37,6 +37,8 @@ class Advanced : public Sheet {
   Words own_{{}}, now_{{}, Theme::kText2, 12}, seamlessWords_, lowWords_;
   juce::TextButton back_{"All back to default"};
   OneOf cores_;
+  Words globals_[2]{Words{{}}, Words{{}}};  // the global amp's name, and the cab's
+  juce::TextButton clear_[2];
   std::unique_ptr<Thrown> low_, seamless_;
   std::unique_ptr<ThemePicker> themes_;
 };

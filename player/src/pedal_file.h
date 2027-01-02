@@ -15,7 +15,6 @@ struct PedalFile {
   // what it is (overdrive, fuzz...), the main one first; may be empty
   juce::StringArray types;
   juce::String circuit;  // the id of the circuit it was written from: its file's name
-  int major = 0, minor = 0;  // the solum-engine version it was written for
   std::string elements;  // the element list, but for the guitar
   std::string input, output;  // the nodes the guitar plugs into and the amp is on; no input: ""
   std::vector<Control> controls;  // the knobs, then the switches, each kind as the file has them
@@ -25,9 +24,6 @@ struct PedalFile {
   int bypass = -1, bypassed = 1;
   bool saver = true;  // it plays properly in CPU saver too (D-1041)
   bool reacts = false;  // to the pickup plugged into it, as a fuzz does (D-1037)
-
-  // Which of `controls` has this name; controls.size() when none has.
-  size_t controlCalled(const juce::String &wanted) const;
 };
 
 // Throws std::runtime_error with a message to show.

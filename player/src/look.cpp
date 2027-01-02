@@ -287,17 +287,6 @@ int run(const juce::ArgumentList &args) {
       if (line == nullptr) throw std::runtime_error("There's no line called " + name.toStdString());
       line->setText(what.fromFirstOccurrenceOf(":", false, false), true);
       wait();
-    } else if (arg.isLongOption("drag") || arg.isLongOption("drop")) {  // FILE:X,Y
-      const juce::StringArray at =
-          juce::StringArray::fromTokens(what.fromLastOccurrenceOf(":", false, false), ",", "");
-      const juce::StringArray dragged{
-          here.getChildFile(what.upToLastOccurrenceOf(":", false, false)).getFullPathName()};
-      if (!window.isInterestedInFileDrag(dragged))
-        throw std::runtime_error("The window doesn't want that file.");
-      window.fileDragMove(dragged, at[0].getIntValue(), at[1].getIntValue());
-      if (arg.isLongOption("drop"))
-        window.filesDropped(dragged, at[0].getIntValue(), at[1].getIntValue());
-      wait();
     } else if (arg.isLongOption("delete")) {  // from outside, and back to the window
       here.getChildFile(what).deleteRecursively();
       window.lookAgain();
@@ -575,7 +564,7 @@ int main(int argc, char **argv) {
           "--without=NAME: it isn't there at the start\n"
           "       --views: what the scope and the spectrum draw; --load=SHARE:SECONDS; "
           "--would-take=SHARE,INSAVER is what any preset would\n"
-          "       --drag=FILE:X,Y --drop=FILE:X,Y --delete=FILE --escape; --own-speakers=CARD is a "
+          "       --delete=FILE --escape; --own-speakers=CARD is a "
           "computer's own microphone and speakers; --pick=LINE and --file=FILE answer the next "
           "menu\n"
           "       and the next file asked for");

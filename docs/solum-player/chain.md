@@ -45,7 +45,3 @@ A new block goes where it usually does best: delay and reverb between the amp an
 ## Two with the same name
 
 Two pedals of the same name show what's in their brackets too, as *Fuzz Face (AC128)*, so you can tell them apart.
-
-## Dragging files in
-
-Drag a file from your files into the window. A pedal goes where you let it go, or takes the place of the one under it; an amp or a cab goes to its place; a preset opens. It asks before it replaces anything.

@@ -75,6 +75,8 @@ writes it, from the app's image or wherever `solum` runs. What's in it: [solum-f
 | `learner` | the button *Listen*, the gate's and the delay's |
 | `advanced` | the window behind *Advanced* |
 | `about` | the window behind *About*, in there: the version, the keys, the licence, *Guide* |
+| `newer` | the refusal of a file made with a newer version (D-1087) |
+| `links` | the pages it opens in the browser |
 | `keys` | what each key does, and the list of them |
 | `lost_files` | the window about files that are missing |
 | `chain_bar`, `panel`, `boxes` | the chain; the open pedal, EQ or guitar; the amp's and the cab's boxes and Volume |

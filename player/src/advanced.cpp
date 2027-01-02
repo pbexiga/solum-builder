@@ -62,8 +62,9 @@ Advanced::Advanced(Desk &desk, Presets &presets, Sound &sound, std::function<voi
   back_.onClick = [this] { desk_.change([](Rig &rig) { rig.setAll(rig.quality()); }); };
   seamless_ = onOff("Seamless preset changes", "", presets.how() == Chain::How::seamless, [&presets](bool on) { presets.setSeamless(on); });
   low_ = onOff("Low latency", "", desk.rig().lowLatency(), [lowLatencyChosen](bool on) { lowLatencyChosen(on); });
+  aboutIt_.onClick = [this] { if (askedAbout) askedAbout(); };
   close_.onClick = [this] { cancel(); };
-  for (juce::Component *each : std::initializer_list<juce::Component *>{&which_, &about_, &close_, &own_, &rows_, &now_, &cores_, low_.get(), &lowWords_, seamless_.get(), &seamlessWords_})
+  for (juce::Component *each : std::initializer_list<juce::Component *>{&which_, &about_, &aboutIt_, &close_, &own_, &rows_, &now_, &cores_, low_.get(), &lowWords_, seamless_.get(), &seamlessWords_})
     addAndMakeVisible(each);
   addChildComponent(back_);
   addAndMakeVisible(*(themes_ = std::make_unique<ThemePicker>(worn, std::move(themeChosen), live, std::move(liveChosen))));
@@ -121,6 +122,7 @@ void Advanced::resized() {
   if (low_ == nullptr) return;
   Sheet::resized();
   close_.setBounds(getWidth() - 84, 8, 68, 28);
+  aboutIt_.setBounds(close_.getX() - 76, 8, 68, 28);
   which_.setBounds(kLeft, kTop + 66, 240, 28);
   about_.setBounds(kLeft, kTop + 104, kLeftWide, 36);
   back_.setBounds(kLeft + kLeftWide - 140, kTop + 154, 140, 28);

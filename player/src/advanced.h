@@ -16,6 +16,7 @@ class Advanced : public Sheet {
   Advanced(Desk &desk, Presets &presets, Sound &sound, std::function<void(int)> coresChosen,
            std::function<void(bool)> lowLatencyChosen, const juce::String &worn, std::function<void(const ThemeChoice &)> themeChosen, bool live, std::function<void(bool)> liveChosen);
   ~Advanced() override;
+  std::function<void()> askedAbout;  // for that window
   void refresh();  // when the chain has changed, and now and then for the cores
   void fit() override {}
   void resized() override;
@@ -28,7 +29,7 @@ class Advanced : public Sheet {
   Sound &sound_;
   OneOf which_;
   Words about_{{}, Theme::kText2, 12};  // that one
-  juce::TextButton close_{"Close"};
+  juce::TextButton aboutIt_{"About"}, close_{"Close"};
   Rows rows_;  // the chain's pedals
   std::vector<Pedal *> pedals_;
   Words own_{{}}, now_{{}, Theme::kText2, 12}, seamlessWords_, lowWords_;

@@ -23,9 +23,9 @@ constexpr float kAfter = 114;  // for + and the way out
 }  // namespace
 
 // Dragged or by the wheel it turns; clicked it opens the guitar, as the circle does.
-class ChainBar::Volume : public juce::Slider {
+class ChainBar::Volume : public Turner {
  public:
-  explicit Volume(ChainBar &bar) : Slider(RotaryHorizontalVerticalDrag, NoTextBox), bar_(bar) {
+  explicit Volume(ChainBar &bar) : Turner(RotaryHorizontalVerticalDrag, NoTextBox), bar_(bar) {
     setTitle("Guitar volume in the chain");
     setRange(0, 1, .001);
     setRotaryParameters(1.25f * juce::MathConstants<float>::pi, 2.75f * juce::MathConstants<float>::pi, true);
@@ -72,9 +72,7 @@ class ChainBar::Tile : public juce::Button {
   // Its footswitch. The first of the two clicks has opened it. A third one in a row is a click again.
   void mouseDoubleClick(const juce::MouseEvent &e) override {
     if (moved_ || e.mods.isPopupMenu() || e.getNumberOfClicks() % 2 != 0) return;
-    const Entry *its = bar_.desk_.rig().find(id);
-    if (its == nullptr || !switches(*its)) return;
-    bar_.desk_.change([id = id, on = !its->on](Rig &rig) { rig.switchOn(id, on); });
+    bar_.desk_.switchOver(id);
   }
   void look() {
     const Entry *its = bar_.desk_.rig().find(id);

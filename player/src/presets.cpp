@@ -176,6 +176,21 @@ void Presets::start(const Preset &preset, const juce::File &from, bool answered)
   refresh();
 }
 
+// As they're listed under the favourites, which are in there too. None of them playing: the first or the last.
+void Presets::step(int way) {
+  std::vector<juce::File> all;
+  const auto add = [&](const juce::String &group) {
+    for (const Library::Item &each : library_.items())
+      if (each.group == group) all.push_back(each.file);
+  };
+  add({});
+  for (const juce::String &group : library_.groups()) add(group);
+  if (all.empty()) return;
+  const auto at = std::find(all.begin(), all.end(), session_.file());
+  const auto many = static_cast<int>(all.size()), now = at == all.end() ? (way > 0 ? -1 : 0) : static_cast<int>(at - all.begin());
+  if (const juce::File &next = all[static_cast<size_t>((now + way + many) % many)]; next != session_.file()) openPreset(next);
+}
+
 void Presets::newPreset() {
   leave([this] {
     session_.clear(how());

@@ -19,7 +19,8 @@ class Desk {
   virtual void turn(int id, size_t control, double place) = 0;
   // Anything else: `how`, then every part shows what became of it; or why it couldn't be.
   virtual void change(const std::function<void(Rig &)> &how) = 0;
-  // The same, but what's wrong is thrown.
+  virtual void switchOver(int id) = 0;  // its footswitch: bypassed, or on again; nothing for what can't be played
+  // The same as `change`, but what's wrong is thrown.
   virtual void attempt(const std::function<void(Rig &)> &how) = 0;
   virtual int open() const = 0;  // the block chosen last, which the views follow: its id, kGuitar or kNothing
   virtual int marked() const = 0;  // the same, or kNothing when it was let go

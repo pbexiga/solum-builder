@@ -314,6 +314,12 @@ int run(const juce::ArgumentList &args) {
     } else if (arg.isLongOption("escape")) {
       window.keyPressed(juce::KeyPress(juce::KeyPress::escapeKey));
       wait(150);
+    } else if (arg.isLongOption("key") || arg.isLongOption("hold-key")) {  // as "ctrl + S"; held, it comes again and again
+      const juce::KeyPress key = juce::KeyPress::createFromDescription(what);
+      if (!key.isValid()) throw std::runtime_error("There's no key called " + what.toStdString());
+      for (int k = arg.isLongOption("key") ? 1 : 3; k > 0; k--) window.keyPressed(key);
+      window.keyStateChanged(false);
+      wait();
     } else if (arg.isLongOption("save")) {
       window.keyPressed(juce::KeyPress('s', juce::ModifierKeys::commandModifier, 0));
       wait();

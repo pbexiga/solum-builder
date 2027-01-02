@@ -27,6 +27,7 @@ class Presets : public PresetDesk {
   void remember();    // the pair, when it has changed; call it now and then
   void leave(std::function<void()> then);  // asks first when something would be lost
   void toggleList();
+  void step(int way);  // to the preset before (-1) or after (1) in the list, round from end to end
   void save();
   void setGlobal(bool on);
   void useMenu(juce::PopupMenu &menu);  // what of the global pair to put in the preset

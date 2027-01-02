@@ -95,6 +95,16 @@ class Slide : private juce::Timer {
 };
 
 // What's turned or slid to a place, with its figure, which can be typed.
+// What a knob or a fader is turned by. Reached with Tab, up and down turn it: left and right are the
+// chain's wherever the keyboard is (D-1081).
+class Turner : public juce::Slider {
+ public:
+  using Slider::Slider;
+  bool keyPressed(const juce::KeyPress &key) override {
+    return !key.isKeyCode(juce::KeyPress::leftKey) && !key.isKeyCode(juce::KeyPress::rightKey) && Slider::keyPressed(key);
+  }
+};
+
 class Turned : public juce::Component {
  public:
   void show(double at);
@@ -104,7 +114,7 @@ class Turned : public juce::Component {
   virtual juce::String figure() const { return sayPlace(control_); }
   void say() { figure_.setText(figure(), juce::dontSendNotification); }
   Control control_;
-  juce::Slider slider_;
+  Turner slider_;
   Figure figure_{Theme::kText3};
 };
 

@@ -237,7 +237,7 @@ class Stepped : public Thrown {
     const float apart = std::min(30.0f, 300.0f / static_cast<float>(last()));
     return juce::degreesToRadians(apart * (static_cast<float>(k) - static_cast<float>(last()) / 2));
   }
-  struct Turn : juce::Slider, Stands {
+  struct Turn : Turner, Stands {
     explicit Turn(Stepped &its) : of(its) {}
     void shadow(juce::Graphics &g, const Theme &theme) const override { theme.shadow(g, getLocalBounds().toFloat().getCentre(), 23, true); }
     void paint(juce::Graphics &g) override {

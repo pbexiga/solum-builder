@@ -54,14 +54,18 @@ class Ground {
   // For its own `paint`: whatever changes the ground has the box drawn again, so what has a picture of it takes another.
   void paintGround(juce::Graphics &g) { times_++; drawGround(g); }
   int times() const { return times_; }
-  virtual juce::Rectangle<float> light() const { return {}; }  // where `Theme::beam` goes over it and others
 
  private:
   int times_ = 0;
 };
 float screenScale(const juce::Component &its);  // pixels of the screen it's on for each of the window's
-// That of the box `its` is in, from where `its` is.
-juce::Rectangle<float> lightOver(const juce::Component &its);
+// What the light comes from: the window. All in it have the one light, each what falls there.
+class Lit {
+ public:
+  virtual ~Lit() = default;
+  virtual Light light() const = 0;
+};
+Light lightOver(const juce::Component &its);  // from where `its` is; none outside a window
 
 // A picture of what takes long to draw and seldom changes, the size of the part `its` and in the screen's own
 // pixels, so that it can't be told from the drawing. `paint` draws it again when it `changed`, or the part did.

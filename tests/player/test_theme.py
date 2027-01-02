@@ -206,12 +206,22 @@ def test_the_amps_box_is_worn_the_same_whatever_is_in_it(me: Player, tmp_path: P
     assert (one[56:, 30:610] == other[56:, 30:610]).all()  # under their names
 
 
-def test_one_light_lies_across_the_empty_amp_and_cab(me: Player) -> None:
-    """Brightest about where they meet, and dimmer to both sides."""
+def test_one_light_falls_across_all_the_boxes(me: Player) -> None:
+    """Its beams go on, aslant, from a card to the amp's box, from the views to the cab's."""
     me.start("--size=1280x780", "--theme=Backline", "--play=.5", blocks=[GATE])
-    row = pixels(me.folder / "look.png")[690:720].mean(axis=(0, 2))
-    left, amps, cabs, right = (row[x : x + 50].mean() for x in (200, 540, 760, 930))
-    assert amps > left + 6 and cabs > right + 6
+    seen = pixels(me.folder / "look.png").mean(axis=2)
+
+    def at(y: int, x: int) -> float:
+        return float(seen[y - 10 : y + 10, x - 20 : x + 20].mean())
+
+    def beam(x: int, y: int) -> int:  # where the one through there is, so far down
+        return round(x - (y - 362) * 0.586 / 0.81)
+
+    card, views = 374, 1002  # their middles
+    assert at(295, beam(card, 295)) > max(at(295, 65), at(295, 690)) + 4
+    assert at(470, beam(card, 470)) > at(470, beam(card, 295) + 60) + 6
+    assert at(715, beam(card, 715)) > at(715, 560) + 6
+    assert at(715, beam(views, 715)) > at(715, 655) + 2
 
 
 def card(me: Player, *options: str) -> np.ndarray:
@@ -419,9 +429,9 @@ def test_rivers_waves_do_what_each_block_does(me: Player, tmp_path: Path) -> Non
     else:
         pytest.fail("The repeat isn't seen.")
     assert shut <= 4  # flat
-    after = high(3, GATE, delay, last, last)
-    assert max(after) <= 4  # it has gone by
-    assert high(3, GATE, reverb, last)[1] > max(after)  # and this still rings
+    after = high(2.2, GATE, delay, last, last)
+    assert max(after) <= 3  # it has gone by
+    assert high(2.2, GATE, reverb, last)[1] > max(after)  # and this still rings
 
 
 def test_rivers_boxes_are_seen_through(me: Player) -> None:

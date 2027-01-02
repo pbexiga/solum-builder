@@ -67,7 +67,7 @@ class Status : public juce::SettableTooltipClient, public juce::Component {
 // All the window shows. It's drawn at 1280 by 780: everything grows and shrinks with the window by
 // the smaller of the two, and what's left over goes to the chain, the scope and the spectrum, or
 // down to the pedal. Without `cards` there's no sound: for pictures of it, and the tests.
-class Main : public juce::Component, public juce::FileDragAndDropTarget, private Desk, private juce::Timer, private juce::ComponentListener, private juce::ChangeListener {
+class Main : public juce::Component, public Lit, public juce::FileDragAndDropTarget, private Desk, private juce::Timer, private juce::ComponentListener, private juce::ChangeListener {
  public:
   // `library`: the folder of the person's library.
   Main(juce::PropertiesFile &settings, Sound &sound, juce::AudioDeviceManager *cards, const juce::File &library);
@@ -78,6 +78,7 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
 
   void wear(std::unique_ptr<Theme> theme);  // the whole window looks like that from now on
 
+  Light light() const override;
   void resized() override;
   void paint(juce::Graphics &g) override;
   bool keyPressed(const juce::KeyPress &key) override;

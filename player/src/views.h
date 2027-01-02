@@ -26,7 +26,6 @@ struct Seen {
 class View : public juce::Component, public juce::SettableTooltipClient, public Ground {
  public:
   void drawGround(juce::Graphics &g) override;
-  juce::Rectangle<float> light() const override { return getParentComponent() == nullptr ? juce::Rectangle<float>() : (getParentComponent()->getLocalBounds() - getPosition()).toFloat(); }
   static constexpr int kBar = 40;  // how high it is closed
 
   // `changed`: it was opened, closed or turned to something else.

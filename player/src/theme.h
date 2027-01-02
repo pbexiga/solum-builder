@@ -11,6 +11,20 @@
 
 namespace player {
 
+// The window's one light: a lamp, and parallel beams, each told by how far along `kAlong` its middle is.
+struct Light {
+  static constexpr juce::Point<float> kAlong{.81f, .586f};  // across the beams
+  juce::Point<float> lamp;
+  float reach = 0;  // from the lamp to where it's darkest
+  std::vector<float> beams;
+  Light from(juce::Point<float> corner) const {  // the same light, where that is 0, 0
+    Light its = *this;
+    its.lamp -= corner;
+    for (float &beam : its.beams) beam -= corner.getDotProduct(kAlong);
+    return its;
+  }
+};
+
 class Theme : public juce::LookAndFeel_V4 {
  public:
   // Its colours, by what they're for. A part keeps the name and never the colour, which is whatever
@@ -147,13 +161,12 @@ class Theme : public juce::LookAndFeel_V4 {
   // A box's finish, over its plain colour: its use, and the light on it.
   struct Wear {
     juce::uint64 mark = 0;              // its own, always the same
+    Light light{};                      // the window's, from here
     juce::Point<float> foot{};          // its footswitch, with more of it round that; 0, 0: none
     juce::Rectangle<float> clear{};     // no marks there
-    juce::Rectangle<float> light{};     // `beam`'s; empty: none
-    bool sheen = true;                  // and a light of this box alone
   };
-  // One light, across all of `over`, other boxes too: on each what falls there. In a `well`, if it's given.
-  virtual void beam(juce::Graphics &, juce::Rectangle<float> /*over*/, juce::Rectangle<float> /*well*/ = {}) const {}
+  // What falls here of the window's light. In a `well`, if it's given.
+  virtual void beam(juce::Graphics &, const Light &, juce::Rectangle<float> /*well*/ = {}) const {}
   virtual void worn(juce::Graphics &, juce::Rectangle<float> /*face*/, const Wear &) const {}
   // Under what stands on a box: a knob, its dial reaching so far from its centre, or a footswitch.
   virtual void shadow(juce::Graphics &, juce::Point<float> /*centre*/, float /*reach*/, bool /*dial*/) const {}

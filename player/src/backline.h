@@ -20,7 +20,7 @@ class Backline : public Theme {
   void ground(juce::Graphics &g, const Scene &its) const override;
   void sides(juce::Graphics &g, juce::Rectangle<float> face, float raised) const override;
   void panel(juce::Graphics &g, juce::Rectangle<float> area, Tone edge = kLine) const override;
-  void beam(juce::Graphics &g, juce::Rectangle<float> over, juce::Rectangle<float> well = {}) const override;
+  void beam(juce::Graphics &g, const Light &light, juce::Rectangle<float> well = {}) const override;
   void worn(juce::Graphics &g, juce::Rectangle<float> face, const Wear &its) const override;
   void shadow(juce::Graphics &g, juce::Point<float> centre, float reach, bool dial) const override;
   bool plain() const override { return false; }

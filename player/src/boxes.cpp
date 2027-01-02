@@ -166,11 +166,8 @@ void Box::drawGround(juce::Graphics &g) {
   const bool wrong = block != nullptr && block->problem.isNotEmpty();
   theme.panel(g, all, aimed_ ? Theme::kHigh : wrong ? Theme::kWarning : block != nullptr && theme.manner.rises == 0 && desk_.marked() == block->id ? Theme::kAccent : Theme::kLine);
   const juce::uint64 mark = kind_ == Kind::amp ? 4 : 5;  // the box's, whatever is in it
-  if (block == nullptr) {  // one light over where the two meet, as slanted as the scope's
-    const Area row = (getParentComponent()->getLocalBounds().withY(getY()).withHeight(getHeight()) - getPosition()).toFloat();
-    return theme.worn(g, all, {mark, {}, {}, row.withSizeKeepingCentre(760, 550), false});
-  }
-  theme.worn(g, all, {mark, wrong ? juce::Point<float>() : juce::Point<float>(all.getWidth() - (kind_ == Kind::amp ? kFoot : kCabFoot), 93)});
+  if (block == nullptr) return theme.worn(g, all, {mark, lightOver(*this)});
+  theme.worn(g, all, {mark, lightOver(*this), wrong ? juce::Point<float>() : juce::Point<float>(all.getWidth() - (kind_ == Kind::amp ? kFoot : kCabFoot), 93)});
   shadows(g, *this);
 }
 
@@ -243,7 +240,7 @@ void VolumeBox::resized() {
 void VolumeBox::drawGround(juce::Graphics &g) {
   const Theme &theme = themeOf(*this);
   theme.panel(g, getLocalBounds().toFloat());
-  theme.worn(g, getLocalBounds().toFloat(), {2});
+  theme.worn(g, getLocalBounds().toFloat(), {2, lightOver(*this)});
   shadows(g, *this);
 }
 

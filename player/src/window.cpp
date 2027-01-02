@@ -257,7 +257,6 @@ void Main::place() {
   wide_ = expanded();
   const float right = kEdge + kPanelWide + kGap;
   put(views_, {right, top, wide - kEdge - right, boxes - kGap - top});
-  panel_.lightFrom(views_.getBounds().toFloat());
   ampAt_ = Area(kEdge, boxes, kAmpWide, kBoxes).toNearestInt();
   cabAt_ = Area(kEdge + kAmpWide + kGap, boxes, kCabWide, kBoxes).toNearestInt();
   stand();
@@ -268,6 +267,16 @@ void Main::place() {
   tuner_.hang(tune_.getBounds().getCentreX(), juce::roundToInt(kTop));
   globalEq_.hang({all_.getWidth() - juce::roundToInt(kEdge), juce::roundToInt(kTop)});
   cover();
+}
+
+// From the top left corner of the boxes, as the knobs' shadows have it. Its beams go through the middle of the card,
+// of the views and of Volume, whether they're there or not.
+Light Main::light() const {
+  const Area views = views_.getBounds().toFloat(), volume = volume_.getBounds().toFloat();
+  const juce::Point<float> lamp(kEdge, views.getY());
+  Light its{lamp, lamp.getDistanceFrom(volume.getBottomRight()), {}};
+  for (const auto &through : {views.getCentre().withX(kEdge + kPanelWide / 2), views.getCentre(), volume.getCentre()}) its.beams.push_back(through.getDotProduct(Light::kAlong));
+  return its;
 }
 
 // Where a box is seen, swollen or not.

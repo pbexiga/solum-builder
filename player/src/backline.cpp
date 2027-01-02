@@ -13,6 +13,7 @@ const juce::Colour kFrame(0xff2b2b27), kVoid(0xff050504), kSheet(0xff383832);
 const juce::Colour kRed(0xffcf3f2e), kOut(0xff4a2a24), kLit(0xffff4a30);  // a lamp, on and off
 constexpr float kDeep = 9, kWall = 7;  // how far a box's sides go, and the opening's
 constexpr float kWellRound = 6;
+constexpr float kOnPaint = 1.7f;  // the light there
 
 const Theme::Manner kWindow{
     {0xff1e1e1b, 0xff2a2a26, 0xff30302b, 0xff3d4145, 0xff565a5c, 0xfff0ede8, 0xff9da8b0, 0xff868e94,
@@ -259,21 +260,45 @@ void Backline::panel(juce::Graphics &g, Area area, Tone edge) const {
   g.drawRoundedRectangle(area.reduced(1.1f), corner - 1.1f, 2.2f);
 }
 
-void Backline::beam(juce::Graphics &g, Area over, Area well) const {
-  if (over.isEmpty()) return;
-  juce::ColourGradient its(juce::Colours::white.withAlpha(.02f), over.getTopLeft(), juce::Colours::black.withAlpha(.15f), over.getBottomRight(), false);
-  for (const auto &[at, bright] : std::initializer_list<std::pair<double, float>>{{.22, .03f}, {.36, .085f}, {.46, .125f}, {.56, .085f}, {.7, .025f}, {.8, 0.0f}})
-    its.addColour(at, juce::Colours::white.withAlpha(bright));
-  its.addColour(.801, juce::Colours::transparentBlack);
-  g.setGradientFill(its);
-  if (well.isEmpty()) g.fillRect(g.getClipBounds());
-  else g.fillRoundedRectangle(well, kWellRound);
+// Near the lamp it's light and far from it dark, and over that lie the beams, so wide that they melt into each other.
+void Backline::beam(juce::Graphics &g, const Light &light, Area well) const {
+  if (light.beams.empty()) return;
+  const float much = paint_ ? kOnPaint : 1;
+  const auto fill = [&](const juce::ColourGradient &its) {
+    g.setGradientFill(its);
+    if (well.isEmpty()) g.fillRect(g.getClipBounds());
+    else g.fillRoundedRectangle(well, kWellRound);
+  };
+  juce::ColourGradient lamp(juce::Colours::white.withAlpha(.08f * much), light.lamp, juce::Colours::black.withAlpha(.16f), light.lamp.translated(light.reach, 0), true);
+  lamp.addColour(.3, juce::Colours::white.withAlpha(.035f * much));
+  lamp.addColour(.55, juce::Colours::transparentWhite);
+  lamp.addColour(.551, juce::Colours::transparentBlack);
+  fill(lamp);
+
+  constexpr float kWide = 240;  // from a beam's middle to where there's nothing of it
+  const auto [first, last] = std::minmax_element(light.beams.begin(), light.beams.end());
+  const float from = *first - kWide, to = *last + kWide;
+  const auto bright = [&](float at) {
+    float all = 0;
+    for (const float beam : light.beams) {
+      const float near = std::max(0.0f, 1 - std::abs(at - beam) / kWide);
+      all += near * near * (3 - 2 * near);
+    }
+    return juce::Colours::white.withAlpha(.095f * much * all);
+  };
+  juce::ColourGradient beams(bright(from), Light::kAlong * from, bright(to), Light::kAlong * to, false);
+  constexpr int kSteps = 60;
+  for (int k = 1; k < kSteps; k++) {
+    const float way = static_cast<float>(k) / kSteps;
+    beams.addColour(way, bright(from + (to - from) * way));
+  }
+  fill(beams);
 }
 
 // Where a box gets it: its corners and edges, where the paint is gone to the metal, and round the switch a
 // foot goes for. Each mark has a chance of its own, so that none changes as the box grows.
 void Backline::worn(juce::Graphics &g, Area face, const Wear &wear) const {
-  const auto &[mark, foot, clear, light, sheen] = wear;
+  const auto &[mark, light, foot, clear] = wear;
   const float corner = cornerOf(face), size = std::sqrt(face.getWidth() * face.getHeight() / (708 * 360.0f));
   Chance all(mark, 0);
   const float much = all(1, 1.7f), low = all();  // `low`: how much of it is on the lower corners
@@ -282,13 +307,6 @@ void Backline::worn(juce::Graphics &g, Area face, const Wear &wear) const {
   juce::Path round;
   round.addRoundedRectangle(face, corner);
   if (!face.reduced(corner).contains(clip)) g.reduceClipRegion(round);
-  if (sheen) {
-    juce::ColourGradient its(juce::Colours::white.withAlpha(.14f), face.getTopLeft(), juce::Colours::black.withAlpha(.15f), face.getBottomRight(), false);
-    its.addColour(.4, juce::Colours::transparentWhite);
-    if (!paint_) its.addColour(.401, juce::Colours::transparentBlack);  // or white's grey way to black would be a light band
-    g.setGradientFill(its);
-    g.fillRect(face);
-  }
   beam(g, light);
   {
     const juce::Graphics::ScopedSaveState fine(g);

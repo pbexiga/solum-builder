@@ -1,5 +1,6 @@
-// One shelf of the person's library, a folder they can see (D-1031, D-1033): the presets, the pedals,
-// the amps or the cabs in it, in groups, with stars. Knows nothing of windows, nor of what plays.
+// One shelf of the person's library, a folder they can see (D-1031, D-1033): the presets, the
+// pedals, the amps or the cabs in it, in groups, with stars. Knows nothing of windows, nor of what
+// plays.
 #pragma once
 #include <juce_core/juce_core.h>
 
@@ -16,7 +17,7 @@ class Library {
   struct Item {
     juce::File file;
     juce::String name, group;  // `group`: the folder it's in; none: at the top
-    juce::StringArray types;   // a pedal's
+    juce::StringArray types;  // a pedal's
     bool star = false;
   };
 
@@ -32,7 +33,7 @@ class Library {
   // Reads the folder again. A star follows its file by its contents, and is kept for 30 days when
   // that's nowhere to be found.
   void refresh();
-  const std::vector<Item> &items() const { return items_; }    // by name
+  const std::vector<Item> &items() const { return items_; }  // by name
   const juce::StringArray &groups() const { return groups_; }  // by name, empty ones too
   const Item *find(const juce::File &file) const;
   const Item *called(const juce::String &name, const juce::String &group) const;
@@ -50,10 +51,11 @@ class Library {
   // Where it is afterwards, the first three.
   juce::File rename(const juce::File &file, const juce::String &name);
   juce::File moveTo(const juce::File &file, const juce::String &group);
-  // A copy, with a name not taken. A pedal, an amp or a cab that's in it already stays the one there is.
+  // A copy, with a name not taken. A pedal, an amp or a cab that's in it already stays the one
+  // there is.
   juce::File import(const juce::File &file, const juce::String &group);
   juce::File keep(const Source &source, const juce::String &group);  // not a preset
-  void remove(const juce::File &file);                                   // to the trash
+  void remove(const juce::File &file);  // to the trash
   void addGroup(const juce::String &name);
   void renameGroup(const juce::String &old, const juce::String &name);
   void removeGroup(const juce::String &name);  // what's in it goes to the top
@@ -61,8 +63,8 @@ class Library {
  private:
   struct Star {
     juce::String place, checksum;  // from this shelf's folder
-    juce::int64 size = 0;          // 0: not known
-    juce::int64 gone = 0;          // since when it hasn't been found, in milliseconds
+    juce::int64 size = 0;  // 0: not known
+    juce::int64 gone = 0;  // since when it hasn't been found, in milliseconds
   };
   struct Read {
     juce::Time changed;
@@ -73,8 +75,12 @@ class Library {
   };
   // The four shelves', each star known by its file's ending.
   juce::File starsFile() const { return root_.getChildFile("stars.json"); }
-  juce::String placeOf(const juce::File &file) const { return file.getRelativePathFrom(folder()).replaceCharacter('\\', '/'); }
-  juce::File folder(const juce::String &group) const { return group.isEmpty() ? folder() : folder().getChildFile(group); }
+  juce::String placeOf(const juce::File &file) const {
+    return file.getRelativePathFrom(folder()).replaceCharacter('\\', '/');
+  }
+  juce::File folder(const juce::String &group) const {
+    return group.isEmpty() ? folder() : folder().getChildFile(group);
+  }
   Read look(const juce::File &file) const;
   // `file`'s contents at `to`, called `name`.
   void write(const Source &source, const juce::File &to, const juce::String &name) const;

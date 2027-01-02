@@ -44,8 +44,8 @@ void Tick::paintButton(juce::Graphics &g, bool over, bool) {
   const Area box(0, static_cast<float>(getHeight() - 16) / 2, 16, 16);
   theme.tick(g, box, getToggleState(), over);
   if (hasKeyboardFocus(true)) theme.focus(g, box.expanded(3), 5);
-  theme.write(g, getButtonText(), theme.text(13), Theme::kText, 27, static_cast<float>(getHeight()) / 2 + 5,
-              static_cast<float>(getWidth()) - 27);
+  theme.write(g, getButtonText(), theme.text(13), Theme::kText, 27,
+              static_cast<float>(getHeight()) / 2 + 5, static_cast<float>(getWidth()) - 27);
 }
 
 Note::Note(const juce::String &words, const juce::String &does) : button(does), words_(words) {
@@ -66,7 +66,8 @@ Line::Line(const juce::String &title, const juce::String &hint) : hint_(hint) {
   setEscapeAndReturnKeysConsumed(false);  // they're the sheet's
 }
 void Line::lookAndFeelChanged() {  // as Figure's
-  if (const auto *theme = dynamic_cast<const Theme *>(&getLookAndFeel())) setTextToShowWhenEmpty(hint_, theme->colour(Theme::kText3));
+  if (const auto *theme = dynamic_cast<const Theme *>(&getLookAndFeel()))
+    setTextToShowWhenEmpty(hint_, theme->colour(Theme::kText3));
 }
 void Line::resized() {
   applyFontToAllText(themeOf(*this).text(13));
@@ -83,14 +84,17 @@ Sheet::Sheet(const juce::String &title, int width) : title_(title), width_(width
   setWantsKeyboardFocus(true);
   addChildComponent(warning_);
 }
-Sheet::Sheet(const juce::String &title, int width, int high) : Sheet(title, width) { setSize(width, high); }
+Sheet::Sheet(const juce::String &title, int width, int high) : Sheet(title, width) {
+  setSize(width, high);
+}
 
 void Sheet::addRow(std::unique_ptr<juce::Component> part, int high, int under, int in) {
   addAndMakeVisible(*part);
   rows_.push_back({std::move(part), high, under, in});
 }
 
-juce::TextButton &Sheet::answer(const juce::String &words, bool main, std::function<void()> pressed) {
+juce::TextButton &Sheet::answer(const juce::String &words, bool main,
+                                std::function<void()> pressed) {
   answers_.push_back(std::make_unique<juce::TextButton>(words));
   juce::TextButton &out = *answers_.back();
   out.onClick = std::move(pressed);
@@ -128,7 +132,9 @@ void Sheet::fit() {
   for (const Row &row : rows_) {
     if (!row.part->isVisible()) continue;
     const auto *words = dynamic_cast<const Words *>(row.part.get());
-    const int high = row.high > 0 ? row.high : words != nullptr ? words->highAt(wide - row.in) : row.part->getHeight();
+    const int high = row.high > 0       ? row.high
+                     : words != nullptr ? words->highAt(wide - row.in)
+                                        : row.part->getHeight();
     row.part->setBounds(kSide + row.in, y, wide - row.in, high);
     y += high + row.under;
   }
@@ -144,7 +150,9 @@ void Sheet::resized() {
   if (answers_.empty()) return;
   const int y = getHeight() - kSide + 2 - kAnswer;
   const auto wide = [&](const juce::TextButton &button) {
-    return juce::roundToInt(juce::GlyphArrangement::getStringWidth(themeOf(*this).text(13), button.getButtonText())) + 28;
+    return juce::roundToInt(juce::GlyphArrangement::getStringWidth(themeOf(*this).text(13),
+                                                                   button.getButtonText())) +
+           28;
   };
   int right = getWidth() - kSide;
   for (const auto &each : answers_) {
@@ -152,7 +160,8 @@ void Sheet::resized() {
     right -= wide(*each) + 8;
   }
   if (aside_ != nullptr) {
-    const int left = aside_->getProperties()["quiet"] ? kSide - 10 : kSide;  // its words in line, or its edge
+    // its words in line, or its edge
+    const int left = aside_->getProperties()["quiet"] ? kSide - 10 : kSide;
     aside_->setBounds(left, y, std::min(wide(*aside_), right - left), kAnswer);
   }
 }
@@ -168,9 +177,12 @@ void Sheet::enter() {
 }
 
 bool Sheet::keyPressed(const juce::KeyPress &key) {
-  if (key.isKeyCode(juce::KeyPress::escapeKey)) cancel();
-  else if (key.isKeyCode(juce::KeyPress::returnKey)) enter();
-  else return false;
+  if (key.isKeyCode(juce::KeyPress::escapeKey))
+    cancel();
+  else if (key.isKeyCode(juce::KeyPress::returnKey))
+    enter();
+  else
+    return false;
   return true;
 }
 
@@ -178,8 +190,10 @@ void Sheet::paint(juce::Graphics &g) {
   const Theme &theme = themeOf(*this);
   theme.window(g, getLocalBounds().toFloat(), marked_.value_or(Theme::kEdge));
   const float in = marked_ ? 24.0f : 0.0f;
-  if (marked_) theme.write(g, juce::String::charToString(0x25b2), theme.text(15), *marked_, kSide, 39, 20);
-  theme.write(g, title_, theme.title(19, false), marked_.value_or(Theme::kText), kSide + in, 40, static_cast<float>(getWidth() - 2 * kSide) - in);
+  if (marked_)
+    theme.write(g, juce::String::charToString(0x25b2), theme.text(15), *marked_, kSide, 39, 20);
+  theme.write(g, title_, theme.title(19, false), marked_.value_or(Theme::kText), kSide + in, 40,
+              static_cast<float>(getWidth() - 2 * kSide) - in);
 }
 
 std::unique_ptr<juce::AccessibilityHandler> Sheet::createAccessibilityHandler() {
@@ -191,8 +205,10 @@ std::unique_ptr<juce::AccessibilityHandler> Sheet::createAccessibilityHandler() 
 Sheets::Sheets() { setVisible(false); }
 
 void Sheets::show(std::unique_ptr<Sheet> sheet) {
-  if (sheets_.empty()) before_ = getCurrentlyFocusedComponent();
-  else sheets_.back()->setVisible(false);
+  if (sheets_.empty())
+    before_ = getCurrentlyFocusedComponent();
+  else
+    sheets_.back()->setVisible(false);
   Sheet &its = *sheet;
   sheets_.push_back(std::move(sheet));
   addAndMakeVisible(its);
@@ -212,7 +228,9 @@ void Sheets::close(const juce::Component *sheet) {
     sheets_.pop_back();
     if (last) break;
   }
-  juce::MessageManager::callAsync([safe = SafePointer<Sheets>(this)] { if (safe != nullptr) safe->closed_.clear(); });
+  juce::MessageManager::callAsync([safe = SafePointer<Sheets>(this)] {
+    if (safe != nullptr) safe->closed_.clear();
+  });
   if (sheets_.empty()) {
     unfocusAllComponents();  // or it'd go to whatever comes first
     setVisible(false);
@@ -236,7 +254,8 @@ void Sheets::tell(const juce::String &title, const juce::String &words) {
   show(std::move(sheet));
 }
 
-void Sheets::ask(const juce::String &title, const juce::String &words, const juce::String &yes, std::function<void()> then) {
+void Sheets::ask(const juce::String &title, const juce::String &words, const juce::String &yes,
+                 std::function<void()> then) {
   auto sheet = std::make_unique<Sheet>(title, 420);
   sheet->say(words);
   sheet->answer(yes, true, [this, then = std::move(then)] {
@@ -248,8 +267,8 @@ void Sheets::ask(const juce::String &title, const juce::String &words, const juc
   show(std::move(sheet));
 }
 
-void Sheets::name(const juce::String &title, const juce::String &label, const juce::String &now, const juce::String &yes,
-                  std::function<void(const juce::String &)> done) {
+void Sheets::name(const juce::String &title, const juce::String &label, const juce::String &now,
+                  const juce::String &yes, std::function<void(const juce::String &)> done) {
   auto sheet = std::make_unique<Sheet>(title, 420);
   Sheet &its = *sheet;
   its.label(label);
@@ -269,8 +288,11 @@ void Sheets::name(const juce::String &title, const juce::String &label, const ju
 
 void Sheets::resized() {
   for (const auto &each : sheets_) {
-    if (const auto corner = each->hung()) each->setTopRightPosition(getWidth() - corner->x, corner->y);
-    else each->setTopLeftPosition((getWidth() - each->getWidth()) / 2, std::max(8, (getHeight() - each->getHeight()) / 2));
+    if (const auto corner = each->hung())
+      each->setTopRightPosition(getWidth() - corner->x, corner->y);
+    else
+      each->setTopLeftPosition((getWidth() - each->getWidth()) / 2,
+                               std::max(8, (getHeight() - each->getHeight()) / 2));
   }
 }
 

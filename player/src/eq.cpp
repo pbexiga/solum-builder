@@ -28,7 +28,9 @@ juce::var EqView::said() const {
 }
 
 EqView EqView::read(const juce::var &from, EqView otherwise) {
-  return {from.getProperty("spectrum", otherwise.spectrum), from.getProperty("peaks", otherwise.peaks), from.getProperty("full range", otherwise.wide)};
+  return {from.getProperty("spectrum", otherwise.spectrum),
+          from.getProperty("peaks", otherwise.peaks),
+          from.getProperty("full range", otherwise.wide)};
 }
 
 std::vector<Control> Eq::controls() {
@@ -66,17 +68,28 @@ std::vector<Control> Eq::flattened(std::vector<Control> controls) {
 
 void Eq::set(size_t control, double place) {
   switch (control) {
-    case lowCut: return filters_.setHertz(0, place);
-    case lowHz: return filters_.setHertz(1, place);
-    case lowDb: return filters_.setDb(1, place);
-    case midHz: return filters_.setHertz(2, place);
-    case midDb: return filters_.setDb(2, place);
-    case highHz: return filters_.setHertz(3, place);
-    case highDb: return filters_.setDb(3, place);
-    case highCut: return filters_.setHertz(4, place);
-    case level: return level_.set(fromDb(place));
-    case flat: return filters_.setFlat(place > .5);
-    default: return;
+    case lowCut:
+      return filters_.setHertz(0, place);
+    case lowHz:
+      return filters_.setHertz(1, place);
+    case lowDb:
+      return filters_.setDb(1, place);
+    case midHz:
+      return filters_.setHertz(2, place);
+    case midDb:
+      return filters_.setDb(2, place);
+    case highHz:
+      return filters_.setHertz(3, place);
+    case highDb:
+      return filters_.setDb(3, place);
+    case highCut:
+      return filters_.setHertz(4, place);
+    case level:
+      return level_.set(fromDb(place));
+    case flat:
+      return filters_.setFlat(place > .5);
+    default:
+      return;
   }
 }
 

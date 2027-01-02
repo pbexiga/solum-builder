@@ -1,4 +1,5 @@
-// Levels between the parts of the chain, as the builder's renders have them (solum/audio/render.py).
+// Levels between the parts of the chain, as the builder's renders have them
+// (solum/audio/render.py).
 #pragma once
 #include <algorithm>
 #include <atomic>
@@ -6,10 +7,11 @@
 
 namespace player {
 
-inline constexpr double kRate = 48000;     // the one rate the player runs at
-inline constexpr int kBlock = 64;          // samples the chain takes at a time, at most
+inline constexpr double kRate = 48000;  // the one rate the player runs at
+inline constexpr int kBlock = 64;  // samples the chain takes at a time, at most
 inline constexpr double kDefaultDbu = 12;  // a capture that doesn't give its input level
-inline constexpr double kInterfaceDbu = 12.5;  // a sound card's instrument input, until the person says (D-1057)
+// a sound card's instrument input, until the person says (D-1057)
+inline constexpr double kInterfaceDbu = 12.5;
 
 inline double fromDb(double db) { return std::pow(10.0, db / 20); }
 
@@ -25,7 +27,8 @@ class Gain {
  public:
   explicit Gain(double gain = 1) : wanted_(gain) {}
   void set(double gain) { wanted_ = gain; }
-  template <class Sample> void process(Sample *x, int n) {
+  template <class Sample>
+  void process(Sample *x, int n) {
     const double to = wanted_;
     if (!started_) now_ = to_ = to;
     started_ = true;
@@ -52,11 +55,14 @@ class Gain {
 // The highest a sound has been since somebody last looked. One thread sees, another takes.
 class Peak {
  public:
-  template <class Sample> void see(const Sample *x, int n) {
+  template <class Sample>
+  void see(const Sample *x, int n) {
     double highest = 0;
     for (int j = 0; j < n; j++) highest = std::max(highest, std::abs(static_cast<double>(x[j])));
     double was = highest_.load(std::memory_order_relaxed);
-    while (highest > was && !highest_.compare_exchange_weak(was, highest, std::memory_order_relaxed)) {}
+    while (highest > was &&
+           !highest_.compare_exchange_weak(was, highest, std::memory_order_relaxed)) {
+    }
   }
   double take() { return highest_.exchange(0, std::memory_order_relaxed); }
 

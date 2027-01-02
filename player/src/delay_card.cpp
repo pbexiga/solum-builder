@@ -5,21 +5,40 @@
 
 namespace player {
 namespace {
-constexpr double kFlash = .09, kSteady = .15;  // seconds it's lit; and repeats closer than this would only flicker
+// seconds it's lit; and repeats closer than this would only flicker
+constexpr double kFlash = .09, kSteady = .15;
 constexpr int kMiddle = 62, kColumn = 126, kColumnWide = 112;  // Time's, and where the rest stands
 
-const Control &controlOf(Desk &desk, int id, size_t which) { return desk.rig().find(id)->controls.at(which); }
-const juce::Rectangle<int> kLight = juce::Rectangle<int>(10, 10).withCentre({kMiddle - 32, 135});  // before the word Time
-void say(Words &its, const juce::String &words) { if (words != its.said()) its.say(words); }
+const Control &controlOf(Desk &desk, int id, size_t which) {
+  return desk.rig().find(id)->controls.at(which);
+}
+// before the word Time
+const juce::Rectangle<int> kLight = juce::Rectangle<int>(10, 10).withCentre({kMiddle - 32, 135});
+void say(Words &its, const juce::String &words) {
+  if (words != its.said()) its.say(words);
+}
 }  // namespace
 
 DelayCard::DelayCard(Desk &desk, int id)
-    : desk_(desk), id_(id),
-      time_(controlOf(desk, id, Echo::time), 40, Knob::Words::under, [this](double place) { desk_.turn(id_, Echo::time, place); refresh(); }),
-      notes_(makeSwitch(controlOf(desk, id, Echo::note), Names::over, [this](double place) { desk_.turn(id_, Echo::note, place); refresh(); })),
-      listen_(desk, id, "Listen", "Takes the tempo from your guitar: press it, then strike muted strings five times on the beat") {
+    : desk_(desk),
+      id_(id),
+      time_(controlOf(desk, id, Echo::time), 40, Knob::Words::under,
+            [this](double place) {
+              desk_.turn(id_, Echo::time, place);
+              refresh();
+            }),
+      notes_(makeSwitch(controlOf(desk, id, Echo::note), Names::over,
+                        [this](double place) {
+                          desk_.turn(id_, Echo::note, place);
+                          refresh();
+                        })),
+      listen_(desk, id, "Listen",
+              "Takes the tempo from your guitar: press it, then strike muted strings five times on "
+              "the beat") {
   tempo_.centre();
-  for (juce::Component *each : std::initializer_list<juce::Component *>{&time_, notes_.get(), &tempo_, &apart_, &listen_, &note_}) addAndMakeVisible(each);
+  for (juce::Component *each : std::initializer_list<juce::Component *>{
+           &time_, notes_.get(), &tempo_, &apart_, &listen_, &note_})
+    addAndMakeVisible(each);
   startTimerHz(Learner::kLooks);
 }
 
@@ -36,12 +55,14 @@ void DelayCard::refresh() {
   const int struck = juce::roundToInt(Echo::kStrikes * desk_.rig().learning(id_));
   say(note_, !listen_.listening() ? juce::String("Strike muted strings.")
              : struck < 1         ? juce::String("Strike them in time.")
-                                  : "Keep the beat: " + juce::String(struck) + " of " + juce::String(Echo::kStrikes));
+                                  : "Keep the beat: " + juce::String(struck) + " of " +
+                                juce::String(Echo::kStrikes));
 }
 
 void DelayCard::flash() {
   const Entry &its = *desk_.rig().find(id_);
-  const double now = juce::Time::getMillisecondCounterHiRes() / 1000, apart = Echo::between(its.controls);
+  const double now = juce::Time::getMillisecondCounterHiRes() / 1000,
+               apart = Echo::between(its.controls);
   if (since_ > 0) way_ = std::fmod(way_ + (now - since_) / apart, 1);
   since_ = now;
   const bool lit = its.heard() && (calm() || apart < kSteady || way_ * apart < kFlash);

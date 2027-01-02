@@ -7,7 +7,8 @@ namespace {
 
 constexpr int kAdvancedWide = 880, kAdvancedHigh = 528;
 constexpr int kLeft = 24, kLeftWide = 450, kRight = 512, kRightWide = 344, kTop = 58;
-constexpr int kRowHigh = 34, kRowsHigh = 13 * kRowHigh / 2;  // six and a half: that there are more is seen
+// six and a half: that there are more is seen
+constexpr int kRowHigh = 34, kRowsHigh = 13 * kRowHigh / 2;
 
 // Automatic, and as many as there are cores for.
 juce::StringArray choices() {
@@ -21,12 +22,19 @@ juce::StringArray choices() {
 // A pedal of the chain, and the quality it plays in.
 class Advanced::Pedal : public juce::Component {
  public:
-  Pedal(Desk &desk, const Entry &its) : id(its.id), called(desk.rig().nameOf(its)), onlyHigh(its.onlyHigh()), name_(called, Theme::kText), quality_(qualityOf(desk, its)) {
+  Pedal(Desk &desk, const Entry &its)
+      : id(its.id),
+        called(desk.rig().nameOf(its)),
+        onlyHigh(its.onlyHigh()),
+        name_(called, Theme::kText),
+        quality_(qualityOf(desk, its)) {
     name_.keepToOneLine();
     addAndMakeVisible(name_);
     addAndMakeVisible(*quality_);
   }
-  bool isFor(const Rig &rig, const Entry &its) const { return its.id == id && rig.nameOf(its) == called && its.onlyHigh() == onlyHigh; }
+  bool isFor(const Rig &rig, const Entry &its) const {
+    return its.id == id && rig.nameOf(its) == called && its.onlyHigh() == onlyHigh;
+  }
   void show(const Entry &its) { showQuality(*quality_, its); }
   void resized() override {
     constexpr int kWide = 244, kBar = 14;  // the buttons, and room for the bar that scrolls
@@ -46,28 +54,52 @@ class Advanced::Pedal : public juce::Component {
 };
 
 Advanced::Advanced(Desk &desk, Presets &presets, Sound &sound, std::function<void(int)> coresChosen,
-                   std::function<void(bool)> lowLatencyChosen, const juce::String &worn, std::function<void(const ThemeChoice &)> themeChosen, bool live, std::function<void(bool)> liveChosen)
-    : Sheet("Advanced", kAdvancedWide, kAdvancedHigh + ThemePicker::kHigh), desk_(desk), sound_(sound),
-      which_({"High fidelity", "CPU saver"}, false, [this](int which) { desk_.change([which](Rig &rig) { rig.setQuality(which == 0 ? Quality::high : Quality::saver); }); }),
-      seamlessWords_("Two presets, or your own amp and cab and the global ones, cross over with no gap. For that moment both are "
-                     "worked out, which takes up to double the CPU: with a chain that's near the limit you may hear a crackle. Off, "
-                     "there's a dip of about 20 ms.", Theme::kText2, 12),
-      lowWords_("Pedals in a row add 0.06 ms of delay instead of 0.65. Turn it off if you're recording and will blend the sound "
-                "with a clean track of the same guitar: every frequency is then delayed exactly the same.", Theme::kText2, 12),
+                   std::function<void(bool)> lowLatencyChosen, const juce::String &worn,
+                   std::function<void(const ThemeChoice &)> themeChosen, bool live,
+                   std::function<void(bool)> liveChosen)
+    : Sheet("Advanced", kAdvancedWide, kAdvancedHigh + ThemePicker::kHigh),
+      desk_(desk),
+      sound_(sound),
+      which_({"High fidelity", "CPU saver"}, false,
+             [this](int which) {
+               desk_.change([which](Rig &rig) {
+                 rig.setQuality(which == 0 ? Quality::high : Quality::saver);
+               });
+             }),
+      seamlessWords_(
+          "Two presets, or your own amp and cab and the global ones, cross over with no gap. For "
+          "that moment both are "
+          "worked out, which takes up to double the CPU: with a chain that's near the limit you "
+          "may hear a crackle. Off, "
+          "there's a dip of about 20 ms.",
+          Theme::kText2, 12),
+      lowWords_(
+          "Pedals in a row add 0.06 ms of delay instead of 0.65. Turn it off if you're recording "
+          "and will blend the sound "
+          "with a clean track of the same guitar: every frequency is then delayed exactly the "
+          "same.",
+          Theme::kText2, 12),
       cores_(choices(), false, [this, coresChosen](int which) {
         coresChosen(which);
         refresh();
       }) {
   which_.even();
   back_.onClick = [this] { desk_.change([](Rig &rig) { rig.setAll(rig.quality()); }); };
-  seamless_ = onOff("Seamless preset changes", "", presets.how() == Chain::How::seamless, [&presets](bool on) { presets.setSeamless(on); });
-  low_ = onOff("Low latency", "", desk.rig().lowLatency(), [lowLatencyChosen](bool on) { lowLatencyChosen(on); });
-  aboutIt_.onClick = [this] { if (askedAbout) askedAbout(); };
+  seamless_ = onOff("Seamless preset changes", "", presets.how() == Chain::How::seamless,
+                    [&presets](bool on) { presets.setSeamless(on); });
+  low_ = onOff("Low latency", "", desk.rig().lowLatency(),
+               [lowLatencyChosen](bool on) { lowLatencyChosen(on); });
+  aboutIt_.onClick = [this] {
+    if (askedAbout) askedAbout();
+  };
   close_.onClick = [this] { cancel(); };
-  for (juce::Component *each : std::initializer_list<juce::Component *>{&which_, &about_, &aboutIt_, &close_, &own_, &rows_, &now_, &cores_, low_.get(), &lowWords_, seamless_.get(), &seamlessWords_})
+  for (juce::Component *each : std::initializer_list<juce::Component *>{
+           &which_, &about_, &aboutIt_, &close_, &own_, &rows_, &now_, &cores_, low_.get(),
+           &lowWords_, seamless_.get(), &seamlessWords_})
     addAndMakeVisible(each);
   addChildComponent(back_);
-  addAndMakeVisible(*(themes_ = std::make_unique<ThemePicker>(worn, std::move(themeChosen), live, std::move(liveChosen))));
+  addAndMakeVisible(*(themes_ = std::make_unique<ThemePicker>(worn, std::move(themeChosen), live,
+                                                              std::move(liveChosen))));
   refresh();
   resized();
 }
@@ -78,17 +110,22 @@ void Advanced::refresh() {
   const Rig &rig = desk_.rig();
   const bool high = rig.quality() == Quality::high;
   which_.show(high ? 0 : 1);
-  about_.say(high ? juce::String("The pedals as true as they get. A row adds ") + (rig.lowLatency() ? "0.06" : "0.65") + " ms of delay."
-                  : juce::String("A bit over half the work, and no added delay. Loud high notes get more false tones."));
+  about_.say(high ? juce::String("The pedals as true as they get. A row adds ") +
+                        (rig.lowLatency() ? "0.06" : "0.65") + " ms of delay."
+                  : juce::String("A bit over half the work, and no added delay. Loud high notes "
+                                 "get more false tones."));
   low_->show(rig.lowLatency() ? 1 : 0);
   list();
 
   const int now = sound_.cores.now(), wanted = sound_.cores.choice;
   cores_.show(std::min(wanted, 1 + Team::most()));
   const char *const counts[] = {"one", "two", "three"};
-  now_.say((sound_.buffer() == 0 ? juce::String() : juce::String("Now using ") + counts[now - 1] + ". ") +
-           (sound_.team.refused() && wanted != 1 ? "The system didn't give the player another one with the priority that sound needs, so it stays on one."
-                                                 : "The sound and the delay are the same whichever you pick."));
+  now_.say((sound_.buffer() == 0 ? juce::String()
+                                 : juce::String("Now using ") + counts[now - 1] + ". ") +
+           (sound_.team.refused() && wanted != 1
+                ? "The system didn't give the player another one with the priority that sound "
+                  "needs, so it stays on one."
+                : "The sound and the delay are the same whichever you pick."));
   resized();
 }
 
@@ -98,8 +135,9 @@ void Advanced::list() {
   std::vector<const Entry *> all;
   for (const Entry &each : rig.blocks())
     if (each.kind == Kind::pedal) all.push_back(&each);
-  const bool same = std::equal(all.begin(), all.end(), pedals_.begin(), pedals_.end(),
-                               [&](const Entry *its, const Pedal *row) { return row->isFor(rig, *its); });
+  const bool same =
+      std::equal(all.begin(), all.end(), pedals_.begin(), pedals_.end(),
+                 [&](const Entry *its, const Pedal *row) { return row->isFor(rig, *its); });
   if (!same) {
     rows_.clear();
     pedals_.clear();
@@ -114,7 +152,8 @@ void Advanced::list() {
     pedals_[k]->show(*all[k]);
     own = own || (!all[k]->onlyHigh() && all[k]->quality != Quality::usual);
   }
-  own_.say(all.empty() ? "There's no pedal in the chain." : "Pedal by pedal. Default is the one chosen above.");
+  own_.say(all.empty() ? "There's no pedal in the chain."
+                       : "Pedal by pedal. Default is the one chosen above.");
   back_.setVisible(own);
 }
 
@@ -141,7 +180,8 @@ void Advanced::paint(juce::Graphics &g) {
   const Theme &theme = themeOf(*this);
   theme.hung(g, getLocalBounds().toFloat(), getTitle(), kLeft);
   const auto part = [&](const char *name, const char *more, float x) {
-    theme.write(g, name, theme.title(12, false).withExtraKerningFactor(.14f), Theme::kText, x, kTop + 16, 300);
+    theme.write(g, name, theme.title(12, false).withExtraKerningFactor(.14f), Theme::kText, x,
+                kTop + 16, 300);
     theme.write(g, more, theme.text(12), Theme::kText2, x, kTop + 38, 340);
   };
   part("QUALITY", "Saved with the preset", kLeft);

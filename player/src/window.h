@@ -68,14 +68,25 @@ class Status : public juce::SettableTooltipClient, public juce::Component {
 // All the window shows. It's drawn at 1280 by 780: everything grows and shrinks with the window by
 // the smaller of the two, and what's left over goes to the chain, the scope and the spectrum, or
 // down to the pedal. Without `cards` there's no sound: for pictures of it, and the tests.
-class Main : public juce::Component, public Lit, public juce::FileDragAndDropTarget, private Desk, private juce::Timer, private juce::ComponentListener, private juce::ChangeListener {
+class Main : public juce::Component,
+             public Lit,
+             public juce::FileDragAndDropTarget,
+             private Desk,
+             private juce::Timer,
+             private juce::ComponentListener,
+             private juce::ChangeListener {
  public:
   // `library`: the folder of the person's library.
-  Main(juce::PropertiesFile &settings, Sound &sound, juce::AudioDeviceManager *cards, const juce::File &library);
+  Main(juce::PropertiesFile &settings, Sound &sound, juce::AudioDeviceManager *cards,
+       const juce::File &library);
   ~Main() override;
 
-  void leave(std::function<void()> then) { presets_.leave(std::move(then)); }  // asks first, when something isn't saved
-  void lookAgain() { held_ = {}; presets_.lookAgain(); }  // the window is in front again
+  // asks first, when something isn't saved
+  void leave(std::function<void()> then) { presets_.leave(std::move(then)); }
+  void lookAgain() {
+    held_ = {};
+    presets_.lookAgain();
+  }  // the window is in front again
 
   void wear(std::unique_ptr<Theme> theme);  // the whole window looks like that from now on
 
@@ -88,7 +99,9 @@ class Main : public juce::Component, public Lit, public juce::FileDragAndDropTar
   void refresh();  // every part shows the rig as it is
 
   bool isInterestedInFileDrag(const juce::StringArray &files) override;
-  void fileDragEnter(const juce::StringArray &files, int x, int y) override { fileDragMove(files, x, y); }
+  void fileDragEnter(const juce::StringArray &files, int x, int y) override {
+    fileDragMove(files, x, y);
+  }
   void fileDragMove(const juce::StringArray &files, int x, int y) override;
   void fileDragExit(const juce::StringArray &) override { aim({}, {}); }
   void filesDropped(const juce::StringArray &files, int x, int y) override;
@@ -124,11 +137,14 @@ class Main : public juce::Component, public Lit, public juce::FileDragAndDropTar
   void drawTab(juce::Graphics &g);  // round the button of what hangs from the top bar
   Theme::Scene scene() const;
   void drawUnder(juce::Graphics &g);  // what the boxes stand in, and their sides
-  std::vector<std::pair<const juce::Component *, juce::Rectangle<float>>> standing() const;  // the boxes that aren't moving, as they're seen
+  // the boxes that aren't moving, as they're seen
+  std::vector<std::pair<const juce::Component *, juce::Rectangle<float>>> standing() const;
   void lookAtLevels(double passed);
   void showLive();
   juce::Path shapeInUse() const;
-  void flow(const Theme::Scene &before, std::vector<juce::Point<float>> from, std::vector<Flowing::Picture> pictures, std::array<bool, 4> seen);  // from how it was to how it is
+  // from how it was to how it is
+  void flow(const Theme::Scene &before, std::vector<juce::Point<float>> from,
+            std::vector<Flowing::Picture> pictures, std::array<bool, 4> seen);
   void flowed();  // a step further
   void drained();
   std::vector<Draining::Each> switched();  // since the last refresh, each box as it was
@@ -138,7 +154,9 @@ class Main : public juce::Component, public Lit, public juce::FileDragAndDropTar
   juce::Component *button() const;  // what the window that hangs from the top bar hangs from
   void stand();  // the boxes, the one in use higher
   void moved();  // that one, or the cards, a step further
-  Passing::Cards cards(bool views);  // what's under the chain as it's now, without what marks the one in use; `views`: as one with the scope and the spectrum
+  // what's under the chain as it's now, without what marks the one in use; `views`: as one with the
+  // scope and the spectrum
+  Passing::Cards cards(bool views);
   Passing::Cards leaving(bool &views);  // those that are to slide out, if they are
   void drop();  // what hangs from the top bar, when it has come or gone
   void timerCallback() override;
@@ -146,9 +164,18 @@ class Main : public juce::Component, public Lit, public juce::FileDragAndDropTar
   void componentVisibilityChanged(juce::Component &) override { cover(); }
   void cover();  // what's behind the window that's in front, if one is
   void drawBehind(juce::Graphics &g);
-  bool isOpen(const juce::Component &over) const { return &over == &adding_ ? adding_.isOpen() : over.isVisible(); }
-  const juce::Component *over() { for (const juce::Component *each : overs()) if (isOpen(*each)) return each; return nullptr; }  // the window that's open
-  std::array<juce::Component *, 6> overs() { return {&adding_, &delay_, &globalEq_, &tuner_, &presets_.list, &presets_.sheets}; }
+  bool isOpen(const juce::Component &over) const {
+    return &over == &adding_ ? adding_.isOpen() : over.isVisible();
+  }
+  // the window that's open
+  const juce::Component *over() {
+    for (const juce::Component *each : overs())
+      if (isOpen(*each)) return each;
+    return nullptr;
+  }
+  std::array<juce::Component *, 6> overs() {
+    return {&adding_, &delay_, &globalEq_, &tuner_, &presets_.list, &presets_.sheets};
+  }
   void openSoundCard();
   void closeSoundCard();
   void light(juce::TextButton &button, bool open);  // while what hangs from it is open
@@ -195,7 +222,8 @@ class Main : public juce::Component, public Lit, public juce::FileDragAndDropTar
   void setMute(bool on) override;
   bool muted() const override { return mute_ || tooMuch_ || starting_ || howls_ || tuner_.mutes(); }
   void pop(juce::PopupMenu menu, juce::Component &at) override;
-  void chooseFiles(const Wanted &wanted, std::function<void(const juce::Array<juce::File> &)> chosen) override;
+  void chooseFiles(const Wanted &wanted,
+                   std::function<void(const juce::Array<juce::File> &)> chosen) override;
 
   juce::PropertiesFile &settings_;
   Sound &sound_;
@@ -206,14 +234,16 @@ class Main : public juce::Component, public Lit, public juce::FileDragAndDropTar
   int open_ = kNothing;
   int shown_ = kNothing;  // in the panel: the last pedal, built-in block or guitar opened
   juce::String muted_, mark_;
-  bool starting_ = false;  // the very first time: silent until the person has seen to the sound card
+  // the very first time: silent until the person has seen to the sound card
+  bool starting_ = false;
   bool mute_ = false, dirty_ = false;  // `dirty_`: the mark says something may be lost
   bool expanded_ = false;  // an EQ, whenever it's the block chosen
   bool howls_ = false;  // muted for that
   juce::String pair_;  // the input and the output that were last looked at
   bool tooMuch_ = false;  // the player has stopped the sound itself
   int ticks_ = 0, beats_ = 0;
-  double looked_ = 0, metersWait_ = 0;  // when the timer last was, ms; and how long it is since the meters were looked at, in seconds
+  // when the timer last was, ms; and how long it is since the meters were looked at, in seconds
+  double looked_ = 0, metersWait_ = 0;
   Meters meters_;
   Computer computer_;
   Computer::Use use_;
@@ -233,7 +263,10 @@ class Main : public juce::Component, public Lit, public juce::FileDragAndDropTar
   } parts_{*this};  // everything under the top bar
   // The ground under the EQ while it grows over the views, where a box is seen through.
   struct Under : juce::Component {
-    explicit Under(Main &its) : of(its) { setInterceptsMouseClicks(false, false); setAccessible(false); }
+    explicit Under(Main &its) : of(its) {
+      setInterceptsMouseClicks(false, false);
+      setAccessible(false);
+    }
     void paint(juce::Graphics &g) override;
     Main &of;
   } under_{*this};
@@ -266,7 +299,13 @@ class Main : public juce::Component, public Lit, public juce::FileDragAndDropTar
   DelayWindow delay_{*this};
   GlobalEq globalEq_;
   Tuner tuner_;
-  AddWindow adding_{*this, [this] { chain_.repaint(); cover(); }, [this] { chain_.repaint(chain_.plusBox().expanded(24, 200).getSmallestIntegerContainer()); }};
+  AddWindow adding_{
+      *this,
+      [this] {
+        chain_.repaint();
+        cover();
+      },
+      [this] { chain_.repaint(chain_.plusBox().expanded(24, 200).getSmallestIntegerContainer()); }};
   std::unique_ptr<juce::FileChooser> chooser_;
   juce::TooltipWindow tips_{this, 600};
 };

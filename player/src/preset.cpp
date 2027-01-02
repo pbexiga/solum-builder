@@ -16,7 +16,8 @@ constexpr juce::int64 kMostBytes = 128 << 20, kMostWords = 1 << 20;
 
 [[noreturn]] void refuse(const juce::String &why) { throw std::runtime_error(why.toStdString()); }
 [[noreturn]] void damaged(const juce::File &file) {
-  refuse(file.getFileName() + " is damaged, or isn't a preset. If someone sent it, ask for it again.");
+  refuse(file.getFileName() +
+         " is damaged, or isn't a preset. If someone sent it, ask for it again.");
 }
 
 juce::uint32 numberAt(const void *data) { return juce::ByteOrder::littleEndianInt(data); }
@@ -51,12 +52,14 @@ juce::StringArray users() { return {juce::SystemStats::getLogonName(), home().ge
 
 juce::File placeFrom(const juce::String &place) {
   if (place.startsWith("~/")) return home().getChildFile(place.substring(2));
-  return juce::File::isAbsolutePath(place) && !place.startsWithChar('~') ? juce::File(place) : juce::File();
+  return juce::File::isAbsolutePath(place) && !place.startsWithChar('~') ? juce::File(place)
+                                                                         : juce::File();
 }
 
 // A name with no way out of the folder it's looked for in.
 juce::String fileName(const juce::String &name) {
-  const juce::String out = legalName(name.fromLastOccurrenceOf("/", false, false).fromLastOccurrenceOf("\\", false, false));
+  const juce::String out = legalName(
+      name.fromLastOccurrenceOf("/", false, false).fromLastOccurrenceOf("\\", false, false));
   return out.containsOnly(". ") ? juce::String("file") : out;
 }
 
@@ -69,11 +72,13 @@ juce::String nameFrom(const juce::String &words) {
   return out.trim().substring(0, kLongestName).trim();
 }
 
-juce::String placeOf(const juce::File &file, const juce::File &home, const juce::StringArray &users) {
+juce::String placeOf(const juce::File &file, const juce::File &home,
+                     const juce::StringArray &users) {
   if (file == juce::File()) return {};
   const bool inside = file.isAChildOf(home);
-  const juce::String place = inside ? "~/" + file.getRelativePathFrom(home).replaceCharacter('\\', '/')
-                                    : file.getFullPathName();
+  const juce::String place = inside
+                                 ? "~/" + file.getRelativePathFrom(home).replaceCharacter('\\', '/')
+                                 : file.getFullPathName();
   // the file's own name is said anyway: it's the folders that aren't to tell who it was
   const juce::String folders = place.upToLastOccurrenceOf(file.getFileName(), false, false);
   for (const juce::String &user : users)
@@ -84,7 +89,8 @@ juce::String placeOf(const juce::File &file, const juce::File &home, const juce:
 juce::String kindOf(const Package &holds, size_t file) {
   if (const juce::Array<juce::var> *blocks = holds.state["blocks"].getArray())
     for (const juce::var &each : *blocks)
-      if (each.hasProperty("file") && static_cast<int>(each["file"]) == static_cast<int>(file)) return each["kind"].toString();
+      if (each.hasProperty("file") && static_cast<int>(each["file"]) == static_cast<int>(file))
+        return each["kind"].toString();
   return {};
 }
 
@@ -115,10 +121,12 @@ juce::String writePreset(const juce::File &file, const juce::String &name, const
     files.add(one);
     if (each.data != nullptr) all += each.size;
   }
-  if (all > kMostBytes) refuse("The files in this chain are too large for a preset: 128 MB at most.");
+  if (all > kMostBytes)
+    refuse("The files in this chain are too large for a preset: 128 MB at most.");
   auto *preset = new juce::DynamicObject();
   preset->setProperty("name", nameFrom(name));
-  for (const juce::NamedValueSet::NamedValue &each : holds.state.getDynamicObject()->getProperties())
+  for (const juce::NamedValueSet::NamedValue &each :
+       holds.state.getDynamicObject()->getProperties())
     preset->setProperty(each.name, each.value);
   preset->setProperty("files", files);
   const juce::String json = juce::JSON::toString(juce::var(preset), true);
@@ -131,9 +139,11 @@ juce::String writePreset(const juce::File &file, const juce::String &name, const
     for (const Source &each : holds.files)
       if (each.data != nullptr) stream.write(each.data->getData(), each.data->getSize());
   }
-  const juce::MemoryBlock checksum = juce::SHA256(packed.getData(), packed.getDataSize()).getRawData();
+  const juce::MemoryBlock checksum =
+      juce::SHA256(packed.getData(), packed.getDataSize()).getRawData();
 
-  const juce::String cant = "The preset couldn't be saved in " + file.getParentDirectory().getFullPathName() +
+  const juce::String cant = "The preset couldn't be saved in " +
+                            file.getParentDirectory().getFullPathName() +
                             ". Is the disk full, or the folder not yours to write in?";
   if (!file.getParentDirectory().createDirectory()) refuse(cant);
   juce::TemporaryFile fresh(file);
@@ -154,11 +164,13 @@ juce::String writePreset(const juce::File &file, const juce::String &name, const
 Preset readPreset(const juce::File &file) {
   if (!file.existsAsFile()) refuse("The preset isn't there: " + file.getFullPathName());
   juce::MemoryBlock data;
-  if (file.getSize() > kMostBytes || !file.loadFileAsData(data) || data.getSize() < kHeader) damaged(file);
+  if (file.getSize() > kMostBytes || !file.loadFileAsData(data) || data.getSize() < kHeader)
+    damaged(file);
   const char *const bytes = static_cast<const char *>(data.getData());
   const juce::String checksum = headed(bytes);
   if (checksum.isEmpty()) damaged(file);
-  if (numberAt(bytes + kMarked) > kFormat) refuse(file.getFileName() + " was saved by a newer solum-player. Update this one to open it.");
+  if (numberAt(bytes + kMarked) > kFormat)
+    refuse(file.getFileName() + " was saved by a newer solum-player. Update this one to open it.");
   if (checksumOf(bytes + kHeader, data.getSize() - kHeader) != checksum) damaged(file);
 
   juce::MemoryInputStream packed(bytes + kHeader, data.getSize() - kHeader, false);
@@ -190,7 +202,8 @@ Preset readPreset(const juce::File &file) {
     }
   auto *state = new juce::DynamicObject();
   for (const juce::NamedValueSet::NamedValue &each : preset.getDynamicObject()->getProperties())
-    if (each.name.toString() != "name" && each.name.toString() != "files") state->setProperty(each.name, each.value);
+    if (each.name.toString() != "name" && each.name.toString() != "files")
+      state->setProperty(each.name, each.value);
   out.holds.state = state;
   return out;
 }
@@ -198,7 +211,8 @@ Preset readPreset(const juce::File &file) {
 std::optional<Glance> glance(const juce::File &file) {
   juce::FileInputStream in(file);
   char header[kHeader];
-  if (!in.openedOk() || in.read(header, static_cast<int>(kHeader)) != static_cast<int>(kHeader)) return {};
+  if (!in.openedOk() || in.read(header, static_cast<int>(kHeader)) != static_cast<int>(kHeader))
+    return {};
   Glance out;
   out.checksum = headed(header);
   if (out.checksum.isEmpty()) return {};
@@ -225,7 +239,9 @@ std::vector<Lost> findFiles(Package &holds, const juce::File &beside, const juce
       if (!file.hasFileExtension(shelf.ending) || !file.existsAsFile()) return false;
       const juce::int64 size = file.getSize();
       const bool named = file.getFileName().equalsIgnoreCase(wanted.called);
-      if (size <= 0 || size > kMostBytes || (size != wanted.size && !(named && lost.other.data == nullptr))) return false;
+      if (size <= 0 || size > kMostBytes ||
+          (size != wanted.size && !(named && lost.other.data == nullptr)))
+        return false;
       Source source;
       try {
         source = readSource(file);
@@ -242,10 +258,12 @@ std::vector<Lost> findFiles(Package &holds, const juce::File &beside, const juce
     };
     const auto in = [&](const juce::File &folder, bool deep) {
       if (!folder.isDirectory()) return false;
-      const juce::Array<juce::File> files = folder.findChildFiles(juce::File::findFiles, deep);  // `is` looks at the ending
+      // `is` looks at the ending
+      const juce::Array<juce::File> files = folder.findChildFiles(juce::File::findFiles, deep);
       return std::any_of(files.begin(), files.end(), is);
     };
-    if (is(wanted.file) || in(beside, false) || in(library.getChildFile(shelf.folder), true)) continue;
+    if (is(wanted.file) || in(beside, false) || in(library.getChildFile(shelf.folder), true))
+      continue;
     if (!wanted.leftOut) out.push_back(std::move(lost));
   }
   return out;

@@ -44,16 +44,17 @@ void keep(const std::vector<Control> &from, std::vector<Control> &to) {
   for (Control &control : to)
     for (const Control &old : from) {
       if (old.ref != control.ref || old.isSwitch() != control.isSwitch()) continue;
-      const int same = old.isSwitch()
-                           ? control.positions.indexOf(old.positions[static_cast<int>(old.at)])
-                           : -1;
+      const int same =
+          old.isSwitch() ? control.positions.indexOf(old.positions[static_cast<int>(old.at)]) : -1;
       control.at = control.held(same >= 0 ? same : old.at);
       break;
     }
 }
 
 size_t inPair(Kind kind) { return kind == Kind::amp ? 0 : 1; }
-Listener *listenerOf(const std::shared_ptr<Block> &block) { return dynamic_cast<Listener *>(block.get()); }
+Listener *listenerOf(const std::shared_ptr<Block> &block) {
+  return dynamic_cast<Listener *>(block.get());
+}
 
 }  // namespace
 
@@ -66,7 +67,8 @@ Rig::Rig() {
 }
 
 const Entry *Rig::find(int id) const {
-  const auto at = std::find_if(blocks_.begin(), blocks_.end(), [&](const Entry &e) { return e.id == id; });
+  const auto at =
+      std::find_if(blocks_.begin(), blocks_.end(), [&](const Entry &e) { return e.id == id; });
   return at == blocks_.end() ? nullptr : &*at;
 }
 
@@ -91,15 +93,18 @@ size_t Rig::usualPlace(Kind kind, const juce::StringArray &types, int but) const
   for (const Entry &each : blocks_)
     if (each.id != but) all.push_back({each.kind, inLoop(each.kind, each.types)});
   if (kind == Kind::cab) return all.size();
-  const auto first = [&](auto from, Kind which) { return std::find_if(from, all.end(), [&](const auto &each) { return each.first == which; }); };
+  const auto first = [&](auto from, Kind which) {
+    return std::find_if(from, all.end(), [&](const auto &each) { return each.first == which; });
+  };
   const auto amp = first(all.begin(), Kind::amp);
   auto from = amp == all.end() ? all.begin() : amp + 1;
   const auto end = first(from, Kind::cab);
   if (amp == all.end())
     for (from = end; from != all.begin() && (from - 1)->second > 0;) from--;
   const int its = inLoop(kind, types);
-  const auto at = its == 0 ? std::min(amp == all.end() ? from : amp, first(all.begin(), Kind::cab))
-                           : std::find_if(from, end, [&](const auto &each) { return each.second > its; });
+  const auto at =
+      its == 0 ? std::min(amp == all.end() ? from : amp, first(all.begin(), Kind::cab))
+               : std::find_if(from, end, [&](const auto &each) { return each.second > its; });
   return static_cast<size_t>(at - all.begin());
 }
 
@@ -145,20 +150,31 @@ Entry &Rig::place(int id) {
 // ---- what's in it ----
 
 void Rig::fill(Entry &entry) {
-  if (entry.problem.isNotEmpty()) entry.block = std::make_shared<Wire>();
-  else if (entry.kind == Kind::amp) entry.block = std::make_shared<Amp>(*entry.source.data, entry.controls);
-  else if (entry.kind == Kind::cab) entry.block = std::make_shared<Cab>(*entry.source.data, entry.controls);
-  else if (entry.kind == Kind::eq) entry.block = std::make_shared<Eq>(entry.controls);
-  else if (entry.kind == Kind::gate) entry.block = std::make_shared<Gate>(entry.controls);
-  else if (entry.kind == Kind::delay) entry.block = std::make_shared<Echo>(entry.controls);
-  else if (entry.kind == Kind::reverb) entry.block = std::make_shared<Reverb>(entry.controls);
+  if (entry.problem.isNotEmpty())
+    entry.block = std::make_shared<Wire>();
+  else if (entry.kind == Kind::amp)
+    entry.block = std::make_shared<Amp>(*entry.source.data, entry.controls);
+  else if (entry.kind == Kind::cab)
+    entry.block = std::make_shared<Cab>(*entry.source.data, entry.controls);
+  else if (entry.kind == Kind::eq)
+    entry.block = std::make_shared<Eq>(entry.controls);
+  else if (entry.kind == Kind::gate)
+    entry.block = std::make_shared<Gate>(entry.controls);
+  else if (entry.kind == Kind::delay)
+    entry.block = std::make_shared<Echo>(entry.controls);
+  else if (entry.kind == Kind::reverb)
+    entry.block = std::make_shared<Reverb>(entry.controls);
 }
 
 Entry Rig::made(Kind kind, Source source) {
   Entry out;
   out.kind = kind;
   out.source = std::move(source);
-  out.name = kind == Kind::eq ? juce::String("EQ") : kind == Kind::gate ? juce::String("Noise gate") : kind == Kind::delay ? juce::String("Delay") : kind == Kind::reverb ? juce::String("Reverb") : out.source.name();
+  out.name = kind == Kind::eq       ? juce::String("EQ")
+             : kind == Kind::gate   ? juce::String("Noise gate")
+             : kind == Kind::delay  ? juce::String("Delay")
+             : kind == Kind::reverb ? juce::String("Reverb")
+                                    : out.source.name();
   if (kind == Kind::pedal) {
     out.file = std::make_shared<PedalFile>(readPedal(out.source.data->toString()));
     out.name = out.file->name;
@@ -169,10 +185,10 @@ Entry Rig::made(Kind kind, Source source) {
     // on, wherever its switch was when the file was written (D-1062)
     if (out.bypass >= 0) out.controls[static_cast<size_t>(out.bypass)].at = out.placeFor(true);
   } else {
-    out.controls = kind == Kind::amp   ? Amp::controls()
-                   : kind == Kind::cab ? Cab::controls()
-                   : kind == Kind::eq  ? Eq::controls()
-                   : kind == Kind::gate ? Gate::controls()
+    out.controls = kind == Kind::amp     ? Amp::controls()
+                   : kind == Kind::cab   ? Cab::controls()
+                   : kind == Kind::eq    ? Eq::controls()
+                   : kind == Kind::gate  ? Gate::controls()
                    : kind == Kind::delay ? Echo::controls()
                                          : Reverb::controls();
     fill(out);
@@ -187,7 +203,8 @@ void Rig::check(Kind kind, const Source &source) {
 }
 
 // `how`, and then heard; or all as it was, when a pedal can't be made that way.
-template <class Change> void Rig::change(Change how, Fade whole) {
+template <class Change>
+void Rig::change(Change how, Fade whole) {
   const std::vector<Entry> all = all_;
   const std::array<Entry, 2> pair = pair_;
   const Guitar guitar = guitar_;
@@ -212,13 +229,15 @@ void Rig::putIn(Entry entry, size_t place) {
   const std::vector<Entry *> heard = line();
   auto at = all_.end();
   if (place < heard.size())
-    at = std::find_if(all_.begin(), all_.end(), [&](const Entry &each) { return each.id == heard[place]->id; });
+    at = std::find_if(all_.begin(), all_.end(),
+                      [&](const Entry &each) { return each.id == heard[place]->id; });
   all_.insert(at, std::move(entry));
 }
 
 void Rig::needRoom() const {
   if (blocks_.size() >= kMostBlocks)
-    throw std::runtime_error("There are " + std::to_string(kMostBlocks) + " blocks in the chain, the most there can be.");
+    throw std::runtime_error("There are " + std::to_string(kMostBlocks) +
+                             " blocks in the chain, the most there can be.");
 }
 
 void Rig::insert(Entry entry, size_t place) {
@@ -230,7 +249,8 @@ void Rig::insert(Entry entry, size_t place) {
 
 // Throws when there's a reverb already, but for block `id`.
 void Rig::needNoReverb(Kind kind, int id) const {
-  if (const Entry *old = kind == Kind::reverb ? first(kind) : nullptr; old != nullptr && old->id != id)
+  if (const Entry *old = kind == Kind::reverb ? first(kind) : nullptr;
+      old != nullptr && old->id != id)
     throw std::runtime_error("There's a reverb in the chain already, and there can be one.");
 }
 
@@ -295,7 +315,8 @@ void Rig::move(int id, size_t to) {
   const Entry *shown = find(id);
   if (shown != nullptr && static_cast<size_t>(shown - blocks_.data()) == to) return;
   change([&] {
-    if (Entry &its = entry(id); its.slot != nullptr) its.slot = std::make_shared<Slot>(its.slot->block, its.played());
+    if (Entry &its = entry(id); its.slot != nullptr)
+      its.slot = std::make_shared<Slot>(its.slot->block, its.played());
     Entry moved = place(id);
     moved.byItself = false;
     all_.erase(all_.begin() + (&place(id) - all_.data()));
@@ -310,14 +331,17 @@ void Rig::replaceWith(int id, Kind kind, Source source, const Entry *like) {
   if (like != nullptr) {
     const Entry &old = *like;
     // another pedal starts as its file has it, whatever its knobs are called (D-1037)
-    const bool same = now.kind != Kind::pedal || (old.file != nullptr && old.file->circuit.isNotEmpty() && old.file->circuit == fresh.file->circuit);
+    const bool same =
+        now.kind != Kind::pedal || (old.file != nullptr && old.file->circuit.isNotEmpty() &&
+                                    old.file->circuit == fresh.file->circuit);
     if (same) keep(old.controls, fresh.controls);
     put(old.saved, fresh.controls, fresh.block.get());
     fresh.on = old.on;
     fresh.buffered = old.buffered;
     fresh.quality = old.quality;
     // its own bypass is where the old block's switch was
-    if (fresh.bypass >= 0) fresh.controls[static_cast<size_t>(fresh.bypass)].at = fresh.placeFor(old.on);
+    if (fresh.bypass >= 0)
+      fresh.controls[static_cast<size_t>(fresh.bypass)].at = fresh.placeFor(old.on);
   }
   fresh.id = now.id;
   fresh.global = now.global;
@@ -334,13 +358,16 @@ int Rig::tryOut(Kind kind, int id, Source source, size_t place) {
       const Entry *like = nullptr;
       if (!before_->added) {
         const Entry &now = entry(before_->id);
-        like = now.global ? &before_->pair[inPair(now.kind)] : &*std::find_if(before_->all.begin(), before_->all.end(), same);
+        like = now.global ? &before_->pair[inPair(now.kind)]
+                          : &*std::find_if(before_->all.begin(), before_->all.end(), same);
       }
       replaceWith(before_->id, kind, std::move(source), like);
     } else {
       Before before{all_, pair_, id, id == 0};
-      if (id == 0) before.id = add(kind, std::move(source), place);
-      else replaceWith(id, kind, std::move(source), &entry(id));
+      if (id == 0)
+        before.id = add(kind, std::move(source), place);
+      else
+        replaceWith(id, kind, std::move(source), &entry(id));
       before_ = std::move(before);
     }
   } catch (...) {
@@ -394,15 +421,17 @@ void Rig::settlePlaces() {
 
 void Rig::setGlobal(bool on, Chain::How how) {
   if (on == global_) return;
-  change([&] {
-    global_ = on;
-    settlePlaces();
-    for (Entry *each : line()) {  // both chains may be heard at once, so they share nothing
-      each->pedals = {};
-      each->slot = nullptr;
-      fill(*each);
-    }
-  }, how);
+  change(
+      [&] {
+        global_ = on;
+        settlePlaces();
+        for (Entry *each : line()) {  // both chains may be heard at once, so they share nothing
+          each->pedals = {};
+          each->slot = nullptr;
+          fill(*each);
+        }
+      },
+      how);
 }
 
 void Rig::useInPreset(Kind kind) {
@@ -423,7 +452,8 @@ void Rig::useInPreset(Kind kind) {
 }
 
 bool Rig::hasOwn(Kind kind) const {
-  return std::any_of(all_.begin(), all_.end(), [&](const Entry &each) { return each.kind == kind && !each.bare; });
+  return std::any_of(all_.begin(), all_.end(),
+                     [&](const Entry &each) { return each.kind == kind && !each.bare; });
 }
 
 // ---- how it's set ----
@@ -438,7 +468,8 @@ void Rig::turn(int id, size_t control, double place) {
   }
   for (const auto &pedal : its.pedals)
     if (pedal != nullptr) pedal->set(control, turned.at);
-  if (static_cast<int>(control) == its.bypass) its.on = juce::roundToInt(turned.at) == its.placeFor(true);
+  if (static_cast<int>(control) == its.bypass)
+    its.on = juce::roundToInt(turned.at) == its.placeFor(true);
   for (Entry &shown : blocks_) {
     if (shown.id != id) continue;
     shown.controls[control].at = turned.at;
@@ -501,7 +532,8 @@ void Rig::setLowLatency(bool on) {
 }
 
 void Rig::setGuitar(const Guitar &guitar) {
-  const bool same = guitar.pickup == guitar_.pickup && (guitar.buffered() || guitar.pot == guitar_.pot);
+  const bool same =
+      guitar.pickup == guitar_.pickup && (guitar.buffered() || guitar.pot == guitar_.pot);
   if (!same)
     return change([&] {
       guitar_ = guitar;
@@ -521,7 +553,8 @@ void Rig::setVolume(double db) {
 // ---- playing it ----
 
 bool Rig::saver(const Entry &entry) const {
-  return !entry.onlyHigh() && (entry.quality == Quality::usual ? quality_ : entry.quality) == Quality::saver;
+  return !entry.onlyHigh() &&
+         (entry.quality == Quality::usual ? quality_ : entry.quality) == Quality::saver;
 }
 
 std::shared_ptr<Pedal> &Rig::pedal(Entry &entry, bool pickup) {
@@ -570,7 +603,10 @@ const Entry *Rig::feelsGuitar() const {
 
 juce::String Rig::nameOf(const Entry &entry) const {
   const juce::String name = shortName(entry.name);
-  return std::any_of(blocks_.begin(), blocks_.end(), [&](const Entry &each) { return each.name != entry.name && shortName(each.name) == name; })
+  return std::any_of(blocks_.begin(), blocks_.end(),
+                     [&](const Entry &each) {
+                       return each.name != entry.name && shortName(each.name) == name;
+                     })
              ? entry.name
              : name;
 }
@@ -583,7 +619,9 @@ void Rig::update(Fade whole) {
   for (Entry *each : heard) {
     now.push_back(each->block != nullptr ? each->block : pedal(*each, each->id == loads));
     // back to the one that's still fading out: it can't be played twice at once, so it's made again
-    if (each->block != nullptr || each->slot == nullptr || each->slot->block == now.back() || !each->slot->leaving(now.back().get())) continue;
+    if (each->block != nullptr || each->slot == nullptr || each->slot->block == now.back() ||
+        !each->slot->leaving(now.back().get()))
+      continue;
     each->pedals[each->id == loads ? 1 : 0] = nullptr;
     now.back() = pedal(*each, each->id == loads);
   }
@@ -592,7 +630,8 @@ void Rig::update(Fade whole) {
   for (size_t k = 0; k < heard.size(); k++) {
     Entry &each = *heard[k];
     if (each.block != nullptr) each.block->letIn(each.on);
-    if (each.slot == nullptr) each.slot = std::make_shared<Slot>(now[k], each.played());
+    if (each.slot == nullptr)
+      each.slot = std::make_shared<Slot>(now[k], each.played());
     else if (each.slot->block != now[k])
       each.slot = std::make_shared<Slot>(now[k], each.played(), each.slot);
     each.slot->hear(each.played());
@@ -646,13 +685,16 @@ int Rig::delay() const {
 std::map<int, Rig::Delay> Rig::delays() const {
   std::map<int, Delay> out;
   int last = 0;  // the last one that's doubled
-  const auto doubled = [](const Entry &each) { return each.heard() && each.slot->block->doubled(); };
+  const auto doubled = [](const Entry &each) {
+    return each.heard() && each.slot->block->doubled();
+  };
   for (const Entry &each : blocks_)
     if (doubled(each)) last = each.id;
   bool begun = false, joined = false;  // `joined`: the way up before this one is counted already
   for (const Entry &each : blocks_) {
     Delay &its = out[each.id];
-    if (each.heard() && (each.slot->block->turnsOnly() || each.slot->block->adds())) continue;  // at whatever rate the chain has there
+    // at whatever rate the chain has there
+    if (each.heard() && (each.slot->block->turnsOnly() || each.slot->block->adds())) continue;
     const bool goesUp = doubled(each);
     if (last == 0 || !each.heard() || (!begun && !goesUp)) continue;
     begun = true;
@@ -674,7 +716,8 @@ bool Rig::muted(int id) const {
 void Rig::watch(size_t which, int id) {
   watched_[which] = id;
   const Entry *its = find(id);
-  chain.heard.blocks[which].block = its == nullptr || its->slot == nullptr ? nullptr : its->slot->block.get();
+  chain.heard.blocks[which].block =
+      its == nullptr || its->slot == nullptr ? nullptr : its->slot->block.get();
 }
 
 double Rig::most(int id) const {
@@ -685,7 +728,9 @@ double Rig::most(int id) const {
 
 double Rig::trimmed(int id) const {
   const Entry *its = find(id);
-  return its == nullptr || its->kind != Kind::amp || !its->on || its->controls.size() <= Amp::input ? 1 : fromDb(its->controls[Amp::input].at);
+  return its == nullptr || its->kind != Kind::amp || !its->on || its->controls.size() <= Amp::input
+             ? 1
+             : fromDb(its->controls[Amp::input].at);
 }
 
 double Rig::share(int id) const {
@@ -703,14 +748,17 @@ void Rig::tidy() {
     each.slot->tidy();
     Listener *its = listenerOf(each.block);
     if (its == nullptr) continue;
-    if (!each.heard()) its->forget();
-    else if (const auto found = its->learned()) turn(each.id, found->control, found->place);
+    if (!each.heard())
+      its->forget();
+    else if (const auto found = its->learned())
+      turn(each.id, found->control, found->place);
   }
 }
 
 bool Rig::gateOpen(int id) const {
   const Entry *its = find(id);
-  const Gate *gate = its == nullptr || !its->heard() ? nullptr : dynamic_cast<const Gate *>(its->block.get());
+  const Gate *gate =
+      its == nullptr || !its->heard() ? nullptr : dynamic_cast<const Gate *>(its->block.get());
   return gate != nullptr && gate->open();
 }
 
@@ -718,8 +766,10 @@ void Rig::learn(int id, bool on) {
   const Entry *its = find(id);
   Listener *listener = its == nullptr ? nullptr : listenerOf(its->block);
   if (listener == nullptr) return;
-  if (on && its->heard()) listener->learn();
-  else listener->forget();
+  if (on && its->heard())
+    listener->learn();
+  else
+    listener->forget();
 }
 
 double Rig::learning(int id) const {
@@ -741,7 +791,8 @@ namespace {
 // Where `source` is in `files`, put there if it isn't yet.
 int filed(const Source &source, std::vector<Source> &files) {
   const auto same = std::find_if(files.begin(), files.end(), [&](const Source &each) {
-    return each.checksum == source.checksum && each.called == source.called && each.file == source.file;
+    return each.checksum == source.checksum && each.called == source.called &&
+           each.file == source.file;
   });
   if (same != files.end()) return static_cast<int>(same - files.begin());
   files.push_back(source);
@@ -765,14 +816,16 @@ Package Rig::state() const {
     if (each.byItself) continue;
     auto *block = new juce::DynamicObject();
     block->setProperty("kind", kKinds[static_cast<int>(each.kind)]);
-    if (!builtIn(each.kind) && !each.bare) block->setProperty("file", filed(each.source, out.files));
+    if (!builtIn(each.kind) && !each.bare)
+      block->setProperty("file", filed(each.source, out.files));
     block->setProperty("on", each.on);
     if (each.kind == Kind::pedal) {
       block->setProperty("bypass", each.buffered ? "buffered" : "true");
       block->setProperty("quality", kQualities[static_cast<int>(each.quality)]);
     }
     if (each.kind == Kind::eq) block->setProperty("view", each.view.said());
-    if (!each.bare) block->setProperty("controls", each.problem.isEmpty() ? placesOf(each.controls) : each.saved);
+    if (!each.bare)
+      block->setProperty("controls", each.problem.isEmpty() ? placesOf(each.controls) : each.saved);
     blocks.add(block);
   }
   auto *state = new juce::DynamicObject();
@@ -817,7 +870,8 @@ Entry Rig::read(const juce::var &from, const std::vector<Source> &files, Quality
   } else {
     const int which = from.getProperty("file", -1);
     Source source;
-    if (which >= 0 && which < static_cast<int>(files.size())) source = files[static_cast<size_t>(which)];
+    if (which >= 0 && which < static_cast<int>(files.size()))
+      source = files[static_cast<size_t>(which)];
     try {
       if (!builtIn(kind) && source.data == nullptr) {
         entry.missing = true;
@@ -852,16 +906,20 @@ std::unique_ptr<Rig> Rig::made(const Package &preset) const {
   fresh.setLowLatency(lowLatency_);
   const juce::var &state = preset.state;
   const juce::var guitar = state["guitar"];
-  fresh.guitar_ = guitarCalled(guitar["pickup"].toString(), guitar["pot"].toString(),
-                               std::clamp(static_cast<double>(guitar.getProperty("volume", 1)), 0.0, 1.0));
+  fresh.guitar_ =
+      guitarCalled(guitar["pickup"].toString(), guitar["pot"].toString(),
+                   std::clamp(static_cast<double>(guitar.getProperty("volume", 1)), 0.0, 1.0));
   fresh.quality_ = static_cast<Quality>(called(state["quality"], kQualities, 1));
   if (fresh.quality_ == Quality::usual) fresh.quality_ = Quality::high;
   if (const juce::Array<juce::var> *blocks = state["blocks"].getArray()) {
     if (blocks->size() > static_cast<int>(kMostBlocks))
-      throw std::runtime_error("It has more than " + std::to_string(kMostBlocks) + " blocks, the most there can be.");
+      throw std::runtime_error("It has more than " + std::to_string(kMostBlocks) +
+                               " blocks, the most there can be.");
     for (const juce::var &each : *blocks) {
       Entry entry = read(each, preset.files, fresh.quality_);
-      if ((paired(entry.kind) || entry.kind == Kind::reverb) && of(entry.kind, fresh.all_) != nullptr) continue;
+      if ((paired(entry.kind) || entry.kind == Kind::reverb) &&
+          of(entry.kind, fresh.all_) != nullptr)
+        continue;
       entry.id = fresh.nextId_++;
       fresh.all_.push_back(std::move(entry));
     }
@@ -879,7 +937,8 @@ std::unique_ptr<Rig> Rig::made(const Package &preset) const {
 }
 
 void Rig::load(const Package &preset, Chain::How how) {
-  const std::unique_ptr<Rig> made = this->made(preset);  // all that can be refused is, before anything here changes
+  // all that can be refused is, before anything here changes
+  const std::unique_ptr<Rig> made = this->made(preset);
   Rig &fresh = *made;
   all_ = std::move(fresh.all_);
   pair_ = std::move(fresh.pair_);
@@ -898,10 +957,13 @@ double Rig::wouldTake(const Package &preset, int buffer, int cores) const {
 
 Package Rig::inSaver(const Package &preset) {
   Package out{preset.state.clone(), preset.files};
-  out.state.getDynamicObject()->setProperty("quality", kQualities[static_cast<int>(Quality::saver)]);
+  out.state.getDynamicObject()->setProperty("quality",
+                                            kQualities[static_cast<int>(Quality::saver)]);
   if (const juce::Array<juce::var> *blocks = out.state["blocks"].getArray())
     for (const juce::var &each : *blocks)
-      if (each.hasProperty("quality")) each.getDynamicObject()->setProperty("quality", kQualities[static_cast<int>(Quality::usual)]);
+      if (each.hasProperty("quality"))
+        each.getDynamicObject()->setProperty("quality",
+                                             kQualities[static_cast<int>(Quality::usual)]);
   return out;
 }
 

@@ -14,8 +14,8 @@
 
 namespace player {
 
-// High fidelity plays at twice the player's rate; `light`, solum-engine's light mode, at the player's
-// own, for about 0.6 times the cost and with more false tones.
+// High fidelity plays at twice the player's rate; `light`, solum-engine's light mode, at the
+// player's own, for about 0.6 times the cost and with more false tones.
 enum class Mode { high, light };
 
 // A drawn circuit played by solum-engine: the guitar's volts in, the amp's volts out. Its own
@@ -36,11 +36,15 @@ class Pedal : public Block, private juce::Thread {
   void set(size_t control, double place) override {
     wanted_[control] = controls_[control].held(place);
   }
-  void turnGuitar(double volume) { if (pickup()) wanted_.back() = controls_.back().held(volume); }
+  void turnGuitar(double volume) {
+    if (pickup()) wanted_.back() = controls_.back().held(volume);
+  }
   bool muted() const { return muted_; }
   bool pickup() const { return !guitar_.buffered() && !file_.input.empty(); }
   // The file was written for this version of solum-engine, or one it still does for.
-  bool rightEngine() const { return file_.major == SOLUM_ENGINE_MAJOR && file_.minor <= SOLUM_ENGINE_MINOR; }
+  bool rightEngine() const {
+    return file_.major == SOLUM_ENGINE_MAJOR && file_.minor <= SOLUM_ENGINE_MINOR;
+  }
 
  private:
   struct Free {
@@ -61,10 +65,11 @@ class Pedal : public Block, private juce::Thread {
   const Guitar guitar_;
   const bool doubled_;
   const double rate_;
-  const std::vector<Control> controls_;  // the file's, then the guitar's volume when it has a pickup
+  // the file's, then the guitar's volume when it has a pickup
+  const std::vector<Control> controls_;
   std::unique_ptr<solum_engine, Free> engine_;
   std::unique_ptr<solum_engine_warp, Free> designer_;  // only its thread's, once playing
-  std::vector<std::atomic<double>> wanted_;            // each control's place
+  std::vector<std::atomic<double>> wanted_;  // each control's place
   std::atomic<bool> muted_{false};
 
   // the audio thread's

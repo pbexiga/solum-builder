@@ -29,8 +29,8 @@ inline constexpr int kBuffered = -1;
 // What's plugged into the first pedal.
 struct Guitar {
   int pickup = kBuffered;  // of `GuitarParts::pickups`
-  size_t pot = 0;          // of `GuitarParts::pots`, for a pickup
-  double volume = 1;       // that pot's place, 0 to 1
+  size_t pot = 0;  // of `GuitarParts::pots`, for a pickup
+  double volume = 1;  // that pot's place, 0 to 1
 
   bool buffered() const { return pickup == kBuffered; }
   const Pickup &its() const { return guitarParts().pickups.at(static_cast<size_t>(pickup)); }

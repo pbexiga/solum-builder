@@ -13,7 +13,7 @@ namespace player {
 struct Source {
   juce::File file;  // where it was; none when that isn't known
   std::shared_ptr<const juce::MemoryBlock> data;  // null: only known of, as it couldn't be found
-  juce::String called;    // its name, extension and all
+  juce::String called;  // its name, extension and all
   juce::String checksum;  // the SHA-256 of what's in it, which it's known by
   juce::int64 size = 0;
   bool leftOut = false;  // without data, and the person has said it can stay so
@@ -28,7 +28,9 @@ struct Package {
   std::vector<Source> files;
 };
 
-inline juce::String checksumOf(const void *data, size_t size) { return juce::SHA256(data, size).toHexString(); }
+inline juce::String checksumOf(const void *data, size_t size) {
+  return juce::SHA256(data, size).toHexString();
+}
 
 // Throws std::runtime_error with a message to show.
 inline Source readSource(const juce::File &file) {

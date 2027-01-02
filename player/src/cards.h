@@ -29,7 +29,7 @@ class Cards {
   ~Cards();
 
   void begin(const juce::XmlElement *chosen);  // as `chosen` gave it; null: the system's own
-  void look();   // ten times a second: is it still there, or back?
+  void look();  // ten times a second: is it still there, or back?
   void renew();  // before the person chooses: the cards there are now
   std::unique_ptr<juce::XmlElement> chosen() const;  // to remember, there or not
   CardSays says() const;
@@ -39,7 +39,8 @@ class Cards {
     juce::AudioDeviceManager::AudioDeviceSetup its;
   };
   Chosen setup() const;
-  juce::String use(const juce::AudioDeviceManager::AudioDeviceSetup &setup);  // the person's choice; what's wrong, or nothing
+  // the person's choice; what's wrong, or nothing
+  juce::String use(const juce::AudioDeviceManager::AudioDeviceSetup &setup);
   juce::String useDriver(const juce::String &type);  // at the same buffer, and 48 kHz
   juce::AudioIODevice *device() const { return manager_.getCurrentAudioDevice(); }
   juce::AudioDeviceManager &manager() { return manager_; }
@@ -54,7 +55,7 @@ class Cards {
   };
   std::unique_ptr<Names> wanted() const;  // null: there has never been one
   bool isWanted() const;  // the one that's open
-  bool isThere();         // as the system says now; or which isn't: `missing_`
+  bool isThere();  // as the system says now; or which isn't: `missing_`
   void open();
   void keepFirst();
   void close();
@@ -62,7 +63,8 @@ class Cards {
   juce::AudioDeviceManager &manager_;
   Sound &sound_;
   int asked_ = 0, still_ = 0, waited_ = 0;
-  std::unique_ptr<juce::XmlElement> first_;  // the system's own, until the person chooses: that's kept to as well
+  // the system's own, until the person chooses: that's kept to as well
+  std::unique_ptr<juce::XmlElement> first_;
   juce::String missing_;  // the card that isn't there
   juce::String listed_;  // what the system had when its cards were last listed
 };

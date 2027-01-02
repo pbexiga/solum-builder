@@ -14,7 +14,9 @@ class Advanced : public Sheet {
  public:
   // `worn`: the theme's name. `live`: its waves move, where it has such.
   Advanced(Desk &desk, Presets &presets, Sound &sound, std::function<void(int)> coresChosen,
-           std::function<void(bool)> lowLatencyChosen, const juce::String &worn, std::function<void(const ThemeChoice &)> themeChosen, bool live, std::function<void(bool)> liveChosen);
+           std::function<void(bool)> lowLatencyChosen, const juce::String &worn,
+           std::function<void(const ThemeChoice &)> themeChosen, bool live,
+           std::function<void(bool)> liveChosen);
   ~Advanced() override;
   std::function<void()> askedAbout;  // for that window
   void refresh();  // when the chain has changed, and now and then for the cores

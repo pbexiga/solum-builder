@@ -10,7 +10,7 @@ namespace player {
 
 inline constexpr float kPanelWide = 708, kPanelHigh = 360;
 inline constexpr float kTitleHigh = 92, kFootHigh = 54;  // the panel's title bar and bottom row
-inline constexpr float kFootX = kPanelWide - 54;         // the footswitch, from the panel's left
+inline constexpr float kFootX = kPanelWide - 54;  // the footswitch, from the panel's left
 
 struct Page {
   struct Dial {
@@ -25,7 +25,7 @@ struct Page {
     bool beside;  // every position's name beside it, or only the one it's in, under it
   };
   float radius = 40;  // the knobs'
-  bool two = false;   // rows
+  bool two = false;  // rows
   std::vector<Dial> dials;
   std::vector<Toggle> toggles;
   struct Foot {

@@ -32,7 +32,7 @@ LAYOUT_JOBS ?= $(shell [ $(CORES) -ge 8 ] && expr $(CORES) / 4 || echo 0)
 PAR := -n $(JOBS)
 ACCEPT_PAR := -n $(ACCEPT_JOBS) --dist loadfile
 
-.PHONY: help dev-image image run test ruff jslint lint check accept layout full perf bench hooks schema constraints mac-app links player player-test
+.PHONY: help dev-image image run test ruff jslint lint check accept layout full perf bench hooks schema constraints mac-app links player player-test player-format player-lint
 
 help:
 	@echo "make dev-image  build the dev image (do this first, and after changing dependencies)"
@@ -52,6 +52,7 @@ help:
 	@echo "make schema     regenerate docs/circuit.schema.json from the Pydantic models"
 	@echo "make constraints  pin what pyproject.toml added in requirements.txt; UPGRADE=1 moves every pin to the newest (D-469)"
 	@echo "make player     build solum-player into build/player/ (player/README.md); make player-test checks its sound"
+	@echo "make player-format  lay the player's code out (clang-format); make player-lint says what isn't"
 	@echo "make mac-app    build the Mac app into dist/ (on an Apple Silicon Mac; docs/maintain/mac-app.md)"
 
 dev-image:
@@ -161,3 +162,12 @@ endif
 # Its sound against Python's, with what `make player` built (Linux: it runs in the dev image).
 player-test:
 	$(PYTEST) -q $(PAR) tests/player
+
+# How its code is laid out: player/.clang-format, by the version in player/Containerfile (D-1084).
+# Always in the container, so a Mac with podman or docker gets the same.
+CLANG_FORMAT = $(CONTAINER) run --rm $(USER_FLAG) -v $(CURDIR)/player:/player$(MOUNT_OPT) -w /player/src \
+	$(PLAYER_IMAGE) sh -c
+player-format:
+	$(CLANG_FORMAT) 'clang-format-19 -i *.h *.cpp *.mm'
+player-lint:
+	$(CLANG_FORMAT) 'clang-format-19 --dry-run --Werror *.h *.cpp *.mm'

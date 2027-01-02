@@ -18,18 +18,22 @@ class Window : public juce::DocumentWindow {
     setResizable(true, false);
     setResizeLimits(player::kLeastWide, player::kLeastHigh, 1 << 15, 1 << 15);
     const juce::String place = settings_.getValue(kPlace);
-    if (place.isEmpty() || !restoreWindowStateFromString(place)) centreWithSize(getWidth(), getHeight());
+    if (place.isEmpty() || !restoreWindowStateFromString(place))
+      centreWithSize(getWidth(), getHeight());
     setVisible(true);
 #if JUCE_LINUX  // on a Mac it's the app's own file
     if (auto *peer = getPeer())
-      peer->setIcon(juce::ImageFileFormat::loadFrom(LookData::solumplayer_png, LookData::solumplayer_pngSize));
+      peer->setIcon(juce::ImageFileFormat::loadFrom(LookData::solumplayer_png,
+                                                    LookData::solumplayer_pngSize));
 #endif
   }
   ~Window() override {
     settings_.setValue(kPlace, getWindowStateAsString());
     clearContentComponent();  // before the sound it plays
   }
-  void closeButtonPressed() override { juce::JUCEApplication::getInstance()->systemRequestedQuit(); }
+  void closeButtonPressed() override {
+    juce::JUCEApplication::getInstance()->systemRequestedQuit();
+  }
   void activeWindowStatusChanged() override {
     DocumentWindow::activeWindowStatusChanged();
     if (isActiveWindow() && main_ != nullptr) main_->lookAgain();
@@ -41,7 +45,8 @@ class Window : public juce::DocumentWindow {
 
  private:
   static juce::File library() {
-    return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("Solum Player");
+    return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
+        .getChildFile("Solum Player");
   }
   player::Main *main_ = nullptr;  // the content, which the window owns
   static constexpr const char *kPlace = "window";

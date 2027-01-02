@@ -2,12 +2,14 @@
 
 namespace player {
 namespace {
-constexpr int kLibraryWide = 900, kLibraryHigh = 590, kHead = 58, kTabs = 46, kGroupsWide = 210, kFoot = 60;
+constexpr int kLibraryWide = 900, kLibraryHigh = 590, kHead = 58, kTabs = 46, kGroupsWide = 210,
+              kFoot = 60;
 
 void quiet(juce::TextButton &button) { button.getProperties().set("quiet", true); }
 }  // namespace
 
-LibraryWindow::LibraryWindow(PresetDesk &desk) : Sheet("Library", kLibraryWide, kLibraryHigh), desk_(desk) {
+LibraryWindow::LibraryWindow(PresetDesk &desk)
+    : Sheet("Library", kLibraryWide, kLibraryHigh), desk_(desk) {
   find_.onTextChange = [this] {
     list_.find(find_.getText());
     enable();
@@ -42,8 +44,10 @@ LibraryWindow::LibraryWindow(PresetDesk &desk) : Sheet("Library", kLibraryWide, 
   does(export_, [this] { desk_.exportFile(list_.chosen()); });
   does(delete_, [this] { desk_.remove(list_.chosen()); });
   does(open_, [this] {
-    if (own_) desk_.use(*builtIns_.chosen());
-    else desk_.use(juce::File(list_.chosen()));
+    if (own_)
+      desk_.use(*builtIns_.chosen());
+    else
+      desk_.use(juce::File(list_.chosen()));
   });
   quiet(folder_);
   open_.setToggleState(true, juce::dontSendNotification);
@@ -55,7 +59,8 @@ LibraryWindow::LibraryWindow(PresetDesk &desk) : Sheet("Library", kLibraryWide, 
 void LibraryWindow::showing(bool builtIns) {
   own_ = builtIns;
   builtIns_.setVisible(own_);
-  for (juce::Component *each : std::initializer_list<juce::Component *>{&find_, &list_, &import_, &folder_, &rename_, &move_, &export_, &delete_})
+  for (juce::Component *each : std::initializer_list<juce::Component *>{
+           &find_, &list_, &import_, &folder_, &rename_, &move_, &export_, &delete_})
     each->setVisible(!own_);
 }
 
@@ -70,11 +75,14 @@ void LibraryWindow::showBuiltIns() {
 void LibraryWindow::show(Shelf shelf) {
   showing(false);
   list_.empty = shelf == Shelf::presets ? juce::String(kNoPresets)
-                                        : "No " + about(shelf).many() + " yet. Import... puts them here, and so does Add to library in the three dots of one in the chain.";
+                                        : "No " + about(shelf).many() +
+                                              " yet. Import... puts them here, and so does Add to "
+                                              "library in the three dots of one in the chain.";
   open_.setButtonText(shelf == Shelf::presets ? "Open" : shelf == Shelf::pedals ? "Add" : "Use");
   open_.setTooltip(shelf == Shelf::presets  ? juce::String()
                    : shelf == Shelf::pedals ? juce::String("In the chain, where it does best")
-                                            : "In the chain, in place of the " + juce::String(about(shelf).one) + " there is");
+                                            : "In the chain, in place of the " +
+                                                  juce::String(about(shelf).one) + " there is");
   list_.show(shelf);
   refresh();
 }
@@ -85,14 +93,18 @@ void LibraryWindow::choose(const juce::File &file) {
 }
 
 void LibraryWindow::refresh() {
-  if (list_.shelf() == Shelf::presets && desk_.library(Shelf::presets).find(list_.chosen()) == nullptr) list_.choose(desk_.session().file());
-  else list_.refresh();
+  if (list_.shelf() == Shelf::presets &&
+      desk_.library(Shelf::presets).find(list_.chosen()) == nullptr)
+    list_.choose(desk_.session().file());
+  else
+    list_.refresh();
   enable();
 }
 
 void LibraryWindow::enable() {
   tab_.to(own_ ? static_cast<float>(tabs_.size() - 1) : static_cast<float>(list_.shelf()));
-  for (juce::TextButton *each : {&rename_, &move_, &export_, &delete_, &open_}) each->setEnabled(list_.choosable());
+  for (juce::TextButton *each : {&rename_, &move_, &export_, &delete_, &open_})
+    each->setEnabled(list_.choosable());
   if (own_) open_.setEnabled(builtIns_.chosen().has_value());
   repaint();
 }
@@ -110,10 +122,12 @@ void LibraryWindow::resized() {
   }
   builtIns_.setBounds(1, top + 10, wide - 2, high - top - 10 - kFoot);
   list_.setBounds(0, top + 10, wide, high - top - 10);
-  list_.place({1, 0, kGroupsWide - 1, list_.getHeight() - 48}, {kGroupsWide + 1, 0, wide - kGroupsWide - 2, list_.getHeight() - kFoot});
+  list_.place({1, 0, kGroupsWide - 1, list_.getHeight() - 48},
+              {kGroupsWide + 1, 0, wide - kGroupsWide - 2, list_.getHeight() - kFoot});
   folder_.setBounds(10, high - 42, 92, 30);
   x = kGroupsWide + 18;
-  for (const auto &[button, width] : {std::pair{&rename_, 84}, {&move_, 124}, {&export_, 74}, {&delete_, 66}}) {
+  for (const auto &[button, width] :
+       {std::pair{&rename_, 84}, {&move_, 124}, {&export_, 74}, {&delete_, 66}}) {
     button->setBounds(x, high - 45, width, 30);
     x += width + 8;
   }
@@ -125,14 +139,17 @@ void LibraryWindow::paint(juce::Graphics &g) {
   theme.window(g, getLocalBounds().toFloat());
   theme.write(g, "Library", theme.title(21, false), Theme::kText, 22, 37, 200);
   const int top = kHead + kTabs;
-  const auto rule = [&](int x, int y, int wide, int high) { theme.rule(g, juce::Rectangle<int>(x, y, wide, high).toFloat()); };
+  const auto rule = [&](int x, int y, int wide, int high) {
+    theme.rule(g, juce::Rectangle<int>(x, y, wide, high).toFloat());
+  };
   rule(0, top, getWidth(), 1);
   const int from = own_ ? 0 : kGroupsWide;
   if (!own_) rule(kGroupsWide, top, 1, getHeight() - top);
   rule(from, getHeight() - kFoot, getWidth() - from, 1);
   g.setColour(theme.colour(Theme::kHigh));
   const juce::Rectangle<float> first = tabs_[0]->getBounds().toFloat();  // they're all as wide
-  g.fillRect(first.getX() + tab_.at() * (static_cast<float>(tabs_[1]->getX()) - first.getX()), static_cast<float>(top - 1), first.getWidth(), 2.0f);
+  g.fillRect(first.getX() + tab_.at() * (static_cast<float>(tabs_[1]->getX()) - first.getX()),
+             static_cast<float>(top - 1), first.getWidth(), 2.0f);
 }
 
 }  // namespace player

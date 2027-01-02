@@ -1,5 +1,5 @@
-// The global EQ (D-1054): one for the room and the speakers, after every preset. It's the computer's, and
-// no preset has it. The window under its button in the top bar.
+// The global EQ (D-1054): one for the room and the speakers, after every preset. It's the
+// computer's, and no preset has it. The window under its button in the top bar.
 #pragma once
 #include "eq_screen.h"
 
@@ -12,10 +12,12 @@ class GlobalEq : public juce::Component, private EqOwner {
   void open(bool open);
   bool isOn() const { return on_; }
   bool looks() const { return isVisible() && view_.spectrum; }  // at the main out
-  void look(double passed) { if (isVisible()) screen_.look(passed); }
+  void look(double passed) {
+    if (isVisible()) screen_.look(passed);
+  }
   juce::Rectangle<int> box() const { return box_; }
   void hang(juce::Point<int> corner);  // its upper right one
-  juce::var state() const;             // as it's remembered
+  juce::var state() const;  // as it's remembered
 
   void resized() override {}
   void paint(juce::Graphics &g) override;

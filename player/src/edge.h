@@ -8,9 +8,9 @@
 
 namespace player {
 
-// A sound from one rate to another as it comes, however few samples at a time. What a steep analogue
-// filter would make of it, worked out at just the moments wanted: so no sample waits for a later one,
-// and any two rates will do. Flat to 20 kHz, 96 dB down from 25.5.
+// A sound from one rate to another as it comes, however few samples at a time. What a steep
+// analogue filter would make of it, worked out at just the moments wanted: so no sample waits for a
+// later one, and any two rates will do. Flat to 20 kHz, 96 dB down from 25.5.
 class Converter {
  public:
   Converter(int from, int to);
@@ -19,15 +19,16 @@ class Converter {
   bool wants() const { return since_ >= in_; }
   void put(double x);
   double take();
-  bool exact() const { return since_ == 0; }  // the next one out is of the same moment as the last one in
+  // the next one out is of the same moment as the last one in
+  bool exact() const { return since_ == 0; }
   static double delay();  // seconds; the very highest treble's is longer
 
  private:
   static constexpr size_t kPoles = 6;  // the ones that matter: each of the others mirrors one
   using Row = std::array<std::complex<double>, kPoles>;
   int in_, out_;  // from one sample to the next, coming in and going out, in steps that fit both
-  int since_;     // steps from the last one in to the next one out
-  Row falls_{};   // in the time from one sample in to the next
+  int since_;  // steps from the last one in to the next one out
+  Row falls_{};  // in the time from one sample in to the next
   std::vector<Row> weights_;  // so many steps after the last one in
   Row state_{};
   double last_ = 0, half_ = 0;
@@ -43,10 +44,11 @@ class Edge {
 
   // Not while it plays. `most`: samples that will be asked for at a time.
   void prepare(double rate, int most);
-  double delay() const { return ins_.empty() ? 0 : Converter::delay(); }  // seconds, on the way in and again on the way out
+  // seconds, on the way in and again on the way out
+  double delay() const { return ins_.empty() ? 0 : Converter::delay(); }
 
-  // For the audio thread, as Chain's. Returns how many samples that was at the player's rate; no more
-  // than `most` can be asked for.
+  // For the audio thread, as Chain's. Returns how many samples that was at the player's rate; no
+  // more than `most` can be asked for.
   int process(const float *in, float *out, int n, Team *team = nullptr, int threads = 1);
 
  private:

@@ -50,13 +50,16 @@ void PresetList::refresh() {
   const juce::String sought = find_.getText().trim();
   const int from = rows_.getViewPositionY();
   rows_.clear();
-  const auto list = [&](const juce::String &heading, const std::function<bool(const Library::Item &)> &in) {
+  const auto list = [&](const juce::String &heading,
+                        const std::function<bool(const Library::Item &)> &in) {
     bool any = false;
     for (const Library::Item &each : library.items()) {
       if (!in(each) || !found(each, sought)) continue;
       if (!any && heading.isNotEmpty()) rows_.heading(heading);
       any = true;
-      auto row = std::make_unique<ItemRow>(desk_, each, juce::String(), each.file == desk_.session().file(), desk_.session().changed(each.file));
+      auto row = std::make_unique<ItemRow>(desk_, each, juce::String(),
+                                           each.file == desk_.session().file(),
+                                           desk_.session().changed(each.file));
       row->onClick = [this, file = each.file] {
         open(false);
         desk_.openPreset(file);
@@ -65,8 +68,10 @@ void PresetList::refresh() {
     }
   };
   list("Favourites", [](const Library::Item &its) { return its.star; });
-  list(rows_.high() > 0 ? "No group" : "", [](const Library::Item &its) { return its.group.isEmpty(); });
-  for (const juce::String &group : library.groups()) list(group, [&](const Library::Item &its) { return its.group == group; });
+  list(rows_.high() > 0 ? "No group" : "",
+       [](const Library::Item &its) { return its.group.isEmpty(); });
+  for (const juce::String &group : library.groups())
+    list(group, [&](const Library::Item &its) { return its.group == group; });
   if (rows_.high() == 0) {
     struct Said : Words {
       using Words::Words;
@@ -76,7 +81,10 @@ void PresetList::refresh() {
         Words::paint(g);
       }
     };
-    rows_.add(std::make_unique<Said>(library.gone() ? folderGone(library) : sought.isEmpty() ? kNoPresets : "Nothing called that."), library.gone() ? 110 : 60);
+    rows_.add(std::make_unique<Said>(library.gone()     ? folderGone(library)
+                                     : sought.isEmpty() ? kNoPresets
+                                                        : "Nothing called that."),
+              library.gone() ? 110 : 60);
   }
   resized();
   rows_.setViewPosition(0, from);
@@ -85,7 +93,8 @@ void PresetList::refresh() {
 
 void PresetList::resized() {
   const int most = getHeight() - kListY - 24, others = 14 + kRow + 4 + 12 + 46;
-  const int left = kListX - (themeOf(*this).manner.flows > 0 ? Theme::kAside : 0);  // straight down from what goes round its button
+  // straight down from what goes round its button
+  const int left = kListX - (themeOf(*this).manner.flows > 0 ? Theme::kAside : 0);
   sheet_ = {left, kListY, kListWide, std::min(most, rows_.high() + others)};
   find_.setBounds(left + 16, kListY + 14, kListWide - 32, kRow);
   rows_.setBounds(left + 1, find_.getBottom() + 4, kListWide - 2, sheet_.getHeight() - others);
@@ -103,11 +112,12 @@ void PresetList::paint(juce::Graphics &g) {
 }
 
 bool PresetList::keyPressed(const juce::KeyPress &key) {
-  if (key.isKeyCode(juce::KeyPress::escapeKey)) open(false);
+  if (key.isKeyCode(juce::KeyPress::escapeKey))
+    open(false);
   else if (key.isKeyCode(juce::KeyPress::returnKey)) {  // the first one found
     if (const auto all = rows_.buttons(); !all.empty()) all.front()->triggerClick();
-  }
-  else return rows_.keyPressed(key);
+  } else
+    return rows_.keyPressed(key);
   return true;
 }
 

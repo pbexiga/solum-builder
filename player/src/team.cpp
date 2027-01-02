@@ -29,7 +29,10 @@ class Bell {
   Bell() { sem_init(&its_, 0, 0); }
   ~Bell() { sem_destroy(&its_); }
   void ring() { sem_post(&its_); }
-  void wait() { while (sem_wait(&its_) != 0) {} }
+  void wait() {
+    while (sem_wait(&its_) != 0) {
+    }
+  }
 
  private:
   sem_t its_;
@@ -104,13 +107,16 @@ void Team::stop() {
 
 bool Team::hasNext(int stage) const {
   const int next = stage_[static_cast<size_t>(stage)].done.load(std::memory_order_acquire);
-  return next < pieces_ && (stage == 0 || stage_[static_cast<size_t>(stage) - 1].done.load(std::memory_order_acquire) > next);
+  return next < pieces_ && (stage == 0 || stage_[static_cast<size_t>(stage) - 1].done.load(
+                                              std::memory_order_acquire) > next);
 }
 
 // Stays with a stage while the one before it is ahead.
 bool Team::workOn(int stage) {
   Stage &its = stage_[static_cast<size_t>(stage)];
-  if (!hasNext(stage) || its.taken.load(std::memory_order_relaxed) || its.taken.exchange(true, std::memory_order_acquire)) return false;
+  if (!hasNext(stage) || its.taken.load(std::memory_order_relaxed) ||
+      its.taken.exchange(true, std::memory_order_acquire))
+    return false;
   bool did = false;
   while (hasNext(stage)) {
     const int next = its.done.load(std::memory_order_relaxed), at = next * piece_;
@@ -126,7 +132,8 @@ void Team::work() {
   while (!over_.load(std::memory_order_acquire)) {
     bool did = false;
     for (int stage = 0; stage < stages_ && !did; stage++) did = workOn(stage);
-    if (stage_[static_cast<size_t>(stages_) - 1].done.load(std::memory_order_acquire) == pieces_) over_ = true;
+    if (stage_[static_cast<size_t>(stages_) - 1].done.load(std::memory_order_acquire) == pieces_)
+      over_ = true;
     if (!did) rest();
   }
 }
@@ -139,7 +146,8 @@ void Team::run(Does does, const void *of, int stages, double *x, int n, int piec
   n_ = n;
   piece_ = piece;
   pieces_ = (n + piece - 1) / piece;
-  for (int k = 0; k < stages; k++) stage_[static_cast<size_t>(k)].done.store(0, std::memory_order_relaxed);
+  for (int k = 0; k < stages; k++)
+    stage_[static_cast<size_t>(k)].done.store(0, std::memory_order_relaxed);
   over_ = false;
   open_ = true;
   int wanted = threads - 1;

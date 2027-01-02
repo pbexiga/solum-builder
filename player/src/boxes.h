@@ -19,7 +19,10 @@ class Box : public juce::Component, public juce::SettableTooltipClient, public G
   void paint(juce::Graphics &g) override;
   void mouseDown(const juce::MouseEvent &e) override;
   void showLevels(const Meters &meters);
-  void aim(bool here) { aimed_ = here; repaint(); }  // a file is being dragged to it
+  void aim(bool here) {
+    aimed_ = here;
+    repaint();
+  }  // a file is being dragged to it
 
  private:
   void build(const Entry *its);
@@ -32,14 +35,15 @@ class Box : public juce::Component, public juce::SettableTooltipClient, public G
   bool lit_ = false;  // it was on when last refreshed
   juce::String made_{"nothing yet"};  // what the parts were made for
   std::vector<std::unique_ptr<Turned>> turned_;  // by their control; null: `eq_`'s
-  std::unique_ptr<Thrown> eq_;                   // an amp's
+  std::unique_ptr<Thrown> eq_;  // an amp's
   std::unique_ptr<Foot> on_;
   std::unique_ptr<Dots> dots_;
   std::unique_ptr<InOut> levels_;
   std::unique_ptr<juce::TextButton> first_, second_;  // Amp..., or what to do about a problem
 };
 
-// The last knob before the speakers, with Mute and the meter of what goes to them, and over it whose amp and cab are heard.
+// The last knob before the speakers, with Mute and the meter of what goes to them, and over it
+// whose amp and cab are heard.
 class VolumeBox : public juce::Component, public Ground {
  public:
   void drawGround(juce::Graphics &g) override;
@@ -54,7 +58,9 @@ class VolumeBox : public juce::Component, public Ground {
   // Small, and red when it's on.
   struct Mute : juce::Button, Stands {
     Mute() : Button("Mute") {}
-    void shadow(juce::Graphics &g, const Theme &theme) const override { theme.shadow(g, {static_cast<float>(getWidth()) / 2, 32}, 11.5f, false); }
+    void shadow(juce::Graphics &g, const Theme &theme) const override {
+      theme.shadow(g, {static_cast<float>(getWidth()) / 2, 32}, 11.5f, false);
+    }
     Slide press_{*this};
     void paintButton(juce::Graphics &g, bool over, bool down) override;
   };
@@ -62,7 +68,9 @@ class VolumeBox : public juce::Component, public Ground {
   Knob knob_;
   OneOf whose_;
   Mute mute_;
-  OutMeter out_{"Main out", "What goes to the speakers: its highest, under the most the sound card can take. When it clips, turn Volume down"};
+  OutMeter out_{"Main out",
+                "What goes to the speakers: its highest, under the most the sound card can take. "
+                "When it clips, turn Volume down"};
 };
 
 }  // namespace player

@@ -9,24 +9,28 @@ namespace player {
 namespace {
 
 constexpr double kLeast = .02, kMost = 2;  // seconds, a beat
-constexpr double kHeard = 40;              // dB: as many repeats as Repeats says are within this
-constexpr double kMany = 20;               // the most, so each is 2 dB softer than the last at least
+constexpr double kHeard = 40;  // dB: as many repeats as Repeats says are within this
+// the most, so each is 2 dB softer than the last at least
+constexpr double kMany = 20;
 constexpr double kDarkest = 500, kOpen = 20000;  // Hz; at the top the filter is out of the way
-constexpr double kOver = .03;              // seconds from one time to another
-constexpr double kSilent = 1e-6;           // volts, 133 dB under full scale
+constexpr double kOver = .03;  // seconds from one time to another
+constexpr double kSilent = 1e-6;  // volts, 133 dB under full scale
 
 // Listen's: a strike is this much louder than what was heard around it, and not just noise.
-constexpr double kStands = 2.5, kLoud = -45;       // times; dB under full scale
-constexpr double kPeak = .003, kAround = .05;      // seconds they take to fall, and to follow
-constexpr double kApart = .15;                     // seconds: the strings of one stroke aren't struck at once
-constexpr double kWaits = 2.5, kGivesUp = 10;      // seconds: past that it begins again; and it's over
+constexpr double kStands = 2.5, kLoud = -45;  // times; dB under full scale
+constexpr double kPeak = .003, kAround = .05;  // seconds they take to fall, and to follow
+// seconds: the strings of one stroke aren't struck at once
+constexpr double kApart = .15;
+// seconds: past that it begins again; and it's over
+constexpr double kWaits = 2.5, kGivesUp = 10;
 
 constexpr struct {
   const char *name;
   double beats;
 } kNotes[] = {{"1/4", 1}, {"Dotted 1/8", .75}, {"1/8", .5}, {"1/8 triplet", 1 / 3.0}};
 
-Control knob(const char *ref, const char *name, const char *unit, double low, double high, double at) {
+Control knob(const char *ref, const char *name, const char *unit, double low, double high,
+             double at) {
   Control out;
   out.ref = ref;
   out.name = name;
@@ -38,9 +42,13 @@ Control knob(const char *ref, const char *name, const char *unit, double low, do
 }
 
 // One is a single echo; the ceiling is far from running away, as nothing in the loop is over 1.
-double softer(double repeats) { return repeats < 1.5 ? 0 : fromDb(-kHeard / std::min(std::round(repeats), kMany)); }
+double softer(double repeats) {
+  return repeats < 1.5 ? 0 : fromDb(-kHeard / std::min(std::round(repeats), kMany));
+}
 
-double beatsOf(double note) { return kNotes[std::min(static_cast<size_t>(std::max(0.0, note)), std::size(kNotes) - 1)].beats; }
+double beatsOf(double note) {
+  return kNotes[std::min(static_cast<size_t>(std::max(0.0, note)), std::size(kNotes) - 1)].beats;
+}
 
 }  // namespace
 
@@ -56,13 +64,19 @@ std::vector<Control> Echo::controls() {
   rings.kind = "toggle";
   rings.positions = {"Off", "On"};
   rings.at = rings.usual = 1;
-  return {knob("time", "Time", "s", kLeast, kMost, .587), notes, knob("repeats", "Repeats", "x", 1, kMany, 5),
-          knob("tone", "Tone", "Hz", kDarkest, kOpen, 8000), knob("mix", "Mix", "%", 0, 100, 30), rings};
+  return {knob("time", "Time", "s", kLeast, kMost, .587),
+          notes,
+          knob("repeats", "Repeats", "x", 1, kMany, 5),
+          knob("tone", "Tone", "Hz", kDarkest, kOpen, 8000),
+          knob("mix", "Mix", "%", 0, 100, 30),
+          rings};
 }
 
 double Echo::again(const std::vector<Control> &controls) { return softer(controls.at(repeats).at); }
 
-double Echo::between(const std::vector<Control> &controls) { return controls.at(time).at * beatsOf(controls.at(note).at); }
+double Echo::between(const std::vector<Control> &controls) {
+  return controls.at(time).at * beatsOf(controls.at(note).at);
+}
 
 Echo::Echo(const std::vector<Control> &controls) {
   size_t size = 1;
@@ -73,18 +87,29 @@ Echo::Echo(const std::vector<Control> &controls) {
 
 void Echo::set(size_t control, double place) {
   switch (control) {
-    case time: time_ = place; return settle();
-    case note: note_ = static_cast<size_t>(place); return settle();
-    case repeats: return again_.gain.set(softer(place));
-    case tone: opens_ = place >= kOpen ? 1 : 1 - std::exp(-2 * std::numbers::pi * place / kRate); return;
-    case mix: return setMix(place);
-    case tails: return setTails(place > .5);
-    default: return;
+    case time:
+      time_ = place;
+      return settle();
+    case note:
+      note_ = static_cast<size_t>(place);
+      return settle();
+    case repeats:
+      return again_.gain.set(softer(place));
+    case tone:
+      opens_ = place >= kOpen ? 1 : 1 - std::exp(-2 * std::numbers::pi * place / kRate);
+      return;
+    case mix:
+      return setMix(place);
+    case tails:
+      return setTails(place > .5);
+    default:
+      return;
   }
 }
 
 void Echo::settle() {
-  wanted_ = std::max(1, static_cast<int>(std::lround(time_ * beatsOf(static_cast<double>(note_)) * kRate)));
+  wanted_ = std::max(
+      1, static_cast<int>(std::lround(time_ * beatsOf(static_cast<double>(note_)) * kRate)));
 }
 
 void Echo::clear() {
@@ -96,8 +121,10 @@ void Echo::hear(double *guitar, int n) {
   const int began = listened_;  // another by the end: it was told to stop, or to begin again
   int now = began;
   if (now < 0) return;
-  static const double falls = std::exp(-1 / (kPeak * kRate)), follows = 1 - std::exp(-1 / (kAround * kRate));
-  static const double low = 2 * std::numbers::pi * 20 / kRate, loud = fromDb(kLoud) * fullScaleVolts(kDefaultDbu);
+  static const double falls = std::exp(-1 / (kPeak * kRate)),
+                      follows = 1 - std::exp(-1 / (kAround * kRate));
+  static const double low = 2 * std::numbers::pi * 20 / kRate,
+                      loud = fromDb(kLoud) * fullScaleVolts(kDefaultDbu);
   if (now == 0) {
     strikes_ = 0;
     slow_ = guitar[0];
@@ -120,7 +147,8 @@ void Echo::hear(double *guitar, int n) {
     }
     around_ += follows * (peak_ - around_);
   }
-  if (count == kStrikes && strikes_ < kStrikes) {  // the middle of the times between them: one that's off does nothing
+  // the middle of the times between them: one that's off does nothing
+  if (count == kStrikes && strikes_ < kStrikes) {
     std::array<int, kStrikes - 1> gaps;
     for (size_t k = 0; k < gaps.size(); k++) gaps[k] = struck_[k + 1] - struck_[k];
     std::sort(gaps.begin(), gaps.end());

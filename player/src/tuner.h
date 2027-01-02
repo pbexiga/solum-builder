@@ -46,7 +46,7 @@ class Tuner : public juce::Component {
    private:
     Tuner &of_;
     int from_ = kUsualA;  // where it was when the mouse went down
-    float wheeled_ = 0;   // of a step
+    float wheeled_ = 0;  // of a step
   };
   // What moves, as it was last drawn.
   struct Shown {
@@ -59,7 +59,10 @@ class Tuner : public juce::Component {
   Shown now() const;
   double speed() const;  // the strobe's, pixels a second
   void draw(juce::Graphics &g);
-  juce::Rectangle<int> bars() const { return {box_.getX() + 42, box_.getY() + 140, box_.getWidth() - 84, 72}; }  // the strobe's
+  // the strobe's
+  juce::Rectangle<int> bars() const {
+    return {box_.getX() + 42, box_.getY() + 140, box_.getWidth() - 84, 72};
+  }
   void setA(int hertz);
   void arrange();
 
@@ -73,7 +76,7 @@ class Tuner : public juce::Component {
   Playing playing_;
   bool plays_ = false;  // a sound card
   double waits_ = 0, at_ = 0;  // seconds since it listened; cents, the needle
-  double along_ = 0;           // pixels the strobe's bars have gone
+  double along_ = 0;  // pixels the strobe's bars have gone
   Shown shown_;
   juce::Rectangle<int> box_;
   Moving screen_{[this](juce::Graphics &g, juce::Rectangle<float>) { draw(g); }};

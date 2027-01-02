@@ -40,7 +40,9 @@ inline constexpr double kCardFull = .999;
 class Loud {
  public:
   static constexpr double kOver = .4;  // seconds it's an average of
-  void see(double energy, double passed) { power_ = power_ * std::exp(-passed / kOver) + energy / kOver; }
+  void see(double energy, double passed) {
+    power_ = power_ * std::exp(-passed / kOver) + energy / kOver;
+  }
   double volts() const { return std::sqrt(power_); }
 
  private:

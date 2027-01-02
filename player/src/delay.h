@@ -9,7 +9,8 @@
 namespace player {
 
 // A small window over Delay: the sound card's part, the chain's and the sum; Details adds each
-// block's, in two columns when there are many. It follows what's played while it's open. A click anywhere else closes it, or Esc.
+// block's, in two columns when there are many. It follows what's played while it's open. A click
+// anywhere else closes it, or Esc.
 class DelayWindow : public juce::Component {
  public:
   explicit DelayWindow(Desk &desk);

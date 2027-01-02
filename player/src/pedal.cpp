@@ -10,10 +10,10 @@
 namespace player {
 namespace {
 
-constexpr int kTurnEvery = 16;       // samples between a gliding knob's steps
-constexpr double kGlide = 0.01;      // seconds a knob takes to follow
-constexpr double kThere = 1e-5;      // of a turn: close enough to stop gliding
-constexpr int kLookEvery = 10;       // milliseconds between the designer's looks at the knobs
+constexpr int kTurnEvery = 16;  // samples between a gliding knob's steps
+constexpr double kGlide = 0.01;  // seconds a knob takes to follow
+constexpr double kThere = 1e-5;  // of a turn: close enough to stop gliding
+constexpr int kLookEvery = 10;  // milliseconds between the designer's looks at the knobs
 
 std::string resistorNames(const std::vector<Control> &controls) {
   std::string names;
@@ -46,7 +46,8 @@ Pedal::Pedal(PedalFile file, Guitar guitar, Mode mode)
   const std::string elements =
       file_.elements + (file_.input.empty() ? std::string() : guitar_.elements(file_.input));
   const std::string names = resistorNames(controls_);
-  const int oversampling = doubled_ ? 0 : SOLUM_ENGINE_LIGHT;  // none at that rate: the chain has it
+  // none at that rate: the chain has it
+  const int oversampling = doubled_ ? 0 : SOLUM_ENGINE_LIGHT;
   engine_.reset(solum_engine_create(elements.c_str(), file_.output.c_str(), names.c_str(), rate_,
                                     oversampling));
   if (const std::string why = solum_engine_error(engine_.get()); !why.empty()) cantPlay(file_, why);
@@ -58,7 +59,8 @@ Pedal::Pedal(PedalFile file, Guitar guitar, Mode mode)
   for (size_t k = 0; k < controls_.size(); k++) wanted_[k] = controls_[k].held(controls_[k].at);
   at_ = wanted();
   ohmsAt(at_, ohms_);
-  if (solum_engine_set_knobs(engine_.get(), ohms_.data()) != 0) cantPlay(file_, "a knob has no ohms");
+  if (solum_engine_set_knobs(engine_.get(), ohms_.data()) != 0)
+    cantPlay(file_, "a knob has no ohms");
   if (solum_engine_rest(engine_.get()) != 0) cantPlay(file_, "its resting voltages weren't found");
   if (design(ohms_, taps_)) {
     solum_engine_set_warp(engine_.get(), 0, taps_.data());
@@ -67,7 +69,8 @@ Pedal::Pedal(PedalFile file, Guitar guitar, Mode mode)
 
   // the volts it rests at, once the engine's own filters are full of them
   std::vector<double> silence(static_cast<size_t>(kBlock)), out(silence.size());
-  for (int j = 0; j < 4; j++) solum_engine_process(engine_.get(), silence.data(), out.data(), kBlock);
+  for (int j = 0; j < 4; j++)
+    solum_engine_process(engine_.get(), silence.data(), out.data(), kBlock);
   resting_ = out.back();
   solum_engine_rest(engine_.get());
 

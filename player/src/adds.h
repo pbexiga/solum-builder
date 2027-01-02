@@ -31,7 +31,8 @@ class Adds : public Block {
  protected:
   void setMix(double percent);
   void setTails(bool on) { tails_ = on; }
-  // the audio thread's: before each run, and after it. `silent`: nothing it holds can be heard any more.
+  // the audio thread's: before each run, and after it. `silent`: nothing it holds can be heard any
+  // more.
   void runGains(int n);
   void rest(int n, bool silent);
 

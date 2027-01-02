@@ -1,4 +1,5 @@
-// What's behind a window that's open: a picture of it, blurred and faded as through frosted glass (D-1061).
+// What's behind a window that's open: a picture of it, blurred and faded as through frosted glass
+// (D-1061).
 #pragma once
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -30,8 +31,9 @@ class Glass : public juce::Component, private juce::Timer, private juce::AsyncUp
   double way_ = 0, last_ = 0;  // how far it has come, 0 to 1; when that was, in milliseconds
 };
 
-// `image` blurred as by a lens, its edges going on as they are: three boxes one after another, which
-// is a bell curve to the eye. `size`: the curve's own, in pixels. Its cost doesn't grow with it.
+// `image` blurred as by a lens, its edges going on as they are: three boxes one after another,
+// which is a bell curve to the eye. `size`: the curve's own, in pixels. Its cost doesn't grow with
+// it.
 void blur(juce::Image &image, float size);
 
 }  // namespace player

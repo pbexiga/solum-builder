@@ -1,4 +1,5 @@
-// A preset's file, .solumpreset (docs/maintainer/solum-player/solumpreset-file.md), and finding the files it hasn't in it.
+// A preset's file, .solumpreset (docs/maintainer/solum-player/solumpreset-file.md), and finding the
+// files it hasn't in it.
 #pragma once
 #include <juce_core/juce_core.h>
 
@@ -35,7 +36,8 @@ juce::String nameFrom(const juce::String &words);
 
 // Where a file is, as a preset says it: from the home folder, and with no user name in it, or
 // nothing at all.
-juce::String placeOf(const juce::File &file, const juce::File &home, const juce::StringArray &users);
+juce::String placeOf(const juce::File &file, const juce::File &home,
+                     const juce::StringArray &users);
 
 // The amp and cab files taken out of it, for passing it on: their names stay.
 void leaveFilesOut(Package &holds);

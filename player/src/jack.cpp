@@ -11,12 +11,14 @@
 namespace player {
 namespace {
 
-template <class Function> Function *call(const char *name) {
+template <class Function>
+Function *call(const char *name) {
   void *const library = dlopen("libjack.so.0", RTLD_LAZY);
   return library == nullptr ? nullptr : reinterpret_cast<Function *>(dlsym(library, name));
 }
 
-// JACK's buffer is the whole system's, and PipeWire's JACK is the one that lets a program ask for its own.
+// JACK's buffer is the whole system's, and PipeWire's JACK is the one that lets a program ask for
+// its own.
 bool isPipeWire() {
   const auto version = call<decltype(jack_get_version_string)>("jack_get_version_string");
   return version != nullptr && juce::String(version()).contains("PipeWire");
@@ -32,8 +34,11 @@ juce::StringArray cardsWith(unsigned long way) {
   if (open == nullptr || close == nullptr || ports == nullptr || free == nullptr) return out;
   jack_client_t *const client = open("solum-player-look", JackNoStartServer, nullptr);
   if (client == nullptr) return out;
-  if (const char **const all = ports(client, nullptr, JACK_DEFAULT_AUDIO_TYPE, way | JackPortIsPhysical)) {
-    for (int k = 0; all[k] != nullptr; k++) out.addIfNotAlreadyThere(juce::String::fromUTF8(all[k]).upToFirstOccurrenceOf(":", false, false));
+  if (const char **const all =
+          ports(client, nullptr, JACK_DEFAULT_AUDIO_TYPE, way | JackPortIsPhysical)) {
+    for (int k = 0; all[k] != nullptr; k++)
+      out.addIfNotAlreadyThere(
+          juce::String::fromUTF8(all[k]).upToFirstOccurrenceOf(":", false, false));
     free(all);
   }
   close(client);
@@ -44,18 +49,24 @@ juce::StringArray cardsWith(unsigned long way) {
 class Jack : public juce::AudioIODevice {
  public:
   Jack(juce::AudioIODeviceType &type, const juce::String &out, const juce::String &in)
-      : AudioIODevice(out.isNotEmpty() ? out : in, "JACK"), type_(type), outName_(out), inName_(in), asks_(isPipeWire()) {
+      : AudioIODevice(out.isNotEmpty() ? out : in, "JACK"),
+        type_(type),
+        outName_(out),
+        inName_(in),
+        asks_(isPipeWire()) {
     its_.reset(type_.createDevice(outName_, inName_));
   }
 
-  juce::String open(const juce::BigInteger &ins, const juce::BigInteger &outs, double rate, int buffer) override {
+  juce::String open(const juce::BigInteger &ins, const juce::BigInteger &outs, double rate,
+                    int buffer) override {
     if (asks_ && buffer != asked_) {
       its_.reset();
       setenv("PIPEWIRE_QUANTUM", (juce::String(buffer) + "/48000").toRawUTF8(), 1);
       its_.reset(type_.createDevice(outName_, inName_));
       asked_ = buffer;
     }
-    return its_ == nullptr ? juce::String("JACK doesn't have it any more") : its_->open(ins, outs, rate, buffer);
+    return its_ == nullptr ? juce::String("JACK doesn't have it any more")
+                           : its_->open(ins, outs, rate, buffer);
   }
   juce::Array<int> getAvailableBufferSizes() override {
     if (asks_) return {32, 64, 128, 256, 512, 1024};
@@ -63,22 +74,48 @@ class Jack : public juce::AudioIODevice {
   }
   int getDefaultBufferSize() override { return asks_ ? 128 : getCurrentBufferSizeSamples(); }
 
-  juce::StringArray getOutputChannelNames() override { return its_ == nullptr ? juce::StringArray() : its_->getOutputChannelNames(); }
-  juce::StringArray getInputChannelNames() override { return its_ == nullptr ? juce::StringArray() : its_->getInputChannelNames(); }
-  juce::Array<double> getAvailableSampleRates() override { return its_ == nullptr ? juce::Array<double>() : its_->getAvailableSampleRates(); }
-  void close() override { if (its_ != nullptr) its_->close(); }
+  juce::StringArray getOutputChannelNames() override {
+    return its_ == nullptr ? juce::StringArray() : its_->getOutputChannelNames();
+  }
+  juce::StringArray getInputChannelNames() override {
+    return its_ == nullptr ? juce::StringArray() : its_->getInputChannelNames();
+  }
+  juce::Array<double> getAvailableSampleRates() override {
+    return its_ == nullptr ? juce::Array<double>() : its_->getAvailableSampleRates();
+  }
+  void close() override {
+    if (its_ != nullptr) its_->close();
+  }
   bool isOpen() override { return its_ != nullptr && its_->isOpen(); }
-  void start(juce::AudioIODeviceCallback *callback) override { if (its_ != nullptr) its_->start(callback); }
-  void stop() override { if (its_ != nullptr) its_->stop(); }
+  void start(juce::AudioIODeviceCallback *callback) override {
+    if (its_ != nullptr) its_->start(callback);
+  }
+  void stop() override {
+    if (its_ != nullptr) its_->stop();
+  }
   bool isPlaying() override { return its_ != nullptr && its_->isPlaying(); }
-  juce::String getLastError() override { return its_ == nullptr ? juce::String() : its_->getLastError(); }
-  int getCurrentBufferSizeSamples() override { return its_ == nullptr ? 0 : its_->getCurrentBufferSizeSamples(); }
-  double getCurrentSampleRate() override { return its_ == nullptr ? 0 : its_->getCurrentSampleRate(); }
+  juce::String getLastError() override {
+    return its_ == nullptr ? juce::String() : its_->getLastError();
+  }
+  int getCurrentBufferSizeSamples() override {
+    return its_ == nullptr ? 0 : its_->getCurrentBufferSizeSamples();
+  }
+  double getCurrentSampleRate() override {
+    return its_ == nullptr ? 0 : its_->getCurrentSampleRate();
+  }
   int getCurrentBitDepth() override { return 32; }
-  juce::BigInteger getActiveOutputChannels() const override { return its_ == nullptr ? juce::BigInteger() : its_->getActiveOutputChannels(); }
-  juce::BigInteger getActiveInputChannels() const override { return its_ == nullptr ? juce::BigInteger() : its_->getActiveInputChannels(); }
-  int getOutputLatencyInSamples() override { return its_ == nullptr ? 0 : its_->getOutputLatencyInSamples(); }
-  int getInputLatencyInSamples() override { return its_ == nullptr ? 0 : its_->getInputLatencyInSamples(); }
+  juce::BigInteger getActiveOutputChannels() const override {
+    return its_ == nullptr ? juce::BigInteger() : its_->getActiveOutputChannels();
+  }
+  juce::BigInteger getActiveInputChannels() const override {
+    return its_ == nullptr ? juce::BigInteger() : its_->getActiveInputChannels();
+  }
+  int getOutputLatencyInSamples() override {
+    return its_ == nullptr ? 0 : its_->getOutputLatencyInSamples();
+  }
+  int getInputLatencyInSamples() override {
+    return its_ == nullptr ? 0 : its_->getInputLatencyInSamples();
+  }
   int getXRunCount() const noexcept override { return its_ == nullptr ? 0 : its_->getXRunCount(); }
 
   const juce::String &named(bool input) const { return input ? inName_ : outName_; }
@@ -93,7 +130,10 @@ class Jack : public juce::AudioIODevice {
 
 class JackCards : public juce::AudioIODeviceType, private juce::AudioIODeviceType::Listener {
  public:
-  explicit JackCards(std::unique_ptr<juce::AudioIODeviceType> its) : AudioIODeviceType(its->getTypeName()), its_(std::move(its)) { its_->addListener(this); }
+  explicit JackCards(std::unique_ptr<juce::AudioIODeviceType> its)
+      : AudioIODeviceType(its->getTypeName()), its_(std::move(its)) {
+    its_->addListener(this);
+  }
   ~JackCards() override { its_->removeListener(this); }
   void scanForDevices() override {
     its_->scanForDevices();
@@ -101,7 +141,8 @@ class JackCards : public juce::AudioIODeviceType, private juce::AudioIODeviceTyp
     outs_ = cardsWith(JackPortIsInput);
   }
   juce::StringArray getDeviceNames(bool inputs) const override { return inputs ? ins_ : outs_; }
-  int getDefaultDeviceIndex(bool input) const override {  // the speakers of the card the guitar is in, if it has any
+  // the speakers of the card the guitar is in, if it has any
+  int getDefaultDeviceIndex(bool input) const override {
     return input ? 0 : std::max(0, outs_.indexOf(CardChoices::alike(outs_, ins_[0])));
   }
   int getIndexOfDevice(juce::AudioIODevice *device, bool input) const override {
@@ -124,12 +165,17 @@ class JackCards : public juce::AudioIODeviceType, private juce::AudioIODeviceTyp
 void findJack() {
   // PipeWire's own copy first, by its path, while PipeWire runs: a system may have another that no
   // server answers. Once it's loaded, its name alone finds it.
-  const juce::File running = juce::File(juce::SystemStats::getEnvironmentVariable("XDG_RUNTIME_DIR", "/nowhere")).getChildFile("pipewire-0");
+  const juce::File running =
+      juce::File(juce::SystemStats::getEnvironmentVariable("XDG_RUNTIME_DIR", "/nowhere"))
+          .getChildFile("pipewire-0");
   if (!running.exists()) return;
   juce::Array<juce::File> folders{juce::File("/usr/lib64"), juce::File("/usr/lib")};
-  folders.addArray(juce::File("/usr/lib").findChildFiles(juce::File::findDirectories, false, "*-linux-gnu"));
+  folders.addArray(
+      juce::File("/usr/lib").findChildFiles(juce::File::findDirectories, false, "*-linux-gnu"));
   for (const juce::File &each : folders)
-    if (dlopen(each.getChildFile("pipewire-0.3/jack/libjack.so.0").getFullPathName().toRawUTF8(), RTLD_LAZY) != nullptr) return;
+    if (dlopen(each.getChildFile("pipewire-0.3/jack/libjack.so.0").getFullPathName().toRawUTF8(),
+               RTLD_LAZY) != nullptr)
+      return;
 }
 
 std::unique_ptr<juce::AudioIODeviceType> betterJack(std::unique_ptr<juce::AudioIODeviceType> its) {

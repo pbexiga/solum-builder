@@ -23,7 +23,8 @@ class Sound : public juce::AudioIODeviceCallback {
   // After it was too much (`load.tooMuch`): it plays again, once it has been worked out unheard for
   // a moment, so nothing old comes out.
   void playAgain() { load.startAgain(); }
-  // Samples the card asks for at a time, as many as they are at the player's rate; 0: it isn't playing.
+  // Samples the card asks for at a time, as many as they are at the player's rate; 0: it isn't
+  // playing.
   int buffer() const {
     const double rate = cardRate;
     return Edge::takes(rate) ? juce::roundToInt(buffer_ * kRate / rate) : 0;
@@ -31,7 +32,8 @@ class Sound : public juce::AudioIODeviceCallback {
   int cardBuffer() const { return buffer_; }  // the card's own samples, as it said at its start
   // A tone at the left, then at the right, however the player is set; one output has both.
   void test() { testing_ = true; }
-  int asked() const { return asked_; }  // how often the card has asked for sound, ever: while it plays this goes up
+  // how often the card has asked for sound, ever: while it plays this goes up
+  int asked() const { return asked_; }
 
   Rig rig;
   Load load;

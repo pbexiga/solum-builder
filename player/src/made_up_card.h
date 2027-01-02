@@ -17,13 +17,15 @@ namespace player {
 
 class MadeUpCard : public juce::AudioIODevice, private juce::Thread {
  public:
-  static inline std::atomic<float> peak{0}, rightPeak{0};  // of what it was given, at its first output and its second, since they were last put to 0
+  // of what it was given, at its first output and its second, since they were last put to 0
+  static inline std::atomic<float> peak{0}, rightPeak{0};
 
   static constexpr int kRefused = 1024;  // a buffer it lists but won't open with
 
   static inline std::atomic<float> loud{1};  // how much harder it plays; its input takes 1 at most
 
-  static inline std::vector<float> take;  // what it plays, round and round, instead of its own notes
+  // what it plays, round and round, instead of its own notes
+  static inline std::vector<float> take;
 
   static inline std::mutex lock;  // of `gone`
   static inline juce::StringArray gone;  // pulled out: they ask for no more sound, and say nothing
@@ -32,20 +34,30 @@ class MadeUpCard : public juce::AudioIODevice, private juce::Thread {
     return gone.contains(name);
   }
 
-  MadeUpCard(const juce::String &out, const juce::String &in) : AudioIODevice(out.isNotEmpty() ? out : in, "Made up"), Thread("made-up card"), in_(in), out_(out) {}
+  MadeUpCard(const juce::String &out, const juce::String &in)
+      : AudioIODevice(out.isNotEmpty() ? out : in, "Made up"),
+        Thread("made-up card"),
+        in_(in),
+        out_(out) {}
   ~MadeUpCard() override { close(); }
 
   juce::StringArray getOutputChannelNames() override {
-    return out_ == "One card" ? juce::StringArray{"Left", "Right"} : juce::StringArray{"1", "2", "3", "4"};
+    return out_ == "One card" ? juce::StringArray{"Left", "Right"}
+                              : juce::StringArray{"1", "2", "3", "4"};
   }
   juce::StringArray getInputChannelNames() override {
     if (in_ == "Jack card") return {"capture_FL", "capture_FR", "capture_AUX2"};
-    return in_ == "One card" ? juce::StringArray{"Guitar"} : juce::StringArray{"Input 1", "Input 2", "Input 3", "Input 4", "Input 5", "Input 6", "Input 7", "Input 8"};
+    return in_ == "One card" ? juce::StringArray{"Guitar"}
+                             : juce::StringArray{"Input 1", "Input 2", "Input 3", "Input 4",
+                                                 "Input 5", "Input 6", "Input 7", "Input 8"};
   }
-  juce::Array<double> getAvailableSampleRates() override { return {16000, 44100, kRate, 88200, 96000}; }
+  juce::Array<double> getAvailableSampleRates() override {
+    return {16000, 44100, kRate, 88200, 96000};
+  }
   juce::Array<int> getAvailableBufferSizes() override { return {32, 64, 128, 256, kRefused}; }
   int getDefaultBufferSize() override { return 64; }
-  juce::String open(const juce::BigInteger &ins, const juce::BigInteger &outs, double rate, int buffer) override {
+  juce::String open(const juce::BigInteger &ins, const juce::BigInteger &outs, double rate,
+                    int buffer) override {
     close();
     if (buffer == kRefused) return "No";
     ins_ = ins;
@@ -96,7 +108,11 @@ class MadeUpCard : public juce::AudioIODevice, private juce::Thread {
           continue;
         }
         const double t = static_cast<double>(at++ % static_cast<int>(rate_ / 4)) / rate_;
-        x = std::clamp(static_cast<float>(loud * .3 * std::exp(-4 * t) * std::copysign(1.0, std::sin(2 * juce::MathConstants<double>::pi * 82.4 * t))), -1.0f, 1.0f);
+        x = std::clamp(
+            static_cast<float>(
+                loud * .3 * std::exp(-4 * t) *
+                std::copysign(1.0, std::sin(2 * juce::MathConstants<double>::pi * 82.4 * t))),
+            -1.0f, 1.0f);
       }
       const int sides = outs_.countNumberOfSetBits();
       std::fill(right.begin(), right.end(), 0.0f);

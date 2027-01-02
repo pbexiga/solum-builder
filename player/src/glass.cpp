@@ -16,20 +16,24 @@ using Bytes = std::vector<juce::uint8>;  // three to a pixel, row after row
 // A sum of `count` pixels to their mean, without dividing: that's most of the time it takes.
 struct Mean {
   explicit Mean(int count) : half(count / 2), times((1 << 16) / count + 1) {}
-  juce::uint8 operator()(int sum) const { return static_cast<juce::uint8>(((sum + half) * times) >> 16); }
+  juce::uint8 operator()(int sum) const {
+    return static_cast<juce::uint8>(((sum + half) * times) >> 16);
+  }
   const int half, times;
 };
 
 // The mean of each pixel and `reach` on either side, along a row.
 void across(const Bytes &from, Bytes &to, int wide, int high, int reach) {
   const Mean mean(2 * reach + 1);
-  Bytes longer(static_cast<size_t>((wide + 2 * reach + 1) * kColours));  // the row, its ends going on
+  // the row, its ends going on
+  Bytes longer(static_cast<size_t>((wide + 2 * reach + 1) * kColours));
   for (int y = 0; y < high; y++) {
     const juce::uint8 *row = from.data() + y * wide * kColours;
     std::copy_n(row, wide * kColours, longer.data() + reach * kColours);
     for (int k = 0; k <= reach; k++) {
       if (k < reach) std::copy_n(row, kColours, longer.data() + k * kColours);
-      std::copy_n(row + (wide - 1) * kColours, kColours, longer.data() + (reach + wide + k) * kColours);
+      std::copy_n(row + (wide - 1) * kColours, kColours,
+                  longer.data() + (reach + wide + k) * kColours);
     }
     const juce::uint8 *goes = longer.data(), *comes = goes + (2 * reach + 1) * kColours;
     juce::uint8 *out = to.data() + y * wide * kColours;
@@ -67,13 +71,15 @@ void down(const Bytes &from, Bytes &to, int wide, int high, int reach) {
 
 void blur(juce::Image &image, float size) {
   const int wide = image.getWidth(), high = image.getHeight();
-  const int reach = juce::roundToInt((std::sqrt(4 * size * size + 1) - 1) / 2);  // three boxes as wide as the curve
+  // three boxes as wide as the curve
+  const int reach = juce::roundToInt((std::sqrt(4 * size * size + 1) - 1) / 2);
   if (reach < 1 || wide < 1 || high < 1) return;
   juce::Image::BitmapData pixels(image, juce::Image::BitmapData::readWrite);
   Bytes one(static_cast<size_t>(wide * high * kColours)), other(one.size());
   const auto each = [&](auto &&what) {
     for (int y = 0; y < high; y++)
-      for (int x = 0; x < wide; x++) what(pixels.getPixelPointer(x, y), one.data() + (y * wide + x) * kColours);
+      for (int x = 0; x < wide; x++)
+        what(pixels.getPixelPointer(x, y), one.data() + (y * wide + x) * kColours);
   };
   each([](const juce::uint8 *pixel, juce::uint8 *kept) { std::copy_n(pixel, kColours, kept); });
   for (int time = 0; time < 3; time++) {
@@ -106,14 +112,16 @@ void Glass::uncover() {
 void Glass::handleAsyncUpdate() {
   if (area_.isEmpty()) return;
   // in its own pixels, not the screen's: blurred, the difference can't be seen
-  picture_ = juce::Image(juce::Image::RGB, area_.getWidth(), area_.getHeight(), false, juce::SoftwareImageType());
+  picture_ = juce::Image(juce::Image::RGB, area_.getWidth(), area_.getHeight(), false,
+                         juce::SoftwareImageType());
   {
     juce::Graphics g(picture_);
     g.setOrigin(-area_.getX(), -area_.getY());
     behind_(g);
   }
   blur(picture_, Theme::kGlassBlurs);
-  juce::Graphics(picture_).fillAll(themeOf(*this).colour(Theme::kBack).withAlpha(Theme::kGlassFades));
+  juce::Graphics(picture_).fillAll(
+      themeOf(*this).colour(Theme::kBack).withAlpha(Theme::kGlassFades));
   setBounds(area_);
   setVisible(true);
   repaint();
@@ -122,8 +130,10 @@ void Glass::handleAsyncUpdate() {
 
 void Glass::come(bool on) {
   last_ = juce::Time::getMillisecondCounterHiRes();
-  if (calm()) way_ = on ? 1 : 0;
-  else startTimerHz(60);
+  if (calm())
+    way_ = on ? 1 : 0;
+  else
+    startTimerHz(60);
   show();
 }
 

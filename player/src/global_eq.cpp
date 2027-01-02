@@ -9,7 +9,10 @@ constexpr int kBoxWide = 736, kBoxHigh = 420;
 }  // namespace
 
 GlobalEq::GlobalEq(Chain &chain, juce::PropertiesFile &settings, std::function<void()> changed)
-    : chain_(chain), settings_(settings), changed_(std::move(changed)), screen_(*this, EqScreen::Where::window, nullptr) {
+    : chain_(chain),
+      settings_(settings),
+      changed_(std::move(changed)),
+      screen_(*this, EqScreen::Where::window, nullptr) {
   const juce::var kept = juce::JSON::parse(settings.getValue(kKept));
   on_ = kept.getProperty("on", false);
   view_ = EqView::read(kept["view"], view_);
@@ -87,7 +90,10 @@ void GlobalEq::paint(juce::Graphics &g) {
   const Theme &theme = themeOf(*this);
   const juce::Rectangle<float> all = box_.toFloat();
   theme.hung(g, all, "Global EQ", 28);
-  theme.write(g, "For the room and your speakers. Every preset goes through it, and it stays on this computer.", theme.text(12), Theme::kText2, all.getX() + 28, all.getY() + 65, 640);
+  theme.write(g,
+              "For the room and your speakers. Every preset goes through it, and it stays on this "
+              "computer.",
+              theme.text(12), Theme::kText2, all.getX() + 28, all.getY() + 65, 640);
 }
 
 void GlobalEq::mouseDown(const juce::MouseEvent &e) {

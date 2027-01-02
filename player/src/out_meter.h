@@ -18,7 +18,7 @@ class OutMeter : public juce::Component, public juce::SettableTooltipClient {
 
  private:
   static constexpr double kLeast = -60;  // dB, at the bars' foot
-  static float along(double level);      // 0 to 1
+  static float along(double level);  // 0 to 1
   bool up() const { return getHeight() > getWidth(); }
   void drawBars(juce::Graphics &g, juce::Rectangle<float> area) const;
   float now_ = 0, highest_ = 0;

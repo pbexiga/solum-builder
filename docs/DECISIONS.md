@@ -4161,3 +4161,12 @@ The user wanted a window with nothing chosen in it, for just playing.
 - **What belongs to no one app stays at the top of `docs/`:** DECISIONS, ARCHITECTURE, DESIGN and the specs.
 - **A unit test holds the links** in the new folders and the two READMEs together.
 *Alternatives:* each app's docs beside its code (as they were: the builder's maintainers had a folder of their own and nothing led from it to the others); all of it moved now.
+
+**D-1084 — solum-player's code is laid out by clang-format** (2027-01-02) `project`
+- **What** (the user): `player/.clang-format`, Google's style as the code already had it (2 spaces, `Type &name`), at 100 columns as our Python. `make player-format` lays it out and `make player-lint` checks; the commit hook checks too when `player/src` is in the commit and the build's image is there.
+- **Why:** 1,962 lines were over 100 characters, 156 of them over 160, and nothing held it to one way.
+- **Includes keep their order,** as some headers need another first. Comments beside code aren't lined up, so a changed line doesn't move its neighbours'. Tables laid out by hand are fenced (`// clang-format off`).
+- **The tool is clang-format 19, in `player/Containerfile`** and never on the computer: another major version lays some things out differently.
+- **Done once, in a pull request of its own** that changes nothing else, the programs the same to the byte; its commit is in `.git-blame-ignore-revs`.
+- **Not `engine/`:** its checksum covers its source, so every copy would have to be built again.
+*Alternatives:* in `make check` (that runs in the dev image, which hasn't got the tool, and the player isn't in it: D-1019); laid out file by file as each is changed (every change would be hidden in its layout).

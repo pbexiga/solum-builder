@@ -11,8 +11,8 @@
 namespace player {
 
 // Works out a row of stages, each needing the one before it, over one buffer cut in pieces: whoever
-// is free takes the next stage whose piece is ready. The thread that asks for it works too, and does
-// all of it when no other comes. No delay, and the same sound whoever did what.
+// is free takes the next stage whose piece is ready. The thread that asks for it works too, and
+// does all of it when no other comes. No delay, and the same sound whoever did what.
 class Team {
  public:
   static constexpr int kHelpers = 2;  // a fourth core gains nothing
@@ -60,7 +60,7 @@ class Team {
   int stages_ = 0, n_ = 0, piece_ = 0, pieces_ = 0;
   std::array<Stage, kStages> stage_;
   alignas(128) std::atomic<bool> open_{false};  // a helper may look at the above
-  alignas(128) std::atomic<int> inside_{0};     // helpers that are
+  alignas(128) std::atomic<int> inside_{0};  // helpers that are
   alignas(128) std::atomic<bool> over_{true};
 };
 

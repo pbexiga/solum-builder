@@ -5,7 +5,9 @@ namespace player {
 juce::String Session::print() const {
   const Package now = rig_.state();
   // a knob put back by hand lands within a thousandth
-  juce::String out = juce::JSON::toString(now.state, juce::JSON::FormatOptions{}.withSpacing(juce::JSON::Spacing::none).withMaxDecimalPlaces(3));
+  juce::String out = juce::JSON::toString(
+      now.state,
+      juce::JSON::FormatOptions{}.withSpacing(juce::JSON::Spacing::none).withMaxDecimalPlaces(3));
   for (const Source &each : now.files) out << "/" << each.called << " " << each.checksum;
   return out;
 }
@@ -16,7 +18,9 @@ juce::String Session::group() const {
 }
 
 Session::Mark Session::mark() const {
-  if (file_ == juce::File()) return rig_.state().state["blocks"].size() == 0 ? Mark::none : Mark::neverSaved;  // not blocks(): the global pair isn't in it
+  // not blocks(): the global pair isn't in it
+  if (file_ == juce::File())
+    return rig_.state().state["blocks"].size() == 0 ? Mark::none : Mark::neverSaved;
   if (print() != settled_) return Mark::changed;
   if (!library_.holds(file_)) return Mark::elsewhere;
   return library_.gone() ? Mark::neverSaved : Mark::none;  // with its folder it's gone too, for now
@@ -58,7 +62,8 @@ void Session::saveAs(const juce::String &name, const juce::String &group) {
 }
 
 void Session::follow() {
-  if (file_ == juce::File() || file_.existsAsFile() || (library_.gone() && library_.holds(file_))) return;
+  if (file_ == juce::File() || file_.existsAsFile() || (library_.gone() && library_.holds(file_)))
+    return;
   for (const Library::Item &each : library_.items())
     if (library_.checksum(each) == checksum_) {
       file_ = each.file;

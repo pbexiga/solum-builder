@@ -15,26 +15,30 @@ namespace player {
 // others are a little sharp.
 class Ear {
  public:
-  static constexpr double kLowest = 25, kHighest = 1600;  // hertz: from under a bass's low B to past the last fret
+  // hertz: from under a bass's low B to past the last fret
+  static constexpr double kLowest = 25, kHighest = 1600;
 
   Ear();
   struct Heard {
     double hertz = 0;  // 0: nothing that repeats itself
     double volts = 0;  // RMS
   };
-  Heard hear(const Tape &tape, std::uint64_t end);  // `end`: a count of the tape's, in volts at the player's rate
+  // `end`: a count of the tape's, in volts at the player's rate
+  Heard hear(const Tape &tape, std::uint64_t end);
 
  private:
-  static constexpr int kTimes = 4;                    // it works at a quarter of the rate
+  static constexpr int kTimes = 4;  // it works at a quarter of the rate
   static constexpr double kSlow = kRate / kTimes;
-  static constexpr int kLong = 2048;                  // samples of that: 0.17 s
-  static constexpr int kPart = 1536, kApart = kLong - kPart;  // the two stretches a partial's turning is measured between
-  static constexpr int kTaps = 63;                    // of the filter on the way down
-  static constexpr double kClear = .85;               // how well it has to repeat itself, 1 at best
-  static constexpr double kFirst = .92;               // of the best repeat, the first that's as good as it
+  static constexpr int kLong = 2048;  // samples of that: 0.17 s
+  // the two stretches a partial's turning is measured between
+  static constexpr int kPart = 1536, kApart = kLong - kPart;
+  static constexpr int kTaps = 63;  // of the filter on the way down
+  static constexpr double kClear = .85;  // how well it has to repeat itself, 1 at best
+  // of the best repeat, the first that's as good as it
+  static constexpr double kFirst = .92;
 
-  double repeats();                      // hertz, by that; 0: it doesn't
-  double measured(double about) const;   // by the lowest partial
+  double repeats();  // hertz, by that; 0: it doesn't
+  double measured(double about) const;  // by the lowest partial
 
   std::array<float, kTaps> filter_;
   std::array<float, kPart> window_;
@@ -46,15 +50,18 @@ class Ear {
 // What the tuner shows: the nearest note, steady enough to read.
 class Tuning {
  public:
-  static constexpr double kBegins = .006, kEnds = .0015;  // volts, RMS: another string is heard, and still is. Hum is under the first
-  static constexpr double kHolds = 1.2;                   // seconds the last note stays once the string is quiet
+  // volts, RMS: another string is heard, and still is. Hum is under the first
+  static constexpr double kBegins = .006, kEnds = .0015;
+  // seconds the last note stays once the string is quiet
+  static constexpr double kHolds = 1.2;
 
   void clear() { *this = {}; }
-  void hear(const Ear::Heard &heard, double a, double passed);  // `passed`: seconds since the last time
+  // `passed`: seconds since the last time
+  void hear(const Ear::Heard &heard, double a, double passed);
   bool any() const { return hertz_ > 0; }
   bool sounding() const { return any() && quiet_ <= 0; }
-  int note() const { return note_; }        // semitones, as MIDI counts them: 69 is A4
-  double cents() const { return cents_; }   // over that note, or under it
+  int note() const { return note_; }  // semitones, as MIDI counts them: 69 is A4
+  double cents() const { return cents_; }  // over that note, or under it
   double hertz() const { return hertz_; }
   bool inTune() const { return in_; }
   juce::String name() const;  // "F" and a sharp, without its octave
@@ -62,11 +69,13 @@ class Tuning {
   juce::String says() const;  // "8 cents flat"
 
  private:
-  static constexpr double kIn = 2, kOut = 3;  // cents: in tune within the first, and until past the second
-  static constexpr double kRises = 1.25;      // times as loud as at the last look: it's only just been picked
-  static constexpr size_t kMiddle = 5;        // looks, whose middle one it goes by
+  // cents: in tune within the first, and until past the second
+  static constexpr double kIn = 2, kOut = 3;
+  // times as loud as at the last look: it's only just been picked
+  static constexpr double kRises = 1.25;
+  static constexpr size_t kMiddle = 5;  // looks, whose middle one it goes by
   std::vector<double> last_;  // hertz
-  double another_ = 0;        // heard once, too far to be the same string
+  double another_ = 0;  // heard once, too far to be the same string
   double hertz_ = 0, cents_ = 0, quiet_ = 0, volts_ = 0;
   int note_ = 0;
   bool in_ = false;

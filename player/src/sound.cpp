@@ -14,8 +14,11 @@ void Sound::audioDeviceAboutToStart(juce::AudioIODevice *device) {
   buffer_ = device->getCurrentBufferSizeSamples();
   tested_ = -1;
   allowed = false;
-  if (Edge::takes(device->getCurrentSampleRate())) edge.prepare(device->getCurrentSampleRate(), buffer_);
-  team.start({device->getCurrentBufferSizeSamples(), device->getCurrentSampleRate(), workgroupOf(*device)});  // again for every card
+  if (Edge::takes(device->getCurrentSampleRate()))
+    edge.prepare(device->getCurrentSampleRate(), buffer_);
+  // again for every card
+  team.start({device->getCurrentBufferSizeSamples(), device->getCurrentSampleRate(),
+              workgroupOf(*device)});
   cardRate = device->getCurrentSampleRate();
 }
 
@@ -58,10 +61,14 @@ void Sound::addTest(float *const *out, int outs, int n, double rate) {
   const int each = juce::roundToInt(kTone * rate);
   for (int j = 0; j < n && tested_ >= 0; j++) {
     const int side = tested_ / each, at = tested_ % each;
-    const double t = at / rate, ends = std::min({1.0, t / .01, (kTone - t) / .01});  // no click at its ends
-    const float x = static_cast<float>(kToneLevel * ends * std::sin(2 * juce::MathConstants<double>::pi * 440 * t));
-    if (outs < 2) out[0][j] += x;
-    else if (out[side] != nullptr) out[side][j] += x;
+    // no click at its ends
+    const double t = at / rate, ends = std::min({1.0, t / .01, (kTone - t) / .01});
+    const float x = static_cast<float>(kToneLevel * ends *
+                                       std::sin(2 * juce::MathConstants<double>::pi * 440 * t));
+    if (outs < 2)
+      out[0][j] += x;
+    else if (out[side] != nullptr)
+      out[side][j] += x;
     if (++tested_ >= 2 * each) tested_ = -1;
   }
 }

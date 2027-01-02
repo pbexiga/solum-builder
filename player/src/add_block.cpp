@@ -18,10 +18,11 @@ struct Offer {
   art::Look look;
   const char *name, *first, *second;
 };
-constexpr Offer kOffers[] = {{Kind::pedal, art::Look::pedal, "Pedal", "A .solum file", "from Solum Builder"},
-                             {Kind::eq, art::Look::builtIn, "Built in", "EQ, gate, delay,", "reverb, no file"},
-                             {Kind::amp, art::Look::amp, "Amp", "A NAM capture,", ".nam"},
-                             {Kind::cab, art::Look::cab, "Cab", "An impulse", "response, .wav"}};
+constexpr Offer kOffers[] = {
+    {Kind::pedal, art::Look::pedal, "Pedal", "A .solum file", "from Solum Builder"},
+    {Kind::eq, art::Look::builtIn, "Built in", "EQ, gate, delay,", "reverb, no file"},
+    {Kind::amp, art::Look::amp, "Amp", "A NAM capture,", ".nam"},
+    {Kind::cab, art::Look::cab, "Cab", "An impulse", "response, .wav"}};
 
 }  // namespace
 
@@ -38,11 +39,14 @@ class AddBlock::Card : public juce::Button {
   }
 
   void refresh() {
-    const Entry *old = offer.kind == Kind::amp || offer.kind == Kind::cab ? desk_.rig().first(offer.kind) : nullptr;
+    const Entry *old = offer.kind == Kind::amp || offer.kind == Kind::cab
+                           ? desk_.rig().first(offer.kind)
+                           : nullptr;
     first_ = old != nullptr ? "Replaces" : offer.first;
     second_ = old != nullptr ? old->name : juce::String(offer.second);
     Theme &window = themeOf(of_);
-    wearIn(*this, offer.look == art::Look::builtIn ? window.grey(false) : window.painted(offer.look, true, false));
+    wearIn(*this, offer.look == art::Look::builtIn ? window.grey(false)
+                                                   : window.painted(offer.look, true, false));
     setTitle(getName() + ": " + first_ + " " + second_);
     setTooltip(old != nullptr ? "Replaces " + second_ : juce::String());
     repaint();
@@ -51,8 +55,8 @@ class AddBlock::Card : public juce::Button {
   bool keyPressed(const juce::KeyPress &key) override {
     if (Button::keyPressed(key)) return true;
     const int code = key.getKeyCode();
-    if (code != juce::KeyPress::leftKey && code != juce::KeyPress::rightKey && code != juce::KeyPress::upKey &&
-        code != juce::KeyPress::downKey)
+    if (code != juce::KeyPress::leftKey && code != juce::KeyPress::rightKey &&
+        code != juce::KeyPress::upKey && code != juce::KeyPress::downKey)
       return false;
     of_.go(at_, key);
     return true;
@@ -69,7 +73,8 @@ class AddBlock::Card : public juce::Button {
     const float wide = all.getWidth(), high = all.getHeight();
     const bool small = high < 100;
     theme.card(g, all, over || hasKeyboardFocus(true));
-    const Area at = small ? Area(38, 38).withCentre({34, high / 2}) : Area(63, 63).withCentre({wide / 2, 51});
+    const Area at =
+        small ? Area(38, 38).withCentre({34, high / 2}) : Area(63, 63).withCentre({wide / 2, 51});
     theme.cardIcon(g, at, offer.look, wide);
     if (small) {
       const float x = 60, room = wide - x - 8;
@@ -77,7 +82,8 @@ class AddBlock::Card : public juce::Button {
       theme.write(g, first_, theme.text(12), Theme::kText2, x, 47, room);
       theme.write(g, second_, theme.text(12), Theme::kText2, x, 62, room);
     } else {
-      theme.centred(g, getName(), theme.title(21, false), Theme::kText, wide / 2, high - 47, wide - 16);
+      theme.centred(g, getName(), theme.title(21, false), Theme::kText, wide / 2, high - 47,
+                    wide - 16);
       theme.centred(g, first_, theme.text(12), Theme::kText2, wide / 2, high - 27, wide - 16);
       theme.centred(g, second_, theme.text(12), Theme::kText2, wide / 2, high - 12, wide - 16);
     }
@@ -110,8 +116,8 @@ void AddBlock::begin() { cards_[0]->grabKeyboardFocus(); }
 
 void AddBlock::resized() {
   for (int k = 0; k < static_cast<int>(cards_.size()); k++)
-    cards_[static_cast<size_t>(k)]->setBounds(k % 2 * (kBox + kBetween), k / 2 * (kLarge + kBetween), kBox,
-                                              k < 2 ? kLarge : kSmall);
+    cards_[static_cast<size_t>(k)]->setBounds(
+        k % 2 * (kBox + kBetween), k / 2 * (kLarge + kBetween), kBox, k < 2 ? kLarge : kSmall);
 }
 
 void AddBlock::go(size_t from, const juce::KeyPress &key) {
@@ -126,7 +132,9 @@ void AddBlock::go(size_t from, const juce::KeyPress &key) {
 // ---- the window ----
 
 AddWindow::AddWindow(Desk &desk, std::function<void()> changed, std::function<void()> moved)
-    : changed_(std::move(changed)), moved_(std::move(moved)), boxes_(desk, AddBlock::Boxes::all, [this] { open(false); }) {
+    : changed_(std::move(changed)),
+      moved_(std::move(moved)),
+      boxes_(desk, AddBlock::Boxes::all, [this] { open(false); }) {
   setTitle("Add a block");
   setFocusContainerType(FocusContainerType::keyboardFocusContainer);  // Tab goes round in it
   sheet_.addAndMakeVisible(boxes_);
@@ -149,12 +157,16 @@ void AddWindow::open(bool open) {
     toFront(false);
     boxes_.begin();
   } else if (hasKeyboardFocus(true)) {
-    if (before_ != nullptr && before_->isShowing()) before_->grabKeyboardFocus();
-    else giveAwayKeyboardFocus();
+    if (before_ != nullptr && before_->isShowing())
+      before_->grabKeyboardFocus();
+    else
+      giveAwayKeyboardFocus();
   }
   last_ = juce::Time::getMillisecondCounterHiRes();
-  if (calm()) way_ = open ? 1 : 0;
-  else startTimerHz(60);
+  if (calm())
+    way_ = open ? 1 : 0;
+  else
+    startTimerHz(60);
   show();
   changed_();
 }
@@ -181,23 +193,29 @@ void AddWindow::show() {
   sheet_.setAlpha(1);
   const bool slides = themeOf(*this).manner.drops > 0;
   under_.setAlpha(slides ? 1 : 1 - out);
-  sheet_.setTransform(juce::AffineTransform::translation(0, slides ? -out * static_cast<float>(sheet_.getBottom()) : 0));
+  sheet_.setTransform(juce::AffineTransform::translation(
+      0, slides ? -out * static_cast<float>(sheet_.getBottom()) : 0));
 }
 
 void AddWindow::hang(juce::Rectangle<float> plus, int top) {
   plus_ = plus;
   const float wide = static_cast<float>(sheet_.getWidth()), edge = 28;
-  sheet_.setTopLeftPosition(juce::roundToInt(juce::jlimit(edge, static_cast<float>(getWidth()) - edge - wide, plus.getCentreX() - wide / 2)), 8);
+  sheet_.setTopLeftPosition(
+      juce::roundToInt(juce::jlimit(edge, static_cast<float>(getWidth()) - edge - wide,
+                                    plus.getCentreX() - wide / 2)),
+      8);
   under_.setBounds(getLocalBounds().withTrimmedTop(top));
 }
 
-void AddWindow::Under::paint(juce::Graphics &g) {  // as far up as the chain's foot: the rest of it is the chain's
+// as far up as the chain's foot: the rest of it is the chain's
+void AddWindow::Under::paint(juce::Graphics &g) {
   const juce::Point<float> at = getPosition().toFloat();
   themeOf(*this).hangs(g, of.plus_ - at, of.sheet() - at, of.way());
 }
 
 void AddWindow::Sheet::paint(juce::Graphics &g) {
-  if (themeOf(*this).manner.flows <= 0) themeOf(*this).sheet(g, getLocalBounds().toFloat());  // it's `under_`'s there
+  // it's `under_`'s there
+  if (themeOf(*this).manner.flows <= 0) themeOf(*this).sheet(g, getLocalBounds().toFloat());
 }
 
 bool AddWindow::keyPressed(const juce::KeyPress &key) {

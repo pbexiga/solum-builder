@@ -19,8 +19,9 @@ void findBypass(const juce::var &from, PedalFile &out) {
   for (size_t k = out.knobs; k < out.controls.size(); k++) {
     const Control &control = out.controls[k];
     if (control.positions.size() != 2) continue;
-    if (its.isObject() ? control.ref != its["switch"].toString()
-                       : control.kind != "footswitch" || !control.name.trim().equalsIgnoreCase("bypass"))
+    if (its.isObject()
+            ? control.ref != its["switch"].toString()
+            : control.kind != "footswitch" || !control.name.trim().equalsIgnoreCase("bypass"))
       continue;
     out.bypass = static_cast<int>(k);
     if (its.isObject()) out.bypassed = json::number(its["position"]) < .5 ? 0 : 1;
@@ -33,7 +34,8 @@ PedalFile read(const juce::var &from) {
   out.name = json::text(from, "name");
   for (const juce::var &type : json::list(from, "type")) out.types.add(type.toString());
   out.circuit = from["circuit"]["id"].toString();
-  const juce::StringArray engine = juce::StringArray::fromTokens(from["engine"].toString(), ".", "");
+  const juce::StringArray engine =
+      juce::StringArray::fromTokens(from["engine"].toString(), ".", "");
   if (engine.size() != 2) throw json::Damaged();
   out.major = engine[0].getIntValue();
   out.minor = engine[1].getIntValue();
@@ -71,19 +73,25 @@ std::string renamedPedal(const juce::String &json, const juce::String &name) {
     const size_t from = k++;
     while (k < text.size() && text[k] != '"') k += text[k] == '\\' ? size_t{2} : 1;
     if (depth != 1) continue;
-    if (named) return text.substr(0, from) + juce::JSON::toString(juce::var(name)).toStdString() + text.substr(std::min(k + 1, text.size()));
+    if (named)
+      return text.substr(0, from) + juce::JSON::toString(juce::var(name)).toStdString() +
+             text.substr(std::min(k + 1, text.size()));
     const size_t next = text.find_first_not_of(" \t\r\n", k + 1);
-    named = text.compare(from, k + 1 - from, "\"name\"") == 0 && next != std::string::npos && text[next] == ':';
+    named = text.compare(from, k + 1 - from, "\"name\"") == 0 && next != std::string::npos &&
+            text[next] == ':';
   }
   throw std::runtime_error("This pedal file is damaged. Write it again from Solum Builder.");
 }
 
 static void checkCount(const PedalFile &pedal) {
   size_t count = 0;
-  for (size_t k = 0; k < pedal.controls.size(); k++) count += static_cast<int>(k) != pedal.bypass && pedal.controls[k].kind != "footswitch";
+  for (size_t k = 0; k < pedal.controls.size(); k++)
+    count += static_cast<int>(k) != pedal.bypass && pedal.controls[k].kind != "footswitch";
   if (count > kMostControls)
-    throw std::runtime_error("This pedal has " + std::to_string(count) + " knobs and switches, and the player shows " + std::to_string(kMostControls) +
-                             " at most. In Solum Builder, put fixed resistors in place of some, and write it again.");
+    throw std::runtime_error(
+        "This pedal has " + std::to_string(count) + " knobs and switches, and the player shows " +
+        std::to_string(kMostControls) +
+        " at most. In Solum Builder, put fixed resistors in place of some, and write it again.");
 }
 
 PedalFile readPedal(const juce::String &json) {

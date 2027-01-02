@@ -8,7 +8,8 @@ namespace player {
 bool calm() {
   static const bool asked = [] {
     juce::ChildProcess ask;
-    return ask.start(juce::StringArray{"gsettings", "get", "org.gnome.desktop.interface", "enable-animations"},
+    return ask.start(juce::StringArray{"gsettings", "get", "org.gnome.desktop.interface",
+                                       "enable-animations"},
                      juce::ChildProcess::wantStdOut) &&
            ask.waitForProcessToFinish(500) && ask.readAllProcessOutput().trim() == "false";
   }();

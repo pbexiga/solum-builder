@@ -1,6 +1,6 @@
 #!/bin/sh
-# Installed by `make hooks`. Runs ruff, the browser code's check and the unit tests before each commit, unless the
-# commit only changes Markdown notes in docs/ or the top folder (DECISIONS, README...):
+# Installed by `make hooks`. Runs ruff, the browser code's check and the unit tests before each commit, and the
+# player's layout when its code is in it, unless the commit only changes Markdown notes in docs/ or the top folder (DECISIONS, README...):
 # nothing there is tested. data/spec-sheets/README.md and docs/circuit.schema.json are, so
 # they still run the checks.
 set -e
@@ -8,6 +8,14 @@ if git diff --cached --name-only --diff-filter=ACMRD | grep -qvE '^(docs/[^/]+\.
   make -s ruff
   make -s jslint
   make -s test
+  # solum-player's layout (D-1084), where its build image is: only those who build the player have it
+  if git diff --cached --name-only | grep -qE '^player/(src/|\.clang-format)'; then
+    if "$(command -v podman || command -v docker)" image inspect solum-player-build >/dev/null 2>&1; then
+      make -s player-lint
+    else
+      echo "pre-commit: no solum-player-build image (make player), so the player's layout isn't checked"
+    fi
+  fi
 else
   echo "pre-commit: Markdown notes only, checks skipped"
 fi

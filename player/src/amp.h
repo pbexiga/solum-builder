@@ -29,7 +29,8 @@ class Amp : public Block {
 
   void process(double *x, int n) override;
   void set(size_t control, double place) override;
-  double full() const { return fullScaleVolts(dbu_); }  // the peak the capture takes as full scale, past Input
+  // the peak the capture takes as full scale, past Input
+  double full() const { return fullScaleVolts(dbu_); }
 
  private:
   std::unique_ptr<nam::DSP> model_;

@@ -1,5 +1,5 @@
-// The scope and the spectrum, at the right of the open block: each shows the chosen block or the main
-// out, the scope what goes into a block too, and closes to a bar (D-1053).
+// The scope and the spectrum, at the right of the open block: each shows the chosen block or the
+// main out, the scope what goes into a block too, and closes to a bar (D-1053).
 #pragma once
 #include <juce_data_structures/juce_data_structures.h>
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -14,13 +14,17 @@ namespace player {
 
 // What there is to see, and which of it.
 struct Seen {
-  const Tape *in = nullptr, *after = nullptr;  // `in`: for the scope; null when there's one line only
-  double full = 1;                       // of what they hold, for the spectrum
-  bool main = false;                     // the main out
-  art::Look look = art::Look::other;     // of what comes out, for its colour
-  bool lit = true;                       // it's heard
-  juce::String says;                     // instead of any line
-  bool operator==(const Seen &other) const { return in == other.in && after == other.after && main == other.main && says == other.says && look == other.look && lit == other.lit && juce::exactlyEqual(full, other.full); }
+  // `in`: for the scope; null when there's one line only
+  const Tape *in = nullptr, *after = nullptr;
+  double full = 1;  // of what they hold, for the spectrum
+  bool main = false;  // the main out
+  art::Look look = art::Look::other;  // of what comes out, for its colour
+  bool lit = true;  // it's heard
+  juce::String says;  // instead of any line
+  bool operator==(const Seen &other) const {
+    return in == other.in && after == other.after && main == other.main && says == other.says &&
+           look == other.look && lit == other.lit && juce::exactlyEqual(full, other.full);
+  }
 };
 
 class View : public juce::Component, public juce::SettableTooltipClient, public Ground {
@@ -45,8 +49,10 @@ class View : public juce::Component, public juce::SettableTooltipClient, public 
 
  protected:
   virtual void trace(double passed, bool heard) = 0;
-  virtual void draw(juce::Graphics &g, juce::Rectangle<float> area) = 0;  // the picture, 15 times a second
-  virtual void drawAround(juce::Graphics &g, juce::Rectangle<float> area) = 0;  // what's written beside it, which stands still
+  // the picture, 15 times a second
+  virtual void draw(juce::Graphics &g, juce::Rectangle<float> area) = 0;
+  // what's written beside it, which stands still
+  virtual void drawAround(juce::Graphics &g, juce::Rectangle<float> area) = 0;
   virtual juce::Rectangle<float> picture() const { return area(); }  // where in the area it is
   void redraw() { plot_.repaint(); }
   virtual void forget() = 0;
@@ -74,20 +80,24 @@ class View : public juce::Component, public juce::SettableTooltipClient, public 
 
 class Scope : public View {
  public:
-  Scope(juce::PropertiesFile &settings, std::function<void()> changed) : View("Scope", settings, std::move(changed)) {}
+  Scope(juce::PropertiesFile &settings, std::function<void()> changed)
+      : View("Scope", settings, std::move(changed)) {}
   // The sound as it's drawn: the highest and lowest at each step across, in volts or of full scale.
   const std::vector<float> &in() const { return in_; }
   const std::vector<float> &after() const { return after_; }
-  double each() const { return each_; }  // volts, or of full scale, from one line of its grid to the next
+  // volts, or of full scale, from one line of its grid to the next
+  double each() const { return each_; }
   static juce::String say(double each, bool main);  // that, as it's written: "0.5 V/div"
 
  private:
   // As on a real scope: the grid stands still and its scale is written, in steps of 1, 2 and 5.
   static constexpr int kAcross = 14, kTime = 2;  // divisions, of so many ms
-  static constexpr int kSamples = kAcross * kTime * static_cast<int>(kRate) / 1000;  // across it, at the player's rate
-  static constexpr int kSearch = 700;         // before those, where it looks for a place to begin
-  static constexpr double kLeast = .02;       // the picture's top never means less: noise stays small
-  static constexpr double kCloser = 3;        // dB a second it moves closer as the sound dies away
+  // across it, at the player's rate
+  static constexpr int kSamples = kAcross * kTime * static_cast<int>(kRate) / 1000;
+  static constexpr int kSearch = 700;  // before those, where it looks for a place to begin
+  // the picture's top never means less: noise stays small
+  static constexpr double kLeast = .02;
+  static constexpr double kCloser = 3;  // dB a second it moves closer as the sound dies away
   void trace(double passed, bool heard) override;
   void draw(juce::Graphics &g, juce::Rectangle<float> area) override;
   void forget() override;
@@ -125,19 +135,27 @@ class Views : public juce::Component, private juce::Timer {
   Views(Desk &desk, Chain &chain, juce::PropertiesFile &settings);
   // The block chosen or how it's set has changed. `shown`: the one on the large card.
   void refresh(int shown);
-  // Another picture has to have the sound too: what comes out of the block on the large card, or the
-  // main out, or the guitar. From the next `refresh` on.
-  void need(bool card, bool out, bool guitar) { cardToo_ = card; outToo_ = out; guitarToo_ = guitar; }
+  // Another picture has to have the sound too: what comes out of the block on the large card, or
+  // the main out, or the guitar. From the next `refresh` on.
+  void need(bool card, bool out, bool guitar) {
+    cardToo_ = card;
+    outToo_ = out;
+    guitarToo_ = guitar;
+  }
   void look(double passed);
   void resized() override;
   void paint(juce::Graphics &g) override;
   const Scope &scope() const { return scope_; }
   const SpectrumView &spectrum() const { return spectrum_; }
   std::vector<juce::Rectangle<float>> boxes() const;  // each that's drawn here, and where
-  juce::Rectangle<float> free() const;                // where there's neither, both closed; empty: no room
-  juce::Rectangle<float> below() const { return rest().getHeight() >= 20 ? rest() : juce::Rectangle<float>(); }  // the same on the way there
+  // where there's neither, both closed; empty: no room
+  juce::Rectangle<float> free() const;
+  // the same on the way there
+  juce::Rectangle<float> below() const {
+    return rest().getHeight() >= 20 ? rest() : juce::Rectangle<float>();
+  }
   float closed() const { return (1 - way_[0]) * (1 - way_[1]); }  // how far both are
-  std::function<void()> placed;                       // they've moved
+  std::function<void()> placed;  // they've moved
 
  private:
   Seen seen(bool main);
@@ -153,7 +171,7 @@ class Views : public juce::Component, private juce::Timer {
   double scopeWaits_ = 0, spectrumWaits_ = 0;  // seconds since each was drawn
   bool scopesTurn_ = false;
   std::array<float, 2> way_{1, 1}, from_{1, 1};
-  double since_ = 0;         // ms, when they began to slide
+  double since_ = 0;  // ms, when they began to slide
   Scope scope_;
   SpectrumView spectrum_;
 };

@@ -11,7 +11,7 @@ namespace player {
 struct Band {
   enum Shape { lowCut, bell, highCut } shape = bell;
   double hertz = 1000;
-  double db = 0;     // a bell's
+  double db = 0;  // a bell's
   double width = 0;  // a bell's Q; the cuts are Butterworth's, 12 dB an octave
 };
 
@@ -30,10 +30,11 @@ class Filters {
   // Any thread.
   void setHertz(size_t band, double hertz);
   void setDb(size_t band, double db);
-  void setFlat(bool flat) { flat_ = flat; }  // the bells at 0 dB and the cuts off, wherever they're set
+  // the bells at 0 dB and the cuts off, wherever they're set
+  void setFlat(bool flat) { flat_ = flat; }
 
   void process(double *x, int n);  // the audio thread
-  void clear();                    // the same: forgets the sound it holds
+  void clear();  // the same: forgets the sound it holds
 
   // How much louder `hertz` comes out, in dB: the curve to draw.
   static double response(const std::vector<Band> &bands, double hertz);
@@ -45,7 +46,7 @@ class Filters {
     double a1 = 0, a2 = 0, a3 = 0;  // from its frequency and width
     double dry = 1, band = 0, low = 0;  // the input, and what each integrator adds to it
     double one = 0, two = 0;  // what they hold
-    bool idle = true;         // it changes nothing
+    bool idle = true;  // it changes nothing
 
     double run(double v0) {
       const double v3 = v0 - two, v1 = a1 * one + a2 * v3, v2 = two + a2 * one + a3 * v3;

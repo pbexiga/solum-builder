@@ -11,7 +11,8 @@ namespace {
 // JUCE's own ALSA type is made again for every scan.
 class Alsa : public juce::AudioIODeviceType {
  public:
-  explicit Alsa(std::unique_ptr<AudioIODeviceType> its) : AudioIODeviceType(its->getTypeName()), its_(std::move(its)) {}
+  explicit Alsa(std::unique_ptr<AudioIODeviceType> its)
+      : AudioIODeviceType(its->getTypeName()), its_(std::move(its)) {}
   void scanForDevices() override {
     if (scanned_) {
       its_.reset();  // first: as it goes it undoes what a new one sets up
@@ -20,11 +21,19 @@ class Alsa : public juce::AudioIODeviceType {
     scanned_ = true;
     its_->scanForDevices();
   }
-  juce::StringArray getDeviceNames(bool inputs) const override { return its_->getDeviceNames(inputs); }
-  int getDefaultDeviceIndex(bool input) const override { return its_->getDefaultDeviceIndex(input); }
-  int getIndexOfDevice(juce::AudioIODevice *device, bool input) const override { return its_->getIndexOfDevice(device, input); }
+  juce::StringArray getDeviceNames(bool inputs) const override {
+    return its_->getDeviceNames(inputs);
+  }
+  int getDefaultDeviceIndex(bool input) const override {
+    return its_->getDefaultDeviceIndex(input);
+  }
+  int getIndexOfDevice(juce::AudioIODevice *device, bool input) const override {
+    return its_->getIndexOfDevice(device, input);
+  }
   bool hasSeparateInputsAndOutputs() const override { return its_->hasSeparateInputsAndOutputs(); }
-  juce::AudioIODevice *createDevice(const juce::String &out, const juce::String &in) override { return its_->createDevice(out, in); }
+  juce::AudioIODevice *createDevice(const juce::String &out, const juce::String &in) override {
+    return its_->createDevice(out, in);
+  }
 
  private:
   std::unique_ptr<AudioIODeviceType> its_;
@@ -51,8 +60,11 @@ void CardManager::createAudioDeviceTypes(juce::OwnedArray<juce::AudioIODeviceTyp
   while (!all.isEmpty()) {
     std::unique_ptr<juce::AudioIODeviceType> its(all.removeAndReturn(0));
     if (its->getTypeName() == "ALSA") list.add(new Alsa(std::move(its)));
-    else if (its->getTypeName() == "JACK") list.insert(0, betterJack(std::move(its)).release());  // the shortest delay, so the first start's
-    else list.add(its.release());
+    // the shortest delay, so the first start's
+    else if (its->getTypeName() == "JACK")
+      list.insert(0, betterJack(std::move(its)).release());
+    else
+      list.add(its.release());
   }
 #else
   AudioDeviceManager::createAudioDeviceTypes(list);
@@ -70,8 +82,10 @@ void Cards::begin(const juce::XmlElement *chosen) {
   listed_ = cardsNow();
   manager_.initialise(1, 2, chosen, false, {}, chosen == nullptr ? &usual : nullptr);
   manager_.addAudioCallback(&sound_);
-  if (device() == nullptr) isThere();
-  else if (chosen == nullptr) keepFirst();
+  if (device() == nullptr)
+    isThere();
+  else if (chosen == nullptr)
+    keepFirst();
 }
 
 // As JUCE writes what a person chose.
@@ -93,7 +107,8 @@ std::unique_ptr<juce::XmlElement> Cards::chosen() const {
 Cards::Chosen Cards::setup() const {
   if (device() != nullptr) {
     Chosen now{manager_.getCurrentAudioDeviceType(), manager_.getAudioDeviceSetup()};
-    now.its.useDefaultInputChannels = now.its.useDefaultOutputChannels = false;  // another choice leaves these as they are
+    // another choice leaves these as they are
+    now.its.useDefaultInputChannels = now.its.useDefaultOutputChannels = false;
     return now;
   }
   Chosen out{manager_.getCurrentAudioDeviceType(), {}};
@@ -108,14 +123,17 @@ Cards::Chosen Cards::setup() const {
   out.its.outputDeviceName = names->out;
   out.its.sampleRate = its->getDoubleAttribute("audioDeviceRate", kRate);
   out.its.bufferSize = its->getIntAttribute("audioDeviceBufferSize");
-  if (names->hears) out.its.inputChannels.parseString(its->getStringAttribute("audioDeviceInChans", "1"), 2);
-  if (names->plays) out.its.outputChannels.parseString(its->getStringAttribute("audioDeviceOutChans", "11"), 2);
+  if (names->hears)
+    out.its.inputChannels.parseString(its->getStringAttribute("audioDeviceInChans", "1"), 2);
+  if (names->plays)
+    out.its.outputChannels.parseString(its->getStringAttribute("audioDeviceOutChans", "11"), 2);
   return out;
 }
 
 juce::String Cards::use(const juce::AudioDeviceManager::AudioDeviceSetup &setup) {
   still_ = 0;
-  if (const Chosen now = Cards::setup(); manager_.getCurrentAudioDeviceType() != now.type) manager_.setCurrentAudioDeviceType(now.type, false);
+  if (const Chosen now = Cards::setup(); manager_.getCurrentAudioDeviceType() != now.type)
+    manager_.setCurrentAudioDeviceType(now.type, false);
   return manager_.setAudioDeviceSetup(setup, true);
 }
 
@@ -137,14 +155,17 @@ std::unique_ptr<Cards::Names> Cards::wanted() const {
   const auto any = [&](const juce::String &name, const char *channels) {
     return name.isNotEmpty() && its->getStringAttribute(channels, "1").containsChar('1');
   };
-  return std::make_unique<Names>(Names{its->getStringAttribute("deviceType"), in, out, any(in, "audioDeviceInChans"), any(out, "audioDeviceOutChans")});
+  return std::make_unique<Names>(Names{its->getStringAttribute("deviceType"), in, out,
+                                       any(in, "audioDeviceInChans"),
+                                       any(out, "audioDeviceOutChans")});
 }
 
 bool Cards::isWanted() const {
   const std::unique_ptr<Names> names = wanted();
   if (names == nullptr) return true;
   const juce::AudioDeviceManager::AudioDeviceSetup now = manager_.getAudioDeviceSetup();
-  return now.inputDeviceName == names->in && now.outputDeviceName == names->out && manager_.getCurrentAudioDeviceType() == names->type;
+  return now.inputDeviceName == names->in && now.outputDeviceName == names->out &&
+         manager_.getCurrentAudioDeviceType() == names->type;
 }
 
 bool Cards::isThere() {
@@ -158,8 +179,10 @@ bool Cards::isThere() {
     const juce::StringArray ins = type->getDeviceNames(true), outs = type->getDeviceNames(false);
     any = any || !ins.isEmpty() || !outs.isEmpty();
     if (names == nullptr) continue;
-    if (names->in.isNotEmpty() && !ins.contains(names->in)) missing_ = names->in;
-    else if (names->out.isNotEmpty() && !outs.contains(names->out)) missing_ = names->out;
+    if (names->in.isNotEmpty() && !ins.contains(names->in))
+      missing_ = names->in;
+    else if (names->out.isNotEmpty() && !outs.contains(names->out))
+      missing_ = names->out;
     return missing_.isEmpty();
   }
   if (names != nullptr) missing_ = names->in.isNotEmpty() ? names->in : names->out;
@@ -168,8 +191,10 @@ bool Cards::isThere() {
 
 void Cards::open() {
   still_ = 0;
-  if (const std::unique_ptr<juce::XmlElement> its = chosen()) manager_.initialise(1, 2, its.get(), false);
-  else begin(nullptr);
+  if (const std::unique_ptr<juce::XmlElement> its = chosen())
+    manager_.initialise(1, 2, its.get(), false);
+  else
+    begin(nullptr);
 }
 
 void Cards::close() {
@@ -191,7 +216,8 @@ void Cards::look() {
   }
   // a card that goes on a Mac: JUCE takes the system's own instead
   if (!isWanted()) return close();
-  if (its->getCurrentBufferSizeSamples() != sound_.cardBuffer()) {  // JACK's, which another program can change: told again
+  // JACK's, which another program can change: told again
+  if (its->getCurrentBufferSizeSamples() != sound_.cardBuffer()) {
     manager_.removeAudioCallback(&sound_);
     manager_.addAudioCallback(&sound_);
   }
@@ -221,17 +247,29 @@ CardSays Cards::says() const {
   const std::unique_ptr<Names> names = wanted();
   juce::AudioIODevice *its = device();
   const double rate = sound_.cardRate;
-  if (names != nullptr && !names->hears && !names->plays) return {false, "No sound card chosen. Choose one in Sound card."};
+  if (names != nullptr && !names->hears && !names->plays)
+    return {false, "No sound card chosen. Choose one in Sound card."};
   // ALSA's names go on for long after the card's, and it doesn't list one that another program has
   const bool alsa = names != nullptr && names->type == "ALSA";
-  const auto shortly = [&](const juce::String &name) { return alsa ? name.upToFirstOccurrenceOf(",", false, false) : name; };
+  const auto shortly = [&](const juce::String &name) {
+    return alsa ? name.upToFirstOccurrenceOf(",", false, false) : name;
+  };
   const bool taken = missing_.isNotEmpty() && alsa && listed_.contains(shortly(missing_));
-  if (its == nullptr && missing_.isNotEmpty() && !taken) return {false, "Sound card not found: " + shortly(missing_).quoted() + ". Plug it in, or choose another."};
-  if (its == nullptr && names != nullptr) return {false, "Can't open the sound card " + shortly(names->in.isNotEmpty() ? names->in : names->out).quoted() + ". Another program may be using it."};
-  if (its == nullptr || rate <= 0) return {false, "No sound card chosen. Choose one in Sound card."};
-  if (!Edge::takes(rate)) return {false, "Silent: the card is at " + juce::String(rate / 1000) + " kHz, and the player needs 44.1 or more"};
+  if (its == nullptr && missing_.isNotEmpty() && !taken)
+    return {false, "Sound card not found: " + shortly(missing_).quoted() +
+                       ". Plug it in, or choose another."};
+  if (its == nullptr && names != nullptr)
+    return {false, "Can't open the sound card " +
+                       shortly(names->in.isNotEmpty() ? names->in : names->out).quoted() +
+                       ". Another program may be using it."};
+  if (its == nullptr || rate <= 0)
+    return {false, "No sound card chosen. Choose one in Sound card."};
+  if (!Edge::takes(rate))
+    return {false, "Silent: the card is at " + juce::String(rate / 1000) +
+                       " kHz, and the player needs 44.1 or more"};
   if (its->getActiveInputChannels().isZero()) return {false, "No input chosen: see Sound card"};
-  return {true, juce::String(rate / 1000) + " kHz, " + juce::String(its->getCurrentBufferSizeSamples()) + " samples"};
+  return {true, juce::String(rate / 1000) + " kHz, " +
+                    juce::String(its->getCurrentBufferSizeSamples()) + " samples"};
 }
 
 }  // namespace player

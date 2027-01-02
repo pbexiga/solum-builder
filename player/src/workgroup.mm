@@ -12,17 +12,22 @@ namespace player {
 std::shared_ptr<void> workgroupOf(const juce::AudioIODevice &device) {
   const juce::AudioWorkgroup wanted = device.getWorkgroup();
   if (!wanted) return nullptr;
-  AudioObjectPropertyAddress what{kAudioHardwarePropertyDevices, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain};
+  AudioObjectPropertyAddress what{kAudioHardwarePropertyDevices, kAudioObjectPropertyScopeGlobal,
+                                  kAudioObjectPropertyElementMain};
   UInt32 size = 0;
-  if (AudioObjectGetPropertyDataSize(kAudioObjectSystemObject, &what, 0, nullptr, &size) != noErr) return nullptr;
+  if (AudioObjectGetPropertyDataSize(kAudioObjectSystemObject, &what, 0, nullptr, &size) != noErr)
+    return nullptr;
   std::vector<AudioObjectID> all(size / sizeof(AudioObjectID));
-  if (AudioObjectGetPropertyData(kAudioObjectSystemObject, &what, 0, nullptr, &size, all.data()) != noErr) return nullptr;
+  if (AudioObjectGetPropertyData(kAudioObjectSystemObject, &what, 0, nullptr, &size, all.data()) !=
+      noErr)
+    return nullptr;
   all.resize(size / sizeof(AudioObjectID));
   what.mSelector = kAudioDevicePropertyIOThreadOSWorkgroup;
   for (const AudioObjectID each : all) {
     os_workgroup_t its = nullptr;
     size = sizeof its;
-    if (AudioObjectGetPropertyData(each, &what, 0, nullptr, &size, &its) != noErr || its == nullptr) continue;
+    if (AudioObjectGetPropertyData(each, &what, 0, nullptr, &size, &its) != noErr || its == nullptr)
+      continue;
     std::shared_ptr<void> held((void *)its, [](void *group) { os_release((os_workgroup_t)group); });
     if (juce::makeRealAudioWorkgroup(its) == wanted) return held;
   }

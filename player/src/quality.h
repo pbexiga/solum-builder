@@ -7,8 +7,11 @@
 
 namespace player {
 
-inline juce::StringArray qualityNames() { return {"Default", "High fidelity", "CPU saver"}; }  // as `Quality` has them
-inline Quality shown(const Entry &pedal) { return pedal.onlyHigh() ? Quality::high : pedal.quality; }
+// as `Quality` has them
+inline juce::StringArray qualityNames() { return {"Default", "High fidelity", "CPU saver"}; }
+inline Quality shown(const Entry &pedal) {
+  return pedal.onlyHigh() ? Quality::high : pedal.quality;
+}
 
 inline std::unique_ptr<OneOf> qualityOf(Desk &desk, const Entry &pedal) {
   const juce::StringArray names = qualityNames();
@@ -17,12 +20,15 @@ inline std::unique_ptr<OneOf> qualityOf(Desk &desk, const Entry &pedal) {
   });
   out->button(0).setTooltip("As the whole chain is set");
   out->button(1).setTooltip("Worked out at twice the rate: the cleanest treble");
-  out->button(2).setTooltip("A bit over half the work, and no added delay. Loud high notes may sound harsher");
-  for (int which = 0; which < names.size(); which++) out->button(which).setTitle(desk.rig().nameOf(pedal) + ": " + names[which]);
+  out->button(2).setTooltip(
+      "A bit over half the work, and no added delay. Loud high notes may sound harsher");
+  for (int which = 0; which < names.size(); which++)
+    out->button(which).setTitle(desk.rig().nameOf(pedal) + ": " + names[which]);
   if (pedal.onlyHigh())
     for (const int which : {0, 2}) {
       out->button(which).setEnabled(false);
-      out->button(which).setTooltip("This pedal cuts out in CPU saver, so it always plays in High fidelity");
+      out->button(which).setTooltip(
+          "This pedal cuts out in CPU saver, so it always plays in High fidelity");
     }
   return out;
 }

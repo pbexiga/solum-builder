@@ -65,7 +65,8 @@ juce::var placesOf(const std::vector<Control> &controls) {
 
 void putPlaces(const juce::var &saved, std::vector<Control> &controls) {
   for (Control &control : controls)
-    if (const juce::Identifier ref(control.ref); saved.hasProperty(ref)) control.at = control.held(saved[ref]);
+    if (const juce::Identifier ref(control.ref); saved.hasProperty(ref))
+      control.at = control.held(saved[ref]);
 }
 
 }  // namespace player

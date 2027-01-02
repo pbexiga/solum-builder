@@ -35,23 +35,31 @@ void Box::refresh() {
   Theme &window = themeOf(*getParentComponent());
   const bool used = block != nullptr && desk_.marked() == block->id;
   lit_ = block != nullptr && block->on;
-  wearIn(*this, block == nullptr ? window : block->problem.isNotEmpty() ? window.grey(used) : window.painted(art::lookOf(*block), block->on, used));
-  const juce::String now = block == nullptr ? juce::String()
-                                            : juce::String(block->id) + "/" + block->source.checksum + block->source.called + "/" + block->problem +
-                                                  (block->global ? "/global" : "");
+  wearIn(*this, block == nullptr ? window
+                : block->problem.isNotEmpty()
+                    ? window.grey(used)
+                    : window.painted(art::lookOf(*block), block->on, used));
+  const juce::String now = block == nullptr
+                               ? juce::String()
+                               : juce::String(block->id) + "/" + block->source.checksum +
+                                     block->source.called + "/" + block->problem +
+                                     (block->global ? "/global" : "");
   if (now != made_) {
     made_ = now;
     build(block);
     resized();
   }
-  setTooltip(block == nullptr || block->instead.isEmpty() ? juce::String() : block->name + ", instead of " + block->instead);
+  setTooltip(block == nullptr || block->instead.isEmpty()
+                 ? juce::String()
+                 : block->name + ", instead of " + block->instead);
   if (block != nullptr) {
     for (size_t k = 0; k < turned_.size(); k++)
       if (turned_[k] != nullptr) turned_[k]->show(block->controls[k].at);
     if (eq_ != nullptr) {
       const double at = block->controls[Amp::eqSwitch].at;
       eq_->show(at);
-      for (size_t k = Amp::firstBand; k < turned_.size(); k++) turned_[k]->setAlpha(at > .5 ? kOff : 1.0f);
+      for (size_t k = Amp::firstBand; k < turned_.size(); k++)
+        turned_[k]->setAlpha(at > .5 ? kOff : 1.0f);
     }
     if (on_ != nullptr) on_->show(block->on, {block->on ? "On" : "Bypassed"});
   }
@@ -62,9 +70,12 @@ juce::String Box::said(const Entry &block) const {
   if (!block.global) return {};
   // what it's instead of only where there's room for it: it's in the tooltip too
   const juce::String instead = "Global, instead of " + block.instead;
-  const auto wide = [&](const juce::String &words, const juce::Font &font) { return juce::GlyphArrangement::getStringWidth(font, words); };
+  const auto wide = [&](const juce::String &words, const juce::Font &font) {
+    return juce::GlyphArrangement::getStringWidth(font, words);
+  };
   const Theme &theme = themeOf(*this);
-  const bool room = wide(block.name, theme.title(19, false)) + wide(instead, theme.text(12)) + 140 < static_cast<float>(getWidth());
+  const bool room = wide(block.name, theme.title(19, false)) + wide(instead, theme.text(12)) + 140 <
+                    static_cast<float>(getWidth());
   return block.instead.isNotEmpty() && room ? instead : juce::String("Global");
 }
 
@@ -106,8 +117,11 @@ void Box::build(const Entry *block) {
       addAndMakeVisible(*eq_);
       continue;
     }
-    if (k < static_cast<size_t>(amp ? int{Amp::firstBand} : int{Cab::lowCut})) turned_.back() = std::make_unique<Knob>(control, amp ? 20.0f : 24.0f, amp ? Knob::Words::beside : Knob::Words::under, turn);
-    else turned_.back() = std::make_unique<Fader>(control, amp, turn);
+    if (k < static_cast<size_t>(amp ? int{Amp::firstBand} : int{Cab::lowCut}))
+      turned_.back() = std::make_unique<Knob>(control, amp ? 20.0f : 24.0f,
+                                              amp ? Knob::Words::beside : Knob::Words::under, turn);
+    else
+      turned_.back() = std::make_unique<Fader>(control, amp, turn);
     addAndMakeVisible(*turned_.back());
   }
   on_ = std::make_unique<Foot>(kind_ == Kind::amp ? "Amp on" : "Cab on", 21.0f);
@@ -116,8 +130,10 @@ void Box::build(const Entry *block) {
       desk_.change([id, on = !now->on](Rig &rig) { rig.switchOn(id, on); });
   };
   addAndMakeVisible(*on_);
-  levels_ = std::make_unique<InOut>(amp ? "In is after Input, as the capture gets it. Its line is the most this capture was made for: past it, it may not sound as the amp would."
-                                        : "The line is where the sound card is full with Volume at 0 dB.");
+  levels_ = std::make_unique<InOut>(
+      amp ? "In is after Input, as the capture gets it. Its line is the most this capture was made "
+            "for: past it, it may not sound as the amp would."
+          : "The line is where the sound card is full with Volume at 0 dB.");
   addAndMakeVisible(*levels_);
   dots_ = std::make_unique<Dots>();
   dots_->onClick = [this, id] { desk_.menu(id, *dots_); };
@@ -126,13 +142,18 @@ void Box::build(const Entry *block) {
 
 void Box::resized() {
   const float wide = static_cast<float>(getWidth());
-  const auto knob = [&](size_t k, float x, float y, float words) { static_cast<Knob &>(*turned_[k]).centre({x, y}, words); };
-  const auto fader = [&](size_t k, float x, float top, float foot, float width) { static_cast<Fader &>(*turned_[k]).place(x, top, foot, width); };
+  const auto knob = [&](size_t k, float x, float y, float words) {
+    static_cast<Knob &>(*turned_[k]).centre({x, y}, words);
+  };
+  const auto fader = [&](size_t k, float x, float top, float foot, float width) {
+    static_cast<Fader &>(*turned_[k]).place(x, top, foot, width);
+  };
   if (eq_ != nullptr) {
     knob(Amp::input, 99, 77, 61);
     knob(Amp::output, 99, 136, 61);
     for (size_t k = Amp::firstBand; k < turned_.size(); k++)
-      fader(k, kBand + kBands * static_cast<float>(k - Amp::firstBand), kBandTop, kBandFoot, kBands);
+      fader(k, kBand + kBands * static_cast<float>(k - Amp::firstBand), kBandTop, kBandFoot,
+            kBands);
     eq_->setBounds(Area(kEqSwitch - 20, 87, 40, 76).toNearestInt());
   } else if (!turned_.empty()) {
     static_cast<Knob &>(*turned_[Cab::level]).centre({103, 90}, 72, 38);
@@ -148,14 +169,17 @@ void Box::resized() {
 
 void Box::showLevels(const Meters &meters) {
   if (const Entry *block = its(); block != nullptr && levels_ != nullptr)
-    levels_->show(meters.blocks[kind_ == Kind::amp ? Meters::amp : Meters::cab], desk_.rig().most(block->id), desk_.rig().trimmed(block->id));
+    levels_->show(meters.blocks[kind_ == Kind::amp ? Meters::amp : Meters::cab],
+                  desk_.rig().most(block->id), desk_.rig().trimmed(block->id));
 }
 
 void Box::mouseDown(const juce::MouseEvent &e) {
   const Entry *block = its();
   if (block == nullptr) return;
   if (e.mods.isPopupMenu() && dots_ != nullptr) desk_.menu(block->id, *dots_);
-  else if (!e.mods.isPopupMenu()) desk_.pointOut(block->id);  // only the chain chooses, unless nothing is chosen
+  // only the chain chooses, unless nothing is chosen
+  else if (!e.mods.isPopupMenu())
+    desk_.pointOut(block->id);
 }
 
 void Box::drawGround(juce::Graphics &g) {
@@ -164,10 +188,19 @@ void Box::drawGround(juce::Graphics &g) {
   const Entry *block = its();
   const Area all = getLocalBounds().toFloat();
   const bool wrong = block != nullptr && block->problem.isNotEmpty();
-  theme.panel(g, all, aimed_ ? Theme::kHigh : wrong ? Theme::kWarning : block != nullptr && theme.manner.rises == 0 && desk_.marked() == block->id ? Theme::kAccent : Theme::kLine);
+  theme.panel(g, all,
+              aimed_  ? Theme::kHigh
+              : wrong ? Theme::kWarning
+              : block != nullptr && theme.manner.rises == 0 && desk_.marked() == block->id
+                  ? Theme::kAccent
+                  : Theme::kLine);
   const juce::uint64 mark = kind_ == Kind::amp ? 4 : 5;  // the box's, whatever is in it
   if (block == nullptr) return theme.worn(g, all, {mark, lightOver(*this)});
-  theme.worn(g, all, {mark, lightOver(*this), wrong ? juce::Point<float>() : juce::Point<float>(all.getWidth() - (kind_ == Kind::amp ? kFoot : kCabFoot), 93)});
+  theme.worn(
+      g, all,
+      {mark, lightOver(*this),
+       wrong ? juce::Point<float>()
+             : juce::Point<float>(all.getWidth() - (kind_ == Kind::amp ? kFoot : kCabFoot), 93)});
   shadows(g, *this);
 }
 
@@ -179,38 +212,52 @@ void Box::paint(juce::Graphics &g) {
   const bool wrong = block != nullptr && block->problem.isNotEmpty();
   paintGround(g);
   if (block == nullptr) {
-    theme.write(g, (desk_.rig().global() ? "No global " : "No ") + word.toLowerCase(), theme.title(19, false), Theme::kText2, 24, 36, 300);
-    theme.write(g, kind_ == Kind::amp ? "A NAM capture (.nam)" : "An impulse response (.wav)", theme.text(12), Theme::kText2, 24, 64, 340);
+    theme.write(g, (desk_.rig().global() ? "No global " : "No ") + word.toLowerCase(),
+                theme.title(19, false), Theme::kText2, 24, 36, 300);
+    theme.write(g, kind_ == Kind::amp ? "A NAM capture (.nam)" : "An impulse response (.wav)",
+                theme.text(12), Theme::kText2, 24, 64, 340);
     return;
   }
   const bool lit = lit_ && !wrong;
-  art::icon(g, Area(44, 44).withCentre({kind_ == Kind::amp ? 38.0f : 37.0f, 30}), art::lookOf(*block), theme.colour(lit ? Theme::kText2 : Theme::kEdge), 1.75f);
+  art::icon(g, Area(44, 44).withCentre({kind_ == Kind::amp ? 38.0f : 37.0f, 30}),
+            art::lookOf(*block), theme.colour(lit ? Theme::kText2 : Theme::kEdge), 1.75f);
   const juce::Font title = theme.title(19, false), small = theme.text(12);
   const juce::String more = said(*block);
-  const float room = all.getWidth() - 62 - 54, wants = more.isEmpty() ? 0 : juce::GlyphArrangement::getStringWidth(small, more) + 14;
+  const float room = all.getWidth() - 62 - 54,
+              wants = more.isEmpty() ? 0 : juce::GlyphArrangement::getStringWidth(small, more) + 14;
   theme.write(g, block->name, title, Theme::kText, 62, 36, room - wants);
-  if (wants > 0) theme.write(g, more, small, Theme::kText2, 62 + room - wants, 35, wants, juce::Justification::right);
+  if (wants > 0)
+    theme.write(g, more, small, Theme::kText2, 62 + room - wants, 35, wants,
+                juce::Justification::right);
   if (wrong) {
-    theme.write(g, juce::String::charToString(0x25b2) + (block->missing ? " File not found" : " Can't be played"), theme.text(13),
-                Theme::kWarning, 24, 64, 400);
-    theme.write(g, block->missing ? block->needs() : block->problem,
-                theme.text(12), Theme::kText2, 24, 86, all.getWidth() - 48);
+    theme.write(g,
+                juce::String::charToString(0x25b2) +
+                    (block->missing ? " File not found" : " Can't be played"),
+                theme.text(13), Theme::kWarning, 24, 64, 400);
+    theme.write(g, block->missing ? block->needs() : block->problem, theme.text(12), Theme::kText2,
+                24, 86, all.getWidth() - 48);
     return;
   }
   theme.rule(g, {all.getWidth() - (kind_ == Kind::amp ? kOnWide : kCabOnWide), 50, 1, 110});
   theme.rule(g, {kind_ == Kind::amp ? kLeft : kCabLeft, 50, 1, 110});
   if (kind_ == Kind::amp) {
     theme.centred(g, "5-band EQ", theme.text(13), Theme::kText, kEqMiddle, 53, 100);
-    theme.write(g, "dB", theme.text(10), Theme::kText3, kBand - 43, 72, 20, juce::Justification::horizontallyCentred);
-    theme.write(g, "Hz", theme.text(10), Theme::kText3, kBand - 43, 156, 20, juce::Justification::horizontallyCentred);
+    theme.write(g, "dB", theme.text(10), Theme::kText3, kBand - 43, 72, 20,
+                juce::Justification::horizontallyCentred);
+    theme.write(g, "Hz", theme.text(10), Theme::kText3, kBand - 43, 156, 20,
+                juce::Justification::horizontallyCentred);
     const float dashes[] = {2, 3};
     g.setColour(theme.colour(Theme::kText2).withAlpha(.55f));
-    g.drawDashedLine({kBand - 20, (kBandTop + kBandFoot) / 2, kBand + 4 * kBands + 20, (kBandTop + kBandFoot) / 2}, dashes, 2);
+    g.drawDashedLine({kBand - 20, (kBandTop + kBandFoot) / 2, kBand + 4 * kBands + 20,
+                      (kBandTop + kBandFoot) / 2},
+                     dashes, 2);
   }
 }
 
 VolumeBox::VolumeBox(Desk &desk)
-    : desk_(desk), knob_(volumeControl(), 35.0f, Knob::Words::under, [this](double db) { desk_.change([db](Rig &rig) { rig.setVolume(db); }); }),
+    : desk_(desk),
+      knob_(volumeControl(), 35.0f, Knob::Words::under,
+            [this](double db) { desk_.change([db](Rig &rig) { rig.setVolume(db); }); }),
       whose_({"Preset", "Global"}, false, [this](int which) { desk_.setGlobal(which == 1); }) {
   whose_.still();
   whose_.button(0).setTooltip("The amp and cab saved in the preset");
@@ -253,7 +300,8 @@ void VolumeBox::paint(juce::Graphics &g) {
 
 void VolumeBox::Mute::paintButton(juce::Graphics &g, bool over, bool down) {
   press_.to(down ? 1.0f : 0.0f);
-  themeOf(*this).mute(g, {static_cast<float>(getWidth()) / 2, 32}, getToggleState(), over || hasKeyboardFocus(true), press_.at());
+  themeOf(*this).mute(g, {static_cast<float>(getWidth()) / 2, 32}, getToggleState(),
+                      over || hasKeyboardFocus(true), press_.at());
 }
 
 }  // namespace player

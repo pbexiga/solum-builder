@@ -227,9 +227,8 @@ def test_about_has_the_version_the_licence_and_every_key(me: Player) -> None:
     words = me.words()
     assert "0.1.0" in words and "solum-engine 1." in words
     assert "no warranty" in words
-    assert {"solumfx.com", "github.com/pbexiga/solum-builder", "AGPL-3.0", "Names and logo"} <= set(
-        me.buttons()
-    )
+    links = {"solumfx.com", "github.com/pbexiga/solum-builder", "AGPL-3.0", "Names and logo"}
+    assert links | {"Guide"} <= set(me.buttons())
     for key in ("1 to 8", "Space", "Esc", "Page Up, Page Down"):
         assert key in words
     me.start("--press=Advanced", "--press=About", "--press=Close")

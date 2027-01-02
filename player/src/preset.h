@@ -1,4 +1,4 @@
-// A preset's file, .solumpreset (docs/solumpreset-file.md), and finding the files it hasn't in it.
+// A preset's file, .solumpreset (docs/maintainer/solum-player/solumpreset-file.md), and finding the files it hasn't in it.
 #pragma once
 #include <juce_core/juce_core.h>
 

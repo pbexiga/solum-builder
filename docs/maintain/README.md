@@ -67,6 +67,7 @@ The app's own command line, available in both images:
 | Script | What it does |
 |---|---|
 | `scripts/guide_shots.py` | Makes the users' guide's screenshots by driving the real app: `make run CMD="python scripts/guide_shots.py [names]"`. |
+| `scripts/player_shots.py` | Makes the pictures of Solum Player's guide, by the real window with no screen: `make player`, then `make run CMD="python scripts/player_shots.py [names]"`. |
 | `scripts/models_index.py` | Rewrites the shipped-models table in `data/spec-sheets/README.md` from the model records (plain Python, on your machine). |
 | `scripts/fetch_spec_sheets.py` | Downloads the datasheets listed there that aren't on disk (they aren't in the repo). |
 | `scripts/dupes.py` | For a clean-up review: functions with the same name in several files, and runs of identical lines. |
@@ -100,6 +101,7 @@ The project is built in sessions, mostly by an AI agent, with a person deciding 
 | [`docs/specs/`](../specs/) | The specs of what has been built: [the original](../specs/ORIGINAL-SPEC.md) and one per feature added since. For consulting (DECISIONS.md wins where they differ). |
 | [`docs/DESIGN.md`](../DESIGN.md) | The look: brand, colours, type. |
 | [`docs/guide/`](../guide/README.md) | The users' guide, also shown in the app. |
+| [`docs/solum-player/`](../solum-player/README.md) | Solum Player's guide, read on GitHub. |
 
 ## Maintainers' how-tos
 

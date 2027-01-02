@@ -2,7 +2,7 @@
 
 The engine is a small library with a plain C interface (`solum_engine.h`). Any language that can call C can use it. It reads no files, opens no sound card and starts no threads: your application does that.
 
-**The version** is two numbers, `SOLUM_ENGINE_MAJOR` and `SOLUM_ENGINE_MINOR` in the header, and `solum_engine_version` gives the library's own. If you load the library while running, check that its first number is the header's and its second no lower. What each one promises is in the [README](../README.md#the-version).
+**The version** is two numbers, `SOLUM_ENGINE_MAJOR` and `SOLUM_ENGINE_MINOR` in the header, and `solum_engine_version` gives the library's own. If you load the library while running, check that its first number is the header's and its second no lower. What each one promises is in the [README](../../engine/README.md#the-version).
 
 **Licence.** The engine is part of Solum Builder, under the AGPL-3.0 (`LICENSE`). An application you distribute, or offer over a network, with the engine in it has to be available under terms the AGPL allows, with its source. Eigen, compiled into it, is under the MPL 2.0.
 
@@ -81,11 +81,11 @@ It prints `peak 0.71 V, 31 samples late`: 3 dB down at the corner, as it should 
 
    The rest plays on undisturbed. A node that is new needs about a millisecond for its filters to fill, which a scope shows and an ear might hear: don't switch the one you listen to. Each node that is heard costs about 0.4 % of a core, and its warp filter a few milliseconds to design each time a knob moves. For a picture on a screen you may leave that filter out: the treble is then low, by less than 1 dB up to 8 kHz on any of Solum's starters.
 7. **Threads.** One engine, one thread at a time. Different engines share nothing and can run side by side.
-8. **Protect the ears.** The engine mutes its output by itself when it can't solve the circuit (*It fails safely* in [How it works](how-it-works.md)). `solum_engine_muted` says so while it lasts, so tell the player; `solum_engine_read_counts` counts the times, and how many samples were hard. It isn't a limiter: a circuit that is truly loud comes out loud, so keep a limiter of your own before the speakers.
+8. **Protect the ears.** The engine mutes its output by itself when it can't solve the circuit (*It fails safely* in [How it works](../maintainer/solum-engine/how-it-works.md)). `solum_engine_muted` says so while it lasts, so tell the player; `solum_engine_read_counts` counts the times, and how many samples were hard. It isn't a limiter: a circuit that is truly loud comes out loud, so keep a limiter of your own before the speakers.
 9. **On x86-64, pick the build.** Load `libsolum-engine`, ask `solum_engine_best_build()`, and load `libsolum-engine-v3` instead if it says `x86-64-v3`.
 
-10. **Light mode** costs about 0.6 times as much and adds no delay: pass `SOLUM_ENGINE_LIGHT` as the `oversampling` of the engine **and** of its designer, instead of 0. It can't be changed on an engine that's made: make another. Let the person choose it, for each circuit: how much is lost depends on the circuit and on what is played ([How it works](how-it-works.md#light-mode)). Since 1.1; a 1.0 library refuses it.
-11. **For playing live, consider low latency:** `SOLUM_ENGINE_LOW_LATENCY` instead of 0, to the engine **and** its designer, for a tenth of the delay ([How it works](how-it-works.md#low-latency)). `solum_engine_latency` is then a low note's, to the nearest sample: a dry signal mixed in can't be lined up exactly by a plain delay. Since 1.2.
+10. **Light mode** costs about 0.6 times as much and adds no delay: pass `SOLUM_ENGINE_LIGHT` as the `oversampling` of the engine **and** of its designer, instead of 0. It can't be changed on an engine that's made: make another. Let the person choose it, for each circuit: how much is lost depends on the circuit and on what is played ([How it works](../maintainer/solum-engine/how-it-works.md#light-mode)). Since 1.1; a 1.0 library refuses it.
+11. **For playing live, consider low latency:** `SOLUM_ENGINE_LOW_LATENCY` instead of 0, to the engine **and** its designer, for a tenth of the delay ([How it works](../maintainer/solum-engine/how-it-works.md#low-latency)). `solum_engine_latency` is then a low note's, to the nearest sample: a dry signal mixed in can't be lined up exactly by a plain delay. Since 1.2.
 
 Several circuits in a row are several engines, each one's output the next one's input. Let them share one oversampling with `solum_engine_resampler_create` (since 1.2): make each engine, and its designer, at twice the rate with 0, and go up before the first and down after the last. They don't load each other, so put anything that must (a fuzz straight into a wah) in one list.
 
@@ -110,4 +110,4 @@ Solum Builder's binding, `solum/realtime/native.py`, is a complete example of al
 
 ## Making the element list
 
-The format is in the [README](../README.md#the-element-list). By hand it's practical for small circuits. The numbers for transistors and diodes are those of their SPICE cards, with 1/VAF and the like where the table says so; an op-amp's come from its macromodel.
+The format is in the [README](../../engine/README.md#the-element-list). By hand it's practical for small circuits. The numbers for transistors and diodes are those of their SPICE cards, with 1/VAF and the like where the table says so; an op-amp's come from its macromodel.

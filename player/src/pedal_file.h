@@ -1,4 +1,4 @@
-// The file `solum live circuit.json --player pedal.solum` writes (docs/solum-file.md).
+// The file `solum live circuit.json --player pedal.solum` writes (docs/maintainer/solum-player/solum-file.md).
 #pragma once
 #include <juce_core/juce_core.h>
 

@@ -129,6 +129,8 @@ To run it on a NAS or home server, see [`docs/NAS.md`](docs/NAS.md).
 
 The guide is in the app under **Help → Documentation**, with a search; **Help → Formulas** has the sums builders need. The same pages are in [`docs/guide/`](docs/guide/README.md).
 
+**To play your pedals live**, through an amp and a cab, there is Solum Player. It isn't released yet; [its guide](docs/solum-player/README.md) says what it does.
+
 ## Working on Solum Builder
 
 Everything for people who work on the code is in **[Maintaining Solum Builder](docs/maintain/README.md)**:

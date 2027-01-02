@@ -4,7 +4,7 @@ The file, `.solum`, holds what a player without Python needs: the element list, 
 guitar plugs into and the one the amp is on, and each knob and switch: its name, where it's
 drawn and its resistors' ohms all along its turn or at each position, so the pot model and the
 switches keep their one owner (`solum.circuit.pot`, `solum.circuit.switches`). Nothing in it
-depends on a sample rate. Its shape is written down in `player/docs/solum-file.md`.
+depends on a sample rate. Its shape is written down in `docs/maintainer/solum-player/solum-file.md`.
 
 The guitars the player offers are its own (`player/data/guitar.json`, written by
 `scripts/player_guitar.py` from `player_guitar`): each pickup's elements, which it puts where the

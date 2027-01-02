@@ -27,7 +27,7 @@ Json = dict[str, Any]
 
 
 def packed(preset: Json, *inside: bytes, version: int = 1, size: int | None = None) -> bytes:
-    """A preset's file by docs/solumpreset-file.md, written here and not by the player."""
+    """A preset's file by solumpreset-file.md, written here and not by the player."""
     words = json.dumps(preset).encode()
     length = len(words) if size is None else size
     rest = zlib.compress(struct.pack("<I", length) + words + b"".join(inside))

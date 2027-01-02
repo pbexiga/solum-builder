@@ -1,6 +1,6 @@
 # How solum-engine works
 
-A guide to what is in the engine and why, for someone who wants to understand it, change it or judge it. The code is described file by file in the [README](../README.md); how to call it is in [Using it in your own application](using-it.md).
+A guide to what is in the engine and why, for someone who wants to understand it, change it or judge it. The code is described file by file in the [README](../../../engine/README.md); how to call it is in [Using it in your own application](../../solum-engine/using-it.md).
 
 ## The problem
 
@@ -107,7 +107,7 @@ Oversampling needs a filter on the way up to twice the rate and another on the w
 
 It costs the same, and one pedal's false tones are the same within a decibel. **What it gives up:** the highest treble comes a touch after the rest. And a filter this steep overshoots a sharp edge, this one more than the usual. A pedal whose bias moves with its peaks hears that from a hard fuzz before it: a Fuzz Face straight into a DS-1 comes out 1.5 dB louder, and rougher.
 
-**The cure is one oversampling for the whole row** (`solum_engine_resampler_*`): up to twice the rate, every engine made at that rate, and down once. Nothing overshoots between pedals, and they add one delay between them. solum-player does this ([its reasons and figures](../../player/docs/oversampling.md)).
+**The cure is one oversampling for the whole row** (`solum_engine_resampler_*`): up to twice the rate, every engine made at that rate, and down once. Nothing overshoots between pedals, and they add one delay between them. solum-player does this ([its reasons and figures](../solum-player/oversampling.md)).
 
 ## Light mode
 

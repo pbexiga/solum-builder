@@ -44,14 +44,15 @@ The player opens the last preset as it was *saved*. Keeping what wasn't would le
 One pair of the computer's own, in place of every preset's, with one switch (D-1030). In `Rig` they're `pair_`, beside the preset's `all_`; `blocks()` is what's heard.
 - **Where they stand, and whether they're on, is the preset's;** the files and knobs are the pair's. `Rig::place` and `Rig::entry` are the two sides of that.
 - **`state` is as with the pair off,** always, so the switch never marks a preset changed.
-- A preset without an amp can still hold a *place* for the global one: a block of kind `amp` with no `file`.
+- **A preset without an amp doesn't hear the global one** (D-1085). `Rig::waiting` says which of the pair that is, and `makePlace` puts in a *place* for it: a block of kind `amp` with no `file`. That changes the preset.
+- **Places count towards the 16 blocks,** heard or not, so that what's saved always opens.
 
 ## Changing the format
 
-**Adding a field or a control needs no new number.** A control that isn't in the file is where it starts, so make that the setting that changes nothing. What a player doesn't know it passes over, and drops when the preset is saved again.
+**The number (`kFormat`) goes up with every change,** as the builder's `schema` does (D-1087). An older player then refuses the file whole, with `Newer`, and says to update: passing over what it doesn't know, it would play it wrong and lose that when it saved.
 
-**The number (`kFormat`) goes up only when an older player would play the file wrong.** It then refuses the file and says to update. Two cases to think about:
-- **A new kind of block:** an older player takes it for a pedal whose file is missing.
+**Older files always open,** and are written in the new format when they're saved:
+- **A new control:** one that isn't in the file is where it starts, so make that the setting that changes nothing.
 - **A control whose meaning or range changes:** better a new `ref`, and the old one read where it's found.
 
 Then:
@@ -59,7 +60,7 @@ Then:
 2. Clamp what's read: a file can hold anything.
 3. [solumpreset-file.md](solumpreset-file.md).
 4. Tests in `test_preset.py`: there and back; a file without the field; one with nonsense in it. `unpacked` there opens a preset in Python.
-5. If the number goes up, keep a preset of the old one under `tests/fixtures/`, and load it in a test.
+5. Keep a preset of the old number under `tests/fixtures/`, and load it in a test.
 
 The `.solum` file goes by the same rule ([solum-file.md](solum-file.md)). Its one writer is `solum/realtime/pedal.py`, and its version (`FORMAT_VERSION` there, `kVersion` in `pedal_file.cpp`) is the same number in two places.
 

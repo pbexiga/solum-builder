@@ -167,7 +167,11 @@ def refusals() -> dict[str, tuple[bytes, str]]:
         "something else": (b"PK\3\4" + bytes(100), "damaged"),
         "a byte changed": (whole[:200] + bytes([whole[200] ^ 1]) + whole[201:], "damaged"),
         "cut short": (whole[:-100], "damaged"),
-        "a newer one": (packed(preset, data, version=2), "newer solum-player"),
+        "a newer one": (packed(preset, data, version=2), "made with a newer version"),
+        "a kind of block it doesn't know": (
+            packed({"name": "x", "files": [], "blocks": [{"kind": "eq"}, {"kind": "chorus"}]}),
+            "made with a newer version",
+        ),
         "files missing at its end": (packed(preset), "damaged"),
         "a size that can't be": (packed(lies, data), "damaged"),
         "a size under nothing": (packed(minus, data), "damaged"),
@@ -434,10 +438,10 @@ def rows(folder: Path) -> dict[str, tuple[list[Json], list[Json | str]]]:
     return {
         "amp and cab": ([mine, EQ_LOW, speaks, EQ_HIGH], ["amp", EQ_LOW, "cab", EQ_HIGH]),
         "cab first": ([speaks, EQ_LOW, mine], ["cab", EQ_LOW, "amp"]),
-        "amp only": ([EQ_LOW, mine, EQ_HIGH], [EQ_LOW, "amp", "cab", EQ_HIGH]),
-        "cab only": ([EQ_LOW, speaks, EQ_HIGH], [EQ_LOW, "amp", "cab", EQ_HIGH]),
-        "neither": ([EQ_LOW, EQ_HIGH], [EQ_LOW, EQ_HIGH, "amp", "cab"]),
-        "nothing": ([], ["amp", "cab"]),
+        "amp only": ([EQ_LOW, mine, EQ_HIGH], [EQ_LOW, "amp", EQ_HIGH]),
+        "cab only": ([EQ_LOW, speaks, EQ_HIGH], [EQ_LOW, "cab", EQ_HIGH]),
+        "neither": ([EQ_LOW, EQ_HIGH], [EQ_LOW, EQ_HIGH]),
+        "nothing": ([], []),
     }
 
 
@@ -449,8 +453,8 @@ ROWS = ["amp and cab", "cab first", "amp only", "cab only", "neither", "nothing"
 def test_the_global_pair_stands_where_the_presets_own_did(
     globals_: dict[str, Json], row: str, pair: str, tmp_path: Path
 ) -> None:
-    """Heard as that chain; the preset saved on Global is the one saved without. With only an amp
-    in the pair the preset's cab goes too."""
+    """Heard as that chain, so one the preset doesn't have isn't heard; the preset saved on Global
+    is the one saved without. With only an amp in the pair the preset's cab goes too."""
     blocks, heard = rows(tmp_path)[row]
     theirs = [globals_[b] if isinstance(b, str) else b for b in heard
               if pair == "pair" or b != "cab"]  # fmt: skip
@@ -467,13 +471,18 @@ def test_the_global_pair_stands_where_the_presets_own_did(
 def test_a_preset_opened_on_global_is_heard_through_the_pair(
     globals_: dict[str, Json], two: list[Json], tmp_path: Path
 ) -> None:
-    events = [*on(), {"at": 0.5, "do": "open", "to": "next.solumpreset"}]
+    klon = pedal_of(tmp_path, "klon-centaur")
+    save(tmp_path, "theirs", klon, amp(input=2), speaker(tmp_path, level=1), volume=-4)
+    events = [*on(), {"at": 0.5, "do": "open", "to": "theirs.solumpreset"}]
     ours = played(tmp_path, held(), rig(tmp_path, *two, events=events))
-    klon = {"kind": "pedal", "file": str(tmp_path / "klon-centaur.solum")}
     ended = played(
         tmp_path, held(), rig(tmp_path, klon, globals_["amp"], globals_["cab"], volume=-4)
     )
     assert np.abs(ours[RATE:] - ended[RATE:]).max() < 0.02 * np.abs(ended).max()
+
+
+def pedal_of(folder: Path, name: str) -> Json:
+    return {"kind": "pedal", "file": str(folder / f"{name}.solum")}
 
 
 def ids(*after: Json) -> list[Json]:
@@ -483,10 +492,11 @@ def ids(*after: Json) -> list[Json]:
 def test_moved_or_switched_the_place_is_the_presets(
     globals_: dict[str, Json], tmp_path: Path
 ) -> None:
-    """Of the pair only where it stands and its switch are saved, once a hand has been on them."""
+    """Of the pair only where it stands and its switch are saved."""
     path = tmp_path / "x.solumpreset"
     # blocks 1 and 2 are the EQs, 3 and 4 the pair's places
-    events = [*on(), *ids({"do": "move", "block": 3, "to": 0},
+    events = [*on(), *ids({"do": "place", "to": "amp"}, {"do": "place", "to": "cab"},
+                          {"do": "move", "block": 3, "to": 0},
                           {"do": "on", "block": 4, "to": False},
                           {"do": "turn", "block": 3, "control": 0, "to": 5})]  # fmt: skip
     played(tmp_path, clip()[:64], rig(tmp_path, EQ_LOW, EQ_HIGH, events=events), f"--save={path}")
@@ -504,7 +514,7 @@ def test_moved_or_switched_the_place_is_the_presets(
 @pytest.mark.parametrize("which", ["amp", "cab"])
 def test_use_in_this_preset(globals_: dict[str, Json], which: str, tmp_path: Path) -> None:
     path = tmp_path / "x.solumpreset"
-    events = [*on(), *ids({"do": "use", "to": which})]
+    events = [*on(), *ids({"do": "place", "to": which}, {"do": "use", "to": which})]
     played(tmp_path, clip()[:64], rig(tmp_path, EQ_LOW, events=events), f"--save={path}")
     ours = played(tmp_path, clip(), f"--rig={path}")
     assert np.array_equal(ours, played(tmp_path, clip(), rig(tmp_path, EQ_LOW, globals_[which])))
@@ -518,6 +528,7 @@ def test_on_global_an_amp_added_or_removed_is_the_pairs(
     events = [*on("amp alone"), *ids({"do": "remove", "block": 1})]
     ours = played(tmp_path, clip(), rig(tmp_path, mine, EQ_LOW, events=events), f"--save={path}")
     flat = played(tmp_path, clip(), rig(tmp_path, EQ_LOW))
+    # the amp's place is where the preset's own is, which Global has put away
     assert np.abs(ours[RATE // 4 :] - flat[RATE // 4 :]).max() < 0.02 * np.abs(flat).max()
     assert [b["kind"] for b in unpacked(path)[0]["blocks"]] == ["amp", "eq"]
     assert unpacked(path)[1] == [CAPTURE.read_bytes()]
@@ -526,7 +537,39 @@ def test_on_global_an_amp_added_or_removed_is_the_pairs(
     ours = played(tmp_path, clip(), rig(tmp_path, mine, EQ_LOW, events=back), f"--save={path}")
     theirs = played(tmp_path, clip(), rig(tmp_path, mine, EQ_LOW))
     assert np.abs(ours[RATE // 4 :] - theirs[RATE // 4 :]).max() < 0.02 * np.abs(theirs).max()
-    assert [b["kind"] for b in unpacked(path)[0]["blocks"]] == ["amp", "eq"]
+    assert [b["kind"] for b in unpacked(path)[0]["blocks"]] == ["amp", "eq", "cab"]
+
+
+def test_the_places_count_towards_sixteen(globals_: dict[str, Json], tmp_path: Path) -> None:
+    """Whether they're heard or not, so what's saved always opens; and none is put in past it."""
+    path = tmp_path / "x.solumpreset"
+    eqs: list[Json] = [{"kind": "eq"}] * 14
+    places = ids({"do": "place", "to": "amp"}, {"do": "place", "to": "cab"})
+    moved = {"do": "move", "block": 15, "to": 0}
+    full = [*on(), *places, *ids(moved, {"do": "global", "to": False})]
+    played(tmp_path, clip()[:64], rig(tmp_path, *eqs, events=full), f"--save={path}")
+    assert len(unpacked(path)[0]["blocks"]) == 16
+    played(tmp_path, clip()[:64], f"--rig={path}")
+    more = ids({"do": "add eq", "to": 0})
+    said = refused(tmp_path, rig(tmp_path, *eqs, events=[*full, *more]))
+    assert "16 blocks" in said and "places kept for its amp and cab" in said
+    assert "16 blocks" in refused(tmp_path, rig(tmp_path, *eqs, *eqs[:2], events=[*on(), *places]))
+
+
+def test_one_holding_a_newer_pedal_is_refused_whole(two: list[Json], tmp_path: Path) -> None:
+    file = json.loads(Path(two[0]["file"]).read_text())
+    major, minor = file["engine"].split(".")
+    newer = tmp_path / "newer.solum"
+    newer.write_text(json.dumps(file | {"engine": f"{major}.{int(minor) + 1}"}))
+    data = newer.read_bytes()
+    its = {"name": newer.name, "sha256": hashlib.sha256(data).hexdigest(), "size": len(data),
+           "place": "", "inside": True}  # fmt: skip
+    path = tmp_path / "x.solumpreset"
+    path.write_bytes(packed({"name": "x", "blocks": [{"kind": "pedal", "file": 0}],
+                             "files": [its]}, data))  # fmt: skip
+    assert "A pedal in this preset was made with a newer version" in refused(
+        tmp_path, f"--rig={path}"
+    )
 
 
 @pytest.mark.parametrize("seamless", [False, True])

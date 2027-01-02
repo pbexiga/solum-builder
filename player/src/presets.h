@@ -52,6 +52,8 @@ class Presets : public PresetDesk {
   void rename(const juce::File &file) override;
   void moveTo(const juce::File &file, juce::Component &at) override;
   void exportFile(const juce::File &file) override;
+  // the same of a block's own copy
+  void exportSource(const Source &source, const juce::String &name, const ShelfIs &is);
   void remove(const juce::File &file) override;
   void import(Shelf shelf, const juce::String &group) override;
   void newGroup(Shelf shelf, std::function<void(const juce::String &)> made) override;

@@ -38,5 +38,5 @@ It's JSON, UTF-8, about 10 KB.
 ## Changing it
 
 - **A reader passes over what it doesn't know**, so something can be added without breaking the players there are.
-- **`version` goes up only when an older player would play the file wrong.** It then refuses it and says to update.
-- **`engine`** follows solum-engine's own rule: a player does for the same first number and the same or an earlier second one.
+- **`version` goes up with every change to the file** (D-1087). An older player refuses it and says to update.
+- **`engine`** follows solum-engine's own rule: a player does for the same first number and the same or an earlier second one. A newer one is refused the same way; one with an older first number has to be written again from the builder, as the file has the element list and not the drawing.

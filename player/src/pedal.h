@@ -41,10 +41,6 @@ class Pedal : public Block, private juce::Thread {
   }
   bool muted() const { return muted_; }
   bool pickup() const { return !guitar_.buffered() && !file_.input.empty(); }
-  // The file was written for this version of solum-engine, or one it still does for.
-  bool rightEngine() const {
-    return file_.major == SOLUM_ENGINE_MAJOR && file_.minor <= SOLUM_ENGINE_MINOR;
-  }
 
  private:
   struct Free {

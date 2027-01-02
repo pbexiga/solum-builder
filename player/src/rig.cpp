@@ -10,6 +10,7 @@
 #include "echo.h"
 #include "eq.h"
 #include "gate.h"
+#include "newer.h"
 #include "reverb.h"
 #include "trial.h"
 
@@ -234,14 +235,15 @@ void Rig::putIn(Entry entry, size_t place) {
   all_.insert(at, std::move(entry));
 }
 
-void Rig::needRoom() const {
-  if (blocks_.size() >= kMostBlocks)
-    throw std::runtime_error("There are " + std::to_string(kMostBlocks) +
-                             " blocks in the chain, the most there can be.");
+void Rig::needRoom(Kind kind) const {
+  if (all_.size() < kMostBlocks || (paired(kind) && hasPlace(kind))) return;
+  throw std::runtime_error(
+      "There are " + std::to_string(kMostBlocks) + " blocks in the chain, the most there can be" +
+      (all_.size() > blocks_.size() ? ", with the places kept for its amp and cab." : "."));
 }
 
 void Rig::insert(Entry entry, size_t place) {
-  needRoom();
+  needRoom(entry.kind);
   entry.id = nextId_;
   change([&] { putIn(std::move(entry), place); });
   nextId_++;
@@ -266,9 +268,10 @@ int Rig::add(Kind kind, Source source, size_t place) {
   Entry fresh = made(kind, std::move(source));
   if (global_) {
     fresh.global = true;
+    needRoom(kind);
     change([&] {
       pair_[inPair(kind)] = std::move(fresh);
-      settlePlaces();
+      if (!hasPlace(kind)) putPlace(kind, place);
     });
   } else if (Entry *held = of(kind, all_); held != nullptr) {  // its place is kept for it
     fresh.id = held->id;
@@ -303,7 +306,6 @@ void Rig::remove(int id) {
       its.source = {};
       its.block = nullptr;
       its.slot = nullptr;
-      settlePlaces();
     } else {
       all_.erase(all_.begin() + (&place(id) - all_.data()));
     }
@@ -318,7 +320,6 @@ void Rig::move(int id, size_t to) {
     if (Entry &its = entry(id); its.slot != nullptr)
       its.slot = std::make_shared<Slot>(its.slot->block, its.played());
     Entry moved = place(id);
-    moved.byItself = false;
     all_.erase(all_.begin() + (&place(id) - all_.data()));
     putIn(std::move(moved), to);
   });
@@ -399,24 +400,39 @@ void Rig::giveUp() {
 
 // ---- the global amp and cab ----
 
-// Gives each of the global pair a place where the preset has none for it, and takes away those no
-// longer needed. An amp goes right before the preset's cab, a cab right after its amp; with
-// neither, both go last.
-void Rig::settlePlaces() {
-  std::erase_if(all_, [&](const Entry &each) {
-    return each.byItself && (!global_ || pair_[inPair(each.kind)].bare);
+bool Rig::hasPlace(Kind kind) const {
+  return std::any_of(all_.begin(), all_.end(),
+                     [&](const Entry &each) { return each.kind == kind; });
+}
+
+const Entry *Rig::waiting(Kind kind) const {
+  const Entry &its = pair_[inPair(kind)];
+  return global_ && !its.bare && !hasPlace(kind) ? &its : nullptr;
+}
+
+void Rig::putPlace(Kind kind, size_t place) {
+  Entry entry;
+  entry.kind = kind;
+  entry.bare = true;
+  entry.id = nextId_++;
+  putIn(std::move(entry), place);
+}
+
+void Rig::makePlace(Kind kind) {
+  if (waiting(kind) == nullptr) return;
+  needRoom(kind);
+  change([&] {
+    putPlace(kind, usualPlace(kind));
+    Entry &its = pair_[inPair(kind)];
+    its.slot = nullptr;
+    fill(its);
   });
-  for (const Kind kind : {Kind::amp, Kind::cab}) {
-    if (!global_ || pair_[inPair(kind)].bare || of(kind, all_) != nullptr) continue;
-    Entry entry;
-    entry.kind = kind;
-    entry.bare = entry.byItself = true;
-    entry.id = nextId_++;
-    const Entry *other = of(kind == Kind::amp ? Kind::cab : Kind::amp, all_);
-    const std::ptrdiff_t at = other == nullptr ? static_cast<std::ptrdiff_t>(all_.size())
-                                               : other - all_.data() + (kind == Kind::cab ? 1 : 0);
-    all_.insert(all_.begin() + at, std::move(entry));
-  }
+}
+
+void Rig::removePlace(Kind kind) {
+  change([&] {
+    std::erase_if(all_, [&](const Entry &each) { return each.kind == kind && each.bare; });
+  });
 }
 
 void Rig::setGlobal(bool on, Chain::How how) {
@@ -424,7 +440,6 @@ void Rig::setGlobal(bool on, Chain::How how) {
   change(
       [&] {
         global_ = on;
-        settlePlaces();
         for (Entry *each : line()) {  // both chains may be heard at once, so they share nothing
           each->pedals = {};
           each->slot = nullptr;
@@ -439,7 +454,7 @@ void Rig::useInPreset(Kind kind) {
   if (from.bare) return;
   change([&] {
     Entry *own = of(kind, all_);
-    if (own == nullptr) return;  // the pair isn't on
+    if (own == nullptr) return;  // it isn't heard
     Entry copy = from;
     copy.id = own->id;
     copy.on = own->on;
@@ -486,43 +501,38 @@ void Rig::setView(int id, const EqView &view) {
 void Rig::switchOn(int id, bool on) {
   Entry &its = entry(id);
   if (its.bypass >= 0) return turn(id, static_cast<size_t>(its.bypass), its.placeFor(on));
-  change([&] {
-    place(id).on = on;
-    place(id).byItself = false;
-  });
+  change([&] { place(id).on = on; });
 }
 
 void Rig::setBuffered(int id, bool buffered) {
   change([&] { entry(id).buffered = buffered; });
 }
 
+// Only the pedals that then play in another quality are made again: a new one starts from rest.
+template <class Set>
+void Rig::remakeWhere(Set set) {
+  std::vector<bool> before;
+  for (const Entry &each : all_) before.push_back(saver(each));
+  set();
+  for (size_t k = 0; k < all_.size(); k++)
+    if (saver(all_[k]) != before[k]) all_[k].pedals = {};
+}
+
 void Rig::setQuality(int id, Quality quality) {
-  change([&] {
-    Entry &its = entry(id);
-    const bool before = saver(its);
-    its.quality = quality;
-    if (saver(its) != before) its.pedals = {};
-  });
+  change([&] { remakeWhere([&] { entry(id).quality = quality; }); });
 }
 
 void Rig::setQuality(Quality quality) {
   if (quality == quality_) return;
-  change([&] {
-    quality_ = quality;
-    for (Entry &each : all_)
-      if (each.quality == Quality::usual) each.pedals = {};
-  });
+  change([&] { remakeWhere([&] { quality_ = quality; }); });
 }
 
 void Rig::setAll(Quality quality) {
   change([&] {
-    std::vector<bool> before;
-    for (const Entry &each : all_) before.push_back(saver(each));
-    quality_ = quality;
-    for (size_t k = 0; k < all_.size(); k++) {
-      all_[k].quality = Quality::usual;
-      if (saver(all_[k]) != before[k]) all_[k].pedals = {};
-    }
+    remakeWhere([&] {
+      quality_ = quality;
+      for (Entry &each : all_) each.quality = Quality::usual;
+    });
   });
 }
 
@@ -813,7 +823,6 @@ Package Rig::state() const {
   guitar->setProperty("volume", guitar_.volume);
   juce::Array<juce::var> blocks;
   for (const Entry &each : all_) {
-    if (each.byItself) continue;
     auto *block = new juce::DynamicObject();
     block->setProperty("kind", kKinds[static_cast<int>(each.kind)]);
     if (!builtIn(each.kind) && !each.bare)
@@ -856,7 +865,9 @@ Package Rig::pair() const {
 
 // A block as a preset has it.
 Entry Rig::read(const juce::var &from, const std::vector<Source> &files, Quality usual) {
-  const Kind kind = static_cast<Kind>(called(from["kind"], kKinds, 0));
+  const int known = called(from["kind"], kKinds, -1);
+  if (known < 0) throw Newer("This preset");  // it has a kind of block that isn't in this player
+  const Kind kind = static_cast<Kind>(known);
   const auto set = [&](Entry &its) {
     its.on = from.getProperty("on", true);
     if (its.bypass >= 0) its.controls[static_cast<size_t>(its.bypass)].at = its.placeFor(its.on);
@@ -887,6 +898,8 @@ Entry Rig::read(const juce::var &from, const std::vector<Source> &files, Quality
         alone.pedal(good, false);
       }
       entry = std::move(good);
+    } catch (const Newer &) {  // without it the preset would sound wrong, and saved it'd be lost
+      throw Newer("A pedal in this preset");
     } catch (const std::runtime_error &why) {
       entry.name = source.name();
       entry.source = std::move(source);
@@ -930,7 +943,6 @@ std::unique_ptr<Rig> Rig::made(const Package &preset) const {
     each.slot = nullptr;
     if (global_ && !each.bare) fill(each);
   }
-  fresh.settlePlaces();
   fresh.volume_ = volumeIn(state);
   fresh.update();
   return out;

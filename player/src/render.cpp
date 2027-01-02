@@ -180,6 +180,8 @@ void happen(player::Rig &rig, const juce::var &event, const juce::File &folder) 
     rig.setGlobal(to, fade(event));
   else if (what == "pair")
     rig.setPair(player::readPreset(folder.getChildFile(to.toString())).holds);
+  else if (what == "place")
+    rig.makePlace(to.toString() == "amp" ? player::Kind::amp : player::Kind::cab);
   else if (what == "use")
     rig.useInPreset(to.toString() == "amp" ? player::Kind::amp : player::Kind::cab);
   else if (what == "add amp" || what == "add cab")

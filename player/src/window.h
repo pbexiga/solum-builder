@@ -70,7 +70,6 @@ class Status : public juce::SettableTooltipClient, public juce::Component {
 // down to the pedal. Without `cards` there's no sound: for pictures of it, and the tests.
 class Main : public juce::Component,
              public Lit,
-             public juce::FileDragAndDropTarget,
              private Desk,
              private juce::Timer,
              private juce::ComponentListener,
@@ -97,14 +96,6 @@ class Main : public juce::Component,
   bool keyStateChanged(bool down) override;
   void mouseDown(const juce::MouseEvent &) override;  // on any part under the top bar too
   void refresh();  // every part shows the rig as it is
-
-  bool isInterestedInFileDrag(const juce::StringArray &files) override;
-  void fileDragEnter(const juce::StringArray &files, int x, int y) override {
-    fileDragMove(files, x, y);
-  }
-  void fileDragMove(const juce::StringArray &files, int x, int y) override;
-  void fileDragExit(const juce::StringArray &) override { aim({}, {}); }
-  void filesDropped(const juce::StringArray &files, int x, int y) override;
 
   const Status &status() const { return status_; }
   const Meters &meters() const { return meters_; }
@@ -190,11 +181,6 @@ class Main : public juce::Component,
   void showStatus();
   void showMark();
   void hush();  // or not: the chain, as it's wanted
-  void put(Kind kind, const juce::File &file, size_t place);
-  ChainBar::Aim aimAt(const juce::File &file, juce::Point<int> at) const;
-  void aim(const ChainBar::Aim &at, const juce::File &file);
-  mutable juce::File aimed_;  // the pedal's file held over the window, and its types
-  mutable juce::StringArray aimedTypes_;
 
   // Desk
   const Rig &rig() const override { return sound_.rig; }

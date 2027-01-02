@@ -1,6 +1,7 @@
 #include "presets.h"
 
 #include "lost_files.h"
+#include "newer.h"
 
 namespace player {
 namespace {
@@ -64,7 +65,7 @@ void Presets::attempt(const std::function<void()> &how) {
   try {
     how();
   } catch (const std::runtime_error &why) {
-    sheets.tell("That didn't work", why.what());
+    sheets.refused("That didn't work", why);
   }
   refresh();
 }
@@ -95,7 +96,7 @@ void Presets::remember() {
     else
       writePreset(pairFile(), "Global", pair);
   } catch (const std::runtime_error &why) {
-    sheets.tell("The global amp and cab weren't kept", why.what());
+    sheets.refused("The global amp and cab weren't kept", why);
   }
 }
 
@@ -115,7 +116,7 @@ void Presets::leave(std::function<void()> then) {
     try {
       session_.save();
     } catch (const std::runtime_error &why) {
-      return sheets.tell("It isn't saved", why.what());
+      return sheets.refused("It isn't saved", why);
     }
     refresh();
     then();
@@ -144,7 +145,7 @@ void Presets::read(const juce::File &file) {
     preset = readPreset(file);
     lost = findFiles(preset.holds, file.getParentDirectory(), library_.root());
   } catch (const std::runtime_error &why) {
-    sheets.tell("It can't be opened", why.what());
+    sheets.refused("It can't be opened", why);
     return refresh();
   }
   if (lost.empty()) return play(preset, file, false);
@@ -187,7 +188,7 @@ void Presets::start(const Preset &preset, const juce::File &from, bool answered)
   try {
     session_.open(preset, from, answered, how());
   } catch (const std::runtime_error &why) {
-    sheets.tell("It can't be opened", why.what());
+    sheets.refused("It can't be opened", why);
     return refresh();
   }
   while (sheets.any()) sheets.closeLast();
@@ -244,10 +245,10 @@ void Presets::openLibrary() {
 // ---- choosing a block ----
 
 void Presets::pick(Kind kind, int id) {
-  if (id == 0 && !paired(kind)) try {
-      rig_.needRoom();
+  if (id == 0) try {
+      rig_.needRoom(kind);
     } catch (const std::runtime_error &why) {
-      return sheets.tell("There's no room", why.what());
+      return sheets.refused("There's no room", why);
     }
   for (Library &each : shelves_) each.refresh();
   auto window =
@@ -275,7 +276,7 @@ void Presets::use(const juce::File &file) {
     sheets.close(window_);
     desk_.open(id);
   } catch (const std::runtime_error &why) {
-    sheets.tell("That didn't work", why.what());
+    sheets.refused("That didn't work", why);
   }
 }
 
@@ -286,7 +287,7 @@ void Presets::use(Kind builtIn) {
     sheets.close(window_);
     desk_.open(id);
   } catch (const std::runtime_error &why) {
-    sheets.tell("That didn't work", why.what());
+    sheets.refused("That didn't work", why);
   }
 }
 
@@ -390,11 +391,14 @@ void Presets::exportFile(const juce::File &file) {
   if (its == nullptr) return;
   const ShelfIs &is = shelf(file).is();
   if (is.shelf == Shelf::presets) return sendPreset(file);
-  desk_.choose({"Export " + its->name, is.pattern(), "export folder",
-                juce::File::getCurrentWorkingDirectory().getChildFile(file.getFileName()), true},
-               [this, file, ending = is.ending](const juce::File &to) {
+  attempt([&] { exportSource(readSource(file), its->name, is); });
+}
+
+void Presets::exportSource(const Source &source, const juce::String &name, const ShelfIs &is) {
+  desk_.choose({"Export " + name, is.pattern(), "export folder",
+                juce::File::getCurrentWorkingDirectory().getChildFile(source.called), true},
+               [this, source, ending = is.ending](const juce::File &to) {
                  attempt([&] {
-                   const Source source = readSource(file);
                    if (!withEnding(to, ending)
                             .replaceWithData(source.data->getData(), source.data->getSize()))
                      throw std::runtime_error("It couldn't be written there.");
@@ -499,11 +503,13 @@ void Presets::import(Shelf on, const juce::String &group) {
        true},
       [this, on, group](const juce::Array<juce::File> &files) {
         juce::StringArray wrong;
+        bool newer = false;
         juce::File last;
         for (const juce::File &file : files) try {
             if (on != Shelf::presets) Rig::check(kindOn(on), readSource(file));
             last = shelf(on).import(file, group);
           } catch (const std::runtime_error &why) {
+            newer = newer || dynamic_cast<const Newer *>(&why) != nullptr;
             wrong.add((files.size() > 1 ? file.getFileName() + ": " : juce::String()) + why.what());
           }
         refresh();
@@ -520,6 +526,7 @@ void Presets::import(Shelf on, const juce::String &group) {
         }
         sheets.tell(files.size() == 1 ? "It isn't imported" : "Some weren't imported",
                     wrong.joinIntoString("\n"));
+        if (newer) sheets.offerLatest();
       });
 }
 
@@ -571,6 +578,26 @@ void Presets::setGlobal(bool on) {
     rig.setGlobal(on, how());
     settings_.setValue(kGlobal, on);
   });
+  const bool amp = rig_.waiting(Kind::amp) != nullptr, cab = rig_.waiting(Kind::cab) != nullptr;
+  if (!amp && !cab) return;
+  const bool both = amp && cab;
+  sheets.ask(
+      juce::String("This preset has no ") + (both  ? "amp or cab"
+                                             : amp ? "amp"
+                                                   : "cab"),
+      juce::String("Your global ") +
+          (both  ? "amp and cab play"
+           : amp ? "amp plays"
+                 : "cab plays") +
+          " in the place of the preset's own, so " + (both ? "they aren't" : "it isn't") +
+          " heard here. Add " + (both ? "them" : "it") + " to this preset?",
+      both ? "Add them" : "Add it",
+      [this] {
+        desk_.change([](Rig &rig) {
+          for (const Kind kind : {Kind::amp, Kind::cab}) rig.makePlace(kind);
+        });
+      },
+      "Not now");
 }
 
 void Presets::useMenu(juce::PopupMenu &menu) {

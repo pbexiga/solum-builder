@@ -40,7 +40,7 @@ void Box::refresh() {
                     ? window.grey(used)
                     : window.painted(art::lookOf(*block), block->on, used));
   const juce::String now = block == nullptr
-                               ? juce::String()
+                               ? juce::String(waits() != nullptr ? "waits" : "")
                                : juce::String(block->id) + "/" + block->source.checksum +
                                      block->source.called + "/" + block->problem +
                                      (block->global ? "/global" : "");
@@ -88,7 +88,12 @@ void Box::build(const Entry *block) {
   first_.reset();
   second_.reset();
   if (block == nullptr) {
-    first_ = std::make_unique<juce::TextButton>(kind_ == Kind::amp ? "Amp..." : "Cab...");
+    first_ = std::make_unique<juce::TextButton>(waits() != nullptr   ? "Add"
+                                                : kind_ == Kind::amp ? "Amp..."
+                                                                     : "Cab...");
+    first_->setTitle(first_->getButtonText() + (waits() == nullptr   ? ""
+                                                : kind_ == Kind::amp ? " the global amp"
+                                                                     : " the global cab"));
     first_->onClick = [this] { desk_.add(kind_); };
     addAndMakeVisible(*first_);
     return;
@@ -189,8 +194,7 @@ void Box::drawGround(juce::Graphics &g) {
   const Area all = getLocalBounds().toFloat();
   const bool wrong = block != nullptr && block->problem.isNotEmpty();
   theme.panel(g, all,
-              aimed_  ? Theme::kHigh
-              : wrong ? Theme::kWarning
+              wrong ? Theme::kWarning
               : block != nullptr && theme.manner.rises == 0 && desk_.marked() == block->id
                   ? Theme::kAccent
                   : Theme::kLine);
@@ -212,10 +216,18 @@ void Box::paint(juce::Graphics &g) {
   const bool wrong = block != nullptr && block->problem.isNotEmpty();
   paintGround(g);
   if (block == nullptr) {
-    theme.write(g, (desk_.rig().global() ? "No global " : "No ") + word.toLowerCase(),
+    const Entry *waits = this->waits();
+    theme.write(g,
+                (waits != nullptr       ? "This preset has no "
+                 : desk_.rig().global() ? "No global "
+                                        : "No ") +
+                    word.toLowerCase(),
                 theme.title(19, false), Theme::kText2, 24, 36, 300);
-    theme.write(g, kind_ == Kind::amp ? "A NAM capture (.nam)" : "An impulse response (.wav)",
-                theme.text(12), Theme::kText2, 24, 64, 340);
+    theme.write(g,
+                waits != nullptr     ? "Add your global one: " + waits->name
+                : kind_ == Kind::amp ? juce::String("A NAM capture (.nam)")
+                                     : juce::String("An impulse response (.wav)"),
+                theme.text(12), Theme::kText2, 24, 64, all.getWidth() - 48);
     return;
   }
   const bool lit = lit_ && !wrong;

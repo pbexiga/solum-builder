@@ -48,4 +48,6 @@ It checks that the circuit can be played live and then writes the file, with all
 - **Which footswitch is the bypass**, when one is drawn. Its suggestion is usually right.
 - **Whether to write it anyway**, when nothing comes out of the circuit or it goes wrong at some setting. It says what's wrong, so that you can put it right in Solum Builder first.
 
-Then open it with **+** → **Pedal** → **From a file...**, or drag it into the window.
+Then open it with **+** → **Pedal** → **From a file...**.
+
+If the player says the pedal **was made with a newer version**, press **Get the latest version** and install it.

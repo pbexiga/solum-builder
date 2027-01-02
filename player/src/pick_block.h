@@ -53,6 +53,7 @@ class PickBlock : public Sheet, private juce::Timer {
   BuiltInList builtIns_;  // instead of it
   Line find_;
   juce::TextButton file_{"From a file..."};
+  juce::TextButton latest_;  // when the file is too new
   juce::TextButton *add_ = nullptr, *cancel_ = nullptr;
 };
 

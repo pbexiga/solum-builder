@@ -1,6 +1,10 @@
 #include "sheets.h"
 
+#include <algorithm>
 #include <cmath>
+
+#include "links.h"
+#include "newer.h"
 
 namespace player {
 namespace {
@@ -221,6 +225,7 @@ void Sheets::show(std::unique_ptr<Sheet> sheet) {
 }
 
 void Sheets::close(const juce::Component *sheet) {
+  if (!has(sheet)) return;
   while (!sheets_.empty()) {
     const bool last = sheets_.back().get() == sheet;
     removeChildComponent(sheets_.back().get());
@@ -254,15 +259,32 @@ void Sheets::tell(const juce::String &title, const juce::String &words) {
   show(std::move(sheet));
 }
 
+void opensLatest(juce::TextButton &button) {
+  button.setButtonText("Get the latest version");
+  button.setTooltip(juce::String("Opens in your browser: ") + kLatest);
+  button.onClick = [] { juce::URL(kLatest).launchInDefaultBrowser(); };
+}
+
+void Sheets::refused(const juce::String &title, const std::runtime_error &why) {
+  tell(title, why.what());
+  if (dynamic_cast<const Newer *>(&why) != nullptr) offerLatest();
+}
+
+void Sheets::offerLatest() {
+  opensLatest(sheets_.back()->answer({}, false, [] {}));
+  sheets_.back()->fit();
+  resized();
+}
+
 void Sheets::ask(const juce::String &title, const juce::String &words, const juce::String &yes,
-                 std::function<void()> then) {
+                 std::function<void()> then, const juce::String &no) {
   auto sheet = std::make_unique<Sheet>(title, 420);
   sheet->say(words);
   sheet->answer(yes, true, [this, then = std::move(then)] {
     closeLast();
     then();
   });
-  sheet->answer("Cancel", false, [this] { closeLast(); });
+  sheet->answer(no, false, [this] { closeLast(); });
   sheet->cancelled = [this] { closeLast(); };
   show(std::move(sheet));
 }

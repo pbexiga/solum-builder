@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <stdexcept>
 
+#include "newer.h"
+
 namespace player {
 namespace {
 
@@ -169,8 +171,7 @@ Preset readPreset(const juce::File &file) {
   const char *const bytes = static_cast<const char *>(data.getData());
   const juce::String checksum = headed(bytes);
   if (checksum.isEmpty()) damaged(file);
-  if (numberAt(bytes + kMarked) > kFormat)
-    refuse(file.getFileName() + " was saved by a newer solum-player. Update this one to open it.");
+  if (numberAt(bytes + kMarked) > kFormat) throw Newer(file.getFileName().toStdString());
   if (checksumOf(bytes + kHeader, data.getSize() - kHeader) != checksum) damaged(file);
 
   juce::MemoryInputStream packed(bytes + kHeader, data.getSize() - kHeader, false);

@@ -40,19 +40,9 @@ class ChainBar : public juce::Component, private juce::Timer {
   std::function<void()> marks;  // that has moved
   std::function<void()> rests;  // every tile is in its place again, after one was dragged
   bool tabMoves() const;  // the chosen one is being dragged, or gives way to one that is
-  // Where something dragged over the bar would go: between two blocks, or over one; or the whole
-  // chain gives way to it.
-  struct Aim {
-    enum What { nowhere, whole, between, over } what = nowhere;
-    size_t place = 0;  // `between`: before this one
-    int id = 0;  // `over`
-  };
-  Aim aimAt(float x) const;
   static juce::Range<float> tileHigh();  // from its top to its foot, at its largest
-  void show(const Aim &aim);
   void resized() override;
   void paint(juce::Graphics &g) override;
-  void paintOverChildren(juce::Graphics &g) override;
 
  private:
   class Tile;
@@ -86,7 +76,6 @@ class ChainBar : public juce::Component, private juce::Timer {
   bool slides_ = false;  // the tiles do, to where they go
   size_t to_ = 0;  // where the one dragged would go
   float x_ = 0, pitch_ = 132;
-  Aim aim_;
   int pointed_ = 0;  // the block pointed out
   double since_ = 0, swells_ = 0;  // when, and how far through it is, 0 to 1
   bool clips_ = false;

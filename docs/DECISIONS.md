@@ -3715,7 +3715,7 @@ Version 1 of the file, described in `docs/maintainer/solum-player/solum-file.md`
 
 **D-1030 — A global amp and cab beside the preset's own** (2026-12-29) `project` `audio`
 - **What** (the user): *Amp and cab*, over Volume, switches every preset between its own and one pair that's the player's: for a real amp, or one favourite with every pedalboard. The switch and the pair are remembered on the computer, never in a preset, so neither marks a preset *changed*.
-- **Where the global ones stand:** in the places of the preset's own; else where the person has put them in that preset, saved as a block that's only a place; else the amp before the cab, at the end of the pedals. Moving, *Take out* and *On* belong to the preset; the file and its knobs belong to the pair.
+- **Where the global ones stand:** in the places of the preset's own; else where the person has put them in that preset, saved as a block that's only a place (it was else put at the end of the pedals: changed by D-1085). Moving, *Take out* and *On* belong to the preset; the file and its knobs belong to the pair.
 - **On Global,** adding, replacing or removing an amp or cab is done to the pair. *Use in this preset* copies one or both into the preset. Save offers it when the preset has neither, so nobody saves a preset that's silent of its amp without knowing.
 - **Mute** is beside it: not saved, and off at every start. While it's on the top bar says *Muted* in red.
 *Alternatives:* a mark on each block to make it global (two switches to understand); the pair saved in each preset (then it isn't one).
@@ -3726,7 +3726,7 @@ Version 1 of the file, described in `docs/maintainer/solum-player/solum-file.md`
 - **What's said of the one that's playing:** *changed*, *never saved* (also when its file was deleted or its folder is gone; it plays on), or *not in your library* (opened from elsewhere; Save then asks for a name and puts it in the library, never back where it came from). Before a new one, another or closing, *Save*, *Don't save* or *Cancel*.
 - **The last preset opens at the start** as it was saved; the first time, or when it's gone, an empty chain at -12 dB. This replaces D-1026's "opens as it was left": what isn't saved is asked about on closing, and lost in a crash.
 - **Windows inside the window** (`sheets`), so all of them can be tried without a screen; only menus and the choice of a file are the system's.
-- **Files dragged in:** a preset opens, a pedal goes between two blocks or in place of the one under it, an amp or a cab takes its place in the chain. It asks before it replaces.
+- **Files dragged in:** taken out again by D-1086.
 *Alternatives:* a database or a folder out of sight (nothing to back up by hand); keeping what wasn't saved from one start to the next (then nobody knows what the preset holds).
 
 **D-1032 — An EQ in the amp, two cuts in the cab** (2026-12-29) `project` `audio` `look`
@@ -4170,3 +4170,23 @@ The user wanted a window with nothing chosen in it, for just playing.
 - **Done once, in a pull request of its own** that changes nothing else, the programs the same to the byte; its commit is in `.git-blame-ignore-revs`.
 - **Not `engine/`:** its checksum covers its source, so every copy would have to be built again.
 *Alternatives:* in `make check` (that runs in the dev image, which hasn't got the tool, and the player isn't in it: D-1019); laid out file by file as each is changed (every change would be hidden in its layout).
+
+**D-1085 — The global amp and cab replace the preset's own, and never add to the chain** (2027-01-02) `project` `audio`
+- **What** (the user): on *Global* the pair plays in the places of the preset's own amp and cab, and off it the preset's come back. A preset without an amp doesn't hear the global one. This changes D-1030, where the pair was given a place by itself.
+- **Sixteen blocks is the limit, always:** a place counts, whether *Global* is on or off. Places made by themselves didn't, and moving one in a full chain saved a preset of 17, which was then refused.
+- **Asked once:** switching to *Global* on a preset without one offers to add it. The next presets say so in the card, with *Add*. It changes the preset, so it's the person who does it; *Take out of this preset* undoes it.
+- **Only what the pair holds is offered.** A capture with the cab in it needs no global cab; the empty one then keeps the preset's cab silent, which such a capture wants.
+*Alternatives:* leaving the limit loose for the pair (a full chain would be 18); adding the places without asking (every preset opened would be changed).
+
+**D-1086 — No dragging files into the player's window** (2027-01-02) `project` `look`
+- **What** (the user): it's gone, presets too. **+**, the cards, *Replace...*, *Open file* and *Import...* do all it did. This changes D-1031.
+- **Why:** a file let go a little to one side replaced a block instead of going beside it, and it was a second way to do each thing, with its own code to aim and to draw.
+*Alternatives:* only onto an open window; presets only (a second way still, for one click saved).
+
+**D-1087 — A newer file is refused whole, an older one is upgraded** (2027-01-02) `project` `schema`
+- **What** (the user): as the builder does with circuits. Refused: a pedal written for a newer solum-engine, also when only the second number is newer, and a preset from a newer player, with a kind of block this one doesn't know, or with such a pedal in it. The words say to update, and a button opens the page with the latest version.
+- **Why:** a newer pedal may need what this engine hasn't got, and would play wrong. A preset opened without one of its blocks sounds wrong too, and saved again it has lost it.
+- **The number goes up with every change** to either format, where before it was only for a change that played wrong. Older files open, and are in the new format once saved.
+- **A pedal for an engine with an older first number** is written again from the builder: its file has the element list, not the drawing.
+- **So the builder and the player are released together** when the engine's version goes up.
+*Alternatives:* a note beside a newer pedal (as it was until D-1025: it plays, perhaps wrong); opening the preset and naming what couldn't be loaded.

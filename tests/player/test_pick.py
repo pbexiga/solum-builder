@@ -204,8 +204,8 @@ def test_another_amp_keeps_its_knobs_and_cancel_brings_it_back(
     chain = [*ts, block("amp", files["amp"]) | {"controls": {"output": -5}}]
     if on_global:
         turned = ["--press=Global", "--press=Amp...", "--press=Plexi, bright", "--press=Add",
-                  "--turn=Output:-5"]  # fmt: skip
-        me.start(*save_as("Lead"), *turned, blocks=ts)
+                  "--turn=Output:-5", *save_as("Lead")]  # fmt: skip
+        me.start(*turned, blocks=ts)
         chain = []
     mark = "global " if on_global else ""
 
@@ -369,7 +369,8 @@ def test_what_belongs_in_a_loop_goes_after_the_amp(
             ],
         ]
         if name in typed:
-            said.append(me.start(f"--drop={typed[name]}:600,400", blocks=list(chain))["heard"])
+            picked = [f"--file={typed[name]}", *ADD, "--press=From a file...", "--press=Add"]
+            said.append(me.start(*picked, blocks=list(chain))["heard"])
         assert all(each == said[0] for each in said)
         out: list[str] = said[0]
         return out
@@ -395,7 +396,8 @@ def test_an_amp_goes_in_before_the_loop(
     me: Stocked, ts: list[Json], files: dict[str, Path], typed: dict[str, Path]
 ) -> None:
     chain = [*ts, block("pedal", typed["Virga"]), {"kind": "delay"}, block("cab", files["cab"])]
-    said = me.start(f"--drop={files['amp']}:600,400", blocks=chain)
+    add = [f"--file={files['amp']}", "--press=Amp...", "--press=From a file...", "--press=Add"]
+    said = me.start(*add, blocks=chain)
     assert said["heard"] == [TS, "Plexi, bright", "Virga", "Delay", "V30"]
 
 

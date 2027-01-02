@@ -39,6 +39,10 @@ A double click puts any knob or slider back.
 - **Preset** plays the amp and cab saved in each preset.
 - **Global** plays your own pair with every preset. Use it if you have one favourite amp and want your presets to change only the pedals.
 
+The global amp plays where the preset has its amp, and the global cab where it has its cab. When you switch to *Global* and the preset has no amp, the player asks whether to add yours. On the next presets the amp's card says **This preset has no amp**, with **Add**. To undo it, choose **Take out of this preset** in its three dots.
+
+If your capture has the cab in it too, leave the global cab empty: then no preset's cab plays on *Global*.
+
 On *Global*, adding, replacing or removing an amp or a cab changes the global pair, and no preset. The pair stays on this computer. **Use in this preset**, in the three dots of the amp or the cab, copies it into the preset that's open.
 
 If you send a preset that you made on *Global*, its own amp and cab go with it, not the global ones. Saving one that has neither offers to put them in.

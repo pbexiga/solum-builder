@@ -70,6 +70,9 @@ class Line : public juce::TextEditor {
   const juce::String hint_;
 };
 
+// Makes `button` the one that opens the page with the latest version.
+void opensLatest(juce::TextButton &button);
+
 // One of them: a title, rows under one another, and its answers along the bottom.
 class Sheet : public juce::Component {
  public:
@@ -163,9 +166,12 @@ class Sheets : public juce::Component {
 
   // What went wrong, with nothing to choose.
   void tell(const juce::String &title, const juce::String &words);
+  // What went wrong; of a file that's too new, with a button to the page that has the latest.
+  void refused(const juce::String &title, const std::runtime_error &why);
+  void offerLatest();  // that button, in the window in front
   // A question with an answer beside Cancel.
   void ask(const juce::String &title, const juce::String &words, const juce::String &yes,
-           std::function<void()> then);
+           std::function<void()> then, const juce::String &no = "Cancel");
   // Asks for a name. `done` may refuse it, with words to show.
   void name(const juce::String &title, const juce::String &label, const juce::String &now,
             const juce::String &yes, std::function<void(const juce::String &)> done);

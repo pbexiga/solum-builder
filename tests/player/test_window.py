@@ -229,8 +229,11 @@ def test_a_pedal_written_while_bypassed_is_added_on(sim: Simulator, tmp_path: Pa
     [own] = [each for each in file["switches"] if each["ref"] == "SW2"]
     own["at"] = file["bypass"]["position"]
     path.write_text(json.dumps(file))
+    add = [f"--file={path}", "--press=Add a block",
+           "--press=Pedal: A .solum file from Solum Builder", "--press=From a file...",
+           "--press=Add"]  # fmt: skip
     for press, on in (([], True), (["--press=On"], False)):
-        _, rig = look(tmp_path, [], f"--drop={path}:400,400", *press)
+        _, rig = look(tmp_path, [], *add, *press)
         assert rig["blocks"][0]["on"] is on
         assert rig["blocks"][0]["controls"]["SW2"] == (0 if on else 1)
 

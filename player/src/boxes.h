@@ -19,19 +19,16 @@ class Box : public juce::Component, public juce::SettableTooltipClient, public G
   void paint(juce::Graphics &g) override;
   void mouseDown(const juce::MouseEvent &e) override;
   void showLevels(const Meters &meters);
-  void aim(bool here) {
-    aimed_ = here;
-    repaint();
-  }  // a file is being dragged to it
 
  private:
   void build(const Entry *its);
   juce::String said(const Entry &its) const;  // by its name, a global one's
   const Entry *its() const { return desk_.rig().first(kind_); }
+  // the global one, when the preset has no place for it
+  const Entry *waits() const { return desk_.rig().waiting(kind_); }
 
   Desk &desk_;
   const Kind kind_;
-  bool aimed_ = false;
   bool lit_ = false;  // it was on when last refreshed
   juce::String made_{"nothing yet"};  // what the parts were made for
   std::vector<std::unique_ptr<Turned>> turned_;  // by their control; null: `eq_`'s

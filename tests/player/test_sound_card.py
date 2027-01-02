@@ -1,6 +1,7 @@
 """The *Sound card* window and the first start, on made-up sound cards (D-1058)."""
 
 import json
+import time
 from pathlib import Path
 
 import pytest
@@ -271,3 +272,16 @@ def test_linux_says_what_is_plugged_in(
     monkeypatch.setitem(SOMEONE, "PATH", f"{me.folder}:/usr/bin:/bin")
     start(me, "--play=0.3")
     assert ("Play anyway" in me.buttons()) == howls
+
+
+def test_a_sound_server_that_hangs_doesnt_hold_the_window(
+    me: Player, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pactl = me.folder / "pactl"
+    pactl.write_text("#!/bin/sh\nexec sleep 20\n")
+    pactl.chmod(0o755)
+    monkeypatch.setitem(SOMEONE, "PATH", f"{me.folder}:/usr/bin:/bin")
+    began = time.monotonic()
+    start(me, "--play=0.3")
+    assert time.monotonic() - began < 15
+    assert "Play anyway" not in me.buttons()

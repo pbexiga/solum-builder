@@ -1,12 +1,12 @@
 #include "about.h"
 
 #include "keys.h"
+#include "links.h"
 #include "solum_engine.h"
 
 namespace player {
 namespace {
 
-const juce::String kRepo = "https://github.com/pbexiga/solum-builder";
 constexpr int kAboutWide = 800, kAboutHigh = 578, kEdge = 24, kLogo = 124, kText = 176;
 constexpr int kKeysTop = 270, kKeyHigh = 23, kFootTop = 466;
 
@@ -56,8 +56,9 @@ About::About()
                                  "no warranty. The names and the logo aren't licensed with it."),
           Theme::kText2, 12),
       site_(std::make_unique<Link>("solumfx.com", "https://solumfx.com")),
-      licence_(std::make_unique<Link>("AGPL-3.0", kRepo + "/blob/main/LICENSE")),
-      names_(std::make_unique<Link>("Names and logo", kRepo + "/blob/main/TRADEMARKS.md")) {
+      licence_(std::make_unique<Link>("AGPL-3.0", juce::String(kRepo) + "/blob/main/LICENSE")),
+      names_(std::make_unique<Link>("Names and logo",
+                                    juce::String(kRepo) + "/blob/main/TRADEMARKS.md")) {
   for (juce::Component *each : std::initializer_list<juce::Component *>{
            &what_, &credits_, &rights_, site_.get(), licence_.get(), names_.get()})
     addAndMakeVisible(each);
@@ -70,7 +71,7 @@ About::About()
     keys_.push_back(row(each.keys, std::make_unique<Words>(each.does)));
   for (const Row &each : keys_) each.name->tint(Theme::kText);
   answer("Close", true, [this] { cancel(); });
-  const juce::String guide = kRepo + "/blob/main/docs/solum-player/README.md";
+  const juce::String guide = juce::String(kRepo) + "/blob/main/docs/solum-player/README.md";
   answer("Guide", false, [guide] {
     juce::URL(guide).launchInDefaultBrowser();
   }).setTooltip("Opens in your browser: " + guide);

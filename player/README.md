@@ -18,7 +18,7 @@ puts `solum-player` in `build/player/` (`solum-player.app` on a Mac). On Linux i
 
    The pedal is written with its power on: cables in, and a battery's switch on and left out of the player. It says so when that changes anything. When a circuit can't be played it says which part and why; when nothing comes out of it at any setting, or it goes wrong at some, it asks before writing it (`--anyway` answers yes beforehand). One that cuts out only in CPU saver is written, if you say so, for high fidelity: the player then keeps it there.
    The file has every position of its drawn switches ([what's in it](docs/solum-file.md)). One written by an earlier player has to be written again.
-2. Start `solum-player`. The first time, it asks for your sound card and plays nothing until you press *Start playing*. On Linux it uses JACK, PipeWire's too, when there is one: the shortest delay.
+2. Start `solum-player`. The first time, it asks for your sound card and plays nothing until you press *Start playing*. With a laptop's own microphone and speakers it starts muted and says so, as it would howl: plug in headphones or a sound card. On Linux it uses JACK, PipeWire's too, when there is one: the shortest delay.
 3. **Sound card**, at the top right, has all that again: the input the guitar is in, the outputs (two, or one for mono), the sample rate, and the smallest buffer that doesn't crackle (64 or 128 samples). At its top is the card's own delay, in and out, without the pedals'. *Play a test sound* is heard left, then right. **Guitar level**, under it, tells the player how many volts your guitar gives: *Your interface*, further down, has the two ways to set it.
    - **Any rate from 44.1 kHz up will do, and 48 is best:** the player itself always works at 48. Another rate sounds no better, and adds a tenth of a millisecond. It's there to match a recording project or other gear.
    - **Pull the card out** and the player goes silent, says so at the bottom, and *Sound card* turns amber; it plays again when the card is back. It never goes over to another one by itself.
@@ -80,7 +80,7 @@ A preset has everything in it, so it opens on any computer with solum-player.
 - **Serein** is a wash that comes up behind your notes. **Swell** is how long that takes, and at 0 it's there at once. **Motion** is how much it moves. **Light** changes nothing in its middle, lifts the upper mids above it and softens them below. **Linger** is its decay, **Distance** its pre-delay.
 
 **The EQ** has five bands and a **Level**, which turns everything up or down after them, and the whole curve with it. With the bands flat it's a volume.
-- **Drag a point** on the curve: sideways for its hertz, up or down for its dB. *Low cut* and *High cut* only go sideways, and are off at their end. Points can pass each other. The figures under the curve can be typed. Far up or down, the graph goes with the line.
+- **Drag a point** on the curve: sideways for its hertz, up or down for its dB. *Low cut* and *High cut* only go sideways, and are off at their end. Each has its range: Low 40 to 500 Hz, Mid 200 Hz to 5 kHz, High 1 to 15 kHz, the cuts up to 500 Hz and down to 2 kHz. Points can pass each other. The figures under the curve can be typed. Far up or down, the graph goes with the line.
 - **Flat** makes every band flat, to compare; pressed again, it's as it was. Move a point while it's flat and that's the new setting. Hold it for a second to reset the EQ, its Level too.
 - **Spectrum** shows what comes out of the EQ behind the curve, **Peaks** and **Full range** are as on the spectrum at the right. Each EQ keeps its own, in the preset.
 - **The arrows** make it as wide as the window, over the scope and the spectrum.
@@ -137,6 +137,7 @@ A preset has everything in it, so it opens on any computer with solum-player.
 | `team` | the chain's blocks shared between cores within the buffer (D-1035) |
 | `load.h` | what it costs, when it's too much, how many cores it needs (D-1036) |
 | `trial` | what a chain would cost, before it's played |
+| `howls` | whether the sound card's input would hear its output: a computer's own microphone and speakers (D-1080; `howls.mm` on a Mac) |
 | `workgroup` | the threads a Mac runs together for the sound card, which the team's have to join (`workgroup.mm`; Linux has none) |
 | `computer` | what's asked of the system: real cores, real-time priority, its CPU and memory |
 | `delay` | the window behind *Delay*: where it comes from (D-1044) |
@@ -171,9 +172,9 @@ A preset has everything in it, so it opens on any computer with solum-player.
 | `tape.h`, `spectrum` | the sound as it was a moment ago, copied for them; how loud it is at each frequency, and its held peaks |
 | `widgets` | a knob, a fader, the drawn switches, a rotary's stepped knob, a footswitch, the pages' pill, a button that can be held, a part that moves with the sound (`Moving`), the picture of what stands still behind it (`Still`, D-1077) |
 | `theme`, `art` | every colour, letter and shape, and how long things take to open: another theme is another one of these, and a part asks the one it's drawn in (D-1063); a type's colour, art and icon |
-| `backline` | the second theme: painted boxes with sides, in a dark opening, worn by the road (D-1067); what a theme may add to a box: `worn`, `beam`, `shadow`, `sides`, `swollen` |
+| `backline` | the second theme: painted boxes with sides, in a dark opening, worn by the road (D-1067); the window's one light (`Light`, `lightOver`); what a theme may add to a box: `worn`, `beam`, `shadow`, `sides`, `swollen` |
 | `river` | the third theme: the block in use and its tile are one shape, the boxes pressed into a canvas with the open block's art, buttons as ink, the chain's lines the sound itself (D-1070 to D-1072, D-1074); `passed_on`: how loud it is after each block, for those (D-1075); what a theme may do with the ground: `ground`, `outline`, `hanging`, `clear`, `wires` |
-| `passing` | what moves from block to block: Backline's cards, `Passing`, River's shape, `Flowing`, and its colour as a block is switched, `Draining` (D-1076); and what comes out from the top bar, `Drop` (D-1068, D-1071); in Classic none does anything |
+| `passing` | what moves from block to block: Backline's cards, `Passing`, River's shape, `Flowing`, and its colour as a block is switched, `Draining` (D-1076); and what comes out from the top bar, `Drop` (D-1068, D-1071), which fades in Classic, where the rest do nothing; and `Fade`, one theme giving way to another (D-1079) |
 | `themes` | the themes there are, and where one is picked, in *Advanced*; `data/themes/` has the picture of each (D-1064) |
 | `render` | `solum-player-render`: a WAV through the same rig, with no sound card, and changes made to it on the way |
 | `look` | `solum-player-look`: a picture of the window with a rig in it, and what's where, with no screen: for the tests and the guide. `made_up_card.h` is the sound card it can play on |

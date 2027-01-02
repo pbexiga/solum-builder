@@ -15,8 +15,6 @@ namespace player {
 class Panel : public juce::Component, public Ground, private juce::Timer {
  public:
   void drawGround(juce::Graphics &g) override;
-  juce::Rectangle<float> light() const override { return eq_ == nullptr ? juce::Rectangle<float>() : light_ - getPosition().toFloat(); }
-  void lightFrom(juce::Rectangle<float> views) { light_ = views; }  // which the large EQ lies over; beside this
   explicit Panel(Desk &desk) : desk_(desk) {}
   void show(int id);  // of a pedal or a built-in block, kGuitar or kNothing
   int shown() const { return id_; }
@@ -66,7 +64,6 @@ class Panel : public juce::Component, public Ground, private juce::Timer {
 
   Desk &desk_;
   int id_ = kNothing;
-  juce::Rectangle<float> light_;
   int page_ = 0;
   // The pages side by side, in what they show through; `at_` is between two of them as they slide.
   float at_ = 0, from_ = 0;

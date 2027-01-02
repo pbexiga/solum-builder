@@ -620,12 +620,12 @@ float screenScale(const juce::Component &its) {
   return static_cast<float>(peer == nullptr ? 1 : peer->getPlatformScaleFactor());
 }
 
-juce::Rectangle<float> lightOver(const juce::Component &its) {
-  for (const juce::Component *box = its.getParentComponent(); box != nullptr; box = box->getParentComponent())
-    if (const auto *ground = dynamic_cast<const Ground *>(box)) {
-      const juce::Rectangle<float> light = ground->light();
-      return light.isEmpty() ? light : light - box->getLocalPoint(&its, juce::Point<float>());
-    }
+Light lightOver(const juce::Component &its) {
+  juce::Point<int> at;
+  for (const juce::Component *each = &its; each != nullptr; each = each->getParentComponent()) {
+    if (const auto *lit = dynamic_cast<const Lit *>(each)) return lit->light().from(at.toFloat());
+    at += each->getPosition();
+  }
   return {};
 }
 

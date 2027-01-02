@@ -138,11 +138,17 @@ def test_loudness_goes_by_the_ear(tmp_path: Path) -> None:
 
 
 def test_the_amps_and_the_cabs_levels(tmp_path: Path) -> None:
-    """The amp's line is what its capture takes as full, moved by Input; the others' is fixed."""
+    """The amp's line is what its capture takes as full, and In is after
+    Input, as the capture gets it (D-1079)."""
     blocks = both(tmp_path)
     said = levels(tmp_path, blocks)
     assert said["in"] == pytest.approx(said["amp in"], rel=0.02)
     assert said["amp after"] == pytest.approx(said["cab in"], rel=0.02) and said["cab in"] > 0
     assert said["most"] == said["cab most"] == pytest.approx(VOLTS)
     turned = levels(tmp_path, blocks, "--turn=Input:-20")
-    assert turned["amp most"] == pytest.approx(10 * said["amp most"])
+    assert turned["amp most"] == pytest.approx(said["amp most"])
+    assert turned["amp in"] == pytest.approx(said["amp in"] / 10, rel=0.02)
+    assert turned["amp in loud"] == pytest.approx(said["amp in loud"] / 10, rel=0.3)  # it moves
+    off = [b | {"on": False} if b["kind"] == "amp" else b for b in blocks]
+    past = levels(tmp_path, off, "--turn=Input:-20")  # bypassed, Input does nothing
+    assert past["amp in"] == pytest.approx(past["amp after"], rel=0.02)

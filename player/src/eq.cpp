@@ -35,11 +35,11 @@ std::vector<Control> Eq::controls() {
   Control flat = control("flat", "Flat", "", 0, 1, 0);
   flat.positions = {"Off", "On"};
   return {lowCutControl(),
-          control("low hz", "Low", "Hz", 40, 1000, 200),
+          control("low hz", "Low", "Hz", 40, 500, 200),
           control("low db", "Low", "dB", -12, 12, 0),
-          control("mid hz", "Mid", "Hz", 100, 8000, 750),
+          control("mid hz", "Mid", "Hz", 200, 5000, 750),
           control("mid db", "Mid", "dB", -12, 12, 0),
-          control("high hz", "High", "Hz", 500, 15000, 3200),
+          control("high hz", "High", "Hz", 1000, 15000, 3200),
           control("high db", "High", "dB", -12, 12, 0),
           highCutControl(),
           control("level", "Level", "dB", -18, 18, 0),

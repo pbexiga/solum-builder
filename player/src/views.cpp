@@ -109,7 +109,7 @@ void View::drawGround(juce::Graphics &g) {
   const Theme &theme = themeOf(*this);
   const Area all = getLocalBounds().toFloat();
   theme.panel(g, all);
-  theme.worn(g, all, {static_cast<juce::uint64>(getName().hashCode64()), {}, way_ > 0 ? area() : Area(), light(), false});
+  theme.worn(g, all, {static_cast<juce::uint64>(getName().hashCode64()), lightOver(*this), {}, way_ > 0 ? area() : Area()});
 }
 
 void View::paint(juce::Graphics &g) {
@@ -420,7 +420,7 @@ void Views::paint(juce::Graphics &g) {
   g.beginTransparencyLayer(closed);
   const Theme &theme = themeOf(*this);
   theme.panel(g, left);
-  theme.worn(g, left, {3, {}, {}, getLocalBounds().toFloat(), false});
+  theme.worn(g, left, {3, lightOver(*this)});
   const Entry *its = desk_.rig().find(shown_);
   const art::Look look = its == nullptr ? art::Look::other : art::lookOf(*its);
   g.reduceClipRegion(left.reduced(1).getSmallestIntegerContainer());

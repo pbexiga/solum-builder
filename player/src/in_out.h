@@ -12,7 +12,8 @@ namespace player {
 class InOut : public juce::Component, public juce::SettableTooltipClient {
  public:
   explicit InOut(const juce::String &line);  // what the line is
-  void show(const Meters::Levels &levels, double most);  // `most`: for what goes in
+  // `most`: for what goes in, which is `trim` times what came to the block.
+  void show(const Meters::Levels &levels, double most, double trim = 1);
   void resized() override;
   void paint(juce::Graphics &g) override;  // the words: the bars are parts of their own
 

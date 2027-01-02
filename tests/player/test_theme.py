@@ -4,6 +4,7 @@ its live waves (D-1072)."""
 
 import re
 import shutil
+from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
@@ -175,25 +176,52 @@ def test_the_box_in_use_is_larger(me: Player) -> None:
     assert width(f"--press={name}") == width()
 
 
-def test_every_card_has_wear_of_its_own(me: Player, tmp_path: Path) -> None:
-    """Two amps the same but for their names; and none of it in the scope's graph."""
-    twin = Path(shutil.copy(amp()["file"], tmp_path / "twin.nam"))
+def test_every_card_has_wear_of_its_own(me: Player) -> None:
+    """Two gates the same but for their place; and none of it in the scope's graph."""
 
-    def seen(theme: str, file: str) -> np.ndarray:
-        blocks = [GATE, {**amp(), "file": file}]
-        me.start("--size=1280x780", f"--theme={theme}", "--play=.5", blocks=blocks)
+    def seen(theme: str, x: int) -> np.ndarray:
+        its = (f"--theme={theme}", f"--click={x},80", "--play=.5")
+        me.start("--size=1280x780", *its, blocks=[GATE, GATE])
         return pixels(me.folder / "look.png").astype(int)
 
     def others(theme: str) -> int:
-        """Under their names."""
-        one, other = seen(theme, amp()["file"]), seen(theme, str(twin))
-        return int((np.abs(one - other)[612:736, 30:610].max(axis=2) > 8).sum())
+        one, other = seen(theme, 166), seen(theme, 298)
+        return int((np.abs(one - other)[180:540, 30:730].max(axis=2) > 8).sum())
 
     assert others("Classic") == 0
     assert others("Backline") > 300
-    scope = seen("Backline", amp()["file"])
-    assert (seen("Backline", amp()["file"])[612:736] == scope[612:736]).all()  # always the same
+    scope = seen("Backline", 166)
+    assert (seen("Backline", 166)[180:540] == scope[180:540]).all()  # always the same
     assert scope[226:345, 775:1225].max() < 100
+
+
+def test_the_amps_box_is_worn_the_same_whatever_is_in_it(me: Player, tmp_path: Path) -> None:
+    twin = Path(shutil.copy(amp()["file"], tmp_path / "twin.nam"))
+
+    def seen(*blocks: dict[str, object]) -> np.ndarray:
+        me.start("--size=1280x780", "--theme=Backline", "--play=.5", blocks=[GATE, *blocks])
+        return pixels(me.folder / "look.png")[556:728].astype(int)
+
+    one, other = seen(amp()), seen({**amp(), "file": str(twin)})
+    assert (one[56:, 30:610] == other[56:, 30:610]).all()  # under their names
+
+
+def test_one_light_falls_across_all_the_boxes(me: Player) -> None:
+    """Its beams go on, aslant, from a card to the amp's box, from the views to the cab's."""
+    me.start("--size=1280x780", "--theme=Backline", "--play=.5", blocks=[GATE])
+    seen = pixels(me.folder / "look.png").mean(axis=2)
+
+    def at(y: int, x: int) -> float:
+        return float(seen[y - 10 : y + 10, x - 20 : x + 20].mean())
+
+    def beam(x: int, y: int) -> int:  # where the one through there is, so far down
+        return round(x - (y - 362) * 0.586 / 0.81)
+
+    card, views = 374, 1002  # their middles
+    assert at(295, beam(card, 295)) > max(at(295, 65), at(295, 690)) + 4
+    assert at(470, beam(card, 470)) > at(470, beam(card, 295) + 60) + 6
+    assert at(715, beam(card, 715)) > at(715, 560) + 6
+    assert at(715, beam(views, 715)) > at(715, 655) + 2
 
 
 def card(me: Player, *options: str) -> np.ndarray:
@@ -401,9 +429,9 @@ def test_rivers_waves_do_what_each_block_does(me: Player, tmp_path: Path) -> Non
     else:
         pytest.fail("The repeat isn't seen.")
     assert shut <= 4  # flat
-    after = high(3, GATE, delay, last, last)
-    assert max(after) <= 4  # it has gone by
-    assert high(3, GATE, reverb, last)[1] > max(after)  # and this still rings
+    after = high(2.2, GATE, delay, last, last)
+    assert max(after) <= 3  # it has gone by
+    assert high(2.2, GATE, reverb, last)[1] > max(after)  # and this still rings
 
 
 def test_rivers_boxes_are_seen_through(me: Player) -> None:
@@ -486,3 +514,122 @@ def test_esc_closes_what_is_open_first(me: Player) -> None:
     small = lit(*wide, "--escape", "--play=.6")
     assert small == lit()
     assert lit(*wide, "--escape", "--play=.6", "--escape", "--play=.6") == ([], small[1])
+
+
+# ---- what moves, and no longer jumps (D-1079) ----
+
+
+def caught(seen: Callable[[], np.ndarray], *ends: np.ndarray) -> np.ndarray:
+    """A moment that's like neither of them: a busy computer may be too late for it at first."""
+    for _ in range(5):
+        way = seen()
+        if min(np.abs(way - each).max() for each in ends) > 12:
+            return way
+    pytest.fail("It jumps.")
+
+
+def test_a_theme_gives_way_to_the_next(me: Player) -> None:
+    def seen(*options: str) -> np.ndarray:
+        its = ("--press=Advanced", "--play=.5", *options)
+        me.start("--size=1280x780", "--theme=Classic", *its, blocks=[GATE])
+        return pixels(me.folder / "look.png")[:740].astype(int)
+
+    before, after = seen(), seen("--press=Backline", "--play=1")
+    way = caught(lambda: seen("--glimpse=Backline", "--play=.15"), before, after)
+    low, high = np.minimum(before, after), np.maximum(before, after)
+    between = (way >= low - 3) & (way <= high + 3)
+    assert between.mean() > 0.99  # one picture over the other
+
+
+@pytest.mark.parametrize("name", ["Advanced", "Sound card", "Tuner", "Global EQ", "New preset"])
+def test_rivers_shape_goes_round_its_button_as_far_off_everywhere(me: Player, name: str) -> None:
+    said = me.start(
+        "--size=1280x780", "--theme=River", "--card", f"--press={name}", "--play=1", blocks=[GATE]
+    )
+    seen = pixels(me.folder / "look.png").mean(axis=2)
+    parts = [p for p in said["parts"] if p["name"] == name and p["area"][1] < 20]  # type: ignore[attr-defined]
+    x0, y0, x1, y1 = parts[0]["area"]
+    end, middle = (y1 - y0) / 2, (y0 + y1) / 2
+    for side, centre in ((-1, x0 + end), (1, x1 - end)):
+        for angle in np.radians([10, 30, 45, 60, 80]):  # from its side to its top
+
+            def at(off: float) -> float:
+                far = end + off
+                x, y = centre + side * far * np.cos(angle), middle - far * np.sin(angle)  # noqa: B023
+                return float(seen[int(y), int(x)])
+
+            assert at(2) > 45 > 38 > at(6)
+    if name == "New preset":  # and its left side is one line, down to the list's round corner
+        edge = [int((seen[y, 254:300] > 45).argmax()) for y in range(32, 100)]
+        assert max(edge) - min(edge) <= 1
+
+
+@pytest.mark.parametrize("name", ["Advanced", "Tuner", "Global EQ", "New preset"])
+def test_in_classic_a_window_fades_in_and_leaves_nothing(me: Player, name: str) -> None:
+    shut = whole(me, "Classic", "--play=.5")
+    there = whole(me, "Classic", f"--press={name}", "--play=.5")
+    caught(
+        lambda: whole(me, "Classic", "--play=.5", f"--glimpse={name}", "--play=.01"), shut, there
+    )
+    close = "--press=New preset" if name == "New preset" else "--press=Close"
+    gone = whole(me, "Classic", f"--press={name}", "--play=.5", close, "--play=.5")
+    assert np.abs(shut - gone).max() <= 2
+
+
+THREE = [GATE, DELAY, {"kind": "eq"}]  # at 166, 298 and 430 across
+
+
+def middles(said: dict[str, object]) -> dict[str, float]:
+    parts = said["parts"]
+    its = [p for p in parts if p["is"] == "button" and p["area"][1] == 54]  # type: ignore[attr-defined]
+    return {p["name"]: (p["area"][0] + p["area"][2]) / 2 for p in its}
+
+
+@pytest.mark.parametrize("theme", ["Classic", "Backline", "River"])
+def test_the_others_slide_out_of_the_way_of_a_block_that_is_dragged(me: Player, theme: str) -> None:
+    def seen(*options: str) -> dict[str, object]:
+        return me.start("--size=1280x780", f"--theme={theme}", *options, blocks=THREE)
+
+    first = middles(seen())
+    held = middles(seen("--hold=176,99,150", "--play=.5"))
+    assert held["Noise gate"] == pytest.approx(166 + 150, abs=1)  # by where it was taken
+    assert held["Delay"] == first["Noise gate"] and held["EQ"] == first["EQ"]
+    for _ in range(5):
+        way = middles(seen("--slide=176,99,150"))["Noise gate"]
+        if first["Delay"] < way < held["Noise gate"]:
+            break
+    there = seen("--slide=176,99,150", "--play=.6")
+    assert middles(there)["Noise gate"] == first["Delay"]
+    assert [b["kind"] for b in there["rig"]["blocks"]] == ["delay", "gate", "eq"]  # type: ignore[index]
+
+
+def test_rivers_tab_is_as_if_it_had_always_been_there_after_a_drag(me: Player) -> None:
+    def seen(blocks: list[dict[str, object]], *options: str) -> np.ndarray:
+        me.start("--size=1280x780", "--theme=River", *options, "--play=1", blocks=blocks)
+        return pixels(me.folder / "look.png")[60:740].astype(int)
+
+    after = seen([DELAY, GATE], "--press=Noise gate")
+    there = seen([GATE, DELAY], "--press=Noise gate", "--slide=166,99,132")
+    assert np.abs(after - there).max() <= 2
+
+
+def test_rivers_eq_grows_in_one_go_with_its_tile_right_of_its_card(me: Player) -> None:
+    """Left of its tile it rises over a long way while the card is narrow, and over a short one
+    when it's wide. As the card's edge passes the tile it goes from the one to the other."""
+    far = [GATE | {"on": False}, *[DELAY] * 3, {"kind": "eq"}]
+
+    def rise(*options: str) -> int:
+        """Where it is a little over the card's top."""
+        shutil.rmtree(me.home, ignore_errors=True)  # it would stay large
+        its = ("--press=EQ", "--play=1", *options)
+        me.start("--size=1280x780", "--theme=River", *its, blocks=far)
+        row = pixels(me.folder / "look.png")[178, 300:640].max(axis=1)
+        return 300 + int(np.argmax(row > 50))
+
+    narrow, wide = rise(), rise("--press=Expand", "--play=.8")
+    assert wide - narrow > 60
+    for k in range(20):  # back again, as it slows down there
+        its = ("--press=Expand", "--play=.8", "--glimpse=Shrink", f"--play={0.28 + 0.01 * k}")
+        if narrow + 15 < rise(*its) < wide - 15:
+            return
+    pytest.fail("It jumps.")

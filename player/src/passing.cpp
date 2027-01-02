@@ -291,7 +291,8 @@ void Drop::timerCallback() {
     since_ = now();
   }
   const Theme::Manner &manner = themeOf(*this).manner;
-  way_ = (now() - since_) / (comes_ != nullptr ? manner.drops : manner.lifts);
+  const double comes = manner.drops > 0 ? manner.drops : manner.opens, goes = manner.drops > 0 ? manner.lifts : manner.closes;
+  way_ = (now() - since_) / (comes_ != nullptr ? comes : goes);
   if (way_ >= 1) return stop();
   if (moved) moved();
   repaint();
@@ -313,8 +314,55 @@ void Drop::paint(juce::Graphics &g) {
     g.setOpacity(much);
     return g.drawImage(picture_, area_.toFloat() - at);
   }
+  if (theme.manner.drops <= 0) {  // as Glass does
+    g.setOpacity(1 - std::pow(1 - out(), 3.0f));
+    return g.drawImage(picture_, area_.toFloat() - getPosition().toFloat());
+  }
   const float out = comes_ != nullptr ? 1 - Theme::eased(way_) : Theme::eased(way_);
   g.drawImage(picture_, area_.toFloat().translated(0, -out * static_cast<float>(area_.getHeight())) - getPosition().toFloat());
+}
+
+// ---- one look after another ----
+
+Fade::Fade() {
+  setInterceptsMouseClicks(false, false);
+  setAccessible(false);
+  setVisible(false);
+  setOpaque(true);  // nothing under it is drawn meanwhile
+}
+
+void Fade::go(juce::Image before, std::function<juce::Image()> after, double lasts) {
+  before_ = std::move(before);
+  after_ = {};
+  ask_ = std::move(after);
+  lasts_ = lasts;
+  way_ = 0;
+  setVisible(true);
+  toFront(false);
+  startTimerHz(60);
+  repaint();
+}
+
+void Fade::timerCallback() {
+  if (ask_ != nullptr) {
+    after_ = std::exchange(ask_, nullptr)();
+    since_ = now();  // what that took isn't its time
+    return;
+  }
+  way_ = (now() - since_) / lasts_;
+  if (way_ < 1) return repaint();
+  stopTimer();
+  setVisible(false);
+  before_ = after_ = {};
+}
+
+void Fade::paint(juce::Graphics &g) {
+  const juce::Rectangle<float> area = getLocalBounds().toFloat();
+  g.fillAll(themeOf(*this).colour(Theme::kBack));
+  g.drawImage(before_, area);
+  if (after_.isNull()) return;
+  g.setOpacity(Theme::eased(way_));
+  g.drawImage(after_, area);
 }
 
 }  // namespace player

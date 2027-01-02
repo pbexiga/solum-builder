@@ -36,10 +36,10 @@ void InOut::Bar::show(One next) {
   part.repaint();
 }
 
-void InOut::show(const Meters::Levels &levels, double most) {
-  const auto read = [](const Meters::Side &from, double line) { return One{along(from.loud.volts()), along(from.peak.highest()), along(line)}; };
-  in_.show(read(levels.in, most));
-  after_.show(read(levels.after, Rig::kUsualMost));
+void InOut::show(const Meters::Levels &levels, double most, double trim) {
+  const auto read = [](const Meters::Side &from, double line, double gain) { return One{along(gain * from.loud.volts()), along(gain * from.peak.highest()), along(line)}; };
+  in_.show(read(levels.in, most, trim));
+  after_.show(read(levels.after, Rig::kUsualMost, 1));
 }
 
 void InOut::resized() {

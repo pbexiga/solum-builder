@@ -15,7 +15,7 @@ using Area = juce::Rectangle<float>;
 constexpr float kGap = 14, kEdge = 28, kHoleRound = Theme::kHoleRound;
 constexpr float kTop = 54, kBar = 114, kBoxes = 172, kStatus = 38, kAmpWide = 587, kCabWide = 377;
 constexpr int kComputer = 350;  // the end of the line along the bottom
-const char *const kCard = "sound card", *const kInterface = "interface dBu", *const kExact = "interface dBu, exact", *const kCores = "cores", *const kLowLatency = "low latency", *const kExpanded = "eq expanded", *const kTheme = "theme", *const kLive = "live waves";
+const char *const kCard = "sound card", *const kInterface = "interface dBu", *const kExact = "interface dBu, exact", *const kCores = "cores", *const kLowLatency = "low latency", *const kExpanded = "eq expanded", *const kTheme = "theme", *const kLive = "live waves", *const kPlays = "plays anyway";
 
 // So the ring that shows where the keyboard is comes with Tab, not with a click.
 void leaveFocus(juce::Component &in) {
@@ -155,6 +155,7 @@ Main::Main(juce::PropertiesFile &settings, Sound &sound, juce::AudioDeviceManage
   showLive();
   all_.addChildComponent(glass_);
   all_.addChildComponent(drop_);
+  addChildComponent(fade_);
   for (juce::Component *over : overs()) {
     all_.addChildComponent(over);
     over->addComponentListener(this);
@@ -170,6 +171,10 @@ Main::Main(juce::PropertiesFile &settings, Sound &sound, juce::AudioDeviceManage
   chain_.adds = [this] { return ChainBar::Adds{adding_.sheet() - chain_.getPosition().toFloat(), adding_.way()}; };
   drop_.moved = [this] {
     if (theme_->manner.flows > 0) all_.repaint(0, 0, all_.getWidth(), juce::roundToInt(kTop) + 32);
+  };
+  chain_.rests = [this] {
+    settled();
+    if (theme_->manner.flows > 0) parts_.repaint();
   };
   chain_.marks = [this] { if (theme_->manner.flows > 0) parts_.repaint(); };
   views_.placed = [this] { if (theme_->manner.rises > 0 || theme_->manner.flows > 0) parts_.repaint(views_.getBounds().expanded(juce::roundToInt(kGap))); };
@@ -223,6 +228,8 @@ void Main::resized() {
   all_.setTransform(juce::AffineTransform::scale(scale));
   all_.setBounds(0, 0, juce::roundToInt(std::ceil(static_cast<float>(getWidth()) / scale)),
                  juce::roundToInt(std::ceil(static_cast<float>(getHeight()) / scale)));
+  fade_.setTransform(all_.getTransform());
+  fade_.setBounds(all_.getBounds());
 }
 
 void Main::place() {
@@ -250,7 +257,6 @@ void Main::place() {
   wide_ = expanded();
   const float right = kEdge + kPanelWide + kGap;
   put(views_, {right, top, wide - kEdge - right, boxes - kGap - top});
-  panel_.lightFrom(views_.getBounds().toFloat());
   ampAt_ = Area(kEdge, boxes, kAmpWide, kBoxes).toNearestInt();
   cabAt_ = Area(kEdge + kAmpWide + kGap, boxes, kCabWide, kBoxes).toNearestInt();
   stand();
@@ -261,6 +267,16 @@ void Main::place() {
   tuner_.hang(tune_.getBounds().getCentreX(), juce::roundToInt(kTop));
   globalEq_.hang({all_.getWidth() - juce::roundToInt(kEdge), juce::roundToInt(kTop)});
   cover();
+}
+
+// From the top left corner of the boxes, as the knobs' shadows have it. Its beams go through the middle of the card,
+// of the views and of Volume, whether they're there or not.
+Light Main::light() const {
+  const Area views = views_.getBounds().toFloat(), volume = volume_.getBounds().toFloat();
+  const juce::Point<float> lamp(kEdge, views.getY());
+  Light its{lamp, lamp.getDistanceFrom(volume.getBottomRight()), {}};
+  for (const auto &through : {views.getCentre().withX(kEdge + kPanelWide / 2), views.getCentre(), volume.getCentre()}) its.beams.push_back(through.getDotProduct(Light::kAlong));
+  return its;
 }
 
 // Where a box is seen, swollen or not.
@@ -388,10 +404,11 @@ void Main::cover() {
 }
 
 void Main::drop() {
-  const bool flows = theme_->manner.flows > 0;
+  const bool flows = theme_->manner.flows > 0, fades = !flows && theme_->manner.drops <= 0;
   juce::Component *now = globalEq_.isVisible() ? static_cast<juce::Component *>(&globalEq_) : tuner_.isVisible() ? static_cast<juce::Component *>(&tuner_) : presets_.sheets.hanging();
   if (now == nullptr && flows && !presets_.sheets.any() && presets_.list.isVisible()) now = &presets_.list;
-  const auto where = [this, now] { return now == &globalEq_ ? globalEq_.box() : now == &tuner_ ? tuner_.box() : now == &presets_.list ? presets_.list.box() : now->getBounds(); };
+  if (now == nullptr && fades) now = presets_.sheets.any() ? presets_.sheets.last() : presets_.list.isVisible() ? static_cast<juce::Component *>(&presets_.list) : delay_.isVisible() ? &delay_ : nullptr;
+  const auto where = [this, now] { return now == &delay_ ? delay_.box() : now == &globalEq_ ? globalEq_.box() : now == &tuner_ ? tuner_.box() : now == &presets_.list ? presets_.list.box() : now->getBounds(); };
   if (now != nullptr && now == hangs_) {
     hangsAt_ = where();
     return;
@@ -399,9 +416,11 @@ void Main::drop() {
   const juce::Component::SafePointer<juce::Component> before = std::exchange(hangs_, now);
   const juce::Rectangle<int> there = std::exchange(hangsAt_, now == nullptr ? juce::Rectangle<int>() : where());
   if (flows) all_.repaint(0, 0, all_.getWidth(), juce::roundToInt(kTop) + 32);
-  if (theme_->manner.drops <= 0 || calm() || presets_.sheets.any() != (now != nullptr && now != &globalEq_ && now != &tuner_ && now != &presets_.list)) return drop_.stop();
-  if (now != nullptr) drop_.button = button()->getBounds();
-  const int top = flows ? 0 : juce::roundToInt(kTop);
+  if (fades) {
+    if (calm() || (before != nullptr && now != nullptr) || (now == nullptr && adding_.isOpen())) return drop_.stop();  // what's behind them doesn't fade then
+  } else if (calm() || presets_.sheets.any() != (now != nullptr && now != &globalEq_ && now != &tuner_ && now != &presets_.list)) return drop_.stop();
+  if (const juce::Component *its = now == nullptr ? nullptr : button()) drop_.button = its->getBounds();
+  const int top = flows || fades ? 0 : juce::roundToInt(kTop);
   drop_.setBounds(0, top, all_.getWidth(), all_.getHeight() - top);
   if (now != nullptr) return drop_.come(*now, where);
   if (before != nullptr) drop_.go(*before, there);
@@ -461,7 +480,11 @@ Theme::Scene Main::scene() const {
   out.tab = chain_.tab() + chain_.getPosition().toFloat();
   out.box = seenAt(box);
   out.waves = used != nullptr && &box == &panel_ && used->kind != Kind::eq;
-  out.grows = grows_;
+  out.reshapes = grows_ || chain_.tabMoves();
+  if (grows_ && !growth_.isEmpty()) {
+    out.narrow = out.box.withWidth(static_cast<float>(growth_.getStart()));
+    out.wide = out.box.withWidth(static_cast<float>(growth_.getEnd()));
+  }
   if (drains != nullptr && draining_.begun() && drains->open) {
     out.line = lineOf(*drains);
     out.full = draining_.full(*drains);
@@ -734,6 +757,7 @@ void Main::showStatus() {
     delay_.show(-1, -1);
     return status_.show({false, "No sound card"}, -1, 0, {});
   }
+  guard();  // before it may be heard
   cards_->look();
   const CardSays says = cards_->says();
   if (const juce::String wrong = says.plays ? juce::String() : says.words; wrong != card_.getDescription()) {
@@ -847,6 +871,7 @@ void Main::openSoundCard() {
   if (!starting_) sheet->cancelled = [this] {
     closeSoundCard();
     if (tooMuch_) sayTooMuch();
+    else if (howls_) sayHowls();
   };
   soundCardOpen_ = sheet.get();
   presets_.sheets.show(std::move(sheet));
@@ -867,7 +892,10 @@ void Main::openAdvanced() {
     settings_.setValue(kLowLatency, rig().lowLatency());
   }, themeCalled(settings_.getValue(kTheme)).name, [this](const ThemeChoice &its) {
     settings_.setValue(kTheme, its.name);
+    const auto picture = [this] { return photographed(all_, all_.getLocalBounds(), parts_); };
+    const juce::Image before = calm() ? juce::Image() : picture();
     wear(its.make());
+    if (before.isValid()) fade_.go(before, picture, .3);
   }, settings_.getBoolValue(kLive, true), [this](bool on) {
     settings_.setValue(kLive, on);
     showLive();
@@ -912,6 +940,45 @@ void Main::sayTooMuch() {
     });
   sheet->cancelled = [this] { presets_.sheets.close(tooMuchSaid_); };  // it stays muted, as Mute shows
   tooMuchSaid_ = sheet.get();
+  presets_.sheets.show(std::move(sheet));
+}
+
+// ---- a microphone that hears the speakers ----
+
+void Main::guard() {
+  if (starting_ || cards_->device() == nullptr) return;
+  const juce::AudioDeviceManager::AudioDeviceSetup its = cards_->manager().getAudioDeviceSetup();
+  const juce::String pair = its.inputDeviceName + " | " + its.outputDeviceName;
+#if JUCE_MAC
+  const bool again = ticks_ % 10 == 0;  // headphones may have come or gone; it takes next to nothing
+#else
+  constexpr bool again = false;  // another program is asked
+#endif
+  if (pair == pair_ && !again) return;
+  pair_ = pair;
+  const bool hears = howls(its.inputDeviceName, its.outputDeviceName);
+  if (!hears) settings_.removeValue(kPlays);
+  const bool now = hears && settings_.getValue(kPlays) != pair;
+  if (now == howls_) return;
+  howls_ = now;
+  hush();
+  if (now && soundCardOpen_ == nullptr) sayHowls();
+  else if (!now && howlsSaid_ != nullptr) presets_.sheets.close(howlsSaid_);
+  refresh();
+}
+
+void Main::sayHowls() {
+  if (howlsSaid_ != nullptr) return;
+  auto sheet = std::make_unique<Sheet>("Muted: your microphone would hear the speakers", 600);
+  sheet->mark(Theme::kWarning);
+  sheet->say("The sound would go round and round, louder each time, and howl. Plug in headphones or a sound card, or press Mute to play anyway.");
+  sheet->answer("Sound card...", true, [this] {
+    presets_.sheets.close(howlsSaid_);
+    openSoundCard();
+  });
+  sheet->answer("Play anyway", false, [this] { setMute(false); });
+  sheet->cancelled = [this] { presets_.sheets.close(howlsSaid_); };  // it stays muted, as Mute shows
+  howlsSaid_ = sheet.get();
   presets_.sheets.show(std::move(sheet));
 }
 
@@ -1069,10 +1136,14 @@ double Main::wouldTake(const Package &preset) {
   return known != takes_.end() ? known->second : takes_[key] = rig().wouldTake(preset, buffer, cores);
 }
 
-void Main::hush() { sound_.rig.chain.setMute(mute_ || starting_ || tuner_.mutes()); }
+void Main::hush() { sound_.rig.chain.setMute(mute_ || starting_ || howls_ || tuner_.mutes()); }
 
 void Main::setMute(bool on) {
   mute_ = on;
+  if (!on && std::exchange(howls_, false)) {
+    settings_.setValue(kPlays, pair_);
+    if (howlsSaid_ != nullptr) presets_.sheets.close(howlsSaid_);
+  }
   if (!on && sound_.load.tooMuch()) {
     sound_.playAgain();
     lookAtLoad();

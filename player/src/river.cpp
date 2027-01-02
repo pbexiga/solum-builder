@@ -43,12 +43,22 @@ Area tabOf(const Theme::Scene &its) {
   return its.tab.withSizeKeepingCentre(wide, its.tab.getHeight()).withTop(its.all.getY() + 4).withBottom(its.hole.getY());
 }
 
+// A quarter of a circle round `corner`, from where the path is.
+void turn(juce::Path &path, Point corner, Point to) {
+  constexpr float kCircle = .5523f;
+  const Point from = path.getCurrentPosition();
+  path.cubicTo(from + (corner - from) * kCircle, to + (corner - to) * kCircle, to);
+}
+
 // Three ways in: straight down into a box that's under the tile; a long way to the left, along the box's top,
 // for a tile past its right end; and down behind what's between, to the amp's or the cab's. `tight`: how
-// much of its usual size the bend at the foot of the tab has.
-juce::Path flow(Area tab, Area box, float round, float tight = 1) {
+// much of its usual size the bend at the foot of the tab has. `circle`: the tab's shoulders are this round, and
+// quarters of a circle; 0: a tile's.
+constexpr float kBend = 34;  // how far beside the tab it bends into the box
+constexpr float kPast = 20;  // the tab this far right of the box, it rises to it
+juce::Path flow(Area tab, Area box, float round, float tight = 1, float circle = 0) {
   const float a = tab.getX(), b = tab.getRight(), top = tab.getY(), y = box.getY(), l = box.getX(), r = box.getRight(), foot = box.getBottom();
-  const float wide = box.getWidth(), cap = std::min(kTabRound, tab.getWidth() / 2), bend = 34 * tight;
+  const float wide = box.getWidth(), cap = std::min(circle > 0 ? circle : kTabRound, tab.getWidth() / 2), bend = kBend * tight;
   juce::Path p;
   const auto corner = [&] { p.quadraticTo(l, y, l + round, y); };
   const auto rightCorner = [&] {
@@ -57,9 +67,11 @@ juce::Path flow(Area tab, Area box, float round, float tight = 1) {
   };
   const auto over = [&] {  // the tab's own top, from its left side to its right
     p.lineTo(a, top + cap);
-    p.quadraticTo(a, top, a + cap, top);
+    if (circle > 0) turn(p, {a, top}, {a + cap, top});
+    else p.quadraticTo(a, top, a + cap, top);
     p.lineTo(b - cap, top);
-    p.quadraticTo(b, top, b, top + cap);
+    if (circle > 0) turn(p, {b, top}, {b, top + cap});
+    else p.quadraticTo(b, top, b, top + cap);
   };
   p.startNewSubPath(l, foot - round);
   if (y - tab.getBottom() > 60) {  // the amp's or the cab's
@@ -82,7 +94,7 @@ juce::Path flow(Area tab, Area box, float round, float tight = 1) {
       rightCorner();
     }
   } else {
-    const bool past = a >= r + 20, atEnd = !past && b + bend > r - round, atStart = a - bend < l + round;
+    const bool past = a >= r + kPast, atEnd = !past && b + bend > r - round, atStart = a - bend < l + round;
     if (atStart) {
       p.lineTo(l, y + 70 * tight);
       p.cubicTo(l, y + 6, a, y + 6, a, y - 46 * tight);
@@ -188,13 +200,13 @@ std::vector<Point> shut(Area area, float round) {
   juce::Path out;
   out.startNewSubPath(area.getX(), area.getBottom() - round);
   out.lineTo(area.getX(), area.getY() + round);
-  out.quadraticTo(area.getX(), area.getY(), area.getX() + round, area.getY());
+  turn(out, {area.getX(), area.getY()}, {area.getX() + round, area.getY()});
   out.lineTo(area.getRight() - round, area.getY());
-  out.quadraticTo(area.getRight(), area.getY(), area.getRight(), area.getY() + round);
+  turn(out, {area.getRight(), area.getY()}, {area.getRight(), area.getY() + round});
   out.lineTo(area.getRight(), area.getBottom() - round);
-  out.quadraticTo(area.getRight(), area.getBottom(), area.getRight() - round, area.getBottom());
+  turn(out, {area.getRight(), area.getBottom()}, {area.getRight() - round, area.getBottom()});
   out.lineTo(area.getX() + round, area.getBottom());
-  out.quadraticTo(area.getX(), area.getBottom(), area.getX(), area.getBottom() - round);
+  turn(out, {area.getX(), area.getBottom()}, {area.getX(), area.getBottom() - round});
   return pointsOf(out, area, round);
 }
 
@@ -264,7 +276,7 @@ namespace {
 
 bool same(const Theme::Scene &a, const Theme::Scene &b) {
   return a.all == b.all && a.hole == b.hole && a.rest == b.rest && juce::exactlyEqual(a.restMuch, b.restMuch) && a.tab == b.tab && a.box == b.box && a.look == b.look && a.lit == b.lit &&
-         a.waves == b.waves && a.grows == b.grows && a.way >= 1 && b.way >= 1 && std::equal(a.panes.begin(), a.panes.end(), b.panes.begin(), b.panes.end(), [](const auto &one, const auto &other) { return one.area == other.area && juce::exactlyEqual(one.much, other.much); });
+         a.waves == b.waves && a.reshapes == b.reshapes && a.narrow == b.narrow && a.wide == b.wide && a.way >= 1 && b.way >= 1 && std::equal(a.panes.begin(), a.panes.end(), b.panes.begin(), b.panes.end(), [](const auto &one, const auto &other) { return one.area == other.area && juce::exactlyEqual(one.much, other.much); });
 }
 
 // How much of the art of the one before is still seen, and of the one now.
@@ -606,7 +618,7 @@ void River::compose(juce::Graphics &g, const Scene &its, float scale) const {
 
   const bool used = !its.tab.isEmpty() && !its.box.isEmpty(), moves = its.way < 1;
   const Area tab = used ? tabOf(its) : Area();
-  const juce::Path there = used ? flow(tab, its.box, manner.corner) : juce::Path(), flowing = moves ? closed(outline(its)) : there;
+  const juce::Path there = used ? flow(tab, its.box, manner.corner) : juce::Path(), flowing = moves || !its.wide.isEmpty() ? closed(outline(its)) : there;
   const juce::Colour tint = colour(its.oldLook, its.oldLit).interpolatedWith(colour(its.look, its.lit), moves ? eased(its.way) : 1);
   if (moves) ink_ = tint;
   // Each of the two arts that's seen, as `draw` shows it.
@@ -657,7 +669,7 @@ void River::compose(juce::Graphics &g, const Scene &its, float scale) const {
   const auto stream = [&] {
     if (flowing.isEmpty() || !flowing.getBounds().expanded(2).intersects(clip)) return;
     const auto ready = [&] { return used && isKept({tab, its.box, its.all, scale, -1, false}) && isKept({tab, its.box, its.all, scale, static_cast<int>(its.look), its.lit}); };
-    const float lands = its.grows ? 0 : !moves ? 1 : ready() ? smooth((its.way - .7f) / .3f) : 0;  // on the way its lines don't bend
+    const float lands = its.reshapes ? 0 : !moves ? 1 : ready() ? smooth((its.way - .7f) / .3f) : 0;  // on the way its lines don't bend
     within(flowing, through(its, {}, tint, scale), kSheet.withAlpha(.44f), 1, [&](const Canvas &art, float share) {
       if (lands < 1) soft(art, share * (1 - lands));
       if (lands > 0) printOf(art, there, tab, its.box, its).draw(g, its, scale, share * lands);
@@ -824,7 +836,17 @@ void River::drain(juce::Graphics &g, const Scene &its, float scale) const {
 // before, or none after, it comes out of its tile, or goes back into it.
 std::vector<Point> River::outline(const Scene &its) const {
   std::vector<Point> to;
-  if (!its.tab.isEmpty() && !its.box.isEmpty()) to = pointsOf(flow(tabOf(its), its.box, manner.corner), tabOf(its));
+  if (!its.tab.isEmpty() && !its.box.isEmpty()) {
+    const Area tab = tabOf(its);
+    const auto shape = [&](float right) { return pointsOf(flow(tab, its.box.withRight(right), manner.corner), tab); };
+    // While its right side passes under the tab, from how it flows before to how it does after, which are far apart.
+    const float right = its.box.getRight(), before = std::max(its.narrow.getRight(), tab.getX() - kPast), after = std::min(its.wide.getRight(), tab.getRight() + kBend + manner.corner + 1);
+    if (!its.wide.isEmpty() && before < right && right < after) {
+      const std::vector<Point> other = shape(after);
+      to = shape(before);
+      for (size_t k = 0; k < to.size(); k++) to[k] += (other[k] - to[k]) * ((right - before) / (after - before));
+    } else to = shape(right);
+  }
   if (its.way >= 1) return to;
   if (to.empty() && its.from.empty()) return {};
   const auto tile = [](const std::vector<Point> &of) { return shut(tileIn(of), 12); };
@@ -833,13 +855,16 @@ std::vector<Point> River::outline(const Scene &its) const {
 
 juce::Colour River::windowColour() const { return kSheet; }
 
+// As far from its button all round, so the shoulders go with the button's own ends.
 juce::Path River::hanging(Area button, Area window, float way) const {
   if (window.isEmpty() || way <= 0) return {};
-  const Area tab = button.expanded(8, 0).withTop(button.getY() - 8).withBottom(window.getY());
-  const juce::Path whole = flow(tab, window, manner.corner, .36f);
+  constexpr float kOff = kAside, kTile = 12;
+  const float end = std::min(button.getWidth(), button.getHeight()) / 2, round = kOff + (button.getHeight() > 40 ? kTile : end);
+  const Area tab = button.expanded(kOff).withBottom(window.getY());
+  const juce::Path whole = flow(tab, window, manner.corner, .36f, round);
   if (way >= 1) return whole;
-  const std::vector<Point> to = pointsOf(whole, tab);
-  return closed(between(shut(button, std::min(button.getWidth(), button.getHeight()) / 2 - .5f), to, way, 0));
+  const std::vector<Point> to = pointsOf(whole, tab, round);
+  return closed(between(shut(button, end - .5f), to, way, 0));
 }
 
 void River::hangs(juce::Graphics &g, Area button, Area window, float way) const {

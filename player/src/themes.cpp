@@ -12,7 +12,7 @@ namespace player {
 namespace {
 
 constexpr int kPictureWide = 166, kPictureHigh = 101, kNameHigh = 24, kApart = 20, kIn = 24, kDown = 14;
-constexpr int kAround = 2;  // the edge of the one worn
+constexpr int kAround = 6;  // the edge of the one worn
 const char *const kSays[] = {"Stays on this computer.", "Changes as you click."};
 
 }  // namespace

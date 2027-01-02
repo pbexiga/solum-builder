@@ -26,8 +26,8 @@ double offOf(Band::Shape cut) { return std::log2(cut == Band::lowCut ? kLowCutOf
 
 }  // namespace
 
-Control lowCutControl() { return cut("low cut", "Low cut", kLowCutOff, 1000, kLowCutOff); }
-Control highCutControl() { return cut("high cut", "High cut", 1000, kHighCutOff, kHighCutOff); }
+Control lowCutControl() { return cut("low cut", "Low cut", kLowCutOff, 500, kLowCutOff); }
+Control highCutControl() { return cut("high cut", "High cut", 2000, kHighCutOff, kHighCutOff); }
 
 Filters::Each::Each(const Band &band)
     : shape(band.shape), width(band.width), toOctave(std::log2(band.hertz)), toDb(band.db) {}

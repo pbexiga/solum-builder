@@ -680,7 +680,12 @@ void Rig::watch(size_t which, int id) {
 double Rig::most(int id) const {
   const Entry *its = find(id);
   const auto *amp = its == nullptr ? nullptr : dynamic_cast<const Amp *>(its->block.get());
-  return amp == nullptr ? kUsualMost : amp->full() / fromDb(its->controls.at(Amp::input).at);
+  return amp == nullptr ? kUsualMost : amp->full();
+}
+
+double Rig::trimmed(int id) const {
+  const Entry *its = find(id);
+  return its == nullptr || its->kind != Kind::amp || !its->on || its->controls.size() <= Amp::input ? 1 : fromDb(its->controls[Amp::input].at);
 }
 
 double Rig::share(int id) const {

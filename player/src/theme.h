@@ -11,6 +11,20 @@
 
 namespace player {
 
+// The window's one light: a lamp, and parallel beams, each told by how far along `kAlong` its middle is.
+struct Light {
+  static constexpr juce::Point<float> kAlong{.81f, .586f};  // across the beams
+  juce::Point<float> lamp;
+  float reach = 0;  // from the lamp to where it's darkest
+  std::vector<float> beams;
+  Light from(juce::Point<float> corner) const {  // the same light, where that is 0, 0
+    Light its = *this;
+    its.lamp -= corner;
+    for (float &beam : its.beams) beam -= corner.getDotProduct(kAlong);
+    return its;
+  }
+};
+
 class Theme : public juce::LookAndFeel_V4 {
  public:
   // Its colours, by what they're for. A part keeps the name and never the colour, which is whatever
@@ -91,7 +105,7 @@ class Theme : public juce::LookAndFeel_V4 {
   static constexpr int kBand = 44;
   virtual void hung(juce::Graphics &g, juce::Rectangle<float> area, const juce::String &name, float in) const;
   void capitals(juce::Graphics &g, const juce::String &words, float size, float x, float y, float width) const;
-  void picture(juce::Graphics &g, juce::Rectangle<float> area, const juce::Image &of, bool chosen, bool over) const;  // one to pick
+  void picture(juce::Graphics &g, juce::Rectangle<float> area, const juce::Image &of, bool chosen, bool over) const;  // one to pick; chosen, a ring stands 5 further out
   virtual void several(juce::Graphics &g, juce::Rectangle<float> area, float each, juce::Rectangle<float> lit, bool still = false) const;  // behind buttons of which one is chosen, each so high: one long pill, `lit` the chosen one's part; empty: none is; `still`: it has nothing to do with the open block
   // What the boxes stand in, `hole` of the window, and under each, by its own theme, the sides that are seen of it.
   struct Scene {
@@ -119,7 +133,8 @@ class Theme : public juce::LookAndFeel_V4 {
     };
     std::vector<Pane> panes{};          // the other boxes, which aren't the one in use
     bool waves = false;                 // the box in use has the art by its name
-    bool grows = false;                 // it's being made larger, or smaller again
+    bool reshapes = false;              // its shape is another at every step, but for `way`: it's made larger, or its tile is moved
+    juce::Rectangle<float> narrow{}, wide{};  // while its box goes from one of these to the other, or back; else empty
     std::optional<float> line{};        // the block in use has just been switched: its colour reaches down to here, whatever `lit` says
     float full = 1;                     // and that's how much of it there is, 0 to 1
   };
@@ -135,6 +150,7 @@ class Theme : public juce::LookAndFeel_V4 {
   virtual void ground(juce::Graphics &, const Scene &) const {}
   // The window that's open under its button and what joins them, one shape, so much of the way from the button; empty: nothing does.
   virtual juce::Path hanging(juce::Rectangle<float> /*button*/, juce::Rectangle<float> /*window*/, float /*way*/) const { return {}; }
+  static constexpr int kAside = 4;  // how far round the button that shape goes, where there is one (`Manner::flows`)
   virtual void hangs(juce::Graphics &g, juce::Rectangle<float> button, juce::Rectangle<float> window, float way = 1) const;
   virtual juce::Colour windowColour() const { return colour(kPanel); }
   static float body(double way) { return eased((way - .45) / .55); }  // how much of what's in it is seen by then
@@ -146,13 +162,12 @@ class Theme : public juce::LookAndFeel_V4 {
   // A box's finish, over its plain colour: its use, and the light on it.
   struct Wear {
     juce::uint64 mark = 0;              // its own, always the same
+    Light light{};                      // the window's, from here
     juce::Point<float> foot{};          // its footswitch, with more of it round that; 0, 0: none
     juce::Rectangle<float> clear{};     // no marks there
-    juce::Rectangle<float> light{};     // `beam`'s; empty: none
-    bool sheen = true;                  // and a light of this box alone
   };
-  // One light, across all of `over`, other boxes too: on each what falls there. In a `well`, if it's given.
-  virtual void beam(juce::Graphics &, juce::Rectangle<float> /*over*/, juce::Rectangle<float> /*well*/ = {}) const {}
+  // What falls here of the window's light. In a `well`, if it's given.
+  virtual void beam(juce::Graphics &, const Light &, juce::Rectangle<float> /*well*/ = {}) const {}
   virtual void worn(juce::Graphics &, juce::Rectangle<float> /*face*/, const Wear &) const {}
   // Under what stands on a box: a knob, its dial reaching so far from its centre, or a footswitch.
   virtual void shadow(juce::Graphics &, juce::Point<float> /*centre*/, float /*reach*/, bool /*dial*/) const {}

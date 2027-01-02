@@ -1,9 +1,11 @@
 """The *Sound card* window and the first start, on made-up sound cards (D-1058)."""
 
+import json
 from pathlib import Path
 
 import pytest
 
+from tests.player.playing import SOMEONE
 from tests.player.test_preset_window import Player
 from tests.player.test_window import Json, amp, assert_in_place
 
@@ -213,3 +215,59 @@ def test_its_button_is_lit_while_it_is_open(me: Player) -> None:
 
 def test_a_first_start_takes_a_short_buffer(me: Player) -> None:
     assert start(me, "--first", "--play=0.3")["load"]["card"] == "48 kHz, 128 samples"
+
+
+# ---- a microphone that would hear the speakers (D-1080) ----
+
+OWN = "--own-speakers=One card"
+
+
+def test_a_microphone_by_its_own_speakers_is_muted_until_the_person_says(me: Player) -> None:
+    said = start(me, OWN, "--play=0.6")
+    assert said["load"]["peak"] == 0 and {"Play anyway", "Muted"} <= set(me.buttons())
+    said = start(me, OWN, "--play=0.3", "--press=Play anyway", "--play=0.6")
+    assert said["load"]["peak"] > 0 and "Play anyway" not in me.buttons()
+    said = start(me, OWN, "--play=0.6")
+    assert said["load"]["peak"] > 0  # that pair isn't asked about again
+    start(me, OWN, EIGHT, "--play=0.3")
+    said = start(me, OWN, "--use-card=One card:64", "--play=0.6")
+    assert said["load"]["peak"] == 0  # until there has been another
+
+
+def test_it_plays_by_itself_with_another_card(me: Player) -> None:
+    said = start(me, OWN, "--play=0.3", EIGHT, "--play=0.2", "--play=0.6")
+    assert said["load"]["peak"] > 0 and "Play anyway" not in me.buttons()
+    assert "Mute" in me.buttons()
+
+
+def test_the_first_start_says_it_once_its_page_is_closed(me: Player) -> None:
+    start(me, OWN, "--first", "--play=0.3")
+    assert "Play anyway" not in me.buttons()
+    said = start(me, OWN, "--first", "--play=0.3", "--press=Start playing", "--play=0.6")
+    assert "Play anyway" in me.buttons() and said["load"]["peak"] == 0
+
+
+@pytest.mark.parametrize(
+    ("out", "into", "howls"),
+    [
+        ("analog-output-speaker", "analog-input-internal-mic", True),
+        ("[Out] Speaker", "[In] Mic1", True),
+        ("analog-output-headphones", "analog-input-internal-mic", False),
+        ("analog-output-lineout", "analog-input-mic", False),
+        ("analog-output-speaker", "analog-input-linein", False),
+    ],
+)
+def test_linux_says_what_is_plugged_in(
+    me: Player, monkeypatch: pytest.MonkeyPatch, out: str, into: str, howls: bool
+) -> None:
+    def said(port: str) -> str:
+        return json.dumps([{"description": "One card", "active_port": port}])
+
+    pactl = me.folder / "pactl"
+    pactl.write_text(
+        f"#!/bin/sh\ncase \"$*\" in *sinks) echo '{said(out)}';; *) echo '{said(into)}';; esac\n"
+    )
+    pactl.chmod(0o755)
+    monkeypatch.setitem(SOMEONE, "PATH", f"{me.folder}:/usr/bin:/bin")
+    start(me, "--play=0.3")
+    assert ("Play anyway" in me.buttons()) == howls

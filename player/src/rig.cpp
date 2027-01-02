@@ -129,7 +129,6 @@ std::vector<Entry *> Rig::line() {
       its = &pair_[inPair(each.kind)];
       its->id = each.id;
       its->on = each.on;
-      its->instead = each.bare ? juce::String() : each.name;
     }
     if (!its->bare) out.push_back(its);
   }
@@ -461,7 +460,6 @@ void Rig::useInPreset(Kind kind) {
     copy.id = own->id;
     copy.on = own->on;
     copy.global = false;
-    copy.instead = {};
     copy.slot = nullptr;
     fill(copy);
     *own = std::move(copy);

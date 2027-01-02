@@ -49,9 +49,6 @@ void Box::refresh() {
     build(block);
     resized();
   }
-  setTooltip(block == nullptr || block->instead.isEmpty()
-                 ? juce::String()
-                 : block->name + ", instead of " + block->instead);
   if (block != nullptr) {
     for (size_t k = 0; k < turned_.size(); k++)
       if (turned_[k] != nullptr) turned_[k]->show(block->controls[k].at);
@@ -64,19 +61,6 @@ void Box::refresh() {
     if (on_ != nullptr) on_->show(block->on, {block->on ? "On" : "Bypassed"});
   }
   repaint();
-}
-
-juce::String Box::said(const Entry &block) const {
-  if (!block.global) return {};
-  // what it's instead of only where there's room for it: it's in the tooltip too
-  const juce::String instead = "Global, instead of " + block.instead;
-  const auto wide = [&](const juce::String &words, const juce::Font &font) {
-    return juce::GlyphArrangement::getStringWidth(font, words);
-  };
-  const Theme &theme = themeOf(*this);
-  const bool room = wide(block.name, theme.title(19, false)) + wide(instead, theme.text(12)) + 140 <
-                    static_cast<float>(getWidth());
-  return block.instead.isNotEmpty() && room ? instead : juce::String("Global");
 }
 
 void Box::build(const Entry *block) {
@@ -167,7 +151,7 @@ void Box::resized() {
   }
   if (on_ != nullptr) on_->centre({wide - (kind_ == Kind::amp ? kFoot : kCabFoot), 93}, 76);
   if (levels_ != nullptr) levels_->setBounds(12, 58, 46, 102);
-  if (dots_ != nullptr) dots_->setBounds(getWidth() - 46, 18, 28, 26);
+  if (dots_ != nullptr) dots_->setBounds(getWidth() - 38, 6, 28, 26);
   if (first_ != nullptr) first_->setBounds(24, 116, 90, 30);
   if (second_ != nullptr) second_->setBounds(122, 116, 80, 30);
 }
@@ -234,12 +218,12 @@ void Box::paint(juce::Graphics &g) {
   art::icon(g, Area(44, 44).withCentre({kind_ == Kind::amp ? 38.0f : 37.0f, 30}),
             art::lookOf(*block), theme.colour(lit ? Theme::kText2 : Theme::kEdge), 1.75f);
   const juce::Font title = theme.title(19, false), small = theme.text(12);
-  const juce::String more = said(*block);
-  const float room = all.getWidth() - 62 - 54,
+  const juce::String more = block->global ? "Global" : "";
+  const float room = all.getWidth() - 62 - 46,
               wants = more.isEmpty() ? 0 : juce::GlyphArrangement::getStringWidth(small, more) + 14;
   theme.write(g, block->name, title, Theme::kText, 62, 36, room - wants);
   if (wants > 0)
-    theme.write(g, more, small, Theme::kText2, 62 + room - wants, 35, wants,
+    theme.write(g, more, small, Theme::kText2, 62 + room - wants, 23, wants,
                 juce::Justification::right);
   if (wrong) {
     theme.write(g,

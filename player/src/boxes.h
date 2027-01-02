@@ -10,7 +10,7 @@
 namespace player {
 
 // The amp's box, or the cab's: its knobs work whether or not it's the block chosen.
-class Box : public juce::Component, public juce::SettableTooltipClient, public Ground {
+class Box : public juce::Component, public Ground {
  public:
   void drawGround(juce::Graphics &g) override;
   Box(Desk &desk, Kind kind) : desk_(desk), kind_(kind) {}
@@ -22,7 +22,6 @@ class Box : public juce::Component, public juce::SettableTooltipClient, public G
 
  private:
   void build(const Entry *its);
-  juce::String said(const Entry &its) const;  // by its name, a global one's
   const Entry *its() const { return desk_.rig().first(kind_); }
   // the global one, when the preset has no place for it
   const Entry *waits() const { return desk_.rig().waiting(kind_); }

@@ -78,9 +78,8 @@ struct Entry {
     return heard() || (problem.isEmpty() && block != nullptr && block->ringsOn());
   }
 
-  // The global amp or cab, in the place of the preset's own; and that one's name, if it has one.
+  // The global amp or cab, in the place of the preset's own.
   bool global = false;
-  juce::String instead;
 
  private:
   friend class Rig;

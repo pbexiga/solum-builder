@@ -3,6 +3,7 @@
 
 #include <memory>
 
+#include "LookData.h"
 #include "window.h"
 
 namespace {
@@ -19,6 +20,10 @@ class Window : public juce::DocumentWindow {
     const juce::String place = settings_.getValue(kPlace);
     if (place.isEmpty() || !restoreWindowStateFromString(place)) centreWithSize(getWidth(), getHeight());
     setVisible(true);
+#if JUCE_LINUX  // on a Mac it's the app's own file
+    if (auto *peer = getPeer())
+      peer->setIcon(juce::ImageFileFormat::loadFrom(LookData::solumplayer_png, LookData::solumplayer_pngSize));
+#endif
   }
   ~Window() override {
     settings_.setValue(kPlace, getWindowStateAsString());

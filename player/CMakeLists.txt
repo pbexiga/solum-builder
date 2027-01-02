@@ -29,8 +29,14 @@ target_sources(solum-player-render PRIVATE src/render.cpp)
 juce_add_gui_app(solum-player PRODUCT_NAME "solum-player" COMPANY_NAME "Solum"
   BUNDLE_ID com.solumfx.solum-player
   MICROPHONE_PERMISSION_ENABLED TRUE
-  MICROPHONE_PERMISSION_TEXT "solum-player plays your guitar, which comes in through your audio interface.")
+  MICROPHONE_PERMISSION_TEXT "solum-player plays your guitar, which comes in through your audio interface."
+  PLIST_TO_MERGE "<plist><dict><key>CFBundleIconFile</key><string>solum-player.icns</string></dict></plist>")
 target_sources(solum-player PRIVATE src/app.cpp)
+# its icon (scripts/player_icon.py): a file of its own on a Mac, as JUCE's ICON_BIG has no small ones
+if(APPLE)
+  target_sources(solum-player PRIVATE data/icon/solum-player.icns)
+  set_source_files_properties(data/icon/solum-player.icns PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+endif()
 
 # pictures of the window, for the tests: a console app, so it needs no screen
 juce_add_console_app(solum-player-look PRODUCT_NAME "solum-player-look")
@@ -41,7 +47,7 @@ target_compile_definitions(solum-player-look PRIVATE JUCE_MODAL_LOOPS_PERMITTED=
 set(WEB ${CMAKE_CURRENT_SOURCE_DIR}/../web)
 juce_add_binary_data(player-look NAMESPACE LookData HEADER_NAME LookData.h SOURCES
   ${WEB}/fonts/fahkwang/Fahkwang-Light.ttf ${WEB}/fonts/fahkwang/Fahkwang-ExtraLight.ttf
-  ${WEB}/assets/brand/solum-logo-outlined.svg
+  ${WEB}/assets/brand/solum-logo-outlined.svg data/icon/solum-player.png
   data/themes/classic.png data/themes/backline.png data/themes/river.png)
 foreach(app solum-player solum-player-look)
   target_sources(${app} PRIVATE

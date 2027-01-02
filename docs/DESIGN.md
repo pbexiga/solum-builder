@@ -14,6 +14,8 @@ The originals' wordmark is SVG `<text>` set in Fahkwang, and an SVG loaded throu
 
 **Header:** stamp at 28–32 px, then `SOLUM` in Fahkwang 300, letter-spacing 0.25em, colour bone, then `BUILDER` in Fahkwang 200, colour cloud. Uppercase only in the wordmark, as on the site.
 
+**solum-player's icon (D-1078):** the favicon, as it is, as a knob on a slate tile, its arc in the apps' ochre (`--warning`), the one place that colour isn't a warning. At 32 px and under the mark can't be read, so the knob is plain. `scripts/player_icon.py` draws it; never edit `player/data/icon/` by hand.
+
 ## Colour tokens
 Defined once in `web/theme.css` as CSS custom properties. Nothing else in the codebase hard-codes a colour.
 

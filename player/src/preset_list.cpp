@@ -85,13 +85,14 @@ void PresetList::refresh() {
 
 void PresetList::resized() {
   const int most = getHeight() - kListY - 24, others = 14 + kRow + 4 + 12 + 46;
-  sheet_ = {kListX, kListY, kListWide, std::min(most, rows_.high() + others)};
-  find_.setBounds(kListX + 16, kListY + 14, kListWide - 32, kRow);
-  rows_.setBounds(kListX + 1, find_.getBottom() + 4, kListWide - 2, sheet_.getHeight() - others);
+  const int left = kListX - (themeOf(*this).manner.flows > 0 ? Theme::kAside : 0);  // straight down from what goes round its button
+  sheet_ = {left, kListY, kListWide, std::min(most, rows_.high() + others)};
+  find_.setBounds(left + 16, kListY + 14, kListWide - 32, kRow);
+  rows_.setBounds(left + 1, find_.getBottom() + 4, kListWide - 2, sheet_.getHeight() - others);
   const int y = sheet_.getBottom() - 38;
-  new_.setBounds(kListX + 8, y, 46, 30);
-  saveAs_.setBounds(kListX + 58, y, 78, 30);
-  file_.setBounds(kListX + 142, y, 84, 30);
+  new_.setBounds(left + 8, y, 46, 30);
+  saveAs_.setBounds(left + 58, y, 78, 30);
+  file_.setBounds(left + 142, y, 84, 30);
   library_.setBounds(sheet_.getRight() - 84, y, 74, 30);
 }
 

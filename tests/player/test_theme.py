@@ -541,6 +541,29 @@ def test_a_theme_gives_way_to_the_next(me: Player) -> None:
     assert between.mean() > 0.99  # one picture over the other
 
 
+@pytest.mark.parametrize("name", ["Advanced", "Sound card", "Tuner", "Global EQ", "New preset"])
+def test_rivers_shape_goes_round_its_button_as_far_off_everywhere(me: Player, name: str) -> None:
+    said = me.start(
+        "--size=1280x780", "--theme=River", "--card", f"--press={name}", "--play=1", blocks=[GATE]
+    )
+    seen = pixels(me.folder / "look.png").mean(axis=2)
+    parts = [p for p in said["parts"] if p["name"] == name and p["area"][1] < 20]  # type: ignore[attr-defined]
+    x0, y0, x1, y1 = parts[0]["area"]
+    end, middle = (y1 - y0) / 2, (y0 + y1) / 2
+    for side, centre in ((-1, x0 + end), (1, x1 - end)):
+        for angle in np.radians([10, 30, 45, 60, 80]):  # from its side to its top
+
+            def at(off: float) -> float:
+                far = end + off
+                x, y = centre + side * far * np.cos(angle), middle - far * np.sin(angle)  # noqa: B023
+                return float(seen[int(y), int(x)])
+
+            assert at(2) > 45 > 38 > at(6)
+    if name == "New preset":  # and its left side is one line, down to the list's round corner
+        edge = [int((seen[y, 254:300] > 45).argmax()) for y in range(32, 100)]
+        assert max(edge) - min(edge) <= 1
+
+
 @pytest.mark.parametrize("name", ["Advanced", "Tuner", "Global EQ", "New preset"])
 def test_in_classic_a_window_fades_in_and_leaves_nothing(me: Player, name: str) -> None:
     shut = whole(me, "Classic", "--play=.5")

@@ -150,6 +150,7 @@ class Theme : public juce::LookAndFeel_V4 {
   virtual void ground(juce::Graphics &, const Scene &) const {}
   // The window that's open under its button and what joins them, one shape, so much of the way from the button; empty: nothing does.
   virtual juce::Path hanging(juce::Rectangle<float> /*button*/, juce::Rectangle<float> /*window*/, float /*way*/) const { return {}; }
+  static constexpr int kAside = 4;  // how far round the button that shape goes, where there is one (`Manner::flows`)
   virtual void hangs(juce::Graphics &g, juce::Rectangle<float> button, juce::Rectangle<float> window, float way = 1) const;
   virtual juce::Colour windowColour() const { return colour(kPanel); }
   static float body(double way) { return eased((way - .45) / .55); }  // how much of what's in it is seen by then

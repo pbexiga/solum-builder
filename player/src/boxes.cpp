@@ -165,8 +165,12 @@ void Box::drawGround(juce::Graphics &g) {
   const Area all = getLocalBounds().toFloat();
   const bool wrong = block != nullptr && block->problem.isNotEmpty();
   theme.panel(g, all, aimed_ ? Theme::kHigh : wrong ? Theme::kWarning : block != nullptr && theme.manner.rises == 0 && desk_.marked() == block->id ? Theme::kAccent : Theme::kLine);
-  if (block == nullptr) return theme.worn(g, all, {kind_ == Kind::amp ? 4u : 5u});
-  theme.worn(g, all, {ownMark(desk_.rig(), *block), wrong ? juce::Point<float>() : juce::Point<float>(all.getWidth() - (kind_ == Kind::amp ? kFoot : kCabFoot), 93)});
+  const juce::uint64 mark = kind_ == Kind::amp ? 4 : 5;  // the box's, whatever is in it
+  if (block == nullptr) {  // one light over where the two meet, as slanted as the scope's
+    const Area row = (getParentComponent()->getLocalBounds().withY(getY()).withHeight(getHeight()) - getPosition()).toFloat();
+    return theme.worn(g, all, {mark, {}, {}, row.withSizeKeepingCentre(760, 550), false});
+  }
+  theme.worn(g, all, {mark, wrong ? juce::Point<float>() : juce::Point<float>(all.getWidth() - (kind_ == Kind::amp ? kFoot : kCabFoot), 93)});
   shadows(g, *this);
 }
 

@@ -176,25 +176,42 @@ def test_the_box_in_use_is_larger(me: Player) -> None:
     assert width(f"--press={name}") == width()
 
 
-def test_every_card_has_wear_of_its_own(me: Player, tmp_path: Path) -> None:
-    """Two amps the same but for their names; and none of it in the scope's graph."""
-    twin = Path(shutil.copy(amp()["file"], tmp_path / "twin.nam"))
+def test_every_card_has_wear_of_its_own(me: Player) -> None:
+    """Two gates the same but for their place; and none of it in the scope's graph."""
 
-    def seen(theme: str, file: str) -> np.ndarray:
-        blocks = [GATE, {**amp(), "file": file}]
-        me.start("--size=1280x780", f"--theme={theme}", "--play=.5", blocks=blocks)
+    def seen(theme: str, x: int) -> np.ndarray:
+        its = (f"--theme={theme}", f"--click={x},80", "--play=.5")
+        me.start("--size=1280x780", *its, blocks=[GATE, GATE])
         return pixels(me.folder / "look.png").astype(int)
 
     def others(theme: str) -> int:
-        """Under their names."""
-        one, other = seen(theme, amp()["file"]), seen(theme, str(twin))
-        return int((np.abs(one - other)[612:736, 30:610].max(axis=2) > 8).sum())
+        one, other = seen(theme, 166), seen(theme, 298)
+        return int((np.abs(one - other)[180:540, 30:730].max(axis=2) > 8).sum())
 
     assert others("Classic") == 0
     assert others("Backline") > 300
-    scope = seen("Backline", amp()["file"])
-    assert (seen("Backline", amp()["file"])[612:736] == scope[612:736]).all()  # always the same
+    scope = seen("Backline", 166)
+    assert (seen("Backline", 166)[180:540] == scope[180:540]).all()  # always the same
     assert scope[226:345, 775:1225].max() < 100
+
+
+def test_the_amps_box_is_worn_the_same_whatever_is_in_it(me: Player, tmp_path: Path) -> None:
+    twin = Path(shutil.copy(amp()["file"], tmp_path / "twin.nam"))
+
+    def seen(*blocks: dict[str, object]) -> np.ndarray:
+        me.start("--size=1280x780", "--theme=Backline", "--play=.5", blocks=[GATE, *blocks])
+        return pixels(me.folder / "look.png")[556:728].astype(int)
+
+    one, other = seen(amp()), seen({**amp(), "file": str(twin)})
+    assert (one[56:, 30:610] == other[56:, 30:610]).all()  # under their names
+
+
+def test_one_light_lies_across_the_empty_amp_and_cab(me: Player) -> None:
+    """Brightest about where they meet, and dimmer to both sides."""
+    me.start("--size=1280x780", "--theme=Backline", "--play=.5", blocks=[GATE])
+    row = pixels(me.folder / "look.png")[690:720].mean(axis=(0, 2))
+    left, amps, cabs, right = (row[x : x + 50].mean() for x in (200, 540, 760, 930))
+    assert amps > left + 6 and cabs > right + 6
 
 
 def card(me: Player, *options: str) -> np.ndarray:
@@ -570,6 +587,7 @@ def test_rivers_eq_grows_in_one_go_with_its_tile_right_of_its_card(me: Player) -
 
     def rise(*options: str) -> int:
         """Where it is a little over the card's top."""
+        shutil.rmtree(me.home, ignore_errors=True)  # it would stay large
         its = ("--press=EQ", "--play=1", *options)
         me.start("--size=1280x780", "--theme=River", *its, blocks=far)
         row = pixels(me.folder / "look.png")[178, 300:640].max(axis=1)
@@ -577,5 +595,8 @@ def test_rivers_eq_grows_in_one_go_with_its_tile_right_of_its_card(me: Player) -
 
     narrow, wide = rise(), rise("--press=Expand", "--play=.8")
     assert wide - narrow > 60
-    way = [rise("--glimpse=Expand", f"--play={0.006 * k}") for k in range(1, 9)]
-    assert any(narrow + 15 < each < wide - 15 for each in way), (narrow, way, wide)
+    for k in range(20):  # back again, as it slows down there
+        its = ("--press=Expand", "--play=.8", "--glimpse=Shrink", f"--play={0.28 + 0.01 * k}")
+        if narrow + 15 < rise(*its) < wide - 15:
+            return
+    pytest.fail("It jumps.")

@@ -4145,3 +4145,11 @@ The user wanted a window with nothing chosen in it, for just playing.
 - **One table says what a key does and how it's listed** (`keys`). The list is in *About*, a button in *Advanced*, with the version, the engine's, the links and the licence, as the builder's has them. The keys aren't in the tooltips: they'd be in the way of the look (the user).
 - **No manual inside the player:** the guide (P9) is opened in the browser, by a button in *About*.
 - *Alternatives:* 1 to 9 as footswitches, as on a pedalboard (that's performing); a key for the list of keys; choosing one's own.
+
+**D-1082 — Solum Player has a guide of its own, read on GitHub** (2027-01-02) `project` `docs`
+- **For people who play** (the user): `docs/player-guide/`, apart from the builder's `docs/guide/`, whose readers design circuits and which the builder shows in its own window. A page for each thing a player does, and one on what to do when something is wrong.
+- **_Guide_, in _About_, opens it in the browser on `main`** (the user), as the other links there. So a correction reaches everyone at once, and it may describe a newer player than the one installed. It needs the internet, and finds nothing until 2.0 is on `main`.
+- **`player/README.md` is for those who work on the player:** building it, writing a pedal's file, which file does what. What it said about playing is in the guide, once.
+- **The pictures are in Classic** (the user), with one each of Backline and River. `scripts/player_shots.py` takes them of the real window, with no screen; the amp, the cab and the guitar in them are made up, so none needs a file that can't be in the repo.
+- **A unit test holds its links, headings and pictures together,** by GitHub's anchors.
+*Alternatives:* one guide for both (the builder's is shown inside the builder, and its pages are about designing); the guide inside the player (D-1081; it would need a Markdown reader in C++); a link to the release's tag (right for the installed version, but corrections would never reach it).

@@ -18,6 +18,7 @@ So these files are part of the code. A change that makes one of them wrong updat
 | `notes/TESTLIST-*.md` | Local and git-ignored, like PHASES.md. The person's checks by hand: what to open, do and see, for what the automated tests can't judge (does it read well, look right). | When a feature needs eyes or ears. |
 | `docs/guide/` | The users' guide, shown in the app (Help → Documentation). See [Updating the guide](updating-the-guide.md). | After a major UI change, now or in a later full docs pass, as the person decides (D-298). |
 | `docs/guide/` *Advanced* | Studies: write-ups of investigations whose figures a guide page or decision cites, shown in the guide's Advanced section (D-299). | When a study is done. |
+| `docs/player-guide/` | Solum Player's guide, for people who play, read on GitHub (D-1082). See [Updating the guide](updating-the-guide.md#solum-players-guide). | As the users' guide. |
 | `docs/NAS.md` | Running the image on a NAS. | When deployment changes. |
 | `docs/circuit.schema.json` | The circuit file's JSON Schema, generated (`make schema`); a test fails when it's stale. | Never by hand. |
 

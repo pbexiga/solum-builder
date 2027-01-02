@@ -22,12 +22,21 @@ Pictures are `docs/guide/img/<name>.png`, made by `scripts/guide_shots.py`, whic
 
 After a screen changes, make its picture again and look at it before committing. The top README's pictures are made the same way: `readme-logo.png` (the logo as a PNG, since GitHub's app shows no SVG in a README), `readme.png` (the `readme` function) and `readme-frequency.png`, `readme-bias-headroom.png` and `readme-audio.png`, the large views alone, made with the guide's `frequency-large`, `bias-headroom` and `audio-large`. A new picture is a new function in the script, added to its `SHOTS` list.
 
+## Solum Player's guide
+
+`docs/player-guide/` is a guide of its own, for people who play (D-1082). It's read on GitHub: *About* → *Guide* in the player opens it on `main`, and the builder doesn't show it. The same rules hold, with these differences:
+
+- Its pictures, in Classic, are made by `scripts/player_shots.py`, which has the real window draw itself with no screen. Run `make player` first, then `make run CMD="python scripts/player_shots.py [names]"`. A new one is a line in `SHOTS`, with the part of the window it shows.
+- Its links go by GitHub's anchors, so a heading may have punctuation.
+- The list of keys is in `settings-and-keys.md` too: change it with `player/src/keys.cpp`.
+
 ## Checks
 
 `make test` runs `tests/unit/test_manual.py`, which fails when:
 
 - a link names a page or heading that doesn't exist;
 - a page names a picture that isn't in `img/`;
-- a starter or core block has no row in `whats-included.md`.
+- a starter or core block has no row in `whats-included.md`;
+- the player's guide has a broken link, a page its first one doesn't link, or a picture that's missing or that no page shows.
 
 The server reads the guide when it starts, so restart it to see an edit in the app. The image copies `docs/guide/` in (the Dockerfile).

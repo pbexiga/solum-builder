@@ -7,7 +7,7 @@ namespace player {
 namespace {
 
 const juce::String kRepo = "https://github.com/pbexiga/solum-builder";
-constexpr int kAboutWide = 800, kAboutHigh = 564, kEdge = 24, kLogo = 124, kText = 176;
+constexpr int kAboutWide = 800, kAboutHigh = 578, kEdge = 24, kLogo = 124, kText = 176;
 constexpr int kKeysTop = 270, kKeyHigh = 23, kFootTop = 466;
 
 juce::String engineVersion() {
@@ -52,6 +52,8 @@ About::About()
   for (const Listed &each : listedKeys()) keys_.push_back(row(each.keys, std::make_unique<Words>(each.does)));
   for (const Row &each : keys_) each.name->tint(Theme::kText);
   answer("Close", true, [this] { cancel(); });
+  const juce::String guide = kRepo + "/blob/main/docs/player-guide/README.md";
+  answer("Guide", false, [guide] { juce::URL(guide).launchInDefaultBrowser(); }).setTooltip("Opens in your browser: " + guide);
 }
 
 About::~About() = default;

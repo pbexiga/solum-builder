@@ -14,6 +14,7 @@ from solum.manual import (
 )
 
 GUIDE = Path(__file__).parents[2] / "docs" / "guide"
+PLAYER_GUIDE = GUIDE.parent / "player-guide"
 
 PAGE = """# Drawing a circuit
 
@@ -179,6 +180,39 @@ def test_every_picture_the_guide_names_is_there() -> None:
     assert named, "the guide names no pictures"
     missing = sorted(n for n in named if not (GUIDE / n).is_file())
     assert not missing, f"run scripts/guide_shots.py: missing {missing}"
+
+
+def github_anchor(heading: str) -> str:
+    """A heading's id as GitHub makes it: punctuation goes, each space is a hyphen."""
+    import re
+
+    return re.sub(r"[^\w\- ]", "", heading.lower()).replace(" ", "-")
+
+
+def test_the_players_guide_has_every_page_picture_and_link() -> None:
+    """docs/player-guide/, which is read on GitHub (D-1082)."""
+    import re
+
+    pages = {f.name: f.read_text() for f in PLAYER_GUIDE.glob("*.md")}
+    anchors = {
+        name: {github_anchor(h) for h in re.findall(r"^#+ (.+)$", text, re.M)}
+        for name, text in pages.items()
+    }
+    linked, shown = set(), set()
+    for name, text in pages.items():
+        for target in re.findall(r"\]\(([^)]+)\)", text):
+            if target.startswith("https://"):
+                continue
+            file, _, anchor = target.partition("#")
+            assert (PLAYER_GUIDE / file).exists(), f"{name}: no {file}"
+            if file.startswith("img/"):
+                shown.add(file.removeprefix("img/"))
+            elif anchor:
+                assert anchor in anchors[file or name], f"{name}: no heading {target}"
+            if name == "README.md":
+                linked.add(file)
+    assert set(pages) - {"README.md"} <= linked, "the first page links every page"
+    assert {f.name for f in (PLAYER_GUIDE / "img").iterdir()} == shown
 
 
 def test_whats_included_lists_every_starter_and_core_block() -> None:

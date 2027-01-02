@@ -1,6 +1,6 @@
 # Maintaining solum-player
 
-For people working on the player's code. How to play it is in its guide (`docs/player-guide/`); building it in two lines, and what each file in `src/` is, are in [`player/README.md`](../README.md).
+For people working on the player's code. How to play it is in [its guide](../../solum-player/README.md); building it in two lines, and what each file in `src/` is, are in [`player/README.md`](../../../player/README.md).
 
 | Page | Read it when |
 |---|---|
@@ -15,7 +15,7 @@ For people working on the player's code. How to play it is in its guide (`docs/p
 
 Two formats and one piece of reasoning have pages of their own: [the `.solum` file](solum-file.md), [the `.solumpreset` file](solumpreset-file.md), [why pedals in a row share one oversampling](oversampling.md).
 
-**The reasons are numbered.** D-1046 and the like are in [`docs/DECISIONS.md`](../../docs/DECISIONS.md), each with what was measured and what was turned down. These pages give the short reason and the number. Where the two disagree, DECISIONS.md is right and the page needs mending.
+**The reasons are numbered.** D-1046 and the like are in [`docs/DECISIONS.md`](../../DECISIONS.md), each with what was measured and what was turned down. These pages give the short reason and the number. Where the two disagree, DECISIONS.md is right and the page needs mending.
 
 ## The rules that hold everywhere
 

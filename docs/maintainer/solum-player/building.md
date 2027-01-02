@@ -9,7 +9,7 @@ On Linux it builds in a container (`player/Containerfile`), on a Mac straight on
 | JUCE | `player/build.sh`, with its checksum | AGPL-3.0, as we are |
 | NeuralAmpModelerCore | `player/build.sh`, with its checksum | MIT |
 | Eigen | `engine/build.sh`: both use the one copy | MPL-2.0 |
-| The fonts and the logo | `web/`, the builder's own | [TRADEMARKS.md](../../TRADEMARKS.md) |
+| The fonts and the logo | `web/`, the builder's own | [TRADEMARKS.md](../../../TRADEMARKS.md) |
 
 **Why JUCE:** one source for the window, Core Audio, ALSA, JACK, and later a plugin and ASIO. Its plugin wrapper isn't used for the app, as that window can't open files or show the interface's level (D-1019).
 

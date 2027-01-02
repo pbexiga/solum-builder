@@ -4,6 +4,7 @@
 #include <optional>
 #include <stdexcept>
 
+#include "about.h"
 #include "calm.h"
 #include "pedal_file.h"
 #include "quality.h"
@@ -151,6 +152,7 @@ Main::Main(juce::PropertiesFile &settings, Sound &sound, juce::AudioDeviceManage
   addAndMakeVisible(all_);
   for (juce::Component *part : std::initializer_list<juce::Component *>{&name_, &save_, &tune_, &global_, &card_, &advanced_, &parts_}) all_.addAndMakeVisible(part);
   for (juce::Component *part : std::initializer_list<juce::Component *>{&chain_, &views_, &under_, &panel_, &amp_, &cab_, &volume_, &status_}) parts_.addAndMakeVisible(part);
+  parts_.addMouseListener(this, true);
   under_.setVisible(false);
   showLive();
   all_.addChildComponent(glass_);
@@ -902,7 +904,14 @@ void Main::openAdvanced() {
   });
   sheet->hang({juce::roundToInt(kEdge), juce::roundToInt(kTop)});
   sheet->cancelled = [this] { presets_.sheets.close(advancedOpen_); };
+  sheet->askedAbout = [this] { openAbout(); };
   advancedOpen_ = sheet.get();
+  presets_.sheets.show(std::move(sheet));
+}
+
+void Main::openAbout() {
+  auto sheet = std::make_unique<About>();
+  sheet->cancelled = [this] { presets_.sheets.closeLast(); };
   presets_.sheets.show(std::move(sheet));
 }
 
@@ -992,6 +1001,12 @@ void Main::change(const std::function<void(Rig &)> &how) {
   } catch (const std::runtime_error &why) {
     presets_.sheets.tell("That didn't work", why.what());
   }
+}
+
+void Main::switchOver(int id) {
+  const Entry *its = rig().find(id);
+  if (its == nullptr || its->problem.isNotEmpty()) return;
+  change([id, on = !its->on](Rig &rig) { rig.switchOn(id, on); });
 }
 
 void Main::attempt(const std::function<void(Rig &)> &how) {
@@ -1174,11 +1189,21 @@ void Main::chooseFiles(const Wanted &wanted, std::function<void(const juce::Arra
                         });
 }
 
-bool Main::keyPressed(const juce::KeyPress &key) {
-  if (key.isKeyCode(juce::KeyPress::escapeKey)) {  // what's open closes first, by itself
-    for (const juce::Component *over : overs())
-      if (isOpen(*over)) return false;
-    if (marked() == kNothing) return false;
+// What the keyboard was on is let go of by the mouse, so that the keys are the window's again: a knob
+// that was dragged isn't turned by them.
+void Main::mouseDown(const juce::MouseEvent &) {
+  if (dynamic_cast<juce::TextEditor *>(getCurrentlyFocusedComponent()) == nullptr) unfocusAllComponents();
+}
+
+bool Main::keyStateChanged(bool down) {
+  if (!down) held_ = {};
+  return false;
+}
+
+// With a window open the keys are that window's; one that opens by a key closes by it too.
+bool Main::keyPressed(const juce::KeyPress &press) {
+  if (press.isKeyCode(juce::KeyPress::escapeKey)) {  // what's open closes first, by itself
+    if (over() != nullptr || marked() == kNothing) return false;
     if (expanded()) {
       expand(false);
       return true;
@@ -1188,9 +1213,54 @@ bool Main::keyPressed(const juce::KeyPress &key) {
     refresh();
     return true;
   }
-  if (key != juce::KeyPress('s', juce::ModifierKeys::commandModifier, 0) || presets_.sheets.any()) return false;
-  if (save_.isEnabled()) presets_.save();
+  const std::optional<Key> key = keyOf(press);
+  const bool typing = dynamic_cast<juce::TextEditor *>(getCurrentlyFocusedComponent()) != nullptr;
+  if (!key || (typing && !press.getModifiers().isCommandDown())) return false;
+  if (const juce::Component *open = over()) {
+    using Does = Key::Does;
+    const juce::Component *its = key->does == Does::tuner ? static_cast<juce::Component *>(&tuner_) : key->does == Does::globalEq ? &globalEq_
+                                 : key->does == Does::add ? static_cast<juce::Component *>(&adding_) : key->does == Does::presets ? &presets_.list : nullptr;
+    if (open != its) return false;
+  }
+  if (std::exchange(held_, press) == press && !key->again()) return true;
+  does(*key);
   return true;
+}
+
+void Main::does(const Key &key) {
+  using Does = Key::Does;
+  switch (key.does) {
+    case Does::before: return walk(-1);
+    case Does::next: return walk(1);
+    case Does::block:
+      if (key.block == 0) open(kGuitar);
+      else if (const auto k = static_cast<size_t>(key.block); k <= rig().blocks().size()) open(rig().blocks()[k - 1].id);
+      return;
+    case Does::bypass: return switchOver(marked());
+    case Does::mute: return setMute(!muted());
+    case Does::tuner: return tuner_.open(!tuner_.isVisible());
+    case Does::globalEq: return globalEq_.open(!globalEq_.isVisible());
+    case Does::add: return toggleAdd();
+    case Does::library: return presets_.openLibrary();
+    case Does::presets: return presets_.toggleList();
+    case Does::presetBefore: return presets_.step(-1);
+    case Does::presetNext: return presets_.step(1);
+    case Does::newPreset: return presets_.newPreset();
+    case Does::save:
+      if (save_.isEnabled()) presets_.save();
+      return;
+    case Does::saveAs: return presets_.saveAs();
+  }
+}
+
+// The guitar is the first of them, and where it begins when nothing is chosen.
+void Main::walk(int way) {
+  std::vector<int> all{kGuitar};
+  for (const Entry &each : rig().blocks()) all.push_back(each.id);
+  const auto at = std::find(all.begin(), all.end(), marked());
+  if (at == all.end()) return open(kGuitar);
+  const auto many = static_cast<int>(all.size());
+  open(all[static_cast<size_t>((static_cast<int>(at - all.begin()) + way + many) % many)]);
 }
 
 // ---- files dragged in ----

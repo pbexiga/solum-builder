@@ -51,7 +51,7 @@ juce_add_binary_data(player-look NAMESPACE LookData HEADER_NAME LookData.h SOURC
   data/themes/classic.png data/themes/backline.png data/themes/river.png)
 foreach(app solum-player solum-player-look)
   target_sources(${app} PRIVATE
-    src/add_block.cpp src/advanced.cpp src/art.cpp src/boxes.cpp src/built_in.cpp src/card_choices.cpp src/cards.cpp src/chain_bar.cpp src/delay.cpp src/delay_card.cpp src/backline.cpp src/eq_screen.cpp src/gate_card.cpp src/glass.cpp src/global_eq.cpp src/in_out.cpp src/layout.cpp src/learner.cpp src/library.cpp
+    src/about.cpp src/add_block.cpp src/advanced.cpp src/art.cpp src/boxes.cpp src/built_in.cpp src/card_choices.cpp src/cards.cpp src/chain_bar.cpp src/delay.cpp src/delay_card.cpp src/backline.cpp src/eq_screen.cpp src/gate_card.cpp src/glass.cpp src/global_eq.cpp src/in_out.cpp src/keys.cpp src/layout.cpp src/learner.cpp src/library.cpp
     src/library_window.cpp src/pick_block.cpp src/shelf_list.cpp
     src/lost_files.cpp src/out_meter.cpp src/panel.cpp src/passed_on.cpp src/passing.cpp src/preset_list.cpp src/presets.cpp src/river.cpp src/session.cpp src/sheets.cpp src/sound.cpp
     src/sound_card.cpp src/spectrum.cpp src/theme.cpp src/themes.cpp src/tuner.cpp src/views.cpp src/widgets.cpp src/window.cpp

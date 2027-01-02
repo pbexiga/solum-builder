@@ -15,6 +15,7 @@
 #include "desk.h"
 #include "glass.h"
 #include "howls.h"
+#include "keys.h"
 #include "global_eq.h"
 #include "panel.h"
 #include "passing.h"
@@ -74,7 +75,7 @@ class Main : public juce::Component, public Lit, public juce::FileDragAndDropTar
   ~Main() override;
 
   void leave(std::function<void()> then) { presets_.leave(std::move(then)); }  // asks first, when something isn't saved
-  void lookAgain() { presets_.lookAgain(); }  // the window is in front again
+  void lookAgain() { held_ = {}; presets_.lookAgain(); }  // the window is in front again
 
   void wear(std::unique_ptr<Theme> theme);  // the whole window looks like that from now on
 
@@ -82,6 +83,8 @@ class Main : public juce::Component, public Lit, public juce::FileDragAndDropTar
   void resized() override;
   void paint(juce::Graphics &g) override;
   bool keyPressed(const juce::KeyPress &key) override;
+  bool keyStateChanged(bool down) override;
+  void mouseDown(const juce::MouseEvent &) override;  // on any part under the top bar too
   void refresh();  // every part shows the rig as it is
 
   bool isInterestedInFileDrag(const juce::StringArray &files) override;
@@ -144,11 +147,15 @@ class Main : public juce::Component, public Lit, public juce::FileDragAndDropTar
   void cover();  // what's behind the window that's in front, if one is
   void drawBehind(juce::Graphics &g);
   bool isOpen(const juce::Component &over) const { return &over == &adding_ ? adding_.isOpen() : over.isVisible(); }
+  const juce::Component *over() { for (const juce::Component *each : overs()) if (isOpen(*each)) return each; return nullptr; }  // the window that's open
   std::array<juce::Component *, 6> overs() { return {&adding_, &delay_, &globalEq_, &tuner_, &presets_.list, &presets_.sheets}; }
   void openSoundCard();
   void closeSoundCard();
   void light(juce::TextButton &button, bool open);  // while what hangs from it is open
   void openAdvanced();
+  void openAbout();
+  void does(const Key &key);
+  void walk(int way);  // the block before or after the one chosen
   void lookAtLoad();  // says so when it was too much, and when it no longer is
   void sayTooMuch();
   void guard();  // mutes a microphone that would hear the speakers, until the person says so
@@ -167,6 +174,7 @@ class Main : public juce::Component, public Lit, public juce::FileDragAndDropTar
   void turn(int id, size_t control, double place) override;
   void change(const std::function<void(Rig &)> &how) override;
   void attempt(const std::function<void(Rig &)> &how) override;
+  void switchOver(int id) override;
   int open() const override { return open_; }
   int marked() const override { return letGo_ ? kNothing : open_; }
   void open(int id) override;
@@ -193,6 +201,7 @@ class Main : public juce::Component, public Lit, public juce::FileDragAndDropTar
   Sound &sound_;
   std::unique_ptr<Cards> cards_;  // none: no sound
   std::unique_ptr<Theme> theme_;
+  juce::KeyPress held_;  // the key that's down, if it did something
   bool letGo_ = false;  // nothing is chosen
   int open_ = kNothing;
   int shown_ = kNothing;  // in the panel: the last pedal, built-in block or guitar opened

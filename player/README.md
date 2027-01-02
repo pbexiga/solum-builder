@@ -27,7 +27,7 @@ puts `solum-player` in `build/player/` (`solum-player.app` on a Mac). On Linux i
 
 **Your guitar** is the first circle in the chain. *Buffered*, it goes in as it comes. Choose the pickup you have and the first pedal that's on loads it, as a fuzz does; the circle is then your guitar's volume: drag it, or click it for the pickup. A pedal that reacts to this says so under its name: *Buffered input*, or *Loads the guitar*.
 
-**Presets.** **Save**, at the top, keeps the whole chain under a name: its pedals, amp and cab, how they're set, the guitar and Volume. The name opens your presets; type to find one. *changed* beside it means something isn't saved, and the player asks before you lose it. Ctrl+S (Cmd+S) saves too. The last preset opens at the start.
+**Presets.** **Save**, at the top, keeps the whole chain under a name: its pedals, amp and cab, how they're set, the guitar and Volume. The name opens your presets; type to find one. *changed* beside it means something isn't saved, and the player asks before you lose it. Ctrl+S (Cmd+S) saves too, and Page Up and Page Down go from one to the next. The last preset opens at the start.
 - **Drag a file in** from your files: a preset opens; a pedal goes where you let it go, or takes the place of the one under it.
 - **Seamless preset changes**, in *Advanced*, takes away the short dip between two. A compressor or a fuzz may take a moment to find its level.
 
@@ -52,6 +52,8 @@ A preset has everything in it, so it opens on any computer with solum-player.
 ## The chain and the pedals
 
 **The chain.** Click a block to open it. **Double click to bypass it**, or to switch it on again. Drag it to move it. Two pedals of the same name have what's in their brackets too. A right click has the rest: *Bypass*, *Replace...*, *Duplicate*, *Remove*; so have the three dots in its panel.
+
+**Keys.** Left and right go along the chain, 1 to 8 choose a block by its place (with Ctrl, 9 to 16), 0 the guitar, and Space bypasses the one you chose. M mutes, T is the tuner, A adds a block. *About*, in *Advanced*, has them all. With a window open they do nothing behind it. They only work in the player, and none of them turns a knob: for playing hands-free there will be MIDI.
 
 **A pedal's panel.** Drag a knob up or down, turn the wheel over it, click its figure to type one, or double click to put it back. Past ten knobs and switches there are pages, at the top right. **Esc** lets go of the block you chose, so nothing stands out while you play; the scope and the spectrum stay with it. Click a block to choose it again.
 - **The footswitch** is the bypass drawn in the circuit when it has one, and the small words say so. Otherwise it's the player's: *true*, or *buffered*, chosen in the three dots. Which one that is, `solum live` asks you when it writes the file: the footswitch called *Bypass* unless you say another, or none.
@@ -160,6 +162,8 @@ A preset has everything in it, so it opens on any computer with solum-player.
 | `delay_card` | the left of the delay's card: Time, Note and *Listen* |
 | `learner` | the button *Listen*, the gate's and the delay's |
 | `advanced` | the window behind *Advanced* |
+| `about` | the window behind *About*, in there: the version, the keys, the licence |
+| `keys` | what each key does, and the list of them |
 | `lost_files` | the window about files that are missing |
 | `chain_bar`, `panel`, `boxes` | the chain; the open pedal, EQ or guitar; the amp's and the cab's boxes and Volume |
 | `add_block` | the boxes of what can be added: in the window under the +, in an empty player, and the pedal's alone when only that is missing |

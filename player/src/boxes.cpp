@@ -176,7 +176,7 @@ void Box::paint(juce::Graphics &g) {
   const Area all = getLocalBounds().toFloat();
   const juce::String word = kind_ == Kind::amp ? "Amp" : "Cab";
   const bool wrong = block != nullptr && block->problem.isNotEmpty();
-  drawGround(g);
+  paintGround(g);
   if (block == nullptr) {
     theme.write(g, (desk_.rig().global() ? "No global " : "No ") + word.toLowerCase(), theme.title(19, false), Theme::kText2, 24, 36, 300);
     theme.write(g, kind_ == Kind::amp ? "A NAM capture (.nam)" : "An impulse response (.wav)", theme.text(12), Theme::kText2, 24, 64, 340);
@@ -245,7 +245,7 @@ void VolumeBox::drawGround(juce::Graphics &g) {
 
 void VolumeBox::paint(juce::Graphics &g) {
   const Theme &theme = themeOf(*this);
-  drawGround(g);
+  paintGround(g);
   theme.write(g, "Amp and cab", theme.text(12), Theme::kText2, 20, 25, 100);
   theme.split(g, {0, 42, static_cast<float>(getWidth()), 1});
 }

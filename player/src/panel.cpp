@@ -629,7 +629,7 @@ void Panel::paint(juce::Graphics &g) {
   const bool muted = desk_.rig().muted(id_);
   const Area all = getLocalBounds().toFloat();
   const bool wrong = block != nullptr && (block->problem.isNotEmpty() || muted);
-  drawGround(g);
+  paintGround(g);
   if (id_ == kGuitar) return paintGuitar(g);
   if (block == nullptr) return paintNothing(g);
 

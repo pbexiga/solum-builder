@@ -169,7 +169,7 @@ A preset has everything in it, so it opens on any computer with solum-player.
 | `in_out`, `out_meter` | the In and Out of a card, lying down or upright; the main out's meter, beside Volume (D-1052), and the guitar's in *Sound card* (D-1057) |
 | `views` | the scope and the spectrum: what each shows, their grids, closing to a bar (D-1053) |
 | `tape.h`, `spectrum` | the sound as it was a moment ago, copied for them; how loud it is at each frequency, and its held peaks |
-| `widgets` | a knob, a fader, the drawn switches, a rotary's stepped knob, a footswitch, the pages' pill, a button that can be held, a part that moves with the sound (`Moving`) |
+| `widgets` | a knob, a fader, the drawn switches, a rotary's stepped knob, a footswitch, the pages' pill, a button that can be held, a part that moves with the sound (`Moving`), the picture of what stands still behind it (`Still`, D-1077) |
 | `theme`, `art` | every colour, letter and shape, and how long things take to open: another theme is another one of these, and a part asks the one it's drawn in (D-1063); a type's colour, art and icon |
 | `backline` | the second theme: painted boxes with sides, in a dark opening, worn by the road (D-1067); what a theme may add to a box: `worn`, `beam`, `shadow`, `sides`, `swollen` |
 | `river` | the third theme: the block in use and its tile are one shape, the boxes pressed into a canvas with the open block's art, buttons as ink, the chain's lines the sound itself (D-1070 to D-1072, D-1074); `passed_on`: how loud it is after each block, for those (D-1075); what a theme may do with the ground: `ground`, `outline`, `hanging`, `clear`, `wires` |

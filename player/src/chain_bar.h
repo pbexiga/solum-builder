@@ -76,6 +76,7 @@ class ChainBar : public juce::Component, private juce::Timer {
   int pointed_ = 0;  // the block pointed out
   double since_ = 0, swells_ = 0;  // when, and how far through it is, 0 to 1
   bool clips_ = false;
+  bool moves() const;  // the lines do
   bool live_ = false;
   PassedOn passes_;  // how loud it is between two tiles
   int marked_ = kNothing;  // the one the mark is at, or on its way to (D-1068)

@@ -16,8 +16,7 @@ double now() { return juce::Time::getMillisecondCounterHiRes() / 1000; }
 }  // namespace
 
 juce::Image photographed(juce::Component &what, juce::Rectangle<int> in, const juce::Component &like) {
-  const juce::ComponentPeer *peer = like.getPeer();
-  const auto scale = static_cast<float>(peer == nullptr ? 1 : peer->getPlatformScaleFactor()) * juce::Component::getApproximateScaleFactorForComponent(&like);
+  const float scale = screenScale(like) * juce::Component::getApproximateScaleFactorForComponent(&like);
   return what.createComponentSnapshot(in, true, scale);
 }
 

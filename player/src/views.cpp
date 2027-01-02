@@ -114,7 +114,7 @@ void View::drawGround(juce::Graphics &g) {
 
 void View::paint(juce::Graphics &g) {
   const Theme &theme = themeOf(*this);
-  drawGround(g);
+  paintGround(g);
   theme.write(g, getName().toUpperCase(), theme.title(13, false).withExtraKerningFactor(.08f), open_ ? Theme::kText : Theme::kText2, kSide, 26, 100);
   if (way_ <= 0 || area().getHeight() < 20) return;
   if (seen_.says.isNotEmpty())

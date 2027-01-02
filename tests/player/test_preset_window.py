@@ -474,6 +474,11 @@ def test_on_global_a_preset_without_an_amp_is_asked_about_once(
     assert "Add it" not in me.buttons() and "Add" in me.buttons()  # the card's
     said = me.start("--press=Add the global amp")
     assert said["heard"] == ["Ibanez TS808 Tube Screamer", "global Tweed"]
+    out = ["--pick=Take out of this preset", "--menu=Tweed"]
+    said = me.start("--press=Add the global amp", *out)
+    assert said["heard"] == ["Ibanez TS808 Tube Screamer"] and kinds(said) == ["pedal"]
+    said = me.start("--press=Add the global amp")  # it's still the global one
+    assert said["heard"] == ["Ibanez TS808 Tube Screamer", "global Tweed"]
 
 
 def test_a_pedal_thats_too_new_says_where_to_get_the_latest(

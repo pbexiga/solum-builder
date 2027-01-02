@@ -14,7 +14,7 @@ from solum.manual import (
 )
 
 GUIDE = Path(__file__).parents[2] / "docs" / "guide"
-PLAYER_GUIDE = GUIDE.parent / "player-guide"
+PLAYER_GUIDE = GUIDE.parent / "solum-player"
 
 PAGE = """# Drawing a circuit
 
@@ -189,8 +189,27 @@ def github_anchor(heading: str) -> str:
     return re.sub(r"[^\w\- ]", "", heading.lower()).replace(" ", "-")
 
 
+def test_the_apps_other_pages_link_to_what_is_there() -> None:
+    """Solum Player's, solum-engine's and the maintainers' pages (D-1083), by GitHub's anchors."""
+    import re
+
+    root = GUIDE.parents[1]
+    folders = ("docs/solum-player", "docs/solum-engine", "docs/maintainer")
+    pages = [f for folder in folders for f in (root / folder).rglob("*.md")]
+    for page in [*pages, root / "engine" / "README.md", root / "player" / "README.md"]:
+        for target in re.findall(r"\]\(([^)\s]+)\)", page.read_text()):
+            if target.startswith("https://"):
+                continue
+            file, _, anchor = target.partition("#")
+            there = page.parent / file if file else page
+            assert there.exists(), f"{page.relative_to(root)}: no {target}"
+            if anchor:
+                headings = re.findall(r"^#+ (.+)$", there.read_text(), re.M)
+                assert anchor in map(github_anchor, headings), f"{page.name}: no heading {target}"
+
+
 def test_the_players_guide_has_every_page_picture_and_link() -> None:
-    """docs/player-guide/, which is read on GitHub (D-1082)."""
+    """docs/solum-player/, which is read on GitHub (D-1082)."""
     import re
 
     pages = {f.name: f.read_text() for f in PLAYER_GUIDE.glob("*.md")}

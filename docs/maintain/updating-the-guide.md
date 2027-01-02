@@ -24,7 +24,7 @@ After a screen changes, make its picture again and look at it before committing.
 
 ## Solum Player's guide
 
-`docs/player-guide/` is a guide of its own, for people who play (D-1082). It's read on GitHub: *About* → *Guide* in the player opens it on `main`, and the builder doesn't show it. The same rules hold, with these differences:
+`docs/solum-player/` is a guide of its own, for people who play (D-1082). It's read on GitHub: *About* → *Guide* in the player opens it on `main`, and the builder doesn't show it. The same rules hold, with these differences:
 
 - Its pictures, in Classic, are made by `scripts/player_shots.py`, which has the real window draw itself with no screen. Run `make player` first, then `make run CMD="python scripts/player_shots.py [names]"`. A new one is a line in `SHOTS`, with the part of the window it shows.
 - Its links go by GitHub's anchors, so a heading may have punctuation.

@@ -10,13 +10,13 @@ puts `solum-player` in `build/player/` (`solum-player.app` on a Mac). On Linux i
 
 ## Playing it
 
-**[Solum Player guide](../docs/player-guide/README.md)**: the sound card, the chain, pedals and the guitar, presets, and what to do when something is wrong. *Advanced* → *About* → *Guide* opens it.
+**[Solum Player guide](../docs/solum-player/README.md)**: the sound card, the chain, pedals and the guitar, presets, and what to do when something is wrong. *Advanced* → *About* → *Guide* opens it.
 
 ## A pedal's file
 
     solum live my-pedal.json --player my-pedal.solum
 
-writes it, from the app's image or wherever `solum` runs. What's in it: [solum-file.md](docs/solum-file.md).
+writes it, from the app's image or wherever `solum` runs. What's in it: [solum-file.md](../docs/maintainer/solum-player/solum-file.md).
 
 - **The bypass.** With a footswitch in the circuit it asks which one is the pedal's bypass, and suggests the one called *Bypass*. When neither of its positions is called *Bypassed* it asks in which the pedal is bypassed too, and suggests the one where the circuit lets the sound through unchanged. `--bypass SW2`, or `--bypass none`, answers beforehand, with the position it would have suggested.
 - **Its power is on:** cables in, and a battery's switch on and left out of the player. It says so when that changes anything.
@@ -28,14 +28,14 @@ writes it, from the app's image or wherever `solum` runs. What's in it: [solum-f
 | File in `src/` | What |
 |---|---|
 | `rig` | the guitar, the blocks and how they're set: what a window, a preset or a plugin works with (D-1025) |
-| `preset`, `source.h` | the `.solumpreset` file ([its shape](docs/solumpreset-file.md)), and finding the files that aren't in one (D-1028) |
+| `preset`, `source.h` | the `.solumpreset` file ([its shape](../docs/maintainer/solum-player/solumpreset-file.md)), and finding the files that aren't in one (D-1028) |
 | `library`, `shelf.h` | one shelf of the library, a folder of presets, pedals, amps or cabs: groups, stars, renaming, moving, the trash (D-1031, D-1033); what the four are called |
 | `session` | which preset is playing, and whether something in it isn't saved |
-| `chain` | plays them: the sound card's samples to volts, the blocks in order, each fading as it comes and goes, the volume; and where pedals in a row are played at twice the rate ([why](docs/oversampling.md)) |
+| `chain` | plays them: the sound card's samples to volts, the blocks in order, each fading as it comes and goes, the volume; and where pedals in a row are played at twice the rate ([why](../docs/maintainer/solum-player/oversampling.md)) |
 | `doubler` | the way up to twice the rate and back, by solum-engine's filters (D-1046) |
 | `block.h` | what a block is |
 | `pedal` | solum-engine with its knobs gliding, its switches thrown and its warp filter |
-| `pedal_file`, `control`, `json.h` | the `.solum` file ([its shape](docs/solum-file.md)); a knob or a switch and its resistors |
+| `pedal_file`, `control`, `json.h` | the `.solum` file ([its shape](../docs/maintainer/solum-player/solum-file.md)); a knob or a switch and its resistors |
 | `guitar` | the guitars offered, from `data/guitar.json` |
 | `amp` | a NAM capture, through NAM's own C++ core |
 | `cab`, `wav` | an impulse response at unit energy; reading WAVs and changing their rate |

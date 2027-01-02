@@ -101,7 +101,7 @@ The project is built in sessions, mostly by an AI agent, with a person deciding 
 | [`docs/specs/`](../specs/) | The specs of what has been built: [the original](../specs/ORIGINAL-SPEC.md) and one per feature added since. For consulting (DECISIONS.md wins where they differ). |
 | [`docs/DESIGN.md`](../DESIGN.md) | The look: brand, colours, type. |
 | [`docs/guide/`](../guide/README.md) | The users' guide, also shown in the app. |
-| [`docs/player-guide/`](../player-guide/README.md) | Solum Player's guide, read on GitHub. |
+| [`docs/solum-player/`](../solum-player/README.md) | Solum Player's guide, read on GitHub. |
 
 ## Maintainers' how-tos
 

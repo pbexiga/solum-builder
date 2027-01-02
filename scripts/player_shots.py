@@ -1,4 +1,4 @@
-"""solum-player's guide's pictures (docs/player-guide/img/), taken of the real window by
+"""solum-player's guide's pictures (docs/solum-player/img/), taken of the real window by
 `solum-player-look`, with no screen and no sound card: a made-up card plays a made-up chord.
 
 Usage (from the repo's top folder, after `make player`, in the dev container):
@@ -30,7 +30,7 @@ from tests.player.playing import CAPTURES, ROOT, cab
 
 LOOK = ROOT / "build" / "player" / "solum-player-look"
 PEDALS = ROOT / "build" / "player" / "pedals"
-OUT = ROOT / "docs" / "player-guide" / "img"
+OUT = ROOT / "docs" / "solum-player" / "img"
 WIDE, HIGH = 1280, 780
 WIDEST = 1600  # of a picture as it's kept; the window is taken at twice its size
 AMP, CAB = "Plexi crunch.nam", "4x12 V30.wav"

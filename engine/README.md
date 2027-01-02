@@ -4,8 +4,8 @@ Plays a drawn circuit in real time: volts in, volts out, a block at a time. It t
 
 It knows nothing of Solum's circuit files, Python, browsers, plugins, sound cards or threads, and depends on nothing else in this repository. NAM amps, cabs and chains belong to the app around it (D-1003).
 
-- [How it works](docs/how-it-works.md): the method, the technologies, the decisions worth knowing, the limits.
-- [Using it in your own application](docs/using-it.md): building, an example, what to get right.
+- [How it works](../docs/maintainer/solum-engine/how-it-works.md): the method, the technologies, the decisions worth knowing, the limits.
+- [Using it in your own application](../docs/solum-engine/using-it.md): building, an example, what to get right.
 - `solum_engine.h`: the whole interface, plain C.
 - `build.sh PREFIX WORKDIR`: builds it (a C++20 compiler, `curl` and `tar`; it fetches Eigen, pinned). The Docker image and `make mac-app` run this script. `build.sh PREFIX WORKDIR wasm` makes `solum-engine.wasm` for browsers instead, and needs Emscripten's `em++`. After a change here run `make dev-image`: a test fails until the library matches the source.
 - `src/`, in the order the work goes:
@@ -34,11 +34,11 @@ Name every node you may want to listen to when you make the engine, and choose w
 
 On x86-64 there are two libraries: `libsolum-engine` runs on any processor, `libsolum-engine-v3` needs AVX2 and costs about 0.4 times as much. Load the first, ask `solum_engine_best_build`, and load the other if it says `x86-64-v3`. They play the same.
 
-**Light mode**, for slower computers and long chains, is `SOLUM_ENGINE_LIGHT` as the `oversampling` of both the engine and its warp filter's designer: about 0.6 times the cost, no delay, and more false tones on loud high notes ([what it gives up](docs/how-it-works.md#light-mode)).
+**Light mode**, for slower computers and long chains, is `SOLUM_ENGINE_LIGHT` as the `oversampling` of both the engine and its warp filter's designer: about 0.6 times the cost, no delay, and more false tones on loud high notes ([what it gives up](../docs/maintainer/solum-engine/how-it-works.md#light-mode)).
 
-**Low latency** is `SOLUM_ENGINE_LOW_LATENCY` in the same place: normal mode with 0.06 ms of delay at 48 kHz instead of 0.65, at the same cost ([what it gives up](docs/how-it-works.md#low-latency)).
+**Low latency** is `SOLUM_ENGINE_LOW_LATENCY` in the same place: normal mode with 0.06 ms of delay at 48 kHz instead of 0.65, at the same cost ([what it gives up](../docs/maintainer/solum-engine/how-it-works.md#low-latency)).
 
-**Several circuits in a row** can share one oversampling: go up with `solum_engine_resampler_up`, play engines made at twice the rate, and come down with `solum_engine_resampler_down`. One delay for all of them, and truer after a hard fuzz ([why](docs/how-it-works.md#low-latency)).
+**Several circuits in a row** can share one oversampling: go up with `solum_engine_resampler_up`, play engines made at twice the rate, and come down with `solum_engine_resampler_down`. One delay for all of them, and truer after a hard fuzz ([why](../docs/maintainer/solum-engine/how-it-works.md#low-latency)).
 
 When the engine has muted a circuit, `solum_engine_trouble` names the element it gave up on.
 

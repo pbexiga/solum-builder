@@ -52,7 +52,7 @@ About::About()
   for (const Listed &each : listedKeys()) keys_.push_back(row(each.keys, std::make_unique<Words>(each.does)));
   for (const Row &each : keys_) each.name->tint(Theme::kText);
   answer("Close", true, [this] { cancel(); });
-  const juce::String guide = kRepo + "/blob/main/docs/player-guide/README.md";
+  const juce::String guide = kRepo + "/blob/main/docs/solum-player/README.md";
   answer("Guide", false, [guide] { juce::URL(guide).launchInDefaultBrowser(); }).setTooltip("Opens in your browser: " + guide);
 }
 

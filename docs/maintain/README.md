@@ -116,6 +116,7 @@ In this folder:
 | [Adding a core block](add-a-block.md) | adding a block to the core library |
 | [Branches and versions](branches.md) | starting a branch or opening a pull request: `main` is version 1, `v2` the next |
 | [Releasing a version](release.md) | cutting a version |
+| [Maintaining the player and the engine](../maintainer/README.md) | changing `player/` or `engine/`: how each is put together, and why it is as it is |
 | [Building the Mac app](mac-app.md) | making `Solum Builder.app`, or updating what its build pins |
 
 ## Working with an AI agent

@@ -116,7 +116,7 @@ void Box::build(const Entry *block) {
       desk_.change([id, on = !now->on](Rig &rig) { rig.switchOn(id, on); });
   };
   addAndMakeVisible(*on_);
-  levels_ = std::make_unique<InOut>(amp ? "The line over In is the most this capture was made for, moved by Input: past it, it may not sound as the amp would."
+  levels_ = std::make_unique<InOut>(amp ? "In is after Input, as the capture gets it. Its line is the most this capture was made for: past it, it may not sound as the amp would."
                                         : "The line is where the sound card is full with Volume at 0 dB.");
   addAndMakeVisible(*levels_);
   dots_ = std::make_unique<Dots>();
@@ -148,7 +148,7 @@ void Box::resized() {
 
 void Box::showLevels(const Meters &meters) {
   if (const Entry *block = its(); block != nullptr && levels_ != nullptr)
-    levels_->show(meters.blocks[kind_ == Kind::amp ? Meters::amp : Meters::cab], desk_.rig().most(block->id));
+    levels_->show(meters.blocks[kind_ == Kind::amp ? Meters::amp : Meters::cab], desk_.rig().most(block->id), desk_.rig().trimmed(block->id));
 }
 
 void Box::mouseDown(const juce::MouseEvent &e) {
@@ -165,7 +165,7 @@ void Box::drawGround(juce::Graphics &g) {
   const Area all = getLocalBounds().toFloat();
   const bool wrong = block != nullptr && block->problem.isNotEmpty();
   theme.panel(g, all, aimed_ ? Theme::kHigh : wrong ? Theme::kWarning : block != nullptr && theme.manner.rises == 0 && desk_.marked() == block->id ? Theme::kAccent : Theme::kLine);
-  if (block == nullptr) return;
+  if (block == nullptr) return theme.worn(g, all, {kind_ == Kind::amp ? 4u : 5u});
   theme.worn(g, all, {ownMark(desk_.rig(), *block), wrong ? juce::Point<float>() : juce::Point<float>(all.getWidth() - (kind_ == Kind::amp ? kFoot : kCabFoot), 93)});
   shadows(g, *this);
 }

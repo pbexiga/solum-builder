@@ -91,7 +91,7 @@ class Theme : public juce::LookAndFeel_V4 {
   static constexpr int kBand = 44;
   virtual void hung(juce::Graphics &g, juce::Rectangle<float> area, const juce::String &name, float in) const;
   void capitals(juce::Graphics &g, const juce::String &words, float size, float x, float y, float width) const;
-  void picture(juce::Graphics &g, juce::Rectangle<float> area, const juce::Image &of, bool chosen, bool over) const;  // one to pick
+  void picture(juce::Graphics &g, juce::Rectangle<float> area, const juce::Image &of, bool chosen, bool over) const;  // one to pick; chosen, a ring stands 5 further out
   virtual void several(juce::Graphics &g, juce::Rectangle<float> area, float each, juce::Rectangle<float> lit, bool still = false) const;  // behind buttons of which one is chosen, each so high: one long pill, `lit` the chosen one's part; empty: none is; `still`: it has nothing to do with the open block
   // What the boxes stand in, `hole` of the window, and under each, by its own theme, the sides that are seen of it.
   struct Scene {
@@ -119,7 +119,8 @@ class Theme : public juce::LookAndFeel_V4 {
     };
     std::vector<Pane> panes{};          // the other boxes, which aren't the one in use
     bool waves = false;                 // the box in use has the art by its name
-    bool grows = false;                 // it's being made larger, or smaller again
+    bool reshapes = false;              // its shape is another at every step, but for `way`: it's made larger, or its tile is moved
+    juce::Rectangle<float> narrow{}, wide{};  // while its box goes from one of these to the other, or back; else empty
     std::optional<float> line{};        // the block in use has just been switched: its colour reaches down to here, whatever `lit` says
     float full = 1;                     // and that's how much of it there is, 0 to 1
   };

@@ -19,6 +19,7 @@ class DelayWindow : public juce::Component {
   // `in`, `out`: seconds, what the sound card's driver says; under 0: no card plays.
   void show(double in, double out);
   void hang(juce::Point<int> corner);  // its lower left one
+  juce::Rectangle<int> box() const { return box_; }
 
   void paint(juce::Graphics &g) override;
   void mouseDown(const juce::MouseEvent &e) override;

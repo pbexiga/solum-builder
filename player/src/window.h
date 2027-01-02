@@ -14,6 +14,7 @@
 #include "delay.h"
 #include "desk.h"
 #include "glass.h"
+#include "howls.h"
 #include "global_eq.h"
 #include "panel.h"
 #include "passing.h"
@@ -100,6 +101,8 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
   std::function<void(juce::PopupMenu, juce::Component &)> popped;
   std::function<void(const Wanted &, std::function<void(const juce::Array<juce::File> &)>)> chosen;
   std::function<double(const Package &)> timed;
+  // Whether that input would hear that output, as the system says.
+  std::function<bool(const juce::String &, const juce::String &)> howls = player::howls;
 
  private:
   // The part under the scale, in the drawing's own measures.
@@ -147,6 +150,8 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
   void openAdvanced();
   void lookAtLoad();  // says so when it was too much, and when it no longer is
   void sayTooMuch();
+  void guard();  // mutes a microphone that would hear the speakers, until the person says so
+  void sayHowls();
   void showStatus();
   void showMark();
   void hush();  // or not: the chain, as it's wanted
@@ -179,7 +184,7 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
   double wouldTake(const Package &preset) override;
   void setGlobal(bool on) override { presets_.setGlobal(on); }
   void setMute(bool on) override;
-  bool muted() const override { return mute_ || tooMuch_ || starting_ || tuner_.mutes(); }
+  bool muted() const override { return mute_ || tooMuch_ || starting_ || howls_ || tuner_.mutes(); }
   void pop(juce::PopupMenu menu, juce::Component &at) override;
   void chooseFiles(const Wanted &wanted, std::function<void(const juce::Array<juce::File> &)> chosen) override;
 
@@ -194,6 +199,8 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
   bool starting_ = false;  // the very first time: silent until the person has seen to the sound card
   bool mute_ = false, dirty_ = false;  // `dirty_`: the mark says something may be lost
   bool expanded_ = false;  // an EQ, whenever it's the block chosen
+  bool howls_ = false;  // muted for that
+  juce::String pair_;  // the input and the output that were last looked at
   bool tooMuch_ = false;  // the player has stopped the sound itself
   int ticks_ = 0, beats_ = 0;
   double looked_ = 0, metersWait_ = 0;  // when the timer last was, ms; and how long it is since the meters were looked at, in seconds
@@ -201,7 +208,7 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
   Computer computer_;
   Computer::Use use_;
   std::map<juce::String, double> takes_;  // what presets were found to take
-  juce::Component::SafePointer<Sheet> tooMuchSaid_;
+  juce::Component::SafePointer<Sheet> tooMuchSaid_, howlsSaid_;
   juce::Component::SafePointer<Advanced> advancedOpen_;
   juce::Component::SafePointer<SoundCard> soundCardOpen_;
   Presets presets_;
@@ -243,6 +250,7 @@ class Main : public juce::Component, public juce::FileDragAndDropTarget, private
   bool plain_ = false, wide_ = false;  // a card is photographed; the EQ has the views' room
   juce::Rectangle<int> panelAt_, ampAt_, cabAt_;  // where they stand when they aren't in use
   Drop drop_;
+  Fade fade_;
   juce::Component::SafePointer<juce::Component> hangs_;  // from the top bar, and where
   juce::Rectangle<int> hangsAt_;
   DelayWindow delay_{*this};

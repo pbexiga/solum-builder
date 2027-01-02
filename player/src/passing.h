@@ -122,7 +122,7 @@ class Draining : private juce::Timer {
 };
 
 // What hangs from the top bar comes down from under it, and goes back up there; or, where the theme joins the two,
-// flows out of its button: a picture of it, in front of everything while it moves.
+// flows out of its button; or, where it does neither (`drops` is 0), fades in and out with what's behind it: a picture of it, in front of everything while it moves.
 class Drop : public juce::Component, private juce::Timer {
  public:
   Drop();
@@ -146,6 +146,21 @@ class Drop : public juce::Component, private juce::Timer {
   juce::Image picture_;
   juce::Rectangle<int> area_;
   double since_ = 0, way_ = 1;
+};
+
+// The whole window as it was, giving way to how it is: two pictures, over everything (D-1079).
+class Fade : public juce::Component, private juce::Timer {
+ public:
+  Fade();
+  // `before` is there at once; `after` is asked for when all that was still to be drawn for it has been.
+  void go(juce::Image before, std::function<juce::Image()> after, double lasts);
+  void paint(juce::Graphics &g) override;
+
+ private:
+  void timerCallback() override;
+  std::function<juce::Image()> ask_;
+  juce::Image before_, after_;
+  double since_ = 0, lasts_ = 0, way_ = 1;
 };
 
 // The part `in` of it, as sharp as the screen is where `like` is.

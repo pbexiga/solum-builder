@@ -55,10 +55,15 @@ def test_a_point_is_dragged_to_its_hertz_and_its_db(tmp_path: Path) -> None:
 
 
 def test_points_pass_each_other(tmp_path: Path) -> None:
-    now = controls(tmp_path, [{"kind": "eq"}], drag(200, 0, 950, 0))
-    assert now["low hz"] > now["mid hz"] == 750
+    now = controls(tmp_path, [{"kind": "eq"}], drag(750, 0, 250, 0))
+    drawn = controls(tmp_path, [{"kind": "eq", "controls": {"mid hz": 250}}], drag(200, 0, 400, 0))
+    assert now["low hz"] == 200 and drawn["low hz"] > drawn["mid hz"] == 250
     # each to its own end
-    assert controls(tmp_path, [{"kind": "eq"}], drag(200, 0, 4000, 0))["low hz"] == 1000
+    assert controls(tmp_path, [{"kind": "eq"}], drag(200, 0, 4000, 0))["low hz"] == 500
+    assert controls(tmp_path, [{"kind": "eq"}], drag(3200, 0, 300, 0))["high hz"] == 1000
+    wide = [{"kind": "eq", "controls": {"low hz": 900, "mid hz": 8000, "high cut": 1200}}]
+    now = controls(tmp_path, wide)  # saved when they went further (D-1079)
+    assert (now["low hz"], now["mid hz"], now["high cut"]) == (500, 5000, 2000)
 
 
 def test_the_line_goes_with_its_level(tmp_path: Path) -> None:
@@ -80,14 +85,13 @@ def test_the_line_stays_in_the_graph(tmp_path: Path) -> None:
         y, down = round(MIDDLE + PER_DB * (high - 15 - level)), 35 if level > 0 else -35
         now = controls(tmp_path, blocks, f"--slide={across(750)},{y},0,{down}")
         assert now["mid db"] == pytest.approx(-down / PER_DB, abs=0.1)
-    # a line higher than that has more of them: 36 dB up at 700 Hz, and nothing at 50
-    most = {f"{band} hz": 700 for band in ("low", "mid", "high")}
-    most |= {f"{band} db": 12 for band in ("low", "mid", "high")}
+    # a line higher than that has more of them: 36 dB up at 1 kHz
+    most = {"mid hz": 1000, "high hz": 1000, "mid db": 12, "high db": 12, "level": 12}
     top = MIDDLE - 15 * PER_DB + 7
     now = controls(
-        tmp_path, [{"kind": "eq", "controls": most}], f"--slide={across(700)},{top:.0f},0,44"
+        tmp_path, [{"kind": "eq", "controls": most}], f"--slide={across(1000)},{top:.0f},0,44"
     )
-    assert 12 - now["mid db"] == pytest.approx(44 / 176 * 40, abs=0.5)
+    assert 24 - now["mid db"] - now["high db"] == pytest.approx(44 / 176 * 40, abs=0.5)
     # a point dragged further than it goes: the graph waits until it's let go
     now = controls(tmp_path, [{"kind": "eq", "controls": {"level": 10}}], drag(750, 10, 750, -30))
     assert now["mid db"] == pytest.approx(30 / PER_DB, abs=0.1)

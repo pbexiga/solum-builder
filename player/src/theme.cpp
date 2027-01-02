@@ -96,8 +96,12 @@ void Theme::picture(juce::Graphics &g, juce::Rectangle<float> area, const juce::
     g.setImageResamplingQuality(juce::Graphics::highResamplingQuality);
     g.drawImage(of, area);
   }
-  g.setColour(colour(chosen ? kHigh : over ? kAccent : kEdge));
-  g.strokePath(edge, juce::PathStrokeType(chosen ? 2.5f : over ? 1.6f : 1.0f));
+  g.setColour(colour(over && !chosen ? kAccent : kEdge));
+  g.strokePath(edge, juce::PathStrokeType(over && !chosen ? 1.6f : 1.0f));
+  if (!chosen) return;
+  constexpr float kOff = 4;  // from the picture, which has edges of its own
+  g.setColour(colour(kHigh));
+  g.drawRoundedRectangle(area.expanded(kOff), manner.small + kOff, 2);
 }
 
 void Theme::sheet(juce::Graphics &g, juce::Rectangle<float> area) const {

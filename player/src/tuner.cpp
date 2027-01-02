@@ -20,7 +20,7 @@ constexpr double kTrails = .1;            // seconds of their way that they leav
 Tuner::Tuner(Chain &chain, juce::PropertiesFile &settings, std::function<void()> changed)
     : chain_(chain), settings_(settings), changed_(std::move(changed)), mute_(settings.getBoolValue(kMutes, true)), strobe_(settings.getBoolValue(kStrobe, false)),
       a_(std::clamp(settings.getIntValue(kA, kUsualA), kLeastA, kMostA)) {
-  bars_ = onOff("Strobe", "Bars that go left when it's flat and right when it's sharp, and stand still only when it's exactly in tune", strobe_, [this](bool on) {
+  bars_ = onOff("Strobe", "", strobe_, [this](bool on) {
     strobe_ = on;
     settings_.setValue(kStrobe, on);
     screen_.repaint();

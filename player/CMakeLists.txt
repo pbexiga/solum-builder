@@ -56,6 +56,7 @@ foreach(app solum-player solum-player-look)
     src/lost_files.cpp src/out_meter.cpp src/panel.cpp src/passed_on.cpp src/passing.cpp src/preset_list.cpp src/presets.cpp src/river.cpp src/session.cpp src/sheets.cpp src/sound.cpp
     src/sound_card.cpp src/spectrum.cpp src/theme.cpp src/themes.cpp src/tuner.cpp src/views.cpp src/widgets.cpp src/window.cpp
     $<IF:$<PLATFORM_ID:Darwin>,src/calm.mm,src/calm.cpp>
+    $<IF:$<PLATFORM_ID:Darwin>,src/howls.mm,src/howls.cpp>
     $<$<PLATFORM_ID:Linux>:src/jack.cpp>
     $<IF:$<PLATFORM_ID:Darwin>,src/workgroup.mm,src/workgroup.cpp>)
   target_link_libraries(${app} PRIVATE player-look juce::juce_audio_utils ${CMAKE_DL_LIBS})

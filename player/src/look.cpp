@@ -156,6 +156,7 @@ int run(const juce::ArgumentList &args) {
     player::themes().push_back({"Square", "Classic with square corners", square, any});
   }
   player::Main window(settings, sound, real || args.containsOption("--card") ? &cards : nullptr, home.getChildFile("Solum Player"));
+  if (const juce::String own = args.getValueForOption("--own-speakers"); own.isNotEmpty()) window.howls = [own](const juce::String &in, const juce::String &out) { return in == own && out == own; };
   // no system windows: a menu's line, and a file, are the next ones given
   juce::StringArray picks, files;
   for (const juce::ArgumentList::Argument &arg : args.arguments) {
@@ -385,9 +386,10 @@ int run(const juce::ArgumentList &args) {
   for (size_t k = 0; k < meters.blocks.size(); k++) {
     const player::Meters::Levels &its = meters.blocks[k];
     const juce::String of = whose[k];
-    levels->setProperty(of + "in", its.in.peak.highest());
+    const double trim = sound.rig.trimmed(sound.rig.watched(k));  // as its bars have it
+    levels->setProperty(of + "in", trim * its.in.peak.highest());
     levels->setProperty(of + "after", its.after.peak.highest());
-    levels->setProperty(of + "in loud", its.in.loud.volts());
+    levels->setProperty(of + "in loud", trim * its.in.loud.volts());
     levels->setProperty(of + "after loud", its.after.loud.volts());
     levels->setProperty(of + "most", sound.rig.most(sound.rig.watched(k)));
   }
@@ -449,7 +451,7 @@ int main(int argc, char **argv) {
         "       --real-card: on this computer's own, which starts as the very first time does, silent\n"
         "       --unplug=NAME, --plug=NAME, --unplug-told=NAME as a Mac tells of it; --without=NAME: it isn't there at the start\n"
         "       --views: what the scope and the spectrum draw; --load=SHARE:SECONDS; --would-take=SHARE,INSAVER is what any preset would\n"
-        "       --drag=FILE:X,Y --drop=FILE:X,Y --delete=FILE --escape; --pick=LINE and --file=FILE answer the next menu\n"
+        "       --drag=FILE:X,Y --drop=FILE:X,Y --delete=FILE --escape; --own-speakers=CARD is a computer's own microphone and speakers; --pick=LINE and --file=FILE answer the next menu\n"
         "       and the next file asked for");
     return run(args);
   } catch (const std::exception &why) {

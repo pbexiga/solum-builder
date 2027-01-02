@@ -216,23 +216,23 @@ void Backline::ground(juce::Graphics &g, const Scene &its) const {
   rule(g, all.withHeight(1));
 }
 
-// Folded steel: it bends over at the edge, where it catches the light, and darkens on its way down to a
-// lip. Drawn from the lip up, each step over the one before.
+// Folded steel: it bends over at the edge, where it catches the light, and darkens on its way down until
+// it's nearly lost in the dark. Drawn from its foot up, each step over the one before.
 void Backline::sides(juce::Graphics &g, Area face, float raised) const {
   const juce::Colour its = mix(colour(kPanel), juce::Colours::white, paint_ ? 0 : window_ != nullptr ? .3f : .12f);  // grey steel would be lost in the dark
   const float corner = cornerOf(face), far = kDeep + raised;
   const juce::Path all = swept(face.reduced(.5f), corner, far);
-  g.setColour(mix(its, juce::Colours::black, .8f));
+  g.setColour(mix(its, juce::Colours::black, .92f));
   g.fillPath(all);
   constexpr float kStep = .75f;
   for (float down = far; down > 0; down -= kStep) {
     const float way = down / far, bend = std::max(0.0f, 1 - down / 2.2f);
     const auto side = [&](float top, float foot) {
       const juce::Colour plain = mix(its, juce::Colours::black, top + (foot - top) * std::sqrt(way));
-      return down > far - kStep ? mix(plain, juce::Colours::white, .13f) : mix(plain, its, .55f * bend);
+      return mix(plain, its, .5f * bend);
     };
     const Area at = face.reduced(.6f).translated(down, down);
-    g.setGradientFill(turning(side(.46f, .8f), at.getBottomRight().translated(0, -corner), side(.3f, .68f), at.getBottomRight().translated(-corner, 0)));
+    g.setGradientFill(turning(side(.52f, .92f), at.getBottomRight().translated(0, -corner), side(.38f, .88f), at.getBottomRight().translated(-corner, 0)));
     g.drawRoundedRectangle(at, corner, 1.3f);
   }
 }

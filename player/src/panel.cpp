@@ -618,7 +618,7 @@ void Panel::drawGround(juce::Graphics &g) {
   const Area all = getLocalBounds().toFloat();
   const bool muted = desk_.rig().muted(id_), wrong = block != nullptr && (block->problem.isNotEmpty() || muted);
   theme.panel(g, all, wrong ? muted ? Theme::kError : Theme::kWarning : Theme::kLine);
-  if (block == nullptr && id_ != kGuitar) return;
+  if (block == nullptr && id_ != kGuitar) return theme.worn(g, all, {6, {}, {}, light()});
   theme.worn(g, all, {block == nullptr ? 1 : ownMark(desk_.rig(), *block), block == nullptr || wrong ? juce::Point<float>() : juce::Point<float>(all.getWidth() - (kPanelWide - kFootX), 189 + extra() / 2), {}, light()});
   shadows(g, *this);
 }

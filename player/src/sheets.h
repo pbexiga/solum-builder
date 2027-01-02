@@ -138,6 +138,7 @@ class Sheets : public juce::Component {
   bool has(const juce::Component *sheet) const { return std::any_of(sheets_.begin(), sheets_.end(), [&](const auto &each) { return each.get() == sheet; }); }
   std::function<void()> changed;  // one came or went
   Sheet *hanging() const { return sheets_.size() == 1 && sheets_[0]->hung() ? sheets_[0].get() : nullptr; }  // the only one, if it does
+  Sheet *last() const { return sheets_.empty() ? nullptr : sheets_.back().get(); }  // the one in front
   void paintCovered(juce::Graphics &g);  // those under the last, which aren't shown while it's there
 
   // What went wrong, with nothing to choose.

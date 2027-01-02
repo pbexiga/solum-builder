@@ -18,6 +18,7 @@ constexpr float kInside = 5;    // between that wire and the box in it, at the t
 constexpr float kOver = 4;      // how high the wire goes
 constexpr double kArrives = .8;  // of the time the cards take, the mark's
 constexpr juce::Range<int> kStrip(20, 70);  // where the wires move, over and under kWire
+constexpr double kSlides = .2;  // seconds a tile takes to give way
 constexpr float kAfter = 114;  // for + and the way out
 }  // namespace
 
@@ -64,6 +65,7 @@ class ChainBar::Tile : public juce::Button {
   }
   void mouseDown(const juce::MouseEvent &e) override {
     moved_ = false;
+    grabbed_ = e.position.x - x();
     if (id > 0 && e.mods.isPopupMenu()) return bar_.desk_.menu(id, *this);
     Button::mouseDown(e);
   }
@@ -86,7 +88,7 @@ class ChainBar::Tile : public juce::Button {
   void mouseDrag(const juce::MouseEvent &e) override {
     if (id <= 0 || e.mods.isPopupMenu()) return;
     moved_ = moved_ || std::abs(e.getDistanceFromDragStartX()) > 6;
-    if (moved_) bar_.drag(*this, e.getEventRelativeTo(&bar_).position.x);
+    if (moved_) bar_.drag(*this, e.getEventRelativeTo(&bar_).position.x - grabbed_);
   }
   void mouseUp(const juce::MouseEvent &e) override {
     if (!moved_) return Button::mouseUp(e);
@@ -114,6 +116,9 @@ class ChainBar::Tile : public juce::Button {
   }
 
   const int id;
+  // Its middle in the bar: where it is, where it goes, and where and when it set out. `goes` under 0: it's new.
+  float at = -1, goes = -1, from = -1;
+  double since = 0;
 
   // Behind it when it's the one chosen.
   Mark mark() const {
@@ -205,13 +210,14 @@ class ChainBar::Tile : public juce::Button {
     const float whole = static_cast<float>(getWidth()), width = (open() ? std::min(whole, theme.manner.tab) - 12 : whole - 4) - less;  // in its mark
     theme.centred(g, name, theme.text(13, open()), open() ? Theme::kText : colour, x(), kWire + 42, width);
     if (note.isEmpty()) return theme.centred(g, under, theme.text(12), dim, x(), kWire + 60, width);
-    const float words = juce::GlyphArrangement::getStringWidth(theme.text(12), under) + 5, from = x() - (words + art::note(nullptr, {}, note, {})) / 2;
-    theme.write(g, under, theme.text(12), dim, from, kWire + 60, words);
-    art::note(&g, {from + words, kWire + 60}, note, theme.colour(dim));
+    const float words = juce::GlyphArrangement::getStringWidth(theme.text(12), under) + 5, left = x() - (words + art::note(nullptr, {}, note, {})) / 2;
+    theme.write(g, under, theme.text(12), dim, left, kWire + 60, words);
+    art::note(&g, {left + words, kWire + 60}, note, theme.colour(dim));
   }
 
   ChainBar &bar_;
   bool moved_ = false, changed_ = true;
+  float grabbed_ = 0;  // how far from its middle the mouse took it
   Still still_;
 };
 
@@ -261,8 +267,11 @@ void ChainBar::timerCallback() {
   if (gone_ < 1) gone_ = std::min(1.0, (now - set_) / 1000 / (kArrives * themeOf(*this).manner.cards));
   if (pointed_ != 0) swells_ = (now - since_) / 1000 / Theme::kSwells;
   if (swells_ >= 1) pointed_ = 0;
-  if (pointed_ == 0 && gone_ >= 1) stopTimer();
+  const bool slid = slides_ && !slide() && dragged_ == nullptr;
+  if (slid) slides_ = false;
+  if (pointed_ == 0 && gone_ >= 1 && !slides_) stopTimer();
   swell();
+  if (slid && rests) rests();
 }
 
 void ChainBar::follow() {
@@ -270,7 +279,9 @@ void ChainBar::follow() {
   for (const auto &tile : tiles_)
     if (tile->id == desk_.marked()) its = tile.get();
   const int now = its == nullptr ? kNothing : its->id;
-  if (now != marked_) {
+  const bool another = now != marked_;
+  const juce::Rectangle<float> was = mark_.area;
+  if (another) {
     const bool there = marked_ == kGuitar || desk_.rig().find(marked_) != nullptr;
     left_ = mark();
     gone_ = there && now != kNothing && dragged_ == nullptr && themeOf(*this).manner.cards > 0 && !calm() ? 0 : 1;
@@ -282,7 +293,7 @@ void ChainBar::follow() {
     mark_ = its->mark();
     mark_.area += its->getPosition().toFloat();
   }
-  if (marks) marks();
+  if (marks && (another || mark_.area != was)) marks();
 }
 
 ChainBar::Mark ChainBar::mark() const {
@@ -344,25 +355,67 @@ void ChainBar::place() {
   put(*guitar_, 56, 96);
   volume_->setBounds(juce::Rectangle<float>(48, 48).withCentre({56, kWire}).toNearestInt());
   put(*add_, plus().x, 48);
-  size_t at = 0;
+  const double now = juce::Time::getMillisecondCounterHiRes();
+  size_t place = 0;
+  for (Tile *tile : order()) {
+    const float goes = middle(place++);
+    if (tile == dragged_) {
+      tile->at = tile->goes = x_;
+      continue;
+    }
+    if (juce::exactlyEqual(goes, tile->goes)) continue;
+    if (!slides_ || tile->goes < 0) tile->at = goes;
+    tile->from = tile->at;
+    tile->goes = goes;
+    tile->since = now;
+  }
+  lay();
+}
+
+bool ChainBar::slide() {
+  const double now = juce::Time::getMillisecondCounterHiRes();
+  bool all = true;
   for (const auto &tile : tiles_) {
-    if (tile.get() == dragged_) continue;
-    if (dragged_ != nullptr && at == to_) at++;  // the space it would go in
+    if (juce::exactlyEqual(tile->at, tile->goes)) continue;
+    const double way = (now - tile->since) / 1000 / kSlides;
+    tile->at = way >= 1 ? tile->goes : tile->goes + (tile->from - tile->goes) * static_cast<float>(std::pow(1 - way, 3));
+    all = all && way >= 1;
+  }
+  lay();
+  return !all;
+}
+
+void ChainBar::lay() {
+  for (Tile *tile : order()) {
     // the open one has its name even when there's no room for the others'
     const bool open = tile->id == desk_.marked();
     tile->setToggleState(open, juce::dontSendNotification);
-    put(*tile, middle(at++), open ? std::max(pitch_, kNamed) : pitch_);
+    const float width = open ? std::max(pitch_, kNamed) : pitch_;
+    tile->setBounds(juce::Rectangle<float>(tile->at - width / 2, 0, width, static_cast<float>(getHeight())).toNearestInt());
     if (open) tile->toFront(false);
   }
-  if (dragged_ != nullptr) {
-    put(*dragged_, x_, pitch_);
-    dragged_->toFront(false);
-  }
+  if (dragged_ != nullptr) dragged_->toFront(false);
   follow();
   repaint();
 }
 
+std::vector<ChainBar::Tile *> ChainBar::order() const {
+  std::vector<Tile *> out;
+  for (const auto &tile : tiles_)
+    if (tile.get() != dragged_) out.push_back(tile.get());
+  if (dragged_ != nullptr) out.insert(out.begin() + static_cast<std::ptrdiff_t>(std::min(to_, out.size())), dragged_);
+  return out;
+}
+
+bool ChainBar::tabMoves() const {
+  return std::any_of(tiles_.begin(), tiles_.end(), [this](const auto &tile) { return tile->id == marked_ && (tile.get() == dragged_ || !juce::exactlyEqual(tile->at, tile->goes)); });
+}
+
 void ChainBar::drag(Tile &tile, float x) {
+  if (dragged_ != &tile && !calm()) {
+    slides_ = true;
+    startTimerHz(60);
+  }
   dragged_ = &tile;
   const float last = kFirst + pitch_ * static_cast<float>(tiles_.size());
   x_ = juce::jlimit(kFirst, last, x);
@@ -373,9 +426,11 @@ void ChainBar::drag(Tile &tile, float x) {
 
 void ChainBar::drop(Tile &tile) {
   if (dragged_ != &tile) return;
-  dragged_ = nullptr;
   const int id = tile.id;
   const size_t to = to_;
+  const std::vector<Tile *> now = order();  // as the rig will have it
+  std::sort(tiles_.begin(), tiles_.end(), [&](const auto &a, const auto &b) { return std::find(now.begin(), now.end(), a.get()) < std::find(now.begin(), now.end(), b.get()); });
+  dragged_ = nullptr;
   desk_.change([id, to](Rig &rig) { rig.move(id, to); });
   place();
 }
@@ -421,13 +476,14 @@ void ChainBar::paint(juce::Graphics &g) {
   };
   bool bent = false;
   begin(86);
+  const std::vector<Tile *> tiles = order();
   const auto passed = [&](size_t at) {
-    const Entry *its = at < tiles_.size() ? desk_.rig().find(tiles_[at]->id) : nullptr;
+    const Entry *its = at < tiles.size() ? desk_.rig().find(tiles[at]->id) : nullptr;
     return its != nullptr && its->problem.isNotEmpty();
   };
   bool over = false;
-  for (size_t k = 0; k < tiles_.size() && dragged_ == nullptr; k++) {
-    const float x = tiles_[k]->getBounds().toFloat().getCentreX();
+  for (size_t k = 0; k < tiles.size(); k++) {
+    const float x = tiles[k]->at;
     if (passed(k)) {  // round it, and in one go round several
       juce::Path &path = wires.back().path;
       bent = true;
@@ -448,13 +504,14 @@ void ChainBar::paint(juce::Graphics &g) {
     }
     const float half = std::min(33.0f, pitch_ / 2 - 3);
     end(x - half, !std::exchange(bent, false));
-    if (const Entry *its = desk_.rig().find(tiles_[k]->id); its != nullptr && its->on && !desk_.rig().muted(its->id)) heard = its;
-    begin(x + half, tiles_[k]->id);
+    if (const Entry *its = desk_.rig().find(tiles[k]->id); its != nullptr && its->on && !desk_.rig().muted(its->id)) heard = its;
+    begin(x + half, tiles[k]->id);
   }
   const float wide = static_cast<float>(getWidth());
   end(plus().x - 22, !bent);
   begin(plus().x + 22);
   end(wide - 42);
+  std::erase_if(wires, [](const Theme::Wire &each) { return each.to < each.from; });  // one tile is over another
   if (adds) theme.hangs(g, plusBox(), adds().area, adds().way);
   theme.wires(g, wires);
   if (gone_ < 1 && theme.manner.flows <= 0) {
